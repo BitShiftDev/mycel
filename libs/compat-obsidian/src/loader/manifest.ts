@@ -1,0 +1,80 @@
+import type { PluginManifest } from '../api/plugin';
+
+export class PluginManifestError extends Error {
+  constructor(
+    readonly source: string,
+    reason: string,
+  ) {
+    super(`${source}: ${reason}`);
+    this.name = 'PluginManifestError';
+  }
+}
+
+/**
+ * Plugin-IDs werden zu Ordnernamen unter `.obsidian/plugins/`. Ohne diese Prüfung könnte ein
+ * Eintrag wie `../../x` aus dem Plugin-Ordner herausführen.
+ */
+export function isSafePluginId(id: string): boolean {
+  return id.length > 0 && id !== '.' && id !== '..' && !/[\\/\0]/.test(id);
+}
+
+function requireString(record: Record<string, unknown>, key: string, source: string): string {
+  const value = record[key];
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new PluginManifestError(source, `Feld "${key}" fehlt oder ist leer.`);
+  }
+  return value;
+}
+
+function optionalString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Prüft ein `manifest.json` (Bauplan 6.1, Schritt 1). Pflicht sind `id`, `name`, `version` und
+ * `minAppVersion`; `author` und `description` fehlen in manchen Manifesten und werden dann leer.
+ */
+export function parseManifest(json: string, source: string): PluginManifest {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch (error) {
+    throw new PluginManifestError(source, `kein gültiges JSON (${String(error)}).`);
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new PluginManifestError(source, 'erwartet ein JSON-Objekt.');
+  }
+  const record = value as Record<string, unknown>;
+
+  const id = requireString(record, 'id', source);
+  if (!isSafePluginId(id)) throw new PluginManifestError(source, `ungültige ID "${id}".`);
+
+  const manifest: PluginManifest = {
+    id,
+    name: requireString(record, 'name', source),
+    version: requireString(record, 'version', source),
+    minAppVersion: requireString(record, 'minAppVersion', source),
+    author: optionalString(record, 'author') ?? '',
+    description: optionalString(record, 'description') ?? '',
+  };
+  const authorUrl = optionalString(record, 'authorUrl');
+  if (authorUrl !== undefined) manifest.authorUrl = authorUrl;
+  if (typeof record['isDesktopOnly'] === 'boolean')
+    manifest.isDesktopOnly = record['isDesktopOnly'];
+  return manifest;
+}
+
+/** Liest `community-plugins.json`: die IDs der aktivierten Plugins in Ladereihenfolge. */
+export function parseEnabledPlugins(json: string, source: string): string[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch (error) {
+    throw new PluginManifestError(source, `kein gültiges JSON (${String(error)}).`);
+  }
+  if (!Array.isArray(value) || !value.every((id) => typeof id === 'string')) {
+    throw new PluginManifestError(source, 'erwartet eine Liste von Plugin-IDs.');
+  }
+  return [...new Set(value)];
+}

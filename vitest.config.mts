@@ -1,7 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-/** Unit-Tests der Kern-Bibliotheken. Angular-Code (Renderer, libs/ui) testet `ng test`. */
+/**
+ * Unit-Tests der Kern-Bibliotheken, des Main-Prozesses und der Werkzeuge. Angular-Code (Renderer,
+ * libs/ui) testet `ng test`.
+ */
 const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker'];
 
 export default defineConfig({
@@ -14,7 +17,11 @@ export default defineConfig({
     ),
   },
   test: {
-    include: libs.map((name) => `libs/${name}/src/**/*.spec.ts`),
+    include: [
+      ...libs.map((name) => `libs/${name}/src/**/*.spec.ts`),
+      'apps/desktop-main/src/**/*.spec.ts',
+      'tools/**/*.spec.mjs',
+    ],
     environment: 'node',
   },
 });

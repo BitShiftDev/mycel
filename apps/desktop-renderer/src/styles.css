@@ -1,25 +1,7 @@
 /*
- * Globale Styles. Themes überschreiben dieselben CSS-Variablen (Bauplan 7, „Themes“).
- * Die Variablennamen sind die Schnittstelle, Werte und Design sind eigene.
+ * Globale Styles. Farben nur über Rollen aus theme/roles.css, nie als Farbwert (Bauplan 7,
+ * „Farbrollen“); `npm run check:colors` prüft das.
  */
-body.theme-light {
-  --background-primary: #fbfaf7;
-  --background-secondary: #f1efe9;
-  --background-modifier-border: #ddd9cf;
-  --text-normal: #26241f;
-  --text-muted: #6d685c;
-  --interactive-accent: #7a5c2e;
-}
-
-body.theme-dark {
-  --background-primary: #1c1b19;
-  --background-secondary: #242320;
-  --background-modifier-border: #37352f;
-  --text-normal: #e6e2d8;
-  --text-muted: #9c968a;
-  --interactive-accent: #c99a55;
-}
-
 html,
 body {
   margin: 0;

@@ -1,0 +1,66 @@
+import type { VaultAdapter } from '@mycel/core';
+import { CommandRegistry } from '../commands/command-registry';
+import { IconRegistry } from '../icons/icon-registry';
+import { type Disposable, toDisposable } from '../lifecycle/disposable';
+import { ContributionList } from './contribution-list';
+
+/** Ein Tab im Einstellungsdialog. Den Inhalt füllt der Beitragende als reines DOM. */
+export interface SettingTabContribution {
+  readonly id: string;
+  readonly name: string;
+  /** Wird in den Einstellungsdialog gehängt, solange der Tab sichtbar ist. */
+  readonly containerEl: HTMLElement;
+  display(): void;
+  hide(): void;
+}
+
+export interface WorkbenchOptions {
+  /** Dokument des Hauptfensters; Modals und Hinweise werden dort eingehängt. */
+  readonly document: Document;
+  readonly vault: VaultAdapter;
+  /** Container der Ribbon-Leiste, gestellt von der App-Shell. */
+  readonly ribbonEl: HTMLElement;
+  /** Container der Statusleiste, gestellt von der App-Shell. */
+  readonly statusBarEl: HTMLElement;
+  readonly icons?: IconRegistry;
+}
+
+/**
+ * Die Erweiterungspunkte der Oberfläche, die eigene Funktionen und Plugins gleichermaßen nutzen
+ * (Bauplan 1, Grundsatz 2).
+ *
+ * Die App-Shell stellt nur die Container; Einträge darin sind reines DOM, das Angular nie rendert
+ * (Bauplan 4.1, Regel 3).
+ */
+export class Workbench {
+  readonly document: Document;
+  readonly vault: VaultAdapter;
+  readonly commands = new CommandRegistry();
+  readonly settingTabs = new ContributionList<SettingTabContribution>();
+  readonly icons: IconRegistry;
+  private readonly ribbonEl: HTMLElement;
+  private readonly statusBarEl: HTMLElement;
+
+  constructor(options: WorkbenchOptions) {
+    this.document = options.document;
+    this.vault = options.vault;
+    this.ribbonEl = options.ribbonEl;
+    this.statusBarEl = options.statusBarEl;
+    this.icons = options.icons ?? new IconRegistry();
+  }
+
+  /** Hängt ein Element an die Ribbon-Leiste; `dispose()` entfernt es. */
+  addRibbonItem(el: HTMLElement): Disposable {
+    return this.attach(this.ribbonEl, el);
+  }
+
+  /** Hängt ein Element an die Statusleiste; `dispose()` entfernt es. */
+  addStatusBarItem(el: HTMLElement): Disposable {
+    return this.attach(this.statusBarEl, el);
+  }
+
+  private attach(containerEl: HTMLElement, el: HTMLElement): Disposable {
+    containerEl.append(el);
+    return toDisposable(() => el.remove());
+  }
+}

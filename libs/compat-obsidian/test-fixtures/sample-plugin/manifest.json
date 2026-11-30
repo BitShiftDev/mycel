@@ -1,0 +1,9 @@
+{
+  "id": "mycel-sample",
+  "name": "Mycel Sample",
+  "version": "1.0.0",
+  "minAppVersion": "0.15.0",
+  "description": "Testplugin für den Loader-Spike: Ribbon-Icon, Befehle, Modal und Einstellungen.",
+  "author": "Mycel",
+  "isDesktopOnly": false
+}

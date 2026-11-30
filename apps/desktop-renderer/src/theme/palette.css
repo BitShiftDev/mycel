@@ -1,0 +1,87 @@
+/*
+ * Basispalette, erste von zwei Ebenen der Farbrollen (Bauplan 7, „Farbrollen“).
+ *
+ * Nur hier stehen Farbwerte. Hell und dunkel setzen ausschließlich diese Rohwerte; welche Rolle
+ * welchen Wert nimmt, regelt roles.css für beide Modi gleich. Die Variablennamen stammen aus der
+ * öffentlichen Entwicklerdoku und sind Schnittstelle für Themes; die Werte sind eigene.
+ *
+ * Graustufen laufen von 00 (Hintergrund) bis 100 (stärkster Text), in beiden Modi. Ebenso zeigt
+ * `--mono-0` zum Hintergrund hin, `--mono-100` davon weg.
+ */
+body.theme-light {
+  --color-base-00: #fbfaf7;
+  --color-base-05: #f6f4ef;
+  --color-base-10: #f1efe9;
+  --color-base-20: #e8e5dd;
+  --color-base-25: #ddd9cf;
+  --color-base-30: #cfcabe;
+  --color-base-35: #bdb7aa;
+  --color-base-40: #a39d90;
+  --color-base-50: #858074;
+  --color-base-60: #6d685c;
+  --color-base-70: #4d4941;
+  --color-base-100: #26241f;
+
+  --mono-0: #ffffff;
+  --mono-100: #000000;
+
+  --accent-h: 36;
+  --accent-s: 45%;
+  --accent-l: 33%;
+
+  --color-red-rgb: 178, 58, 48;
+  --color-orange-rgb: 160, 82, 16;
+  --color-yellow-rgb: 140, 108, 0;
+  --color-green-rgb: 52, 116, 58;
+  --color-cyan-rgb: 18, 114, 122;
+  --color-blue-rgb: 44, 92, 166;
+  --color-purple-rgb: 112, 72, 158;
+  --color-pink-rgb: 164, 58, 108;
+}
+
+body.theme-dark {
+  --color-base-00: #1c1b19;
+  --color-base-05: #201f1c;
+  --color-base-10: #242320;
+  --color-base-20: #2b2a26;
+  --color-base-25: #37352f;
+  --color-base-30: #3f3c35;
+  --color-base-35: #48453d;
+  --color-base-40: #585449;
+  --color-base-50: #77726a;
+  --color-base-60: #9c968a;
+  --color-base-70: #bdb7ab;
+  --color-base-100: #e6e2d8;
+
+  --mono-0: #000000;
+  --mono-100: #ffffff;
+
+  --accent-h: 36;
+  --accent-s: 51%;
+  --accent-l: 56%;
+
+  --color-red-rgb: 232, 112, 100;
+  --color-orange-rgb: 230, 150, 80;
+  --color-yellow-rgb: 222, 190, 90;
+  --color-green-rgb: 124, 190, 124;
+  --color-cyan-rgb: 100, 190, 196;
+  --color-blue-rgb: 124, 162, 230;
+  --color-purple-rgb: 178, 142, 222;
+  --color-pink-rgb: 226, 132, 172;
+}
+
+/* Abgeleitete Palettenwerte, in beiden Modi gleich gebildet. */
+body {
+  --color-accent: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
+  --color-accent-1: hsl(var(--accent-h), var(--accent-s), calc(var(--accent-l) - 4%));
+  --color-accent-2: hsl(var(--accent-h), var(--accent-s), calc(var(--accent-l) + 6%));
+
+  --color-red: rgb(var(--color-red-rgb));
+  --color-orange: rgb(var(--color-orange-rgb));
+  --color-yellow: rgb(var(--color-yellow-rgb));
+  --color-green: rgb(var(--color-green-rgb));
+  --color-cyan: rgb(var(--color-cyan-rgb));
+  --color-blue: rgb(var(--color-blue-rgb));
+  --color-purple: rgb(var(--color-purple-rgb));
+  --color-pink: rgb(var(--color-pink-rgb));
+}

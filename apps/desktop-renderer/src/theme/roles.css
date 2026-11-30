@@ -1,0 +1,64 @@
+/*
+ * Farbrollen, zweite Ebene (Bauplan 7, „Farbrollen“). Komponenten, Kompatibilitätsschicht, Editor
+ * und Leseansicht färben nur über diese Rollen, nie über Farbwerte oder die Basispalette.
+ *
+ * Jede Rolle verweist auf die Basispalette oder mischt per `color-mix()` aus ihr; die Zuordnung
+ * ist für hell und dunkel dieselbe. Rollennamen aus der Entwicklerdoku, Zuordnung eigene.
+ */
+body {
+  /* Flächen */
+  --background-primary: var(--color-base-00);
+  --background-primary-alt: var(--color-base-05);
+  --background-secondary: var(--color-base-10);
+  --background-secondary-alt: var(--color-base-20);
+  --background-modifier-hover: color-mix(in oklab, var(--color-base-100) 7%, transparent);
+  --background-modifier-active-hover: color-mix(in oklab, var(--color-accent) 15%, transparent);
+  --background-modifier-border: var(--color-base-25);
+  --background-modifier-border-hover: var(--color-base-35);
+  --background-modifier-border-focus: var(--color-base-40);
+  --background-modifier-error-rgb: var(--color-red-rgb);
+  --background-modifier-error: var(--color-red);
+  --background-modifier-error-hover: color-mix(
+    in oklab,
+    var(--color-red) 85%,
+    var(--color-base-100)
+  );
+  --background-modifier-success-rgb: var(--color-green-rgb);
+  --background-modifier-success: var(--color-green);
+  --background-modifier-message: color-mix(in oklab, var(--color-base-100) 90%, transparent);
+  --background-modifier-form-field: var(--color-base-00);
+
+  /* Bedienelemente */
+  --interactive-normal: var(--color-base-00);
+  --interactive-hover: var(--color-base-10);
+  --interactive-accent: var(--color-accent);
+  --interactive-accent-hsl: var(--accent-h), var(--accent-s), var(--accent-l);
+  --interactive-accent-hover: var(--color-accent-1);
+
+  /* Text */
+  --text-normal: var(--color-base-100);
+  --text-muted: var(--color-base-60);
+  --text-faint: var(--color-base-50);
+  --text-on-accent: var(--mono-0);
+  --text-on-accent-inverted: var(--mono-100);
+  --text-success: var(--color-green);
+  --text-warning: var(--color-orange);
+  --text-error: var(--color-red);
+  --text-accent: var(--color-accent);
+  --text-accent-hover: var(--color-accent-2);
+  --text-selection: color-mix(in oklab, var(--color-accent) 25%, transparent);
+  --text-highlight-bg: color-mix(in oklab, var(--color-yellow) 35%, transparent);
+  --caret-color: var(--text-normal);
+
+  /*
+   * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
+   * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.
+   */
+  --mycel-graph-node: var(--text-muted);
+  --mycel-graph-node-focused: var(--interactive-accent);
+  --mycel-graph-node-unresolved: var(--text-faint);
+  --mycel-graph-line: var(--background-modifier-border);
+  --mycel-sync-ok: var(--text-success);
+  --mycel-sync-pending: var(--text-warning);
+  --mycel-sync-error: var(--text-error);
+}

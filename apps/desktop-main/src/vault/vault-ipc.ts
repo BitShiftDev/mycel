@@ -1,0 +1,108 @@
+import { isVaultMethod, VAULT_CHANNELS, type VaultChange, type VaultInfo } from '@mycel/core';
+import { stat } from 'node:fs/promises';
+import path from 'node:path';
+import { FsVaultAdapter } from './fs-vault-adapter';
+import { watchVault, type VaultWatch, type WatchVaultOptions } from './vault-watcher';
+
+/** Der Teil von `WebContents`, den die Vault-Brücke braucht. */
+export interface VaultIpcSender {
+  readonly id: number;
+  send(channel: string, ...args: unknown[]): void;
+  isDestroyed(): boolean;
+  once(event: 'destroyed', listener: () => void): unknown;
+}
+
+/** Der Teil von `ipcMain`, den die Vault-Brücke braucht. */
+export interface VaultIpcMain {
+  handle(
+    channel: string,
+    listener: (event: { readonly sender: VaultIpcSender }, ...args: unknown[]) => unknown,
+  ): void;
+  removeHandler(channel: string): void;
+}
+
+export interface VaultIpcOptions {
+  readonly ipcMain: VaultIpcMain;
+  /** Lässt den Nutzer einen Vault-Ordner wählen; `null`, wenn er abbricht. */
+  readonly chooseFolder: (sender: VaultIpcSender) => Promise<string | null>;
+  /** Papierkorb des Systems, in Electron `shell.trashItem`. */
+  readonly trash: (absolutePath: string) => Promise<void>;
+  /** Austauschbar für Tests; Standard ist `@parcel/watcher`. */
+  readonly watch?: (root: string, options: WatchVaultOptions) => Promise<VaultWatch>;
+  readonly onWatchError?: (error: Error) => void;
+}
+
+interface VaultSession {
+  readonly adapter: FsVaultAdapter;
+  readonly watch: VaultWatch;
+}
+
+/**
+ * Brücke zwischen Renderer und Dateisystem (Bauplan 4.1, Regel 6): Jedes Fenster öffnet höchstens
+ * einen Vault, liest und schreibt ihn über {@link FsVaultAdapter} und bekommt Änderungen auf der
+ * Festplatte als `VAULT_CHANNELS.changed` zugeschickt. Schließt sich das Fenster, endet die
+ * Beobachtung.
+ */
+export function registerVaultIpc(options: VaultIpcOptions): { close(): Promise<void> } {
+  const { ipcMain } = options;
+  const watch = options.watch ?? watchVault;
+  const sessions = new Map<number, VaultSession>();
+  const tracked = new Set<number>();
+
+  async function closeSession(senderId: number): Promise<void> {
+    const session = sessions.get(senderId);
+    sessions.delete(senderId);
+    await session?.watch.close();
+  }
+
+  async function open(sender: VaultIpcSender, requested: unknown): Promise<VaultInfo | null> {
+    const folder = typeof requested === 'string' ? requested : await options.chooseFolder(sender);
+    if (folder === null) return null;
+
+    const root = path.resolve(folder);
+    const entry = await stat(root).catch(() => null);
+    if (!entry?.isDirectory()) throw new Error(`Ordner "${root}" existiert nicht.`);
+
+    await closeSession(sender.id);
+    const adapter = new FsVaultAdapter(root, { trash: options.trash });
+    const session: VaultSession = {
+      adapter,
+      watch: await watch(root, {
+        onChanges: (changes: VaultChange[]) => {
+          if (!sender.isDestroyed()) sender.send(VAULT_CHANNELS.changed, changes);
+        },
+        onError: options.onWatchError,
+      }),
+    };
+    sessions.set(sender.id, session);
+
+    if (!tracked.has(sender.id)) {
+      tracked.add(sender.id);
+      sender.once('destroyed', () => {
+        tracked.delete(sender.id);
+        void closeSession(sender.id);
+      });
+    }
+    return { root, name: path.basename(root) };
+  }
+
+  async function call(sender: VaultIpcSender, method: unknown, args: unknown): Promise<unknown> {
+    const session = sessions.get(sender.id);
+    if (!session) throw new Error('Kein Vault geöffnet.');
+    if (!isVaultMethod(method)) throw new Error(`Unbekannte Vault-Methode "${String(method)}".`);
+    if (!Array.isArray(args)) throw new Error('Argumente müssen eine Liste sein.');
+    const fn = session.adapter[method] as (...params: unknown[]) => Promise<unknown>;
+    return fn.apply(session.adapter, args);
+  }
+
+  ipcMain.handle(VAULT_CHANNELS.open, (event, requested) => open(event.sender, requested));
+  ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
+
+  return {
+    async close() {
+      ipcMain.removeHandler(VAULT_CHANNELS.open);
+      ipcMain.removeHandler(VAULT_CHANNELS.call);
+      await Promise.all([...sessions.keys()].map(closeSession));
+    },
+  };
+}

@@ -21,9 +21,11 @@
     "test:libs": "vitest run",
     "test:renderer": "ng test --watch=false",
     "test:e2e": "npm run build && playwright test",
-    "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit && tsc -p apps/desktop-e2e/tsconfig.json",
+    "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit && tsc -p tsconfig.libs.spec.json --noEmit && tsc -p apps/desktop-e2e/tsconfig.json",
     "check:boundaries": "node tools/check-boundaries.mjs",
-    "check": "npm run check:boundaries && npm run typecheck && npm test",
+    "check:colors": "node tools/check-colors.mjs",
+    "check": "npm run check:boundaries && npm run check:colors && npm run typecheck && npm test",
+    "corpus": "node tools/corpus/run.mjs",
     "ng": "ng"
   },
   "dependencies": {
@@ -34,6 +36,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@parcel/watcher": "^2.6.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -43,6 +46,8 @@
     "@angular/compiler-cli": "^22.3.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.0.0",
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
     "electron": "^45.5.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.0",

@@ -16,7 +16,8 @@ const options = {
   format: 'cjs',
   target: 'node22',
   sourcemap: true,
-  external: ['electron'],
+  // Native Module lädt Electron zur Laufzeit aus node_modules; esbuild kann sie nicht bündeln.
+  external: ['electron', '@parcel/watcher'],
   logLevel: 'info',
 };
 

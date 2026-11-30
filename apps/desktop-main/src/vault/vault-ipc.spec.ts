@@ -1,0 +1,131 @@
+import { VAULT_CHANNELS, type VaultChange } from '@mycel/core';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerVaultIpc, type VaultIpcMain, type VaultIpcSender } from './vault-ipc';
+import type { WatchVaultOptions } from './vault-watcher';
+
+type Handler = Parameters<VaultIpcMain['handle']>[1];
+
+/** Nachbau von `ipcMain`/`WebContents`, gerade genug für die Brücke. */
+function fakeElectron() {
+  const handlers = new Map<string, Handler>();
+  const ipcMain: VaultIpcMain = {
+    handle: (channel, handler) => void handlers.set(channel, handler),
+    removeHandler: (channel) => void handlers.delete(channel),
+  };
+  const destroyListeners: (() => void)[] = [];
+  const sender: VaultIpcSender & { sent: unknown[][] } = {
+    id: 1,
+    sent: [],
+    send: (...args) => void sender.sent.push(args),
+    isDestroyed: () => false,
+    once: (_event, listener) => destroyListeners.push(listener),
+  };
+  const invoke = (channel: string, ...args: unknown[]) => {
+    const handler = handlers.get(channel);
+    if (!handler) throw new Error(`Kein Handler für ${channel}`);
+    return Promise.resolve(handler({ sender }, ...args));
+  };
+  return { ipcMain, handlers, sender, invoke, destroy: () => destroyListeners.forEach((l) => l()) };
+}
+
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'mycel-ipc-'));
+  await writeFile(path.join(root, 'Notiz.md'), '# Notiz');
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+function setup(chosen: string | null = root) {
+  const electron = fakeElectron();
+  const watchers: { options: WatchVaultOptions; close: ReturnType<typeof vi.fn> }[] = [];
+  const bridge = registerVaultIpc({
+    ipcMain: electron.ipcMain,
+    chooseFolder: vi.fn(async () => chosen),
+    trash: vi.fn(async () => {}),
+    watch: async (_root, options) => {
+      const close = vi.fn(async () => {});
+      watchers.push({ options, close });
+      return { close };
+    },
+  });
+  return { ...electron, bridge, watchers };
+}
+
+describe('registerVaultIpc', () => {
+  it('opens the chosen folder and serves adapter calls', async () => {
+    const { invoke } = setup();
+
+    await expect(invoke(VAULT_CHANNELS.open)).resolves.toEqual({
+      root,
+      name: path.basename(root),
+    });
+    await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).resolves.toBe('# Notiz');
+    await invoke(VAULT_CHANNELS.call, 'write', ['Neu.md', 'neu']);
+    await expect(invoke(VAULT_CHANNELS.call, 'list', ['/'])).resolves.toEqual({
+      files: ['Neu.md', 'Notiz.md'],
+      folders: [],
+    });
+  });
+
+  it('returns null when the dialog is cancelled', async () => {
+    const { invoke } = setup(null);
+    await expect(invoke(VAULT_CHANNELS.open)).resolves.toBeNull();
+    await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).rejects.toThrow(
+      'Kein Vault geöffnet.',
+    );
+  });
+
+  it('refuses folders that do not exist', async () => {
+    const { invoke } = setup();
+    await expect(invoke(VAULT_CHANNELS.open, path.join(root, 'fehlt'))).rejects.toThrow(
+      /existiert nicht/,
+    );
+  });
+
+  it('accepts only adapter methods with argument lists', async () => {
+    const { invoke } = setup();
+    await invoke(VAULT_CHANNELS.open);
+    await expect(invoke(VAULT_CHANNELS.call, 'resolve', ['..'])).rejects.toThrow(
+      /Unbekannte Vault-Methode/,
+    );
+    await expect(invoke(VAULT_CHANNELS.call, 'read', 'Notiz.md')).rejects.toThrow(/Liste/);
+  });
+
+  it('forwards disk changes to the window that opened the vault', async () => {
+    const { invoke, sender, watchers } = setup();
+    await invoke(VAULT_CHANNELS.open);
+    const changes: VaultChange[] = [{ type: 'create', path: 'x.md' }];
+
+    watchers[0]?.options.onChanges(changes);
+
+    expect(sender.sent).toEqual([[VAULT_CHANNELS.changed, changes]]);
+  });
+
+  it('stops watching when another vault opens or the window closes', async () => {
+    const { invoke, watchers, destroy } = setup();
+    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
+    expect(watchers[0]?.close).toHaveBeenCalledOnce();
+
+    destroy();
+    await vi.waitFor(() => expect(watchers[1]?.close).toHaveBeenCalledOnce());
+    await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).rejects.toThrow(
+      'Kein Vault geöffnet.',
+    );
+  });
+
+  it('removes its handlers and watchers on close', async () => {
+    const { invoke, handlers, watchers, bridge } = setup();
+    await invoke(VAULT_CHANNELS.open);
+    await bridge.close();
+    expect(handlers.size).toBe(0);
+    expect(watchers[0]?.close).toHaveBeenCalledOnce();
+  });
+});

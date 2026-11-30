@@ -38,8 +38,8 @@ Formulierung, die eine Verbindung zu Obsidian nahelegt.
 **Vitest** ist das Standardwerkzeug für Unit-Tests. Neue Logik bekommt Tests neben der Quelldatei
 (`*.spec.ts`):
 
-- `libs/` (ohne `ui`): `npm run test:libs`, konfiguriert in `vitest.config.mts`; `npx vitest` startet
-  den Watch-Modus
+- `libs/` (ohne `ui`), Main-Prozess und `tools/`: `npm run test:libs`, konfiguriert in
+  `vitest.config.mts`; `npx vitest` startet den Watch-Modus
 - Angular-Code (Renderer, `libs/ui`): `npm run test:renderer`, `ng test` mit Vitest als Runner
 
 **Playwright** kommt bei Bedarf dazu, wenn etwas nur in der laufenden Desktop-App prüfbar ist:
@@ -62,5 +62,5 @@ sind.
 npm run check
 ```
 
-Das prüft Schichtgrenzen, Typen und alle Unit-Tests. Wer an Main-Prozess oder App-Start arbeitet,
-lässt zusätzlich `npm run test:e2e` laufen.
+Das prüft Schichtgrenzen, Farbrollen, Typen und alle Unit-Tests. Wer an Main-Prozess oder
+App-Start arbeitet, lässt zusätzlich `npm run test:e2e` laufen.

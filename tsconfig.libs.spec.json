@@ -1,0 +1,10 @@
+/* Typprüfung der Unit-Tests der Kern-Bibliotheken. Tests laufen unter Vitest in Node und */
+/* dürfen etwa Fixtures vom Dateisystem lesen; die Quellen prüft tsconfig.libs.json ohne Node. */
+{
+  "extends": "./tsconfig.libs.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["libs/*/src/**/*.ts"],
+  "exclude": ["libs/ui/**"]
+}

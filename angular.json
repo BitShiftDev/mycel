@@ -20,6 +20,8 @@
             "browser": "apps/desktop-renderer/src/main.ts",
             "tsConfig": "apps/desktop-renderer/tsconfig.app.json",
             "styles": [
+              "apps/desktop-renderer/src/theme/palette.css",
+              "apps/desktop-renderer/src/theme/roles.css",
               "apps/desktop-renderer/src/styles.css"
             ],
             "outputPath": "dist/desktop-renderer"

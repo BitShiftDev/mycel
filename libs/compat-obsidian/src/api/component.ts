@@ -1,0 +1,140 @@
+import { DisposableGroup, DisposeError } from '@mycel/api-v2';
+import { detachEventRef, type EventRef } from './events';
+
+/**
+ * Zustand je Komponente. Liegt außerhalb der Instanz, damit Unterklassen in Plugins keine
+ * internen Felder überschreiben oder versehentlich lesen.
+ */
+interface ComponentState {
+  loaded: boolean;
+  children: Component[];
+  resources: DisposableGroup;
+}
+
+const states = new WeakMap<Component, ComponentState>();
+
+function stateOf(component: Component): ComponentState {
+  let state = states.get(component);
+  if (!state) {
+    state = { loaded: false, children: [], resources: new DisposableGroup() };
+    states.set(component, state);
+  }
+  return state;
+}
+
+/** Meldet Fehler beim Entladen; ein Fehler darf das Aufräumen der übrigen Teile nicht stoppen. */
+function reportUnloadError(error: unknown): void {
+  const errors = error instanceof DisposeError ? error.errors : [error];
+  for (const cause of errors) console.error('Fehler beim Entladen einer Komponente:', cause);
+}
+
+/**
+ * Lebenszyklus mit automatischem Aufräumen (Bauplan 6.1, Schritt 6): Alles, was über
+ * `register*()` angemeldet wurde, wird beim `unload()` freigegeben, ebenso alle Kinder.
+ */
+export class Component {
+  load(): void {
+    const state = stateOf(this);
+    if (state.loaded) return;
+    state.loaded = true;
+    this.onload();
+    for (const child of [...state.children]) child.load();
+  }
+
+  onload(): void {}
+
+  unload(): void {
+    const state = stateOf(this);
+    if (!state.loaded) return;
+    state.loaded = false;
+
+    try {
+      this.onunload();
+    } catch (error) {
+      reportUnloadError(error);
+    }
+
+    const children = state.children.splice(0);
+    for (const child of children.reverse()) {
+      try {
+        child.unload();
+      } catch (error) {
+        reportUnloadError(error);
+      }
+    }
+
+    const resources = state.resources;
+    state.resources = new DisposableGroup();
+    try {
+      resources.dispose();
+    } catch (error) {
+      reportUnloadError(error);
+    }
+  }
+
+  onunload(): void {}
+
+  addChild<T extends Component>(component: T): T {
+    const state = stateOf(this);
+    state.children.push(component);
+    if (state.loaded) component.load();
+    return component;
+  }
+
+  removeChild<T extends Component>(component: T): T {
+    const children = stateOf(this).children;
+    const index = children.indexOf(component);
+    if (index >= 0) {
+      children.splice(index, 1);
+      component.unload();
+    }
+    return component;
+  }
+
+  register(cb: () => unknown): void {
+    stateOf(this).resources.add(() => void cb());
+  }
+
+  registerEvent(eventRef: EventRef): void {
+    this.register(() => detachEventRef(eventRef));
+  }
+
+  registerDomEvent(
+    el: EventTarget,
+    type: string,
+    callback: (this: HTMLElement, ev: Event) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
+    const listener = callback as EventListener;
+    el.addEventListener(type, listener, options);
+    this.register(() => el.removeEventListener(type, listener, options));
+  }
+
+  registerInterval(id: number): number {
+    this.register(() => globalThis.clearInterval(id));
+    return id;
+  }
+}
+
+/** Ob die Komponente geladen ist; für Loader und Tests, nicht Teil der Plugin-API. */
+export function isComponentLoaded(component: Component): boolean {
+  return stateOf(component).loaded;
+}
+
+/**
+ * Lädt eine Komponente und wartet auf ein asynchrones `onload()`, wie es `Plugin.onload()` sein
+ * darf. Der Loader braucht das, um Fehler beim Start einem Plugin zuzuordnen (Bauplan 6.1,
+ * Schritt 4). Kinder werden erst nach `onload()` geladen, wie bei `load()`.
+ */
+export async function loadComponentAsync(component: Component): Promise<void> {
+  const state = stateOf(component);
+  if (state.loaded) return;
+  state.loaded = true;
+  try {
+    await (component.onload() as unknown);
+  } catch (error) {
+    component.unload();
+    throw error;
+  }
+  for (const child of [...state.children]) child.load();
+}

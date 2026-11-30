@@ -1,5 +1,6 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import path from 'node:path';
+import { registerVaultIpc } from './vault/vault-ipc';
 
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
 const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
@@ -54,6 +55,24 @@ function start(): void {
   }
 
   keepNavigationInside();
+
+  // Vault öffnen und beobachten (Bauplan 5, Phase P0); der Renderer erreicht ihn über IPC.
+  registerVaultIpc({
+    ipcMain,
+    trash: (absolutePath) => shell.trashItem(absolutePath),
+    chooseFolder: async (sender) => {
+      const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === sender.id);
+      const options: Electron.OpenDialogOptions = {
+        title: 'Vault öffnen',
+        properties: ['openDirectory', 'createDirectory'],
+      };
+      const result = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
+    onWatchError: (error) => console.error('Vault-Beobachtung fehlgeschlagen:', error),
+  });
 
   app.on('second-instance', () => {
     const [window] = BrowserWindow.getAllWindows();
