@@ -1,0 +1,9 @@
+/* End-to-End-Tests mit Playwright (Electron). Ausgeführt von `npm run test:e2e`, hier nur Typprüfung. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "../../playwright.config.ts"]
+}

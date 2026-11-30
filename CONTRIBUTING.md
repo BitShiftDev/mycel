@@ -33,11 +33,34 @@ Plugins und Themes sie als Schnittstelle nutzen. Die Implementierung dahinter is
 „Obsidian“ nur beschreibend verwenden: „kompatibel mit Obsidian-Plugins“. Kein Obsidian-Logo, keine
 Formulierung, die eine Verbindung zu Obsidian nahelegt.
 
+## Tests
+
+**Vitest** ist das Standardwerkzeug für Unit-Tests. Neue Logik bekommt Tests neben der Quelldatei
+(`*.spec.ts`):
+
+- `libs/` (ohne `ui`): `npm run test:libs`, konfiguriert in `vitest.config.mts`; `npx vitest` startet
+  den Watch-Modus
+- Angular-Code (Renderer, `libs/ui`): `npm run test:renderer`, `ng test` mit Vitest als Runner
+
+**Playwright** kommt bei Bedarf dazu, wenn etwas nur in der laufenden Desktop-App prüfbar ist:
+Fenster, Main-Prozess, Zusammenspiel von Renderer und Electron, später Plugin-Smoke-Tests. Die Tests
+liegen in `apps/desktop-e2e/src/` (`*.e2e.ts`) und nutzen die Fixtures aus `fixtures.ts`, die
+Electron mit dem letzten Build starten.
+
+```bash
+npm run test:e2e
+```
+
+Das baut die App und startet Playwright im Electron-Modus; einen Browser-Download per
+`npx playwright install` braucht es dafür nicht. Electron benötigt ein Display (unter Linux ohne
+Desktop etwa über `xvfb-run`). Diese Tests laufen nicht in `npm test`, weil sie deutlich langsamer
+sind.
+
 ## Vor jedem Pull Request
 
 ```bash
 npm run check
 ```
 
-Das prüft Schichtgrenzen, Typen und alle Tests. Neue Logik in `libs/` bekommt Unit-Tests neben der
-Quelldatei (`*.spec.ts`).
+Das prüft Schichtgrenzen, Typen und alle Unit-Tests. Wer an Main-Prozess oder App-Start arbeitet,
+lässt zusätzlich `npm run test:e2e` laufen.

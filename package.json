@@ -20,7 +20,8 @@
     "test": "npm run test:libs && npm run test:renderer",
     "test:libs": "vitest run",
     "test:renderer": "ng test --watch=false",
-    "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit",
+    "test:e2e": "npm run build && playwright test",
+    "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit && tsc -p apps/desktop-e2e/tsconfig.json",
     "check:boundaries": "node tools/check-boundaries.mjs",
     "check": "npm run check:boundaries && npm run typecheck && npm test",
     "ng": "ng"
@@ -40,6 +41,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.0.0",
     "electron": "^45.5.0",
     "esbuild": "^0.28.2",

@@ -35,6 +35,7 @@
     { "path": "./apps/desktop-renderer/tsconfig.app.json" },
     { "path": "./apps/desktop-renderer/tsconfig.spec.json" },
     { "path": "./apps/desktop-main/tsconfig.json" },
+    { "path": "./apps/desktop-e2e/tsconfig.json" },
     { "path": "./tsconfig.libs.json" }
   ]
 }
