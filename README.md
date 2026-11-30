@@ -1,65 +1,62 @@
 # Mycel
 
-Desktop-App für Markdown-Vaults, die bestehende Obsidian-Vaults unverändert öffnet und Community-Plugins
-über eine eigene Kompatibilitätsschicht ausführt. Eigener Code, eigener Name; „kompatibel mit
-Obsidian-Plugins“ ist die einzige zulässige Erwähnung der Marke.
+**Mycel** ist eine freie Desktop-App für Notizen in Markdown. Sie öffnet bestehende Obsidian-Vaults
+unverändert und führt Community-Plugins über eine eigene Kompatibilitätsschicht aus: kompatibel mit
+Obsidian-Plugins, aber mit eigenem Code, eigenem Namen und quelloffen.
 
-Der vollständige Plan steht in [`Bauplan Eigene Wissens-App mit Obsidian-Plugin-Kompatibilität.md`](Bauplan%20Eigene%20Wissens-App%20mit%20Obsidian-Plugin-Kompatibilität.md).
-Wer mitarbeitet, liest zuerst [CONTRIBUTING.md](CONTRIBUTING.md) (Clean-Room-Regel).
+Der Name kommt vom Myzel, dem Pilzgeflecht, das unter der Erde alles verbindet, so wie Links die
+Notizen.
 
-## Struktur
+> [!WARNING]
+> Mycel befindet sich in einem sehr frühen Stadium. Es gibt noch keine nutzbare Version und keine
+> fertigen Downloads.
 
-```text
-apps/
-  desktop-main/       Electron-Main-Prozess, gebündelt mit esbuild
-  desktop-renderer/   Angular-App (zoneless): Shell und eigene Views
-libs/
-  core/               Vault, MetadataCache, Workspace-Modell (ohne Angular)
-  markdown/           Lezer-Grammatik, Leseansicht-Renderer
-  api-v2/             eigene Plugin-API
-  compat-obsidian/    Kompatibilitätsschicht und Plugin-Loader
-  worker/             Indexer, Suche, Graph-Layout
-  ui/                 Angular-Komponenten und Services
-  icons/              eigenes Icon-Set (SVG)
-tools/                Build-, Dev- und Prüfskripte
+## Ziele
+
+- **Dateien sind die Wahrheit.** Notizen bleiben normale Markdown-Dateien in einem Ordner. Index und
+  Suche sind nur ein Cache, der sich jederzeit neu aufbauen lässt.
+- **Bestehende Vaults öffnen.** Markdown, Wiki-Links, Frontmatter, [JSON Canvas](https://jsoncanvas.org/),
+  `.base`-Dateien und der Ordner `.obsidian/` werden gelesen, ohne etwas umzuschreiben.
+- **Plugins weiterverwenden.** Community-Plugins sollen ohne Anpassung laufen. Ziel für Version 1.0:
+  85 % der 100 meistgenutzten Plugins, die 20 wichtigsten einzeln geprüft.
+- **Sicherer mit Plugins umgehen.** Plugins sind standardmäßig aus. Vor der Installation zeigt Mycel,
+  worauf ein Plugin zugreift (Dateisystem, Netzwerk, Prozesse).
+- **Offen bleiben.** Quelloffen, ohne Konto und ohne Abhängigkeit von fremden Servern.
+
+## Geplanter Funktionsumfang
+
+Die Reihenfolge folgt dem, was Plugins zuerst voraussetzen:
+
+1. Vault öffnen, Editor mit Live Preview, Tabs und Splits, Dateibaum
+2. Leseansicht, Wiki-Links und Embeds, Backlinks, Tags, Volltextsuche, Befehlspalette
+3. Themes und CSS-Snippets
+4. Properties, Daily Notes, Vorlagen, Gliederung, Graph-Ansicht, Canvas, PDF, Mathe, Diagramme
+5. Bases (Datenbank-Ansichten) und weitere Komfortfunktionen
+6. CLI, Sync, Veröffentlichen, Mobile
+
+## Aus dem Quelltext starten
+
+Voraussetzung: [Node.js](https://nodejs.org/) 22.22 oder neuer.
+
+```bash
+git clone <repository-url> mycel
+cd mycel
+npm install
+npm run dev
 ```
 
-Bibliotheken werden über `@mycel/<name>` importiert (Pfade in `tsconfig.json`).
+`npm run dev` startet die App im Entwicklungsmodus. Beim ersten Start lädt Electron sein Binary nach.
 
-## Schichtgrenzen
+## Mitmachen
 
-`npm run check:boundaries` prüft, wer was importieren darf:
-
-| Projekt | darf importieren | Angular | electron | Node |
-| --- | --- | --- | --- | --- |
-| `core` | – | nein | nein | nein |
-| `markdown` | core | nein | nein | nein |
-| `api-v2` | core, markdown | nein | nein | nein |
-| `compat-obsidian` | api-v2 | nein | nein | nein |
-| `worker` | core, markdown | nein | nein | ja |
-| `ui` | core, api-v2 | ja | nein | nein |
-| `desktop-main` | core | nein | ja | ja |
-
-`compat-obsidian` erreicht `electron` und Node-Module für Plugins nur zur Laufzeit über das native
-`require`, nie per Import.
-
-## Befehle
-
-Voraussetzung: Node ≥ 22.22.
-
-| Befehl | Wirkung |
-| --- | --- |
-| `npm run dev` | Angular-Dev-Server und Main-Prozess im Watch-Modus, dann Electron |
-| `npm run build` | Renderer nach `dist/desktop-renderer`, Main nach `dist/desktop-main` |
-| `npm run electron` | den letzten Build in Electron starten |
-| `npm test` | Vitest für die Bibliotheken, `ng test` für den Renderer |
-| `npm run typecheck` | Typprüfung von Main-Prozess und Bibliotheken |
-| `npm run check` | Schichtgrenzen, Typprüfung und alle Tests |
-
-Electron lädt sein Binary beim ersten `npm run dev` oder `npm run electron` nach.
+Beiträge sind willkommen. Bitte vorher [CONTRIBUTING.md](CONTRIBUTING.md) lesen: Mycel folgt einer
+strengen Clean-Room-Regel und enthält keinen Code aus Obsidian.
 
 ## Lizenz
 
 [Mozilla Public License 2.0](LICENSE). Wer Dateien von Mycel ändert und weitergibt, muss diese
 Änderungen unter derselben Lizenz veröffentlichen. Plugins, Themes und andere eigenständige Dateien
 dürfen unter jeder Lizenz stehen.
+
+Mycel ist ein unabhängiges Projekt und steht in keiner Verbindung zu Obsidian. „Obsidian“ ist eine
+Marke ihrer jeweiligen Inhaber und wird hier nur beschreibend verwendet.
