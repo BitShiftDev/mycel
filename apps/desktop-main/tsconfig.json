@@ -1,0 +1,8 @@
+/* Electron-Main-Prozess. Gebündelt mit esbuild (tools/build-main.mjs), hier nur Typprüfung. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"]
+}

@@ -1,0 +1,52 @@
+{
+  "name": "mycel",
+  "productName": "Mycel",
+  "version": "0.0.0",
+  "description": "Wissens-App für Markdown-Vaults, kompatibel mit Obsidian-Plugins",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "dist/desktop-main/main.cjs",
+  "packageManager": "npm@12.2.3",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "start": "node tools/dev.mjs",
+    "dev": "node tools/dev.mjs",
+    "build": "npm run build:renderer && npm run build:main",
+    "build:renderer": "ng build",
+    "build:main": "node tools/build-main.mjs",
+    "electron": "electron .",
+    "test": "npm run test:libs && npm run test:renderer",
+    "test:libs": "vitest run",
+    "test:renderer": "ng test --watch=false",
+    "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit",
+    "check:boundaries": "node tools/check-boundaries.mjs",
+    "check": "npm run check:boundaries && npm run typecheck && npm test",
+    "ng": "ng"
+  },
+  "dependencies": {
+    "@angular/cdk": "^22.3.0",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@types/node": "^24.0.0",
+    "electron": "^45.5.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.0",
+    "obsidian": "^1.14.4",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

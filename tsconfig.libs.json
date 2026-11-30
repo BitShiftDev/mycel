@@ -1,0 +1,9 @@
+/* Typprüfung der Kern-Bibliotheken ohne Angular (libs/ui gehört zum Angular-Build). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["libs/*/src/**/*.ts"],
+  "exclude": ["libs/ui/**"]
+}

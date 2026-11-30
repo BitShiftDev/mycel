@@ -1,0 +1,57 @@
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.horizontal-main-container {
+  flex: 1;
+  min-height: 0;
+}
+
+.workspace {
+  display: flex;
+  height: 100%;
+}
+
+.workspace-ribbon {
+  width: 44px;
+  background: var(--background-secondary);
+  border-right: 1px solid var(--background-modifier-border);
+}
+
+.mod-left-split,
+.mod-right-split {
+  width: 260px;
+  background: var(--background-secondary);
+}
+
+.mod-left-split {
+  border-right: 1px solid var(--background-modifier-border);
+}
+
+.mod-right-split {
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.workspace-split.mod-root {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mycel-empty-state {
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.mycel-empty-state h1 {
+  color: var(--text-normal);
+}
+
+.status-bar {
+  height: 24px;
+  background: var(--background-secondary);
+  border-top: 1px solid var(--background-modifier-border);
+}
