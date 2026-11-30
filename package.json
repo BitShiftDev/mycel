@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "description": "Wissens-App für Markdown-Vaults, kompatibel mit Obsidian-Plugins",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MPL-2.0",
   "main": "dist/desktop-main/main.cjs",
   "packageManager": "npm@12.2.3",
   "engines": {

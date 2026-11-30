@@ -60,4 +60,6 @@ Electron lädt sein Binary beim ersten `npm run dev` oder `npm run electron` nac
 
 ## Lizenz
 
-Noch nicht entschieden (AGPL-3.0, MPL-2.0 oder MIT, Bauplan Abschnitt 8). Bis dahin `UNLICENSED`.
+[Mozilla Public License 2.0](LICENSE). Wer Dateien von Mycel ändert und weitergibt, muss diese
+Änderungen unter derselben Lizenz veröffentlichen. Plugins, Themes und andere eigenständige Dateien
+dürfen unter jeder Lizenz stehen.
