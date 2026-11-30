@@ -15,26 +15,12 @@
 }
 
 .workspace-ribbon {
-  width: 44px;
+  flex: 0 0 44px;
   background: var(--background-secondary);
   border-right: 1px solid var(--background-modifier-border);
 }
 
-.mod-left-split,
-.mod-right-split {
-  width: 260px;
-  background: var(--background-secondary);
-}
-
-.mod-left-split {
-  border-right: 1px solid var(--background-modifier-border);
-}
-
-.mod-right-split {
-  border-left: 1px solid var(--background-modifier-border);
-}
-
-.workspace-split.mod-root {
+.workspace-split.mycel-welcome {
   flex: 1;
   display: flex;
   align-items: center;
@@ -48,6 +34,26 @@
 
 .mycel-empty-state h1 {
   color: var(--text-normal);
+}
+
+.mycel-empty-state button.mod-cta {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-empty-state button.mod-cta:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.mycel-error-banner {
+  padding: 6px 12px;
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
 }
 
 .status-bar {

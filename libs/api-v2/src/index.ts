@@ -5,10 +5,14 @@
  * Kompatibilitätsschicht bildet Obsidian-Aufrufe darauf ab. Ohne Angular, ohne Node.
  */
 export {
+  EMPTY_VIEW_TYPE,
   MemoryVaultAdapter,
   normalizePath,
+  type LeafMode,
+  type SplitDirection,
   type VaultAdapter,
   type VaultEntryStat,
+  type ViewState,
 } from '@mycel/core';
 export {
   CommandRegistry,
@@ -28,3 +32,15 @@ export {
   type SettingTabContribution,
   type WorkbenchOptions,
 } from './workbench/workbench';
+export { EmptyView, MissingView } from './views/builtin-views';
+export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
+export { ViewRegistry } from './views/view-registry';
+export { Workspace, type WorkspaceEvent, type WorkspaceOptions } from './workspace/workspace';
+export { WorkspaceLeaf } from './workspace/workspace-leaf';
+export type {
+  DockSnapshot,
+  LeafSnapshot,
+  SplitSnapshot,
+  TabsSnapshot,
+  WorkspaceSnapshot,
+} from './workspace/workspace-snapshot';

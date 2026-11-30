@@ -1,0 +1,33 @@
+<div class="workspace-tab-header-container">
+  <div class="workspace-tab-header-container-inner">
+    @for (leaf of group().leaves; track leaf.id) {
+      <div
+        class="workspace-tab-header"
+        [class.is-active]="leaf.id === group().current"
+        [class.mod-active]="leaf.active"
+        [attr.data-type]="leaf.viewType"
+        (auxclick)="$event.button === 1 && closeLeaf(leaf)"
+      >
+        <div class="workspace-tab-header-inner">
+          <button
+            type="button"
+            class="workspace-tab-header-inner-title"
+            [attr.aria-current]="leaf.id === group().current ? 'page' : null"
+            (click)="activateLeaf(leaf)"
+          >
+            {{ leaf.title }}
+          </button>
+          <button
+            type="button"
+            class="workspace-tab-header-inner-close-button"
+            [attr.aria-label]="'Tab „' + leaf.title + '“ schließen'"
+            (click)="closeLeaf(leaf)"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+</div>
+<div class="workspace-tab-container" [myLeafSlot]="leafIds()"></div>

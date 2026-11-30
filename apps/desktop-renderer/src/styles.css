@@ -13,3 +13,12 @@ body {
   color: var(--text-normal);
   font-family: system-ui, sans-serif;
 }
+
+/* Übergangsansicht für Notizen, bis der Editor kommt (libs/ui, note-preview). */
+.mycel-note-preview {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  line-height: 1.6;
+}

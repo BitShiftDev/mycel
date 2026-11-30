@@ -1,0 +1,174 @@
+import {
+  DEFAULT_DOCK_SIZE,
+  LayoutDock,
+  LayoutLeaf,
+  LayoutSplit,
+  LayoutTabs,
+  type SplitDirection,
+  type ViewState,
+} from './layout-nodes';
+
+export interface LeafJson {
+  readonly id: string;
+  readonly type: 'leaf';
+  readonly view: ViewState;
+}
+
+export interface TabsJson {
+  readonly id: string;
+  readonly type: 'tabs';
+  readonly current: number;
+  readonly children: readonly LeafJson[];
+}
+
+export interface SplitJson {
+  readonly id: string;
+  readonly type: 'split';
+  readonly direction: SplitDirection;
+  readonly children: readonly (SplitJson | TabsJson)[];
+}
+
+export interface DockJson {
+  readonly id: string;
+  readonly type: 'dock';
+  readonly collapsed: boolean;
+  readonly size: number;
+  readonly children: readonly (SplitJson | TabsJson)[];
+}
+
+/** Gespeichertes Layout in `.mycel/workspace.json`; eigenes Format, nicht Obsidians. */
+export interface LayoutJson {
+  readonly version: 1;
+  readonly main: SplitJson;
+  readonly left: DockJson;
+  readonly right: DockJson;
+  readonly active: string | null;
+}
+
+/** Das gespeicherte Layout ist unbrauchbar; die App beginnt dann mit einem neuen. */
+export class LayoutParseError extends Error {
+  constructor(message: string) {
+    super(`Gespeichertes Layout ist ungültig: ${message}`);
+    this.name = 'LayoutParseError';
+  }
+}
+
+export interface ParsedLayout {
+  readonly main: LayoutSplit;
+  readonly left: LayoutDock;
+  readonly right: LayoutDock;
+  readonly active: LayoutLeaf | null;
+}
+
+type Json = Record<string, unknown>;
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Baut den Layout-Baum aus JSON. Die Datei liegt im Vault und kann von Hand oder von einer
+ * anderen Version bearbeitet worden sein; deshalb wird jeder Knoten geprüft, statt dem Inhalt zu
+ * vertrauen. Leere Tab-Gruppen fallen weg.
+ */
+export function parseLayout(json: unknown): ParsedLayout {
+  if (!isObject(json)) throw new LayoutParseError('kein Objekt');
+  if (json['version'] !== 1) throw new LayoutParseError(`Version ${String(json['version'])}`);
+
+  const ids = new Set<string>();
+  const leaves = new Map<string, LayoutLeaf>();
+
+  const id = (node: Json): string => {
+    const value = node['id'];
+    if (typeof value !== 'string' || value === '') throw new LayoutParseError('ID fehlt');
+    if (ids.has(value)) throw new LayoutParseError(`ID "${value}" doppelt`);
+    ids.add(value);
+    return value;
+  };
+
+  const children = (node: Json): unknown[] => {
+    const value = node['children'];
+    if (!Array.isArray(value)) throw new LayoutParseError('Kinderliste fehlt');
+    return value;
+  };
+
+  const viewState = (value: unknown): ViewState => {
+    if (!isObject(value) || typeof value['type'] !== 'string') {
+      throw new LayoutParseError('View-Zustand ohne Typ');
+    }
+    const state = value['state'];
+    return {
+      type: value['type'],
+      ...(isObject(state) ? { state } : {}),
+      ...(value['pinned'] === true ? { pinned: true } : {}),
+    };
+  };
+
+  const tabs = (node: Json, parent: LayoutSplit): LayoutTabs | null => {
+    const result = new LayoutTabs(id(node), parent);
+    for (const child of children(node)) {
+      if (!isObject(child) || child['type'] !== 'leaf') throw new LayoutParseError('Tab erwartet');
+      const leaf = new LayoutLeaf(id(child), result, viewState(child['view']));
+      result.children.push(leaf);
+      leaves.set(leaf.id, leaf);
+    }
+    const current = node['current'];
+    result.current =
+      typeof current === 'number' && Number.isInteger(current)
+        ? Math.max(0, Math.min(current, result.children.length - 1))
+        : 0;
+    return result.children.length > 0 ? result : null;
+  };
+
+  const fill = (target: LayoutSplit, node: Json): void => {
+    for (const child of children(node)) {
+      if (!isObject(child)) throw new LayoutParseError('Knoten erwartet');
+      let parsed: LayoutSplit | LayoutTabs | null;
+      if (child['type'] === 'tabs') {
+        parsed = tabs(child, target);
+      } else if (child['type'] === 'split') {
+        parsed = split(child, target);
+      } else {
+        throw new LayoutParseError(`unbekannter Knotentyp "${String(child['type'])}"`);
+      }
+      if (parsed) target.children.push(parsed);
+    }
+  };
+
+  const direction = (value: unknown): SplitDirection => {
+    if (value !== 'vertical' && value !== 'horizontal') {
+      throw new LayoutParseError(`Richtung "${String(value)}"`);
+    }
+    return value;
+  };
+
+  const split = (node: Json, parent: LayoutSplit | null): LayoutSplit | null => {
+    const result = new LayoutSplit(id(node), parent, direction(node['direction']));
+    fill(result, node);
+    return result.children.length > 0 || !parent ? result : null;
+  };
+
+  const dock = (value: unknown, side: 'left' | 'right'): LayoutDock => {
+    if (!isObject(value) || value['type'] !== 'dock') throw new LayoutParseError(`Seite ${side}`);
+    const size = value['size'];
+    const result = new LayoutDock(
+      id(value),
+      side,
+      value['collapsed'] === true,
+      typeof size === 'number' && Number.isFinite(size) ? size : DEFAULT_DOCK_SIZE,
+    );
+    fill(result, value);
+    return result;
+  };
+
+  const mainJson = json['main'];
+  if (!isObject(mainJson) || mainJson['type'] !== 'split') {
+    throw new LayoutParseError('Hauptbereich fehlt');
+  }
+  const main = split(mainJson, null) as LayoutSplit;
+  const left = dock(json['left'], 'left');
+  const right = dock(json['right'], 'right');
+  const activeId = json['active'];
+  const active = typeof activeId === 'string' ? (leaves.get(activeId) ?? null) : null;
+  return { main, left, right, active };
+}

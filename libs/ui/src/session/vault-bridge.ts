@@ -1,0 +1,18 @@
+import { InjectionToken } from '@angular/core';
+import type { IpcInvoke, Unsubscribe, VaultChange, VaultInfo } from '@mycel/core';
+
+/**
+ * Verbindung zum Main-Prozess für den Vault-Zugriff (Bauplan 4.1, Regel 6). Die Renderer-App
+ * stellt sie aus `ipcRenderer` bereit; `libs/ui` kennt `electron` nicht (Schichtgrenzen).
+ */
+export interface VaultBridge {
+  /** Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner. `null` bei Abbruch. */
+  open(path?: string): Promise<VaultInfo | null>;
+  readonly invoke: IpcInvoke;
+  onChanged(listener: (changes: VaultChange[]) => void): Unsubscribe;
+}
+
+/** `null`, wenn die App nicht in Electron läuft, etwa im Browser oder in Unit-Tests. */
+export const VAULT_BRIDGE = new InjectionToken<VaultBridge | null>('VAULT_BRIDGE', {
+  factory: () => null,
+});

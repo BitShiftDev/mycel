@@ -1,0 +1,83 @@
+import type { LayoutLeaf, ViewState } from '@mycel/core';
+import type { WorkspaceView } from '../views/view';
+import type { Workspace } from './workspace';
+
+/**
+ * Ein Tab zur Laufzeit: verbindet den Knoten im Layout-Modell mit seiner View und seinem DOM.
+ *
+ * {@link containerEl} (`.workspace-leaf`) ist reines DOM. Die Angular-Shell hängt es nur in ihre
+ * Tab-Gruppe, rendert aber nie hinein (Bauplan 4.1, Regel 3).
+ */
+export class WorkspaceLeaf {
+  readonly containerEl: HTMLElement;
+  private currentView: WorkspaceView | null = null;
+  /** Kette der View-Wechsel dieses Tabs; es läuft nie mehr als einer gleichzeitig. */
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(
+    readonly workspace: Workspace,
+    readonly model: LayoutLeaf,
+    document: Document,
+  ) {
+    this.containerEl = document.createElement('div');
+    this.containerEl.className = 'workspace-leaf';
+    this.containerEl.dataset['leafId'] = model.id;
+  }
+
+  get id(): string {
+    return this.model.id;
+  }
+
+  /** Die laufende View; `null`, solange die erste noch geöffnet wird. */
+  get view(): WorkspaceView | null {
+    return this.currentView;
+  }
+
+  /** Zustand zum Speichern: Typ und Zustand der laufenden View, sonst der aus dem Layout. */
+  getViewState(): ViewState {
+    const view = this.currentView;
+    const pinned = this.model.view.pinned ? { pinned: true } : {};
+    if (!view) return this.model.view;
+    return { type: view.getViewType(), state: view.getState(), ...pinned };
+  }
+
+  /** Wechselt die View oder ihren Zustand; erfüllt sich, wenn die View bereit ist. */
+  setViewState(state: ViewState): Promise<void> {
+    return this.workspace.setViewState(this, state);
+  }
+
+  getDisplayText(): string {
+    return this.currentView?.getDisplayText() ?? '';
+  }
+
+  /** Schließt den Tab. */
+  detach(): void {
+    this.workspace.detachLeaf(this);
+  }
+
+  setPinned(pinned: boolean): void {
+    this.workspace.layout.setPinned(this.model, pinned);
+  }
+
+  /** Views melden hierüber, dass sich Titel oder Icon geändert haben. */
+  updateHeader(): void {
+    this.workspace.notifyHeaderChange(this);
+  }
+
+  /** Wartet, bis alle angefangenen View-Wechsel abgeschlossen sind. */
+  whenIdle(): Promise<void> {
+    return this.queue;
+  }
+
+  /** Nur für den Workspace: reiht einen View-Wechsel ein. */
+  enqueue(task: () => Promise<void>): Promise<void> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Nur für den Workspace: setzt die laufende View. */
+  setView(view: WorkspaceView | null): void {
+    this.currentView = view;
+  }
+}

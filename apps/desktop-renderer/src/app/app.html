@@ -1,16 +1,34 @@
 <div class="app-container">
   <div class="horizontal-main-container">
     <div class="workspace">
-      <div class="workspace-ribbon mod-left"></div>
-      <div class="workspace-split mod-horizontal mod-left-split"></div>
-      <div class="workspace-split mod-vertical mod-root">
-        <div class="mycel-empty-state">
-          <h1>{{ appName }}</h1>
-          <p>Noch kein Vault geöffnet.</p>
+      <!-- Ribbon und Statusleiste füllen Plugins als reines DOM; Angular rendert nicht hinein. -->
+      <div #ribbon class="workspace-ribbon side-dock-ribbon mod-left"></div>
+      @if (session.layout(); as layout) {
+        <my-sidedock [dock]="layout.left" />
+        <my-split-pane class="mod-root" [split]="layout.main" />
+        <my-sidedock [dock]="layout.right" />
+      } @else {
+        <div class="workspace-split mod-vertical mod-root mycel-welcome">
+          <div class="mycel-empty-state">
+            <h1>{{ appName }}</h1>
+            <p>Noch kein Vault geöffnet.</p>
+            @if (session.canOpen) {
+              <button
+                type="button"
+                class="mod-cta"
+                [disabled]="session.opening()"
+                (click)="openVault()"
+              >
+                Vault öffnen …
+              </button>
+            }
+          </div>
         </div>
-      </div>
-      <div class="workspace-split mod-horizontal mod-right-split"></div>
+      }
     </div>
   </div>
-  <div class="status-bar"></div>
+  @if (session.error(); as error) {
+    <div class="mycel-error-banner" role="alert">{{ error }}</div>
+  }
+  <div #statusBar class="status-bar"></div>
 </div>

@@ -2,6 +2,7 @@ import type { VaultAdapter } from '@mycel/core';
 import { CommandRegistry } from '../commands/command-registry';
 import { IconRegistry } from '../icons/icon-registry';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
+import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
 
 /** Ein Tab im Einstellungsdialog. Den Inhalt füllt der Beitragende als reines DOM. */
@@ -37,6 +38,8 @@ export class Workbench {
   readonly vault: VaultAdapter;
   readonly commands = new CommandRegistry();
   readonly settingTabs = new ContributionList<SettingTabContribution>();
+  /** View-Typen und Dateiendungen, die der Workspace öffnen kann. */
+  readonly views = new ViewRegistry();
   readonly icons: IconRegistry;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;

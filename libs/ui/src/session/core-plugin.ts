@@ -1,0 +1,30 @@
+import { EnvironmentInjector, InjectionToken } from '@angular/core';
+import type { DisposableGroup, Workbench, Workspace } from '@mycel/api-v2';
+import type { Vault } from '@mycel/core';
+
+/** Was ein internes Plugin beim Laden bekommt. */
+export interface CorePluginContext {
+  readonly workbench: Workbench;
+  readonly vault: Vault;
+  /** Für Views mit Angular-Inhalt. */
+  readonly injector: EnvironmentInjector;
+  /** Wird freigegeben, wenn der Vault geschlossen wird. */
+  readonly disposables: DisposableGroup;
+}
+
+/**
+ * Ein internes Plugin: eigene Funktionen wie der Dateibaum nutzen dieselben Erweiterungspunkte
+ * wie Plugins von außen (Bauplan 1, Grundsatz 2).
+ */
+export interface CorePlugin {
+  readonly id: string;
+  /** Meldet Views, Befehle usw. an, bevor das Layout wiederhergestellt wird. */
+  load(context: CorePluginContext): void;
+  /** Nach dem Wiederherstellen, etwa um einen Tab in der Seitenleiste anzulegen. */
+  onLayoutReady?(workspace: Workspace): Promise<void> | void;
+}
+
+/** Die internen Plugins der App, in Ladereihenfolge. */
+export const CORE_PLUGINS = new InjectionToken<readonly CorePlugin[]>('CORE_PLUGINS', {
+  factory: () => [],
+});

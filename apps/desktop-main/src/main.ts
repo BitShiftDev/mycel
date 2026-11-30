@@ -5,6 +5,12 @@ import { registerVaultIpc } from './vault/vault-ipc';
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
 const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
 
+/**
+ * Eigenes Profilverzeichnis, etwa für E2E-Tests: Sie laufen dann neben einer offenen Mycel-Instanz,
+ * statt am Single-Instance-Lock zu scheitern, und lassen das echte Profil unberührt.
+ */
+const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
+
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -49,6 +55,7 @@ function keepNavigationInside(): void {
 }
 
 function start(): void {
+  if (userDataDir) app.setPath('userData', userDataDir);
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;

@@ -1,0 +1,193 @@
+import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
+import { DisposableGroup, Workbench, Workspace, type WorkspaceSnapshot } from '@mycel/api-v2';
+import {
+  IpcVaultAdapter,
+  LayoutParseError,
+  Vault,
+  WorkspaceLayout,
+  type VaultAdapter,
+  type VaultInfo,
+} from '@mycel/core';
+import { CORE_PLUGINS } from './core-plugin';
+import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
+
+/** Container der App-Shell, in die Plugins Ribbon- und Statusleisten-Einträge hängen. */
+export interface ShellElements {
+  readonly ribbonEl: HTMLElement;
+  readonly statusBarEl: HTMLElement;
+}
+
+/** Eigener Ordner für Layout und Einstellungen, getrennt von `.obsidian/` (Bauplan 7). */
+export const LAYOUT_FILE = '.mycel/workspace.json';
+const SAVE_DELAY_MS = 1000;
+
+interface OpenVault {
+  readonly info: VaultInfo;
+  readonly vault: Vault;
+  readonly workbench: Workbench;
+  readonly workspace: Workspace;
+  readonly disposables: DisposableGroup;
+}
+
+function serializeLayout(workspace: Workspace): string {
+  return JSON.stringify(workspace.serialize(), null, 2);
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Der geöffnete Vault als Angular-Zustand: dünne Hülle um Vault-Modell, Workbench und Workspace
+ * aus den Kern-Bibliotheken, die deren Ereignisse als Signals bereitstellt (Bauplan 4.1, Regel 2).
+ * Lädt beim Öffnen die internen Plugins und das gespeicherte Layout und speichert es bei jeder
+ * Änderung verzögert zurück.
+ */
+@Service()
+export class VaultSession {
+  private readonly bridge = inject(VAULT_BRIDGE);
+  private readonly corePlugins = inject(CORE_PLUGINS);
+  private readonly injector = inject(EnvironmentInjector);
+  private readonly document = inject(DOCUMENT);
+
+  private readonly current = signal<OpenVault | null>(null);
+  readonly info = computed(() => this.current()?.info ?? null);
+  readonly vault = computed(() => this.current()?.vault ?? null);
+  readonly workspace = computed(() => this.current()?.workspace ?? null);
+  /** Layout für die Shell; neu bei jeder Änderung von Struktur, Titeln oder aktivem Tab. */
+  readonly layout = signal<WorkspaceSnapshot | null>(null);
+  /** Zählt Änderungen an der Dateistruktur (anlegen, löschen, umbenennen). */
+  readonly treeVersion = signal(0);
+  readonly error = signal<string | null>(null);
+  readonly opening = signal(false);
+  /** Ob Vaults geöffnet werden können; nur in Electron. */
+  readonly canOpen = this.bridge !== null;
+
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastSaved = '';
+
+  /** Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner. Ein offener Vault wird ersetzt. */
+  async open(shell: ShellElements, path?: string): Promise<void> {
+    const bridge = this.bridge;
+    if (!bridge) {
+      this.error.set('Vaults lassen sich nur in der Desktop-App öffnen.');
+      return;
+    }
+    this.opening.set(true);
+    this.error.set(null);
+    try {
+      // Zuerst speichern: Nach `bridge.open` gehört der Adapter im Main-Prozess schon dem neuen Vault.
+      await this.flushSave();
+      const info = await bridge.open(path);
+      if (!info) return;
+      await this.disposeCurrent();
+      this.current.set(await this.load(bridge, info, shell));
+      this.updateLayout();
+      for (const plugin of this.corePlugins)
+        await plugin.onLayoutReady?.(this.requireOpen().workspace);
+      await this.requireOpen().workspace.whenIdle();
+    } catch (error) {
+      this.error.set(`Vault konnte nicht geöffnet werden: ${messageOf(error)}`);
+    } finally {
+      this.opening.set(false);
+    }
+  }
+
+  /** Speichert das Layout und schließt den Vault. */
+  async close(): Promise<void> {
+    await this.flushSave();
+    await this.disposeCurrent();
+  }
+
+  private async load(
+    bridge: VaultBridge,
+    info: VaultInfo,
+    shell: ShellElements,
+  ): Promise<OpenVault> {
+    const adapter = new IpcVaultAdapter(bridge.invoke);
+    const vault = new Vault(adapter, { name: info.name });
+    const disposables = new DisposableGroup();
+    const report = (error: unknown) => this.error.set(messageOf(error));
+
+    disposables.add(bridge.onChanged((changes) => void vault.applyChanges(changes).catch(report)));
+    disposables.add(
+      vault.on((event) => {
+        if (event.type !== 'modify') this.treeVersion.update((version) => version + 1);
+      }),
+    );
+    await vault.load();
+
+    const workbench = new Workbench({ document: this.document, vault: adapter, ...shell });
+    const context = { workbench, vault, injector: this.injector, disposables };
+    for (const plugin of this.corePlugins) plugin.load(context);
+
+    const layout = await this.loadLayout(adapter);
+    const workspace = new Workspace({
+      document: this.document,
+      layout,
+      views: workbench.views,
+      onError: report,
+    });
+    disposables.add(
+      workspace.on((event) => {
+        if (event.type === 'active-leaf-change') return;
+        this.updateLayout();
+        this.scheduleSave();
+      }),
+    );
+    this.lastSaved = serializeLayout(workspace);
+    return { info, vault, workbench, workspace, disposables };
+  }
+
+  /** Gespeichertes Layout oder ein neues, wenn es fehlt oder kaputt ist. */
+  private async loadLayout(adapter: VaultAdapter): Promise<WorkspaceLayout> {
+    const stat = await adapter.stat(LAYOUT_FILE);
+    if (stat?.type !== 'file') return WorkspaceLayout.create();
+    try {
+      return WorkspaceLayout.fromJSON(JSON.parse(await adapter.read(LAYOUT_FILE)));
+    } catch (error) {
+      if (!(error instanceof LayoutParseError || error instanceof SyntaxError)) throw error;
+      console.warn(`${LAYOUT_FILE} wird ignoriert:`, error.message);
+      return WorkspaceLayout.create();
+    }
+  }
+
+  private updateLayout(): void {
+    this.layout.set(this.current()?.workspace.snapshot() ?? null);
+  }
+
+  private scheduleSave(): void {
+    if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => void this.flushSave(), SAVE_DELAY_MS);
+  }
+
+  private async flushSave(): Promise<void> {
+    if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const open = this.current();
+    if (!open) return;
+    const json = serializeLayout(open.workspace);
+    if (json === this.lastSaved) return;
+    try {
+      await open.vault.adapter.write(LAYOUT_FILE, json);
+      this.lastSaved = json;
+    } catch (error) {
+      this.error.set(`Layout konnte nicht gespeichert werden: ${messageOf(error)}`);
+    }
+  }
+
+  private async disposeCurrent(): Promise<void> {
+    const open = this.current();
+    if (!open) return;
+    this.current.set(null);
+    this.layout.set(null);
+    await open.workspace.dispose();
+    open.disposables.dispose();
+  }
+
+  private requireOpen(): OpenVault {
+    const open = this.current();
+    if (!open) throw new Error('Kein Vault geöffnet.');
+    return open;
+  }
+}

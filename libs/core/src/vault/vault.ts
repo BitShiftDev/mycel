@@ -1,0 +1,376 @@
+import { Emitter, type Unsubscribe } from '../events/emitter';
+import { normalizePath } from './normalize-path';
+import type { VaultAdapter, VaultEntryStat } from './vault-adapter';
+import { VaultFile, VaultFolder, type VaultEntry, type VaultFileStat } from './vault-entry';
+import type { VaultChange } from './vault-ipc';
+
+/** Änderung am Vault-Modell, egal ob aus der App oder von der Festplatte. */
+export type VaultEvent =
+  | { readonly type: 'create'; readonly entry: VaultEntry }
+  | { readonly type: 'modify'; readonly entry: VaultFile }
+  | { readonly type: 'delete'; readonly entry: VaultEntry }
+  | { readonly type: 'rename'; readonly entry: VaultEntry; readonly oldPath: string };
+
+export interface VaultOptions {
+  /** Angezeigter Name, üblicherweise der Ordnername. */
+  readonly name?: string;
+  /** Fehler aus Listenern; Standard ist `console.error`. */
+  readonly onListenerError?: (error: unknown) => void;
+}
+
+/**
+ * Versteckt sind Einträge, deren Pfad einen Bestandteil mit Punkt am Anfang hat: `.obsidian/`,
+ * `.mycel/`, `.git/`, `.trash/`. Sie gehören nicht zu den Notizen und erscheinen weder im Modell
+ * noch im Dateibaum; Konfiguration liest man direkt über den Adapter (Bauplan 7).
+ */
+export function isHiddenPath(path: string): boolean {
+  return path.split('/').some((part) => part.startsWith('.'));
+}
+
+function parentPathOf(path: string): string {
+  const index = path.lastIndexOf('/');
+  return index < 0 ? '/' : path.slice(0, index);
+}
+
+function toFileStat(stat: VaultEntryStat): VaultFileStat {
+  return { ctime: stat.ctime, mtime: stat.mtime, size: stat.size };
+}
+
+function sameStat(a: VaultFileStat, b: VaultFileStat): boolean {
+  return a.mtime === b.mtime && a.size === b.size;
+}
+
+/**
+ * Das Vault-Modell: Baum aus Dateien und Ordnern über einem {@link VaultAdapter}.
+ *
+ * Dateien sind die Wahrheit (Bauplan 1, Grundsatz 1): Das Modell ist nur ein Abbild und folgt
+ * Änderungen auf der Festplatte über {@link applyChanges}. Alle Schreibvorgänge und alle
+ * Änderungen vom Watcher laufen nacheinander durch eine Warteschlange. So meldet der Watcher eine
+ * Datei, die die App gerade selbst geschrieben hat, nicht noch einmal als neu oder geändert:
+ * Stimmen Änderungszeit und Größe, ist nichts passiert.
+ */
+export class Vault {
+  readonly adapter: VaultAdapter;
+  readonly name: string;
+  readonly root = new VaultFolder('/', null);
+  private readonly entries = new Map<string, VaultEntry>([['/', this.root]]);
+  private readonly contentCache = new Map<VaultFile, string>();
+  private readonly events: Emitter<VaultEvent>;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(adapter: VaultAdapter, options: VaultOptions = {}) {
+    this.adapter = adapter;
+    this.name = options.name ?? '';
+    this.events = new Emitter(options.onListenerError);
+  }
+
+  on(listener: (event: VaultEvent) => void): Unsubscribe {
+    return this.events.on(listener);
+  }
+
+  /**
+   * Liest den ganzen Baum vom Adapter. Meldet jeden gefundenen Eintrag als `create`, wie es die
+   * Plugin-API für den ersten Ladevorgang beschreibt (`Vault.on('create')` in `obsidian.d.ts`).
+   */
+  load(): Promise<void> {
+    return this.enqueue(() => this.loadFolder(this.root));
+  }
+
+  getEntry(path: string): VaultEntry | null {
+    return this.entries.get(normalizePath(path)) ?? null;
+  }
+
+  getFile(path: string): VaultFile | null {
+    const entry = this.getEntry(path);
+    return entry instanceof VaultFile ? entry : null;
+  }
+
+  getFolder(path: string): VaultFolder | null {
+    const entry = this.getEntry(path);
+    return entry instanceof VaultFolder ? entry : null;
+  }
+
+  /** Alle Einträge außer dem Stamm. */
+  allEntries(): VaultEntry[] {
+    return [...this.entries.values()].filter((entry) => entry !== this.root);
+  }
+
+  files(): VaultFile[] {
+    return [...this.entries.values()].filter((entry) => entry instanceof VaultFile);
+  }
+
+  markdownFiles(): VaultFile[] {
+    return this.files().filter((file) => file.extension === 'md');
+  }
+
+  /** Liest direkt vom Adapter; für Inhalte, die danach geändert werden sollen. */
+  async read(file: VaultFile): Promise<string> {
+    const data = await this.adapter.read(file.path);
+    this.contentCache.set(file, data);
+    return data;
+  }
+
+  /** Liest aus dem Zwischenspeicher, falls die Datei seit dem letzten Lesen unverändert ist. */
+  async cachedRead(file: VaultFile): Promise<string> {
+    return this.contentCache.get(file) ?? this.read(file);
+  }
+
+  readBinary(file: VaultFile): Promise<ArrayBuffer> {
+    return this.adapter.readBinary(file.path);
+  }
+
+  /** Legt eine Textdatei an; fehlende Ordner entstehen mit. Wirft, wenn es den Pfad schon gibt. */
+  create(path: string, data: string): Promise<VaultFile> {
+    return this.enqueue(async () => {
+      const target = this.checkNewPath(path);
+      await this.adapter.write(target, data);
+      const file = await this.syncFile(target);
+      this.contentCache.set(file, data);
+      return file;
+    });
+  }
+
+  createBinary(path: string, data: ArrayBuffer): Promise<VaultFile> {
+    return this.enqueue(async () => {
+      const target = this.checkNewPath(path);
+      await this.adapter.writeBinary(target, data);
+      return this.syncFile(target);
+    });
+  }
+
+  createFolder(path: string): Promise<VaultFolder> {
+    return this.enqueue(async () => {
+      const target = this.checkNewPath(path);
+      await this.adapter.mkdir(target);
+      return this.ensureFolder(target);
+    });
+  }
+
+  modify(file: VaultFile, data: string): Promise<void> {
+    return this.enqueue(async () => {
+      this.checkKnown(file);
+      await this.adapter.write(file.path, data);
+      await this.refreshFile(file, true);
+      this.contentCache.set(file, data);
+    });
+  }
+
+  modifyBinary(file: VaultFile, data: ArrayBuffer): Promise<void> {
+    return this.enqueue(async () => {
+      this.checkKnown(file);
+      await this.adapter.writeBinary(file.path, data);
+      this.contentCache.delete(file);
+      await this.refreshFile(file, true);
+    });
+  }
+
+  /** Liest, verändert und schreibt in einem Schritt der Warteschlange; liefert den neuen Text. */
+  process(file: VaultFile, fn: (data: string) => string): Promise<string> {
+    return this.enqueue(async () => {
+      this.checkKnown(file);
+      const data = fn(await this.adapter.read(file.path));
+      await this.adapter.write(file.path, data);
+      await this.refreshFile(file, true);
+      this.contentCache.set(file, data);
+      return data;
+    });
+  }
+
+  append(file: VaultFile, data: string): Promise<void> {
+    return this.process(file, (current) => current + data).then(() => undefined);
+  }
+
+  /**
+   * Benennt um oder verschiebt. Bei Ordnern meldet der Vault `rename` für den Ordner und für jeden
+   * enthaltenen Eintrag mit dessen altem Pfad, damit Indizes jeden Pfad nachziehen können.
+   */
+  rename(entry: VaultEntry, newPath: string): Promise<void> {
+    return this.enqueue(async () => {
+      this.checkKnown(entry);
+      if (entry === this.root) throw new Error('Der Vault-Stamm lässt sich nicht umbenennen.');
+      const target = this.checkNewPath(newPath);
+      if (entry instanceof VaultFolder && target.startsWith(`${entry.path}/`)) {
+        throw new Error(`"${entry.path}" lässt sich nicht in sich selbst verschieben.`);
+      }
+      await this.adapter.rename(entry.path, target);
+      this.moveEntry(entry, target);
+    });
+  }
+
+  /** Verschiebt in den Papierkorb des Systems; endgültiges Löschen gibt es nicht. */
+  trash(entry: VaultEntry): Promise<void> {
+    return this.enqueue(async () => {
+      this.checkKnown(entry);
+      if (entry === this.root) throw new Error('Der Vault-Stamm lässt sich nicht löschen.');
+      await this.adapter.trash(entry.path);
+      this.removeEntry(entry);
+    });
+  }
+
+  /**
+   * Übernimmt Änderungen von der Festplatte (Watcher). Jede Änderung wird gegen den Adapter
+   * geprüft, statt ihr blind zu glauben: Die Meldungen kommen gebündelt und mit Verzögerung, die
+   * Datei kann inzwischen schon wieder anders aussehen.
+   */
+  applyChanges(changes: readonly VaultChange[]): Promise<void> {
+    return this.enqueue(async () => {
+      for (const change of changes) {
+        const path = normalizePath(change.path);
+        if (path === '/' || isHiddenPath(path)) continue;
+        await this.syncPath(path);
+      }
+    });
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async loadFolder(folder: VaultFolder): Promise<void> {
+    const { files, folders } = await this.adapter.list(folder.path);
+    for (const path of folders) {
+      if (isHiddenPath(path) || this.entries.has(path)) continue;
+      await this.loadFolder(this.addFolder(path, folder));
+    }
+    for (const path of files) {
+      if (isHiddenPath(path) || this.entries.has(path)) continue;
+      const stat = await this.adapter.stat(path);
+      if (stat?.type === 'file') this.addFile(path, folder, toFileStat(stat));
+    }
+  }
+
+  /** Gleicht einen Pfad mit dem Adapter ab und meldet, was sich geändert hat. */
+  private async syncPath(path: string): Promise<void> {
+    const stat = await this.adapter.stat(path);
+    const existing = this.entries.get(path);
+
+    if (!stat) {
+      if (existing) this.removeEntry(existing);
+      return;
+    }
+    if (existing && (stat.type === 'file') !== existing instanceof VaultFile) {
+      this.removeEntry(existing);
+    } else if (existing instanceof VaultFile) {
+      this.updateStat(existing, toFileStat(stat), false);
+      return;
+    } else if (existing) {
+      return;
+    }
+
+    if (stat.type === 'file') {
+      this.addFile(path, this.ensureFolder(parentPathOf(path)), toFileStat(stat));
+    } else {
+      // Ein von außen hineinkopierter Ordner kommt oft als eine einzige Meldung.
+      await this.loadFolder(this.ensureFolder(path));
+    }
+  }
+
+  private async syncFile(path: string): Promise<VaultFile> {
+    await this.syncPath(path);
+    const file = this.entries.get(path);
+    if (!(file instanceof VaultFile)) throw new Error(`Datei "${path}" fehlt nach dem Schreiben.`);
+    return file;
+  }
+
+  /** Liest die Metadaten neu; `force` meldet `modify` auch bei gleicher Zeit und Größe. */
+  private async refreshFile(file: VaultFile, force: boolean): Promise<void> {
+    const stat = await this.adapter.stat(file.path);
+    if (stat?.type !== 'file') {
+      this.removeEntry(file);
+      return;
+    }
+    this.updateStat(file, toFileStat(stat), force);
+  }
+
+  private updateStat(file: VaultFile, stat: VaultFileStat, force: boolean): void {
+    if (!force && sameStat(file.stat, stat)) return;
+    file.stat = stat;
+    this.contentCache.delete(file);
+    this.events.emit({ type: 'modify', entry: file });
+  }
+
+  private ensureFolder(path: string): VaultFolder {
+    const existing = this.entries.get(path);
+    if (existing instanceof VaultFolder) return existing;
+    if (existing) throw new Error(`"${path}" ist eine Datei, kein Ordner.`);
+    return this.addFolder(path, this.ensureFolder(parentPathOf(path)));
+  }
+
+  private addFolder(path: string, parent: VaultFolder): VaultFolder {
+    const folder = new VaultFolder(path, parent);
+    this.attach(folder, parent);
+    return folder;
+  }
+
+  private addFile(path: string, parent: VaultFolder, stat: VaultFileStat): VaultFile {
+    const file = new VaultFile(path, parent, stat);
+    this.attach(file, parent);
+    return file;
+  }
+
+  private attach(entry: VaultEntry, parent: VaultFolder): void {
+    parent.children.push(entry);
+    this.entries.set(entry.path, entry);
+    this.events.emit({ type: 'create', entry });
+  }
+
+  private removeEntry(entry: VaultEntry): void {
+    if (entry instanceof VaultFolder) {
+      for (const child of [...entry.children]) this.removeEntry(child);
+    }
+    this.detach(entry);
+    this.entries.delete(entry.path);
+    if (entry instanceof VaultFile) this.contentCache.delete(entry);
+    this.events.emit({ type: 'delete', entry });
+  }
+
+  private moveEntry(entry: VaultEntry, target: string): void {
+    const moved = [entry, ...(entry instanceof VaultFolder ? descendantsOf(entry) : [])];
+    const oldPaths = new Map(moved.map((item) => [item, item.path]));
+    const source = entry.path;
+    const parent = this.ensureFolder(parentPathOf(target));
+
+    this.detach(entry);
+    for (const item of moved) this.entries.delete(item.path);
+    entry.relocate(target, parent);
+    parent.children.push(entry);
+    for (const item of moved) {
+      if (item !== entry) item.relocate(target + item.path.slice(source.length), item.parent);
+      this.entries.set(item.path, item);
+    }
+    for (const item of moved) {
+      this.events.emit({ type: 'rename', entry: item, oldPath: oldPaths.get(item) ?? '' });
+    }
+  }
+
+  private detach(entry: VaultEntry): void {
+    const siblings = entry.parent?.children;
+    const index = siblings?.indexOf(entry) ?? -1;
+    if (siblings && index >= 0) siblings.splice(index, 1);
+  }
+
+  private checkNewPath(path: string): string {
+    const target = normalizePath(path);
+    if (target === '/') throw new Error('Pfad fehlt.');
+    if (isHiddenPath(target)) {
+      throw new Error(`"${target}" ist versteckt und gehört nicht ins Vault-Modell.`);
+    }
+    if (this.entries.has(target)) throw new Error(`"${target}" existiert bereits.`);
+    return target;
+  }
+
+  private checkKnown(entry: VaultEntry): void {
+    if (this.entries.get(entry.path) !== entry) {
+      throw new Error(`"${entry.path}" gehört nicht (mehr) zu diesem Vault.`);
+    }
+  }
+}
+
+/** Alle Einträge unterhalb eines Ordners, Eltern vor Kindern. */
+function descendantsOf(folder: VaultFolder): VaultEntry[] {
+  return folder.children.flatMap((child) =>
+    child instanceof VaultFolder ? [child, ...descendantsOf(child)] : [child],
+  );
+}
