@@ -42,6 +42,19 @@ describe('findColorProblems', () => {
     ]);
   });
 
+  it('accepts rgb() whose channels come from a role variable', () => {
+    expect(
+      messages(
+        'apps/desktop-renderer/src/markdown-reading.css',
+        '.callout { border-color: rgba(var(--callout-color), 0.25); color: rgb(var(--callout-color)); }',
+      ),
+    ).toEqual([]);
+    expect(messages('libs/ui/src/x.css', '.a { color: rgba(var(--x), 0, 0); }')).toHaveLength(1);
+    expect(messages('libs/ui/src/x.css', '.a { color: rgb(var(--color-red-rgb)); }')).toHaveLength(
+      1,
+    );
+  });
+
   it('reports the base palette outside the theme files', () => {
     expect(messages('libs/ui/src/x.css', '.a { color: var(--color-base-60); }')).toEqual([
       expect.stringMatching(/Basispalette "--color-base-60"/),

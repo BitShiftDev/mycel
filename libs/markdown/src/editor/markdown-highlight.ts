@@ -25,6 +25,7 @@ export const mycelHighlightStyle = HighlightStyle.define([
   { tag: t.link, class: 'cm-link' },
   { tag: t.url, class: 'cm-url' },
   { tag: mycelTags.hashtag, class: 'cm-hashtag' },
+  { tag: mycelTags.footnote, class: 'cm-footref' },
   { tag: t.comment, class: 'cm-comment' },
   { tag: t.quote, class: 'cm-quote' },
   { tag: mycelTags.frontmatter, class: 'cm-hmd-frontmatter' },

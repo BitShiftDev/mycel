@@ -24,8 +24,35 @@ export {
   DEFAULT_SAVE_DELAY_MS,
   MARKDOWN_VIEW_TYPE,
   MarkdownView,
+  type MarkdownViewMode,
   type MarkdownViewOptions,
 } from './editor/markdown-view';
+export {
+  createLinkOpener,
+  type LinkOpenerOptions,
+  type SubpathTarget,
+} from './markdown/link-opener';
+export { MarkdownPreview, type MarkdownPreviewOptions } from './markdown/markdown-preview';
+export {
+  createDocId,
+  MarkdownRenderService,
+  type LinkOpener,
+  type MarkdownRenderServiceOptions,
+  type RenderOwner,
+  type ResourceUrl,
+  type SectionContext,
+} from './markdown/markdown-render-service';
+export {
+  CODE_BLOCK_SORT_ORDER,
+  codeBlockProcessor,
+  DuplicateCodeBlockError,
+  PostProcessorRegistry,
+  type CodeBlockHandler,
+  type PostProcessor,
+  type PostProcessorContext,
+  type RenderChild,
+  type SectionInfo,
+} from './markdown/post-processors';
 export { SHARED_EDITOR_MODULES } from './editor/shared-editor-modules';
 export { IconRegistry, PLACEHOLDER_ICON } from './icons/icon-registry';
 export { Menu, type MenuItemOptions } from './menu/menu';

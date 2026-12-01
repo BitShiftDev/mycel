@@ -11,6 +11,7 @@ export { extractMetadata } from './metadata/extract-metadata';
 export { mycelHighlightStyle, mycelSyntaxHighlighting } from './editor/markdown-highlight';
 export { mycelMarkdownLanguage } from './editor/markdown-language';
 export {
+  Footnotes,
   Frontmatter,
   Hashtags,
   HiddenComments,
@@ -20,5 +21,15 @@ export {
   mycelParser,
   mycelSyntax,
   mycelTags,
+  Tasks,
   WikiLinks,
 } from './syntax/mycel-syntax';
+export {
+  MarkdownDocument,
+  type MarkdownDocumentOptions,
+  type MarkdownSection,
+  type ReadingSectionType,
+  type RenderSectionOptions,
+} from './render/markdown-document';
+export { sanitizeToFragment } from './render/sanitize';
+export { sectionTypeOf, type SectionType } from './syntax/section-types';

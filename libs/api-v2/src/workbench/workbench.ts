@@ -2,6 +2,8 @@ import type { VaultAdapter } from '@mycel/core';
 import { CommandRegistry } from '../commands/command-registry';
 import { IconRegistry } from '../icons/icon-registry';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
+import type { MarkdownRenderService } from '../markdown/markdown-render-service';
+import { PostProcessorRegistry } from '../markdown/post-processors';
 import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
 
@@ -41,6 +43,9 @@ export class Workbench {
   /** View-Typen und Dateiendungen, die der Workspace öffnen kann. */
   readonly views = new ViewRegistry();
   readonly icons: IconRegistry;
+  /** Post-Processor-Kette der Leseansicht, für eigene Funktionen und Plugins. */
+  readonly postProcessors = new PostProcessorRegistry();
+  private renderer: MarkdownRenderService | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
 
@@ -50,6 +55,22 @@ export class Workbench {
     this.ribbonEl = options.ribbonEl;
     this.statusBarEl = options.statusBarEl;
     this.icons = options.icons ?? new IconRegistry();
+  }
+
+  /**
+   * Der Renderer für Markdown, sobald das interne Plugin der Leseansicht ihn bereitstellt; für
+   * `MarkdownRenderer.render` der Kompatibilitätsschicht.
+   */
+  get markdownRenderer(): MarkdownRenderService | null {
+    return this.renderer;
+  }
+
+  /** Stellt den Renderer bereit; `dispose()` nimmt ihn zurück. */
+  provideMarkdownRenderer(renderer: MarkdownRenderService): Disposable {
+    this.renderer = renderer;
+    return toDisposable(() => {
+      if (this.renderer === renderer) this.renderer = null;
+    });
   }
 
   /** Hängt ein Element an die Ribbon-Leiste; `dispose()` entfernt es. */

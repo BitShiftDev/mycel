@@ -4,6 +4,7 @@ import { Component } from './api/component';
 import { debounce } from './api/debounce';
 import { Events } from './api/events';
 import { addIcon, getIcon, getIconIds, setIcon } from './api/icons';
+import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
 import { Plugin } from './api/plugin';
 import { COMPAT_API_VERSION, requireApiVersion } from './api/version';
 import {
@@ -33,6 +34,9 @@ const publicApi = {
   DropdownComponent,
   Events,
   ExtraButtonComponent,
+  MarkdownPreviewRenderer,
+  MarkdownRenderChild,
+  MarkdownRenderer,
   Modal,
   Notice,
   Plugin,

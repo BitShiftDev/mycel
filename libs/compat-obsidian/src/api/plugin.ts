@@ -3,6 +3,13 @@ import { createElement } from '../dom/create-element';
 import type { PluginSettingTab } from '../ui/setting-tab';
 import { workbenchOf, type App } from './app';
 import { Component } from './component';
+import {
+  adaptCodeBlockHandler,
+  adaptPostProcessor,
+  MarkdownPreviewRenderer,
+  type MarkdownPostProcessor,
+  type MarkdownPostProcessorContext,
+} from './markdown';
 import { setIcon } from './icons';
 import { notSupported } from './not-supported';
 
@@ -139,12 +146,42 @@ export abstract class Plugin extends Component {
     return notSupported('Plugin.registerHoverLinkSource');
   }
 
-  registerMarkdownPostProcessor(): never {
-    return notSupported('Plugin.registerMarkdownPostProcessor');
+  /**
+   * Meldet einen Post-Processor für die Leseansicht an (Bauplan 6.2, Stufe 1); er wird beim
+   * Entladen des Plugins abgemeldet.
+   */
+  registerMarkdownPostProcessor(
+    postProcessor: MarkdownPostProcessor,
+    sortOrder?: number,
+  ): MarkdownPostProcessor {
+    const registration = workbenchOf(this.app).postProcessors.register(
+      adaptPostProcessor(postProcessor),
+      sortOrder ?? postProcessor.sortOrder ?? 0,
+    );
+    registerDisposable(this, registration);
+    return postProcessor;
   }
 
-  registerMarkdownCodeBlockProcessor(): never {
-    return notSupported('Plugin.registerMarkdownCodeBlockProcessor');
+  /**
+   * Rendert Codeblöcke einer Sprache selbst, etwa ```` ```dataview ````. Der Handler bekommt den
+   * Quelltext und ein leeres `div.block-language-<sprache>` an Stelle des Codeblocks.
+   */
+  registerMarkdownCodeBlockProcessor(
+    language: string,
+    handler: (
+      source: string,
+      el: HTMLElement,
+      ctx: MarkdownPostProcessorContext,
+    ) => Promise<unknown> | void,
+    sortOrder?: number,
+  ): MarkdownPostProcessor {
+    const registration = workbenchOf(this.app).postProcessors.registerCodeBlock(
+      language,
+      adaptCodeBlockHandler(handler),
+      sortOrder,
+    );
+    registerDisposable(this, registration);
+    return MarkdownPreviewRenderer.createCodeBlockPostProcessor(language, handler);
   }
 
   registerEditorExtension(): never {

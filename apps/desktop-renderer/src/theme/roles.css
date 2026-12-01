@@ -50,6 +50,44 @@ body {
   --text-highlight-bg: color-mix(in oklab, var(--color-yellow) 35%, transparent);
   --caret-color: var(--text-normal);
 
+  /* Inhalt in Leseansicht und Editor */
+  --link-color: var(--text-accent);
+  --link-color-hover: var(--text-accent-hover);
+  --link-unresolved-color: var(--text-accent);
+  --link-unresolved-opacity: 0.7;
+  --link-external-color: var(--text-accent);
+  --tag-color: var(--text-accent);
+  --tag-color-hover: var(--text-accent-hover);
+  --tag-background: color-mix(in oklab, var(--interactive-accent) 12%, transparent);
+  --tag-background-hover: color-mix(in oklab, var(--interactive-accent) 20%, transparent);
+  --code-background: var(--background-primary-alt);
+  --code-normal: var(--text-normal);
+  --blockquote-border-color: var(--interactive-accent);
+  --hr-color: var(--background-modifier-border);
+  --table-border-color: var(--background-modifier-border);
+  --table-header-background: var(--background-secondary);
+  --checkbox-color: var(--interactive-accent);
+  --embed-border-color: var(--background-modifier-border);
+
+  /*
+   * Callouts: RGB-Tripel wie in der Entwicklerdoku, damit Themes sie je Typ setzen können; die
+   * Leseansicht mischt Hintergrund und Rahmen daraus.
+   */
+  --callout-default: var(--color-blue-rgb);
+  --callout-info: var(--color-blue-rgb);
+  --callout-todo: var(--color-blue-rgb);
+  --callout-summary: var(--color-cyan-rgb);
+  --callout-tip: var(--color-cyan-rgb);
+  --callout-important: var(--color-cyan-rgb);
+  --callout-success: var(--color-green-rgb);
+  --callout-question: var(--color-yellow-rgb);
+  --callout-warning: var(--color-orange-rgb);
+  --callout-fail: var(--color-red-rgb);
+  --callout-error: var(--color-red-rgb);
+  --callout-bug: var(--color-red-rgb);
+  --callout-example: var(--color-purple-rgb);
+  --callout-quote: var(--color-gray-rgb);
+
   /*
    * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
    * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.

@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 import { EditorView } from '@codemirror/view';
-import { MemoryVaultAdapter, Vault, WorkspaceLayout } from '@mycel/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryVaultAdapter, MetadataCache, Vault, WorkspaceLayout } from '@mycel/core';
+import { extractMetadata } from '@mycel/markdown';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { MarkdownRenderService } from '../markdown/markdown-render-service';
+import { PostProcessorRegistry } from '../markdown/post-processors';
 import { ViewRegistry } from '../views/view-registry';
 import { Workspace } from '../workspace/workspace';
 import { MARKDOWN_VIEW_TYPE, MarkdownView } from './markdown-view';
 
 const SAVE_DELAY = 50;
+
+beforeAll(() => {
+  // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
+  const empty = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+  Range.prototype.getClientRects ??= empty as unknown as () => DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+});
 
 async function setup(files: Record<string, string>) {
   let time = 1;
@@ -14,6 +24,15 @@ async function setup(files: Record<string, string>) {
   const vault = new Vault(adapter);
   await vault.load();
   const saveErrors: unknown[] = [];
+  const metadataCache = new MetadataCache(vault, {
+    parser: { parse: async (text) => extractMetadata(text) },
+  });
+  await metadataCache.initialize();
+  const renderer = new MarkdownRenderService({
+    vault,
+    metadataCache,
+    postProcessors: new PostProcessorRegistry(),
+  });
   const views = new ViewRegistry();
   views.register(
     MARKDOWN_VIEW_TYPE,
@@ -21,6 +40,7 @@ async function setup(files: Record<string, string>) {
       new MarkdownView(leaf, vault, {
         saveDelay: SAVE_DELAY,
         onSaveError: (error) => saveErrors.push(error),
+        renderer,
       }),
   );
   views.registerExtensions(['md'], MARKDOWN_VIEW_TYPE);
@@ -59,7 +79,7 @@ describe('MarkdownView', () => {
 
     expect(view.getViewData()).toBe('# Titel\n\nText');
     expect(view.getDisplayText()).toBe('Notiz');
-    expect(view.getState()).toEqual({ file: 'Notiz.md' });
+    expect(view.getState()).toEqual({ file: 'Notiz.md', mode: 'source' });
     const sourceEl = view.contentEl.querySelector('.markdown-source-view.mod-cm6.is-live-preview');
     expect(sourceEl?.querySelector('.cm-editor .cm-content')).not.toBeNull();
     expect(view.containerEl.dataset['type']).toBe('markdown');
@@ -143,7 +163,7 @@ describe('MarkdownView', () => {
 
     await vault.rename(vault.getFile('Alt.md')!, 'Neu.md');
     expect(view.getDisplayText()).toBe('Neu');
-    expect(view.getState()).toEqual({ file: 'Neu.md' });
+    expect(view.getState()).toEqual({ file: 'Neu.md', mode: 'source' });
 
     await vault.trash(vault.getFile('Neu.md')!);
     await workspace.whenIdle();
@@ -181,5 +201,69 @@ describe('MarkdownView', () => {
     view.leaf.syncDocument();
 
     expect(view.editorView.root).toBe(popout);
+  });
+
+  describe('Leseansicht', () => {
+    function readingText(view: MarkdownView): string {
+      return view.preview?.sizerEl.textContent ?? '';
+    }
+
+    it('schaltet zwischen Bearbeiten und Lesen um und merkt sich den Modus', async () => {
+      const { open } = await setup({ 'Notiz.md': '# Titel\n\n**fett**' });
+      const view = await open('Notiz.md');
+      const reading = view.contentEl.querySelector<HTMLElement>('.markdown-reading-view');
+      expect(reading?.hidden).toBe(true);
+
+      await view.toggleMode();
+      expect(view.getMode()).toBe('preview');
+      expect(reading?.hidden).toBe(false);
+      expect(view.contentEl.querySelector<HTMLElement>('.markdown-source-view')?.hidden).toBe(true);
+      expect(view.preview?.sizerEl.querySelector('strong')?.textContent).toBe('fett');
+      expect(view.getState()).toEqual({ file: 'Notiz.md', mode: 'preview' });
+
+      await view.setState({ file: 'Notiz.md', mode: 'source' });
+      expect(view.getMode()).toBe('source');
+    });
+
+    it('hat einen Knopf in der Kopfzeile', async () => {
+      const { open } = await setup({ 'Notiz.md': 'Text' });
+      const view = await open('Notiz.md');
+      const button = view.headerEl.querySelector<HTMLButtonElement>('.view-actions .view-action');
+      expect(button?.getAttribute('aria-label')).toContain('Leseansicht');
+      button?.click();
+      await vi.waitFor(() => expect(view.getMode()).toBe('preview'));
+      expect(button?.getAttribute('aria-label')).toContain('Bearbeiten');
+    });
+
+    it('folgt Änderungen auf der Festplatte', async () => {
+      const { open, writeOnDisk } = await setup({ 'Notiz.md': 'alt' });
+      const view = await open('Notiz.md');
+      await view.setMode('preview');
+      await writeOnDisk('Notiz.md', 'neu');
+      await vi.waitFor(() => expect(readingText(view)).toBe('neu'));
+    });
+
+    it('hakt Aufgaben ab, indem es den Text ändert und speichert', async () => {
+      const { adapter, open } = await setup({ 'Notiz.md': '- [ ] a\n- [/] b' });
+      const view = await open('Notiz.md');
+      await view.setMode('preview');
+      const box = (index: number) =>
+        view.preview?.sizerEl.querySelectorAll<HTMLInputElement>('input')[index];
+
+      box(0)?.click();
+      expect(view.getViewData()).toBe('- [x] a\n- [/] b');
+      // Der Abschnitt wird neu gerendert; die alte Checkbox hängt nicht mehr im Dokument.
+      await vi.waitFor(() => expect(box(0)?.checked).toBe(true));
+      box(1)?.click();
+      expect(view.getViewData()).toBe('- [x] a\n- [ ] b');
+      await vi.waitFor(async () => expect(await adapter.read('Notiz.md')).toBe('- [x] a\n- [ ] b'));
+    });
+
+    it('springt zu Abschnitten im Editor', async () => {
+      const { open } = await setup({ 'Notiz.md': '# Eins\n\nText\n\n# Zwei\n\nmehr' });
+      const view = await open('Notiz.md');
+      view.revealSubpath('#Zwei');
+      expect(view.editorView.state.selection.main.head).toBe('# Eins\n\nText\n\n'.length);
+    });
   });
 });

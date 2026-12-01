@@ -90,6 +90,33 @@ export abstract class BaseView implements WorkspaceView {
     }
   }
 
+  /**
+   * Knopf rechts in der Kopfzeile (`.view-actions`), wie `ItemView.addAction`. Das Icon setzt der
+   * Aufrufer, weil die View das Icon-Set nicht kennt.
+   */
+  addAction(
+    title: string,
+    callback: (event: MouseEvent) => void,
+    iconEl?: Element | null,
+  ): HTMLElement {
+    const document = this.headerEl.ownerDocument;
+    let actionsEl = this.headerEl.querySelector(':scope > .view-actions');
+    if (!actionsEl) {
+      actionsEl = document.createElement('div');
+      actionsEl.className = 'view-actions';
+      this.headerEl.append(actionsEl);
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'clickable-icon view-action';
+    button.setAttribute('aria-label', title);
+    if (iconEl) button.append(iconEl);
+    button.addEventListener('click', callback);
+    // Neue Knöpfe stehen links von den vorhandenen, wie in der Kopfzeile üblich.
+    actionsEl.prepend(button);
+    return button;
+  }
+
   /** Nach jeder Änderung von Titel oder Icon aufrufen; aktualisiert Kopfzeile und Tab. */
   protected updateHeader(): void {
     this.titleEl.textContent = this.getDisplayText();

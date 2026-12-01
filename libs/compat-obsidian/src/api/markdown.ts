@@ -1,0 +1,186 @@
+import type {
+  CodeBlockHandler,
+  Disposable,
+  PostProcessor,
+  PostProcessorContext,
+  RenderChild,
+  SectionInfo,
+  Workbench,
+} from '@mycel/api-v2';
+import { currentWorkbench, workbenchOf, type App } from './app';
+import { Component } from './component';
+
+/** Abschnittszeilen, wie `obsidian.d.ts` sie als `MarkdownSectionInformation` beschreibt. */
+export type MarkdownSectionInformation = SectionInfo;
+
+/** Kontext eines Post-Processors (`MarkdownPostProcessorContext` in `obsidian.d.ts`). */
+export interface MarkdownPostProcessorContext {
+  docId: string;
+  sourcePath: string;
+  frontmatter: unknown;
+  addChild(child: MarkdownRenderChild): void;
+  getSectionInfo(el: HTMLElement): MarkdownSectionInformation | null;
+}
+
+/** Post-Processor eines Plugins; `sortOrder` darf als Eigenschaft an der Funktion hängen. */
+export interface MarkdownPostProcessor {
+  (el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<unknown> | void;
+  sortOrder?: number;
+}
+
+/**
+ * Kind eines gerenderten Abschnitts (Bauplan 6.2, Stufe 2). Wird entladen, wenn der Abschnitt
+ * ersetzt oder die Ansicht geschlossen wird.
+ */
+export class MarkdownRenderChild extends Component {
+  containerEl: HTMLElement;
+
+  constructor(containerEl: HTMLElement) {
+    super();
+    this.containerEl = containerEl;
+  }
+}
+
+/** Ein Kind aus API v2 als `Component`, damit es am Lebenszyklus einer Plugin-Komponente hängt. */
+class RenderChildComponent extends Component {
+  constructor(private readonly child: RenderChild) {
+    super();
+  }
+
+  override onload(): void {
+    this.child.load();
+  }
+
+  override onunload(): void {
+    this.child.unload();
+  }
+}
+
+function toContext(context: PostProcessorContext): MarkdownPostProcessorContext {
+  return {
+    docId: context.docId,
+    sourcePath: context.sourcePath,
+    frontmatter: context.frontmatter,
+    addChild: (child) => context.addChild(child),
+    getSectionInfo: (el) => context.getSectionInfo(el),
+  };
+}
+
+/** Post-Processor eines Plugins in der Form von API v2. */
+export function adaptPostProcessor(processor: MarkdownPostProcessor): PostProcessor {
+  return (el, context) => processor(el, toContext(context));
+}
+
+/** Codeblock-Handler eines Plugins in der Form von API v2. */
+export function adaptCodeBlockHandler(
+  handler: (
+    source: string,
+    el: HTMLElement,
+    ctx: MarkdownPostProcessorContext,
+  ) => Promise<unknown> | void,
+): CodeBlockHandler {
+  return (source, el, context) => handler(source, el, toContext(context));
+}
+
+function rendererOf(workbench: Workbench) {
+  const renderer = workbench.markdownRenderer;
+  if (!renderer) throw new Error('Die Leseansicht ist noch nicht bereit: Es ist kein Vault offen.');
+  return renderer;
+}
+
+async function renderInto(
+  workbench: Workbench,
+  markdown: string,
+  el: HTMLElement,
+  sourcePath: string,
+  component: Component,
+): Promise<void> {
+  await rendererOf(workbench).render(markdown, el, sourcePath, {
+    addChild: (child) => void component.addChild(new RenderChildComponent(child)),
+  });
+}
+
+/**
+ * Rendert Markdown in ein Element (Bauplan 6.2, Stufe 1). Links, Einbettungen und die
+ * Post-Processor-Kette laufen wie in der Leseansicht; alles, was dabei an Kindern entsteht, hängt
+ * an `component` und wird mit ihr entladen.
+ */
+export abstract class MarkdownRenderer extends MarkdownRenderChild {
+  app: App;
+  hoverPopover: unknown = null;
+
+  constructor(app: App, containerEl: HTMLElement) {
+    super(containerEl);
+    this.app = app;
+  }
+
+  abstract get file(): unknown;
+
+  static render(
+    app: App,
+    markdown: string,
+    el: HTMLElement,
+    sourcePath: string,
+    component: Component,
+  ): Promise<void> {
+    return renderInto(workbenchOf(app), markdown, el, sourcePath, component);
+  }
+
+  /** @deprecated Wie in `obsidian.d.ts`: `MarkdownRenderer.render` verwenden. */
+  static renderMarkdown(
+    markdown: string,
+    el: HTMLElement,
+    sourcePath: string,
+    component: Component,
+  ): Promise<void> {
+    return renderInto(currentWorkbench(), markdown, el, sourcePath, component);
+  }
+}
+
+/** Anmeldungen über die statischen Methoden, damit `unregisterPostProcessor` sie findet. */
+const staticRegistrations = new Map<MarkdownPostProcessor, Disposable>();
+
+/**
+ * Globale Post-Processor-Kette (`MarkdownPreviewRenderer` in `obsidian.d.ts`). Ältere Plugins
+ * melden sich hier statt über `Plugin.registerMarkdownPostProcessor` an; sie müssen sich selbst
+ * wieder abmelden.
+ */
+export class MarkdownPreviewRenderer {
+  static registerPostProcessor(postProcessor: MarkdownPostProcessor, sortOrder?: number): void {
+    MarkdownPreviewRenderer.unregisterPostProcessor(postProcessor);
+    const registration = currentWorkbench().postProcessors.register(
+      adaptPostProcessor(postProcessor),
+      sortOrder ?? postProcessor.sortOrder ?? 0,
+    );
+    staticRegistrations.set(postProcessor, registration);
+  }
+
+  static unregisterPostProcessor(postProcessor: MarkdownPostProcessor): void {
+    staticRegistrations.get(postProcessor)?.dispose();
+    staticRegistrations.delete(postProcessor);
+  }
+
+  static createCodeBlockPostProcessor(
+    language: string,
+    handler: (
+      source: string,
+      el: HTMLElement,
+      ctx: MarkdownPostProcessorContext,
+    ) => Promise<unknown> | void,
+  ): (el: HTMLElement, ctx: MarkdownPostProcessorContext) => void {
+    return (el, ctx) => {
+      const key = language.toLowerCase();
+      const blocks = [...el.querySelectorAll('pre > code')].filter((code) =>
+        [...code.classList].some((name) => name.toLowerCase() === `language-${key}`),
+      );
+      for (const code of blocks) {
+        const pre = code.parentElement;
+        if (!pre) continue;
+        const container = el.ownerDocument.createElement('div');
+        container.className = `block-language-${key}`;
+        pre.replaceWith(container);
+        void handler((code.textContent ?? '').replace(/\n$/, ''), container, ctx);
+      }
+    };
+  }
+}

@@ -17,16 +17,13 @@ import type {
 } from '@mycel/core';
 import { parseDocument } from 'yaml';
 import { MycelNode, mycelParser } from '../syntax/mycel-syntax';
+import { FOOTNOTE_DEFINITION, sectionTypeOf } from '../syntax/section-types';
 import { LineIndex } from './line-index';
 
 /** Block-ID am Ende der letzten Zeile eines Blocks: `Text ^abc-1` (Bauplan 7, Markdown-Dialekt). */
 const BLOCK_ID_AT_END = /(?:^|\s)\^([A-Za-z0-9-]+)\s*$/;
 /** Absatz, der nur aus einer Block-ID besteht; sie gehört zum Block davor (Tabelle, Code …). */
 const BLOCK_ID_ONLY = /^\^([A-Za-z0-9-]+)\s*$/;
-/** Erste Zeile eines Callouts ohne `>`: `[!note]`, `[!tip]-`, `[!warning]+ Titel`. */
-const CALLOUT_START = /^\s*>\s?\[![^\]\s]+\]/;
-/** Zeile, die eine Fußnote definiert: `[^1]: Text`. */
-const FOOTNOTE_DEFINITION = /^\[\^([^\]\s]+)\]:/;
 /** Verweis auf eine Fußnote; nicht der Anfang einer Definition. */
 const FOOTNOTE_REF = /\[\^([^\]\s]+)\](?!:)/g;
 /** Schema wie `https:` oder `mailto:`: ein externer Link, kein Verweis in den Vault. */
@@ -44,30 +41,6 @@ const OPAQUE_NODES = new Set([
   'HTMLBlock',
   MycelNode.HiddenComment,
 ]);
-
-const SECTION_TYPES: Readonly<Record<string, SectionCache['type']>> = {
-  [MycelNode.Frontmatter]: 'yaml',
-  ATXHeading1: 'heading',
-  ATXHeading2: 'heading',
-  ATXHeading3: 'heading',
-  ATXHeading4: 'heading',
-  ATXHeading5: 'heading',
-  ATXHeading6: 'heading',
-  SetextHeading1: 'heading',
-  SetextHeading2: 'heading',
-  Paragraph: 'paragraph',
-  BulletList: 'list',
-  OrderedList: 'list',
-  Blockquote: 'blockquote',
-  FencedCode: 'code',
-  CodeBlock: 'code',
-  HorizontalRule: 'thematicBreak',
-  Table: 'table',
-  HTMLBlock: 'html',
-  CommentBlock: 'html',
-  ProcessingInstructionBlock: 'html',
-  LinkReference: 'text',
-};
 
 /** Abschnitte, deren letzte Zeile eine Block-ID tragen kann; Listen tragen sie je Punkt. */
 const SECTIONS_WITH_BLOCK_ID = new Set<SectionCache['type']>([
@@ -264,10 +237,10 @@ class MetadataExtractor {
 
   /** Oberster Block als Abschnitt; dazu Block-IDs und Fußnotendefinitionen darin. */
   private section(node: SyntaxNode): void {
-    let type = SECTION_TYPES[node.name] ?? 'element';
     const from = node.from;
     const to = this.trimEnd(from, node.to);
     const text = this.slice(from, to);
+    const type = sectionTypeOf(node.name, text);
 
     let ownBlockId = SECTIONS_WITH_BLOCK_ID.has(type);
     if (type === 'paragraph' && BLOCK_ID_ONLY.test(text)) {
@@ -278,10 +251,6 @@ class MetadataExtractor {
         this.blocks[id] = { id, position: previous.position };
         ownBlockId = false;
       }
-    }
-    if (type === 'blockquote' && CALLOUT_START.test(text)) type = 'callout';
-    if ((type === 'paragraph' || type === 'text') && FOOTNOTE_DEFINITION.test(text)) {
-      type = 'footnoteDefinition';
     }
     if (type === 'paragraph' || type === 'text' || type === 'footnoteDefinition') {
       this.collectFootnotes(from, to);

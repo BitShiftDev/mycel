@@ -8,6 +8,14 @@
 export { App } from './api/app';
 export { Component } from './api/component';
 export { Events, type EventRef } from './api/events';
+export {
+  MarkdownPreviewRenderer,
+  MarkdownRenderChild,
+  MarkdownRenderer,
+  type MarkdownPostProcessor,
+  type MarkdownPostProcessorContext,
+  type MarkdownSectionInformation,
+} from './api/markdown';
 export { NotSupportedError } from './api/not-supported';
 export { Plugin, type Command, type PluginManifest } from './api/plugin';
 export { COMPAT_API_VERSION, compareVersions, requireApiVersion } from './api/version';

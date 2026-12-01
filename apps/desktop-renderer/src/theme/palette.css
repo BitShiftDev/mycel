@@ -37,6 +37,7 @@ body.theme-light {
   --color-blue-rgb: 44, 92, 166;
   --color-purple-rgb: 112, 72, 158;
   --color-pink-rgb: 164, 58, 108;
+  --color-gray-rgb: 133, 128, 116;
 }
 
 body.theme-dark {
@@ -68,6 +69,7 @@ body.theme-dark {
   --color-blue-rgb: 124, 162, 230;
   --color-purple-rgb: 178, 142, 222;
   --color-pink-rgb: 226, 132, 172;
+  --color-gray-rgb: 119, 114, 106;
 }
 
 /* Abgeleitete Palettenwerte, in beiden Modi gleich gebildet. */

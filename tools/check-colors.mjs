@@ -18,9 +18,14 @@ const EXTENSIONS = ['.css', '.ts', '.html', '.svg'];
 
 const HEX = /(?<![\w&/-])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i;
 const COLOR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+/**
+ * `rgb(var(--x))` und `rgba(var(--x), 0.1)`: Die Kanäle kommen aus einer Rolle, etwa dem
+ * RGB-Tripel `--callout-color`, das Themes je Callout setzen. Das ist kein fester Farbwert.
+ */
+const ROLE_CHANNELS = /\brgba?\(\s*var\(\s*--[\w-]+\s*\)\s*(?:,\s*[\d.]+%?\s*)?\)/gi;
 /** Verweis auf die Basispalette statt auf eine Rolle. */
 const PALETTE_VAR =
-  /var\(\s*--(?:color-base-\d+|mono-(?:0|100)|accent-[hsl]|color-accent(?:-[12])?|color-(?:red|orange|yellow|green|cyan|blue|purple|pink)(?:-rgb)?)\b/;
+  /var\(\s*--(?:color-base-\d+|mono-(?:0|100)|accent-[hsl]|color-accent(?:-[12])?|color-(?:red|orange|yellow|green|cyan|blue|purple|pink|gray)(?:-rgb)?)\b/;
 /** Häufige benannte Farben; `transparent` und `currentColor` sind keine Farbwerte im Sinne der Regel. */
 const NAMED_COLOR =
   /\b(?:white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|gold|navy|teal|maroon|olive|lime|aqua|fuchsia|brown|beige|ivory|crimson|coral|salmon|tomato|indigo|violet|cyan|magenta|whitesmoke|lightgray|lightgrey|darkgray|darkgrey|dimgray)\b/i;
@@ -82,7 +87,7 @@ export function findColorProblems(file, source) {
   for (const span of valueSpans(file, clean)) {
     const hex = HEX.exec(span.text);
     if (hex) report(span.index + hex.index, `Farbwert "${hex[0]}"; eine Farbrolle verwenden`);
-    const fn = COLOR_FUNCTION.exec(span.text);
+    const fn = COLOR_FUNCTION.exec(span.text.replace(ROLE_CHANNELS, (m) => ' '.repeat(m.length)));
     if (fn) report(span.index + fn.index, `Farbfunktion "${fn[0]}…)"; eine Farbrolle verwenden`);
     if (span.property && COLOR_PROPERTY.test(span.property)) {
       const named = NAMED_COLOR.exec(span.text.replace(/var\([^)]*\)/g, ''));

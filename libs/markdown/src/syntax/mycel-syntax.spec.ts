@@ -151,6 +151,58 @@ describe('Frontmatter', () => {
   });
 });
 
+describe('Fußnoten', () => {
+  it('erkennt Verweise mit Kennung', () => {
+    expect(ownNodes('Text[^1] und [^lang-id].')).toEqual([
+      'FootnoteReference:[^1]',
+      'FootnoteMark:[^',
+      'FootnoteLabel:1',
+      'FootnoteMark:]',
+      'FootnoteReference:[^lang-id]',
+      'FootnoteMark:[^',
+      'FootnoteLabel:lang-id',
+      'FootnoteMark:]',
+    ]);
+  });
+
+  it('ignoriert leere Kennungen und Leerraum', () => {
+    expect(ownNodes('[^] und [^a b]')).toEqual([]);
+  });
+
+  it('erkennt Inline-Fußnoten mit verschachtelten Klammern', () => {
+    expect(ownNodes('Satz^[siehe [[Notiz]]] Ende')).toEqual([
+      'InlineFootnote:^[siehe [[Notiz]]]',
+      'FootnoteMark:^[',
+      'InlineFootnoteContent:siehe [[Notiz]]',
+      'FootnoteMark:]',
+    ]);
+  });
+
+  it('lässt offene Inline-Fußnoten als Text stehen', () => {
+    expect(ownNodes('^[offen')).toEqual([]);
+  });
+});
+
+describe('Aufgaben', () => {
+  function markers(text: string): string[] {
+    const result: string[] = [];
+    mycelParser.parse(text).iterate({
+      enter(node) {
+        if (node.name === 'TaskMarker') result.push(text.slice(node.from, node.to));
+      },
+    });
+    return result;
+  }
+
+  it('erkennen beliebige Statuszeichen', () => {
+    expect(markers('- [ ] a\n- [x] b\n- [/] c\n- [!] d')).toEqual(['[ ]', '[x]', '[/]', '[!]']);
+  });
+
+  it('brauchen einen Listenpunkt und Leerraum nach der Klammer', () => {
+    expect(markers('[/] kein Punkt\n\n- [ab] zwei Zeichen\n- [x]ohne')).toEqual([]);
+  });
+});
+
 describe('GFM', () => {
   it('bleibt mit Tabellen, Aufgaben und Durchstreichen erhalten', () => {
     let names = '';

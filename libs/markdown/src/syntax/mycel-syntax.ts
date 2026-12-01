@@ -3,6 +3,8 @@ import {
   GFM,
   parser,
   type BlockContext,
+  type LeafBlock,
+  type LeafBlockParser,
   type DelimiterType,
   type Element,
   type InlineContext,
@@ -35,6 +37,11 @@ export const MycelNode = {
   Frontmatter: 'Frontmatter',
   FrontmatterMark: 'FrontmatterMark',
   FrontmatterContent: 'FrontmatterContent',
+  FootnoteReference: 'FootnoteReference',
+  InlineFootnote: 'InlineFootnote',
+  FootnoteMark: 'FootnoteMark',
+  FootnoteLabel: 'FootnoteLabel',
+  InlineFootnoteContent: 'InlineFootnoteContent',
 } as const;
 
 /**
@@ -48,6 +55,7 @@ export const mycelTags = {
   hiddenComment: Tag.define(t.comment),
   hashtag: Tag.define(t.labelName),
   frontmatter: Tag.define(t.meta),
+  footnote: Tag.define(t.link),
 };
 
 const BRACKET_OPEN = 91; // [
@@ -57,6 +65,9 @@ const PIPE = 124; // |
 const EQUALS = 61; // =
 const PERCENT = 37; // %
 const HASH = 35; // #
+const CARET = 94; // ^
+const SPACE = 32;
+const TAB = 9;
 const NEWLINE = 10;
 
 /** Satzzeichen nach Unicode, wie CommonMark sie für Begrenzer prüft. */
@@ -225,6 +236,116 @@ export const Hashtags: MarkdownConfig = {
   ],
 };
 
+/**
+ * Fußnoten (Bauplan 7, Markdown-Dialekt): Verweise `[^id]` und Inline-Fußnoten `^[Text]`.
+ *
+ * Definitionen `[^id]: Text` brauchen keinen eigenen Knoten: Sie sind ein Absatz (oder eine
+ * Link-Referenz), dessen Text mit dem Verweis beginnt; Index und Leseansicht erkennen sie am Text.
+ * Der Inhalt einer Inline-Fußnote ist ein Blatt; die Leseansicht parst ihn selbst.
+ */
+export const Footnotes: MarkdownConfig = {
+  defineNodes: [
+    {
+      name: MycelNode.FootnoteReference,
+      style: { [`${MycelNode.FootnoteReference}/...`]: mycelTags.footnote },
+    },
+    {
+      name: MycelNode.InlineFootnote,
+      style: { [`${MycelNode.InlineFootnote}/...`]: mycelTags.footnote },
+    },
+    { name: MycelNode.FootnoteMark, style: t.processingInstruction },
+    { name: MycelNode.FootnoteLabel },
+    { name: MycelNode.InlineFootnoteContent },
+  ],
+  parseInline: [
+    {
+      name: MycelNode.FootnoteReference,
+      parse(cx, next, pos) {
+        if (next !== BRACKET_OPEN || cx.char(pos + 1) !== CARET) return -1;
+        let end = pos + 2;
+        while (end < cx.end) {
+          const char = cx.char(end);
+          if (char === BRACKET_CLOSE || char === SPACE || char === TAB || char === NEWLINE) break;
+          if (char === BRACKET_OPEN) return -1;
+          end++;
+        }
+        if (cx.char(end) !== BRACKET_CLOSE || end === pos + 2) return -1;
+        return cx.addElement(
+          cx.elt(MycelNode.FootnoteReference, pos, end + 1, [
+            cx.elt(MycelNode.FootnoteMark, pos, pos + 2),
+            cx.elt(MycelNode.FootnoteLabel, pos + 2, end),
+            cx.elt(MycelNode.FootnoteMark, end, end + 1),
+          ]),
+        );
+      },
+      // Vor `Link`, sonst wird `[^1]` als Link-Klammer gelesen.
+      before: 'Link',
+    },
+    {
+      name: MycelNode.InlineFootnote,
+      parse(cx, next, pos) {
+        if (next !== CARET || cx.char(pos + 1) !== BRACKET_OPEN) return -1;
+        // Klammern im Text zählen mit, damit `^[siehe [[Notiz]]]` vollständig bleibt.
+        let depth = 1;
+        let end = pos + 2;
+        for (; end < cx.end; end++) {
+          const char = cx.char(end);
+          if (char === BRACKET_OPEN) depth++;
+          else if (char === BRACKET_CLOSE && --depth === 0) break;
+        }
+        if (depth !== 0 || end === pos + 2) return -1;
+        return cx.addElement(
+          cx.elt(MycelNode.InlineFootnote, pos, end + 1, [
+            cx.elt(MycelNode.FootnoteMark, pos, pos + 2),
+            cx.elt(MycelNode.InlineFootnoteContent, pos + 2, end),
+            cx.elt(MycelNode.FootnoteMark, end, end + 1),
+          ]),
+        );
+      },
+      before: 'Link',
+    },
+  ],
+};
+
+/** Aufgabe mit beliebigem Statuszeichen: `[ ]`, `[x]`, aber auch `[/]`, `[-]` oder `[!]`. */
+const TASK_START = /^\[[^\]\n]\][ \t]/;
+
+class TaskParser implements LeafBlockParser {
+  nextLine(): boolean {
+    return false;
+  }
+
+  finish(cx: BlockContext, leaf: LeafBlock): boolean {
+    cx.addLeafElement(
+      leaf,
+      cx.elt('Task', leaf.start, leaf.start + leaf.content.length, [
+        cx.elt('TaskMarker', leaf.start, leaf.start + 3),
+        ...cx.parser.parseInline(leaf.content.slice(3), leaf.start + 3),
+      ]),
+    );
+    return true;
+  }
+}
+
+/**
+ * Aufgaben mit eigenem Status. GFM kennt nur `[ ]` und `[x]`; Vaults nutzen weitere Zeichen,
+ * und `ListItemCache.task` meldet das Zeichen (Bauplan 7, Markdown-Dialekt). Erzeugt dieselben
+ * Knoten `Task` und `TaskMarker` wie GFM und setzt GFM deshalb voraus.
+ */
+export const Tasks: MarkdownConfig = {
+  parseBlock: [
+    {
+      name: 'MycelTask',
+      leaf(cx, leaf) {
+        return TASK_START.test(leaf.content) && cx.parentType().name === 'ListItem'
+          ? new TaskParser()
+          : null;
+      },
+      after: 'SetextHeading',
+    },
+  ],
+};
+
 const FRONTMATTER_FENCE = /^---\s*$/;
 const FRONTMATTER_END = /^(?:---|\.\.\.)\s*$/;
 
@@ -291,12 +412,14 @@ export const mycelSyntax: MarkdownExtension = [
   Highlights,
   HiddenComments,
   Hashtags,
+  Footnotes,
+  Tasks,
 ];
 
 /**
  * Der Markdown-Dialekt von Mycel als Erweiterung für `@lezer/markdown` (Bauplan 7): GFM plus
- * Frontmatter, Wiki-Links, Einbettungen, Hervorhebung, Kommentare und Tags. Block-IDs, Callouts,
- * Mathe und Fußnoten folgen mit Leseansicht und Index (Bauplan 5, P2).
+ * Frontmatter, Wiki-Links, Einbettungen, Hervorhebung, Kommentare, Tags und Fußnoten. Block-IDs
+ * und Callouts erkennen Index und Leseansicht am Text; Mathe folgt in P4 (Bauplan 5).
  */
 export const mycelMarkdown: MarkdownExtension = [GFM, mycelSyntax];
 

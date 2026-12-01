@@ -1,0 +1,54 @@
+import {
+  normalizePath,
+  parseLinktext,
+  type LeafMode,
+  type MetadataCache,
+  type Vault,
+  type VaultFile,
+} from '@mycel/core';
+import type { Workspace } from '../workspace/workspace';
+import type { LinkOpener } from './markdown-render-service';
+
+/** Views, die zu einem Abschnitt oder Block springen können, etwa die `MarkdownView`. */
+export interface SubpathTarget {
+  revealSubpath(subpath: string): void;
+}
+
+function isSubpathTarget(view: unknown): view is SubpathTarget {
+  return typeof (view as Partial<SubpathTarget> | null)?.revealSubpath === 'function';
+}
+
+export interface LinkOpenerOptions {
+  readonly workspace: Workspace;
+  readonly vault: Vault;
+  readonly metadataCache: MetadataCache;
+}
+
+/**
+ * Öffnet Links wie `Workspace.openLinkText` (Bauplan 6.2, Stufe 1): Ziel über die Link-Auflösung
+ * des Index suchen, fehlende Notizen anlegen, danach zum Abschnitt oder Block springen. Links nur
+ * mit Unterpfad (`#Abschnitt`) bleiben in der Notiz.
+ */
+export function createLinkOpener(options: LinkOpenerOptions): LinkOpener {
+  const { workspace, vault, metadataCache } = options;
+  return async (linktext: string, sourcePath: string, mode: LeafMode) => {
+    const { path, subpath } = parseLinktext(linktext);
+    const file =
+      path === ''
+        ? vault.getFile(sourcePath)
+        : (metadataCache.getFirstLinkpathDest(path, sourcePath) ?? (await createNote(vault, path)));
+    if (!file) return;
+    const leaf = await workspace.openFile(file.path, path === '' ? false : mode);
+    if (subpath && isSubpathTarget(leaf.view)) leaf.view.revealSubpath(subpath);
+  };
+}
+
+/**
+ * Legt die Notiz zu einem Link ohne Ziel an. Die Endung `.md` kommt immer dazu, außer sie steht
+ * schon da: `[[Version 1.2]]` ist eine Notiz, keine Datei mit Endung `.2`.
+ */
+async function createNote(vault: Vault, linkpath: string): Promise<VaultFile> {
+  const base = normalizePath(linkpath);
+  const path = base.toLowerCase().endsWith('.md') ? base : `${base}.md`;
+  return vault.getFile(path) ?? vault.create(path, '');
+}

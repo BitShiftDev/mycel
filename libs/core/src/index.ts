@@ -33,6 +33,13 @@ export {
   parseFrontMatterTags,
 } from './metadata/frontmatter-values';
 export { LinkResolver } from './metadata/link-resolver';
+export {
+  resolveSubpath,
+  type BlockSubpathResult,
+  type FootnoteSubpathResult,
+  type HeadingSubpathResult,
+  type SubpathResult,
+} from './metadata/subpath';
 export { getLinkpath, parseLinktext, stripHeading } from './metadata/link-text';
 export {
   isParseRequest,

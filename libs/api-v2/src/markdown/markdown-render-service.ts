@@ -1,0 +1,417 @@
+import {
+  parseLinktext,
+  resolveSubpath,
+  type LeafMode,
+  type MetadataCache,
+  type Vault,
+  type VaultFile,
+} from '@mycel/core';
+import { MarkdownDocument } from '@mycel/markdown';
+import type { IconRegistry } from '../icons/icon-registry';
+import type { PostProcessorRegistry, RenderChild, SectionInfo } from './post-processors';
+
+/** Öffnet einen Link aus der Leseansicht; `mode` wie bei `Workspace.getLeaf`. */
+export type LinkOpener = (linktext: string, sourcePath: string, mode: LeafMode) => unknown;
+
+/** URL, unter der ein `<img>` oder `<video>` eine Datei des Vaults lädt. */
+export interface ResourceUrl {
+  readonly url: string;
+  /** Gibt die URL frei, wenn das Element verschwindet; etwa für Blob-URLs. */
+  readonly release?: () => void;
+}
+
+export interface MarkdownRenderServiceOptions {
+  readonly vault: Vault;
+  readonly metadataCache: MetadataCache;
+  readonly postProcessors: PostProcessorRegistry;
+  readonly icons?: IconRegistry;
+  /** Standard: eine Blob-URL aus dem Dateiinhalt. */
+  readonly resourceUrl?: (file: VaultFile) => Promise<ResourceUrl>;
+  /** Fehler aus Post-Processorn und Einbettungen; Standard ist `console.error`. */
+  readonly onError?: (error: unknown) => void;
+}
+
+/** Wo Kinder eines gerenderten Abschnitts hinkommen; sie werden mit ihm entladen. */
+export interface RenderOwner {
+  addChild(child: RenderChild): void;
+}
+
+/** Alles, was ein Abschnitt beim Fertigmachen über seine Umgebung wissen muss. */
+export interface SectionContext {
+  readonly docId: string;
+  readonly sourcePath: string;
+  readonly owner: RenderOwner;
+  /** Zeilen eines Elements in der Notiz, für `getSectionInfo`. */
+  readonly sectionInfo: (el: HTMLElement) => SectionInfo | null;
+  /** Pfade der Notizen, in die dieser Abschnitt schon eingebettet ist; gegen Endlosschleifen. */
+  readonly embedChain?: readonly string[];
+}
+
+/** Tiefer verschachtelte Einbettungen zeigen nur noch einen Link, wie gegen Schleifen üblich. */
+const MAX_EMBED_DEPTH = 5;
+
+const IMAGE_TYPES: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  avif: 'image/avif',
+};
+const AUDIO_TYPES: Readonly<Record<string, string>> = {
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  flac: 'audio/flac',
+  webm: 'audio/webm',
+};
+const VIDEO_TYPES: Readonly<Record<string, string>> = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mov: 'video/quicktime',
+  mkv: 'video/x-matroska',
+};
+
+/**
+ * Icons der Callout-Typen. Themes setzen `--callout-icon` je Typ; das hat Vorrang. Die Namen sind
+ * die des eigenen Icon-Sets (Bauplan 8.1).
+ */
+const CALLOUT_ICONS: Readonly<Record<string, string>> = {
+  note: 'pencil',
+  abstract: 'list',
+  summary: 'list',
+  tldr: 'list',
+  info: 'info',
+  todo: 'circle-check',
+  tip: 'info',
+  hint: 'info',
+  important: 'info',
+  success: 'check',
+  check: 'check',
+  done: 'check',
+  question: 'circle-help',
+  help: 'circle-help',
+  faq: 'circle-help',
+  warning: 'triangle-alert',
+  caution: 'triangle-alert',
+  attention: 'triangle-alert',
+  failure: 'x',
+  fail: 'x',
+  missing: 'x',
+  danger: 'circle-x',
+  error: 'circle-x',
+  bug: 'circle-x',
+  example: 'list',
+  quote: 'type',
+  cite: 'type',
+};
+
+let docCounter = 0;
+
+/** Zufällige ID je Darstellung, für Fußnoten und `MarkdownPostProcessorContext.docId`. */
+export function createDocId(): string {
+  docCounter = (docCounter + 1) % 0x100000;
+  return `${Math.random().toString(36).slice(2, 8)}${docCounter.toString(36)}`;
+}
+
+/**
+ * Macht gerenderte Abschnitte fertig (Bauplan 5, P2: Leseansicht, Wiki-Links, Einbettungen):
+ * markiert Links ohne Ziel, füllt Einbettungen, setzt Callout-Icons und Kopierknöpfe und lässt
+ * die Post-Processor-Kette laufen. Die Leseansicht der `MarkdownView` und
+ * `MarkdownRenderer.render` der Kompatibilitätsschicht nutzen denselben Dienst.
+ */
+export class MarkdownRenderService {
+  readonly vault: Vault;
+  readonly metadataCache: MetadataCache;
+  readonly postProcessors: PostProcessorRegistry;
+  /** Wird gesetzt, sobald es einen Workspace gibt; ohne ihn bleiben Klicks auf Links wirkungslos. */
+  linkOpener: LinkOpener | null = null;
+  readonly icons: IconRegistry | undefined;
+  private readonly resourceUrl: (file: VaultFile) => Promise<ResourceUrl>;
+  private readonly onError: (error: unknown) => void;
+
+  constructor(options: MarkdownRenderServiceOptions) {
+    this.vault = options.vault;
+    this.metadataCache = options.metadataCache;
+    this.postProcessors = options.postProcessors;
+    this.icons = options.icons;
+    this.resourceUrl = options.resourceUrl ?? ((file) => this.blobUrl(file));
+    this.onError =
+      options.onError ?? ((error) => console.error('Fehler in der Leseansicht:', error));
+  }
+
+  /**
+   * Rendert Markdown einmalig in `el` (`MarkdownRenderer.render`). Kinder hängen an `owner` und
+   * werden mit ihm entladen; ebenso der Klick-Handler für Links und Callouts.
+   */
+  async render(
+    markdown: string,
+    el: HTMLElement,
+    sourcePath: string,
+    owner: RenderOwner,
+  ): Promise<void> {
+    const doc = MarkdownDocument.parse(markdown);
+    const docId = createDocId();
+    const sections = doc.sections.map((section) => {
+      const sectionEl = doc.render(section, { document: el.ownerDocument, docId });
+      el.append(sectionEl);
+      return { section, el: sectionEl };
+    });
+    const listener = (event: MouseEvent) => this.handleClick(event, sourcePath);
+    el.addEventListener('click', listener);
+    owner.addChild({ load() {}, unload: () => el.removeEventListener('click', listener) });
+    const sectionInfo = (target: HTMLElement): SectionInfo | null => {
+      const entry = sections.find((item) => item.el.contains(target));
+      return entry
+        ? { text: markdown, lineStart: entry.section.lineStart, lineEnd: entry.section.lineEnd }
+        : null;
+    };
+    for (const entry of sections) {
+      await this.processSection(entry.el, { docId, sourcePath, owner, sectionInfo });
+    }
+  }
+
+  /** Fertigmachen eines Abschnitts: Links, Einbettungen, Callouts, dann die Post-Processor. */
+  async processSection(el: HTMLElement, context: SectionContext): Promise<void> {
+    this.refreshLinks(el, context.sourcePath);
+    this.decorateCallouts(el);
+    this.addCopyButtons(el);
+    const embeds = [...el.querySelectorAll<HTMLElement>('.internal-embed')];
+    for (const embed of embeds) {
+      await this.fillEmbed(embed, context).catch(this.onError);
+    }
+    const frontmatter = this.metadataCache.getCache(context.sourcePath)?.frontmatter;
+    for (const processor of this.postProcessors.list()) {
+      try {
+        await processor(el, {
+          docId: context.docId,
+          sourcePath: context.sourcePath,
+          frontmatter,
+          addChild: (child) => context.owner.addChild(child),
+          getSectionInfo: (target) => context.sectionInfo(target),
+        });
+      } catch (error) {
+        this.onError(error);
+      }
+    }
+  }
+
+  /** Setzt `is-unresolved` an internen Links, deren Ziel es nicht gibt; nach jedem Index-Lauf. */
+  refreshLinks(root: HTMLElement, sourcePath: string): void {
+    for (const link of root.querySelectorAll<HTMLElement>('a.internal-link')) {
+      const linktext = link.dataset['href'] ?? link.getAttribute('href') ?? '';
+      link.classList.toggle('is-unresolved', !this.resolves(linktext, sourcePath));
+    }
+  }
+
+  /** Ob ein Link auf eine vorhandene Datei zeigt; Links in dieselbe Notiz zählen immer. */
+  resolves(linktext: string, sourcePath: string): boolean {
+    const { path } = parseLinktext(linktext);
+    return path === '' || this.metadataCache.getFirstLinkpathDest(path, sourcePath) !== null;
+  }
+
+  /**
+   * Klicks in gerendertem Markdown: interne Links öffnen (mit Strg oder Mittelklick im neuen Tab),
+   * Callouts auf- und zuklappen, Code kopieren, zu Fußnoten springen.
+   * @returns ob der Klick behandelt wurde.
+   */
+  handleClick(event: MouseEvent, sourcePath: string): boolean {
+    const target = event.target as Element | null;
+    if (!target?.closest) return false;
+    const internal = target.closest<HTMLElement>('a.internal-link');
+    if (internal) {
+      event.preventDefault();
+      const linktext = internal.dataset['href'] ?? internal.getAttribute('href') ?? '';
+      const mode: LeafMode = event.ctrlKey || event.metaKey || event.button === 1 ? 'tab' : false;
+      if (this.linkOpener) {
+        void Promise.resolve(this.linkOpener(linktext, sourcePath, mode)).catch(this.onError);
+      }
+      return true;
+    }
+    const footnote = target.closest<HTMLAnchorElement>('a.footnote-link');
+    if (footnote) {
+      event.preventDefault();
+      const id = footnote.getAttribute('href')?.slice(1) ?? '';
+      footnote.ownerDocument.getElementById(id)?.scrollIntoView({ block: 'center' });
+      return true;
+    }
+    if (target.closest('a.tag')) {
+      // Die Suche nach Tags kommt mit der Volltextsuche (Bauplan 5, P2).
+      event.preventDefault();
+      return true;
+    }
+    const copy = target.closest<HTMLElement>('.copy-code-button');
+    if (copy) {
+      const code = copy.parentElement?.querySelector('code')?.textContent ?? '';
+      void copy.ownerDocument.defaultView?.navigator.clipboard
+        ?.writeText(code.replace(/\n$/, ''))
+        .catch(this.onError);
+      return true;
+    }
+    const title = target.closest<HTMLElement>('.callout.is-collapsible > .callout-title');
+    if (title) {
+      const callout = title.parentElement;
+      const collapsed = callout?.classList.toggle('is-collapsed') ?? false;
+      title.querySelector('.callout-fold')?.classList.toggle('is-collapsed', collapsed);
+      return true;
+    }
+    return false;
+  }
+
+  private decorateCallouts(root: HTMLElement): void {
+    for (const callout of root.querySelectorAll<HTMLElement>('.callout')) {
+      const type = callout.dataset['callout'] ?? 'note';
+      const iconEl = callout.querySelector(':scope > .callout-title > .callout-icon');
+      if (iconEl && !iconEl.firstChild) {
+        const name = this.themeCalloutIcon(callout) ?? CALLOUT_ICONS[type] ?? 'pencil';
+        this.appendIcon(iconEl, name);
+      }
+      const foldEl = callout.querySelector(':scope > .callout-title > .callout-fold');
+      if (foldEl && !foldEl.firstChild) this.appendIcon(foldEl, 'chevron-down');
+    }
+  }
+
+  /** `--callout-icon` aus dem Theme, etwa `lucide-flame`; ohne Präfix wie die eigenen Namen. */
+  private themeCalloutIcon(callout: HTMLElement): string | null {
+    const view = callout.ownerDocument.defaultView;
+    if (!view || !callout.isConnected) return null;
+    const value = view.getComputedStyle(callout).getPropertyValue('--callout-icon').trim();
+    return value ? value.replace(/^lucide-/, '') : null;
+  }
+
+  private appendIcon(el: Element, name: string): void {
+    const svg = this.icons?.createElement(el.ownerDocument, name);
+    if (svg) el.append(svg);
+  }
+
+  private addCopyButtons(root: HTMLElement): void {
+    for (const pre of root.querySelectorAll<HTMLElement>('pre:not(.frontmatter)')) {
+      if (pre.querySelector(':scope > .copy-code-button')) continue;
+      const button = pre.ownerDocument.createElement('button');
+      button.className = 'copy-code-button';
+      button.type = 'button';
+      button.textContent = 'Kopieren';
+      pre.append(button);
+    }
+  }
+
+  private async fillEmbed(embed: HTMLElement, context: SectionContext): Promise<void> {
+    const src = embed.getAttribute('src') ?? '';
+    const { path, subpath } = parseLinktext(src);
+    const file =
+      path === ''
+        ? this.vault.getFile(context.sourcePath)
+        : this.metadataCache.getFirstLinkpathDest(path, context.sourcePath);
+    if (!file) {
+      embed.classList.add('file-embed', 'mod-empty');
+      this.embedTitle(embed, `„${path}“ ist noch nicht angelegt.`);
+      return;
+    }
+    const extension = file.extension.toLowerCase();
+    if (extension === 'md') return this.fillMarkdownEmbed(embed, file, subpath, context);
+    const media = IMAGE_TYPES[extension] ? 'img' : AUDIO_TYPES[extension] ? 'audio' : null;
+    const type = media ?? (VIDEO_TYPES[extension] ? 'video' : null);
+    if (!type) {
+      // PDF und andere Dateien zeigen vorerst nur ihren Namen (PDF folgt in P4, Bauplan 5).
+      embed.classList.add('file-embed', 'is-loaded');
+      this.embedTitle(embed, file.name);
+      return;
+    }
+    const resource = await this.resourceUrl(file);
+    if (resource.release) context.owner.addChild({ load() {}, unload: resource.release });
+    const mediaEl = embed.ownerDocument.createElement(type);
+    mediaEl.setAttribute('src', resource.url);
+    if (type === 'img') {
+      embed.classList.add('image-embed', 'media-embed', 'is-loaded');
+      const alt = embed.getAttribute('alt');
+      if (alt && alt !== src) mediaEl.setAttribute('alt', alt);
+      for (const name of ['width', 'height']) {
+        const value = embed.getAttribute(name);
+        if (value) mediaEl.setAttribute(name, value);
+      }
+    } else {
+      embed.classList.add(`${type}-embed`, 'media-embed', 'is-loaded');
+      mediaEl.setAttribute('controls', '');
+    }
+    embed.replaceChildren(mediaEl);
+  }
+
+  private async fillMarkdownEmbed(
+    embed: HTMLElement,
+    file: VaultFile,
+    subpath: string,
+    context: SectionContext,
+  ): Promise<void> {
+    const chain = context.embedChain ?? [context.sourcePath];
+    embed.classList.add('markdown-embed', 'inline-embed', 'is-loaded');
+    if (chain.length > MAX_EMBED_DEPTH || (chain.includes(file.path) && subpath === '')) {
+      embed.classList.add('mod-empty');
+      this.embedTitle(embed, `„${file.basename}“ ist hier schon eingebettet.`);
+      return;
+    }
+    const text = this.excerpt(await this.vault.cachedRead(file), file, subpath);
+    const document = embed.ownerDocument;
+    const content = document.createElement('div');
+    content.className = 'markdown-embed-content';
+    const preview = document.createElement('div');
+    preview.className = 'markdown-preview-view markdown-rendered';
+    const sizer = document.createElement('div');
+    sizer.className = 'markdown-preview-sizer markdown-preview-section';
+    preview.append(sizer);
+    content.append(preview);
+    embed.replaceChildren(content);
+    if (text === null) {
+      embed.classList.add('mod-empty');
+      this.embedTitle(embed, `„${subpath.slice(1)}“ gibt es in „${file.basename}“ nicht.`);
+      return;
+    }
+
+    const doc = MarkdownDocument.parse(text);
+    const docId = createDocId();
+    const rendered = doc.sections.map((section) => {
+      const el = doc.render(section, { document, docId });
+      sizer.append(el);
+      return el;
+    });
+    const nested: SectionContext = {
+      docId,
+      sourcePath: file.path,
+      owner: context.owner,
+      // Zeilen beziehen sich auf den Ausschnitt, nicht auf die eingebettete Notiz.
+      sectionInfo: () => null,
+      embedChain: [...chain, file.path],
+    };
+    for (const el of rendered) await this.processSection(el, nested);
+  }
+
+  /** Teil der Notiz, auf den der Unterpfad zeigt; ohne Unterpfad alles außer der Frontmatter. */
+  private excerpt(text: string, file: VaultFile, subpath: string): string | null {
+    const cache = this.metadataCache.getFileCache(file);
+    if (subpath === '') {
+      const end = cache?.frontmatterPosition?.end.offset;
+      return end === undefined ? text : text.slice(end).replace(/^\s*\n/, '');
+    }
+    const result = cache ? resolveSubpath(cache, subpath) : null;
+    if (!result) return null;
+    return text.slice(result.start.offset, result.end ? result.end.offset : undefined);
+  }
+
+  private embedTitle(embed: HTMLElement, text: string): void {
+    const title = embed.ownerDocument.createElement('div');
+    title.className = 'file-embed-title';
+    title.textContent = text;
+    embed.replaceChildren(title);
+  }
+
+  private async blobUrl(file: VaultFile): Promise<ResourceUrl> {
+    const data = await this.vault.readBinary(file);
+    const extension = file.extension.toLowerCase();
+    const type = IMAGE_TYPES[extension] ?? AUDIO_TYPES[extension] ?? VIDEO_TYPES[extension] ?? '';
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    return { url, release: () => URL.revokeObjectURL(url) };
+  }
+}
