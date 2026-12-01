@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
  * Unit-Tests der Kern-Bibliotheken, des Main-Prozesses und der Werkzeuge. Angular-Code (Renderer,
  * libs/ui) testet `ng test`.
  */
-const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker'];
+const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker', 'icons'];
 
 export default defineConfig({
   resolve: {

@@ -13,6 +13,8 @@ export class WorkspaceLeaf {
   private currentView: WorkspaceView | null = null;
   /** Kette der View-Wechsel dieses Tabs; es läuft nie mehr als einer gleichzeitig. */
   private queue: Promise<void> = Promise.resolve();
+  /** Dokument, in dem der Tab zuletzt hing; ändert sich beim Wechsel in ein anderes Fenster. */
+  private document: Document;
 
   constructor(
     readonly workspace: Workspace,
@@ -22,6 +24,18 @@ export class WorkspaceLeaf {
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'workspace-leaf';
     this.containerEl.dataset['leafId'] = model.id;
+    this.document = document;
+  }
+
+  /**
+   * Nach dem Einhängen aufrufen: Liegt der Tab jetzt in einem anderen Fenster, erfährt die View
+   * davon. Die Shell ruft das nach jedem Umhängen auf.
+   */
+  syncDocument(): void {
+    const document = this.containerEl.ownerDocument;
+    if (document === this.document) return;
+    this.document = document;
+    this.currentView?.onDocumentChange?.(document);
   }
 
   get id(): string {

@@ -32,6 +32,14 @@ optional `aliases`: weitere Namen, unter denen Plugins dasselbe Icon anfragen, e
 (`cross`, `checkmark`, `gear`) oder umbenannte Lucide-Namen (`help-circle` → `circle-help`). Das
 Präfix `lucide-` löst die Registry selbst auf und steht deshalb nicht im Manifest.
 
+## Registry
+
+`npm run icons:build` schreibt aus `svg/` und `icons.json` das Modul
+`src/icon-set.generated.ts` (Ablauf Schritt 5); `@mycel/icons` liefert daraus mit
+`mycelIconEntries()` alle Icons samt Aliasen für die `IconRegistry` aus API v2. Die Datei ist
+eingecheckt und wird nicht von Hand bearbeitet; `npm run check:icons` scheitert, wenn sie nicht zu
+den SVGs passt. Nach jedem neuen oder geänderten Icon also `npm run icons:build`.
+
 ## Prüfen und Kontaktbogen
 
 ```bash

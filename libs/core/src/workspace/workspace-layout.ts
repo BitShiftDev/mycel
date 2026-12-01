@@ -1,16 +1,25 @@
 import { Emitter, type Unsubscribe } from '../events/emitter';
 import {
   DEFAULT_DOCK_SIZE,
+  DEFAULT_WINDOW_BOUNDS,
   EMPTY_VIEW_TYPE,
   LayoutDock,
   LayoutLeaf,
   LayoutSplit,
   LayoutTabs,
+  LayoutWindow,
   type LayoutRootSide,
   type SplitDirection,
   type ViewState,
+  type WindowBounds,
 } from './layout-nodes';
-import { parseLayout, type LayoutJson, type ParsedLayout } from './layout-json';
+import {
+  parseLayout,
+  type LayoutJson,
+  type ParsedLayout,
+  type SplitJson,
+  type TabsJson,
+} from './layout-json';
 
 /** Änderung am Layout. Nach jeder Operation folgt genau ein `changed`. */
 export type LayoutEvent =
@@ -31,15 +40,22 @@ export interface WorkspaceLayoutOptions {
 
 const MIN_DOCK_SIZE = 160;
 const MAX_DOCK_SIZE = 900;
+/** Kleinster Anteil, den ein Knoten beim Ändern der Größe behält. */
+const MIN_SIZE = 0.05;
 
 function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function sameBounds(a: WindowBounds, b: WindowBounds): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
 /**
- * Das Layout-Modell des Workspace (Bauplan 5, P1: Tabs, Splits, Seitenleisten): ein Baum aus
- * Teilungen, Tab-Gruppen und Tabs, dazu zwei Seitenleisten und der aktive Tab.
+ * Das Layout-Modell des Workspace (Bauplan 5, P1: Tabs, Splits, Seitenleisten, Popout-Fenster):
+ * ein Baum aus Teilungen, Tab-Gruppen und Tabs, dazu zwei Seitenleisten, eigene Fenster und der
+ * aktive Tab.
  *
  * Reines Datenmodell ohne DOM. Welche View in einem Tab läuft und wie sie aussieht, entscheidet
  * API v2; Angular zeichnet nur die Struktur (Bauplan 4.1, Regel 3). Der Zustand lässt sich als
@@ -50,6 +66,8 @@ export class WorkspaceLayout {
   readonly main: LayoutSplit;
   readonly left: LayoutDock;
   readonly right: LayoutDock;
+  /** Eigene Fenster in Öffnungsreihenfolge. */
+  readonly floating: LayoutWindow[];
   private active: LayoutLeaf | null = null;
   /** Zuletzt aktive Tabs, der jüngste am Ende. */
   private recent: LayoutLeaf[] = [];
@@ -63,11 +81,13 @@ export class WorkspaceLayout {
       this.main = parsed.main;
       this.left = parsed.left;
       this.right = parsed.right;
+      this.floating = [...parsed.floating];
       this.active = parsed.active;
     } else {
       this.main = new LayoutSplit(this.createId(), null, 'vertical');
       this.left = new LayoutDock(this.createId(), 'left', false, DEFAULT_DOCK_SIZE);
       this.right = new LayoutDock(this.createId(), 'right', true, DEFAULT_DOCK_SIZE);
+      this.floating = [];
     }
     if (this.leaves(this.main).length === 0) this.addEmptyMainLeaf();
     this.active ??= this.leaves(this.main)[0] ?? null;
@@ -92,9 +112,14 @@ export class WorkspaceLayout {
     return this.active;
   }
 
-  /** Alle Tabs unterhalb eines Knotens, ohne Angabe in allen drei Wurzeln. */
+  /** Alle Wurzeln: Hauptbereich, Seitenleisten und eigene Fenster. */
+  roots(): LayoutSplit[] {
+    return [this.main, this.left, this.right, ...this.floating];
+  }
+
+  /** Alle Tabs unterhalb eines Knotens, ohne Angabe in allen Wurzeln. */
   leaves(root?: LayoutSplit | LayoutTabs): LayoutLeaf[] {
-    if (!root) return [this.main, this.left, this.right].flatMap((node) => this.leaves(node));
+    if (!root) return this.roots().flatMap((node) => this.leaves(node));
     if (root instanceof LayoutTabs) return [...root.children];
     return root.children.flatMap((child) => this.leaves(child));
   }
@@ -103,15 +128,47 @@ export class WorkspaceLayout {
     return this.leaves().find((leaf) => leaf.id === id) ?? null;
   }
 
+  /** Teilung oder Tab-Gruppe zur ID, etwa für die Shell, die Knoten über IDs anspricht. */
+  findNode(id: string): LayoutSplit | LayoutTabs | null {
+    const search = (node: LayoutSplit | LayoutTabs): LayoutSplit | LayoutTabs | null => {
+      if (node.id === id) return node;
+      if (node instanceof LayoutTabs) return null;
+      for (const child of node.children) {
+        const found = search(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    for (const root of this.roots()) {
+      const found = search(root);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** Die Wurzel, in der ein Knoten hängt. */
+  rootOf(node: LayoutLeaf | LayoutTabs | LayoutSplit): LayoutSplit {
+    let current: LayoutSplit;
+    if (node instanceof LayoutLeaf) current = node.parent.parent;
+    else if (node instanceof LayoutTabs) current = node.parent;
+    else current = node;
+    while (current.parent) current = current.parent;
+    return current;
+  }
+
   /** In welcher Wurzel ein Knoten hängt. */
   sideOf(node: LayoutLeaf | LayoutTabs | LayoutSplit): LayoutRootSide {
-    let current: LayoutSplit | null = node instanceof LayoutLeaf ? node.parent.parent : null;
-    if (node instanceof LayoutTabs) current = node.parent;
-    if (node instanceof LayoutSplit) current = node;
-    while (current?.parent) current = current.parent;
-    if (current === this.left) return 'left';
-    if (current === this.right) return 'right';
+    const root = this.rootOf(node);
+    if (root === this.left) return 'left';
+    if (root === this.right) return 'right';
+    if (root instanceof LayoutWindow) return 'window';
     return 'main';
+  }
+
+  /** Das eigene Fenster, in dem ein Knoten hängt; `null` im Hauptfenster. */
+  windowOf(node: LayoutLeaf | LayoutTabs | LayoutSplit): LayoutWindow | null {
+    const root = this.rootOf(node);
+    return root instanceof LayoutWindow ? root : null;
   }
 
   /** Der zuletzt aktive Tab einer Wurzel, etwa der Notiz-Tab, während der Dateibaum aktiv ist. */
@@ -124,12 +181,27 @@ export class WorkspaceLayout {
   }
 
   /**
-   * Ein Tab im Hauptbereich zum Öffnen von Inhalten. `false`: den zuletzt aktiven wiederverwenden,
-   * falls er nicht angeheftet ist; `true`/`'tab'`: neuer Tab daneben; `'split'`: neue Tab-Gruppe
-   * neben dem zuletzt aktiven Tab. `'window'` (Popout) kommt später und öffnet bis dahin einen Tab.
+   * Der zuletzt aktive Tab für Inhalte: im Hauptbereich oder in einem eigenen Fenster, nie in
+   * einer Seitenleiste. Wer in einem Fenster arbeitet, öffnet Dateien dort.
+   */
+  getMostRecentContentLeaf(): LayoutLeaf | null {
+    for (let index = this.recent.length - 1; index >= 0; index--) {
+      const leaf = this.recent[index];
+      if (!leaf) continue;
+      const side = this.sideOf(leaf);
+      if (side === 'main' || side === 'window') return leaf;
+    }
+    return this.leaves(this.main)[0] ?? null;
+  }
+
+  /**
+   * Ein Tab zum Öffnen von Inhalten, neben dem zuletzt aktiven Inhalts-Tab. `false`: diesen
+   * wiederverwenden, falls er nicht angeheftet ist; `true`/`'tab'`: neuer Tab daneben;
+   * `'split'`: neue Tab-Gruppe daneben; `'window'`: neues eigenes Fenster.
    */
   getLeaf(mode: LeafMode = false, direction: SplitDirection = 'vertical'): LayoutLeaf {
-    const base = this.getMostRecentLeaf('main') ?? this.addEmptyMainLeaf();
+    if (mode === 'window') return this.openWindow();
+    const base = this.getMostRecentContentLeaf() ?? this.addEmptyMainLeaf();
     if (mode === 'split') return this.splitLeaf(base, direction);
     if (mode === false && !base.view.pinned) return base;
     return this.createLeafInTabs(base.parent, base.parent.children.indexOf(base) + 1);
@@ -151,23 +223,8 @@ export class WorkspaceLayout {
    * `vertical` rechts daneben, `horizontal` darunter; mit `before` links bzw. darüber.
    */
   splitLeaf(leaf: LayoutLeaf, direction: SplitDirection = 'vertical', before = false): LayoutLeaf {
-    const tabs = leaf.parent;
-    let split = tabs.parent;
-    if (split.direction !== direction) {
-      if (split.children.length === 1 && !(split instanceof LayoutDock)) {
-        split.direction = direction;
-      } else {
-        const wrapper = new LayoutSplit(this.createId(), split, direction);
-        split.children.splice(split.children.indexOf(tabs), 1, wrapper);
-        wrapper.children.push(tabs);
-        tabs.parent = wrapper;
-        split = wrapper;
-      }
-    }
-    const newTabs = new LayoutTabs(this.createId(), split);
-    const index = split.children.indexOf(tabs) + (before ? 0 : 1);
-    split.children.splice(index, 0, newTabs);
-    return this.createLeafInTabs(newTabs);
+    this.checkKnown(leaf);
+    return this.createLeafInTabs(this.insertTabsBeside(leaf.parent, direction, before));
   }
 
   /** Neuer Tab in einer Seitenleiste; `split` legt dafür eine eigene Tab-Gruppe an. */
@@ -181,6 +238,97 @@ export class WorkspaceLayout {
     return this.createLeafInTabs(tabs);
   }
 
+  /** Öffnet ein eigenes Fenster mit einem leeren Tab. */
+  openWindow(bounds: WindowBounds = DEFAULT_WINDOW_BOUNDS): LayoutLeaf {
+    return this.createLeafInTabs(this.addWindow(bounds));
+  }
+
+  /**
+   * Verschiebt einen Tab an eine Stelle in einer Tab-Gruppe, auch in eine andere Wurzel. Der Tab
+   * behält seine View; er wird sichtbar und aktiv.
+   */
+  moveLeaf(leaf: LayoutLeaf, target: LayoutTabs, index = target.children.length): void {
+    this.checkKnown(leaf);
+    this.checkKnownTabs(target);
+    const source = leaf.parent;
+    const from = source.children.indexOf(leaf);
+    const position = source === target && from < index ? index - 1 : index;
+    if (source === target && from === position) {
+      this.activate(leaf);
+      return;
+    }
+    this.takeLeaf(leaf);
+    this.insertLeaf(leaf, target, position);
+    this.cleanUp(source);
+    this.activate(leaf);
+  }
+
+  /**
+   * Legt einen Tab neben einer Tab-Gruppe ab, wie beim Ziehen an den Rand eines Bereichs:
+   * `vertical` rechts, `horizontal` unten, mit `before` links bzw. oben. Ist der Tab allein in
+   * dieser Gruppe, bleibt alles, wie es ist.
+   */
+  moveLeafBeside(
+    leaf: LayoutLeaf,
+    target: LayoutTabs,
+    direction: SplitDirection,
+    before = false,
+  ): void {
+    this.checkKnown(leaf);
+    this.checkKnownTabs(target);
+    const source = leaf.parent;
+    if (source === target && target.children.length === 1) return;
+    const tabs = this.insertTabsBeside(target, direction, before);
+    this.takeLeaf(leaf);
+    this.insertLeaf(leaf, tabs, 0);
+    this.cleanUp(source);
+    this.activate(leaf);
+  }
+
+  /** Verschiebt einen Tab in ein neues eigenes Fenster. */
+  moveLeafToWindow(leaf: LayoutLeaf, bounds: WindowBounds = DEFAULT_WINDOW_BOUNDS): LayoutWindow {
+    this.checkKnown(leaf);
+    const tabs = this.addWindow(bounds);
+    const source = leaf.parent;
+    this.takeLeaf(leaf);
+    this.insertLeaf(leaf, tabs, 0);
+    this.cleanUp(source);
+    this.activate(leaf);
+    return tabs.parent as LayoutWindow;
+  }
+
+  /** Schließt ein eigenes Fenster samt seinen Tabs, etwa wenn der Nutzer es schließt. */
+  closeWindow(window: LayoutWindow): void {
+    if (!this.floating.includes(window)) return;
+    for (const leaf of this.leaves(window)) this.removeLeaf(leaf);
+    const index = this.floating.indexOf(window);
+    if (index >= 0) this.floating.splice(index, 1);
+    this.changed();
+  }
+
+  /** Merkt sich Lage und Größe eines Fensters für den nächsten Start. */
+  setWindowBounds(window: LayoutWindow, bounds: WindowBounds): void {
+    if (!this.floating.includes(window) || sameBounds(window.bounds, bounds)) return;
+    window.bounds = { ...bounds };
+    this.changed();
+  }
+
+  /**
+   * Setzt die Anteile der Kinder einer Teilung, etwa nach dem Ziehen eines Trenngriffs. Werte
+   * sind relativ; zu kleine werden angehoben, damit kein Bereich ganz verschwindet.
+   */
+  setSizes(split: LayoutSplit, sizes: readonly number[]): void {
+    if (sizes.length !== split.children.length) {
+      throw new Error(`Teilung "${split.id}" hat ${split.children.length} Kinder.`);
+    }
+    const valid = sizes.map((size) => (Number.isFinite(size) && size > 0 ? size : MIN_SIZE));
+    const total = valid.reduce((sum, size) => sum + size, 0);
+    const normalized = valid.map((size) => Math.max(MIN_SIZE, size / total));
+    if (split.children.every((child, index) => child.size === normalized[index])) return;
+    split.children.forEach((child, index) => (child.size = normalized[index] ?? 1));
+    this.changed();
+  }
+
   setViewState(leaf: LayoutLeaf, view: ViewState): void {
     this.checkKnown(leaf);
     leaf.view = view;
@@ -191,39 +339,16 @@ export class WorkspaceLayout {
   /** Macht einen Tab aktiv und in seiner Tab-Gruppe sichtbar. */
   setActiveLeaf(leaf: LayoutLeaf): void {
     this.checkKnown(leaf);
-    leaf.parent.current = leaf.parent.children.indexOf(leaf);
-    this.recent = [...this.recent.filter((item) => item !== leaf), leaf];
-    if (this.active !== leaf) {
-      this.active = leaf;
-      this.events.emit({ type: 'active-leaf-changed', leaf });
-    }
-    this.changed();
+    this.activate(leaf);
   }
 
   /**
-   * Schließt einen Tab. Leere Tab-Gruppen und überflüssige Teilungen verschwinden mit; der
-   * Hauptbereich behält immer mindestens einen Tab.
+   * Schließt einen Tab. Leere Tab-Gruppen, überflüssige Teilungen und leere Fenster verschwinden
+   * mit; der Hauptbereich behält immer mindestens einen Tab.
    */
   detachLeaf(leaf: LayoutLeaf): void {
     this.checkKnown(leaf);
-    const tabs = leaf.parent;
-    const side = this.sideOf(leaf);
-    const index = tabs.children.indexOf(leaf);
-    tabs.children.splice(index, 1);
-    if (index < tabs.current || tabs.current >= tabs.children.length) {
-      tabs.current = Math.max(0, tabs.current - 1);
-    }
-    this.recent = this.recent.filter((item) => item !== leaf);
-    this.events.emit({ type: 'leaf-removed', leaf });
-
-    if (tabs.children.length === 0) this.removeNode(tabs);
-    if (side === 'main' && this.leaves(this.main).length === 0) this.addEmptyMainLeaf();
-
-    if (this.active === leaf) {
-      this.active = tabs.currentLeaf ?? this.getMostRecentLeaf(side) ?? this.getMostRecentLeaf();
-      if (this.active) this.recent = [...this.recent.filter((i) => i !== this.active), this.active];
-      this.events.emit({ type: 'active-leaf-changed', leaf: this.active });
-    }
+    this.removeLeaf(leaf);
     this.changed();
   }
 
@@ -248,18 +373,21 @@ export class WorkspaceLayout {
   }
 
   toJSON(): LayoutJson {
-    const node = (item: LayoutSplit | LayoutTabs): LayoutJson['main']['children'][number] =>
+    const sized = (item: LayoutSplit | LayoutTabs) => (item.size === 1 ? {} : { size: item.size });
+    const node = (item: LayoutSplit | LayoutTabs): SplitJson | TabsJson =>
       item instanceof LayoutTabs
         ? {
             id: item.id,
             type: 'tabs',
             current: item.current,
+            ...sized(item),
             children: item.children.map((leaf) => ({ id: leaf.id, type: 'leaf', view: leaf.view })),
           }
         : {
             id: item.id,
             type: 'split',
             direction: item.direction,
+            ...sized(item),
             children: item.children.map(node),
           };
     const dock = (item: LayoutDock): LayoutJson['left'] => ({
@@ -279,6 +407,13 @@ export class WorkspaceLayout {
       },
       left: dock(this.left),
       right: dock(this.right),
+      floating: this.floating.map((window) => ({
+        id: window.id,
+        type: 'window',
+        direction: window.direction,
+        ...window.bounds,
+        children: window.children.map(node),
+      })),
       active: this.active?.id ?? null,
     };
   }
@@ -292,12 +427,117 @@ export class WorkspaceLayout {
     return this.createLeafInTabs(tabs);
   }
 
-  /** Entfernt einen leeren Knoten und räumt Teilungen mit nur einem Kind auf. */
+  /** Neues Fenster mit einer leeren Tab-Gruppe. */
+  private addWindow(bounds: WindowBounds): LayoutTabs {
+    const window = new LayoutWindow(this.createId(), { ...bounds });
+    const tabs = new LayoutTabs(this.createId(), window);
+    window.children.push(tabs);
+    this.floating.push(window);
+    return tabs;
+  }
+
+  /**
+   * Fügt neben einer Tab-Gruppe eine neue, leere ein. Läuft die Teilung in die andere Richtung,
+   * kommt eine neue Teilung dazwischen. Die beiden teilen sich den Platz der alten Gruppe.
+   */
+  private insertTabsBeside(
+    tabs: LayoutTabs,
+    direction: SplitDirection,
+    before: boolean,
+  ): LayoutTabs {
+    let split = tabs.parent;
+    if (split.direction !== direction) {
+      if (split.children.length === 1 && !(split instanceof LayoutDock)) {
+        split.direction = direction;
+      } else {
+        const wrapper = new LayoutSplit(this.createId(), split, direction);
+        wrapper.size = tabs.size;
+        tabs.size = 1;
+        split.children.splice(split.children.indexOf(tabs), 1, wrapper);
+        wrapper.children.push(tabs);
+        tabs.parent = wrapper;
+        split = wrapper;
+      }
+    }
+    const newTabs = new LayoutTabs(this.createId(), split);
+    tabs.size /= 2;
+    newTabs.size = tabs.size;
+    const index = split.children.indexOf(tabs) + (before ? 0 : 1);
+    split.children.splice(index, 0, newTabs);
+    return newTabs;
+  }
+
+  /** Nimmt einen Tab aus seiner Gruppe, ohne ihn zu schließen; die View läuft weiter. */
+  private takeLeaf(leaf: LayoutLeaf): void {
+    const tabs = leaf.parent;
+    const index = tabs.children.indexOf(leaf);
+    tabs.children.splice(index, 1);
+    if (index < tabs.current || tabs.current >= tabs.children.length) {
+      tabs.current = Math.max(0, tabs.current - 1);
+    }
+  }
+
+  private insertLeaf(leaf: LayoutLeaf, tabs: LayoutTabs, index: number): void {
+    const position = Math.max(0, Math.min(index, tabs.children.length));
+    tabs.children.splice(position, 0, leaf);
+    leaf.parent = tabs;
+    tabs.current = position;
+  }
+
+  /** Räumt eine Tab-Gruppe weg, die durch Verschieben leer wurde. */
+  private cleanUp(tabs: LayoutTabs): void {
+    if (tabs.children.length > 0) return;
+    this.removeNode(tabs);
+    if (this.leaves(this.main).length === 0) this.addEmptyMainLeaf();
+  }
+
+  private activate(leaf: LayoutLeaf): void {
+    leaf.parent.current = leaf.parent.children.indexOf(leaf);
+    this.recent = [...this.recent.filter((item) => item !== leaf), leaf];
+    if (this.active !== leaf) {
+      this.active = leaf;
+      this.events.emit({ type: 'active-leaf-changed', leaf });
+    }
+    this.changed();
+  }
+
+  /** Schließt einen Tab ohne `changed`; der Aufrufer meldet die Änderung. */
+  private removeLeaf(leaf: LayoutLeaf): void {
+    const tabs = leaf.parent;
+    const side = this.sideOf(leaf);
+    this.takeLeaf(leaf);
+    this.recent = this.recent.filter((item) => item !== leaf);
+    this.events.emit({ type: 'leaf-removed', leaf });
+
+    if (tabs.children.length === 0) this.removeNode(tabs);
+    if (side === 'main' && this.leaves(this.main).length === 0) this.addEmptyMainLeaf();
+
+    if (this.active === leaf) {
+      this.active =
+        (tabs.children.length > 0 ? tabs.currentLeaf : null) ??
+        this.getMostRecentLeaf(side) ??
+        this.getMostRecentContentLeaf();
+      if (this.active) this.recent = [...this.recent.filter((i) => i !== this.active), this.active];
+      this.events.emit({ type: 'active-leaf-changed', leaf: this.active });
+    }
+  }
+
+  /**
+   * Entfernt einen leeren Knoten und räumt Teilungen mit nur einem Kind auf. Ein leeres Fenster
+   * verschwindet ganz; Hauptbereich und Seitenleisten bleiben.
+   */
   private removeNode(node: LayoutSplit | LayoutTabs): void {
     const parent = node.parent;
     if (!parent) return;
     parent.children.splice(parent.children.indexOf(node), 1);
+    this.rebalance(parent);
 
+    if (parent instanceof LayoutWindow) {
+      if (parent.children.length === 0) {
+        this.floating.splice(this.floating.indexOf(parent), 1);
+      }
+      return;
+    }
     const grandparent = parent.parent;
     if (!grandparent || parent instanceof LayoutDock) return;
     if (parent.children.length === 0) {
@@ -308,19 +548,42 @@ export class WorkspaceLayout {
     }
   }
 
-  /** Setzt `replacement` an die Stelle von `node`; gleich gerichtete Teilungen verschmelzen. */
+  /**
+   * Nach dem Entfernen eines Kindes: Die übrigen behalten ihr Verhältnis, füllen aber wieder den
+   * ganzen Platz. Ohne das bliebe etwa eine einzelne Gruppe mit Anteil 0,3 bei 30 % stehen.
+   */
+  private rebalance(split: LayoutSplit): void {
+    const total = split.children.reduce((sum, child) => sum + child.size, 0);
+    if (total <= 0 || total >= 1) return;
+    for (const child of split.children) child.size /= total;
+  }
+
+  /**
+   * Setzt `replacement` an die Stelle von `node` und übernimmt dessen Platz; gleich gerichtete
+   * Teilungen verschmelzen, ihre Kinder teilen sich dann den Platz anteilig.
+   */
   private replaceNode(node: LayoutSplit, replacement: LayoutSplit | LayoutTabs): void {
     const parent = node.parent;
     if (!parent) return;
     const index = parent.children.indexOf(node);
     const merge = replacement instanceof LayoutSplit && replacement.direction === parent.direction;
     const items = merge ? replacement.children : [replacement];
+    const total = items.reduce((sum, item) => sum + item.size, 0);
+    for (const item of items) {
+      item.parent = parent;
+      item.size = merge ? (item.size / total) * node.size : node.size;
+    }
     parent.children.splice(index, 1, ...items);
-    for (const item of items) item.parent = parent;
   }
 
   private checkKnown(leaf: LayoutLeaf): void {
     if (!this.leaves().includes(leaf)) throw new Error(`Tab "${leaf.id}" gehört nicht zum Layout.`);
+  }
+
+  private checkKnownTabs(tabs: LayoutTabs): void {
+    if (this.findNode(tabs.id) !== tabs) {
+      throw new Error(`Tab-Gruppe "${tabs.id}" gehört nicht zum Layout.`);
+    }
   }
 
   private changed(): void {

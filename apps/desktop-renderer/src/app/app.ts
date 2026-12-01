@@ -1,5 +1,5 @@
 import { Component, ElementRef, inject, viewChild, ViewEncapsulation } from '@angular/core';
-import { Sidedock, SplitPane, VaultSession } from '@mycel/ui';
+import { PopoutWindows, Sidedock, SplitPane, VaultSession } from '@mycel/ui';
 
 /**
  * App-Shell: Ribbon, Seitenleisten, Hauptbereich, Statusleiste.
@@ -17,6 +17,8 @@ import { Sidedock, SplitPane, VaultSession } from '@mycel/ui';
 })
 export class App {
   protected readonly session = inject(VaultSession);
+  /** Öffnet und schließt die Popout-Fenster passend zum Layout (Bauplan 5, P1). */
+  private readonly popouts = inject(PopoutWindows);
 
   private readonly ribbon = viewChild.required<ElementRef<HTMLElement>>('ribbon');
   private readonly statusBar = viewChild.required<ElementRef<HTMLElement>>('statusBar');

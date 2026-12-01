@@ -1,0 +1,87 @@
+import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
+import type { CorePlugin } from '../session/core-plugin';
+import { isAloneInWindow } from './leaf-actions';
+
+/**
+ * Befehle für Tabs und Teilungen (Bauplan 5, P1): dieselben Aktionen wie im Kontextmenü der
+ * Tab-Leiste, für Befehlspalette und Hotkeys (P2) und für Plugins über
+ * `app.commands.executeCommandById`. Die IDs folgen den Namen, die Plugins dafür verwenden.
+ * Sie wirken auf den aktiven Tab.
+ */
+export const workspaceCommandsPlugin: CorePlugin = (() => {
+  let workspace: Workspace | null = null;
+  const active = (): WorkspaceLeaf | null => workspace?.activeLeaf ?? null;
+  const report = (error: unknown) => console.error('Befehl fehlgeschlagen:', error);
+
+  return {
+    id: 'workspace-commands',
+    load({ workbench, disposables }) {
+      workspace = null;
+      const commands = workbench.commands;
+      disposables.add(
+        commands.register({
+          id: 'workspace:split-vertical',
+          name: 'Rechts teilen',
+          icon: 'columns-2',
+          isEnabled: () => active() !== null,
+          run: () => {
+            const leaf = active();
+            if (leaf) void workspace?.splitLeaf(leaf, 'vertical').catch(report);
+          },
+        }),
+      );
+      disposables.add(
+        commands.register({
+          id: 'workspace:split-horizontal',
+          name: 'Unten teilen',
+          icon: 'rows-2',
+          isEnabled: () => active() !== null,
+          run: () => {
+            const leaf = active();
+            if (leaf) void workspace?.splitLeaf(leaf, 'horizontal').catch(report);
+          },
+        }),
+      );
+      disposables.add(
+        commands.register({
+          id: 'workspace:move-to-new-window',
+          name: 'Tab in neues Fenster verschieben',
+          icon: 'external-link',
+          isEnabled: () => {
+            const leaf = active();
+            return workspace !== null && leaf !== null && !isAloneInWindow(workspace, leaf);
+          },
+          run: () => {
+            const leaf = active();
+            if (leaf) workspace?.moveLeafToWindow(leaf);
+          },
+        }),
+      );
+      disposables.add(
+        commands.register({
+          id: 'workspace:toggle-pin',
+          name: 'Tab anheften oder lösen',
+          icon: 'pin',
+          isEnabled: () => active() !== null,
+          run: () => {
+            const leaf = active();
+            leaf?.setPinned(leaf.model.view.pinned !== true);
+          },
+        }),
+      );
+      disposables.add(
+        commands.register({
+          id: 'workspace:close',
+          name: 'Tab schließen',
+          icon: 'x',
+          isEnabled: () => active() !== null,
+          run: () => active()?.detach(),
+        }),
+      );
+      disposables.add({ dispose: () => (workspace = null) });
+    },
+    onLayoutReady(current) {
+      workspace = current;
+    },
+  };
+})();

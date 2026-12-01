@@ -23,7 +23,8 @@
               "apps/desktop-renderer/src/theme/palette.css",
               "apps/desktop-renderer/src/theme/roles.css",
               "apps/desktop-renderer/src/styles.css",
-              "apps/desktop-renderer/src/markdown-editor.css"
+              "apps/desktop-renderer/src/markdown-editor.css",
+              "apps/desktop-renderer/src/menu.css"
             ],
             "outputPath": "dist/desktop-renderer"
           },

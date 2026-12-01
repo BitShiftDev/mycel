@@ -1,0 +1,62 @@
+/*
+ * Kontextmenüs aus API v2 (`Menu`): reines DOM mit den Klassen, die Themes kennen (Bauplan 6.3).
+ * Farben nur über Rollen (Bauplan 7, „Farbrollen“).
+ */
+.menu {
+  position: fixed;
+  z-index: var(--layer-menu, 60);
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 6px 20px color-mix(in oklab, var(--text-normal) 18%, transparent);
+  font-size: 14px;
+  outline: none;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+
+.menu-item:focus,
+.menu-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.menu-item.is-disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.menu-item.is-disabled:hover {
+  background: none;
+}
+
+.menu-item.is-warning {
+  color: var(--text-error);
+}
+
+.menu-item-icon {
+  display: flex;
+  width: 16px;
+  color: var(--text-muted);
+  --icon-size: 16px;
+}
+
+.menu-item.is-warning .menu-item-icon {
+  color: inherit;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--background-modifier-border);
+}

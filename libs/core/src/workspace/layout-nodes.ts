@@ -18,8 +18,11 @@ export const EMPTY_VIEW_TYPE = 'empty';
  */
 export type SplitDirection = 'vertical' | 'horizontal';
 
-/** Die drei Wurzeln des Layouts: Hauptbereich und die beiden Seitenleisten. */
-export type LayoutRootSide = 'main' | 'left' | 'right';
+/**
+ * Wo ein Knoten hängt: im Hauptbereich, in einer der beiden Seitenleisten oder in einem eigenen
+ * Fenster (Popout).
+ */
+export type LayoutRootSide = 'main' | 'left' | 'right' | 'window';
 
 /** Breite einer Seitenleiste in Pixeln, wenn nichts gespeichert ist. */
 export const DEFAULT_DOCK_SIZE = 300;
@@ -47,6 +50,8 @@ export class LayoutTabs {
   readonly children: LayoutLeaf[] = [];
   /** Index des sichtbaren Tabs. */
   current = 0;
+  /** Anteil am Platz der Teilung, relativ zu den Geschwistern. */
+  size = 1;
 
   constructor(
     readonly id: string,
@@ -66,6 +71,8 @@ export class LayoutSplit {
   parent: LayoutSplit | null;
   direction: SplitDirection;
   readonly children: (LayoutSplit | LayoutTabs)[] = [];
+  /** Anteil am Platz der übergeordneten Teilung, relativ zu den Geschwistern. */
+  size = 1;
 
   constructor(
     readonly id: string,
@@ -80,8 +87,8 @@ export class LayoutSplit {
 /** Eine Seitenleiste: übereinander gestapelte Tab-Gruppen, ein- und ausklappbar. */
 export class LayoutDock extends LayoutSplit {
   collapsed: boolean;
-  /** Breite in Pixeln. */
-  size: number;
+  /** Bei Seitenleisten kein Anteil, sondern die Breite in Pixeln. */
+  override size: number;
 
   constructor(
     id: string,
@@ -92,6 +99,30 @@ export class LayoutDock extends LayoutSplit {
     super(id, null, 'horizontal');
     this.collapsed = collapsed;
     this.size = size;
+  }
+}
+
+/** Lage und Größe eines eigenen Fensters in Bildschirmpixeln; ohne Lage setzt das System sie. */
+export interface WindowBounds {
+  readonly x?: number;
+  readonly y?: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Größe eines neuen Fensters, wenn nichts anderes bekannt ist. */
+export const DEFAULT_WINDOW_BOUNDS: WindowBounds = { width: 800, height: 600 };
+
+/**
+ * Ein eigenes Fenster (Popout, Bauplan 5, P1): Wurzel wie der Hauptbereich, nur in einem
+ * weiteren Fenster derselben App. Mit dem letzten Tab verschwindet es.
+ */
+export class LayoutWindow extends LayoutSplit {
+  bounds: WindowBounds;
+
+  constructor(id: string, bounds: WindowBounds) {
+    super(id, null, 'vertical');
+    this.bounds = bounds;
   }
 }
 

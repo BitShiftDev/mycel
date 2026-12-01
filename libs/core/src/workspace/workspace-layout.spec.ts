@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LayoutParseError } from './layout-json';
-import { EMPTY_VIEW_TYPE, LayoutSplit, LayoutTabs } from './layout-nodes';
+import { EMPTY_VIEW_TYPE, LayoutSplit, LayoutTabs, LayoutWindow } from './layout-nodes';
 import { WorkspaceLayout, type LayoutEvent } from './workspace-layout';
 
 /** Layout mit lesbaren, fortlaufenden IDs und mitgeschriebenen Ereignissen. */
@@ -150,6 +150,134 @@ describe('WorkspaceLayout', () => {
     expect(layout.left.size).toBe(413);
   });
 
+  it('reorders tabs within a group and moves them between groups', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.getLeaf('tab');
+    const c = layout.getLeaf('tab');
+    const tabs = a!.parent;
+    expect(tabs.children.map((leaf) => leaf.id)).toEqual([a!.id, c.id, b.id]);
+
+    // Nach rechts ziehen: Der Index zählt vor dem Herausnehmen.
+    layout.moveLeaf(a!, tabs, 3);
+    expect(tabs.children.map((leaf) => leaf.id)).toEqual([c.id, b.id, a!.id]);
+    expect(tabs.currentLeaf).toBe(a);
+    expect(layout.activeLeaf).toBe(a);
+
+    const d = layout.splitLeaf(a!, 'vertical');
+    layout.moveLeaf(c, d.parent, 0);
+    expect(shape(layout.main)).toBe(`v([${b.id} ${a!.id}] [${c.id} ${d.id}])`);
+    expect(c.parent).toBe(d.parent);
+    expect(layout.activeLeaf).toBe(c);
+  });
+
+  it('removes the emptied group when its last tab moves away', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.splitLeaf(a!, 'vertical');
+    layout.moveLeaf(b, a!.parent);
+    expect(shape(layout.main)).toBe(`v([${a!.id} ${b.id}])`);
+    expect(layout.findNode(b.parent.id)).toBe(a!.parent);
+  });
+
+  it('drops a tab beside a group and shares that group’s space', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.getLeaf('tab');
+    const target = a!.parent;
+
+    layout.moveLeafBeside(b, target, 'horizontal', true);
+    expect(shape(layout.main)).toBe(`h([${b.id}] [${a!.id}])`);
+    expect(b.parent.size).toBe(0.5);
+    expect(a!.parent.size).toBe(0.5);
+    expect(layout.activeLeaf).toBe(b);
+
+    // Allein in der eigenen Gruppe: nichts zu tun.
+    layout.moveLeafBeside(b, b.parent, 'vertical');
+    expect(shape(layout.main)).toBe(`h([${b.id}] [${a!.id}])`);
+  });
+
+  it('keeps sizes when a split collapses or merges into its parent', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.splitLeaf(a!, 'vertical');
+    const c = layout.splitLeaf(b, 'horizontal');
+    expect(shape(layout.main)).toBe(`v([${a!.id}] h([${b.id}] [${c.id}]))`);
+    const inner = b.parent.parent;
+    layout.setSizes(layout.main, [3, 1]);
+    expect(inner.size).toBe(0.25);
+
+    layout.detachLeaf(c);
+    expect(shape(layout.main)).toBe(`v([${a!.id}] [${b.id}])`);
+    expect(b.parent.size).toBe(0.25);
+  });
+
+  it('lets the remaining groups fill the space when a resized group goes away', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.splitLeaf(a!, 'vertical');
+    const c = layout.splitLeaf(b, 'vertical');
+    layout.setSizes(layout.main, [6, 3, 1]);
+
+    layout.moveLeafToWindow(a!);
+    expect(layout.main.children.map((child) => child.size)).toEqual([
+      expect.closeTo(0.75),
+      expect.closeTo(0.25),
+    ]);
+    layout.detachLeaf(c);
+    expect(b.parent.size).toBe(1);
+  });
+
+  it('normalizes sizes and rejects a wrong number of them', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    layout.splitLeaf(a!, 'vertical');
+    layout.setSizes(layout.main, [300, 0]);
+    expect(layout.main.children.map((child) => child.size)).toEqual([
+      expect.closeTo(300 / 300.05),
+      0.05,
+    ]);
+    expect(() => layout.setSizes(layout.main, [1])).toThrow(/2 Kinder/);
+  });
+
+  it('opens windows, opens content there and removes them with their last tab', () => {
+    const { layout, events } = setup();
+    const [a] = layout.leaves();
+    const popout = layout.getLeaf('window');
+    const window = layout.windowOf(popout);
+
+    expect(window).toBeInstanceOf(LayoutWindow);
+    expect(layout.floating).toEqual([window]);
+    expect(layout.sideOf(popout)).toBe('window');
+    expect(layout.leaves()).toContain(popout);
+
+    // Wer im Fenster arbeitet, öffnet dort; der Hauptbereich merkt sich seinen eigenen Tab.
+    layout.setActiveLeaf(popout);
+    expect(layout.getLeaf('tab').parent).toBe(popout.parent);
+    expect(layout.getMostRecentLeaf('main')).toBe(a);
+
+    layout.closeWindow(window!);
+    expect(layout.floating).toEqual([]);
+    expect(layout.activeLeaf).toBe(a);
+    expect(events.filter((event) => event.startsWith('leaf-removed'))).toHaveLength(2);
+  });
+
+  it('moves a tab into a new window and keeps one tab in the main area', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const window = layout.moveLeafToWindow(a!, { x: 10, y: 20, width: 640, height: 480 });
+
+    expect(layout.windowOf(a!)).toBe(window);
+    expect(layout.leaves(layout.main)).toHaveLength(1);
+    expect(layout.leaves(layout.main)[0]).not.toBe(a);
+
+    layout.setWindowBounds(window, { x: 0, y: 0, width: 700, height: 500 });
+    expect(window.bounds).toEqual({ x: 0, y: 0, width: 700, height: 500 });
+
+    layout.moveLeaf(a!, layout.leaves(layout.main)[0]!.parent);
+    expect(layout.floating).toEqual([]);
+  });
+
   it('round-trips through JSON', () => {
     const { layout } = setup();
     const [a] = layout.leaves();
@@ -158,8 +286,10 @@ describe('WorkspaceLayout', () => {
     const explorer = layout.createDockLeaf('left', false);
     layout.setViewState(explorer, { type: 'file-explorer' });
     layout.setPinned(b, true);
-    layout.setActiveLeaf(b);
     layout.setDockCollapsed('right', false);
+    layout.setSizes(b.parent.parent, [2, 1]);
+    layout.moveLeafToWindow(layout.getLeaf('tab'), { x: 5, y: 6, width: 700, height: 500 });
+    layout.setActiveLeaf(b);
 
     const json = JSON.parse(JSON.stringify(layout));
     const restored = WorkspaceLayout.fromJSON(json);
@@ -189,6 +319,35 @@ describe('WorkspaceLayout', () => {
     // Ohne Tabs im Hauptbereich legt das Layout einen leeren an.
     expect(restored.leaves()).toHaveLength(1);
     expect(restored.activeLeaf).toBe(restored.leaves()[0]);
+
+    // Unbrauchbare Fenster fallen weg, der Rest des Layouts bleibt.
+    const withWindows = WorkspaceLayout.fromJSON({
+      version: 1,
+      main: { id: 'm', type: 'split', direction: 'vertical', children: [] },
+      left: dock('l'),
+      right: dock('r'),
+      floating: [
+        { id: 'w1', type: 'window', width: 0, height: 300, children: [] },
+        { id: 'w2', type: 'window', width: 400, height: 300, children: [] },
+        {
+          id: 'w3',
+          type: 'window',
+          width: 400,
+          height: 300,
+          children: [
+            {
+              id: 't3',
+              type: 'tabs',
+              current: 0,
+              children: [{ id: 'l3', type: 'leaf', view: { type: 'empty' } }],
+            },
+          ],
+        },
+      ],
+      active: null,
+    });
+    expect(withWindows.floating.map((window) => window.id)).toEqual(['w3']);
+    expect(withWindows.floating[0]?.bounds).toEqual({ width: 400, height: 300 });
 
     expect(() =>
       WorkspaceLayout.fromJSON({

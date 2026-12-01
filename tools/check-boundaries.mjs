@@ -17,7 +17,8 @@ const rules = {
   'libs/api-v2': { deps: ['core', 'markdown'], angular: false, electron: false, node: false },
   'libs/compat-obsidian': { deps: ['api-v2'], angular: false, electron: false, node: false },
   'libs/worker': { deps: ['core', 'markdown'], angular: false, electron: false, node: true },
-  'libs/ui': { deps: ['core', 'api-v2'], angular: true, electron: false, node: false },
+  'libs/icons': { deps: [], angular: false, electron: false, node: false },
+  'libs/ui': { deps: ['core', 'api-v2', 'icons'], angular: true, electron: false, node: false },
   'apps/desktop-main': { deps: ['core'], angular: false, electron: true, node: true },
 };
 

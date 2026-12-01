@@ -167,6 +167,64 @@ describe('Workspace', () => {
     expect(workspace.snapshot().left.collapsed).toBe(true);
   });
 
+  it('moves leaves between groups and windows without reopening their views', async () => {
+    const { workspace } = setup();
+    const a = await workspace.openFile('a.md');
+    const b = await workspace.openFile('b.md', 'split');
+    FileView.log = [];
+
+    workspace.moveLeaf(b, a.model.parent.id, 0);
+    expect(workspace.snapshot().main.children).toHaveLength(1);
+    expect(workspace.activeLeaf).toBe(b);
+
+    workspace.moveLeafBeside(a, b.model.parent.id, 'horizontal');
+    const windowId = workspace.moveLeafToWindow(b, { width: 500, height: 400 });
+    expect(workspace.snapshot().windows).toEqual([
+      expect.objectContaining({ id: windowId, bounds: { width: 500, height: 400 } }),
+    ]);
+    expect(workspace.snapshot().windows[0]?.root.children[0]).toMatchObject({
+      kind: 'tabs',
+      leaves: [{ id: b.id, title: 'b' }],
+    });
+    expect(workspace.getActiveFile()).toBe('b.md');
+    expect(FileView.log).toEqual([]);
+
+    workspace.closeWindow(windowId);
+    await workspace.whenIdle();
+    expect(workspace.snapshot().windows).toEqual([]);
+    expect(FileView.log).toEqual(['close']);
+    expect(() => workspace.moveLeaf(a, 'gibt-es-nicht')).toThrow(/Tab-Gruppe/);
+  });
+
+  it('splits a leaf with the same file and resizes splits by id', async () => {
+    const { workspace } = setup();
+    const a = await workspace.openFile('a.md');
+    const copy = await workspace.splitLeaf(a, 'vertical');
+
+    expect(copy.getViewState()).toEqual({ type: 'note', state: { file: 'a.md' } });
+    expect(workspace.activeLeaf).toBe(copy);
+    const main = workspace.snapshot().main;
+    workspace.resizeSplit(main.id, [1, 3]);
+    expect(workspace.snapshot().main.children.map((child) => child.size)).toEqual([0.25, 0.75]);
+    expect(() => workspace.resizeSplit('gibt-es-nicht', [1])).toThrow(/Teilung/);
+  });
+
+  it('tells the view when its leaf moved into another document', async () => {
+    const { workspace } = setup();
+    const leaf = await workspace.openFile('a.md');
+    const onDocumentChange = vi.fn();
+    Object.assign(leaf.view!, { onDocumentChange });
+
+    leaf.syncDocument();
+    expect(onDocumentChange).not.toHaveBeenCalled();
+
+    const other = document.implementation.createHTMLDocument('Popout');
+    other.body.append(leaf.containerEl);
+    leaf.syncDocument();
+    leaf.syncDocument();
+    expect(onDocumentChange).toHaveBeenCalledExactlyOnceWith(other);
+  });
+
   it('closes all views on dispose', async () => {
     const { workspace } = setup();
     await workspace.openFile('a.md');

@@ -2,6 +2,7 @@ import { Component, inject, input, ViewEncapsulation } from '@angular/core';
 import type { DockSnapshot } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
 import { SplitPane } from './split-pane';
+import { startSplitResize } from './split-resize';
 import { TabGroup } from './tab-group';
 
 /**
@@ -12,15 +13,22 @@ import { TabGroup } from './tab-group';
   selector: 'my-sidedock',
   imports: [TabGroup, SplitPane],
   template: `
-    @for (child of dock().children; track child.id) {
+    @for (child of dock().children; track child.id; let index = $index, last = $last) {
       @if (child.kind === 'tabs') {
         <my-tab-group [group]="child" />
       } @else {
         <my-split-pane [split]="child" />
       }
+      @if (!last) {
+        <div
+          class="workspace-leaf-resize-handle"
+          aria-hidden="true"
+          (pointerdown)="startGroupResize($event, index)"
+        ></div>
+      }
     }
     <div
-      class="workspace-leaf-resize-handle"
+      class="workspace-leaf-resize-handle mod-dock-edge"
       aria-hidden="true"
       (pointerdown)="startResize($event)"
     ></div>
@@ -47,23 +55,29 @@ import { TabGroup } from './tab-group';
       border-left: 1px solid var(--background-modifier-border);
     }
 
-    .mod-sidedock > .workspace-leaf-resize-handle {
+    /* Griff an der Innenkante für die Breite; die Griffe zwischen Gruppen kommen aus SplitPane. */
+    .workspace-split.mod-sidedock > .workspace-leaf-resize-handle.mod-dock-edge {
       position: absolute;
       top: 0;
       bottom: 0;
       width: 6px;
+      background: none;
       cursor: col-resize;
     }
 
-    .mod-left-split > .workspace-leaf-resize-handle {
+    .workspace-split.mod-sidedock > .workspace-leaf-resize-handle.mod-dock-edge::after {
+      content: none;
+    }
+
+    .mod-left-split > .workspace-leaf-resize-handle.mod-dock-edge {
       right: -3px;
     }
 
-    .mod-right-split > .workspace-leaf-resize-handle {
+    .mod-right-split > .workspace-leaf-resize-handle.mod-dock-edge {
       left: -3px;
     }
 
-    .mod-sidedock > .workspace-leaf-resize-handle:hover {
+    .workspace-split.mod-sidedock > .workspace-leaf-resize-handle.mod-dock-edge:hover {
       background: var(--interactive-accent);
     }
   `,
@@ -80,6 +94,12 @@ export class Sidedock {
   private readonly session = inject(VaultSession);
 
   readonly dock = input.required<DockSnapshot>();
+
+  /** Griff zwischen zwei übereinanderliegenden Gruppen der Seitenleiste. */
+  protected startGroupResize(event: PointerEvent, index: number): void {
+    const workspace = this.session.workspace();
+    if (workspace) startSplitResize(event, workspace, this.dock().id, 'horizontal', index);
+  }
 
   /** Breite folgt dem Zeiger, bis er losgelassen wird; das Layout begrenzt sie. */
   protected startResize(event: PointerEvent): void {

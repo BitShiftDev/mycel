@@ -13,6 +13,7 @@ export {
   type VaultAdapter,
   type VaultEntryStat,
   type ViewState,
+  type WindowBounds,
 } from '@mycel/core';
 export {
   CommandRegistry,
@@ -27,6 +28,7 @@ export {
 } from './editor/markdown-view';
 export { SHARED_EDITOR_MODULES } from './editor/shared-editor-modules';
 export { IconRegistry, PLACEHOLDER_ICON } from './icons/icon-registry';
+export { Menu, type MenuItemOptions } from './menu/menu';
 export {
   DisposableGroup,
   DisposeError,
@@ -49,5 +51,6 @@ export type {
   LeafSnapshot,
   SplitSnapshot,
   TabsSnapshot,
+  WindowSnapshot,
   WorkspaceSnapshot,
 } from './workspace/workspace-snapshot';

@@ -5,6 +5,7 @@ import {
   fileExplorerPlugin,
   markdownEditorPlugin,
   VAULT_BRIDGE,
+  workspaceCommandsPlugin,
   type VaultBridge,
 } from '@mycel/ui';
 import { App } from './app';
@@ -94,5 +95,54 @@ describe('App', () => {
     await settle(fixture);
     expect(main.querySelectorAll('.workspace-tab-header')).toHaveLength(1);
     expect(main.querySelectorAll('.workspace-tab-container > .workspace-leaf')).toHaveLength(1);
+  });
+
+  it('splits a tab from its context menu and shows the icons of the tabs', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VAULT_BRIDGE, useValue: memoryBridge({ 'a.md': 'A' }) },
+        {
+          provide: CORE_PLUGINS,
+          useValue: [fileExplorerPlugin, markdownEditorPlugin, workspaceCommandsPlugin],
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('.mycel-empty-state button')!.click();
+    await settle(fixture);
+    root.querySelector<HTMLButtonElement>('[data-path="a.md"]')!.click();
+    await settle(fixture);
+
+    const main = root.querySelector('my-split-pane.mod-root')!;
+    const header = main.querySelector('.workspace-tab-header')!;
+    expect(
+      header.querySelector('.workspace-tab-header-inner-icon svg.svg-icon.file-text'),
+    ).not.toBeNull();
+
+    header.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }),
+    );
+    const items = [...document.querySelectorAll<HTMLElement>('.menu .menu-item')];
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Rechts teilen',
+      'Unten teilen',
+      'In neues Fenster verschieben',
+      'Anheften',
+      'Schließen',
+    ]);
+    items[0]!.click();
+    await settle(fixture);
+
+    const groups = main.querySelectorAll(':scope > .workspace-tabs');
+    expect(groups).toHaveLength(2);
+    expect(main.querySelectorAll(':scope > .workspace-leaf-resize-handle')).toHaveLength(1);
+    expect(
+      [...main.querySelectorAll('.workspace-leaf:not([hidden]) .cm-content')].map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(['A', 'A']);
+    expect(document.querySelector('.menu')).toBeNull();
   });
 });

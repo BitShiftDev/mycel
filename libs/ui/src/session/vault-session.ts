@@ -1,5 +1,11 @@
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
-import { DisposableGroup, Workbench, Workspace, type WorkspaceSnapshot } from '@mycel/api-v2';
+import {
+  DisposableGroup,
+  IconRegistry,
+  Workbench,
+  Workspace,
+  type WorkspaceSnapshot,
+} from '@mycel/api-v2';
 import {
   IpcVaultAdapter,
   LayoutParseError,
@@ -8,6 +14,7 @@ import {
   type VaultAdapter,
   type VaultInfo,
 } from '@mycel/core';
+import { mycelIconEntries } from '@mycel/icons';
 import { CORE_PLUGINS } from './core-plugin';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 
@@ -54,6 +61,7 @@ export class VaultSession {
   readonly info = computed(() => this.current()?.info ?? null);
   readonly vault = computed(() => this.current()?.vault ?? null);
   readonly workspace = computed(() => this.current()?.workspace ?? null);
+  readonly workbench = computed(() => this.current()?.workbench ?? null);
   /** Layout für die Shell; neu bei jeder Änderung von Struktur, Titeln oder aktivem Tab. */
   readonly layout = signal<WorkspaceSnapshot | null>(null);
   /** Zählt Änderungen an der Dateistruktur (anlegen, löschen, umbenennen). */
@@ -117,7 +125,9 @@ export class VaultSession {
     );
     await vault.load();
 
-    const workbench = new Workbench({ document: this.document, vault: adapter, ...shell });
+    // Eigenes Icon-Set unter Lucide-kompatiblen Namen (Bauplan 8.1, Ablauf Schritt 5).
+    const icons = new IconRegistry(mycelIconEntries());
+    const workbench = new Workbench({ document: this.document, vault: adapter, icons, ...shell });
     const context = { workbench, vault, injector: this.injector, disposables };
     for (const plugin of this.corePlugins) plugin.load(context);
 

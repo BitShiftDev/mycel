@@ -3,14 +3,16 @@ import {
   EMPTY_VIEW_TYPE,
   LayoutDock,
   LayoutLeaf,
+  LayoutSplit,
   LayoutTabs,
+  LayoutWindow,
   type LayoutJson,
   type LayoutRootSide,
-  type LayoutSplit,
   type LeafMode,
   type SplitDirection,
   type Unsubscribe,
   type ViewState,
+  type WindowBounds,
   type WorkspaceLayout,
 } from '@mycel/core';
 import { EmptyView, MissingView } from '../views/builtin-views';
@@ -22,6 +24,7 @@ import type {
   LeafSnapshot,
   SplitSnapshot,
   TabsSnapshot,
+  WindowSnapshot,
   WorkspaceSnapshot,
 } from './workspace-snapshot';
 
@@ -136,9 +139,15 @@ export class Workspace {
       .map((model) => this.leafOf(model));
   }
 
-  /** Pfad der Datei im zuletzt aktiven Tab des Hauptbereichs. */
+  /** Der zuletzt aktive Tab für Inhalte, im Hauptbereich oder in einem eigenen Fenster. */
+  getMostRecentContentLeaf(): WorkspaceLeaf | null {
+    const model = this.layout.getMostRecentContentLeaf();
+    return model ? this.leafOf(model) : null;
+  }
+
+  /** Pfad der Datei im zuletzt aktiven Inhalts-Tab. */
   getActiveFile(): string | null {
-    const file = this.getMostRecentLeaf('main')?.getViewState().state?.['file'];
+    const file = this.getMostRecentContentLeaf()?.getViewState().state?.['file'];
     return typeof file === 'string' ? file : null;
   }
 
@@ -149,7 +158,7 @@ export class Workspace {
   /** Macht einen Tab sichtbar und klappt seine Seitenleiste auf, ohne ihn zu aktivieren. */
   revealLeaf(leaf: WorkspaceLeaf): void {
     const side = this.layout.sideOf(leaf.model);
-    if (side !== 'main') this.layout.setDockCollapsed(side, false);
+    if (side === 'left' || side === 'right') this.layout.setDockCollapsed(side, false);
     const tabs = leaf.model.parent;
     const index = tabs.children.indexOf(leaf.model);
     if (tabs.current !== index) {
@@ -167,6 +176,59 @@ export class Workspace {
 
   detachLeaf(leaf: WorkspaceLeaf): void {
     this.layout.detachLeaf(leaf.model);
+  }
+
+  /** Verschiebt einen Tab in die Tab-Gruppe mit der ID, an den Index oder ans Ende. */
+  moveLeaf(leaf: WorkspaceLeaf, tabsId: string, index?: number): void {
+    this.layout.moveLeaf(leaf.model, this.tabsById(tabsId), index);
+  }
+
+  /** Legt einen Tab neben der Tab-Gruppe mit der ID ab (siehe `WorkspaceLayout.moveLeafBeside`). */
+  moveLeafBeside(
+    leaf: WorkspaceLeaf,
+    tabsId: string,
+    direction: SplitDirection,
+    before = false,
+  ): void {
+    this.layout.moveLeafBeside(leaf.model, this.tabsById(tabsId), direction, before);
+  }
+
+  /** Verschiebt einen Tab in ein neues eigenes Fenster und liefert dessen ID. */
+  moveLeafToWindow(leaf: WorkspaceLeaf, bounds?: WindowBounds): string {
+    return this.layout.moveLeafToWindow(leaf.model, bounds).id;
+  }
+
+  /**
+   * Teilt neben einem Tab ab und öffnet dort dieselbe View mit demselben Zustand, etwa dieselbe
+   * Datei, wie „Rechts teilen“ in der Tab-Leiste.
+   */
+  async splitLeaf(leaf: WorkspaceLeaf, direction: SplitDirection): Promise<WorkspaceLeaf> {
+    const state = leaf.getViewState();
+    const created = this.leafOf(this.layout.splitLeaf(leaf.model, direction));
+    await created.setViewState({
+      type: state.type,
+      ...(state.state ? { state: state.state } : {}),
+    });
+    this.setActiveLeaf(created);
+    return created;
+  }
+
+  /** Schließt ein eigenes Fenster samt Tabs; unbekannte IDs werden ignoriert. */
+  closeWindow(windowId: string): void {
+    const window = this.layout.floating.find((item) => item.id === windowId);
+    if (window) this.layout.closeWindow(window);
+  }
+
+  setWindowBounds(windowId: string, bounds: WindowBounds): void {
+    const window = this.layout.floating.find((item) => item.id === windowId);
+    if (window) this.layout.setWindowBounds(window, bounds);
+  }
+
+  /** Setzt die Anteile der Kinder der Teilung mit der ID (siehe `WorkspaceLayout.setSizes`). */
+  resizeSplit(splitId: string, sizes: readonly number[]): void {
+    const split = this.layout.findNode(splitId);
+    if (!(split instanceof LayoutSplit)) throw new Error(`Teilung "${splitId}" gibt es nicht.`);
+    this.layout.setSizes(split, sizes);
   }
 
   /**
@@ -229,12 +291,14 @@ export class Workspace {
         ? {
             kind: 'tabs',
             id: item.id,
+            size: item.size,
             current: item.currentLeaf?.id ?? null,
             leaves: item.children.map(leaf),
           }
         : {
             kind: 'split',
             id: item.id,
+            size: item.size,
             direction: item.direction,
             children: item.children.map(node),
           };
@@ -245,10 +309,16 @@ export class Workspace {
       size: item.size,
       children: item.children.map(node),
     });
+    const window = (item: LayoutWindow): WindowSnapshot => ({
+      id: item.id,
+      bounds: item.bounds,
+      root: node(item) as SplitSnapshot,
+    });
     return {
       main: node(this.layout.main) as SplitSnapshot,
       left: dock(this.layout.left),
       right: dock(this.layout.right),
+      windows: this.layout.floating.map(window),
       activeLeafId: active?.id ?? null,
       activeFile: this.getActiveFile(),
     };
@@ -262,6 +332,12 @@ export class Workspace {
     const leaves = [...this.leaves.values()];
     this.leaves.clear();
     await Promise.all(leaves.map((leaf) => this.closeView(leaf)));
+  }
+
+  private tabsById(id: string): LayoutTabs {
+    const tabs = this.layout.findNode(id);
+    if (!(tabs instanceof LayoutTabs)) throw new Error(`Tab-Gruppe "${id}" gibt es nicht.`);
+    return tabs;
   }
 
   private leafOf(model: LayoutLeaf): WorkspaceLeaf {

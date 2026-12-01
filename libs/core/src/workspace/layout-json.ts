@@ -4,8 +4,10 @@ import {
   LayoutLeaf,
   LayoutSplit,
   LayoutTabs,
+  LayoutWindow,
   type SplitDirection,
   type ViewState,
+  type WindowBounds,
 } from './layout-nodes';
 
 export interface LeafJson {
@@ -18,12 +20,24 @@ export interface TabsJson {
   readonly id: string;
   readonly type: 'tabs';
   readonly current: number;
+  /** Anteil am Platz der Teilung; fehlt, wenn er 1 ist. */
+  readonly size?: number;
   readonly children: readonly LeafJson[];
 }
 
 export interface SplitJson {
   readonly id: string;
   readonly type: 'split';
+  readonly direction: SplitDirection;
+  /** Anteil am Platz der übergeordneten Teilung; fehlt, wenn er 1 ist. */
+  readonly size?: number;
+  readonly children: readonly (SplitJson | TabsJson)[];
+}
+
+/** Ein eigenes Fenster: Wurzel mit Lage und Größe auf dem Bildschirm. */
+export interface WindowJson extends WindowBounds {
+  readonly id: string;
+  readonly type: 'window';
   readonly direction: SplitDirection;
   readonly children: readonly (SplitJson | TabsJson)[];
 }
@@ -42,6 +56,8 @@ export interface LayoutJson {
   readonly main: SplitJson;
   readonly left: DockJson;
   readonly right: DockJson;
+  /** Eigene Fenster; fehlt in Dateien älterer Versionen. */
+  readonly floating?: readonly WindowJson[];
   readonly active: string | null;
 }
 
@@ -57,6 +73,7 @@ export interface ParsedLayout {
   readonly main: LayoutSplit;
   readonly left: LayoutDock;
   readonly right: LayoutDock;
+  readonly floating: readonly LayoutWindow[];
   readonly active: LayoutLeaf | null;
 }
 
@@ -64,6 +81,14 @@ type Json = Record<string, unknown>;
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function positive(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function finite(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 /**
@@ -106,6 +131,7 @@ export function parseLayout(json: unknown): ParsedLayout {
 
   const tabs = (node: Json, parent: LayoutSplit): LayoutTabs | null => {
     const result = new LayoutTabs(id(node), parent);
+    result.size = positive(node['size']) ?? 1;
     for (const child of children(node)) {
       if (!isObject(child) || child['type'] !== 'leaf') throw new LayoutParseError('Tab erwartet');
       const leaf = new LayoutLeaf(id(child), result, viewState(child['view']));
@@ -144,6 +170,7 @@ export function parseLayout(json: unknown): ParsedLayout {
 
   const split = (node: Json, parent: LayoutSplit | null): LayoutSplit | null => {
     const result = new LayoutSplit(id(node), parent, direction(node['direction']));
+    result.size = positive(node['size']) ?? 1;
     fill(result, node);
     return result.children.length > 0 || !parent ? result : null;
   };
@@ -168,7 +195,27 @@ export function parseLayout(json: unknown): ParsedLayout {
   const main = split(mainJson, null) as LayoutSplit;
   const left = dock(json['left'], 'left');
   const right = dock(json['right'], 'right');
+  // Fenster sind entbehrlich: Ein unbrauchbares fällt weg, statt das ganze Layout zu verwerfen.
+  const floating: LayoutWindow[] = [];
+  const windows = json['floating'];
+  for (const value of Array.isArray(windows) ? windows : []) {
+    if (!isObject(value) || value['type'] !== 'window') continue;
+    const width = positive(value['width']);
+    const height = positive(value['height']);
+    const x = finite(value['x']);
+    const y = finite(value['y']);
+    if (width === null || height === null) continue;
+    const window = new LayoutWindow(id(value), {
+      ...(x !== null && y !== null ? { x, y } : {}),
+      width,
+      height,
+    });
+    window.direction = direction(value['direction'] ?? 'vertical');
+    fill(window, value);
+    if (window.children.length > 0) floating.push(window);
+  }
+
   const activeId = json['active'];
   const active = typeof activeId === 'string' ? (leaves.get(activeId) ?? null) : null;
-  return { main, left, right, active };
+  return { main, left, right, floating, active };
 }

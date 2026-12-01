@@ -11,6 +11,9 @@ const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
  */
 const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
 
+/** Name, unter dem der Renderer Popout-Fenster öffnet (`POPOUT_NAME_PREFIX` in @mycel/ui). */
+const POPOUT_NAME_PREFIX = 'mycel-popout-';
+
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -38,10 +41,27 @@ function createMainWindow(): BrowserWindow {
   return window;
 }
 
-/** Externe Links öffnen im Standardbrowser, nie in einem App-Fenster mit Node-Zugriff. */
+/**
+ * Externe Links öffnen im Standardbrowser, nie in einem App-Fenster mit Node-Zugriff. Einzige
+ * Ausnahme sind leere Popout-Fenster (Bauplan 5, P1): Der Renderer füllt sie selbst, sie laden
+ * nichts von außen.
+ */
 function keepNavigationInside(): void {
   app.on('web-contents-created', (_event, contents) => {
-    contents.setWindowOpenHandler(({ url }) => {
+    contents.setWindowOpenHandler(({ url, frameName }) => {
+      if (url === 'about:blank' && frameName.startsWith(POPOUT_NAME_PREFIX)) {
+        // Gleiche Prozess-Einstellungen wie das Hauptfenster: Sonst startet Electron das Popout
+        // in einem eigenen Prozess, und `window.open` liefert `null` statt des Fensters. Popouts
+        // schließen mit ihrem Opener, weil sie in dessen JavaScript-Kontext laufen.
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            title: 'Mycel',
+            autoHideMenuBar: true,
+            webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
+          },
+        };
+      }
       if (url.startsWith('https:') || url.startsWith('http:')) {
         void shell.openExternal(url);
       }

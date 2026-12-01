@@ -19,18 +19,21 @@ export {
   type VaultInfo,
   type VaultMethod,
 } from './vault/vault-ipc';
-export { LayoutParseError, type LayoutJson } from './workspace/layout-json';
+export { LayoutParseError, type LayoutJson, type WindowJson } from './workspace/layout-json';
 export {
   DEFAULT_DOCK_SIZE,
+  DEFAULT_WINDOW_BOUNDS,
   EMPTY_VIEW_TYPE,
   LayoutDock,
   LayoutLeaf,
   LayoutSplit,
   LayoutTabs,
+  LayoutWindow,
   type LayoutNode,
   type LayoutRootSide,
   type SplitDirection,
   type ViewState,
+  type WindowBounds,
 } from './workspace/layout-nodes';
 export {
   WorkspaceLayout,

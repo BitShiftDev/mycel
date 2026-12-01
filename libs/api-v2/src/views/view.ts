@@ -21,6 +21,11 @@ export interface WorkspaceView {
   open(): Promise<void>;
   /** Einmal vor dem Entfernen; gibt alles frei, was die View angemeldet hat. */
   close(): Promise<void>;
+  /**
+   * Der Tab ist in ein anderes Fenster gewandert, etwa in ein Popout. Views, die sich das
+   * Dokument gemerkt haben (Editor, Listener auf `document`), hängen sich hier um.
+   */
+  onDocumentChange?(document: Document): void;
 }
 
 /** Erzeugt eine View für einen Tab; registriert in der `ViewRegistry`. */

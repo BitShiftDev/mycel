@@ -12,4 +12,15 @@ body {
   background: var(--background-primary);
   color: var(--text-normal);
   font-family: system-ui, sans-serif;
+  /* Größen wie in der Theme-Doku, damit Themes sie überschreiben können (Bauplan 7). */
+  --icon-size: 18px;
+  --icon-stroke: 2px;
+}
+
+/* Icons färben über `currentColor` (Bauplan 8.1); Größe und Strich kommen aus Variablen. */
+.svg-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke-width: var(--icon-stroke);
+  flex: 0 0 auto;
 }

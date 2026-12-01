@@ -21,7 +21,7 @@ class FileExplorerView extends AngularView<FileExplorer> {
   }
 
   override getIcon(): string {
-    return 'folder-closed';
+    return 'folder';
   }
 }
 

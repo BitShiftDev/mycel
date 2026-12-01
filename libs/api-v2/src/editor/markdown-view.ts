@@ -101,6 +101,11 @@ export class MarkdownView extends BaseView {
     await this.load(file);
   }
 
+  /** Der Editor merkt sich sein Dokument für Auswahl und Fokus; im Popout braucht er das neue. */
+  onDocumentChange(document: Document): void {
+    this.editorView.setRoot(document);
+  }
+
   /** Aktueller Text im Editor. */
   getViewData(): string {
     return this.editorView.state.doc.toString();

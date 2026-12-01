@@ -171,4 +171,15 @@ describe('MarkdownView', () => {
     expect(view.getDisplayText()).toBe('Keine Datei');
     expect(view.editorView.state.facet(EditorView.editable)).toBe(false);
   });
+
+  it('hängt den Editor um, wenn der Tab in ein anderes Fenster wandert', async () => {
+    const { open } = await setup({ 'Notiz.md': 'Text' });
+    const view = await open('Notiz.md');
+    const popout = document.implementation.createHTMLDocument('Popout');
+
+    popout.body.append(view.leaf.containerEl);
+    view.leaf.syncDocument();
+
+    expect(view.editorView.root).toBe(popout);
+  });
 });

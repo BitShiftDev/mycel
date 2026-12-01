@@ -7,6 +7,9 @@ import { VaultSession } from '../session/vault-session';
  * Die Tabs (`.workspace-leaf`) sind reines DOM aus API v2; Angular rendert nie hinein (Bauplan
  * 4.1, Regel 3). Die Direktive verschiebt nur, was nicht schon an der richtigen Stelle steht:
  * Jedes Umhängen setzt Fokus, Auswahl und eingebettete Frames einer View zurück.
+ *
+ * Das Element darf in einem anderen Dokument liegen als das Hauptfenster, etwa in einem Popout;
+ * der Browser übernimmt die Tabs dann beim Einfügen in dieses Dokument.
  */
 @Directive({ selector: '[myLeafSlot]' })
 export class LeafSlot {
@@ -32,5 +35,7 @@ export class LeafSlot {
       if (occupant !== leaf) el.insertBefore(leaf, occupant);
     });
     while (el.children.length > leaves.length) el.lastElementChild?.remove();
+    // Ein Tab kann in ein Popout gewandert sein; seine View muss das neue Dokument kennen.
+    for (const id of ids) workspace?.getLeafById(id)?.syncDocument();
   }
 }
