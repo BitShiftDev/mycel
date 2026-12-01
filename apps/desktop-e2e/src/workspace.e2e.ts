@@ -34,12 +34,22 @@ test('Dateibaum öffnet Notizen in Tabs und folgt der Festplatte', async ({
     await explorer.locator('[data-path="Projekte/Plan.md"]').click();
 
     const main = window.locator('.workspace-split.mod-root');
-    const preview = main.locator('.workspace-leaf:not([hidden]) .mycel-note-preview');
-    await expect(preview).toHaveText('# Plan\n\nErster Schritt');
+    const editor = main.locator('.workspace-leaf:not([hidden]) .markdown-source-view .cm-content');
+    await expect(editor.locator('.cm-line')).toHaveText(['# Plan', '', 'Erster Schritt']);
     await expect(main.locator('.workspace-tab-header.is-active')).toContainText('Plan');
 
     await writeFile(path.join(root, 'Projekte', 'Plan.md'), '# Plan\n\nZweiter Schritt');
-    await expect(preview).toContainText('Zweiter Schritt');
+    await expect(editor).toContainText('Zweiter Schritt');
+
+    // Eingaben landen kurz danach in der Datei (Bauplan 1, Grundsatz 1).
+    await editor.locator('.cm-line').last().click();
+    await window.keyboard.press('End');
+    await window.keyboard.type(' und ==mehr==');
+    await expect
+      .poll(() => readFile(path.join(root, 'Projekte', 'Plan.md'), 'utf8'))
+      .toBe('# Plan\n\nZweiter Schritt und ==mehr==');
+    // Außerhalb der Zeile blendet die Live Preview das Markdown der Überschrift aus.
+    await expect(editor.locator('.cm-line').first()).toHaveText('Plan');
 
     await writeFile(path.join(root, 'Neu.md'), '');
     await expect(explorer.locator('[data-path="Neu.md"]')).toBeVisible();

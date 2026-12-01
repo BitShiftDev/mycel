@@ -7,7 +7,7 @@ import {
   type VaultMethod,
 } from '@mycel/core';
 import { fileExplorerPlugin } from '../file-explorer/file-explorer-plugin';
-import { notePreviewPlugin } from '../note-preview/note-preview-plugin';
+import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin';
 import { CORE_PLUGINS } from './core-plugin';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 import { LAYOUT_FILE, VaultSession } from './vault-session';
@@ -36,7 +36,7 @@ function setup(files: Record<string, string>) {
   TestBed.configureTestingModule({
     providers: [
       { provide: VAULT_BRIDGE, useValue: bridge },
-      { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, notePreviewPlugin] },
+      { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, markdownEditorPlugin] },
     ],
   });
   const session = TestBed.inject(VaultSession);
@@ -68,7 +68,9 @@ describe('VaultSession', () => {
     await session.open(shell);
 
     const leaf = await session.workspace()!.openFile('Ordner/b.md');
-    expect(leaf.containerEl.querySelector('.mycel-note-preview')?.textContent).toBe('Hallo');
+    expect(leaf.containerEl.querySelector('.markdown-source-view .cm-content')?.textContent).toBe(
+      'Hallo',
+    );
     expect(session.layout()?.activeFile).toBe('Ordner/b.md');
 
     await session.close();

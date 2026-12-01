@@ -1,0 +1,176 @@
+/*
+ * Editor mit Live Preview (MarkdownView aus libs/api-v2; Bauplan 5, P1). Die Selektoren nutzen
+ * die Strukturklassen, die Themes im Editor ansprechen; Farben nur über Rollen (Bauplan 7,
+ * „Farbrollen“). Die Klassen der Syntax vergibt `mycelHighlightStyle` in libs/markdown.
+ */
+.markdown-source-view {
+  height: 100%;
+}
+
+.markdown-source-view .cm-editor {
+  height: 100%;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.markdown-source-view .cm-editor.cm-focused {
+  outline: none;
+}
+
+.markdown-source-view .cm-scroller {
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+/* Lesbare Zeilenlänge: Text mittig, damit lange Zeilen auf breiten Fenstern nicht ermüden. */
+.markdown-source-view .cm-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 24px 24px 50vh;
+  caret-color: var(--caret-color);
+}
+
+.markdown-source-view .cm-editor .cm-cursor {
+  border-left-color: var(--caret-color);
+}
+
+/* Die Auswahlfarbe von CodeMirror ist fest eingebaut; hier kommt sie aus der Rolle. */
+.markdown-source-view .cm-editor .cm-selectionLayer .cm-selectionBackground,
+.markdown-source-view
+  .cm-editor.cm-focused
+  > .cm-scroller
+  > .cm-selectionLayer
+  .cm-selectionBackground {
+  background: var(--text-selection);
+}
+
+/* Überschriften */
+.markdown-source-view .HyperMD-header {
+  padding-top: 0.6em;
+  line-height: 1.3;
+}
+
+.markdown-source-view .cm-header {
+  font-weight: 700;
+}
+
+.markdown-source-view .cm-header-1 {
+  font-size: 1.8em;
+}
+
+.markdown-source-view .cm-header-2 {
+  font-size: 1.5em;
+}
+
+.markdown-source-view .cm-header-3 {
+  font-size: 1.3em;
+}
+
+.markdown-source-view .cm-header-4 {
+  font-size: 1.15em;
+}
+
+.markdown-source-view .cm-header-5,
+.markdown-source-view .cm-header-6 {
+  font-size: 1em;
+}
+
+.markdown-source-view .cm-header-6 {
+  color: var(--text-muted);
+}
+
+/* Inline-Formatierung */
+.markdown-source-view .cm-strong {
+  font-weight: 700;
+}
+
+.markdown-source-view .cm-em {
+  font-style: italic;
+}
+
+.markdown-source-view .cm-strikethrough {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.markdown-source-view .cm-highlight {
+  background: var(--text-highlight-bg);
+}
+
+.markdown-source-view .cm-inline-code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+.markdown-source-view .cm-line:not(.HyperMD-codeblock) .cm-inline-code {
+  padding: 0.1em 0.25em;
+  border-radius: 4px;
+  background: var(--background-primary-alt);
+}
+
+.markdown-source-view .cm-formatting,
+.markdown-source-view .cm-url,
+.markdown-source-view .cm-comment {
+  color: var(--text-faint);
+}
+
+.markdown-source-view .cm-link,
+.markdown-source-view .cm-hmd-internal-link {
+  color: var(--text-accent);
+}
+
+.markdown-source-view .cm-hmd-internal-link .cm-formatting {
+  color: var(--text-faint);
+}
+
+.markdown-source-view .cm-hashtag {
+  border-radius: 4px;
+  color: var(--text-accent);
+  background: color-mix(in oklab, var(--interactive-accent) 12%, transparent);
+}
+
+/* Blöcke */
+.markdown-source-view .HyperMD-quote {
+  border-left: 3px solid var(--interactive-accent);
+  padding-left: 12px;
+  color: var(--text-muted);
+}
+
+.markdown-source-view .HyperMD-codeblock {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+  background: var(--background-primary-alt);
+}
+
+.markdown-source-view .HyperMD-frontmatter {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.markdown-source-view .task-list-item-checkbox {
+  margin: 0 0.3em 0 0;
+  vertical-align: middle;
+  cursor: pointer;
+  accent-color: var(--interactive-accent);
+}
+
+/* Suchleiste (Strg+F) */
+.markdown-source-view .cm-panels {
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.markdown-source-view .cm-panels.cm-panels-bottom {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.markdown-source-view .cm-searchMatch {
+  background: var(--text-highlight-bg);
+}
+
+.markdown-source-view .cm-searchMatch-selected {
+  background: var(--text-selection);
+}

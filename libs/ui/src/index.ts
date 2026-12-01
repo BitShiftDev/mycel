@@ -6,7 +6,7 @@
  * bekommt (Bauplan 4.1, Regeln 3 und 5).
  */
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
-export { MARKDOWN_VIEW_TYPE, notePreviewPlugin } from './note-preview/note-preview-plugin';
+export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session/core-plugin';
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
 export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';

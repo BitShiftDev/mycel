@@ -3,7 +3,7 @@ import { MemoryVaultAdapter, VAULT_CHANNELS, type VaultMethod } from '@mycel/cor
 import {
   CORE_PLUGINS,
   fileExplorerPlugin,
-  notePreviewPlugin,
+  markdownEditorPlugin,
   VAULT_BRIDGE,
   type VaultBridge,
 } from '@mycel/ui';
@@ -46,7 +46,7 @@ describe('App', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: VAULT_BRIDGE, useValue: memoryBridge({ 'Ordner/b.md': 'B', 'a.md': 'A' }) },
-        { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, notePreviewPlugin] },
+        { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, markdownEditorPlugin] },
       ],
     });
     const fixture = TestBed.createComponent(App);
@@ -74,7 +74,7 @@ describe('App', () => {
     expect(visibleLeaf?.querySelector('.workspace-leaf-content')?.getAttribute('data-type')).toBe(
       'markdown',
     );
-    expect(visibleLeaf?.querySelector('.mycel-note-preview')?.textContent).toBe('B');
+    expect(visibleLeaf?.querySelector('.markdown-source-view .cm-content')?.textContent).toBe('B');
     expect(main.querySelector('.workspace-tab-header.is-active')?.textContent).toContain('b');
     expect(dock.querySelector('[data-path="Ordner/b.md"]')?.classList).toContain('is-active');
 

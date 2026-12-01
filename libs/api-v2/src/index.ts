@@ -19,6 +19,13 @@ export {
   DuplicateCommandError,
   type CommandDefinition,
 } from './commands/command-registry';
+export {
+  DEFAULT_SAVE_DELAY_MS,
+  MARKDOWN_VIEW_TYPE,
+  MarkdownView,
+  type MarkdownViewOptions,
+} from './editor/markdown-view';
+export { SHARED_EDITOR_MODULES } from './editor/shared-editor-modules';
 export { IconRegistry, PLACEHOLDER_ICON } from './icons/icon-registry';
 export {
   DisposableGroup,
