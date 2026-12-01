@@ -46,5 +46,9 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
+# Python (Icon-Werkzeuge)
+__pycache__/
+/tools/icons/.venv
+
 # Lokale Notizen
 *.local.md

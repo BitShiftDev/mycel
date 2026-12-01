@@ -1,0 +1,538 @@
+{
+  "file": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Datei",
+    "idea": "Blatt mit geknickter Ecke oben rechts"
+  },
+  "file-text": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Notiz, Textdatei",
+    "idea": "Blatt mit zwei Textzeilen",
+    "aliases": [
+      "document"
+    ]
+  },
+  "file-plus": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Neue Notiz",
+    "idea": "Blatt mit Plus"
+  },
+  "folder": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Ordner",
+    "idea": "Ordner mit Reiter links"
+  },
+  "folder-open": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Geöffneter Ordner",
+    "idea": "Rückwand mit nach vorn gekippter Klappe"
+  },
+  "folder-plus": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Neuer Ordner",
+    "idea": "Ordner mit Plus"
+  },
+  "copy": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Kopieren",
+    "idea": "zwei versetzte Karten, die hintere angeschnitten"
+  },
+  "trash": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Löschen",
+    "idea": "konischer Eimer mit Deckel und Griff"
+  },
+  "trash-2": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Löschen (mit Rillen)",
+    "idea": "konischer Eimer mit zwei Rillen"
+  },
+  "pencil": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Bearbeiten",
+    "idea": "schräger Stift mit runder Kappe und Zwinge"
+  },
+  "square-pen": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Bearbeiten (Dokument)",
+    "idea": "offenes Blatt, schräger Stift in der Ecke",
+    "aliases": [
+      "edit",
+      "pen-square"
+    ]
+  },
+  "save": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Speichern",
+    "idea": "Diskette mit Schieber und Etikett"
+  },
+  "download": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Herunterladen, Export",
+    "idea": "Pfeil nach unten in eine Schale"
+  },
+  "upload": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Hochladen, Import",
+    "idea": "Pfeil aus einer Schale nach oben"
+  },
+  "external-link": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Extern öffnen",
+    "idea": "offener Kasten, Pfeil nach oben rechts hinaus"
+  },
+  "link": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Link",
+    "idea": "zwei schräge, ineinandergreifende Kettenglieder"
+  },
+  "image": {
+    "wave": 1,
+    "group": "Dateien",
+    "meaning": "Bild",
+    "idea": "Rahmen mit Sonne und zwei Hügeln"
+  },
+  "search": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Suche",
+    "idea": "Lupe, Griff nach unten rechts"
+  },
+  "x": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Schließen, Entfernen",
+    "idea": "diagonales Kreuz",
+    "aliases": [
+      "cross"
+    ]
+  },
+  "plus": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Hinzufügen, neuer Tab",
+    "idea": "Kreuz aus Senkrechter und Waagrechter"
+  },
+  "minus": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Entfernen, verkleinern",
+    "idea": "Waagrechte"
+  },
+  "check": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Bestätigen, erledigt",
+    "idea": "Haken",
+    "aliases": [
+      "checkmark"
+    ]
+  },
+  "chevron-up": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Nach oben, einklappen",
+    "idea": "Winkel nach oben"
+  },
+  "chevron-down": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Aufklappen, Auswahlliste",
+    "idea": "Winkel nach unten"
+  },
+  "chevron-left": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Zurück",
+    "idea": "Winkel nach links"
+  },
+  "chevron-right": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Weiter",
+    "idea": "Winkel nach rechts"
+  },
+  "chevrons-down-up": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Alle einklappen",
+    "idea": "zwei Winkel, die zur Mitte zeigen"
+  },
+  "chevrons-up-down": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Alle aufklappen",
+    "idea": "zwei Winkel, die nach außen zeigen"
+  },
+  "right-triangle": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Einklapp-Pfeil im Baum",
+    "idea": "kleines Dreieck nach rechts"
+  },
+  "arrow-up": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Nach oben",
+    "idea": "Pfeil nach oben"
+  },
+  "arrow-down": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Nach unten",
+    "idea": "Pfeil nach unten"
+  },
+  "arrow-left": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Zurück",
+    "idea": "Pfeil nach links"
+  },
+  "arrow-right": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Vorwärts",
+    "idea": "Pfeil nach rechts"
+  },
+  "arrow-up-right": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Öffnen, springen",
+    "idea": "Pfeil diagonal nach oben rechts"
+  },
+  "arrow-up-down": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Sortieren",
+    "idea": "Pfeil hoch und Pfeil runter nebeneinander"
+  },
+  "corner-down-right": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Einrücken, Unterpunkt",
+    "idea": "Haken nach unten, Pfeil nach rechts"
+  },
+  "ellipsis": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Weitere Optionen",
+    "idea": "drei Punkte waagrecht",
+    "aliases": [
+      "more-horizontal"
+    ]
+  },
+  "ellipsis-vertical": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Weitere Optionen (Menü)",
+    "idea": "drei Punkte senkrecht",
+    "aliases": [
+      "more-vertical"
+    ]
+  },
+  "menu": {
+    "wave": 1,
+    "group": "Navigation",
+    "meaning": "Menü",
+    "idea": "drei waagrechte Linien"
+  },
+  "panel-left": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Linke Seitenleiste",
+    "idea": "Fenster mit schmaler Spalte links",
+    "aliases": [
+      "sidebar-left"
+    ]
+  },
+  "panel-right": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Rechte Seitenleiste",
+    "idea": "Fenster mit schmaler Spalte rechts",
+    "aliases": [
+      "sidebar-right"
+    ]
+  },
+  "columns-2": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Senkrecht teilen",
+    "idea": "Fenster mit Mittellinie senkrecht"
+  },
+  "rows-2": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Waagrecht teilen",
+    "idea": "Fenster mit Mittellinie waagrecht"
+  },
+  "pin": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Tab anheften",
+    "idea": "Reißzwecke senkrecht, Nadel nach unten"
+  },
+  "terminal": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Befehl, Konsole",
+    "idea": "Eingabe-Winkel und Unterstrich"
+  },
+  "square-terminal": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Befehlspalette",
+    "idea": "Fenster mit Eingabe-Winkel und Unterstrich",
+    "aliases": [
+      "terminal-square"
+    ]
+  },
+  "settings": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Einstellungen",
+    "idea": "Zahnrad mit sechs Zähnen und Nabe",
+    "aliases": [
+      "gear"
+    ]
+  },
+  "palette": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Darstellung, Theme",
+    "idea": "Malerpalette mit Daumenloch und drei Farbtupfen"
+  },
+  "keyboard": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Tastenkürzel",
+    "idea": "Tastatur mit zwei Tastenreihen und Leertaste"
+  },
+  "puzzle": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Plugins",
+    "idea": "Puzzleteil mit Nase oben und rechts"
+  },
+  "vault": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Vault wechseln",
+    "idea": "Tresor mit Drehrad samt Zeiger und zwei Füßen"
+  },
+  "eye": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Vorschau, sichtbar",
+    "idea": "mandelförmiges Auge mit Pupille"
+  },
+  "book-open": {
+    "wave": 1,
+    "group": "Arbeitsbereich",
+    "meaning": "Leseansicht",
+    "idea": "aufgeschlagenes Buch mit Rücken"
+  },
+  "info": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Information",
+    "idea": "Kreis mit i"
+  },
+  "circle-help": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Hilfe",
+    "idea": "Kreis mit Fragezeichen",
+    "aliases": [
+      "help-circle"
+    ]
+  },
+  "triangle-alert": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Warnung",
+    "idea": "abgerundetes Dreieck mit Ausrufezeichen",
+    "aliases": [
+      "alert-triangle"
+    ]
+  },
+  "circle-x": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Fehler, abbrechen",
+    "idea": "Kreis mit Kreuz",
+    "aliases": [
+      "x-circle"
+    ]
+  },
+  "circle-plus": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Hinzufügen",
+    "idea": "Kreis mit Plus",
+    "aliases": [
+      "plus-circle",
+      "plus-with-circle"
+    ]
+  },
+  "circle-check": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Erfolg",
+    "idea": "Kreis mit Haken",
+    "aliases": [
+      "check-circle"
+    ]
+  },
+  "rotate-ccw": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Zurücksetzen",
+    "idea": "Dreiviertelkreis gegen den Uhrzeigersinn mit Pfeil",
+    "aliases": [
+      "reset"
+    ]
+  },
+  "refresh-cw": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Neu laden",
+    "idea": "zwei Halbkreise im Uhrzeigersinn mit Pfeilen"
+  },
+  "history": {
+    "wave": 1,
+    "group": "Status",
+    "meaning": "Verlauf, Versionen",
+    "idea": "Uhr mit Pfeil gegen den Uhrzeigersinn"
+  },
+  "hash": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Tag (im Text)",
+    "idea": "schräges Rautenzeichen aus vier Strichen"
+  },
+  "tag": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Tag",
+    "idea": "Anhänger mit Loch, Spitze unten rechts"
+  },
+  "list": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Liste",
+    "idea": "drei Punkte mit drei Zeilen"
+  },
+  "list-checks": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Aufgabenliste",
+    "idea": "zwei Haken mit drei Zeilen"
+  },
+  "heading": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Überschrift",
+    "idea": "H aus drei Strichen"
+  },
+  "type": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Text, Schrift",
+    "idea": "T mit Serifen oben und Fuß"
+  },
+  "calendar": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Datum, Kalender",
+    "idea": "Blatt mit zwei Ringen und Kopfzeile"
+  },
+  "globe": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Web, Sprache",
+    "idea": "Kreis mit Meridian-Ellipse und Äquator"
+  },
+  "code-xml": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Code",
+    "idea": "spitze Klammern mit Schrägstrich",
+    "aliases": [
+      "code-2"
+    ]
+  },
+  "square": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Quadrat, Checkbox leer",
+    "idea": "abgerundetes Quadrat"
+  },
+  "circle": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Kreis, Status leer",
+    "idea": "Kreis"
+  },
+  "play": {
+    "wave": 1,
+    "group": "Inhalt",
+    "meaning": "Ausführen, abspielen",
+    "idea": "abgerundetes Dreieck nach rechts"
+  },
+  "file-markdown": {
+    "wave": 1,
+    "group": "Dateitypen",
+    "meaning": "Markdown-Datei (.md)",
+    "idea": "Seite, links unten offen; das Zeichen M mit Pfeil nach unten ragt über den Rand"
+  },
+  "file-pdf": {
+    "wave": 1,
+    "group": "Dateitypen",
+    "meaning": "PDF-Dokument (.pdf)",
+    "idea": "Seite mit Bildblock und Textzeile, also festes Seitenlayout"
+  },
+  "file-code": {
+    "wave": 1,
+    "group": "Dateitypen",
+    "meaning": "HTML- und Code-Datei (.html, .css, .js)",
+    "idea": "Seite mit spitzen Klammern"
+  },
+  "file-type": {
+    "wave": 1,
+    "group": "Dateitypen",
+    "meaning": "Textdokument (.docx, .odt, .rtf)",
+    "idea": "Seite mit großem T für formatierten Text"
+  },
+  "file-presentation": {
+    "wave": 1,
+    "group": "Dateitypen",
+    "meaning": "Präsentation (.pptx, .odp)",
+    "idea": "Seite mit Kreisdiagramm",
+    "aliases": [
+      "file-chart-pie"
+    ]
+  },
+  "file-spreadsheet": {
+    "wave": 1,
+    "group": "Dateitypen",
+    "meaning": "Tabelle (.xlsx, .ods, .csv)",
+    "idea": "Seite mit Raster aus vier Zellen"
+  }
+}

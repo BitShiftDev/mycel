@@ -62,5 +62,6 @@ sind.
 npm run check
 ```
 
-Das prüft Schichtgrenzen, Farbrollen, Typen und alle Unit-Tests. Wer an Main-Prozess oder
-App-Start arbeitet, lässt zusätzlich `npm run test:e2e` laufen.
+Das prüft Schichtgrenzen, Farbrollen, Icons, Typen und alle Unit-Tests; für die Icon-Prüfung
+braucht es Python 3. Wer an Main-Prozess oder App-Start arbeitet, lässt zusätzlich
+`npm run test:e2e` laufen.

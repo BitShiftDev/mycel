@@ -10,3 +10,63 @@ Ein SVG pro Icon in `svg/<name>.svg`. Stilregeln, verbindlich:
 - Nur `path`, `line`, `circle`, `rect`, `polyline`; kein Text, keine Verläufe
 - Erkennbar bei 16 px; geprüft bei 16, 20 und 24 px
 - Neu gezeichnet, nie aus Lucide-Pfaden abgeleitet
+
+Genauer gefasst, so wie die Skripte prüfen:
+
+- Das `<svg>` trägt genau `xmlns`, `width="24"`, `height="24"`, `viewBox="0 0 24 24"`,
+  `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, `stroke-linecap="round"` und
+  `stroke-linejoin="round"`. Formen setzen keine eigenen Farb- oder Strichattribute, keine
+  `transform` und keine Gruppen.
+- 2 px Innenabstand heißt: Die Mittellinie jeder Form bleibt im Bereich 2..22, die Kontur also
+  in 1..23.
+- Punkte (etwa bei `ellipsis` oder `info`) sind Kreise mit kleinem Radius; der Strich macht sie
+  zur gefüllten Scheibe.
+- Dateitypen (`file-markdown`, `file-pdf` …) zeigen ein Bild des Inhalts, keine Buchstaben wie
+  „PDF“ und keine Herstellerzeichen: Abkürzungen sind bei 16 px nicht lesbar, und Bildmarken
+  gehören ihren Herstellern. Nur Markdown nutzt das frei verfügbare Zeichen M mit Pfeil.
+
+## Manifest
+
+`icons.json` führt jedes Icon mit Welle, Gruppe, Bedeutung und Bildidee (Ablauf Schritt 1) und
+optional `aliases`: weitere Namen, unter denen Plugins dasselbe Icon anfragen, etwa ältere Namen
+(`cross`, `checkmark`, `gear`) oder umbenannte Lucide-Namen (`help-circle` → `circle-help`). Das
+Präfix `lucide-` löst die Registry selbst auf und steht deshalb nicht im Manifest.
+
+## Prüfen und Kontaktbogen
+
+```bash
+npm run check:icons
+```
+
+Strukturprüfung ohne Abhängigkeiten (Python 3, Standardbibliothek): Wurzelattribute, erlaubte
+Elemente, Abgleich mit dem Manifest, eindeutige Namen und Aliase. Läuft in `npm run check`.
+
+```bash
+npm run icons:sheet
+```
+
+Rendert alle Icons mit Playwright in Chromium, prüft den Innenabstand an der echten Geometrie und
+schreibt nach `.cache/icons/`:
+
+- `kontaktbogen.html`: Großansicht mit 1-px-Raster, daneben 16, 20 und 24 px; Umschalter hell/dunkel,
+  Farben aus den Theme-Dateien des Renderers
+- `kontaktbogen-hell.png`, `kontaktbogen-dunkel.png`: derselbe Bogen als Bild
+- `lupe-16px-hell.png`, `lupe-16px-dunkel.png`: alle Icons in 16 px bei Gerätefaktor 1,
+  ungeglättet fünffach vergrößert
+
+Einmalig einzurichten (Playwright für Python, Apache-2.0):
+
+```bash
+python3 -m venv tools/icons/.venv
+tools/icons/.venv/bin/pip install -r tools/icons/requirements.txt
+```
+
+Das Skript nimmt die venv selbst und nutzt das installierte Chromium; ein anderes Binary setzt
+`MYCEL_CHROMIUM`. Ohne Systemchromium lädt `tools/icons/.venv/bin/playwright install chromium`
+einen Browser nach.
+
+## Wellen
+
+| Welle | Inhalt | Icons |
+| --- | --- | ---: |
+| 1 | Kern-UI: Dateien, Dateitypen, Navigation, Arbeitsbereich, Status, Inhalt; dazu die häufigsten Namen aus der Korpus-Analyse | 80 |
