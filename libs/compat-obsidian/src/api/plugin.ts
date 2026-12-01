@@ -10,6 +10,7 @@ import type { Editor } from '../editor/editor';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { activeEditingView } from '../editor/editor-integration';
 import { createElement } from '../dom/create-element';
+import type { EditorSuggest } from '../ui/editor-suggest';
 import type { PluginSettingTab } from '../ui/setting-tab';
 import { PluginViewHost, type ViewCreator } from '../workspace/view-host';
 import { workbenchOf } from './app-context';
@@ -230,8 +231,19 @@ export abstract class Plugin extends Component {
     registerDisposable(this, registration);
   }
 
-  registerEditorSuggest(): never {
-    return notSupported('Plugin.registerEditorSuggest');
+  /**
+   * Meldet eine Vorschlagsliste für den Editor an (Bauplan 6.2, Stufe 1). Sie landet hinten in
+   * `workspace.editorSuggest.suggests`; beim Entladen des Plugins schließt und verschwindet sie.
+   */
+  registerEditorSuggest(editorSuggest: EditorSuggest<unknown>): void {
+    const { suggests } = this.app.workspace.editorSuggest;
+    suggests.push(editorSuggest);
+    this.register(() => {
+      editorSuggest.close();
+      const list = this.app.workspace.editorSuggest.suggests;
+      const index = list.indexOf(editorSuggest);
+      if (index >= 0) list.splice(index, 1);
+    });
   }
 
   registerObsidianProtocolHandler(): never {

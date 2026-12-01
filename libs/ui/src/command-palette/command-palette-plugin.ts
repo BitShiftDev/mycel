@@ -50,6 +50,38 @@ export function rankCommands(
   return results;
 }
 
+/**
+ * Zeichnet einen Befehl als Vorschlag: Name mit hervorgehobenen Treffern, rechts die Kürzel.
+ * Befehlspalette und Slash-Befehle teilen diese Darstellung.
+ */
+export function renderCommandSuggestion(
+  { command, match }: CommandMatch,
+  el: HTMLElement,
+  isMac: boolean,
+): void {
+  const document = el.ownerDocument;
+  el.classList.add('mod-complex');
+  const contentEl = document.createElement('div');
+  contentEl.className = 'suggestion-content';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'suggestion-title';
+  renderMatches(titleEl, command.name, match.matches);
+  contentEl.append(titleEl);
+  el.append(contentEl);
+
+  const hotkeys = command.hotkeys ?? [];
+  if (hotkeys.length === 0) return;
+  const auxEl = document.createElement('div');
+  auxEl.className = 'suggestion-aux';
+  for (const hotkey of hotkeys) {
+    const kbdEl = document.createElement('kbd');
+    kbdEl.className = 'suggestion-hotkey';
+    kbdEl.textContent = formatHotkey(hotkey, isMac);
+    auxEl.append(kbdEl);
+  }
+  el.append(auxEl);
+}
+
 class CommandPaletteModal extends PromptModal<CommandMatch> {
   constructor(
     private readonly workbench: Workbench,
@@ -73,28 +105,8 @@ class CommandPaletteModal extends PromptModal<CommandMatch> {
     return rankCommands(commands, query, this.recent);
   }
 
-  protected renderSuggestion({ command, match }: CommandMatch, el: HTMLElement): void {
-    const document = el.ownerDocument;
-    el.classList.add('mod-complex');
-    const contentEl = document.createElement('div');
-    contentEl.className = 'suggestion-content';
-    const titleEl = document.createElement('div');
-    titleEl.className = 'suggestion-title';
-    renderMatches(titleEl, command.name, match.matches);
-    contentEl.append(titleEl);
-    el.append(contentEl);
-
-    const hotkeys = command.hotkeys ?? [];
-    if (hotkeys.length === 0) return;
-    const auxEl = document.createElement('div');
-    auxEl.className = 'suggestion-aux';
-    for (const hotkey of hotkeys) {
-      const kbdEl = document.createElement('kbd');
-      kbdEl.className = 'suggestion-hotkey';
-      kbdEl.textContent = formatHotkey(hotkey, this.workbench.keymap.isMac);
-      auxEl.append(kbdEl);
-    }
-    el.append(auxEl);
+  protected renderSuggestion(value: CommandMatch, el: HTMLElement): void {
+    renderCommandSuggestion(value, el, this.workbench.keymap.isMac);
   }
 
   protected onChooseSuggestion({ command }: CommandMatch): void {

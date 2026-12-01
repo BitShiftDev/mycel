@@ -134,4 +134,35 @@ describe('Keymap', () => {
     document.body.dispatchEvent(keydown({ key: 'o', ctrlKey: true }));
     expect(run).toHaveBeenCalledOnce();
   });
+
+  it('gibt Tasten einzeln an einen Bereich und übergeht sie danach', () => {
+    const commands = new CommandRegistry();
+    const run = vi.fn();
+    commands.register({
+      id: 'enter',
+      name: 'Eingabe',
+      hotkeys: [{ modifiers: [], key: 'Enter' }],
+      run,
+    });
+    const keymap = new Keymap({ commands, isMac: false });
+    const scope = new Scope(keymap.rootScope);
+    const choose = vi.fn(() => false);
+    const pass = vi.fn(() => true);
+    scope.register([], 'Enter', choose);
+    scope.register([], 'Tab', pass);
+
+    const enter = keydown({ key: 'Enter' });
+    expect(keymap.handleScopeKey(scope, enter)).toBe(true);
+    expect(enter.defaultPrevented).toBe(true);
+
+    const tab = keydown({ key: 'Tab' });
+    expect(keymap.handleScopeKey(scope, tab)).toBe(false);
+    expect(keymap.handleKeydown(tab)).toBe(true);
+    expect(pass).toHaveBeenCalledOnce();
+
+    const other = keydown({ key: 'Enter', shiftKey: true });
+    expect(keymap.handleScopeKey(scope, other)).toBe(false);
+    expect(choose).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
+  });
 });

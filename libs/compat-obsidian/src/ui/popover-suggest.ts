@@ -17,6 +17,11 @@ function stateOf(suggest: PopoverSuggest<unknown>): PopoverState {
   return state;
 }
 
+/** Das Popover einer Instanz; für Unterklassen der Schicht, nicht Teil der Plugin-API. */
+export function popoverOf<T>(suggest: PopoverSuggest<T>): SuggestPopover<T> {
+  return stateOf(suggest as PopoverSuggest<unknown>).popover as SuggestPopover<T>;
+}
+
 /** Zeigt Vorschläge an einem Anker; für Unterklassen der Schicht, nicht Teil der Plugin-API. */
 export function showPopoverSuggestions<T>(
   suggest: PopoverSuggest<T>,
@@ -49,6 +54,11 @@ export abstract class PopoverSuggest<T> {
       choose: (value, event) => this.selectSuggestion(value, event),
     });
     this.scope = popover.scope;
+    // Escape über `close()`, damit Unterklassen von Plugins, die `close` überschreiben, es merken.
+    this.scope.register([], 'Escape', () => {
+      this.close();
+      return false;
+    });
     popovers.set(this as PopoverSuggest<unknown>, {
       popover: popover as SuggestPopover<unknown>,
       values: [],

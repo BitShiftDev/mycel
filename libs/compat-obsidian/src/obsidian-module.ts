@@ -48,6 +48,7 @@ import {
   ToggleComponent,
   ValueComponent,
 } from './ui/components';
+import { EditorSuggest } from './ui/editor-suggest';
 import { Modal } from './ui/modal';
 import { PopoverSuggest } from './ui/popover-suggest';
 import { Notice } from './ui/notice';
@@ -77,6 +78,7 @@ const publicApi = {
   DropdownComponent,
   EditableFileView,
   Editor,
+  EditorSuggest,
   Events,
   ExtraButtonComponent,
   FileManager,

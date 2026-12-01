@@ -21,6 +21,7 @@ import { MarkdownPreview } from '../markdown/markdown-preview';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { BaseView } from '../views/view';
 import type { EditorExtensionRegistry } from './editor-extensions';
+import type { EditorSuggestRegistry } from './editor-suggest';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
 /** View-Typ für Markdown-Dateien, wie ihn Plugins mit `getLeavesOfType('markdown')` suchen. */
@@ -47,6 +48,8 @@ export interface MarkdownViewOptions {
   readonly renderer?: MarkdownRenderService;
   /** Erweiterungen von eigenen Funktionen und Plugins (`registerEditorExtension`). */
   readonly extensions?: EditorExtensionRegistry;
+  /** Schwebende Vorschläge beim Tippen, etwa Slash-Befehle (`registerEditorSuggest`). */
+  readonly suggests?: EditorSuggestRegistry;
 }
 
 /** Kennzeichnet Änderungen, die von der Festplatte kommen und nicht gespeichert werden müssen. */
@@ -86,6 +89,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   private readonly onSaveError: (error: unknown, file: VaultFile) => void;
   private readonly renderer: MarkdownRenderService | null;
   private readonly extensionRegistry: EditorExtensionRegistry | null;
+  private readonly suggestRegistry: EditorSuggestRegistry | null;
   /** Hält die Erweiterungen aus der Registry, damit sie sich ohne neuen Zustand tauschen lassen. */
   private readonly registered = new Compartment();
 
@@ -102,6 +106,7 @@ export class MarkdownView extends BaseView implements HoverParent {
 
     this.renderer = options.renderer ?? null;
     this.extensionRegistry = options.extensions ?? null;
+    this.suggestRegistry = options.suggests ?? null;
 
     const document = this.contentEl.ownerDocument;
     this.sourceEl = document.createElement('div');
@@ -192,6 +197,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     const preview = this.preview;
     if (!preview || mode === this.mode) return;
     this.mode = mode;
+    if (mode === 'preview') this.suggestRegistry?.close(this);
     this.sourceEl.hidden = mode === 'preview';
     preview.containerEl.hidden = mode === 'source';
     this.updateModeButton();
@@ -397,6 +403,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       mycelMarkdownLanguage(),
       mycelSyntaxHighlighting(),
       livePreview(),
+      this.suggestRegistry?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
         mouseover: (event, view) => this.triggerEditorHover(event, view),
       }),

@@ -1,6 +1,7 @@
 import type { VaultAdapter } from '@mycel/core';
 import { CommandRegistry } from '../commands/command-registry';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
+import { EditorSuggestRegistry } from '../editor/editor-suggest';
 import { HoverLinks } from '../hover/hover-links';
 import { IconRegistry } from '../icons/icon-registry';
 import { Keymap } from '../keymap/keymap';
@@ -62,6 +63,8 @@ export class Workbench {
   readonly postProcessors = new PostProcessorRegistry();
   /** CodeMirror-Erweiterungen für alle Markdown-Editoren, für eigene Funktionen und Plugins. */
   readonly editorExtensions = new EditorExtensionRegistry();
+  /** Schwebende Vorschläge beim Tippen im Editor, für eigene Funktionen und Plugins. */
+  readonly editorSuggests: EditorSuggestRegistry;
   /** Hover-Links für die Seitenvorschau: Quellen melden, die Vorschau hört zu. */
   readonly hoverLinks = new HoverLinks();
   private renderer: MarkdownRenderService | null = null;
@@ -79,6 +82,7 @@ export class Workbench {
         ? { commands: this.commands }
         : { commands: this.commands, isMac: options.isMac },
     );
+    this.editorSuggests = new EditorSuggestRegistry(this.keymap);
   }
 
   /**

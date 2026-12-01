@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import type { Disposable, Workbench } from '@mycel/api-v2';
+import { DisposableGroup, type Disposable, type Workbench } from '@mycel/api-v2';
 import { hasVault, type App } from '../api/app';
 import { markdownViewOf } from '../workspace/internal-view';
 import { MarkdownView } from '../workspace/markdown-view';
@@ -7,10 +7,18 @@ import { editorEditorField, editorInfoField, editorLivePreviewField } from './ed
 
 /**
  * Hängt in jeden Markdown-Editor, was Plugins dort erwarten (Bauplan 6.2, Stufe 1): die
- * StateFields `editorInfoField`, `editorEditorField` und `editorLivePreviewField` sowie das
- * Workspace-Ereignis `editor-change` bei jeder Änderung des Texts.
+ * StateFields `editorInfoField`, `editorEditorField` und `editorLivePreviewField`, das
+ * Workspace-Ereignis `editor-change` bei jeder Änderung des Texts und die Vorschlagslisten aus
+ * `workspace.editorSuggest.suggests`, gelesen bei jeder Prüfung, weil Plugins das Array ändern.
  */
 export function connectMarkdownEditors(app: App, workbench: Workbench): Disposable {
+  const group = new DisposableGroup();
+  group.add(workbench.editorSuggests.register(() => app.workspace.editorSuggest.providers(app)));
+  group.add(editorFieldsFor(app, workbench));
+  return group;
+}
+
+function editorFieldsFor(app: App, workbench: Workbench): Disposable {
   return workbench.editorExtensions.register((runtime) => {
     const view = () => markdownViewOf(app.workspace.wrapLeaf(runtime.leaf), runtime);
     return [

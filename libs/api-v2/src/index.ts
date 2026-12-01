@@ -61,6 +61,17 @@ export {
 } from './commands/command-registry';
 export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
+  anchorAt,
+  chooseWithTab,
+  EditorSuggest,
+  EditorSuggestRegistry,
+  type EditorSuggestContext,
+  type EditorSuggestHost,
+  type EditorSuggestProvider,
+  type EditorSuggestSource,
+  type EditorSuggestTrigger,
+} from './editor/editor-suggest';
+export {
   DEFAULT_SAVE_DELAY_MS,
   EDITOR_HOVER_SOURCE,
   MARKDOWN_VIEW_TYPE,
@@ -137,6 +148,7 @@ export {
   type SuggestPopoverOptions,
 } from './suggest/suggest-popover';
 export {
+  renderInstructions,
   SuggestPrompt,
   type Instruction,
   type SuggestPromptOptions,

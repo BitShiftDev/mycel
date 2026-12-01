@@ -29,6 +29,8 @@ export class Keymap {
   readonly rootScope = new Scope();
   private readonly commands: CommandRegistry | null;
   private readonly stack: Scope[] = [];
+  /** Tastendrücke, die {@link handleScopeKey} schon einem Bereich gegeben hat. */
+  private readonly delivered = new WeakSet<KeyboardEvent>();
 
   constructor(options: KeymapOptions = {}) {
     this.commands = options.commands ?? null;
@@ -56,6 +58,7 @@ export class Keymap {
    * @returns ob jemand ihn behandelt hat.
    */
   handleKeydown(event: KeyboardEvent): boolean {
+    if (this.delivered.has(event)) return true;
     if (event.defaultPrevented || event.isComposing) return false;
     const context = keyContextOf(event, this.isMac);
     let reachedRoot = false;
@@ -68,6 +71,20 @@ export class Keymap {
     if (!command || !this.commands.execute(command.id)) return false;
     event.preventDefault();
     return true;
+  }
+
+  /**
+   * Gibt einen Tastendruck nur an einen Bereich, ohne Elternbereiche und Befehle: für Stellen, die
+   * Tasten vor dem Dokument abfangen müssen, etwa eine Vorschlagsliste im Editor, bevor CodeMirror
+   * Pfeiltasten und Eingabe selbst nutzt (Bauplan 6.2: `EditorSuggest`). Hat ein Listener gepasst,
+   * übergeht {@link handleKeydown} dasselbe Ereignis danach, damit er nicht zweimal läuft.
+   * @returns ob der Listener das Ereignis verbraucht hat (`preventDefault`).
+   */
+  handleScopeKey(scope: Scope, event: KeyboardEvent): boolean {
+    if (event.defaultPrevented || event.isComposing) return false;
+    if (!scope.handleKey(event, keyContextOf(event, this.isMac), this.isMac)) return false;
+    this.delivered.add(event);
+    return event.defaultPrevented;
   }
 
   /** Lauscht auf Tastendrücke in einem Dokument, auch in Popout-Fenstern. */

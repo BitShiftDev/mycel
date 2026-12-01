@@ -17,6 +17,7 @@ import {
   SEARCH_BACKEND,
   searchPlugin,
   settingsPlugin,
+  slashCommandsPlugin,
   switcherPlugin,
   tagPanePlugin,
   VAULT_BRIDGE,
@@ -60,6 +61,8 @@ export const appConfig: ApplicationConfig = {
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,
+        // Vor den Community-Plugins: Bei gleichem Auslöser gewinnt die zuerst angemeldete Liste.
+        slashCommandsPlugin,
         settingsPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),

@@ -71,6 +71,13 @@ export {
 } from './loader/plugin-require';
 export { createObsidianModule, type ObsidianModuleOptions } from './obsidian-module';
 export { AbstractInputSuggest } from './ui/abstract-input-suggest';
+export {
+  EditorSuggest,
+  EditorSuggests,
+  editorSuggestProvider,
+  type EditorSuggestContext,
+  type EditorSuggestTriggerInfo,
+} from './ui/editor-suggest';
 export { Notice } from './ui/notice';
 export { PopoverSuggest } from './ui/popover-suggest';
 export { FuzzySuggestModal, SuggestModal, type FuzzyMatch } from './ui/suggest-modal';

@@ -51,6 +51,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
             new MarkdownView(leaf, context.vault, {
               renderer: service,
               extensions: workbench.editorExtensions,
+              suggests: workbench.editorSuggests,
             }),
         ),
       );

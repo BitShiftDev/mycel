@@ -19,6 +19,7 @@ import { debounce, type Debouncer } from '../api/debounce';
 import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
+import { EditorSuggests } from '../ui/editor-suggest';
 import type { TFile } from '../vault/files';
 import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
@@ -55,6 +56,8 @@ const LAST_OPEN_LIMIT = 10;
  * Objekte (`rootSplit`, `leftSplit` …) fehlen noch.
  */
 export class Workspace extends Events {
+  /** Inoffiziell: die Vorschlagslisten im Editor, siehe {@link EditorSuggests}. */
+  readonly editorSuggest = new EditorSuggests();
   /** Layout wird bei jeder Änderung von selbst gespeichert; Plugins dürfen trotzdem anstoßen. */
   readonly requestSaveLayout: Debouncer<[], Promise<void>> = debounce(async () => undefined);
   readonly #options: WorkspaceOptions;

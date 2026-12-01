@@ -189,7 +189,7 @@ describe('PluginLoader errors', () => {
       '.obsidian/plugins/broken/main.js': `
         const { Plugin } = require('obsidian');
         module.exports = class extends Plugin {
-          onload() { this.registerEditorSuggest({}); }
+          onload() { this.registerObsidianProtocolHandler('x', () => {}); }
         };`,
     });
     const results = await loader.loadEnabled();
@@ -200,7 +200,7 @@ describe('PluginLoader errors', () => {
     ]);
     const [broken] = results;
     expect(!broken?.ok && broken?.error).toBeInstanceOf(PluginLoadError);
-    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerEditorSuggest/);
+    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerObsidianProtocolHandler/);
   });
 
   it('rejects exports that are not a plugin class', async () => {
@@ -217,10 +217,10 @@ describe('PluginLoader errors', () => {
     const { loader } = setup({
       [`${PLUGIN_DIR}/main.js`]: `
         const obsidian = require('obsidian');
-        const unused = obsidian.EditorSuggest;
+        const unused = obsidian.ColorComponent;
         module.exports = class extends obsidian.Plugin {};`,
     });
     await loader.load('mycel-sample');
-    expect(loader.missingSymbols()).toEqual(['EditorSuggest']);
+    expect(loader.missingSymbols()).toEqual(['ColorComponent']);
   });
 });

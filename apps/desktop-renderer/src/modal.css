@@ -213,16 +213,31 @@
   color: var(--text-muted);
 }
 
-/* Schwebende Liste unter Eingabefeldern (`AbstractInputSuggest`). */
+/*
+ * Schwebende Liste unter Eingabefeldern (`AbstractInputSuggest`) und am Cursor im Editor
+ * (`EditorSuggest`, Slash-Befehle). Nur die Liste scrollt, die Hinweise bleiben stehen.
+ */
 .suggestion-container {
+  display: flex;
+  flex-direction: column;
   z-index: var(--layer-popover, 70);
   max-width: 480px;
   max-height: 300px;
   padding: 4px;
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-primary);
   box-shadow: 0 6px 20px color-mix(in oklab, var(--text-normal) 18%, transparent);
   font-size: 14px;
+}
+
+.suggestion-container > .suggestion {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.suggestion-container > .prompt-instructions {
+  margin: 4px -4px -4px;
+  padding: 6px 10px;
 }

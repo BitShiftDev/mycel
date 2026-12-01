@@ -22,6 +22,27 @@ export interface SuggestPromptOptions<T> {
   readonly emptyStateText?: () => string;
 }
 
+/**
+ * Füllt `.prompt-instructions` mit Hinweisen (`.prompt-instruction`); Vorschlagsdialoge und
+ * schwebende Listen teilen diesen Aufbau.
+ */
+export function renderInstructions(el: HTMLElement, instructions: readonly Instruction[]): void {
+  const document = el.ownerDocument;
+  el.replaceChildren(
+    ...instructions.map(({ command, purpose }) => {
+      const instructionEl = document.createElement('div');
+      instructionEl.className = 'prompt-instruction';
+      const commandEl = document.createElement('span');
+      commandEl.className = 'prompt-instruction-command';
+      commandEl.textContent = command;
+      const purposeEl = document.createElement('span');
+      purposeEl.textContent = purpose;
+      instructionEl.append(commandEl, purposeEl);
+      return instructionEl;
+    }),
+  );
+}
+
 const DEFAULT_EMPTY_TEXT = 'Keine Treffer.';
 
 /**
@@ -84,20 +105,7 @@ export class SuggestPrompt<T> {
   }
 
   setInstructions(instructions: readonly Instruction[]): void {
-    const document = this.instructionsEl.ownerDocument;
-    this.instructionsEl.replaceChildren(
-      ...instructions.map(({ command, purpose }) => {
-        const instructionEl = document.createElement('div');
-        instructionEl.className = 'prompt-instruction';
-        const commandEl = document.createElement('span');
-        commandEl.className = 'prompt-instruction-command';
-        commandEl.textContent = command;
-        const purposeEl = document.createElement('span');
-        purposeEl.textContent = purpose;
-        instructionEl.append(commandEl, purposeEl);
-        return instructionEl;
-      }),
-    );
+    renderInstructions(this.instructionsEl, instructions);
   }
 
   showEmptyState(text = this.options.emptyStateText?.() ?? DEFAULT_EMPTY_TEXT): void {

@@ -1,5 +1,6 @@
 import type { Keymap } from '../keymap/keymap';
 import { Scope } from '../keymap/scope';
+import { renderInstructions, type Instruction } from './suggest-prompt';
 import { SuggestionList } from './suggestion-list';
 
 /** Stelle, an der das Popover hängt, in Fensterkoordinaten (etwa `getBoundingClientRect()`). */
@@ -35,17 +36,23 @@ const GAP = 4;
 export class SuggestPopover<T> {
   readonly containerEl: HTMLElement;
   readonly suggestEl: HTMLElement;
+  /** Hinweise unter der Liste (`.prompt-instructions`); leer, solange niemand welche setzt. */
+  readonly instructionsEl: HTMLElement;
   readonly scope: Scope;
   readonly list: SuggestionList<T>;
   private open_ = false;
+  private document: Document;
 
   constructor(private readonly options: SuggestPopoverOptions<T>) {
     const { document } = options;
+    this.document = document;
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'suggestion-container';
     this.suggestEl = document.createElement('div');
     this.suggestEl.className = 'suggestion';
-    this.containerEl.append(this.suggestEl);
+    this.instructionsEl = document.createElement('div');
+    this.instructionsEl.className = 'prompt-instructions';
+    this.containerEl.append(this.suggestEl, this.instructionsEl);
     // Ein Klick in die Liste darf dem Eingabefeld nicht den Fokus nehmen.
     this.containerEl.addEventListener('mousedown', (event) => event.preventDefault());
 
@@ -77,6 +84,21 @@ export class SuggestPopover<T> {
     return this.open_;
   }
 
+  /** Setzt die Hinweise unter der Liste, etwa `↵` – „Einfügen“. */
+  setInstructions(instructions: readonly Instruction[]): void {
+    renderInstructions(this.instructionsEl, instructions);
+  }
+
+  /**
+   * Wechselt das Dokument, in dem das Popover erscheint, etwa für einen Editor in einem
+   * Popout-Fenster; ein offenes Popover wandert mit.
+   */
+  setDocument(document: Document): void {
+    if (document === this.document) return;
+    this.document = document;
+    if (this.open_) document.body.append(this.containerEl);
+  }
+
   /** Zeigt Vorschläge an einem Anker; ohne Vorschläge schließt das Popover. */
   show(values: readonly T[], anchor: AnchorRect): void {
     if (values.length === 0) {
@@ -86,7 +108,7 @@ export class SuggestPopover<T> {
     this.list.setSuggestions(values);
     if (!this.open_) {
       this.open_ = true;
-      this.options.document.body.append(this.containerEl);
+      this.document.body.append(this.containerEl);
       this.options.keymap.pushScope(this.scope);
     }
     this.position(anchor);
@@ -94,7 +116,7 @@ export class SuggestPopover<T> {
 
   /** Setzt das Popover unter den Anker, oder darüber, wenn unten kein Platz ist. */
   position(anchor: AnchorRect): void {
-    const view = this.options.document.defaultView;
+    const view = this.document.defaultView;
     const style = this.containerEl.style;
     style.position = 'fixed';
     style.minWidth = `${Math.round(anchor.width)}px`;
