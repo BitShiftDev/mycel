@@ -57,6 +57,7 @@ export {
   DuplicateCommandError,
   type CommandDefinition,
 } from './commands/command-registry';
+export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
   DEFAULT_SAVE_DELAY_MS,
   MARKDOWN_VIEW_TYPE,

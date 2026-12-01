@@ -1,4 +1,4 @@
-import { currentWorkbench } from '../api/app';
+import { currentWorkbench } from '../api/app-context';
 import { createChild, createElement, setContent } from '../dom/create-element';
 
 /** Anzeigedauer ohne Angabe, in Millisekunden. */

@@ -1,4 +1,4 @@
-import { DisposableGroup } from '../lifecycle/disposable';
+import { type Disposable, DisposableGroup } from '../lifecycle/disposable';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
 /**
@@ -88,6 +88,14 @@ export abstract class BaseView implements WorkspaceView {
     } finally {
       this.disposables.dispose();
     }
+  }
+
+  /**
+   * Läuft beim Schließen nach `onClose`, etwa für Hüllen der Kompatibilitätsschicht, die so lange
+   * leben wie die View. Ist die View schon geschlossen, läuft `cleanup` sofort.
+   */
+  onClosed(cleanup: () => void): Disposable {
+    return this.disposables.add(cleanup);
   }
 
   /**

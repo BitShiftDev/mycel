@@ -1,4 +1,5 @@
-import { workbenchOf, type App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
+import type { App } from '../api/app';
 import { loadComponentAsync } from '../api/component';
 import { Plugin, type PluginManifest } from '../api/plugin';
 import { COMPAT_API_VERSION, compareVersions } from '../api/version';

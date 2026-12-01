@@ -1,0 +1,98 @@
+import { debounce } from '../api/debounce';
+import type { TFile } from '../vault/files';
+import { FileView } from './view';
+import type { WorkspaceLeaf } from './workspace-leaf';
+
+/** Wartezeit von `requestSave`, wie in `obsidian.d.ts` beschrieben. */
+export const TEXT_FILE_SAVE_DELAY_MS = 2000;
+
+/** Datei-View, die ihre Datei bearbeiten darf (`EditableFileView` in `obsidian.d.ts`). */
+export abstract class EditableFileView extends FileView {}
+
+/** Was die View zuletzt gelesen oder geschrieben hat, außerhalb der Instanz (siehe `Component`). */
+const savedData = new WeakMap<TextFileView, string>();
+/** Eigene Schreibvorgänge, die gerade laufen; deren `modify` ist kein Fremdzugriff. */
+const writesInFlight = new WeakMap<TextFileView, number>();
+
+/**
+ * Datei-View für Textdateien (Bauplan 6.2, Stufe 2), etwa Kanban-Bretter: Die View hält den Text
+ * in {@link data}, Unterklassen zeigen ihn mit {@link setViewData} und liefern ihn mit
+ * {@link getViewData} zurück.
+ *
+ * Gespeichert wird nach {@link requestSave} (2 s Ruhe), beim Wechsel der Datei und beim
+ * Schließen. Ändert sich die Datei auf der Festplatte und hat die View nichts Ungespeichertes,
+ * übernimmt sie den neuen Text (Bauplan 1, Grundsatz 1: Dateien sind die Wahrheit).
+ */
+export abstract class TextFileView extends EditableFileView {
+  data = '';
+  requestSave: () => void;
+
+  constructor(leaf: WorkspaceLeaf) {
+    super(leaf);
+    this.requestSave = debounce(() => void saveSafely(this), TEXT_FILE_SAVE_DELAY_MS, true);
+  }
+
+  /** Speichert Ungespeichertes, bevor die Datei die View verlässt. */
+  override async onUnloadFile(_file: TFile): Promise<void> {
+    await this.save();
+  }
+
+  /** Liest die Datei und übergibt den Text mit `clear` an {@link setViewData}. */
+  override async onLoadFile(file: TFile): Promise<void> {
+    const data = await this.app.vault.read(file);
+    if (this.file !== file) return;
+    savedData.set(this, data);
+    this.data = data;
+    this.setViewData(data, true);
+  }
+
+  /** Schreibt den Text aus {@link getViewData}, falls er sich geändert hat. */
+  async save(clear?: boolean): Promise<void> {
+    const file = this.file;
+    if (!file) return;
+    const data = this.getViewData();
+    this.data = data;
+    const previous = savedData.get(this);
+    if (data !== previous) {
+      savedData.set(this, data);
+      writesInFlight.set(this, (writesInFlight.get(this) ?? 0) + 1);
+      try {
+        await this.app.vault.modify(file, data);
+      } catch (error) {
+        // Beim nächsten Anlass erneut versuchen, statt den Text als gespeichert zu führen.
+        if (savedData.get(this) === data) savedData.set(this, previous ?? '');
+        throw error;
+      } finally {
+        writesInFlight.set(this, (writesInFlight.get(this) ?? 1) - 1);
+      }
+    }
+    if (clear) this.clear();
+  }
+
+  abstract getViewData(): string;
+  abstract setViewData(data: string, clear: boolean): void;
+  abstract clear(): void;
+}
+
+/**
+ * Übernimmt eine Änderung auf der Festplatte, solange die View nichts Ungespeichertes hat. Vom
+ * Host bei `modify` der eigenen Datei gerufen; nicht Teil der Plugin-API.
+ */
+export async function reloadTextFileView(view: TextFileView, file: TFile): Promise<void> {
+  if ((writesInFlight.get(view) ?? 0) > 0 || view.file !== file) return;
+  const saved = savedData.get(view);
+  if (saved !== undefined && view.getViewData() !== saved) return; // Ungespeichertes gewinnt.
+  const data = await view.app.vault.read(file);
+  if (view.file !== file || data === savedData.get(view)) return;
+  savedData.set(view, data);
+  view.data = data;
+  view.setViewData(data, false);
+}
+
+async function saveSafely(view: TextFileView): Promise<void> {
+  try {
+    await view.save();
+  } catch (error) {
+    console.error(`Speichern von „${view.file?.path ?? '?'}“ fehlgeschlagen:`, error);
+  }
+}

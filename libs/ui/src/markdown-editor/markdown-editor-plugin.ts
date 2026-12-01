@@ -45,7 +45,11 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.views.register(
           MARKDOWN_VIEW_TYPE,
-          (leaf) => new MarkdownView(leaf, context.vault, { renderer: service }),
+          (leaf) =>
+            new MarkdownView(leaf, context.vault, {
+              renderer: service,
+              extensions: workbench.editorExtensions,
+            }),
         ),
       );
       disposables.add(workbench.views.registerExtensions(['md'], MARKDOWN_VIEW_TYPE));

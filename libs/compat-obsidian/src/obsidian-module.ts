@@ -28,6 +28,13 @@ import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from '
 import { Platform } from './api/platform';
 import { Plugin } from './api/plugin';
 import { COMPAT_API_VERSION, requireApiVersion } from './api/version';
+import { Editor } from './editor/editor';
+import {
+  editorEditorField,
+  editorInfoField,
+  editorLivePreviewField,
+  editorViewField,
+} from './editor/editor-fields';
 import { AbstractInputSuggest } from './ui/abstract-input-suggest';
 import {
   AbstractTextComponent,
@@ -52,6 +59,8 @@ import { FileManager } from './vault/file-manager';
 import { TAbstractFile, TFile, TFolder } from './vault/files';
 import { MetadataCache } from './vault/metadata-cache';
 import { Vault } from './vault/vault';
+import { MarkdownEditView, MarkdownPreviewView, MarkdownView } from './workspace/markdown-view';
+import { EditableFileView, TextFileView } from './workspace/text-file-view';
 import { FileView, ItemView, View } from './workspace/view';
 import { Workspace } from './workspace/workspace';
 import { WorkspaceLeaf } from './workspace/workspace-leaf';
@@ -65,6 +74,8 @@ const publicApi = {
   ButtonComponent,
   Component,
   DropdownComponent,
+  EditableFileView,
+  Editor,
   Events,
   ExtraButtonComponent,
   FileManager,
@@ -73,9 +84,12 @@ const publicApi = {
   FuzzySuggestModal,
   ItemView,
   Keymap,
+  MarkdownEditView,
   MarkdownPreviewRenderer,
+  MarkdownPreviewView,
   MarkdownRenderChild,
   MarkdownRenderer,
+  MarkdownView,
   MetadataCache,
   Modal,
   Notice,
@@ -91,6 +105,7 @@ const publicApi = {
   TAbstractFile,
   TextAreaComponent,
   TextComponent,
+  TextFileView,
   TFile,
   TFolder,
   ToggleComponent,
@@ -102,6 +117,10 @@ const publicApi = {
   addIcon,
   apiVersion: COMPAT_API_VERSION,
   debounce,
+  editorEditorField,
+  editorInfoField,
+  editorLivePreviewField,
+  editorViewField,
   getAllTags,
   getFrontMatterInfo,
   getIcon,

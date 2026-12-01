@@ -1,8 +1,14 @@
+import type { Extension } from '@codemirror/state';
 import { type CommandDefinition, type Disposable, type Hotkey, type Modifier } from '@mycel/api-v2';
+import type { Editor } from '../editor/editor';
+import type { MarkdownFileInfo } from '../editor/editor-fields';
+import { activeEditingView } from '../editor/editor-integration';
 import { createElement } from '../dom/create-element';
 import type { PluginSettingTab } from '../ui/setting-tab';
 import { PluginViewHost, type ViewCreator } from '../workspace/view-host';
-import { workbenchOf, type App } from './app';
+import { workbenchOf } from './app-context';
+import type { App } from './app';
+import type { MarkdownView } from '../workspace/markdown-view';
 import { rememberPluginCommand } from './commands';
 import { Component } from './component';
 import {
@@ -38,8 +44,12 @@ export interface Command {
   repeatable?: boolean;
   callback?: () => unknown;
   checkCallback?: (checking: boolean) => boolean | void;
-  editorCallback?: (editor: never, ctx: never) => unknown;
-  editorCheckCallback?: (checking: boolean, editor: never, ctx: never) => boolean | void;
+  editorCallback?: (editor: Editor, ctx: MarkdownView | MarkdownFileInfo) => unknown;
+  editorCheckCallback?: (
+    checking: boolean,
+    editor: Editor,
+    ctx: MarkdownView | MarkdownFileInfo,
+  ) => boolean | void;
   /** Standardkürzel; Nutzer können sie später in den Einstellungen ändern. */
   hotkeys?: Hotkey[];
 }
@@ -94,7 +104,7 @@ export abstract class Plugin extends Component {
       id: `${this.manifest.id}:${command.id}`,
       name: `${this.manifest.name}: ${command.name}`,
     };
-    const definition = toCommandDefinition(prefixed);
+    const definition = toCommandDefinition(prefixed, this.app);
     const registration = workbenchOf(this.app).commands.register(definition);
     rememberPluginCommand(definition, prefixed);
 
@@ -200,8 +210,13 @@ export abstract class Plugin extends Component {
     return MarkdownPreviewRenderer.createCodeBlockPostProcessor(language, handler);
   }
 
-  registerEditorExtension(): never {
-    return notSupported('Plugin.registerEditorExtension');
+  /**
+   * Hängt eine CodeMirror-Erweiterung in alle Markdown-Editoren, auch in schon offene. Das Array
+   * darf das Plugin später ändern; `workspace.updateOptions()` übernimmt die Änderung.
+   */
+  registerEditorExtension(extension: Extension): void {
+    const registration = workbenchOf(this.app).editorExtensions.register(extension);
+    registerDisposable(this, registration);
   }
 
   registerEditorSuggest(): never {
@@ -235,11 +250,12 @@ function dataPath(manifest: PluginManifest): string {
 }
 
 /**
- * Bildet einen Obsidian-Befehl auf API v2 ab. Editor-Befehle brauchen einen aktiven Editor;
- * den gibt es erst mit P1, bis dahin sind sie nicht ausführbar.
+ * Bildet einen Obsidian-Befehl auf API v2 ab. Es gilt der erste vorhandene Callback in der
+ * Reihenfolge aus `obsidian.d.ts`: `editorCheckCallback`, `editorCallback`, `checkCallback`,
+ * `callback`. Editor-Befehle sind nur ausführbar, solange der aktive Tab eine Notiz bearbeitet.
  */
-function toCommandDefinition(command: Command): CommandDefinition {
-  const { id, name, icon, callback, checkCallback } = command;
+function toCommandDefinition(command: Command, app: App): CommandDefinition {
+  const { id, name, icon, callback, checkCallback, editorCallback, editorCheckCallback } = command;
   const hotkeys = validHotkeys(command.hotkeys);
   const base = {
     id,
@@ -248,6 +264,29 @@ function toCommandDefinition(command: Command): CommandDefinition {
     ...(hotkeys.length === 0 ? {} : { hotkeys }),
   };
 
+  if (editorCheckCallback) {
+    return {
+      ...base,
+      isEnabled: () => {
+        const view = activeEditingView(app);
+        return view !== null && Boolean(editorCheckCallback(true, view.editor, view));
+      },
+      run: () => {
+        const view = activeEditingView(app);
+        if (view) editorCheckCallback(false, view.editor, view);
+      },
+    };
+  }
+  if (editorCallback) {
+    return {
+      ...base,
+      isEnabled: () => activeEditingView(app) !== null,
+      run: () => {
+        const view = activeEditingView(app);
+        if (view) editorCallback(view.editor, view);
+      },
+    };
+  }
   if (checkCallback) {
     return {
       ...base,

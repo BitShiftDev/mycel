@@ -1,5 +1,6 @@
 import { ModalFrame, type Scope } from '@mycel/api-v2';
-import { workbenchOf, type App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
+import type { App } from '../api/app';
 import { createChild, setContent } from '../dom/create-element';
 
 /** Rahmen und Zustand je Modal; außerhalb der Instanz, siehe `Component`. */

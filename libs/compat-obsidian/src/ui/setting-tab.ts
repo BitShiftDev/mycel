@@ -1,4 +1,5 @@
-import { workbenchOf, type App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
+import type { App } from '../api/app';
 import type { Plugin } from '../api/plugin';
 import { createElement } from '../dom/create-element';
 

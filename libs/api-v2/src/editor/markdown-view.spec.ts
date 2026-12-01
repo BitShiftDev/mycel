@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { undoDepth } from '@codemirror/commands';
+import { StateField } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { MemoryVaultAdapter, MetadataCache, Vault, WorkspaceLayout } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
@@ -7,6 +9,7 @@ import { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { PostProcessorRegistry } from '../markdown/post-processors';
 import { ViewRegistry } from '../views/view-registry';
 import { Workspace } from '../workspace/workspace';
+import { EditorExtensionRegistry } from './editor-extensions';
 import { MARKDOWN_VIEW_TYPE, MarkdownView } from './markdown-view';
 
 const SAVE_DELAY = 50;
@@ -34,6 +37,7 @@ async function setup(files: Record<string, string>) {
     postProcessors: new PostProcessorRegistry(),
   });
   const views = new ViewRegistry();
+  const extensions = new EditorExtensionRegistry();
   views.register(
     MARKDOWN_VIEW_TYPE,
     (leaf) =>
@@ -41,6 +45,7 @@ async function setup(files: Record<string, string>) {
         saveDelay: SAVE_DELAY,
         onSaveError: (error) => saveErrors.push(error),
         renderer,
+        extensions,
       }),
   );
   views.registerExtensions(['md'], MARKDOWN_VIEW_TYPE);
@@ -64,7 +69,7 @@ async function setup(files: Record<string, string>) {
     view.editorView.dispatch({ changes: { from: at, insert: text }, userEvent: 'input.type' });
   }
 
-  return { adapter, vault, workspace, saveErrors, open, writeOnDisk, type };
+  return { adapter, vault, workspace, saveErrors, extensions, open, writeOnDisk, type };
 }
 
 afterEach(() => {
@@ -265,5 +270,84 @@ describe('MarkdownView', () => {
       view.revealSubpath('#Zwei');
       expect(view.editorView.state.selection.main.head).toBe('# Eins\n\nText\n\n'.length);
     });
+  });
+});
+
+/** Erkennbares StateField mit festem Wert; zeigt, ob eine Erweiterung im Editor steckt. */
+function marker(value: string) {
+  return StateField.define<string>({ create: () => value, update: (current) => current });
+}
+
+describe('MarkdownView mit Editor-Erweiterungen', () => {
+  it('übernimmt angemeldete Erweiterungen auch in schon offene Editoren', async () => {
+    const { extensions, open } = await setup({ 'Notiz.md': 'Text' });
+    const view = await open('Notiz.md');
+    const field = marker('a');
+
+    const registration = extensions.register(field);
+    expect(view.editorView.state.field(field, false)).toBe('a');
+
+    registration.dispose();
+    expect(view.editorView.state.field(field, false)).toBeUndefined();
+    expect(view.getViewData()).toBe('Text');
+  });
+
+  it('baut Erweiterungen je View und liest geänderte Arrays bei refresh neu', async () => {
+    const { extensions, open } = await setup({ 'a.md': 'A' });
+    const seen: MarkdownView[] = [];
+    const perView = marker('je View');
+    extensions.register((view) => {
+      seen.push(view);
+      return perView;
+    });
+    const view = await open('a.md');
+    expect(seen).toContain(view);
+    expect(view.editorView.state.field(perView, false)).toBe('je View');
+
+    const list: StateField<string>[] = [];
+    extensions.register(list);
+    const later = marker('später');
+    list.push(later);
+    expect(view.editorView.state.field(later, false)).toBeUndefined();
+    extensions.refresh();
+    expect(view.editorView.state.field(later, false)).toBe('später');
+  });
+
+  it('startet ohne eine Erweiterung, die den Zustand nicht bauen lässt', async () => {
+    const { extensions, open } = await setup({ 'a.md': 'A' });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    extensions.register({ kaputt: true } as never);
+    const view = await open('a.md');
+    expect(view.getViewData()).toBe('A');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('setzt Text wie eine Eingabe und speichert ihn', async () => {
+    vi.useFakeTimers();
+    const { adapter, open } = await setup({ 'a.md': 'Hallo Welt' });
+    const view = await open('a.md');
+    view.editorView.dispatch({ selection: { anchor: 9 } });
+
+    view.setViewData('Hallo schöne Welt', false);
+    expect(view.getViewData()).toBe('Hallo schöne Welt');
+    // Nur der geänderte Mittelteil wird ersetzt; der Cursor wandert mit.
+    expect(view.editorView.state.selection.main.head).toBe(16);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+    expect(await adapter.read('a.md')).toBe('Hallo schöne Welt');
+
+    view.setViewData('Neu', true);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+    expect(await adapter.read('a.md')).toBe('Neu');
+  });
+
+  it('verwirft mit clearHistory nur den Verlauf, nicht den Text', async () => {
+    const { open, type } = await setup({ 'a.md': 'A' });
+    const view = await open('a.md');
+    type(view, 'B');
+    expect(undoDepth(view.editorView.state)).toBe(1);
+    view.clearHistory();
+    expect(view.getViewData()).toBe('AB');
+    expect(undoDepth(view.editorView.state)).toBe(0);
   });
 });

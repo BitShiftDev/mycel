@@ -7,7 +7,8 @@ import type {
   SectionInfo,
   Workbench,
 } from '@mycel/api-v2';
-import { currentWorkbench, workbenchOf, type App } from './app';
+import { currentWorkbench, workbenchOf } from './app-context';
+import type { App } from './app';
 import { Component } from './component';
 
 /** Abschnittszeilen, wie `obsidian.d.ts` sie als `MarkdownSectionInformation` beschreibt. */

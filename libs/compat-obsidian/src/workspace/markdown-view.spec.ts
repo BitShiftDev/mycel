@@ -1,0 +1,310 @@
+// @vitest-environment jsdom
+import { StateField } from '@codemirror/state';
+import { ViewPlugin, type EditorView } from '@codemirror/view';
+import {
+  MARKDOWN_VIEW_TYPE,
+  MarkdownRenderService,
+  MarkdownView as MarkdownRuntime,
+  MemoryVaultAdapter,
+  Workbench,
+  Workspace as WorkspaceRuntime,
+} from '@mycel/api-v2';
+import { MetadataCache as MetadataIndex, Vault as VaultModel, WorkspaceLayout } from '@mycel/core';
+import { extractMetadata } from '@mycel/markdown';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { App } from '../api/app';
+import { Component } from '../api/component';
+import { Plugin } from '../api/plugin';
+import { CodeMirrorEditor } from '../editor/codemirror-editor';
+import { Editor } from '../editor/editor';
+import {
+  editorEditorField,
+  editorInfoField,
+  editorLivePreviewField,
+  editorViewField,
+  type MarkdownFileInfo,
+} from '../editor/editor-fields';
+import { MarkdownPreviewView, MarkdownView } from './markdown-view';
+import { TextFileView } from './text-file-view';
+import { FileView } from './view';
+import type { WorkspaceLeaf } from './workspace-leaf';
+
+const SAVE_DELAY = 20;
+
+beforeAll(() => {
+  // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
+  const empty = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+  Range.prototype.getClientRects ??= empty as unknown as () => DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
+
+class TestPlugin extends Plugin {}
+
+const MANIFEST = {
+  id: 'test',
+  name: 'Test',
+  author: '',
+  version: '1.0.0',
+  minAppVersion: '1.0.0',
+  description: '',
+};
+
+async function setup() {
+  document.body.innerHTML = '<div class="workspace"></div>';
+  const adapter = new MemoryVaultAdapter({ 'Notiz.md': 'Hallo Welt', 'Zwei.md': '# Zwei' });
+  const model = new VaultModel(adapter, { name: 'Test' });
+  await model.load();
+  const index = new MetadataIndex(model, {
+    parser: { parse: async (text) => extractMetadata(text) },
+  });
+  await index.initialize();
+  const workbench = new Workbench({
+    document,
+    vault: adapter,
+    ribbonEl: document.createElement('div'),
+    statusBarEl: document.createElement('div'),
+  });
+  const renderer = new MarkdownRenderService({
+    vault: model,
+    metadataCache: index,
+    postProcessors: workbench.postProcessors,
+  });
+  // Wie das interne Plugin des Editors in libs/ui.
+  workbench.views.register(
+    MARKDOWN_VIEW_TYPE,
+    (leaf) =>
+      new MarkdownRuntime(leaf, model, {
+        renderer,
+        extensions: workbench.editorExtensions,
+        saveDelay: SAVE_DELAY,
+      }),
+  );
+  workbench.views.registerExtensions(['md'], MARKDOWN_VIEW_TYPE);
+  const runtime = new WorkspaceRuntime({
+    document,
+    layout: WorkspaceLayout.create(),
+    views: workbench.views,
+  });
+  document.querySelector('.workspace')?.append(runtime.getLeaf().containerEl);
+  const app = new App(workbench, { vault: model, metadataCache: index, workspace: runtime });
+  const plugin = new TestPlugin(app, MANIFEST);
+  plugin.load();
+
+  async function open(path = 'Notiz.md'): Promise<{ leaf: WorkspaceLeaf; view: MarkdownView }> {
+    const leaf = app.workspace.getLeaf();
+    await leaf.openFile(app.vault.getFileByPath(path)!);
+    const view = leaf.view;
+    if (!(view instanceof MarkdownView)) throw new Error('Keine MarkdownView');
+    return { leaf, view };
+  }
+
+  return { adapter, app, plugin, workbench, open };
+}
+
+describe('MarkdownView', () => {
+  it('is what plugins find for notes: leaf.view, getActiveViewOfType and activeEditor', async () => {
+    const { app, open } = await setup();
+    const { leaf, view } = await open();
+
+    expect(view).toBeInstanceOf(TextFileView);
+    expect(view).toBeInstanceOf(FileView);
+    expect(leaf.view).toBe(view);
+    expect(app.workspace.getActiveViewOfType(MarkdownView)).toBe(view);
+    expect(app.workspace.activeEditor).toBe(view);
+    expect(app.workspace.getLeavesOfType('markdown')).toEqual([leaf]);
+
+    expect(view.getViewType()).toBe('markdown');
+    expect(view.file).toBe(app.vault.getFileByPath('Notiz.md'));
+    expect(view.getDisplayText()).toBe('Notiz');
+    expect(view.data).toBe('Hallo Welt');
+    expect(view.getViewData()).toBe('Hallo Welt');
+    expect(view.getState()).toEqual({ file: 'Notiz.md', mode: 'source' });
+    expect(view.containerEl.querySelector('.markdown-source-view .cm-editor')).not.toBeNull();
+    expect(view.contentEl.classList.contains('view-content')).toBe(true);
+  });
+
+  it('follows the file when the tab opens another note', async () => {
+    const { app, open } = await setup();
+    const { leaf, view } = await open();
+    await leaf.openFile(app.vault.getFileByPath('Zwei.md')!);
+    expect(leaf.view).toBe(view);
+    expect(view.file?.path).toBe('Zwei.md');
+    expect(view.editor.getValue()).toBe('# Zwei');
+  });
+
+  it('edits through the editor, saves and fires editor-change', async () => {
+    vi.useFakeTimers();
+    const { adapter, app, open } = await setup();
+    const { view } = await open();
+    const changes: [Editor, MarkdownFileInfo][] = [];
+    app.workspace.on('editor-change', (...args: unknown[]) => {
+      changes.push(args as [Editor, MarkdownFileInfo]);
+    });
+
+    expect(view.editor).toBeInstanceOf(CodeMirrorEditor);
+    view.editor.replaceRange('schöne ', { line: 0, ch: 6 });
+    expect(view.data).toBe('Hallo schöne Welt');
+    expect(changes).toEqual([[view.editor, view]]);
+
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+    expect(await adapter.read('Notiz.md')).toBe('Hallo schöne Welt');
+
+    view.setViewData('Ersetzt', false);
+    await view.save();
+    expect(await adapter.read('Notiz.md')).toBe('Ersetzt');
+  });
+
+  it('puts the editor state fields into every editor', async () => {
+    const { open } = await setup();
+    const { view } = await open();
+    const cm = (view.editor as CodeMirrorEditor).cm;
+
+    expect(cm.state.field(editorInfoField)).toBe(view);
+    expect(cm.state.field(editorViewField)).toBe(view);
+    expect(cm.state.field(editorEditorField)).toBe(cm);
+    expect(cm.state.field(editorLivePreviewField)).toBe(true);
+  });
+
+  it('runs registered editor extensions until the plugin unloads', async () => {
+    const { plugin, open } = await setup();
+    const { view } = await open();
+    const seen: (MarkdownFileInfo | undefined)[] = [];
+    const extension = ViewPlugin.define((cm: EditorView) => {
+      seen.push(cm.state.field(editorInfoField, false));
+      return {};
+    });
+    const counter = StateField.define<number>({
+      create: () => 0,
+      update: (value, tr) => (tr.docChanged ? value + 1 : value),
+    });
+
+    plugin.registerEditorExtension([extension, counter]);
+    const cm = (view.editor as CodeMirrorEditor).cm;
+    expect(seen).toEqual([view]);
+    view.editor.replaceSelection('!');
+    expect(cm.state.field(counter, false)).toBe(1);
+
+    plugin.unload();
+    expect(cm.state.field(counter, false)).toBeUndefined();
+  });
+
+  it('applies changed extension arrays after workspace.updateOptions()', async () => {
+    const { app, plugin, open } = await setup();
+    const { view } = await open();
+    const cm = (view.editor as CodeMirrorEditor).cm;
+    const extensions: StateField<string>[] = [];
+    plugin.registerEditorExtension(extensions);
+
+    const late = StateField.define<string>({ create: () => 'da', update: (value) => value });
+    extensions.push(late);
+    expect(cm.state.field(late, false)).toBeUndefined();
+    app.workspace.updateOptions();
+    expect(cm.state.field(late, false)).toBe('da');
+  });
+
+  it('switches to the reading view through setState and keeps the editor as the source', async () => {
+    const { app, open } = await setup();
+    const { leaf, view } = await open();
+    expect(view.currentMode).not.toBe(view.previewMode);
+
+    await leaf.setViewState({ type: 'markdown', state: { file: 'Notiz.md', mode: 'preview' } });
+    expect(view.getMode()).toBe('preview');
+    expect(view.currentMode).toBe(view.previewMode);
+    expect(view.previewMode).toBeInstanceOf(MarkdownPreviewView);
+    expect(view.previewMode.containerEl.classList.contains('markdown-reading-view')).toBe(true);
+    expect(view.previewMode.get()).toBe('Hallo Welt');
+    expect(view.previewMode.file).toBe(view.file);
+    // Auch in der Leseansicht bleibt die Notiz die aktive.
+    expect(app.workspace.activeEditor).toBe(view);
+
+    await view.setState({ mode: 'source' }, { history: false });
+    expect(view.getMode()).toBe('source');
+  });
+
+  it('adds header actions next to the reading-view toggle', async () => {
+    const { open } = await setup();
+    const { view } = await open();
+    const callback = vi.fn();
+    const button = view.addAction('star', 'Merken', callback);
+    expect(button.closest('.view-actions')).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('Merken');
+    button.click();
+    expect(callback).toHaveBeenCalledOnce();
+  });
+
+  it('unloads children added by plugins when the tab closes', async () => {
+    const { open } = await setup();
+    const { leaf, view } = await open();
+    const child = new Component();
+    const unloaded = vi.fn();
+    child.register(unloaded);
+    view.addChild(child);
+
+    leaf.detach();
+    await vi.waitFor(() => expect(unloaded).toHaveBeenCalledOnce());
+  });
+
+  it('cannot be created by plugins', async () => {
+    const { open } = await setup();
+    const { leaf } = await open();
+    expect(() => new MarkdownView(leaf)).toThrow(/nicht von Plugins erzeugt/);
+  });
+});
+
+describe('editor commands', () => {
+  it('run with the active editor and are disabled without one', async () => {
+    const { app, plugin, workbench, open } = await setup();
+    const calls: [Editor, unknown][] = [];
+    plugin.addCommand({
+      id: 'mark',
+      name: 'Markieren',
+      editorCallback: (editor, ctx) => {
+        calls.push([editor, ctx]);
+        editor.replaceSelection('**');
+      },
+    });
+    const command = () => workbench.commands.get('test:mark');
+
+    expect(command()?.isEnabled?.()).toBe(false);
+    expect(workbench.commands.execute('test:mark')).toBe(false);
+
+    const { leaf, view } = await open();
+    expect(command()?.isEnabled?.()).toBe(true);
+    expect(workbench.commands.execute('test:mark')).toBe(true);
+    expect(calls).toEqual([[view.editor, view]]);
+    expect(view.getViewData()).toBe('**Hallo Welt');
+    expect(app.commands.findCommand('test:mark')?.editorCallback).toBeTypeOf('function');
+
+    // In der Leseansicht gibt es nichts zu bearbeiten.
+    await leaf.setViewState({ type: 'markdown', state: { file: 'Notiz.md', mode: 'preview' } });
+    expect(command()?.isEnabled?.()).toBe(false);
+  });
+
+  it('prefer editorCheckCallback over the other callbacks', async () => {
+    const { plugin, workbench, open } = await setup();
+    const check = vi.fn((checking: boolean, editor: Editor) => {
+      if (!checking) editor.setValue('geprüft');
+      return editor.getValue().startsWith('Hallo');
+    });
+    const other = vi.fn();
+    plugin.addCommand({
+      id: 'check',
+      name: 'Prüfen',
+      editorCheckCallback: check,
+      editorCallback: other,
+      callback: other,
+    });
+    const { view } = await open();
+
+    expect(workbench.commands.get('test:check')?.isEnabled?.()).toBe(true);
+    expect(workbench.commands.execute('test:check')).toBe(true);
+    expect(view.getViewData()).toBe('geprüft');
+    expect(workbench.commands.get('test:check')?.isEnabled?.()).toBe(false);
+    expect(other).not.toHaveBeenCalled();
+  });
+});

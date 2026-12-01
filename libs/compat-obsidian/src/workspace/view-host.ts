@@ -1,6 +1,7 @@
 import type { Keymap, WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel/api-v2';
 import { loadComponentAsync } from '../api/component';
 import type { TFile } from '../vault/files';
+import { reloadTextFileView, TextFileView } from './text-file-view';
 import { FileView, View, type ViewStateResult } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
@@ -76,13 +77,31 @@ export class PluginViewHost implements WorkspaceView {
         }),
       );
     }
+    if (view instanceof TextFileView) {
+      view.registerEvent(
+        view.app.vault.on('modify', (file: unknown) => {
+          if (file !== view.file) return;
+          reloadTextFileView(view, file as TFile).catch((error: unknown) =>
+            console.error(`Neu laden von „${view.file?.path ?? '?'}“ fehlgeschlagen:`, error),
+          );
+        }),
+      );
+    }
     await (view as unknown as ViewLifecycle).onOpen();
     this.refreshHeader();
   }
 
+  /** Entlädt erst die Datei (eine `TextFileView` speichert dabei), dann schließt die View. */
   async close(): Promise<void> {
+    const view = this.#view;
     try {
-      await (this.#view as unknown as ViewLifecycle).onClose();
+      if (view instanceof FileView && view.file) await view.onUnloadFile(view.file);
+    } catch (error) {
+      const path = view instanceof FileView ? view.file?.path : undefined;
+      console.error(`Entladen von „${path ?? '?'}“ fehlgeschlagen:`, error);
+    }
+    try {
+      await (view as unknown as ViewLifecycle).onClose();
     } finally {
       this.#detachScope?.();
       this.#view.unload();

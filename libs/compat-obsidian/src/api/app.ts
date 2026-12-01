@@ -6,11 +6,15 @@ import type {
   Workbench,
   Workspace as WorkspaceRuntime,
 } from '@mycel/api-v2';
+import { connectMarkdownEditors } from '../editor/editor-integration';
 import { FileManager } from '../vault/file-manager';
 import { MetadataCache } from '../vault/metadata-cache';
 import { Vault } from '../vault/vault';
 import { Workspace } from '../workspace/workspace';
+import { bindWorkbench, workbenchOf } from './app-context';
 import { Commands } from './commands';
+
+export { currentWorkbench, workbenchOf } from './app-context';
 
 /** Die Kern-Bibliotheken des geöffneten Vaults, auf die `App` die Plugin-API abbildet. */
 export interface AppServices {
@@ -30,11 +34,9 @@ interface AppParts {
   readonly workspace: Workspace;
 }
 
-const workbenches = new WeakMap<App, Workbench>();
 const services = new WeakMap<App, AppServices>();
 const parts = new WeakMap<App, AppParts>();
 const commandsByApp = new WeakMap<App, Commands>();
-let current: Workbench | null = null;
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -51,9 +53,11 @@ export class App {
   lastEvent: Event | null = null;
 
   constructor(workbench: Workbench, appServices?: AppServices) {
-    workbenches.set(this, workbench);
-    if (appServices) services.set(this, appServices);
-    current = workbench;
+    bindWorkbench(this, workbench);
+    if (appServices) {
+      services.set(this, appServices);
+      connectMarkdownEditors(this, workbench);
+    }
   }
 
   get vault(): Vault {
@@ -139,6 +143,7 @@ function partsOf(app: App): AppParts {
     app,
     runtime: source.workspace,
     views: workbench.views,
+    editorExtensions: workbench.editorExtensions,
     vault,
     vaultModel: source.vault,
     metadataIndex: source.metadataCache,
@@ -163,18 +168,7 @@ function localStorageKey(app: App, key: string): string {
   return `${LOCAL_STORAGE_PREFIX}${name}:${key}`;
 }
 
-/** Die Workbench hinter einem `App`-Objekt; nicht Teil der Plugin-API. */
-export function workbenchOf(app: App): Workbench {
-  const workbench = workbenches.get(app);
-  if (!workbench) throw new Error('Unbekanntes App-Objekt: nicht von Mycel erzeugt.');
-  return workbench;
-}
-
-/**
- * Die Workbench der zuletzt erzeugten App. Für API-Teile ohne `app`-Parameter wie `Notice` und
- * `setIcon()`; es gibt je Renderer genau eine App.
- */
-export function currentWorkbench(): Workbench {
-  if (!current) throw new Error('Mycel ist noch nicht gestartet: es gibt kein App-Objekt.');
-  return current;
+/** Ob die App einen geöffneten Vault hat; ohne ihn werfen `vault`, `workspace` usw. */
+export function hasVault(app: App): boolean {
+  return services.has(app);
 }

@@ -1,4 +1,4 @@
-import { currentWorkbench } from './app';
+import { currentWorkbench } from './app-context';
 
 /** Fügt `parent` das Icon hinzu; unbekannte Namen zeigen den Platzhalter (Bauplan 8.1). */
 export function setIcon(parent: HTMLElement, iconId: string): void {

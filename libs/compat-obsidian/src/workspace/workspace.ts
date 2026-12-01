@@ -9,12 +9,15 @@ import {
   type WorkspaceEvent,
   type WorkspaceLeaf as LeafRuntime,
   type ViewRegistry,
+  type EditorExtensionRegistry,
 } from '@mycel/api-v2';
 import type { App } from '../api/app';
 import { debounce, type Debouncer } from '../api/debounce';
 import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
+import type { MarkdownFileInfo } from '../editor/editor-fields';
 import type { TFile } from '../vault/files';
+import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
 import type { View } from './view';
 import { WorkspaceLeaf, type OpenViewState } from './workspace-leaf';
@@ -29,6 +32,8 @@ export interface WorkspaceOptions {
   readonly app: App;
   readonly runtime: WorkspaceRuntime;
   readonly views: ViewRegistry;
+  /** Für `updateOptions()`: Editor-Erweiterungen neu übernehmen. */
+  readonly editorExtensions: EditorExtensionRegistry;
   readonly vault: Vault;
   readonly vaultModel: VaultModel;
   readonly metadataIndex: MetadataIndex;
@@ -85,9 +90,13 @@ export class Workspace extends Events {
     return document.querySelector<HTMLElement>('.workspace') ?? document.body;
   }
 
-  /** Den aktiven Editor gibt es in der Kompatibilitätsschicht noch nicht. */
-  get activeEditor(): null {
-    return null;
+  /**
+   * Die Markdown-View im aktiven Tab, auch in der Leseansicht; `null`, wenn der aktive Tab keine
+   * Notiz zeigt, etwa wenn eine Seitenleiste den Fokus hat.
+   */
+  get activeEditor(): MarkdownFileInfo | null {
+    const view = this.activeLeaf?.view;
+    return view instanceof MarkdownView ? view : null;
   }
 
   /** Ruft `callback` sofort, wenn das Layout steht, sonst sobald es so weit ist. */
@@ -221,8 +230,13 @@ export class Workspace extends Events {
     return notSupported('Workspace.changeLayout');
   }
 
-  /** Mycel liest die Editor-Optionen bei jedem Öffnen neu; es gibt nichts nachzuziehen. */
-  updateOptions(): void {}
+  /**
+   * Übernimmt geänderte Editor-Erweiterungen in alle offenen Editoren, etwa nachdem ein Plugin
+   * sein Array aus `registerEditorExtension` geändert hat.
+   */
+  updateOptions(): void {
+    this.#options.editorExtensions.refresh();
+  }
 
   /** Die Hülle zu einem Tab aus API v2; nicht Teil der Plugin-API. */
   wrapLeaf(leaf: LeafRuntime): WorkspaceLeaf {

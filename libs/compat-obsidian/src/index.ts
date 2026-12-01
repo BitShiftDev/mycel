@@ -22,6 +22,26 @@ export { detectPlatform, Platform, type PlatformInfo } from './api/platform';
 export { Plugin, type Command, type PluginManifest } from './api/plugin';
 export { COMPAT_API_VERSION, compareVersions, requireApiVersion } from './api/version';
 export { installDomExtensions } from './dom/dom-extensions';
+export { CodeMirrorEditor, type EditorViewSource } from './editor/codemirror-editor';
+export {
+  Editor,
+  type EditorChange,
+  type EditorCommandName,
+  type EditorPosition,
+  type EditorRange,
+  type EditorRangeOrCaret,
+  type EditorScrollInfo,
+  type EditorSelection,
+  type EditorSelectionOrCaret,
+  type EditorTransaction,
+} from './editor/editor';
+export {
+  editorEditorField,
+  editorInfoField,
+  editorLivePreviewField,
+  editorViewField,
+  type MarkdownFileInfo,
+} from './editor/editor-fields';
 export { evaluateCommonJs } from './loader/evaluate-common-js';
 export { PluginManifestError, parseEnabledPlugins, parseManifest } from './loader/manifest';
 export {
@@ -52,6 +72,13 @@ export { TAbstractFile, TFile, TFolder } from './vault/files';
 export { MetadataCache } from './vault/metadata-cache';
 export { Vault, type VaultOptions } from './vault/vault';
 export { InternalView } from './workspace/internal-view';
+export {
+  MarkdownEditView,
+  MarkdownPreviewView,
+  MarkdownView,
+  type MarkdownSubView,
+} from './workspace/markdown-view';
+export { EditableFileView, TextFileView } from './workspace/text-file-view';
 export { FileView, ItemView, View, type ViewStateResult } from './workspace/view';
 export { PluginViewHost, type ViewCreator } from './workspace/view-host';
 export { Workspace, type PaneType, type WorkspaceOptions } from './workspace/workspace';

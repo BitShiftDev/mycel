@@ -1,5 +1,6 @@
 import type { VaultAdapter } from '@mycel/core';
 import { CommandRegistry } from '../commands/command-registry';
+import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { IconRegistry } from '../icons/icon-registry';
 import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
@@ -50,6 +51,8 @@ export class Workbench {
   readonly icons: IconRegistry;
   /** Post-Processor-Kette der Leseansicht, für eigene Funktionen und Plugins. */
   readonly postProcessors = new PostProcessorRegistry();
+  /** CodeMirror-Erweiterungen für alle Markdown-Editoren, für eigene Funktionen und Plugins. */
+  readonly editorExtensions = new EditorExtensionRegistry();
   private renderer: MarkdownRenderService | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;

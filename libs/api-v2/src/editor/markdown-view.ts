@@ -1,6 +1,12 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { searchKeymap } from '@codemirror/search';
-import { Annotation, EditorState, Transaction, type Extension } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  Transaction,
+  type Extension,
+} from '@codemirror/state';
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view';
 import { resolveSubpath, type Vault, type VaultEvent, type VaultFile } from '@mycel/core';
 import { livePreview, mycelMarkdownLanguage, mycelSyntaxHighlighting } from '@mycel/markdown';
@@ -8,6 +14,7 @@ import { toDisposable } from '../lifecycle/disposable';
 import { MarkdownPreview } from '../markdown/markdown-preview';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { BaseView } from '../views/view';
+import type { EditorExtensionRegistry } from './editor-extensions';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
 /** View-Typ für Markdown-Dateien, wie ihn Plugins mit `getLeavesOfType('markdown')` suchen. */
@@ -29,6 +36,8 @@ export interface MarkdownViewOptions {
   readonly onSaveError?: (error: unknown, file: VaultFile) => void;
   /** Für die Leseansicht; ohne ihn gibt es nur den Editor. */
   readonly renderer?: MarkdownRenderService;
+  /** Erweiterungen von eigenen Funktionen und Plugins (`registerEditorExtension`). */
+  readonly extensions?: EditorExtensionRegistry;
 }
 
 /** Kennzeichnet Änderungen, die von der Festplatte kommen und nicht gespeichert werden müssen. */
@@ -65,6 +74,9 @@ export class MarkdownView extends BaseView {
   private readonly saveDelay: number;
   private readonly onSaveError: (error: unknown, file: VaultFile) => void;
   private readonly renderer: MarkdownRenderService | null;
+  private readonly extensionRegistry: EditorExtensionRegistry | null;
+  /** Hält die Erweiterungen aus der Registry, damit sie sich ohne neuen Zustand tauschen lassen. */
+  private readonly registered = new Compartment();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -78,17 +90,20 @@ export class MarkdownView extends BaseView {
       ((error, file) => console.error(`Speichern von „${file.path}“ fehlgeschlagen:`, error));
 
     this.renderer = options.renderer ?? null;
+    this.extensionRegistry = options.extensions ?? null;
 
     const document = this.contentEl.ownerDocument;
     this.sourceEl = document.createElement('div');
     this.sourceEl.className = 'markdown-source-view mod-cm6 is-live-preview';
     this.contentEl.append(this.sourceEl);
-    this.editorView = new EditorView({
-      state: this.createState(''),
-      parent: this.sourceEl,
-      root: document,
-    });
+    // Erst den Editor, dann den Zustand: Erweiterungen aus der Registry dürfen beim Anlegen ihres
+    // Zustands schon auf `editorView` zugreifen (`editorEditorField` der Kompatibilitätsschicht).
+    this.editorView = new EditorView({ parent: this.sourceEl, root: document });
+    this.editorView.setState(this.createState(''));
     this.disposables.add(toDisposable(vault.on((event) => this.followVault(event))));
+    if (this.extensionRegistry) {
+      this.disposables.add(this.extensionRegistry.onChange(() => this.reconfigureExtensions()));
+    }
 
     const renderer = this.renderer;
     if (!renderer) {
@@ -211,6 +226,31 @@ export class MarkdownView extends BaseView {
     return this.editorView.state.doc.toString();
   }
 
+  /**
+   * Ersetzt den Text im Editor und speichert ihn wie eine Eingabe. Mit `clear` beginnt der Editor
+   * neu, ohne Rückgängig-Verlauf; sonst bleiben Cursor und Verlauf erhalten.
+   */
+  setViewData(text: string, clear = false): void {
+    if (clear) {
+      this.editorView.setState(this.createState(text));
+      void this.renderPreview();
+      if (text !== this.savedText) this.scheduleSave();
+      return;
+    }
+    // Als Eingabe ohne `fromDisk`: Der Update-Listener plant das Speichern selbst.
+    this.replaceDocument(this.getViewData(), text, false);
+  }
+
+  /** Verwirft den Rückgängig-Verlauf; der Text bleibt, damit nichts ungewollt gespeichert wird. */
+  clearHistory(): void {
+    this.editorView.setState(this.createState(this.getViewData()));
+  }
+
+  /** Speichert nach der üblichen Wartezeit, wie nach einer Eingabe. */
+  requestSave(): void {
+    if (this.getViewData() !== this.savedText) this.scheduleSave();
+  }
+
   /** Speichert sofort, falls der Editor etwas Ungespeichertes enthält. */
   async save(): Promise<void> {
     this.cancelScheduledSave();
@@ -275,7 +315,34 @@ export class MarkdownView extends BaseView {
   }
 
   private createState(text: string): EditorState {
-    return EditorState.create({ doc: text, extensions: this.extensions() });
+    try {
+      return EditorState.create({
+        doc: text,
+        extensions: [...this.extensions(), this.registered.of(this.registeredExtensions())],
+      });
+    } catch (error) {
+      // Eine kaputte Erweiterung eines Plugins darf den Editor nicht unbenutzbar machen.
+      console.error('Editor-Erweiterungen fehlerhaft; der Editor startet ohne sie:', error);
+      return EditorState.create({
+        doc: text,
+        extensions: [...this.extensions(), this.registered.of([])],
+      });
+    }
+  }
+
+  private registeredExtensions(): Extension[] {
+    return this.extensionRegistry?.extensionsFor(this) ?? [];
+  }
+
+  /** Übernimmt geänderte Erweiterungen aus der Registry in den laufenden Editor. */
+  private reconfigureExtensions(): void {
+    try {
+      this.editorView.dispatch({
+        effects: this.registered.reconfigure(this.registeredExtensions()),
+      });
+    } catch (error) {
+      console.error('Editor-Erweiterungen fehlerhaft; sie bleiben, wie sie waren:', error);
+    }
   }
 
   private extensions(): Extension[] {
@@ -359,11 +426,14 @@ export class MarkdownView extends BaseView {
     const current = this.getViewData();
     if (current !== this.savedText) return; // Ungespeichertes im Editor gewinnt.
     this.savedText = text;
-    this.replaceDocument(current, text);
+    this.replaceDocument(current, text, true);
   }
 
-  /** Ersetzt nur den geänderten Mittelteil, damit Cursor und Scrollposition bleiben. */
-  private replaceDocument(current: string, next: string): void {
+  /**
+   * Ersetzt nur den geänderten Mittelteil, damit Cursor und Scrollposition bleiben. Änderungen
+   * von der Festplatte landen nicht im Rückgängig-Verlauf und werden nicht gespeichert.
+   */
+  private replaceDocument(current: string, next: string, onDisk: boolean): void {
     let start = 0;
     const max = Math.min(current.length, next.length);
     while (start < max && current.charCodeAt(start) === next.charCodeAt(start)) start++;
@@ -380,7 +450,7 @@ export class MarkdownView extends BaseView {
         to: current.length - end,
         insert: next.slice(start, next.length - end),
       },
-      annotations: [fromDisk.of(true), Transaction.addToHistory.of(false)],
+      ...(onDisk ? { annotations: [fromDisk.of(true), Transaction.addToHistory.of(false)] } : {}),
     });
   }
 }
