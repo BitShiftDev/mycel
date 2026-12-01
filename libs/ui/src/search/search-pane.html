@@ -1,0 +1,144 @@
+<div class="search-row">
+  <div class="search-input-container">
+    <input
+      #input
+      type="search"
+      enterkeyhint="search"
+      spellcheck="false"
+      placeholder="Suchen …"
+      aria-label="Suchbegriff"
+      [value]="query()"
+      (input)="updateQuery($event)"
+      (keydown.enter)="searchNow()"
+    />
+    @if (query() !== '') {
+      <button
+        type="button"
+        class="search-input-clear-button clickable-icon"
+        aria-label="Suche leeren"
+        (click)="clearQuery()"
+        [myIcon]="'x'"
+      ></button>
+    }
+  </div>
+  <button
+    type="button"
+    class="clickable-icon"
+    aria-label="Groß- und Kleinschreibung beachten"
+    title="Groß- und Kleinschreibung beachten"
+    [class.is-active]="matchCase()"
+    [attr.aria-pressed]="matchCase()"
+    (click)="toggleMatchCase()"
+    [myIcon]="'type'"
+  ></button>
+</div>
+
+@if (!available()) {
+  <div class="search-empty-state">Die Suche steht erst in der Desktop-App zur Verfügung.</div>
+} @else if (error(); as message) {
+  <div class="search-empty-state search-error" role="alert">{{ message }}</div>
+} @else if (query().trim() === '') {
+  <div class="search-help">
+    <div class="link-pane-header">Operatoren</div>
+    @for (hint of operatorHints; track hint.operator) {
+      <button type="button" class="search-help-item" (click)="insertOperator(hint.operator)">
+        <code>{{ hint.operator }}</code> {{ hint.description }}
+      </button>
+    }
+    <div class="search-help-note">
+      Wörter nebeneinander müssen alle vorkommen; <code>OR</code>, <code>-</code>,
+      <code>"Phrase"</code>, <code>/Ausdruck/</code> und Klammern verknüpfen.
+    </div>
+  </div>
+} @else {
+  <div class="search-results-info">
+    <span class="search-results-result-count" aria-live="polite">
+      @if (searching() && results().length === 0) {
+        Suche läuft …
+      } @else {
+        {{ total() }} Treffer in {{ results().length }}
+        {{ results().length === 1 ? 'Datei' : 'Dateien' }}
+      }
+    </span>
+    <span class="search-results-buttons">
+      <button
+        type="button"
+        class="clickable-icon"
+        aria-label="Sortierung ändern"
+        title="Sortierung ändern"
+        (click)="showSortMenu($event)"
+        [myIcon]="'arrow-up-down'"
+      ></button>
+      <button
+        type="button"
+        class="clickable-icon"
+        aria-label="Alle Treffer ein- oder ausklappen"
+        title="Alle Treffer ein- oder ausklappen"
+        (click)="toggleAll()"
+        [myIcon]="'chevrons-down-up'"
+      ></button>
+    </span>
+  </div>
+  <div class="search-result-container" [class.is-loading]="searching()">
+    @for (item of results(); track item.path) {
+      <div class="tree-item search-result" [class.is-collapsed]="isCollapsed(item)">
+        <div class="tree-item-self search-result-file-title">
+          <button
+            type="button"
+            class="tree-item-icon collapse-icon clickable-icon"
+            [class.is-collapsed]="isCollapsed(item)"
+            [attr.aria-expanded]="!isCollapsed(item)"
+            [attr.aria-label]="isCollapsed(item) ? 'Treffer zeigen' : 'Treffer verbergen'"
+            [disabled]="item.excerpts.length === 0"
+            (click)="toggle(item)"
+          ></button>
+          <button
+            type="button"
+            class="tree-item-inner is-clickable"
+            [attr.data-path]="item.path"
+            [attr.title]="item.path"
+            (click)="openFile(item, $event)"
+            (auxclick)="openFile(item, $event)"
+            (mouseover)="previewFile(item, $event)"
+          >
+            {{ item.name }}
+            @if (item.folder) {
+              <span class="link-pane-folder">{{ item.folder }}</span>
+            }
+          </button>
+          @if (item.matchCount > 0) {
+            <span class="tree-item-flair-outer">
+              <span class="tree-item-flair">{{ item.matchCount }}</span>
+            </span>
+          }
+        </div>
+        @if (!isCollapsed(item) && item.excerpts.length > 0) {
+          <div class="search-result-file-matches">
+            @for (excerpt of item.excerpts; track excerpt.from) {
+              <button
+                type="button"
+                class="search-result-file-match is-clickable"
+                (click)="revealExcerpt(item, excerpt, $event)"
+                (auxclick)="revealExcerpt(item, excerpt, $event)"
+              >
+                <!-- Jedes Stück als Span, damit zwischen den Stücken kein Leerraum entsteht. -->
+                @for (part of excerpt.parts; track $index) {
+                  <span [class.search-result-file-matched-text]="part.match">{{ part.text }}</span>
+                }
+              </button>
+            }
+            @if (item.hiddenMatches > 0) {
+              <div class="search-result-file-match search-result-more">
+                {{ item.hiddenMatches }} weitere Treffer in der Notiz
+              </div>
+            }
+          </div>
+        }
+      </div>
+    } @empty {
+      @if (!searching()) {
+        <div class="search-empty-state">Keine Treffer.</div>
+      }
+    }
+  </div>
+}

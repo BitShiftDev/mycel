@@ -1,4 +1,4 @@
-import type { Workspace, WorkspaceLeaf, WorkspaceView } from '@mycel/api-v2';
+import type { Hotkey, Workspace, WorkspaceLeaf, WorkspaceView } from '@mycel/api-v2';
 import type { CorePlugin, CorePluginContext } from '../session/core-plugin';
 
 export interface DockViewPluginOptions {
@@ -9,6 +9,10 @@ export interface DockViewPluginOptions {
   /** Name des Befehls in der Befehlspalette, etwa „Backlinks anzeigen“. */
   readonly commandName: string;
   readonly icon: string;
+  /** Tastenkürzel für den Befehl `<id>:open`. */
+  readonly hotkeys?: readonly Hotkey[];
+  /** Nach dem Zeigen über den Befehl, etwa um ein Eingabefeld zu fokussieren. */
+  readonly onReveal?: (leaf: WorkspaceLeaf) => void;
   readonly createView: (leaf: WorkspaceLeaf, context: CorePluginContext) => WorkspaceView;
   /** Weitere Anmeldungen beim Laden, etwa Hover-Quellen. */
   readonly load?: (context: CorePluginContext) => void;
@@ -34,13 +38,17 @@ export function dockViewPlugin(options: DockViewPluginOptions): CorePlugin {
           id: `${options.id}:open`,
           name: options.commandName,
           icon: options.icon,
+          ...(options.hotkeys ? { hotkeys: options.hotkeys } : {}),
           isEnabled: () => workspace !== null,
           run: () => {
             const current = workspace;
             if (!current) return;
             void current
               .ensureDockLeaf(options.side, options.viewType)
-              .then((leaf) => current.revealLeaf(leaf))
+              .then((leaf) => {
+                current.revealLeaf(leaf);
+                options.onReveal?.(leaf);
+              })
               .catch((error: unknown) => console.error('Ansicht ließ sich nicht zeigen:', error));
           },
         }),

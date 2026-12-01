@@ -14,6 +14,8 @@ import {
   METADATA_PARSER,
   outgoingLinkPlugin,
   pagePreviewPlugin,
+  SEARCH_BACKEND,
+  searchPlugin,
   settingsPlugin,
   switcherPlugin,
   tagPanePlugin,
@@ -22,7 +24,7 @@ import {
 } from '@mycel/ui';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
 import { createElectronVaultBridge } from './electron-vault-bridge';
-import { createMetadataParser } from './metadata-parser';
+import { createMetadataParser, createSearchBackend } from './index-worker';
 
 /**
  * Electrons natives `require`, am Angular-Bundler vorbei (Bauplan 4.1, Regel 6); im Browser und in
@@ -39,12 +41,15 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     { provide: VAULT_BRIDGE, useFactory: createElectronVaultBridge },
     { provide: METADATA_PARSER, useFactory: createMetadataParser },
+    { provide: SEARCH_BACKEND, useFactory: createSearchBackend },
     // Eigene Funktionen als interne Plugins (Bauplan 1, Grundsatz 2), in Ladereihenfolge.
     // Community-Plugins kommen zuletzt, damit sie die Befehle und Views der App vorfinden.
     {
       provide: CORE_PLUGINS,
       useFactory: () => [
+        // Linke Seitenleiste: Dateibaum, dahinter die Suche.
         fileExplorerPlugin,
+        searchPlugin,
         markdownEditorPlugin,
         pagePreviewPlugin,
         // Rechte Seitenleiste in dieser Reihenfolge; der erste Tab bleibt sichtbar.

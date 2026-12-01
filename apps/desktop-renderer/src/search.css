@@ -1,0 +1,114 @@
+/*
+ * Suchansicht (libs/ui/src/search; Bauplan 5, P2). Trefferliste wie bei den Backlinks aus
+ * link-panes.css; hier nur Suchfeld, Werkzeugleiste und Hilfe. Klassen wie in der Theme-Doku
+ * (`search-input-container`, `search-results-info` …), Farben nur über Rollen (Bauplan 7).
+ */
+.workspace-leaf-content[data-type='search'] > .view-content {
+  padding: 4px 0;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 6px;
+}
+
+.search-input-container {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search-input-container input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 28px 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.search-input-container input:focus {
+  border-color: var(--background-modifier-border-focus);
+  outline: none;
+}
+
+/* Das eingebaute Kreuz des Suchfelds weicht dem eigenen Knopf. */
+.search-input-container input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.search-input-container .search-input-clear-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 2px;
+  margin: auto 0;
+  --icon-size: 14px;
+}
+
+.search-row .clickable-icon.is-active {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.search-results-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 4px 12px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.search-results-buttons {
+  display: flex;
+  margin-inline-start: auto;
+  --icon-size: 14px;
+}
+
+.search-result-container.is-loading {
+  opacity: 0.6;
+}
+
+.search-result-more {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.search-error {
+  color: var(--text-error);
+}
+
+.search-help {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+.search-help-item {
+  padding: 3px 12px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.search-help-item:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.search-help code {
+  color: var(--text-accent);
+}
+
+.search-help-note {
+  padding: 8px 12px 0;
+  color: var(--text-faint);
+  line-height: 1.45;
+}

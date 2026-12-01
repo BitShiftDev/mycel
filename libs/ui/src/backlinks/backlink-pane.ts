@@ -30,7 +30,7 @@ const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
  * Inhalt der View „Backlinks“ (Bauplan 5, P2): welche Notizen auf die aktive Notiz verweisen, mit
  * der Textstelle jedes Verweises. Klassen wie in der Theme-Doku (`search-result`,
  * `search-result-file-title`, `search-result-file-matched-text` …), damit Themes greifen.
- * Unverknüpfte Erwähnungen fehlen noch; sie brauchen die Volltextsuche.
+ * Unverknüpfte Erwähnungen fehlen noch; sie lassen sich auf der Volltextsuche bauen.
  */
 @Component({
   selector: 'my-backlink-pane',

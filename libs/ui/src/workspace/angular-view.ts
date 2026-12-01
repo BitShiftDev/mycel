@@ -23,6 +23,11 @@ export abstract class AngularView<C> extends BaseView {
     super(leaf);
   }
 
+  /** Die Komponente, solange die View offen ist. */
+  protected get instance(): C | null {
+    return this.componentRef?.instance ?? null;
+  }
+
   protected override async onOpen(): Promise<void> {
     const ref = createComponent(this.component, {
       environmentInjector: this.injector,

@@ -2,7 +2,7 @@ import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { TagNotesOpener } from './tag-notes-opener';
+import { GlobalSearch } from '../search/global-search';
 import { TagPane } from './tag-pane';
 
 /** View-Typ wie beim Core-Plugin `tag-pane`, damit `getLeavesOfType('tag')` greift. */
@@ -28,7 +28,7 @@ class TagView extends AngularView<TagPane> {
 
 /**
  * Tag-Übersicht als internes Plugin (Bauplan 5, P2), standardmäßig in der rechten Seitenleiste.
- * Übernimmt auch Klicks auf Tags in der Leseansicht und zeigt die Notizen mit diesem Tag; dafür
+ * Übernimmt auch Klicks auf Tags in der Leseansicht und sucht die Notizen mit diesem Tag; dafür
  * lädt es nach `markdownEditorPlugin`, das den Renderer bereitstellt.
  */
 export const tagPanePlugin = dockViewPlugin({
@@ -41,8 +41,8 @@ export const tagPanePlugin = dockViewPlugin({
   load: ({ workbench, injector, disposables }) => {
     const renderer = workbench.markdownRenderer;
     if (!renderer) return;
-    const opener = injector.get(TagNotesOpener);
-    renderer.tagOpener = (tag) => opener.open(tag);
+    const globalSearch = injector.get(GlobalSearch);
+    renderer.tagOpener = (tag) => globalSearch.open(`tag:${tag}`);
     disposables.add(() => {
       renderer.tagOpener = null;
     });

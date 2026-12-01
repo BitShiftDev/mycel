@@ -2,13 +2,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal, ViewEncapsulation } from '@angular/core';
 import { getAllTags } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
-import { TagNotesOpener } from './tag-notes-opener';
+import { GlobalSearch } from '../search/global-search';
 import { buildTagTree, type TagNode } from './tag-tree';
 
 /**
  * Inhalt der View „Tags“ (Bauplan 5, P2): alle Tags des Vaults als Baum, verschachtelte Tags
- * (`#a/b`) unter ihrem Elternteil, mit der Zahl der Notizen. Ein Klick zeigt die Notizen mit dem
- * Tag. Klassen wie in der Theme-Doku (`tag-pane-tag`, `tag-pane-tag-text`,
+ * (`#a/b`) unter ihrem Elternteil, mit der Zahl der Notizen. Ein Klick sucht die Notizen mit dem
+ * Tag (`tag:#a/b`, samt Untertags). Klassen wie in der Theme-Doku (`tag-pane-tag`, `tag-pane-tag-text`,
  * `tag-pane-tag-count`).
  */
 @Component({
@@ -20,7 +20,7 @@ import { buildTagTree, type TagNode } from './tag-tree';
 })
 export class TagPane {
   private readonly session = inject(VaultSession);
-  private readonly opener = inject(TagNotesOpener);
+  private readonly globalSearch = inject(GlobalSearch);
 
   /** Aufgeklappte Tags, als Schlüssel in Kleinschreibung; anfangs alle zu. */
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -53,6 +53,6 @@ export class TagPane {
   }
 
   protected showNotes(node: TagNode): void {
-    this.opener.open(node.tag);
+    void this.globalSearch.open(`tag:${node.tag}`);
   }
 }

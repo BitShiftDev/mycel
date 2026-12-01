@@ -44,6 +44,7 @@ async function setup() {
     workbench,
     vault,
     metadataCache,
+    search: null,
     injector: {} as EnvironmentInjector,
     disposables,
   });

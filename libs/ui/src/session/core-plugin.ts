@@ -1,6 +1,6 @@
 import { EnvironmentInjector, InjectionToken } from '@angular/core';
 import type { DisposableGroup, Workbench, Workspace } from '@mycel/api-v2';
-import type { MetadataCache, Vault, VaultInfo } from '@mycel/core';
+import type { MetadataCache, Vault, VaultInfo, VaultSearch } from '@mycel/core';
 
 /** Was ein internes Plugin beim Laden bekommt. */
 export interface CorePluginContext {
@@ -10,6 +10,8 @@ export interface CorePluginContext {
   readonly vault: Vault;
   /** Index über Links, Überschriften und Tags; füllt sich nach dem Öffnen im Hintergrund. */
   readonly metadataCache: MetadataCache;
+  /** Volltextsuche im Index-Worker; `null`, wenn die App keine bereitstellt. */
+  readonly search: VaultSearch | null;
   /** Für Views mit Angular-Inhalt. */
   readonly injector: EnvironmentInjector;
   /** Wird freigegeben, wenn der Vault geschlossen wird. */

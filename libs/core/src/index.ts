@@ -68,6 +68,32 @@ export {
   type SearchResult,
   type SearchResultContainer,
 } from './search/fuzzy-search';
+export {
+  createInlineSearchBackend,
+  WorkerSearchBackend,
+  type SearchBackend,
+} from './search/search-backend';
+export {
+  SearchEngine,
+  type SearchExcerpt,
+  type SearchHit,
+  type SearchOptions,
+  type TextRange,
+} from './search/search-engine';
+export {
+  isSearchRequest,
+  isSearchResponse,
+  type SearchRequest,
+  type SearchResponse,
+} from './search/search-protocol';
+export {
+  parseSearchQuery,
+  SearchQueryError,
+  type SearchField,
+  type SearchNode,
+  type SearchRegion,
+} from './search/search-query';
+export { VaultSearch } from './search/vault-search';
 export { IpcVaultAdapter, type IpcInvoke } from './vault/ipc-vault-adapter';
 export { MemoryVaultAdapter } from './vault/memory-vault-adapter';
 export { normalizePath } from './vault/normalize-path';

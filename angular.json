@@ -29,6 +29,7 @@
               "apps/desktop-renderer/src/modal.css",
               "apps/desktop-renderer/src/settings.css",
               "apps/desktop-renderer/src/link-panes.css",
+              "apps/desktop-renderer/src/search.css",
               "apps/desktop-renderer/src/hover-popover.css"
             ],
             "outputPath": "dist/desktop-renderer"

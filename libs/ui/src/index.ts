@@ -16,6 +16,9 @@ export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/ou
 export { pagePreviewPlugin } from './page-preview/page-preview-plugin';
 export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session/core-plugin';
 export { METADATA_PARSER } from './session/metadata-parser';
+export { SEARCH_BACKEND } from './session/search-backend';
+export { GlobalSearch } from './search/global-search';
+export { SEARCH_COMMAND, SEARCH_VIEW_TYPE, searchPlugin } from './search/search-plugin';
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
 export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';
 export { Icon } from './icons/icon';

@@ -11,6 +11,7 @@ import {
   LayoutParseError,
   MetadataCache,
   Vault,
+  VaultSearch,
   WorkspaceLayout,
   type VaultAdapter,
   type VaultInfo,
@@ -18,6 +19,7 @@ import {
 import { mycelIconEntries } from '@mycel/icons';
 import { CORE_PLUGINS } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
+import { SEARCH_BACKEND } from './search-backend';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 
 /** Container der App-Shell, in die Plugins Ribbon- und Statusleisten-Einträge hängen. */
@@ -34,6 +36,7 @@ interface OpenVault {
   readonly info: VaultInfo;
   readonly vault: Vault;
   readonly metadataCache: MetadataCache;
+  readonly search: VaultSearch | null;
   readonly workbench: Workbench;
   readonly workspace: Workspace;
   readonly disposables: DisposableGroup;
@@ -60,11 +63,14 @@ export class VaultSession {
   private readonly injector = inject(EnvironmentInjector);
   private readonly document = inject(DOCUMENT);
   private readonly metadataParser = inject(METADATA_PARSER, { optional: true });
+  private readonly searchBackend = inject(SEARCH_BACKEND, { optional: true });
 
   private readonly current = signal<OpenVault | null>(null);
   readonly info = computed(() => this.current()?.info ?? null);
   readonly vault = computed(() => this.current()?.vault ?? null);
   readonly metadataCache = computed(() => this.current()?.metadataCache ?? null);
+  /** Volltextsuche; `null`, wenn die App keine bereitstellt (SEARCH_BACKEND). */
+  readonly search = computed(() => this.current()?.search ?? null);
   readonly workspace = computed(() => this.current()?.workspace ?? null);
   readonly workbench = computed(() => this.current()?.workbench ?? null);
   /** Layout für die Shell; neu bei jeder Änderung von Struktur, Titeln oder aktivem Tab. */
@@ -145,6 +151,11 @@ export class VaultSession {
         if (event.type !== 'resolved') this.metadataVersion.update((version) => version + 1);
       }),
     );
+    // Vor dem ersten Durchlauf des Index anlegen, sonst fehlen der Suche die ersten Notizen.
+    const search = this.searchBackend
+      ? new VaultSearch(vault, metadataCache, this.searchBackend)
+      : null;
+    if (search) disposables.add(() => search.dispose());
 
     // Eigenes Icon-Set unter Lucide-kompatiblen Namen (Bauplan 8.1, Ablauf Schritt 5).
     const icons = new IconRegistry(mycelIconEntries());
@@ -156,6 +167,7 @@ export class VaultSession {
       workbench,
       vault,
       metadataCache,
+      search,
       injector: this.injector,
       disposables,
     };
@@ -176,7 +188,7 @@ export class VaultSession {
       }),
     );
     this.lastSaved = serializeLayout(workspace);
-    return { info, vault, metadataCache, workbench, workspace, disposables };
+    return { info, vault, metadataCache, search, workbench, workspace, disposables };
   }
 
   /**
