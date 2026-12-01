@@ -27,6 +27,8 @@ body {
   --background-modifier-success: var(--color-green);
   --background-modifier-message: color-mix(in oklab, var(--color-base-100) 90%, transparent);
   --background-modifier-form-field: var(--color-base-00);
+  /* Schleier hinter Dialogen: hebt den Dialog ab, ohne den Modus zu wechseln. */
+  --background-modifier-cover: color-mix(in oklab, var(--color-base-00) 60%, transparent);
 
   /* Bedienelemente */
   --interactive-normal: var(--color-base-00);

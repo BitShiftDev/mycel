@@ -5,6 +5,10 @@
  * `ViewEncapsulation.None` und die Strukturklassen; Angular rendert nie in DOM, das ein Plugin
  * bekommt (Bauplan 4.1, Regeln 3 und 5).
  */
+export {
+  COMMAND_PALETTE_COMMAND,
+  commandPalettePlugin,
+} from './command-palette/command-palette-plugin';
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session/core-plugin';
@@ -15,5 +19,6 @@ export { Icon } from './icons/icon';
 export { AngularView } from './workspace/angular-view';
 export { PopoutWindows } from './workspace/popout-windows';
 export { Sidedock } from './workspace/sidedock';
+export { SWITCHER_COMMAND, switcherPlugin } from './switcher/switcher-plugin';
 export { SplitPane } from './workspace/split-pane';
 export { workspaceCommandsPlugin } from './workspace/workspace-commands-plugin';

@@ -1,0 +1,228 @@
+/*
+ * Dialoge, Vorschlagsdialoge und Vorschlagslisten aus API v2 und der Kompatibilitätsschicht:
+ * reines DOM mit den Klassen, die Themes kennen (Bauplan 4.1, Tabelle; Bauplan 6.3).
+ * Farben nur über Rollen (Bauplan 7, „Farbrollen“).
+ */
+.modal-container {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-modal, 50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.modal-container.mod-dim .modal-bg {
+  background: var(--background-modifier-cover);
+}
+
+.modal,
+.prompt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 12px 40px color-mix(in oklab, var(--text-normal) 22%, transparent);
+  outline: none;
+}
+
+.modal {
+  width: 560px;
+  max-height: calc(100vh - 64px);
+  padding: 20px 24px;
+  overflow: auto;
+}
+
+.modal-close-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.modal-close-button::before,
+.modal-close-button::after {
+  position: absolute;
+  top: 11px;
+  left: 5px;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.modal-close-button::after {
+  transform: rotate(-45deg);
+}
+
+.modal-close-button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.modal-title {
+  margin-bottom: 12px;
+  padding-right: 32px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Vorschlagsdialog: Befehlspalette, Quick Switcher, `SuggestModal` von Plugins. */
+.modal-container:has(> .prompt) {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.prompt {
+  width: 640px;
+  max-height: 70vh;
+  overflow: hidden;
+}
+
+.prompt-input-container {
+  padding: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.prompt-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.prompt-input::placeholder {
+  color: var(--text-faint);
+}
+
+.prompt-results {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.prompt-instructions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.prompt-instructions:empty {
+  display: none;
+}
+
+.prompt-instruction-command {
+  margin-right: 4px;
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+/* Einträge, gemeinsam für Vorschlagsdialoge und schwebende Listen. */
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.suggestion-item.is-selected {
+  background: var(--background-modifier-hover);
+}
+
+.suggestion-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestion-title,
+.suggestion-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-note {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.suggestion-aux {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.suggestion-hotkey {
+  padding: 1px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.suggestion-flair {
+  display: flex;
+  color: var(--text-faint);
+  --icon-size: 14px;
+}
+
+.suggestion-item.mod-create .suggestion-title {
+  color: var(--text-accent);
+}
+
+.suggestion-highlight {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.suggestion-empty {
+  padding: 10px;
+  color: var(--text-muted);
+}
+
+/* Schwebende Liste unter Eingabefeldern (`AbstractInputSuggest`). */
+.suggestion-container {
+  z-index: var(--layer-popover, 70);
+  max-width: 480px;
+  max-height: 300px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  box-shadow: 0 6px 20px color-mix(in oklab, var(--text-normal) 18%, transparent);
+  font-size: 14px;
+}

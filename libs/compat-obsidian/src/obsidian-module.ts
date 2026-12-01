@@ -1,4 +1,13 @@
-import { normalizePath } from '@mycel/api-v2';
+import {
+  Keymap,
+  normalizePath,
+  prepareFuzzySearch,
+  prepareSimpleSearch,
+  renderMatches,
+  renderResults,
+  Scope,
+  sortSearchResults,
+} from '@mycel/api-v2';
 import { App } from './api/app';
 import { Component } from './api/component';
 import { debounce } from './api/debounce';
@@ -7,6 +16,7 @@ import { addIcon, getIcon, getIconIds, setIcon } from './api/icons';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
 import { Plugin } from './api/plugin';
 import { COMPAT_API_VERSION, requireApiVersion } from './api/version';
+import { AbstractInputSuggest } from './ui/abstract-input-suggest';
 import {
   AbstractTextComponent,
   BaseComponent,
@@ -20,12 +30,15 @@ import {
   ValueComponent,
 } from './ui/components';
 import { Modal } from './ui/modal';
+import { PopoverSuggest } from './ui/popover-suggest';
 import { Notice } from './ui/notice';
 import { Setting } from './ui/setting';
 import { PluginSettingTab, SettingTab } from './ui/setting-tab';
+import { FuzzySuggestModal, SuggestModal } from './ui/suggest-modal';
 
 /** Was Plugins unter `require('obsidian')` sehen; nur öffentliche API, keine Interna von Mycel. */
 const publicApi = {
+  AbstractInputSuggest,
   AbstractTextComponent,
   App,
   BaseComponent,
@@ -34,6 +47,8 @@ const publicApi = {
   DropdownComponent,
   Events,
   ExtraButtonComponent,
+  FuzzySuggestModal,
+  Keymap,
   MarkdownPreviewRenderer,
   MarkdownRenderChild,
   MarkdownRenderer,
@@ -41,9 +56,12 @@ const publicApi = {
   Notice,
   Plugin,
   PluginSettingTab,
+  PopoverSuggest,
+  Scope,
   Setting,
   SettingTab,
   SliderComponent,
+  SuggestModal,
   TextAreaComponent,
   TextComponent,
   ToggleComponent,
@@ -54,8 +72,13 @@ const publicApi = {
   getIcon,
   getIconIds,
   normalizePath,
+  prepareFuzzySearch,
+  prepareSimpleSearch,
+  renderMatches,
+  renderResults,
   requireApiVersion,
   setIcon,
+  sortSearchResults,
 };
 
 /** Namen, die Bundler und Laufzeit abfragen, ohne dass ein Plugin sie als API nutzt. */

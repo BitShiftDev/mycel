@@ -56,6 +56,16 @@ export {
   type MetadataEvent,
   type MetadataParser,
 } from './metadata/metadata-cache';
+export {
+  prepareFuzzySearch,
+  prepareSimpleSearch,
+  sortSearchResults,
+  type SearchFunction,
+  type SearchMatches,
+  type SearchMatchPart,
+  type SearchResult,
+  type SearchResultContainer,
+} from './search/fuzzy-search';
 export { IpcVaultAdapter, type IpcInvoke } from './vault/ipc-vault-adapter';
 export { MemoryVaultAdapter } from './vault/memory-vault-adapter';
 export { normalizePath } from './vault/normalize-path';

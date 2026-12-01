@@ -25,7 +25,8 @@
               "apps/desktop-renderer/src/styles.css",
               "apps/desktop-renderer/src/markdown-editor.css",
               "apps/desktop-renderer/src/markdown-reading.css",
-              "apps/desktop-renderer/src/menu.css"
+              "apps/desktop-renderer/src/menu.css",
+              "apps/desktop-renderer/src/modal.css"
             ],
             "outputPath": "dist/desktop-renderer"
           },

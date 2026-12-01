@@ -3,7 +3,7 @@
  * Spike aus Bauplan 12: Der Loader lädt ein unverändertes, wie mit esbuild gebündeltes Plugin
  * und dessen Ribbon-Icon, Befehle, Modal und Einstellungs-Tab funktionieren.
  */
-import { MemoryVaultAdapter, Workbench } from '@mycel/api-v2';
+import { MemoryVaultAdapter, Workbench, type Disposable } from '@mycel/api-v2';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ const FIXTURE_DIR = join(process.cwd(), 'libs/compat-obsidian/test-fixtures/samp
 const fixture = (name: string) => readFileSync(join(FIXTURE_DIR, name), 'utf8');
 
 const PLUGIN_DIR = '.obsidian/plugins/mycel-sample';
+let detachKeys: Disposable | undefined;
 
 function setup(files: Record<string, string> = {}) {
   document.body.innerHTML = '<div class="workspace-ribbon"></div><div class="status-bar"></div>';
@@ -31,6 +32,8 @@ function setup(files: Record<string, string> = {}) {
     ribbonEl: document.querySelector<HTMLElement>('.workspace-ribbon')!,
     statusBarEl: document.querySelector<HTMLElement>('.status-bar')!,
   });
+  // Wie in der App: Escape in Dialogen und Kürzel laufen über den Keymap (Bauplan 5, P2).
+  detachKeys = workbench.keymap.attach(document);
   const app = new App(workbench);
   const nativeRequire = vi.fn((id: string) => ({ native: id }));
   const loader = new PluginLoader({ app, nativeRequire });
@@ -46,6 +49,7 @@ async function loadSample(files: Record<string, string> = {}) {
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout'] }));
 afterEach(() => {
+  detachKeys?.dispose();
   vi.useRealTimers();
   document.body.innerHTML = '';
   document.head.innerHTML = '';

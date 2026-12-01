@@ -1,3 +1,4 @@
+import { matchesHotkey, type Hotkey, type KeyContext } from '../keymap/hotkey';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 
 /** Ein Befehl für Befehlspalette, Hotkeys und Menüs (Bauplan 5: Command-Registry). */
@@ -7,6 +8,8 @@ export interface CommandDefinition {
   /** Anzeigename in der Befehlspalette. */
   readonly name: string;
   readonly icon?: string;
+  /** Standardkürzel; der {@link Keymap} führt den Befehl damit aus. */
+  readonly hotkeys?: readonly Hotkey[];
   /** Ob der Befehl im aktuellen Zustand ausführbar ist; ohne Angabe immer. */
   isEnabled?(): boolean;
   run(): unknown;
@@ -44,6 +47,20 @@ export class CommandRegistry {
   /** Befehle, die gerade ausführbar sind, etwa für die Befehlspalette. */
   listEnabled(): CommandDefinition[] {
     return this.list().filter((command) => command.isEnabled?.() ?? true);
+  }
+
+  /**
+   * Der Befehl mit diesem Kürzel. Teilen sich mehrere Befehle ein Kürzel, gewinnt der zuletzt
+   * registrierte, der gerade ausführbar ist; so können Plugins Standardkürzel übernehmen.
+   */
+  findByHotkey(context: KeyContext, isMac: boolean): CommandDefinition | undefined {
+    return this.list()
+      .reverse()
+      .find(
+        (command) =>
+          (command.hotkeys ?? []).some((hotkey) => matchesHotkey(context, hotkey, isMac)) &&
+          (command.isEnabled?.() ?? true),
+      );
   }
 
   /**

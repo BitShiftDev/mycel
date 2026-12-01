@@ -1,7 +1,8 @@
-import { type CommandDefinition, type Disposable } from '@mycel/api-v2';
+import { type CommandDefinition, type Disposable, type Hotkey, type Modifier } from '@mycel/api-v2';
 import { createElement } from '../dom/create-element';
 import type { PluginSettingTab } from '../ui/setting-tab';
 import { workbenchOf, type App } from './app';
+import { rememberPluginCommand } from './commands';
 import { Component } from './component';
 import {
   adaptCodeBlockHandler,
@@ -27,7 +28,7 @@ export interface PluginManifest {
   isDesktopOnly?: boolean;
 }
 
-/** Befehl eines Plugins, wie in `obsidian.d.ts` als `Command` deklariert (ohne Hotkeys). */
+/** Befehl eines Plugins, wie in `obsidian.d.ts` als `Command` deklariert. */
 export interface Command {
   id: string;
   name: string;
@@ -38,7 +39,8 @@ export interface Command {
   checkCallback?: (checking: boolean) => boolean | void;
   editorCallback?: (editor: never, ctx: never) => unknown;
   editorCheckCallback?: (checking: boolean, editor: never, ctx: never) => boolean | void;
-  hotkeys?: unknown[];
+  /** Standardkürzel; Nutzer können sie später in den Einstellungen ändern. */
+  hotkeys?: Hotkey[];
 }
 
 /** Ordner für `data.json`, wenn der Loader keinen gesetzt hat. */
@@ -91,7 +93,9 @@ export abstract class Plugin extends Component {
       id: `${this.manifest.id}:${command.id}`,
       name: `${this.manifest.name}: ${command.name}`,
     };
-    const registration = workbenchOf(this.app).commands.register(toCommandDefinition(prefixed));
+    const definition = toCommandDefinition(prefixed);
+    const registration = workbenchOf(this.app).commands.register(definition);
+    rememberPluginCommand(definition, prefixed);
 
     const commands = pluginCommands.get(this) ?? new Map<string, Disposable>();
     pluginCommands.set(this, commands);
@@ -224,7 +228,13 @@ function dataPath(manifest: PluginManifest): string {
  */
 function toCommandDefinition(command: Command): CommandDefinition {
   const { id, name, icon, callback, checkCallback } = command;
-  const base = icon === undefined ? { id, name } : { id, name, icon };
+  const hotkeys = validHotkeys(command.hotkeys);
+  const base = {
+    id,
+    name,
+    ...(icon === undefined ? {} : { icon }),
+    ...(hotkeys.length === 0 ? {} : { hotkeys }),
+  };
 
   if (checkCallback) {
     return {
@@ -235,4 +245,20 @@ function toCommandDefinition(command: Command): CommandDefinition {
   }
   if (callback) return { ...base, run: () => callback() };
   return { ...base, isEnabled: () => false, run: () => undefined };
+}
+
+const MODIFIERS = new Set<string>(['Mod', 'Ctrl', 'Meta', 'Shift', 'Alt']);
+
+/** Übernimmt nur wohlgeformte Kürzel; Plugins sind JavaScript, die Typen sind kein Schutz. */
+function validHotkeys(hotkeys: unknown): Hotkey[] {
+  if (!Array.isArray(hotkeys)) return [];
+  return hotkeys.flatMap((hotkey: unknown): Hotkey[] => {
+    if (typeof hotkey !== 'object' || hotkey === null) return [];
+    const { modifiers, key } = hotkey as { modifiers?: unknown; key?: unknown };
+    if (typeof key !== 'string' || key === '' || !Array.isArray(modifiers)) return [];
+    if (!modifiers.every((modifier) => typeof modifier === 'string' && MODIFIERS.has(modifier))) {
+      return [];
+    }
+    return [{ modifiers: [...(modifiers as Modifier[])], key }];
+  });
 }

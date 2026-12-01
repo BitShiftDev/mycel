@@ -8,7 +8,15 @@ export {
   EMPTY_VIEW_TYPE,
   MemoryVaultAdapter,
   normalizePath,
+  prepareFuzzySearch,
+  prepareSimpleSearch,
+  sortSearchResults,
   type LeafMode,
+  type SearchFunction,
+  type SearchMatches,
+  type SearchMatchPart,
+  type SearchResult,
+  type SearchResultContainer,
   type SplitDirection,
   type VaultAdapter,
   type VaultEntryStat,
@@ -55,6 +63,32 @@ export {
 } from './markdown/post-processors';
 export { SHARED_EDITOR_MODULES } from './editor/shared-editor-modules';
 export { IconRegistry, PLACEHOLDER_ICON } from './icons/icon-registry';
+export {
+  detectMac,
+  formatHotkey,
+  hotkeyId,
+  keyContextOf,
+  matchesHotkey,
+  type Hotkey,
+  type KeyContext,
+  type Modifier,
+} from './keymap/hotkey';
+export { Keymap, type KeymapOptions } from './keymap/keymap';
+export { Scope, type KeyHandler, type KeyListener } from './keymap/scope';
+export { ModalFrame, type ModalFrameOptions } from './modal/modal-frame';
+export { PromptModal, type PromptModalHost } from './suggest/prompt-modal';
+export { renderMatches, renderResults } from './suggest/render-matches';
+export {
+  SuggestPopover,
+  type AnchorRect,
+  type SuggestPopoverOptions,
+} from './suggest/suggest-popover';
+export {
+  SuggestPrompt,
+  type Instruction,
+  type SuggestPromptOptions,
+} from './suggest/suggest-prompt';
+export { SuggestionList, type SuggestionListOptions } from './suggest/suggestion-list';
 export { Menu, type MenuItemOptions } from './menu/menu';
 export {
   DisposableGroup,

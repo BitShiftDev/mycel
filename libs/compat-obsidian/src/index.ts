@@ -6,6 +6,7 @@
  * Entwicklerdoku, offene Plugin-Quelltexte); siehe CONTRIBUTING.md.
  */
 export { App } from './api/app';
+export { Commands } from './api/commands';
 export { Component } from './api/component';
 export { Events, type EventRef } from './api/events';
 export {
@@ -35,3 +36,6 @@ export {
   type PluginRequireOptions,
 } from './loader/plugin-require';
 export { createObsidianModule, type ObsidianModuleOptions } from './obsidian-module';
+export { AbstractInputSuggest } from './ui/abstract-input-suggest';
+export { PopoverSuggest } from './ui/popover-suggest';
+export { FuzzySuggestModal, SuggestModal, type FuzzyMatch } from './ui/suggest-modal';

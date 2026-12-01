@@ -1,9 +1,11 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
+  commandPalettePlugin,
   CORE_PLUGINS,
   fileExplorerPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
+  switcherPlugin,
   VAULT_BRIDGE,
   workspaceCommandsPlugin,
 } from '@mycel/ui';
@@ -19,7 +21,13 @@ export const appConfig: ApplicationConfig = {
     // Eigene Funktionen als interne Plugins (Bauplan 1, Grundsatz 2), in Ladereihenfolge.
     {
       provide: CORE_PLUGINS,
-      useValue: [fileExplorerPlugin, markdownEditorPlugin, workspaceCommandsPlugin],
+      useValue: [
+        fileExplorerPlugin,
+        markdownEditorPlugin,
+        workspaceCommandsPlugin,
+        commandPalettePlugin,
+        switcherPlugin,
+      ],
     },
   ],
 };

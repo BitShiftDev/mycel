@@ -1,6 +1,7 @@
 import type { VaultAdapter } from '@mycel/core';
 import { CommandRegistry } from '../commands/command-registry';
 import { IconRegistry } from '../icons/icon-registry';
+import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { PostProcessorRegistry } from '../markdown/post-processors';
@@ -26,6 +27,8 @@ export interface WorkbenchOptions {
   /** Container der Statusleiste, gestellt von der App-Shell. */
   readonly statusBarEl: HTMLElement;
   readonly icons?: IconRegistry;
+  /** Standard: aus `navigator` erkannt; für Kürzel mit `Mod`. */
+  readonly isMac?: boolean;
 }
 
 /**
@@ -39,6 +42,8 @@ export class Workbench {
   readonly document: Document;
   readonly vault: VaultAdapter;
   readonly commands = new CommandRegistry();
+  /** Tastendrücke für Modals, Vorschlagslisten und die Kürzel der Befehle. */
+  readonly keymap: Keymap;
   readonly settingTabs = new ContributionList<SettingTabContribution>();
   /** View-Typen und Dateiendungen, die der Workspace öffnen kann. */
   readonly views = new ViewRegistry();
@@ -55,6 +60,11 @@ export class Workbench {
     this.ribbonEl = options.ribbonEl;
     this.statusBarEl = options.statusBarEl;
     this.icons = options.icons ?? new IconRegistry();
+    this.keymap = new Keymap(
+      options.isMac === undefined
+        ? { commands: this.commands }
+        : { commands: this.commands, isMac: options.isMac },
+    );
   }
 
   /**

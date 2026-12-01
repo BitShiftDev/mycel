@@ -1,19 +1,21 @@
+import { ModalFrame, type Scope } from '@mycel/api-v2';
 import { workbenchOf, type App } from '../api/app';
-import { createChild, createElement, setContent } from '../dom/create-element';
+import { createChild, setContent } from '../dom/create-element';
 
-/** Offene Modals und ihr Zustand; außerhalb der Instanz, siehe `Component`. */
-const modalState = new WeakMap<
-  Modal,
-  { isOpen: boolean; onKeydown: (evt: KeyboardEvent) => void; closeCallback?: () => unknown }
->();
+/** Rahmen und Zustand je Modal; außerhalb der Instanz, siehe `Component`. */
+const modalState = new WeakMap<Modal, { frame: ModalFrame; closeCallback?: () => unknown }>();
 
 /**
  * Dialog als reines DOM mit den Strukturklassen `modal-container`, `modal-bg`, `modal`,
  * `modal-close-button`, `modal-title` und `modal-content`, weil Plugins `contentEl` direkt
  * befüllen und Themes diese Klassen stylen (Bauplan 4.1, Tabelle; Bauplan 6.3).
+ *
+ * Rahmen, Escape und Fokus kommen aus {@link ModalFrame} in API v2. `scope` ist der Bereich des
+ * Dialogs: Plugins melden dort eigene Tasten an, etwa Strg+Eingabe zum Bestätigen.
  */
 export class Modal {
   app: App;
+  scope: Scope;
   containerEl: HTMLElement;
   modalEl: HTMLElement;
   titleEl: HTMLElement;
@@ -22,14 +24,15 @@ export class Modal {
 
   constructor(app: App) {
     this.app = app;
-    const document = workbenchOf(app).document;
-
-    this.containerEl = createElement(document, 'div', 'modal-container mod-dim');
-    const backgroundEl = createChild(this.containerEl, 'div', 'modal-bg');
-    this.modalEl = createChild(this.containerEl, 'div', {
-      cls: 'modal',
-      attr: { role: 'dialog', 'aria-modal': 'true', tabindex: -1 },
+    const workbench = workbenchOf(app);
+    const frame = new ModalFrame({
+      document: workbench.document,
+      keymap: workbench.keymap,
+      onCloseRequest: () => this.close(),
     });
+    this.scope = frame.scope;
+    this.containerEl = frame.containerEl;
+    this.modalEl = frame.modalEl;
     const closeButtonEl = createChild(this.modalEl, 'div', {
       cls: 'modal-close-button',
       attr: { role: 'button', 'aria-label': 'Schließen' },
@@ -37,30 +40,15 @@ export class Modal {
     const headerEl = createChild(this.modalEl, 'div', 'modal-header');
     this.titleEl = createChild(headerEl, 'div', 'modal-title');
     this.contentEl = createChild(this.modalEl, 'div', 'modal-content');
-
-    backgroundEl.addEventListener('click', () => this.close());
     closeButtonEl.addEventListener('click', () => this.close());
 
-    modalState.set(this, {
-      isOpen: false,
-      onKeydown: (evt) => {
-        if (evt.key === 'Escape' && !evt.defaultPrevented) {
-          evt.preventDefault();
-          this.close();
-        }
-      },
-    });
+    modalState.set(this, { frame });
   }
 
   open(): void {
     const state = modalState.get(this);
-    if (!state || state.isOpen) return;
-    state.isOpen = true;
-
-    const document = workbenchOf(this.app).document;
-    document.body.append(this.containerEl);
-    document.addEventListener('keydown', state.onKeydown);
-    this.modalEl.focus();
+    if (!state || state.frame.isOpen) return;
+    state.frame.open();
     // Synchron, weil Plugins direkt nach `open()` auf Elemente aus `onOpen()` zugreifen.
     const result = this.onOpen();
     if (result instanceof Promise) {
@@ -70,11 +58,8 @@ export class Modal {
 
   close(): void {
     const state = modalState.get(this);
-    if (!state?.isOpen) return;
-    state.isOpen = false;
-
-    workbenchOf(this.app).document.removeEventListener('keydown', state.onKeydown);
-    this.containerEl.remove();
+    if (!state?.frame.isOpen) return;
+    state.frame.close(this.shouldRestoreSelection);
     try {
       this.onClose();
     } finally {
@@ -105,4 +90,9 @@ export class Modal {
     if (state) state.closeCallback = callback;
     return this;
   }
+}
+
+/** Ob ein Modal gerade offen ist; nicht Teil der Plugin-API. */
+export function isModalOpen(modal: Modal): boolean {
+  return modalState.get(modal)?.frame.isOpen ?? false;
 }

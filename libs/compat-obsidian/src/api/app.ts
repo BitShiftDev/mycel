@@ -1,6 +1,8 @@
-import type { Workbench } from '@mycel/api-v2';
+import type { Keymap, Scope, Workbench } from '@mycel/api-v2';
+import { Commands } from './commands';
 
 const workbenches = new WeakMap<App, Workbench>();
+const commandsByApp = new WeakMap<App, Commands>();
 let current: Workbench | null = null;
 
 /**
@@ -14,6 +16,26 @@ export class App {
   constructor(workbench: Workbench) {
     workbenches.set(this, workbench);
     current = workbench;
+  }
+
+  /** Tastenbereiche; Plugins schieben eigene `Scope`s darauf (Bauplan 6.2, Stufe 2). */
+  get keymap(): Keymap {
+    return workbenchOf(this).keymap;
+  }
+
+  /** Bereich der App: Elternbereich für eigene `Scope`s von Plugins. */
+  get scope(): Scope {
+    return workbenchOf(this).keymap.rootScope;
+  }
+
+  /** Inoffiziell, aber verbreitet: `app.commands.executeCommandById` (Bauplan 6.2, Stufe 3). */
+  get commands(): Commands {
+    let commands = commandsByApp.get(this);
+    if (!commands) {
+      commands = new Commands(workbenchOf(this));
+      commandsByApp.set(this, commands);
+    }
+    return commands;
   }
 
   /** Dunkles Theme aktiv? Themes schalten über die Klasse `theme-dark` am `body` (Bauplan 7). */

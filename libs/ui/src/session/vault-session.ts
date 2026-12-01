@@ -141,6 +141,8 @@ export class VaultSession {
     // Eigenes Icon-Set unter Lucide-kompatiblen Namen (Bauplan 8.1, Ablauf Schritt 5).
     const icons = new IconRegistry(mycelIconEntries());
     const workbench = new Workbench({ document: this.document, vault: adapter, icons, ...shell });
+    // Tastenkürzel der Befehle und die Bereiche offener Dialoge (Bauplan 5, P2).
+    disposables.add(workbench.keymap.attach(this.document));
     const context = { workbench, vault, metadataCache, injector: this.injector, disposables };
     for (const plugin of this.corePlugins) plugin.load(context);
 
