@@ -293,4 +293,37 @@ describe('Plugin views', () => {
     expect(changed).toHaveBeenCalledWith(true);
     expect(leaf.getViewState().pinned).toBe(true);
   });
+
+  it('routes hover-link through the page preview channel to every listener', async () => {
+    const { workspace, workbench } = await setup();
+    const seen: string[] = [];
+    workbench.hoverLinks.on((event) => seen.push(`app ${event.linktext}`));
+    workspace.on('hover-link', (event) =>
+      seen.push(`plugin ${(event as { linktext: string }).linktext}`),
+    );
+    workspace.trigger('hover-link', {
+      event: new MouseEvent('mouseover'),
+      source: 'mein-plugin',
+      hoverParent: { hoverPopover: null },
+      targetEl: null,
+      linktext: 'Ziel',
+    });
+    workbench.hoverLinks.trigger({
+      event: new MouseEvent('mouseover'),
+      source: 'preview',
+      hoverParent: { hoverPopover: null },
+      targetEl: null,
+      linktext: 'Andere',
+    });
+    // Jedes Ereignis genau einmal je Seite, egal woher es kommt.
+    expect(seen.sort()).toEqual(['app Andere', 'app Ziel', 'plugin Andere', 'plugin Ziel']);
+  });
+
+  it('registers hover link sources until the plugin unloads', async () => {
+    const { plugin, workbench } = await setup();
+    plugin.registerHoverLinkSource('mein-plugin', { display: 'Mein Plugin', defaultMod: true });
+    expect(workbench.hoverLinks.getSource('mein-plugin')?.defaultMod).toBe(true);
+    plugin.unload();
+    expect(workbench.hoverLinks.getSource('mein-plugin')).toBeNull();
+  });
 });

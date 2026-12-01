@@ -1,4 +1,5 @@
 import { MarkdownDocument, type MarkdownSection } from '@mycel/markdown';
+import type { HoverParent } from '../hover/hover-links';
 import { createDocId, type MarkdownRenderService } from './markdown-render-service';
 import type { RenderChild, SectionInfo } from './post-processors';
 
@@ -6,6 +7,8 @@ export interface MarkdownPreviewOptions {
   readonly document: Document;
   /** Aufgabe angeklickt; `line` ist die Zeile in der Notiz, ab 0. */
   readonly onToggleTask?: (line: number) => void;
+  /** Besitzer der Popover der Seitenvorschau, meist die View; ohne ihn kein Hover. */
+  readonly hoverParent?: HoverParent;
 }
 
 interface RenderedSection {
@@ -54,6 +57,9 @@ export class MarkdownPreview {
     this.previewEl.addEventListener('auxclick', (event) => {
       if (event.button === 1) this.service.handleClick(event, this.sourcePath);
     });
+    if (options.hoverParent) {
+      service.watchLinkHover(this.previewEl, () => this.sourcePath, options.hoverParent);
+    }
   }
 
   /** Der zuletzt dargestellte Text. */

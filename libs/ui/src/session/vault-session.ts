@@ -71,6 +71,8 @@ export class VaultSession {
   readonly layout = signal<WorkspaceSnapshot | null>(null);
   /** Zählt Änderungen an der Dateistruktur (anlegen, löschen, umbenennen). */
   readonly treeVersion = signal(0);
+  /** Zählt Änderungen im Index: Metadaten einer Notiz oder aufgelöste Links. */
+  readonly metadataVersion = signal(0);
   readonly error = signal<string | null>(null);
   readonly opening = signal(false);
   /** Solange der erste Durchlauf des Index läuft; der Vault ist währenddessen schon nutzbar. */
@@ -137,6 +139,12 @@ export class VaultSession {
     }
     const metadataCache = new MetadataCache(vault, { parser: this.metadataParser });
     disposables.add(() => metadataCache.dispose());
+    disposables.add(
+      metadataCache.on((event) => {
+        // `resolved` folgt auf eine Reihe von Änderungen, die schon gezählt sind.
+        if (event.type !== 'resolved') this.metadataVersion.update((version) => version + 1);
+      }),
+    );
 
     // Eigenes Icon-Set unter Lucide-kompatiblen Namen (Bauplan 8.1, Ablauf Schritt 5).
     const icons = new IconRegistry(mycelIconEntries());

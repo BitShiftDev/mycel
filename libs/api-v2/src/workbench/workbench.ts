@@ -1,6 +1,7 @@
 import type { VaultAdapter } from '@mycel/core';
 import { CommandRegistry } from '../commands/command-registry';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
+import { HoverLinks } from '../hover/hover-links';
 import { IconRegistry } from '../icons/icon-registry';
 import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
@@ -61,6 +62,8 @@ export class Workbench {
   readonly postProcessors = new PostProcessorRegistry();
   /** CodeMirror-Erweiterungen für alle Markdown-Editoren, für eigene Funktionen und Plugins. */
   readonly editorExtensions = new EditorExtensionRegistry();
+  /** Hover-Links für die Seitenvorschau: Quellen melden, die Vorschau hört zu. */
+  readonly hoverLinks = new HoverLinks();
   private renderer: MarkdownRenderService | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;

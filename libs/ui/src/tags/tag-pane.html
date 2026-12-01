@@ -1,0 +1,50 @@
+<div class="tree-item-children">
+  <ng-container
+    [ngTemplateOutlet]="items"
+    [ngTemplateOutletContext]="{ $implicit: tree(), depth: 0 }"
+  />
+  @if (tree().length === 0) {
+    <div class="search-empty-state">Keine Tags im Vault.</div>
+  }
+</div>
+
+<ng-template #items let-nodes let-depth="depth">
+  @for (node of nodes; track node.tag) {
+    <div class="tree-item" [class.is-collapsed]="!isExpanded(node)">
+      <div class="tree-item-self tag-pane-tag" [style.padding-inline-start.px]="4 + depth * 16">
+        @if (node.children.length > 0) {
+          <button
+            type="button"
+            class="tree-item-icon collapse-icon clickable-icon"
+            [class.is-collapsed]="!isExpanded(node)"
+            [attr.aria-expanded]="isExpanded(node)"
+            [attr.aria-label]="isExpanded(node) ? 'Zuklappen' : 'Aufklappen'"
+            (click)="toggle(node)"
+          ></button>
+        } @else {
+          <span class="tree-item-icon"></span>
+        }
+        <button
+          type="button"
+          class="tree-item-inner is-clickable"
+          [attr.data-tag]="node.tag"
+          [attr.title]="'Notizen mit ' + node.tag"
+          (click)="showNotes(node)"
+        >
+          <span class="tree-item-inner-text tag-pane-tag-text">{{ node.name }}</span>
+        </button>
+        <span class="tree-item-flair-outer">
+          <span class="tree-item-flair tag-pane-tag-count">{{ node.count }}</span>
+        </span>
+      </div>
+      @if (isExpanded(node)) {
+        <div class="tree-item-children">
+          <ng-container
+            [ngTemplateOutlet]="items"
+            [ngTemplateOutletContext]="{ $implicit: node.children, depth: depth + 1 }"
+          />
+        </div>
+      }
+    </div>
+  }
+</ng-template>

@@ -2,7 +2,7 @@ import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 import { AngularView } from '../workspace/angular-view';
-import { FileExplorer } from './file-explorer';
+import { FILE_EXPLORER_HOVER_SOURCE, FileExplorer } from './file-explorer';
 
 /** View-Typ des Dateibaums; derselbe Name wie das Core-Plugin, das Plugins abfragen. */
 export const FILE_EXPLORER_VIEW_TYPE = 'file-explorer';
@@ -34,6 +34,12 @@ export const fileExplorerPlugin: CorePlugin = {
         FILE_EXPLORER_VIEW_TYPE,
         (leaf) => new FileExplorerView(leaf, injector),
       ),
+    );
+    disposables.add(
+      workbench.hoverLinks.registerSource(FILE_EXPLORER_HOVER_SOURCE, {
+        display: 'Dateien',
+        defaultMod: true,
+      }),
     );
   },
   async onLayoutReady(workspace) {

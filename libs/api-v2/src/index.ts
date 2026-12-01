@@ -28,7 +28,9 @@ export {
   type LayoutRootSide,
   type LeafMode,
   type LinkCounts,
+  type LinkReference,
   type MetadataEvent,
+  type OutgoingLink,
   type ReferenceCache,
   type SubpathResult,
   type VaultEntry,
@@ -60,6 +62,7 @@ export {
 export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
   DEFAULT_SAVE_DELAY_MS,
+  EDITOR_HOVER_SOURCE,
   MARKDOWN_VIEW_TYPE,
   MarkdownView,
   type MarkdownViewMode,
@@ -74,11 +77,13 @@ export { MarkdownPreview, type MarkdownPreviewOptions } from './markdown/markdow
 export {
   createDocId,
   MarkdownRenderService,
+  PREVIEW_HOVER_SOURCE,
   type LinkOpener,
   type MarkdownRenderServiceOptions,
   type RenderOwner,
   type ResourceUrl,
   type SectionContext,
+  type TagOpener,
 } from './markdown/markdown-render-service';
 export {
   CODE_BLOCK_SORT_ORDER,
@@ -92,6 +97,24 @@ export {
   type SectionInfo,
 } from './markdown/post-processors';
 export { SHARED_EDITOR_MODULES } from './editor/shared-editor-modules';
+export {
+  HoverLinks,
+  watchInternalLinkHover,
+  type HoverLinkEvent,
+  type HoverLinkSource,
+  type HoverParent,
+  type PopoverHandle,
+} from './hover/hover-links';
+export {
+  DEFAULT_WAIT_MS,
+  HIDE_DELAY_MS,
+  HoverPopover,
+  placePopover,
+  type HoverPopoverOptions,
+  type PopoverAnchor,
+  type PopoverPoint,
+  type PopoverState,
+} from './hover/hover-popover';
 export { IconRegistry, PLACEHOLDER_ICON } from './icons/icon-registry';
 export {
   detectMac,

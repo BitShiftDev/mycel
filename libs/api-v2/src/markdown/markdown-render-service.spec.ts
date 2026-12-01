@@ -2,6 +2,7 @@
 import { MemoryVaultAdapter, MetadataCache, Vault } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HoverLinks } from '../hover/hover-links';
 import { IconRegistry } from '../icons/icon-registry';
 import { MarkdownRenderService } from './markdown-render-service';
 import { PostProcessorRegistry, type RenderChild } from './post-processors';
@@ -9,7 +10,7 @@ import { PostProcessorRegistry, type RenderChild } from './post-processors';
 const ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24"/></svg>';
 
-async function setup(files: Record<string, string>) {
+async function setup(files: Record<string, string>, hoverLinks?: HoverLinks) {
   const vault = new Vault(new MemoryVaultAdapter(files));
   await vault.load();
   const metadataCache = new MetadataCache(vault, {
@@ -22,6 +23,7 @@ async function setup(files: Record<string, string>) {
     vault,
     metadataCache,
     postProcessors,
+    ...(hoverLinks ? { hoverLinks } : {}),
     icons: new IconRegistry([
       ['pencil', ICON],
       ['triangle-alert', ICON],
@@ -126,6 +128,27 @@ describe('MarkdownRenderService', () => {
       ['Da#Abschnitt', 'Quelle.md', false],
       ['Da#Abschnitt', 'Quelle.md', 'tab'],
     ]);
+  });
+
+  it('reicht Klicks auf Tags an den Tag-Öffner weiter', async () => {
+    const { render, service } = await setup({ 'Quelle.md': '' });
+    const opener = vi.fn();
+    service.tagOpener = opener;
+    const el = await render('Text #projekt/unter');
+    el.querySelector<HTMLElement>('a.tag')?.click();
+    expect(opener.mock.calls[0]?.[0]).toBe('#projekt/unter');
+  });
+
+  it('meldet Hover über internen Links mit Quelle und Pfad', async () => {
+    const hoverLinks = new HoverLinks();
+    const { render } = await setup({ 'Quelle.md': '', 'Da.md': '' }, hoverLinks);
+    const seen: unknown[] = [];
+    hoverLinks.on((event) => seen.push([event.source, event.linktext, event.sourcePath]));
+    const el = await render('[[Da]]');
+    el.querySelector('a.internal-link')?.dispatchEvent(
+      new MouseEvent('mouseover', { bubbles: true }),
+    );
+    expect(seen).toEqual([['preview', 'Da', 'Quelle.md']]);
   });
 
   it('lässt Post-Processor mit Kontext und Abschnittszeilen laufen', async () => {

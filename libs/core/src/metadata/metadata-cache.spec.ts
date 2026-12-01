@@ -10,11 +10,15 @@ const POSITION = { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0
 const regexParser: MetadataParser = {
   async parse(text) {
     const links = [...text.matchAll(/(!?)\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)];
-    const toRef = (match: RegExpMatchArray) => ({
-      link: match[2] ?? '',
-      original: match[0],
-      position: POSITION,
-    });
+    const toRef = (match: RegExpMatchArray) => {
+      const offset = match.index ?? 0;
+      const at = (value: number) => ({ line: 0, col: value, offset: value });
+      return {
+        link: match[2] ?? '',
+        original: match[0],
+        position: { start: at(offset), end: at(offset + match[0].length) },
+      };
+    };
     const metadata: CachedMetadata = {};
     const plain = links.filter((match) => match[1] === '').map(toRef);
     const embeds = links.filter((match) => match[1] === '!').map(toRef);
@@ -177,5 +181,54 @@ describe('MetadataCache', () => {
     await vault.modify(vault.getFile('a.md')!, '[[c]]');
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(cache.getCache('a.md')).toBeNull();
+  });
+
+  it('liefert Backlinks je Quelle in Textreihenfolge, auch Einbettungen', async () => {
+    const { vault, cache } = await setup({
+      'Ziel.md': '',
+      'a.md': '![[Ziel]] und [[Ziel|Alias]] und [[Anderes]]',
+      'b.md': '[[Ziel#Abschnitt]]',
+      'c.md': '[[Anderes]]',
+      'Anderes.md': '',
+    });
+    await cache.initialize();
+    const backlinks = cache.getBacklinksForFile(vault.getFile('Ziel.md')!);
+    expect([...backlinks.keys()].sort()).toEqual(['a.md', 'b.md']);
+    expect(backlinks.get('a.md')?.map((reference) => reference.original)).toEqual([
+      '![[Ziel]]',
+      '[[Ziel|Alias]]',
+    ]);
+    expect(backlinks.get('b.md')?.[0]?.link).toBe('Ziel#Abschnitt');
+  });
+
+  it('fasst ausgehende Links je Ziel zusammen, fehlende Ziele nach Link-Pfad', async () => {
+    const { vault, cache } = await setup({
+      'a.md': '[[b]] [[Fehlt]] [[b#Teil]] [[fehlt]] [[#Hier]]',
+      'b.md': '',
+    });
+    await cache.initialize();
+    const outgoing = cache.getOutgoingLinks(vault.getFile('a.md')!);
+    expect(
+      outgoing.map((link) => [link.linkpath, link.target?.path ?? null, link.references.length]),
+    ).toEqual([
+      ['b', 'b.md', 2],
+      ['Fehlt', null, 2],
+    ]);
+    expect(cache.getOutgoingLinks(vault.getFile('b.md')!)).toEqual([]);
+  });
+
+  it('zählt Tags aus Text und Frontmatter über alle Notizen', async () => {
+    const tagParser: MetadataParser = {
+      async parse(text) {
+        const tags = [...text.matchAll(/#[\w/]+/g)].map((match) => ({
+          tag: match[0],
+          position: POSITION,
+        }));
+        return { tags, frontmatter: { tags: ['projekt'] } };
+      },
+    };
+    const { cache } = await setup({ 'a.md': '#idee #idee/neu', 'b.md': '#idee' }, tagParser);
+    await cache.initialize();
+    expect(cache.getTags()).toEqual({ '#projekt': 2, '#idee': 2, '#idee/neu': 1 });
   });
 });

@@ -1,0 +1,158 @@
+/*
+ * Listen der Seitenleiste: Backlinks, ausgehende Links und Tags (libs/ui; Bauplan 5, P2). Klassen
+ * wie in der Theme-Doku (`search-result-file-title`, `tag-pane-tag` …), Farben nur über Rollen
+ * (Bauplan 7, „Farbrollen“).
+ */
+.workspace-leaf-content:is([data-type='backlink'], [data-type='outgoing-link'], [data-type='tag'])
+  > .view-content {
+  padding: 4px 0;
+}
+
+.link-pane {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.link-pane-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.link-pane .search-empty-state {
+  padding: 4px 12px 8px;
+  color: var(--text-faint);
+}
+
+.link-pane .tree-item-self {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding-inline: 4px 8px;
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+
+.link-pane .tree-item-self:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Knöpfe sehen aus wie Zeilen; die Zeile selbst ist kein Knopf, weil sie zwei Ziele hat. */
+.link-pane button.tree-item-inner,
+.link-pane button.search-result-file-match,
+.link-pane button.collapse-icon {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.link-pane button.tree-item-inner {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.link-pane button.tree-item-inner.is-unresolved {
+  opacity: var(--link-unresolved-opacity);
+}
+
+.link-pane-folder {
+  margin-inline-start: 6px;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+
+.link-pane .tree-item-icon {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
+
+/* Aufklapp-Pfeil aus zwei Rahmenkanten, wie im Dateibaum. */
+.link-pane .collapse-icon::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: 3px auto 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 100ms ease-out;
+}
+
+.link-pane .collapse-icon.is-collapsed::before {
+  margin-top: 5px;
+  transform: rotate(-45deg);
+}
+
+.link-pane .tree-item-flair-outer {
+  margin-inline-start: auto;
+}
+
+.link-pane .tree-item-flair {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--background-modifier-hover);
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+
+.search-result-file-matches {
+  margin: 2px 8px 6px 24px;
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+}
+
+.search-result-file-match {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.search-result-file-match + .search-result-file-match {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+button.search-result-file-match:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.search-result-file-match.mod-property {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+.search-result-file-matched-text {
+  border-radius: 2px;
+  background: var(--text-highlight-bg);
+  color: var(--text-normal);
+}
+
+.tag-pane-tag-text {
+  color: var(--tag-color);
+}

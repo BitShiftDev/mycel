@@ -3,10 +3,10 @@ import type { CorePlugin } from '../session/core-plugin';
 import { isAloneInWindow } from './leaf-actions';
 
 /**
- * Befehle für Tabs und Teilungen (Bauplan 5, P1): dieselben Aktionen wie im Kontextmenü der
- * Tab-Leiste, für Befehlspalette und Hotkeys (P2) und für Plugins über
+ * Befehle für Tabs, Teilungen und Seitenleisten (Bauplan 5, P1): dieselben Aktionen wie im
+ * Kontextmenü der Tab-Leiste, für Befehlspalette und Hotkeys (P2) und für Plugins über
  * `app.commands.executeCommandById`. Die IDs folgen den Namen, die Plugins dafür verwenden.
- * Sie wirken auf den aktiven Tab.
+ * Tab-Befehle wirken auf den aktiven Tab.
  */
 export const workspaceCommandsPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
@@ -78,6 +78,21 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           run: () => active()?.detach(),
         }),
       );
+      for (const side of ['left', 'right'] as const) {
+        disposables.add(
+          commands.register({
+            id: `app:toggle-${side}-sidebar`,
+            name:
+              side === 'left' ? 'Linke Seitenleiste umschalten' : 'Rechte Seitenleiste umschalten',
+            icon: side === 'left' ? 'panel-left' : 'panel-right',
+            isEnabled: () => workspace !== null,
+            run: () => {
+              const layout = workspace?.layout;
+              if (layout) layout.setDockCollapsed(side, !layout[side].collapsed);
+            },
+          }),
+        );
+      }
       disposables.add({ dispose: () => (workspace = null) });
     },
     onLayoutReady(current) {

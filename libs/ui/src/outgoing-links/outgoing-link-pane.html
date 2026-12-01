@@ -1,0 +1,52 @@
+@if (activeFile(); as file) {
+  <ng-template #list let-items>
+    <div class="search-result-container">
+      @for (item of items; track item.key) {
+        <div class="tree-item search-result">
+          <div class="tree-item-self search-result-file-title">
+            <button
+              type="button"
+              class="tree-item-inner is-clickable"
+              [class.is-unresolved]="!item.link.target"
+              [attr.title]="item.link.target?.path ?? item.link.linkpath"
+              (click)="openTarget(item, $event)"
+              (auxclick)="openTarget(item, $event)"
+              (mouseover)="previewTarget(item, $event)"
+            >
+              {{ item.name }}
+              @if (item.folder) {
+                <span class="link-pane-folder">{{ item.folder }}</span>
+              }
+            </button>
+            <span class="tree-item-flair-outer">
+              <span class="tree-item-flair">{{ item.link.references.length }}</span>
+            </span>
+          </div>
+        </div>
+      }
+    </div>
+  </ng-template>
+
+  <div class="link-pane-header">
+    <span class="link-pane-header-title">Links</span>
+    <span class="tree-item-flair">{{ resolved().length }}</span>
+  </div>
+  @if (resolved().length > 0) {
+    <ng-container [ngTemplateOutlet]="list" [ngTemplateOutletContext]="{ $implicit: resolved() }" />
+  } @else {
+    <div class="search-empty-state">„{{ file.basename }}“ verweist auf keine Datei.</div>
+  }
+
+  @if (unresolved().length > 0) {
+    <div class="link-pane-header">
+      <span class="link-pane-header-title">Noch nicht angelegt</span>
+      <span class="tree-item-flair">{{ unresolved().length }}</span>
+    </div>
+    <ng-container
+      [ngTemplateOutlet]="list"
+      [ngTemplateOutletContext]="{ $implicit: unresolved() }"
+    />
+  }
+} @else {
+  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+}

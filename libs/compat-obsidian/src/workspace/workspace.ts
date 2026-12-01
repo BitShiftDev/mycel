@@ -1,5 +1,7 @@
 import {
   createLinkOpener,
+  type HoverLinkEvent,
+  type HoverLinkSource,
   type LeafMode,
   type LinkOpener,
   type MetadataCache as MetadataIndex,
@@ -12,6 +14,7 @@ import {
   type EditorExtensionRegistry,
 } from '@mycel/api-v2';
 import type { App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
 import { debounce, type Debouncer } from '../api/debounce';
 import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
@@ -72,7 +75,30 @@ export class Workspace extends Events {
       metadataCache: options.metadataIndex,
     });
     options.runtime.on((event) => this.#forward(event));
+    // Hover-Links aus der App und von Plugins laufen über denselben Kanal (Bauplan 5, P2).
+    workbenchOf(options.app).hoverLinks.on((event) => super.trigger('hover-link', event));
     this.#lastFileKey = this.#activeFileKey();
+  }
+
+  /**
+   * Wie `Events.trigger`; `hover-link` geht an den Kanal der Seitenvorschau, der es an alle
+   * Listener hier zurückgibt, damit die App und Plugins dieselben Ereignisse sehen.
+   */
+  override trigger(name: string, ...data: unknown[]): void {
+    const event = data[0];
+    if (name === 'hover-link' && isHoverLinkEvent(event)) {
+      workbenchOf(this.#options.app).hoverLinks.trigger(event);
+      return;
+    }
+    super.trigger(name, ...data);
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): wie `Plugin.registerHoverLinkSource`, aber ohne
+   * Abmelden beim Entladen des Plugins.
+   */
+  registerHoverLinkSource(id: string, info: HoverLinkSource): void {
+    workbenchOf(this.#options.app).hoverLinks.registerSource(id, info);
   }
 
   /** Ob das Layout wiederhergestellt ist; siehe {@link onLayoutReady}. */
@@ -324,6 +350,20 @@ export class Workspace extends Events {
     }
     this.trigger('file-open', file);
   }
+}
+
+/** Ob `workspace.trigger('hover-link', data)` brauchbare Daten bekommen hat. */
+function isHoverLinkEvent(data: unknown): data is HoverLinkEvent {
+  if (typeof data !== 'object' || data === null) return false;
+  const candidate = data as Partial<HoverLinkEvent>;
+  return (
+    typeof candidate.linktext === 'string' &&
+    typeof candidate.source === 'string' &&
+    typeof candidate.event === 'object' &&
+    candidate.event !== null &&
+    typeof candidate.hoverParent === 'object' &&
+    candidate.hoverParent !== null
+  );
 }
 
 function runSafely(callback: () => unknown): void {

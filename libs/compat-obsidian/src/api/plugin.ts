@@ -1,5 +1,11 @@
 import type { Extension } from '@codemirror/state';
-import { type CommandDefinition, type Disposable, type Hotkey, type Modifier } from '@mycel/api-v2';
+import {
+  type CommandDefinition,
+  type Disposable,
+  type Hotkey,
+  type HoverLinkSource,
+  type Modifier,
+} from '@mycel/api-v2';
 import type { Editor } from '../editor/editor';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { activeEditingView } from '../editor/editor-integration';
@@ -169,8 +175,12 @@ export abstract class Plugin extends Component {
     registerDisposable(this, registration);
   }
 
-  registerHoverLinkSource(): never {
-    return notSupported('Plugin.registerHoverLinkSource');
+  /**
+   * Meldet eine Quelle von Hover-Links bei der Seitenvorschau an (Bauplan 5, P2); sie wird beim
+   * Entladen des Plugins abgemeldet.
+   */
+  registerHoverLinkSource(id: string, info: HoverLinkSource): void {
+    registerDisposable(this, workbenchOf(this.app).hoverLinks.registerSource(id, info));
   }
 
   /**

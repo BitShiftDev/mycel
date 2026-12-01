@@ -7,11 +7,15 @@ import {
   type VaultFile,
 } from '@mycel/core';
 import { MarkdownDocument } from '@mycel/markdown';
+import { watchInternalLinkHover, type HoverLinks, type HoverParent } from '../hover/hover-links';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { PostProcessorRegistry, RenderChild, SectionInfo } from './post-processors';
 
 /** Öffnet einen Link aus der Leseansicht; `mode` wie bei `Workspace.getLeaf`. */
 export type LinkOpener = (linktext: string, sourcePath: string, mode: LeafMode) => unknown;
+
+/** Reagiert auf einen Klick auf einen Tag wie `#projekt` in gerendertem Markdown. */
+export type TagOpener = (tag: string, event: MouseEvent) => unknown;
 
 /** URL, unter der ein `<img>` oder `<video>` eine Datei des Vaults lädt. */
 export interface ResourceUrl {
@@ -25,6 +29,8 @@ export interface MarkdownRenderServiceOptions {
   readonly metadataCache: MetadataCache;
   readonly postProcessors: PostProcessorRegistry;
   readonly icons?: IconRegistry;
+  /** Kanal der Seitenvorschau; ohne ihn melden Links beim Hovern nichts. */
+  readonly hoverLinks?: HoverLinks;
   /** Standard: eine Blob-URL aus dem Dateiinhalt. */
   readonly resourceUrl?: (file: VaultFile) => Promise<ResourceUrl>;
   /** Fehler aus Post-Processorn und Einbettungen; Standard ist `console.error`. */
@@ -110,6 +116,9 @@ const CALLOUT_ICONS: Readonly<Record<string, string>> = {
   cite: 'type',
 };
 
+/** Quelle der Hover-Links aus gerendertem Markdown, wie in der Plugin-API üblich. */
+export const PREVIEW_HOVER_SOURCE = 'preview';
+
 let docCounter = 0;
 
 /** Zufällige ID je Darstellung, für Fußnoten und `MarkdownPostProcessorContext.docId`. */
@@ -130,7 +139,10 @@ export class MarkdownRenderService {
   readonly postProcessors: PostProcessorRegistry;
   /** Wird gesetzt, sobald es einen Workspace gibt; ohne ihn bleiben Klicks auf Links wirkungslos. */
   linkOpener: LinkOpener | null = null;
+  /** Wird von der Tag-Übersicht gesetzt; ohne sie bleiben Klicks auf Tags wirkungslos. */
+  tagOpener: TagOpener | null = null;
   readonly icons: IconRegistry | undefined;
+  readonly hoverLinks: HoverLinks | null;
   private readonly resourceUrl: (file: VaultFile) => Promise<ResourceUrl>;
   private readonly onError: (error: unknown) => void;
 
@@ -139,6 +151,7 @@ export class MarkdownRenderService {
     this.metadataCache = options.metadataCache;
     this.postProcessors = options.postProcessors;
     this.icons = options.icons;
+    this.hoverLinks = options.hoverLinks ?? null;
     this.resourceUrl = options.resourceUrl ?? ((file) => this.blobUrl(file));
     this.onError =
       options.onError ?? ((error) => console.error('Fehler in der Leseansicht:', error));
@@ -146,13 +159,15 @@ export class MarkdownRenderService {
 
   /**
    * Rendert Markdown einmalig in `el` (`MarkdownRenderer.render`). Kinder hängen an `owner` und
-   * werden mit ihm entladen; ebenso der Klick-Handler für Links und Callouts.
+   * werden mit ihm entladen; ebenso die Handler für Klicks und für Hover-Links, deren Popover
+   * `hoverParent` gehört (Standard: ein eigenes Elternteil je Aufruf).
    */
   async render(
     markdown: string,
     el: HTMLElement,
     sourcePath: string,
     owner: RenderOwner,
+    hoverParent: HoverParent = { hoverPopover: null },
   ): Promise<void> {
     const doc = MarkdownDocument.parse(markdown);
     const docId = createDocId();
@@ -163,7 +178,14 @@ export class MarkdownRenderService {
     });
     const listener = (event: MouseEvent) => this.handleClick(event, sourcePath);
     el.addEventListener('click', listener);
-    owner.addChild({ load() {}, unload: () => el.removeEventListener('click', listener) });
+    const stopHover = this.watchLinkHover(el, () => sourcePath, hoverParent);
+    owner.addChild({
+      load() {},
+      unload: () => {
+        el.removeEventListener('click', listener);
+        stopHover();
+      },
+    });
     const sectionInfo = (target: HTMLElement): SectionInfo | null => {
       const entry = sections.find((item) => item.el.contains(target));
       return entry
@@ -198,6 +220,28 @@ export class MarkdownRenderService {
         this.onError(error);
       }
     }
+  }
+
+  /**
+   * Meldet Hover über internen Links in `el` als `hover-link` der Quelle `preview` (Bauplan 5,
+   * P2: Seitenvorschau). Liefert eine Funktion zum Abmelden.
+   */
+  watchLinkHover(
+    el: HTMLElement,
+    sourcePath: () => string,
+    hoverParent: HoverParent,
+    source = PREVIEW_HOVER_SOURCE,
+  ): () => void {
+    return watchInternalLinkHover(el, (event, targetEl, linktext) => {
+      this.hoverLinks?.trigger({
+        event,
+        source,
+        hoverParent,
+        targetEl,
+        linktext,
+        sourcePath: sourcePath(),
+      });
+    });
   }
 
   /** Setzt `is-unresolved` an internen Links, deren Ziel es nicht gibt; nach jedem Index-Lauf. */
@@ -239,9 +283,13 @@ export class MarkdownRenderService {
       footnote.ownerDocument.getElementById(id)?.scrollIntoView({ block: 'center' });
       return true;
     }
-    if (target.closest('a.tag')) {
-      // Die Suche nach Tags kommt mit der Volltextsuche (Bauplan 5, P2).
+    const tag = target.closest<HTMLElement>('a.tag');
+    if (tag) {
       event.preventDefault();
+      const name = tag.getAttribute('href') ?? tag.textContent ?? '';
+      if (this.tagOpener && name !== '') {
+        void Promise.resolve(this.tagOpener(name, event)).catch(this.onError);
+      }
       return true;
     }
     const copy = target.closest<HTMLElement>('.copy-code-button');
@@ -353,7 +401,7 @@ export class MarkdownRenderService {
       this.embedTitle(embed, `„${file.basename}“ ist hier schon eingebettet.`);
       return;
     }
-    const text = this.excerpt(await this.vault.cachedRead(file), file, subpath);
+    const text = await this.readExcerpt(file, subpath);
     const document = embed.ownerDocument;
     const content = document.createElement('div');
     content.className = 'markdown-embed-content';
@@ -388,7 +436,15 @@ export class MarkdownRenderService {
     for (const el of rendered) await this.processSection(el, nested);
   }
 
-  /** Teil der Notiz, auf den der Unterpfad zeigt; ohne Unterpfad alles außer der Frontmatter. */
+  /**
+   * Liest den Teil einer Notiz, auf den ein Unterpfad (`#Abschnitt`, `#^block`) zeigt, für
+   * Einbettungen und die Seitenvorschau; ohne Unterpfad alles außer der Frontmatter. `null`, wenn
+   * es den Abschnitt nicht gibt.
+   */
+  async readExcerpt(file: VaultFile, subpath: string): Promise<string | null> {
+    return this.excerpt(await this.vault.cachedRead(file), file, subpath);
+  }
+
   private excerpt(text: string, file: VaultFile, subpath: string): string | null {
     const cache = this.metadataCache.getFileCache(file);
     if (subpath === '') {

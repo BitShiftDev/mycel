@@ -52,9 +52,11 @@ export { WorkerMetadataParser } from './metadata/worker-metadata-parser';
 export {
   MetadataCache,
   type LinkCounts,
+  type LinkReference,
   type MetadataCacheOptions,
   type MetadataEvent,
   type MetadataParser,
+  type OutgoingLink,
 } from './metadata/metadata-cache';
 export {
   prepareFuzzySearch,

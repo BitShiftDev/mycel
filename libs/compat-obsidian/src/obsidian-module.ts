@@ -54,6 +54,7 @@ import { Notice } from './ui/notice';
 import { Setting } from './ui/setting';
 import { PluginSettingTab, SettingTab } from './ui/setting-tab';
 import { FuzzySuggestModal, SuggestModal } from './ui/suggest-modal';
+import { HoverPopover } from './ui/hover-popover';
 import { FileSystemAdapter } from './vault/data-adapter';
 import { FileManager } from './vault/file-manager';
 import { TAbstractFile, TFile, TFolder } from './vault/files';
@@ -82,6 +83,7 @@ const publicApi = {
   FileSystemAdapter,
   FileView,
   FuzzySuggestModal,
+  HoverPopover,
   ItemView,
   Keymap,
   MarkdownEditView,

@@ -1,0 +1,62 @@
+@if (activeFile(); as file) {
+  <div class="link-pane-header">
+    <span class="link-pane-header-title">Verknüpfte Erwähnungen</span>
+    <span class="tree-item-flair">{{ total() }}</span>
+  </div>
+  <div class="search-result-container">
+    @for (item of results(); track item.path) {
+      <div class="tree-item search-result" [class.is-collapsed]="isCollapsed(item)">
+        <div class="tree-item-self search-result-file-title">
+          <button
+            type="button"
+            class="tree-item-icon collapse-icon clickable-icon"
+            [class.is-collapsed]="isCollapsed(item)"
+            [attr.aria-expanded]="!isCollapsed(item)"
+            [attr.aria-label]="isCollapsed(item) ? 'Treffer zeigen' : 'Treffer verbergen'"
+            (click)="toggle(item)"
+          ></button>
+          <button
+            type="button"
+            class="tree-item-inner is-clickable"
+            [attr.data-path]="item.path"
+            [attr.title]="item.path"
+            (click)="openSource(item, $event)"
+            (auxclick)="openSource(item, $event)"
+            (mouseover)="previewSource(item, $event)"
+          >
+            {{ item.name }}
+            @if (item.folder) {
+              <span class="link-pane-folder">{{ item.folder }}</span>
+            }
+          </button>
+          <span class="tree-item-flair-outer">
+            <span class="tree-item-flair">{{ item.matches.length + item.properties.length }}</span>
+          </span>
+        </div>
+        @if (!isCollapsed(item)) {
+          <div class="search-result-file-matches">
+            @for (match of item.matches; track match.from) {
+              <button
+                type="button"
+                class="search-result-file-match is-clickable"
+                (click)="revealMatch(item, match, $event)"
+                (auxclick)="revealMatch(item, match, $event)"
+              >
+                {{ match.before
+                }}<span class="search-result-file-matched-text">{{ match.match }}</span
+                >{{ match.after }}
+              </button>
+            }
+            @for (key of item.properties; track key) {
+              <div class="search-result-file-match mod-property">Eigenschaft „{{ key }}“</div>
+            }
+          </div>
+        }
+      </div>
+    } @empty {
+      <div class="search-empty-state">Keine Notiz verweist auf „{{ file.basename }}“.</div>
+    }
+  </div>
+} @else {
+  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+}

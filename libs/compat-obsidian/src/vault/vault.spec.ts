@@ -211,6 +211,15 @@ describe('MetadataCache', () => {
     expect(metadataCache.getTags()).toEqual({ '#projekt': 1, '#idee': 1 });
   });
 
+  it('lists backlinks per source in the shape plugins read', async () => {
+    const { app, vault } = await setup();
+    const backlinks = app.metadataCache.getBacklinksForFile(vault.getFileByPath('Ordner/Ziel.md')!);
+    expect(backlinks.keys()).toEqual(['Start.md']);
+    expect(backlinks.get('Start.md')?.map((reference) => reference.original)).toEqual(['[[Ziel]]']);
+    expect([...backlinks.data.keys()]).toEqual(['Start.md']);
+    expect(backlinks.get('Fehlt.md')).toBeNull();
+  });
+
   it('forwards index events with wrapped files', async () => {
     const { app, index, vault } = await setup();
     const changed = vi.fn();

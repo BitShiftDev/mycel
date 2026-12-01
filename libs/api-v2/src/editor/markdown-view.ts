@@ -9,7 +9,13 @@ import {
 } from '@codemirror/state';
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view';
 import { resolveSubpath, type Vault, type VaultEvent, type VaultFile } from '@mycel/core';
-import { livePreview, mycelMarkdownLanguage, mycelSyntaxHighlighting } from '@mycel/markdown';
+import {
+  internalLinkAt,
+  livePreview,
+  mycelMarkdownLanguage,
+  mycelSyntaxHighlighting,
+} from '@mycel/markdown';
+import type { HoverParent, PopoverHandle } from '../hover/hover-links';
 import { toDisposable } from '../lifecycle/disposable';
 import { MarkdownPreview } from '../markdown/markdown-preview';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
@@ -25,6 +31,9 @@ export type MarkdownViewMode = 'source' | 'preview';
 
 /** Aufgabe mit Statuszeichen am Zeilenanfang: `- [ ] `, `  1. [x] `. */
 const TASK_LINE = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([^\]\n])\]/;
+
+/** Quelle der Hover-Links aus dem Editor; dort erscheint die Vorschau nur mit Strg bzw. ⌘. */
+export const EDITOR_HOVER_SOURCE = 'editor';
 
 /** Wartezeit nach der letzten Eingabe, bis gespeichert wird. */
 export const DEFAULT_SAVE_DELAY_MS = 2000;
@@ -58,8 +67,10 @@ const fromDisk = Annotation.define<boolean>();
  * Der Editor bleibt auch in der Leseansicht die Quelle des Texts: Aufgaben, die dort angeklickt
  * werden, ändern sein Dokument, und die Leseansicht folgt.
  */
-export class MarkdownView extends BaseView {
+export class MarkdownView extends BaseView implements HoverParent {
   readonly editorView: EditorView;
+  /** Popover der Seitenvorschau zu einem Link in dieser View. */
+  hoverPopover: PopoverHandle | null = null;
   /** Leseansicht; `null` ohne Renderer. */
   readonly preview: MarkdownPreview | null;
   private readonly sourceEl: HTMLElement;
@@ -113,6 +124,7 @@ export class MarkdownView extends BaseView {
     this.preview = new MarkdownPreview(renderer, {
       document,
       onToggleTask: (line) => this.toggleTask(line),
+      hoverParent: this,
     });
     this.preview.containerEl.hidden = true;
     this.contentEl.append(this.preview.containerEl);
@@ -133,6 +145,7 @@ export class MarkdownView extends BaseView {
       ),
     );
     this.disposables.add(() => this.preview?.dispose());
+    this.disposables.add(() => this.hoverPopover?.hide());
   }
 
   /** Die geöffnete Datei; `null`, wenn es sie nicht (mehr) gibt. */
@@ -213,6 +226,24 @@ export class MarkdownView extends BaseView {
     this.editorView.dispatch({
       selection: { anchor: pos },
       effects: EditorView.scrollIntoView(pos, { y: 'start' }),
+    });
+  }
+
+  /**
+   * Markiert einen Bereich der Notiz (Offsets im Text) und scrollt dorthin, etwa für einen Treffer
+   * aus den Backlinks; in der Leseansicht nur scrollen. Bereiche hinter dem Textende werden gekürzt.
+   */
+  revealRange(from: number, to = from): void {
+    const doc = this.editorView.state.doc;
+    const anchor = Math.max(0, Math.min(from, doc.length));
+    const head = Math.max(anchor, Math.min(to, doc.length));
+    if (this.mode === 'preview') {
+      this.preview?.scrollToLine(doc.lineAt(anchor).number - 1);
+      return;
+    }
+    this.editorView.dispatch({
+      selection: { anchor, head },
+      effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
     });
   }
 
@@ -366,6 +397,9 @@ export class MarkdownView extends BaseView {
       mycelMarkdownLanguage(),
       mycelSyntaxHighlighting(),
       livePreview(),
+      EditorView.domEventHandlers({
+        mouseover: (event, view) => this.triggerEditorHover(event, view),
+      }),
       // Ohne Datei gibt es nichts zu speichern, also auch nichts zu bearbeiten.
       EditorView.editable.of(this.currentFile !== null),
       EditorView.updateListener.of((update) => {
@@ -376,6 +410,31 @@ export class MarkdownView extends BaseView {
         if (update.docChanged) void this.renderPreview();
       }),
     ];
+  }
+
+  /**
+   * Meldet Hover über Wiki-Links im Editor an die Seitenvorschau (Bauplan 5, P2). Ob dafür Strg
+   * bzw. ⌘ gedrückt sein muss, entscheidet die Vorschau anhand der Quelle.
+   */
+  private triggerEditorHover(event: MouseEvent, view: EditorView): boolean {
+    const hoverLinks = this.renderer?.hoverLinks;
+    const target = event.target as Element | null;
+    const linkEl = target?.closest?.<HTMLElement>('.cm-hmd-internal-link');
+    if (!hoverLinks || !linkEl || !this.currentFile) return false;
+    const from = event.relatedTarget as Node | null;
+    if (from && linkEl.contains(from)) return false;
+    const linktext = internalLinkAt(view.state, view.posAtDOM(linkEl));
+    if (linktext) {
+      hoverLinks.trigger({
+        event,
+        source: EDITOR_HOVER_SOURCE,
+        hoverParent: this,
+        targetEl: linkEl,
+        linktext,
+        sourcePath: this.currentFile.path,
+      });
+    }
+    return false;
   }
 
   private async load(file: VaultFile | null): Promise<void> {

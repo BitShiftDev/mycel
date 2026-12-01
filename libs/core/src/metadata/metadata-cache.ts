@@ -1,7 +1,8 @@
 import { Emitter, type Unsubscribe } from '../events/emitter';
 import type { Vault, VaultEvent } from '../vault/vault';
 import { VaultFile } from '../vault/vault-entry';
-import type { CachedMetadata } from './cached-metadata';
+import type { CachedMetadata, FrontmatterLinkCache, ReferenceCache } from './cached-metadata';
+import { getAllTags } from './frontmatter-values';
 import { LinkResolver } from './link-resolver';
 import { getLinkpath } from './link-text';
 
@@ -40,7 +41,26 @@ export interface MetadataCacheOptions {
 /** Linkziele je Quelle mit Anzahl, wie `resolvedLinks` und `unresolvedLinks` der Plugin-API. */
 export type LinkCounts = Record<string, Record<string, number>>;
 
+/** Ein Verweis im Text oder in der Frontmatter; nur Verweise im Text haben eine `position`. */
+export type LinkReference = ReferenceCache | FrontmatterLinkCache;
+
+/** Ein Ziel, auf das eine Notiz verweist, mit allen Verweisen darauf in Textreihenfolge. */
+export interface OutgoingLink {
+  /** Link-Pfad ohne Abschnitt, wie er beim ersten Verweis steht. */
+  readonly linkpath: string;
+  /** Aufgelöste Datei; `null`, wenn es sie (noch) nicht gibt. */
+  readonly target: VaultFile | null;
+  readonly references: readonly LinkReference[];
+}
+
 const DEFAULT_CONCURRENCY = 8;
+
+/** Verweise im Text kommen nach ihrer Stelle, Frontmatter-Verweise zuerst. */
+function compareReferences(a: LinkReference, b: LinkReference): number {
+  const offsetA = 'position' in a ? a.position.start.offset : -1;
+  const offsetB = 'position' in b ? b.position.start.offset : -1;
+  return offsetA - offsetB;
+}
 
 function isNote(file: VaultFile): boolean {
   return file.extension.toLowerCase() === 'md';
@@ -139,6 +159,61 @@ export class MetadataCache {
     const name = omit ? file.basename : file.name;
     if (this.resolver.sameNameCount(file) <= 1) return name;
     return omit ? file.path.slice(0, -file.extension.length - 1) : file.path;
+  }
+
+  /**
+   * Alle Verweise anderer Notizen (und der Notiz selbst) auf `file`, je Quellpfad in
+   * Textreihenfolge (Bauplan 5, P2: Backlinks). Quellen in der Reihenfolge des Index.
+   */
+  getBacklinksForFile(file: VaultFile): Map<string, LinkReference[]> {
+    const result = new Map<string, LinkReference[]>();
+    for (const [sourcePath, targets] of Object.entries(this.resolvedLinks)) {
+      if (!targets[file.path]) continue;
+      const cache = this.caches.get(sourcePath);
+      if (!cache) continue;
+      const references = this.referencesOf(cache).filter((reference) => {
+        const linkpath = getLinkpath(reference.link);
+        return linkpath !== '' && this.resolver.resolve(linkpath, sourcePath) === file;
+      });
+      if (references.length > 0) result.set(sourcePath, references.sort(compareReferences));
+    }
+    return result;
+  }
+
+  /**
+   * Die Ziele, auf die eine Notiz verweist (Bauplan 5, P2: ausgehende Links), in der Reihenfolge
+   * des ersten Verweises. Verweise auf dieselbe Datei sind zusammengefasst, solche ohne Ziel nach
+   * Link-Pfad ohne Rücksicht auf Groß- und Kleinschreibung.
+   */
+  getOutgoingLinks(file: VaultFile): OutgoingLink[] {
+    const cache = this.caches.get(file.path);
+    if (!cache) return [];
+    const groups = new Map<
+      string,
+      { linkpath: string; target: VaultFile | null; references: LinkReference[] }
+    >();
+    for (const reference of this.referencesOf(cache).sort(compareReferences)) {
+      const linkpath = getLinkpath(reference.link);
+      if (linkpath === '') continue;
+      const target = this.resolver.resolve(linkpath, file.path);
+      const key = target ? `file:${target.path}` : `missing:${linkpath.toLowerCase()}`;
+      const group = groups.get(key);
+      if (group) group.references.push(reference);
+      else groups.set(key, { linkpath, target, references: [reference] });
+    }
+    return [...groups.values()];
+  }
+
+  /**
+   * Alle Tags im Vault mit der Zahl ihrer Vorkommen, aus Text und Frontmatter, Schlüssel mit `#`
+   * so, wie sie in den Notizen stehen (wie `getTags()` der Plugin-API, Bauplan 6.2, Stufe 3).
+   */
+  getTags(): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const cache of this.caches.values()) {
+      for (const tag of getAllTags(cache) ?? []) counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+    return counts;
   }
 
   /** Meldet sich vom Vault ab; laufende Ergebnisse werden verworfen. */
@@ -255,11 +330,7 @@ export class MetadataCache {
     if (!cache) return;
     const resolved: Record<string, number> = {};
     const unresolved: Record<string, number> = {};
-    for (const reference of [
-      ...(cache.links ?? []),
-      ...(cache.embeds ?? []),
-      ...(cache.frontmatterLinks ?? []),
-    ]) {
+    for (const reference of this.referencesOf(cache)) {
       const linkpath = getLinkpath(reference.link);
       // `[[#Abschnitt]]` zeigt auf die eigene Notiz und zählt nicht als Link.
       if (linkpath === '') continue;
@@ -275,6 +346,10 @@ export class MetadataCache {
       this.unresolvedLinks[file.path] = unresolved;
     }
     if (changed || always) this.events.emit({ type: 'resolve', file });
+  }
+
+  private referencesOf(cache: CachedMetadata): LinkReference[] {
+    return [...(cache.links ?? []), ...(cache.embeds ?? []), ...(cache.frontmatterLinks ?? [])];
   }
 
   private isIdle(): boolean {

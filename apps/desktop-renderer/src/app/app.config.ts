@@ -6,13 +6,17 @@ import {
 } from '@angular/core';
 import type { ModuleRequire } from '@mycel/compat-obsidian';
 import {
+  backlinkPlugin,
   commandPalettePlugin,
   CORE_PLUGINS,
   fileExplorerPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
+  outgoingLinkPlugin,
+  pagePreviewPlugin,
   settingsPlugin,
   switcherPlugin,
+  tagPanePlugin,
   VAULT_BRIDGE,
   workspaceCommandsPlugin,
 } from '@mycel/ui';
@@ -42,6 +46,12 @@ export const appConfig: ApplicationConfig = {
       useFactory: () => [
         fileExplorerPlugin,
         markdownEditorPlugin,
+        pagePreviewPlugin,
+        // Rechte Seitenleiste in dieser Reihenfolge; der erste Tab bleibt sichtbar.
+        // Die Tag-Übersicht braucht den Renderer aus markdownEditorPlugin.
+        backlinkPlugin,
+        outgoingLinkPlugin,
+        tagPanePlugin,
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,

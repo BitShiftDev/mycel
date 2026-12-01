@@ -5,12 +5,15 @@
  * `ViewEncapsulation.None` und die Strukturklassen; Angular rendert nie in DOM, das ein Plugin
  * bekommt (Bauplan 4.1, Regeln 3 und 5).
  */
+export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
 export {
   COMMAND_PALETTE_COMMAND,
   commandPalettePlugin,
 } from './command-palette/command-palette-plugin';
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
+export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/outgoing-link-plugin';
+export { pagePreviewPlugin } from './page-preview/page-preview-plugin';
 export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session/core-plugin';
 export { METADATA_PARSER } from './session/metadata-parser';
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
@@ -22,4 +25,5 @@ export { Sidedock } from './workspace/sidedock';
 export { OPEN_SETTINGS_COMMAND, settingsPlugin } from './settings/settings-plugin';
 export { SWITCHER_COMMAND, switcherPlugin } from './switcher/switcher-plugin';
 export { SplitPane } from './workspace/split-pane';
+export { TAG_VIEW_TYPE, tagPanePlugin } from './tags/tag-pane-plugin';
 export { workspaceCommandsPlugin } from './workspace/workspace-commands-plugin';

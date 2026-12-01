@@ -39,6 +39,8 @@ export const markdownEditorPlugin: CorePlugin = (() => {
         metadataCache: context.metadataCache,
         postProcessors: workbench.postProcessors,
         icons: workbench.icons,
+        // Links in der Leseansicht melden Hover an die Seitenvorschau.
+        hoverLinks: workbench.hoverLinks,
       });
       renderer = service;
       disposables.add(workbench.provideMarkdownRenderer(service));

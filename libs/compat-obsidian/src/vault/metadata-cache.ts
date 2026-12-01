@@ -1,7 +1,7 @@
 import {
-  getAllTags,
   type CachedMetadata,
   type LinkCounts,
+  type LinkReference,
   type MetadataCache as MetadataIndex,
   type MetadataEvent,
 } from '@mycel/api-v2';
@@ -55,12 +55,16 @@ export class MetadataCache extends Events {
    * Vorkommen, Schlüssel mit `#`, wie sie in den Notizen stehen.
    */
   getTags(): Record<string, number> {
-    const counts: Record<string, number> = {};
-    for (const file of this.#vault.getMarkdownFiles()) {
-      const cache = this.#index.getCache(file.path);
-      for (const tag of (cache && getAllTags(cache)) ?? []) counts[tag] = (counts[tag] ?? 0) + 1;
-    }
-    return counts;
+    return this.#index.getTags();
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): Verweise auf `file` je Quellpfad. Plugins lesen das
+   * Ergebnis über `data` (eine `Map`), `keys()` und `get()`; diese Form folgt ihrem Gebrauch in
+   * offenen Plugin-Quellen.
+   */
+  getBacklinksForFile(file: TFile): BacklinkReferences {
+    return new BacklinkReferences(this.#index.getBacklinksForFile(entryOf(file)));
   }
 
   #forward(event: MetadataEvent): void {
@@ -78,5 +82,18 @@ export class MetadataCache extends Events {
         this.trigger('resolved');
         break;
     }
+  }
+}
+
+/** Ergebnis von `getBacklinksForFile`: Verweise je Quellpfad. */
+export class BacklinkReferences {
+  constructor(readonly data: Map<string, LinkReference[]>) {}
+
+  get(sourcePath: string): LinkReference[] | null {
+    return this.data.get(sourcePath) ?? null;
+  }
+
+  keys(): string[] {
+    return [...this.data.keys()];
   }
 }

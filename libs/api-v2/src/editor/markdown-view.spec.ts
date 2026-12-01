@@ -270,6 +270,16 @@ describe('MarkdownView', () => {
       view.revealSubpath('#Zwei');
       expect(view.editorView.state.selection.main.head).toBe('# Eins\n\nText\n\n'.length);
     });
+
+    it('markiert einen Bereich und kürzt ihn auf das Textende', async () => {
+      const { open } = await setup({ 'Notiz.md': 'Siehe [[Ziel]] dort' });
+      const view = await open('Notiz.md');
+      view.revealRange(6, 14);
+      const { from, to } = view.editorView.state.selection.main;
+      expect([from, to]).toEqual([6, 14]);
+      view.revealRange(500, 900);
+      expect(view.editorView.state.selection.main.head).toBe('Siehe [[Ziel]] dort'.length);
+    });
   });
 });
 

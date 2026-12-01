@@ -1,0 +1,41 @@
+/*
+ * Seitenvorschau (HoverPopover aus libs/api-v2; Bauplan 5, P2). Struktur wie in Themes üblich:
+ * `.popover.hover-popover` mit `.markdown-embed` darin. Farben nur über Rollen (Bauplan 7).
+ */
+.popover.hover-popover {
+  z-index: var(--layer-popover, 70);
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 16px));
+  max-height: min(380px, calc(100vh - 16px));
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  box-shadow: 0 8px 28px color-mix(in oklab, var(--text-normal) 20%, transparent);
+  color: var(--text-normal);
+  font-size: 0.9rem;
+}
+
+.hover-popover > .markdown-embed {
+  box-sizing: border-box;
+  max-height: inherit;
+  margin: 0;
+  padding: 8px 16px;
+  overflow-y: auto;
+  border: none;
+}
+
+.hover-popover .markdown-embed-content > .markdown-preview-view {
+  height: auto;
+  overflow: visible;
+}
+
+.hover-popover .markdown-preview-sizer {
+  max-width: none;
+  padding: 0;
+}
+
+.hover-popover > .markdown-embed.mod-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}

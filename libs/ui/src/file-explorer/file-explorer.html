@@ -43,6 +43,7 @@
           [style.padding-inline-start.px]="24 + depth * 16"
           [attr.data-path]="node.path"
           (click)="openFile(node, $event)"
+          (mouseover)="previewFile(node, $event)"
         >
           <span class="tree-item-inner nav-file-title-content">{{ node.name }}</span>
           @if (node.extension !== 'md' && node.extension !== '') {
