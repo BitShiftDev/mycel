@@ -1,0 +1,208 @@
+import {
+  VaultFile,
+  VaultFolder,
+  type Vault as VaultModel,
+  type VaultEntry,
+  type VaultEvent,
+} from '@mycel/api-v2';
+import { Events } from '../api/events';
+import { FileSystemAdapter, type DataWriteOptions } from './data-adapter';
+import { entryOf, TAbstractFile, TFile, TFolder, wrapEntry } from './files';
+
+export interface VaultOptions {
+  /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
+  readonly configDir?: string;
+  /** Absoluter Pfad des Vault-Ordners, für `FileSystemAdapter.getBasePath()`. */
+  readonly basePath?: string;
+}
+
+const DEFAULT_CONFIG_DIR = '.obsidian';
+
+function concat(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
+  const result = new Uint8Array(a.byteLength + b.byteLength);
+  result.set(new Uint8Array(a), 0);
+  result.set(new Uint8Array(b), a.byteLength);
+  return result.buffer;
+}
+
+/** Der Dateieintrag hinter einer Hülle; Plugins sind JavaScript, deshalb zur Laufzeit geprüft. */
+function fileEntry(file: TFile): VaultFile {
+  const entry = entryOf(file as TAbstractFile);
+  if (!(entry instanceof VaultFile)) throw new Error(`"${entry.path}" ist keine Datei.`);
+  return entry;
+}
+
+/**
+ * `app.vault` (Bauplan 6.2, Stufe 1): bildet das Vault-Modell aus `@mycel/core` auf die
+ * Plugin-API ab. Dateien und Ordner kommen als {@link TFile} und {@link TFolder}, je Eintrag immer
+ * dieselbe Hülle.
+ *
+ * Alle Schreibvorgänge laufen durch die Warteschlange des Modells; Ereignisse kommen aus dem Modell,
+ * egal ob die Änderung von einem Plugin, der App oder der Festplatte stammt. Gelöscht wird nie
+ * endgültig: `delete` verschiebt in den Papierkorb des Systems (Bauplan 6.4).
+ */
+export class Vault extends Events {
+  /** Direkter Dateizugriff am Modell vorbei, auch auf versteckte Ordner wie `.obsidian/`. */
+  readonly adapter: FileSystemAdapter;
+  readonly configDir: string;
+  readonly #model: VaultModel;
+
+  constructor(model: VaultModel, options: VaultOptions = {}) {
+    super();
+    this.#model = model;
+    this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
+    this.adapter = new FileSystemAdapter(model.adapter, model.name, options.basePath ?? '');
+    model.on((event) => this.#forward(event));
+  }
+
+  /** Ruft `cb` für `root` und alles darunter auf, Eltern vor Kindern. */
+  static recurseChildren(root: TFolder, cb: (file: TAbstractFile) => unknown): void {
+    const pending: TAbstractFile[] = [root];
+    for (let file = pending.pop(); file; file = pending.pop()) {
+      cb(file);
+      if (file instanceof TFolder) pending.push(...file.children.reverse());
+    }
+  }
+
+  getName(): string {
+    return this.#model.name;
+  }
+
+  getAbstractFileByPath(path: string): TAbstractFile | null {
+    const entry = this.#model.getEntry(path);
+    return entry ? this.#wrap(entry) : null;
+  }
+
+  getFileByPath(path: string): TFile | null {
+    const file = this.#model.getFile(path);
+    return file ? wrapEntry(file, this) : null;
+  }
+
+  getFolderByPath(path: string): TFolder | null {
+    const folder = this.#model.getFolder(path);
+    return folder ? wrapEntry(folder, this) : null;
+  }
+
+  getRoot(): TFolder {
+    return wrapEntry(this.#model.root, this);
+  }
+
+  /** Alle Dateien und Ordner samt Stamm. */
+  getAllLoadedFiles(): TAbstractFile[] {
+    return [this.getRoot(), ...this.#model.allEntries().map((entry) => this.#wrap(entry))];
+  }
+
+  getAllFolders(includeRoot = false): TFolder[] {
+    const folders = this.#model
+      .allEntries()
+      .filter((entry) => entry instanceof VaultFolder)
+      .map((folder) => wrapEntry(folder, this));
+    return includeRoot ? [this.getRoot(), ...folders] : folders;
+  }
+
+  getFiles(): TFile[] {
+    return this.#model.files().map((file) => wrapEntry(file, this));
+  }
+
+  getMarkdownFiles(): TFile[] {
+    return this.#model.markdownFiles().map((file) => wrapEntry(file, this));
+  }
+
+  async create(path: string, data: string, _options?: DataWriteOptions): Promise<TFile> {
+    return wrapEntry(await this.#model.create(path, data), this);
+  }
+
+  async createBinary(path: string, data: ArrayBuffer, _options?: DataWriteOptions): Promise<TFile> {
+    return wrapEntry(await this.#model.createBinary(path, data), this);
+  }
+
+  async createFolder(path: string): Promise<TFolder> {
+    return wrapEntry(await this.#model.createFolder(path), this);
+  }
+
+  async read(file: TFile): Promise<string> {
+    return this.#model.read(fileEntry(file));
+  }
+
+  async cachedRead(file: TFile): Promise<string> {
+    return this.#model.cachedRead(fileEntry(file));
+  }
+
+  async readBinary(file: TFile): Promise<ArrayBuffer> {
+    return this.#model.readBinary(fileEntry(file));
+  }
+
+  getResourcePath(file: TFile): string {
+    return this.adapter.getResourcePath(file.path);
+  }
+
+  async modify(file: TFile, data: string, _options?: DataWriteOptions): Promise<void> {
+    return this.#model.modify(fileEntry(file), data);
+  }
+
+  async modifyBinary(file: TFile, data: ArrayBuffer, _options?: DataWriteOptions): Promise<void> {
+    return this.#model.modifyBinary(fileEntry(file), data);
+  }
+
+  async append(file: TFile, data: string, _options?: DataWriteOptions): Promise<void> {
+    return this.#model.append(fileEntry(file), data);
+  }
+
+  async appendBinary(file: TFile, data: ArrayBuffer, _options?: DataWriteOptions): Promise<void> {
+    const entry = fileEntry(file);
+    await this.#model.modifyBinary(entry, concat(await this.#model.readBinary(entry), data));
+  }
+
+  async process(
+    file: TFile,
+    fn: (data: string) => string,
+    _options?: DataWriteOptions,
+  ): Promise<string> {
+    return this.#model.process(fileEntry(file), fn);
+  }
+
+  async rename(file: TAbstractFile, newPath: string): Promise<void> {
+    return this.#model.rename(entryOf(file), newPath);
+  }
+
+  /** Verschiebt in den Papierkorb des Systems; endgültiges Löschen kennt Mycel nicht. */
+  async delete(file: TAbstractFile, _force?: boolean): Promise<void> {
+    return this.#model.trash(entryOf(file));
+  }
+
+  /** `system: false` verschiebt nach `.trash/` im Vault, sonst in den Papierkorb des Systems. */
+  async trash(file: TAbstractFile, system: boolean): Promise<void> {
+    const entry = entryOf(file);
+    if (system) {
+      await this.#model.trash(entry);
+      return;
+    }
+    await this.adapter.trashLocal(entry.path);
+    // Der Watcher meldet das später auch; so stimmt das Modell schon beim Zurückkehren.
+    await this.#model.applyChanges([{ type: 'delete', path: entry.path }]);
+  }
+
+  /** Kopiert eine Datei oder einen Ordner samt Inhalt; scheitert, wenn es das Ziel schon gibt. */
+  async copy<T extends TAbstractFile>(file: T, newPath: string): Promise<T> {
+    const entry = entryOf(file);
+    if (entry instanceof VaultFile) {
+      const data = await this.#model.readBinary(entry);
+      return wrapEntry(await this.#model.createBinary(newPath, data), this) as TAbstractFile as T;
+    }
+    const folder = await this.#model.createFolder(newPath);
+    for (const child of [...entry.children]) {
+      await this.copy(this.#wrap(child), `${folder.path}/${child.name}`);
+    }
+    return wrapEntry(folder, this) as TAbstractFile as T;
+  }
+
+  #wrap(entry: VaultEntry): TAbstractFile {
+    return wrapEntry(entry, this);
+  }
+
+  #forward(event: VaultEvent): void {
+    const file = this.#wrap(event.entry);
+    if (event.type === 'rename') this.trigger('rename', file, event.oldPath);
+    else this.trigger(event.type, file);
+  }
+}

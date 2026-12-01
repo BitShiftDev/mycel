@@ -1,0 +1,326 @@
+import {
+  createLinkOpener,
+  type LeafMode,
+  type LinkOpener,
+  type MetadataCache as MetadataIndex,
+  type SplitDirection,
+  type Vault as VaultModel,
+  type Workspace as WorkspaceRuntime,
+  type WorkspaceEvent,
+  type WorkspaceLeaf as LeafRuntime,
+  type ViewRegistry,
+} from '@mycel/api-v2';
+import type { App } from '../api/app';
+import { debounce, type Debouncer } from '../api/debounce';
+import { Events } from '../api/events';
+import { notSupported } from '../api/not-supported';
+import type { TFile } from '../vault/files';
+import type { Vault } from '../vault/vault';
+import type { View } from './view';
+import { WorkspaceLeaf, type OpenViewState } from './workspace-leaf';
+
+/** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
+export type PaneType = 'tab' | 'split' | 'window';
+
+/** Klasse einer View, für `getActiveViewOfType`. */
+type ViewConstructor<T extends View> = abstract new (...args: never[]) => T;
+
+export interface WorkspaceOptions {
+  readonly app: App;
+  readonly runtime: WorkspaceRuntime;
+  readonly views: ViewRegistry;
+  readonly vault: Vault;
+  readonly vaultModel: VaultModel;
+  readonly metadataIndex: MetadataIndex;
+  readonly document: Document;
+}
+
+/** So viele Dateien merkt sich `getLastOpenFiles()`. */
+const LAST_OPEN_LIMIT = 10;
+
+/**
+ * `app.workspace` (Bauplan 6.2, Stufe 1): bildet den Workspace aus API v2 auf die Plugin-API ab.
+ *
+ * Tabs kommen als {@link WorkspaceLeaf}, je Tab immer dieselbe Hülle. Ereignisse folgen dem
+ * Workspace aus API v2: `layout-change`, `active-leaf-change` und `file-open`, sobald sich die
+ * Datei im zuletzt aktiven Inhalts-Tab ändert. Teilungen, Seitenleisten und Fenster als eigene
+ * Objekte (`rootSplit`, `leftSplit` …) fehlen noch.
+ */
+export class Workspace extends Events {
+  /** Layout wird bei jeder Änderung von selbst gespeichert; Plugins dürfen trotzdem anstoßen. */
+  readonly requestSaveLayout: Debouncer<[], Promise<void>> = debounce(async () => undefined);
+  readonly #options: WorkspaceOptions;
+  readonly #leaves = new WeakMap<LeafRuntime, WorkspaceLeaf>();
+  readonly #runtimes = new WeakMap<WorkspaceLeaf, LeafRuntime>();
+  readonly #openLink: LinkOpener;
+  #layoutReady = false;
+  #readyCallbacks: (() => unknown)[] = [];
+  #lastFileKey: string | null = null;
+  #lastOpenFiles: string[] = [];
+
+  constructor(options: WorkspaceOptions) {
+    super();
+    this.#options = options;
+    this.#openLink = createLinkOpener({
+      workspace: options.runtime,
+      vault: options.vaultModel,
+      metadataCache: options.metadataIndex,
+    });
+    options.runtime.on((event) => this.#forward(event));
+    this.#lastFileKey = this.#activeFileKey();
+  }
+
+  /** Ob das Layout wiederhergestellt ist; siehe {@link onLayoutReady}. */
+  get layoutReady(): boolean {
+    return this.#layoutReady;
+  }
+
+  get activeLeaf(): WorkspaceLeaf | null {
+    return this.#wrapOrNull(this.#options.runtime.activeLeaf);
+  }
+
+  /** Inhalt des Hauptfensters, `.workspace`, sonst `body`. */
+  get containerEl(): HTMLElement {
+    const { document } = this.#options;
+    return document.querySelector<HTMLElement>('.workspace') ?? document.body;
+  }
+
+  /** Den aktiven Editor gibt es in der Kompatibilitätsschicht noch nicht. */
+  get activeEditor(): null {
+    return null;
+  }
+
+  /** Ruft `callback` sofort, wenn das Layout steht, sonst sobald es so weit ist. */
+  onLayoutReady(callback: () => unknown): void {
+    if (this.#layoutReady) {
+      runSafely(callback);
+      return;
+    }
+    this.#readyCallbacks.push(callback);
+  }
+
+  getLeaf(newLeaf?: PaneType | boolean, direction?: SplitDirection): WorkspaceLeaf {
+    const mode: LeafMode = newLeaf === true ? 'tab' : (newLeaf ?? false);
+    return this.#wrap(this.#options.runtime.getLeaf(mode, direction));
+  }
+
+  getLeafById(id: string): WorkspaceLeaf | null {
+    return this.#wrapOrNull(this.#options.runtime.getLeafById(id));
+  }
+
+  /** Zuletzt aktiver Tab im Hauptbereich; andere Wurzeln kennt die Schicht noch nicht. */
+  getMostRecentLeaf(_root?: unknown): WorkspaceLeaf | null {
+    return this.#wrapOrNull(this.#options.runtime.getMostRecentLeaf('main'));
+  }
+
+  getLeftLeaf(split: boolean): WorkspaceLeaf {
+    return this.#sideLeaf('left', split);
+  }
+
+  getRightLeaf(split: boolean): WorkspaceLeaf {
+    return this.#sideLeaf('right', split);
+  }
+
+  /** Tab des Typs in einer Seitenleiste; legt ihn an, wenn es noch keinen gibt. */
+  async ensureSideLeaf(
+    type: string,
+    side: 'left' | 'right',
+    options: { active?: boolean; split?: boolean; reveal?: boolean; state?: unknown } = {},
+  ): Promise<WorkspaceLeaf> {
+    let leaf = this.getLeavesOfType(type)[0];
+    if (!leaf) {
+      leaf = this.#sideLeaf(side, options.split ?? false);
+      const state = options.state as Record<string, unknown> | undefined;
+      await leaf.setViewState({ type, ...(state ? { state } : {}) });
+    }
+    if (options.reveal ?? true) await this.revealLeaf(leaf);
+    if (options.active) this.setActiveLeaf(leaf);
+    return leaf;
+  }
+
+  splitActiveLeaf(direction?: SplitDirection): WorkspaceLeaf {
+    return this.getLeaf('split', direction);
+  }
+
+  createLeafBySplit(
+    leaf: WorkspaceLeaf,
+    direction?: SplitDirection,
+    before?: boolean,
+  ): WorkspaceLeaf {
+    const runtime = this.#runtimeOf(leaf);
+    const model = this.#options.runtime.layout.splitLeaf(runtime.model, direction, before);
+    return this.#wrapOrThrow(this.#options.runtime.getLeafById(model.id));
+  }
+
+  getActiveViewOfType<T extends View>(type: ViewConstructor<T>): T | null {
+    const view = this.activeLeaf?.view;
+    return view instanceof type ? view : null;
+  }
+
+  /** Datei im zuletzt aktiven Inhalts-Tab, auch wenn gerade eine Seitenleiste den Fokus hat. */
+  getActiveFile(): TFile | null {
+    const path = this.#options.runtime.getActiveFile();
+    return path === null ? null : this.#options.vault.getFileByPath(path);
+  }
+
+  /** Bis zu zehn zuletzt geöffnete Dateien, die neueste zuerst. */
+  getLastOpenFiles(): string[] {
+    return [...this.#lastOpenFiles];
+  }
+
+  iterateRootLeaves(callback: (leaf: WorkspaceLeaf) => unknown): void {
+    const { layout } = this.#options.runtime;
+    for (const model of layout.leaves()) {
+      if (layout.sideOf(model) === 'main') callback(this.#leafOfModel(model.id));
+    }
+  }
+
+  iterateAllLeaves(callback: (leaf: WorkspaceLeaf) => unknown): void {
+    for (const model of this.#options.runtime.layout.leaves()) {
+      callback(this.#leafOfModel(model.id));
+    }
+  }
+
+  getLeavesOfType(viewType: string): WorkspaceLeaf[] {
+    return this.#options.runtime.getLeavesOfType(viewType).map((leaf) => this.#wrap(leaf));
+  }
+
+  detachLeavesOfType(viewType: string): void {
+    for (const leaf of this.getLeavesOfType(viewType)) leaf.detach();
+  }
+
+  async revealLeaf(leaf: WorkspaceLeaf): Promise<void> {
+    const runtime = this.#runtimeOf(leaf);
+    this.#options.runtime.revealLeaf(runtime);
+    await runtime.whenIdle();
+  }
+
+  setActiveLeaf(leaf: WorkspaceLeaf, _params?: unknown, _focus?: boolean): void {
+    this.#options.runtime.setActiveLeaf(this.#runtimeOf(leaf));
+  }
+
+  /**
+   * Öffnet einen Link wie ein Klick darauf: Ziel über die Link-Auflösung suchen, fehlende Notizen
+   * anlegen, zum Abschnitt springen.
+   */
+  async openLinkText(
+    linktext: string,
+    sourcePath: string,
+    newLeaf?: PaneType | boolean,
+    _openViewState?: OpenViewState,
+  ): Promise<void> {
+    await this.#openLink(linktext, sourcePath, newLeaf === true ? 'tab' : (newLeaf ?? false));
+  }
+
+  /** Layout als JSON, wie es in `.mycel/workspace.json` steht. */
+  getLayout(): Record<string, unknown> {
+    return this.#options.runtime.serialize() as unknown as Record<string, unknown>;
+  }
+
+  changeLayout(_workspace: unknown): Promise<void> {
+    return notSupported('Workspace.changeLayout');
+  }
+
+  /** Mycel liest die Editor-Optionen bei jedem Öffnen neu; es gibt nichts nachzuziehen. */
+  updateOptions(): void {}
+
+  /** Die Hülle zu einem Tab aus API v2; nicht Teil der Plugin-API. */
+  wrapLeaf(leaf: LeafRuntime): WorkspaceLeaf {
+    return this.#wrap(leaf);
+  }
+
+  /** Vom Host nach dem Wiederherstellen des Layouts aufzurufen; nicht Teil der Plugin-API. */
+  markLayoutReady(): void {
+    if (this.#layoutReady) return;
+    this.#layoutReady = true;
+    const callbacks = this.#readyCallbacks;
+    this.#readyCallbacks = [];
+    for (const callback of callbacks) runSafely(callback);
+  }
+
+  #sideLeaf(side: 'left' | 'right', split: boolean): WorkspaceLeaf {
+    const model = this.#options.runtime.layout.createDockLeaf(side, split);
+    return this.#leafOfModel(model.id);
+  }
+
+  #leafOfModel(id: string): WorkspaceLeaf {
+    return this.#wrapOrThrow(this.#options.runtime.getLeafById(id));
+  }
+
+  #wrap(leaf: LeafRuntime): WorkspaceLeaf {
+    let wrapper = this.#leaves.get(leaf);
+    if (!wrapper) {
+      wrapper = new WorkspaceLeaf(leaf, {
+        app: this.#options.app,
+        setActiveLeaf: (item) => this.setActiveLeaf(item),
+        viewTypeForExtension: (extension) => this.#options.views.typeForExtension(extension),
+      });
+      this.#leaves.set(leaf, wrapper);
+      this.#runtimes.set(wrapper, leaf);
+    }
+    return wrapper;
+  }
+
+  #wrapOrNull(leaf: LeafRuntime | null): WorkspaceLeaf | null {
+    return leaf ? this.#wrap(leaf) : null;
+  }
+
+  #wrapOrThrow(leaf: LeafRuntime | null): WorkspaceLeaf {
+    if (!leaf) throw new Error('Der Tab fehlt im Workspace.');
+    return this.#wrap(leaf);
+  }
+
+  #runtimeOf(leaf: WorkspaceLeaf): LeafRuntime {
+    const runtime = this.#runtimes.get(leaf);
+    if (!runtime) throw new Error('Unbekannter Tab: nicht über diesen Workspace erhalten.');
+    return runtime;
+  }
+
+  /** Tab und Datei des zuletzt aktiven Inhalts-Tabs; ändert sich das, folgt `file-open`. */
+  #activeFileKey(): string | null {
+    const leaf = this.#options.runtime.getMostRecentContentLeaf();
+    return leaf ? `${leaf.id}\n${this.#options.runtime.getActiveFile() ?? ''}` : null;
+  }
+
+  #forward(event: WorkspaceEvent): void {
+    switch (event.type) {
+      case 'layout-change':
+        this.trigger('layout-change');
+        break;
+      case 'active-leaf-change':
+        this.trigger('active-leaf-change', this.#wrapOrNull(event.leaf));
+        this.#checkFileOpen();
+        break;
+      case 'view-change':
+        this.#checkFileOpen();
+        break;
+    }
+  }
+
+  #checkFileOpen(): void {
+    const key = this.#activeFileKey();
+    if (key === this.#lastFileKey) return;
+    this.#lastFileKey = key;
+    const file = this.getActiveFile();
+    if (file) {
+      this.#lastOpenFiles = [
+        file.path,
+        ...this.#lastOpenFiles.filter((path) => path !== file.path),
+      ].slice(0, LAST_OPEN_LIMIT);
+    }
+    this.trigger('file-open', file);
+  }
+}
+
+function runSafely(callback: () => unknown): void {
+  try {
+    const result = callback();
+    if (result instanceof Promise) result.catch((error: unknown) => reportReadyError(error));
+  } catch (error) {
+    reportReadyError(error);
+  }
+}
+
+function reportReadyError(error: unknown): void {
+  console.error('Fehler in einem onLayoutReady-Callback:', error);
+}

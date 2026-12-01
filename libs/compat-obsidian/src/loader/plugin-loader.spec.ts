@@ -189,7 +189,7 @@ describe('PluginLoader errors', () => {
       '.obsidian/plugins/broken/main.js': `
         const { Plugin } = require('obsidian');
         module.exports = class extends Plugin {
-          onload() { this.registerView('x', () => null); }
+          onload() { this.registerEditorSuggest({}); }
         };`,
     });
     const results = await loader.loadEnabled();
@@ -200,7 +200,7 @@ describe('PluginLoader errors', () => {
     ]);
     const [broken] = results;
     expect(!broken?.ok && broken?.error).toBeInstanceOf(PluginLoadError);
-    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerView/);
+    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerEditorSuggest/);
   });
 
   it('rejects exports that are not a plugin class', async () => {

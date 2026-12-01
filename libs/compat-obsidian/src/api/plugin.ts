@@ -1,6 +1,7 @@
 import { type CommandDefinition, type Disposable, type Hotkey, type Modifier } from '@mycel/api-v2';
 import { createElement } from '../dom/create-element';
 import type { PluginSettingTab } from '../ui/setting-tab';
+import { PluginViewHost, type ViewCreator } from '../workspace/view-host';
 import { workbenchOf, type App } from './app';
 import { rememberPluginCommand } from './commands';
 import { Component } from './component';
@@ -138,12 +139,23 @@ export abstract class Plugin extends Component {
 
   onUserEnable(): void {}
 
-  registerView(): never {
-    return notSupported('Plugin.registerView');
+  /**
+   * Meldet einen View-Typ an (Bauplan 6.2, Stufe 1). Der Workspace erzeugt die View, sobald ein
+   * Tab diesen Typ zeigt; beim Entladen des Plugins öffnen solche Tabs wieder als fehlende View.
+   */
+  registerView(type: string, viewCreator: ViewCreator): void {
+    const workbench = workbenchOf(this.app);
+    const registration = workbench.views.register(type, (leaf) => {
+      const view = viewCreator(this.app.workspace.wrapLeaf(leaf));
+      return new PluginViewHost(view, leaf, workbench.keymap);
+    });
+    registerDisposable(this, registration);
   }
 
-  registerExtensions(): never {
-    return notSupported('Plugin.registerExtensions');
+  /** Öffnet Dateien mit diesen Endungen (ohne Punkt) in der View des Typs. */
+  registerExtensions(extensions: string[], viewType: string): void {
+    const registration = workbenchOf(this.app).views.registerExtensions(extensions, viewType);
+    registerDisposable(this, registration);
   }
 
   registerHoverLinkSource(): never {

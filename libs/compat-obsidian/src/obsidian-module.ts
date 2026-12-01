@@ -1,12 +1,23 @@
 import {
+  getAllTags,
+  getFrontMatterInfo,
+  getLinkpath,
   Keymap,
   normalizePath,
+  parseFrontMatterAliases,
+  parseFrontMatterEntry,
+  parseFrontMatterStringArray,
+  parseFrontMatterTags,
+  parseLinktext,
+  parseYaml,
   prepareFuzzySearch,
   prepareSimpleSearch,
   renderMatches,
   renderResults,
+  resolveSubpath,
   Scope,
   sortSearchResults,
+  stringifyYaml,
 } from '@mycel/api-v2';
 import { App } from './api/app';
 import { Component } from './api/component';
@@ -14,6 +25,7 @@ import { debounce } from './api/debounce';
 import { Events } from './api/events';
 import { addIcon, getIcon, getIconIds, setIcon } from './api/icons';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
+import { Platform } from './api/platform';
 import { Plugin } from './api/plugin';
 import { COMPAT_API_VERSION, requireApiVersion } from './api/version';
 import { AbstractInputSuggest } from './ui/abstract-input-suggest';
@@ -35,6 +47,14 @@ import { Notice } from './ui/notice';
 import { Setting } from './ui/setting';
 import { PluginSettingTab, SettingTab } from './ui/setting-tab';
 import { FuzzySuggestModal, SuggestModal } from './ui/suggest-modal';
+import { FileSystemAdapter } from './vault/data-adapter';
+import { FileManager } from './vault/file-manager';
+import { TAbstractFile, TFile, TFolder } from './vault/files';
+import { MetadataCache } from './vault/metadata-cache';
+import { Vault } from './vault/vault';
+import { FileView, ItemView, View } from './workspace/view';
+import { Workspace } from './workspace/workspace';
+import { WorkspaceLeaf } from './workspace/workspace-leaf';
 
 /** Was Plugins unter `require('obsidian')` sehen; nur öffentliche API, keine Interna von Mycel. */
 const publicApi = {
@@ -47,13 +67,19 @@ const publicApi = {
   DropdownComponent,
   Events,
   ExtraButtonComponent,
+  FileManager,
+  FileSystemAdapter,
+  FileView,
   FuzzySuggestModal,
+  ItemView,
   Keymap,
   MarkdownPreviewRenderer,
   MarkdownRenderChild,
   MarkdownRenderer,
+  MetadataCache,
   Modal,
   Notice,
+  Platform,
   Plugin,
   PluginSettingTab,
   PopoverSuggest,
@@ -62,23 +88,41 @@ const publicApi = {
   SettingTab,
   SliderComponent,
   SuggestModal,
+  TAbstractFile,
   TextAreaComponent,
   TextComponent,
+  TFile,
+  TFolder,
   ToggleComponent,
   ValueComponent,
+  Vault,
+  View,
+  Workspace,
+  WorkspaceLeaf,
   addIcon,
   apiVersion: COMPAT_API_VERSION,
   debounce,
+  getAllTags,
+  getFrontMatterInfo,
   getIcon,
   getIconIds,
+  getLinkpath,
   normalizePath,
+  parseFrontMatterAliases,
+  parseFrontMatterEntry,
+  parseFrontMatterStringArray,
+  parseFrontMatterTags,
+  parseLinktext,
+  parseYaml,
   prepareFuzzySearch,
   prepareSimpleSearch,
   renderMatches,
   renderResults,
   requireApiVersion,
+  resolveSubpath,
   setIcon,
   sortSearchResults,
+  stringifyYaml,
 };
 
 /** Namen, die Bundler und Laufzeit abfragen, ohne dass ein Plugin sie als API nutzt. */

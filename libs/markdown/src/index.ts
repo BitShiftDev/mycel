@@ -33,3 +33,10 @@ export {
 } from './render/markdown-document';
 export { sanitizeToFragment } from './render/sanitize';
 export { sectionTypeOf, type SectionType } from './syntax/section-types';
+export {
+  getFrontMatterInfo,
+  parseYaml,
+  stringifyYaml,
+  updateFrontMatter,
+  type FrontMatterInfo,
+} from './frontmatter/frontmatter';

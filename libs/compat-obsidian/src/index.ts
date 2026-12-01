@@ -5,7 +5,7 @@
  * `@mycel/api-v2` ab. Implementiert wird nur gegen öffentliche Quellen (`obsidian.d.ts`,
  * Entwicklerdoku, offene Plugin-Quelltexte); siehe CONTRIBUTING.md.
  */
-export { App } from './api/app';
+export { App, type AppServices } from './api/app';
 export { Commands } from './api/commands';
 export { Component } from './api/component';
 export { Events, type EventRef } from './api/events';
@@ -18,6 +18,7 @@ export {
   type MarkdownSectionInformation,
 } from './api/markdown';
 export { NotSupportedError } from './api/not-supported';
+export { detectPlatform, Platform, type PlatformInfo } from './api/platform';
 export { Plugin, type Command, type PluginManifest } from './api/plugin';
 export { COMPAT_API_VERSION, compareVersions, requireApiVersion } from './api/version';
 export { installDomExtensions } from './dom/dom-extensions';
@@ -39,3 +40,19 @@ export { createObsidianModule, type ObsidianModuleOptions } from './obsidian-mod
 export { AbstractInputSuggest } from './ui/abstract-input-suggest';
 export { PopoverSuggest } from './ui/popover-suggest';
 export { FuzzySuggestModal, SuggestModal, type FuzzyMatch } from './ui/suggest-modal';
+export {
+  FileSystemAdapter,
+  type DataAdapter,
+  type DataWriteOptions,
+  type ListedFiles,
+  type Stat,
+} from './vault/data-adapter';
+export { FileManager } from './vault/file-manager';
+export { TAbstractFile, TFile, TFolder } from './vault/files';
+export { MetadataCache } from './vault/metadata-cache';
+export { Vault, type VaultOptions } from './vault/vault';
+export { InternalView } from './workspace/internal-view';
+export { FileView, ItemView, View, type ViewStateResult } from './workspace/view';
+export { PluginViewHost, type ViewCreator } from './workspace/view-host';
+export { Workspace, type PaneType, type WorkspaceOptions } from './workspace/workspace';
+export { WorkspaceLeaf, type OpenViewState, type ViewState } from './workspace/workspace-leaf';

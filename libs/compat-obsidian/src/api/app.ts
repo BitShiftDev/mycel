@@ -1,21 +1,75 @@
-import type { Keymap, Scope, Workbench } from '@mycel/api-v2';
+import type {
+  Keymap,
+  MetadataCache as MetadataIndex,
+  Scope,
+  Vault as VaultModel,
+  Workbench,
+  Workspace as WorkspaceRuntime,
+} from '@mycel/api-v2';
+import { FileManager } from '../vault/file-manager';
+import { MetadataCache } from '../vault/metadata-cache';
+import { Vault } from '../vault/vault';
+import { Workspace } from '../workspace/workspace';
 import { Commands } from './commands';
 
+/** Die Kern-Bibliotheken des geöffneten Vaults, auf die `App` die Plugin-API abbildet. */
+export interface AppServices {
+  readonly vault: VaultModel;
+  readonly metadataCache: MetadataIndex;
+  readonly workspace: WorkspaceRuntime;
+  /** Absoluter Pfad des Vault-Ordners, für `FileSystemAdapter.getBasePath()`. */
+  readonly basePath?: string;
+  /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
+  readonly configDir?: string;
+}
+
+interface AppParts {
+  readonly vault: Vault;
+  readonly metadataCache: MetadataCache;
+  readonly fileManager: FileManager;
+  readonly workspace: Workspace;
+}
+
 const workbenches = new WeakMap<App, Workbench>();
+const services = new WeakMap<App, AppServices>();
+const parts = new WeakMap<App, AppParts>();
 const commandsByApp = new WeakMap<App, Commands>();
 let current: Workbench | null = null;
 
+/** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
+const LOCAL_STORAGE_PREFIX = 'mycel:';
+
 /**
- * Das `app`-Objekt, das Plugins im Konstruktor bekommen.
+ * Das `app`-Objekt, das Plugins im Konstruktor bekommen (Bauplan 6.2, Stufe 1).
  *
- * Stand P0: nur die Anbindung an die {@link Workbench}. `vault`, `workspace`, `metadataCache` und
- * `fileManager` folgen mit den Kern-Bibliotheken (Bauplan 5, P0–P2); bis dahin fehlen sie
- * bewusst, statt halb zu funktionieren.
+ * `vault`, `metadataCache`, `fileManager` und `workspace` sind dünne Hüllen um die Kern-
+ * Bibliotheken des geöffneten Vaults. Ohne {@link AppServices} gibt es nur die Erweiterungspunkte
+ * der {@link Workbench}; der Zugriff auf die Hüllen wirft dann mit Klartext-Meldung.
  */
 export class App {
-  constructor(workbench: Workbench) {
+  /** Letztes Tastatur- oder Mausereignis; Mycel setzt es noch nicht. */
+  lastEvent: Event | null = null;
+
+  constructor(workbench: Workbench, appServices?: AppServices) {
     workbenches.set(this, workbench);
+    if (appServices) services.set(this, appServices);
     current = workbench;
+  }
+
+  get vault(): Vault {
+    return partsOf(this).vault;
+  }
+
+  get metadataCache(): MetadataCache {
+    return partsOf(this).metadataCache;
+  }
+
+  get fileManager(): FileManager {
+    return partsOf(this).fileManager;
+  }
+
+  get workspace(): Workspace {
+    return partsOf(this).workspace;
   }
 
   /** Tastenbereiche; Plugins schieben eigene `Scope`s darauf (Bauplan 6.2, Stufe 2). */
@@ -42,6 +96,71 @@ export class App {
   isDarkMode(): boolean {
     return workbenchOf(this).document.body.classList.contains('theme-dark');
   }
+
+  /** Wert aus `localStorage` für diesen Vault; `null`, wenn er fehlt oder kaputt ist. */
+  loadLocalStorage(key: string): unknown {
+    const raw = localStorageOf(this)?.getItem(localStorageKey(this, key));
+    if (raw === null || raw === undefined) return null;
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Speichert einen Wert für diesen Vault in `localStorage`; `null` entfernt ihn. */
+  saveLocalStorage(key: string, data: unknown): void {
+    const storage = localStorageOf(this);
+    if (!storage) return;
+    const fullKey = localStorageKey(this, key);
+    if (data === null || data === undefined) storage.removeItem(fullKey);
+    else storage.setItem(fullKey, JSON.stringify(data));
+  }
+}
+
+/**
+ * Legt die Hüllen beim ersten Zugriff an. Außerhalb der Klasse, damit Plugins sie nicht sehen;
+ * dieselbe App liefert immer dieselben Objekte.
+ */
+function partsOf(app: App): AppParts {
+  let result = parts.get(app);
+  if (result) return result;
+  const source = services.get(app);
+  if (!source) {
+    throw new Error('Diese Funktion braucht einen geöffneten Vault; die App hat noch keinen.');
+  }
+  const workbench = workbenchOf(app);
+  const vault = new Vault(source.vault, {
+    ...(source.basePath === undefined ? {} : { basePath: source.basePath }),
+    ...(source.configDir === undefined ? {} : { configDir: source.configDir }),
+  });
+  const metadataCache = new MetadataCache(source.metadataCache, vault);
+  const workspace = new Workspace({
+    app,
+    runtime: source.workspace,
+    views: workbench.views,
+    vault,
+    vaultModel: source.vault,
+    metadataIndex: source.metadataCache,
+    document: workbench.document,
+  });
+  result = { vault, metadataCache, fileManager: new FileManager(vault, metadataCache), workspace };
+  parts.set(app, result);
+  return result;
+}
+
+function localStorageOf(app: App): Storage | null {
+  try {
+    return workbenchOf(app).document.defaultView?.localStorage ?? null;
+  } catch {
+    // Ohne Zugriff auf `localStorage`, etwa in einem gesperrten Kontext.
+    return null;
+  }
+}
+
+function localStorageKey(app: App, key: string): string {
+  const name = services.get(app)?.vault.name ?? '';
+  return `${LOCAL_STORAGE_PREFIX}${name}:${key}`;
 }
 
 /** Die Workbench hinter einem `App`-Objekt; nicht Teil der Plugin-API. */

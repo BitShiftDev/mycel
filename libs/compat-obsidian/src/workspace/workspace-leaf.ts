@@ -1,0 +1,172 @@
+import type { WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel/api-v2';
+import type { App } from '../api/app';
+import { Events } from '../api/events';
+import { notSupported } from '../api/not-supported';
+import type { TFile } from '../vault/files';
+import { internalViewOf } from './internal-view';
+import { setLeafApp } from './leaf-context';
+import type { View } from './view';
+import { hostOf, pluginViewOf } from './view-host';
+
+/** Zustand eines Tabs, wie `ViewState` in `obsidian.d.ts`. */
+export interface ViewState {
+  type: string;
+  state?: Record<string, unknown>;
+  active?: boolean;
+  pinned?: boolean;
+  group?: WorkspaceLeaf;
+}
+
+/** Optionen für `openFile`, wie `OpenViewState` in `obsidian.d.ts`. */
+export interface OpenViewState {
+  state?: Record<string, unknown>;
+  eState?: Record<string, unknown>;
+  active?: boolean;
+  group?: WorkspaceLeaf;
+}
+
+/** Was der Tab vom Workspace braucht; der Workspace selbst bleibt so ohne Kreisimport. */
+export interface LeafOwner {
+  readonly app: App;
+  setActiveLeaf(leaf: WorkspaceLeaf): void;
+  viewTypeForExtension(extension: string): string | null;
+}
+
+/** Platzhalter, solange der Tab noch keine View hat; Plugins erwarten immer eine. */
+function pendingView(leaf: LeafRuntime): WorkspaceView {
+  const containerEl = leaf.containerEl.ownerDocument.createElement('div');
+  containerEl.className = 'workspace-leaf-content';
+  return {
+    containerEl,
+    getViewType: () => leaf.getViewState().type,
+    getDisplayText: () => '',
+    getIcon: () => 'file',
+    getState: () => ({ ...(leaf.getViewState().state ?? {}) }),
+    setState: async () => undefined,
+    open: async () => undefined,
+    close: async () => undefined,
+  };
+}
+
+/**
+ * Ein Tab, wie Plugins ihn sehen (Bauplan 6.2, Stufe 1): dünne Hülle um den Tab aus API v2.
+ * Für jeden Tab gibt es genau eine Hülle; `view` ist die Plugin-View oder eine Hülle um die
+ * eigene View von Mycel.
+ */
+export class WorkspaceLeaf extends Events {
+  readonly #leaf: LeafRuntime;
+  readonly #owner: LeafOwner;
+  #pending: WorkspaceView | null = null;
+
+  constructor(leaf: LeafRuntime, owner: LeafOwner) {
+    super();
+    this.#leaf = leaf;
+    this.#owner = owner;
+    setLeafApp(this, owner.app);
+  }
+
+  /** Inoffiziell, aber verbreitet (Bauplan 6.2, Stufe 3). */
+  get id(): string {
+    return this.#leaf.id;
+  }
+
+  /** Inoffiziell (Stufe 3): `.workspace-leaf` des Tabs. */
+  get containerEl(): HTMLElement {
+    return this.#leaf.containerEl;
+  }
+
+  get view(): View {
+    const view = this.#leaf.view;
+    if (!view) {
+      this.#pending ??= pendingView(this.#leaf);
+      return internalViewOf(this, this.#pending);
+    }
+    return pluginViewOf(view) ?? internalViewOf(this, view);
+  }
+
+  getViewState(): ViewState {
+    const { type, state, pinned } = this.#leaf.getViewState();
+    return {
+      type,
+      ...(state ? { state: { ...state } } : {}),
+      ...(pinned ? { pinned } : {}),
+    };
+  }
+
+  async setViewState(viewState: ViewState, _eState?: unknown): Promise<void> {
+    await this.#leaf.setViewState({
+      type: viewState.type,
+      ...(viewState.state ? { state: viewState.state } : {}),
+      ...(viewState.pinned === undefined ? {} : { pinned: viewState.pinned }),
+    });
+    if (viewState.active) this.#owner.setActiveLeaf(this);
+  }
+
+  /** Öffnet eine Datei in diesem Tab mit der View, die für ihre Endung registriert ist. */
+  async openFile(file: TFile, openState: OpenViewState = {}): Promise<void> {
+    const type = this.#owner.viewTypeForExtension(file.extension);
+    if (!type) {
+      throw new Error(`Für Dateien mit der Endung „${file.extension}“ gibt es keine Ansicht.`);
+    }
+    await this.setViewState({
+      type,
+      state: { ...openState.state, file: file.path },
+      active: openState.active ?? true,
+    });
+  }
+
+  open(_view: View): Promise<View> {
+    return notSupported('WorkspaceLeaf.open');
+  }
+
+  get isDeferred(): boolean {
+    return false;
+  }
+
+  /** Mycel lädt Tabs nicht verzögert; es gibt nichts nachzuladen. */
+  async loadIfDeferred(): Promise<void> {
+    await this.#leaf.whenIdle();
+  }
+
+  getEphemeralState(): Record<string, unknown> {
+    return this.view.getEphemeralState();
+  }
+
+  setEphemeralState(state: unknown): void {
+    this.view.setEphemeralState(state);
+  }
+
+  togglePinned(): void {
+    this.setPinned(!this.#leaf.model.view.pinned);
+  }
+
+  setPinned(pinned: boolean): void {
+    if (Boolean(this.#leaf.model.view.pinned) === pinned) return;
+    this.#leaf.setPinned(pinned);
+    this.trigger('pinned-change', pinned);
+  }
+
+  detach(): void {
+    this.#leaf.detach();
+  }
+
+  getIcon(): string {
+    return this.#leaf.view?.getIcon() ?? 'file';
+  }
+
+  getDisplayText(): string {
+    return this.#leaf.getDisplayText();
+  }
+
+  onResize(): void {
+    this.view.onResize();
+  }
+
+  /** Inoffiziell (Stufe 3): Titel und Icon neu zeichnen. */
+  updateHeader(): void {
+    const view = pluginViewOf(this.#leaf.view);
+    const host = view && hostOf(view);
+    if (host) host.refreshHeader();
+    else this.#leaf.updateHeader();
+  }
+}
