@@ -1,0 +1,322 @@
+import { Emitter, type Unsubscribe } from '../events/emitter';
+import type { Vault, VaultEvent } from '../vault/vault';
+import { VaultFile } from '../vault/vault-entry';
+import type { CachedMetadata } from './cached-metadata';
+import { LinkResolver } from './link-resolver';
+import { getLinkpath } from './link-text';
+
+/**
+ * Liest Metadaten aus dem Text einer Notiz. Asynchron, weil der Parser im Worker läuft
+ * (Bauplan 5, P2); der Kern kennt den Parser nicht, er kommt von außen (Bauplan 4.1, Regel 2).
+ */
+export interface MetadataParser {
+  parse(text: string): Promise<CachedMetadata>;
+}
+
+/** Ereignisse wie `MetadataCache.on(...)` in `obsidian.d.ts`. */
+export type MetadataEvent =
+  | {
+      readonly type: 'changed';
+      readonly file: VaultFile;
+      readonly data: string;
+      readonly cache: CachedMetadata;
+    }
+  | {
+      readonly type: 'deleted';
+      readonly file: VaultFile;
+      readonly prevCache: CachedMetadata | null;
+    }
+  | { readonly type: 'resolve'; readonly file: VaultFile }
+  | { readonly type: 'resolved' };
+
+export interface MetadataCacheOptions {
+  readonly parser: MetadataParser;
+  /** Wie viele Notizen gleichzeitig gelesen und geparst werden. */
+  readonly concurrency?: number;
+  /** Fehler beim Lesen oder Parsen und aus Listenern; Standard ist `console.error`. */
+  readonly onError?: (error: unknown) => void;
+}
+
+/** Linkziele je Quelle mit Anzahl, wie `resolvedLinks` und `unresolvedLinks` der Plugin-API. */
+export type LinkCounts = Record<string, Record<string, number>>;
+
+const DEFAULT_CONCURRENCY = 8;
+
+function isNote(file: VaultFile): boolean {
+  return file.extension.toLowerCase() === 'md';
+}
+
+function sameCounts(a: Record<string, number> | undefined, b: Record<string, number>): boolean {
+  if (!a) return false;
+  const keys = Object.keys(b);
+  return keys.length === Object.keys(a).length && keys.every((key) => a[key] === b[key]);
+}
+
+/**
+ * Der Index über alle Notizen: Metadaten je Datei und die aufgelösten Links zwischen ihnen
+ * (Bauplan 5, P2: „Wiki-Links, Embeds, Block-Referenzen“).
+ *
+ * Folgt dem Vault: Neue und geänderte Notizen werden gelesen und geparst, höchstens
+ * {@link MetadataCacheOptions.concurrency} gleichzeitig. Kommt während des Parsens eine neuere
+ * Änderung, gilt nur deren Ergebnis. Ändert sich die Dateimenge (anlegen, löschen, umbenennen,
+ * auch bei Bildern), werden alle Links neu aufgelöst, sobald die Warteschlange leer ist; danach
+ * folgt `resolved`. Der Index ist nur Cache und lässt sich jederzeit neu aufbauen (Bauplan 1,
+ * Grundsatz 1).
+ */
+export class MetadataCache {
+  readonly resolvedLinks: LinkCounts = {};
+  readonly unresolvedLinks: LinkCounts = {};
+
+  private readonly vault: Vault;
+  private readonly parser: MetadataParser;
+  private readonly concurrency: number;
+  private readonly onError: (error: unknown) => void;
+  private readonly events: Emitter<MetadataEvent>;
+  private readonly resolver: LinkResolver;
+  private readonly caches = new Map<string, CachedMetadata>();
+  /** Zähler je Datei; ein Ergebnis gilt nur, wenn seither keine neuere Änderung kam. */
+  private readonly versions = new Map<VaultFile, number>();
+  /** Wartende Dateien in Einfügereihenfolge; ein `Set`, damit Doppelte entfallen. */
+  private readonly waiting = new Set<VaultFile>();
+  /** Neu indizierte Notizen, die bei der nächsten vollständigen Auflösung `resolve` melden. */
+  private readonly freshlyIndexed = new Set<string>();
+  private running = 0;
+  private needsFullResolve = false;
+  private pendingResolved = false;
+  private settleScheduled = false;
+  private idleWaiters: (() => void)[] = [];
+  private readonly unsubscribe: Unsubscribe;
+  private disposed = false;
+
+  constructor(vault: Vault, options: MetadataCacheOptions) {
+    this.vault = vault;
+    this.parser = options.parser;
+    this.concurrency = Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY);
+    this.onError = options.onError ?? ((error) => console.error('Fehler im Index:', error));
+    this.events = new Emitter(this.onError);
+    this.resolver = new LinkResolver(vault);
+    this.unsubscribe = vault.on((event) => this.onVaultEvent(event));
+  }
+
+  on(listener: (event: MetadataEvent) => void): Unsubscribe {
+    return this.events.on(listener);
+  }
+
+  /** Indiziert alle Notizen, die der Vault schon kennt; erfüllt sich nach dem ersten `resolved`. */
+  initialize(): Promise<void> {
+    for (const file of this.vault.markdownFiles()) this.enqueue(file);
+    this.needsFullResolve = true;
+    this.pendingResolved = true;
+    this.scheduleSettle();
+    return this.whenIdle();
+  }
+
+  /** Erfüllt sich, sobald nichts mehr zu lesen, zu parsen oder aufzulösen ist. */
+  whenIdle(): Promise<void> {
+    if (this.isIdle() && !this.settleScheduled) return Promise.resolve();
+    return new Promise((resolve) => this.idleWaiters.push(resolve));
+  }
+
+  getFileCache(file: VaultFile): CachedMetadata | null {
+    return this.caches.get(file.path) ?? null;
+  }
+
+  getCache(path: string): CachedMetadata | null {
+    return this.caches.get(path) ?? null;
+  }
+
+  /** Beste Datei zu einem Link-Pfad ohne Abschnitt, gesehen von `sourcePath` aus. */
+  getFirstLinkpathDest(linkpath: string, sourcePath: string): VaultFile | null {
+    return this.resolver.resolve(linkpath, sourcePath);
+  }
+
+  /**
+   * Link-Text für eine Datei: der Name, wenn er im Vault eindeutig ist, sonst der ganze Pfad.
+   * Notizen ohne `.md`, solange `omitMdExtension` nicht `false` ist.
+   */
+  fileToLinktext(file: VaultFile, _sourcePath: string, omitMdExtension = true): string {
+    const omit = omitMdExtension && isNote(file);
+    const name = omit ? file.basename : file.name;
+    if (this.resolver.sameNameCount(file) <= 1) return name;
+    return omit ? file.path.slice(0, -file.extension.length - 1) : file.path;
+  }
+
+  /** Meldet sich vom Vault ab; laufende Ergebnisse werden verworfen. */
+  dispose(): void {
+    this.disposed = true;
+    this.unsubscribe();
+    this.waiting.clear();
+    this.releaseWaiters();
+  }
+
+  private onVaultEvent(event: VaultEvent): void {
+    const entry = event.entry;
+    if (!(entry instanceof VaultFile)) return;
+    switch (event.type) {
+      case 'create':
+        this.resolver.invalidate();
+        this.needsFullResolve = true;
+        if (isNote(entry)) this.enqueue(entry);
+        break;
+      case 'modify':
+        if (isNote(entry)) this.enqueue(entry);
+        break;
+      case 'delete':
+        this.resolver.invalidate();
+        this.needsFullResolve = true;
+        this.forget(entry, entry.path);
+        break;
+      case 'rename':
+        this.resolver.invalidate();
+        this.needsFullResolve = true;
+        this.move(entry, event.oldPath);
+        break;
+    }
+    this.scheduleSettle();
+  }
+
+  private move(file: VaultFile, oldPath: string): void {
+    const cache = this.caches.get(oldPath);
+    if (!isNote(file)) {
+      this.forget(file, oldPath);
+      return;
+    }
+    if (!cache) {
+      this.enqueue(file);
+      return;
+    }
+    this.caches.delete(oldPath);
+    this.caches.set(file.path, cache);
+    if (this.freshlyIndexed.delete(oldPath)) this.freshlyIndexed.add(file.path);
+    this.moveKey(this.resolvedLinks, oldPath, file.path);
+    this.moveKey(this.unresolvedLinks, oldPath, file.path);
+  }
+
+  private moveKey(counts: LinkCounts, from: string, to: string): void {
+    const value = counts[from];
+    delete counts[from];
+    if (value) counts[to] = value;
+  }
+
+  private forget(file: VaultFile, path: string): void {
+    this.waiting.delete(file);
+    this.versions.delete(file);
+    const prevCache = this.caches.get(path) ?? null;
+    const known = this.caches.delete(path);
+    this.freshlyIndexed.delete(path);
+    delete this.resolvedLinks[path];
+    delete this.unresolvedLinks[path];
+    if (known) this.events.emit({ type: 'deleted', file, prevCache });
+  }
+
+  private enqueue(file: VaultFile): void {
+    this.versions.set(file, (this.versions.get(file) ?? 0) + 1);
+    this.waiting.add(file);
+    this.pump();
+  }
+
+  private pump(): void {
+    while (!this.disposed && this.running < this.concurrency && this.waiting.size > 0) {
+      const file = this.waiting.values().next().value as VaultFile;
+      this.waiting.delete(file);
+      this.running++;
+      void this.index(file)
+        .catch((error: unknown) => this.onError(error))
+        .finally(() => {
+          this.running--;
+          this.pump();
+          this.scheduleSettle();
+        });
+    }
+  }
+
+  private async index(file: VaultFile): Promise<void> {
+    const version = this.versions.get(file);
+    const data = await this.vault.cachedRead(file);
+    const cache = await this.parser.parse(data);
+    // Veraltet, gelöscht oder umbenannt in etwas anderes als eine Notiz: Ergebnis verwerfen.
+    if (this.disposed || this.versions.get(file) !== version) return;
+    if (this.vault.getFile(file.path) !== file || !isNote(file)) return;
+
+    this.caches.set(file.path, cache);
+    this.events.emit({ type: 'changed', file, data, cache });
+    // Steht ohnehin eine vollständige Auflösung an, deckt sie diese Datei mit ab.
+    if (this.needsFullResolve) this.freshlyIndexed.add(file.path);
+    else this.resolveSource(file, true);
+    this.pendingResolved = true;
+  }
+
+  /**
+   * Löst die Links einer Notiz neu auf. Meldet `resolve`, wenn sich etwas geändert hat oder die
+   * Notiz gerade neu indiziert wurde (`always`): Plugins warten darauf, dass eine Datei fertig ist.
+   */
+  private resolveSource(file: VaultFile, always: boolean): void {
+    const cache = this.caches.get(file.path);
+    if (!cache) return;
+    const resolved: Record<string, number> = {};
+    const unresolved: Record<string, number> = {};
+    for (const reference of [
+      ...(cache.links ?? []),
+      ...(cache.embeds ?? []),
+      ...(cache.frontmatterLinks ?? []),
+    ]) {
+      const linkpath = getLinkpath(reference.link);
+      // `[[#Abschnitt]]` zeigt auf die eigene Notiz und zählt nicht als Link.
+      if (linkpath === '') continue;
+      const target = this.resolver.resolve(linkpath, file.path);
+      if (target) resolved[target.path] = (resolved[target.path] ?? 0) + 1;
+      else unresolved[linkpath] = (unresolved[linkpath] ?? 0) + 1;
+    }
+    const changed =
+      !sameCounts(this.resolvedLinks[file.path], resolved) ||
+      !sameCounts(this.unresolvedLinks[file.path], unresolved);
+    if (changed) {
+      this.resolvedLinks[file.path] = resolved;
+      this.unresolvedLinks[file.path] = unresolved;
+    }
+    if (changed || always) this.events.emit({ type: 'resolve', file });
+  }
+
+  private isIdle(): boolean {
+    return this.disposed || (this.running === 0 && this.waiting.size === 0);
+  }
+
+  /**
+   * Prüft im nächsten Mikrotask, ob alles erledigt ist. Ein Ordner-Umbenennen meldet viele
+   * Dateien hintereinander; so folgt darauf nur eine Auflösung statt einer je Datei.
+   */
+  private scheduleSettle(): void {
+    if (this.settleScheduled) return;
+    this.settleScheduled = true;
+    queueMicrotask(() => {
+      this.settleScheduled = false;
+      this.settle();
+    });
+  }
+
+  private settle(): void {
+    if (!this.isIdle()) return;
+    if (!this.disposed) {
+      if (this.needsFullResolve) {
+        this.needsFullResolve = false;
+        this.pendingResolved = true;
+        for (const path of [...this.caches.keys()]) {
+          const file = this.vault.getFile(path);
+          if (file) this.resolveSource(file, this.freshlyIndexed.has(path));
+        }
+        this.freshlyIndexed.clear();
+      }
+      if (this.pendingResolved) {
+        this.pendingResolved = false;
+        this.events.emit({ type: 'resolved' });
+      }
+    }
+    this.releaseWaiters();
+  }
+
+  private releaseWaiters(): void {
+    const waiters = this.idleWaiters;
+    this.idleWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+}

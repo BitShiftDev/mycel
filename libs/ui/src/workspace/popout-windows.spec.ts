@@ -4,6 +4,7 @@ import type { SplitSnapshot } from '@mycel/api-v2';
 import { MemoryVaultAdapter, VAULT_CHANNELS, type VaultMethod } from '@mycel/core';
 import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin';
 import { CORE_PLUGINS } from '../session/core-plugin';
+import { METADATA_PARSER } from '../session/metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
 import { POPOUT_NAME_PREFIX, popoutFeatures, popoutTitle, PopoutWindows } from './popout-windows';
@@ -40,6 +41,8 @@ async function setup() {
     providers: [
       { provide: VAULT_BRIDGE, useValue: memoryBridge({ 'a.md': 'Alpha', 'b.md': 'Beta' }) },
       { provide: CORE_PLUGINS, useValue: [markdownEditorPlugin] },
+      // Der Index spielt für Fenster keine Rolle; ein leerer Parser genügt.
+      { provide: METADATA_PARSER, useValue: { parse: async () => ({}) } },
     ],
   });
   const opened: FakeWindow[] = [];

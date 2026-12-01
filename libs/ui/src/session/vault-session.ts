@@ -9,6 +9,7 @@ import {
 import {
   IpcVaultAdapter,
   LayoutParseError,
+  MetadataCache,
   Vault,
   WorkspaceLayout,
   type VaultAdapter,
@@ -16,6 +17,7 @@ import {
 } from '@mycel/core';
 import { mycelIconEntries } from '@mycel/icons';
 import { CORE_PLUGINS } from './core-plugin';
+import { METADATA_PARSER } from './metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 
 /** Container der App-Shell, in die Plugins Ribbon- und Statusleisten-Einträge hängen. */
@@ -31,6 +33,7 @@ const SAVE_DELAY_MS = 1000;
 interface OpenVault {
   readonly info: VaultInfo;
   readonly vault: Vault;
+  readonly metadataCache: MetadataCache;
   readonly workbench: Workbench;
   readonly workspace: Workspace;
   readonly disposables: DisposableGroup;
@@ -56,10 +59,12 @@ export class VaultSession {
   private readonly corePlugins = inject(CORE_PLUGINS);
   private readonly injector = inject(EnvironmentInjector);
   private readonly document = inject(DOCUMENT);
+  private readonly metadataParser = inject(METADATA_PARSER, { optional: true });
 
   private readonly current = signal<OpenVault | null>(null);
   readonly info = computed(() => this.current()?.info ?? null);
   readonly vault = computed(() => this.current()?.vault ?? null);
+  readonly metadataCache = computed(() => this.current()?.metadataCache ?? null);
   readonly workspace = computed(() => this.current()?.workspace ?? null);
   readonly workbench = computed(() => this.current()?.workbench ?? null);
   /** Layout für die Shell; neu bei jeder Änderung von Struktur, Titeln oder aktivem Tab. */
@@ -68,6 +73,8 @@ export class VaultSession {
   readonly treeVersion = signal(0);
   readonly error = signal<string | null>(null);
   readonly opening = signal(false);
+  /** Solange der erste Durchlauf des Index läuft; der Vault ist währenddessen schon nutzbar. */
+  readonly indexing = signal(false);
   /** Ob Vaults geöffnet werden können; nur in Electron. */
   readonly canOpen = this.bridge !== null;
 
@@ -90,6 +97,7 @@ export class VaultSession {
       if (!info) return;
       await this.disposeCurrent();
       this.current.set(await this.load(bridge, info, shell));
+      this.startIndexing(this.requireOpen().metadataCache);
       this.updateLayout();
       for (const plugin of this.corePlugins)
         await plugin.onLayoutReady?.(this.requireOpen().workspace);
@@ -124,11 +132,16 @@ export class VaultSession {
       }),
     );
     await vault.load();
+    if (!this.metadataParser) {
+      throw new Error('Kein Parser für den Index bereitgestellt (METADATA_PARSER).');
+    }
+    const metadataCache = new MetadataCache(vault, { parser: this.metadataParser });
+    disposables.add(() => metadataCache.dispose());
 
     // Eigenes Icon-Set unter Lucide-kompatiblen Namen (Bauplan 8.1, Ablauf Schritt 5).
     const icons = new IconRegistry(mycelIconEntries());
     const workbench = new Workbench({ document: this.document, vault: adapter, icons, ...shell });
-    const context = { workbench, vault, injector: this.injector, disposables };
+    const context = { workbench, vault, metadataCache, injector: this.injector, disposables };
     for (const plugin of this.corePlugins) plugin.load(context);
 
     const layout = await this.loadLayout(adapter);
@@ -146,7 +159,18 @@ export class VaultSession {
       }),
     );
     this.lastSaved = serializeLayout(workspace);
-    return { info, vault, workbench, workspace, disposables };
+    return { info, vault, metadataCache, workbench, workspace, disposables };
+  }
+
+  /**
+   * Startet den Index im Hintergrund, statt darauf zu warten: Der Vault soll sofort nutzbar sein
+   * (Performance-Budget, Bauplan 10, Schritt 5); Views füllen sich bei `resolved` nach.
+   */
+  private startIndexing(metadataCache: MetadataCache): void {
+    this.indexing.set(true);
+    void metadataCache.initialize().finally(() => {
+      if (this.current()?.metadataCache === metadataCache) this.indexing.set(false);
+    });
   }
 
   /** Gespeichertes Layout oder ein neues, wenn es fehlt oder kaputt ist. */
@@ -191,6 +215,7 @@ export class VaultSession {
     if (!open) return;
     this.current.set(null);
     this.layout.set(null);
+    this.indexing.set(false);
     await open.workspace.dispose();
     open.disposables.dispose();
   }

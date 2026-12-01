@@ -1,11 +1,13 @@
 import { EnvironmentInjector, InjectionToken } from '@angular/core';
 import type { DisposableGroup, Workbench, Workspace } from '@mycel/api-v2';
-import type { Vault } from '@mycel/core';
+import type { MetadataCache, Vault } from '@mycel/core';
 
 /** Was ein internes Plugin beim Laden bekommt. */
 export interface CorePluginContext {
   readonly workbench: Workbench;
   readonly vault: Vault;
+  /** Index über Links, Überschriften und Tags; füllt sich nach dem Öffnen im Hintergrund. */
+  readonly metadataCache: MetadataCache;
   /** Für Views mit Angular-Inhalt. */
   readonly injector: EnvironmentInjector;
   /** Wird freigegeben, wenn der Vault geschlossen wird. */

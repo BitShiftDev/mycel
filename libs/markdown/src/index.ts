@@ -7,6 +7,7 @@
  * dieselbe Grammatik. Ohne Angular, ohne Node.
  */
 export { buildLivePreview, livePreview, type DocRange } from './editor/live-preview';
+export { extractMetadata } from './metadata/extract-metadata';
 export { mycelHighlightStyle, mycelSyntaxHighlighting } from './editor/markdown-highlight';
 export { mycelMarkdownLanguage } from './editor/markdown-language';
 export {

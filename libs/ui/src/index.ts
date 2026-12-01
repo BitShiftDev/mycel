@@ -8,6 +8,7 @@
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session/core-plugin';
+export { METADATA_PARSER } from './session/metadata-parser';
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
 export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';
 export { Icon } from './icons/icon';

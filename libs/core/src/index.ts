@@ -5,6 +5,50 @@
  * und im Worker; Dateizugriff kommt über einen {@link VaultAdapter} von außen.
  */
 export { Emitter, type Unsubscribe } from './events/emitter';
+export type {
+  BlockCache,
+  CachedMetadata,
+  CacheItem,
+  EmbedCache,
+  FootnoteCache,
+  FootnoteRefCache,
+  FrontMatterCache,
+  FrontmatterLinkCache,
+  HeadingCache,
+  LinkCache,
+  ListItemCache,
+  Loc,
+  Pos,
+  Reference,
+  ReferenceCache,
+  ReferenceLinkCache,
+  SectionCache,
+  TagCache,
+} from './metadata/cached-metadata';
+export {
+  getAllTags,
+  parseFrontMatterAliases,
+  parseFrontMatterEntry,
+  parseFrontMatterStringArray,
+  parseFrontMatterTags,
+} from './metadata/frontmatter-values';
+export { LinkResolver } from './metadata/link-resolver';
+export { getLinkpath, parseLinktext, stripHeading } from './metadata/link-text';
+export {
+  isParseRequest,
+  isParseResponse,
+  type MessageEndpoint,
+  type ParseRequest,
+  type ParseResponse,
+} from './metadata/metadata-protocol';
+export { WorkerMetadataParser } from './metadata/worker-metadata-parser';
+export {
+  MetadataCache,
+  type LinkCounts,
+  type MetadataCacheOptions,
+  type MetadataEvent,
+  type MetadataParser,
+} from './metadata/metadata-cache';
 export { IpcVaultAdapter, type IpcInvoke } from './vault/ipc-vault-adapter';
 export { MemoryVaultAdapter } from './vault/memory-vault-adapter';
 export { normalizePath } from './vault/normalize-path';

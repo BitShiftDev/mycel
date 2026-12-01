@@ -4,10 +4,12 @@ import {
   CORE_PLUGINS,
   fileExplorerPlugin,
   markdownEditorPlugin,
+  METADATA_PARSER,
   VAULT_BRIDGE,
   workspaceCommandsPlugin,
   type VaultBridge,
 } from '@mycel/ui';
+import { inlineMetadataParser } from '@mycel/worker';
 import { App } from './app';
 
 /** Brücke über einem Speicher-Adapter, damit die Shell ohne Electron einen Vault öffnet. */
@@ -48,6 +50,7 @@ describe('App', () => {
       providers: [
         { provide: VAULT_BRIDGE, useValue: memoryBridge({ 'Ordner/b.md': 'B', 'a.md': 'A' }) },
         { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, markdownEditorPlugin] },
+        { provide: METADATA_PARSER, useValue: inlineMetadataParser },
       ],
     });
     const fixture = TestBed.createComponent(App);
@@ -105,6 +108,7 @@ describe('App', () => {
           provide: CORE_PLUGINS,
           useValue: [fileExplorerPlugin, markdownEditorPlugin, workspaceCommandsPlugin],
         },
+        { provide: METADATA_PARSER, useValue: inlineMetadataParser },
       ],
     });
     const fixture = TestBed.createComponent(App);

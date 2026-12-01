@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import {
   MemoryVaultAdapter,
+  type MetadataParser,
   VAULT_CHANNELS,
   type VaultAdapter,
   type VaultChange,
@@ -9,8 +10,22 @@ import {
 import { fileExplorerPlugin } from '../file-explorer/file-explorer-plugin';
 import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin';
 import { CORE_PLUGINS } from './core-plugin';
+import { METADATA_PARSER } from './metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 import { LAYOUT_FILE, VaultSession } from './vault-session';
+
+/** Findet nur `[[Ziel]]`; die echte Grammatik liegt außerhalb von `libs/ui` (Schichtgrenzen). */
+const linkParser: MetadataParser = {
+  parse: async (text) => {
+    const position = { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0, offset: 0 } };
+    const links = [...text.matchAll(/\[\[([^\]]+)\]\]/g)].map((match) => ({
+      link: match[1] ?? '',
+      original: match[0],
+      position,
+    }));
+    return links.length > 0 ? { links } : {};
+  },
+};
 
 /** Brücke wie im Renderer, aber über einem Speicher-Adapter statt IPC. */
 function fakeBridge(adapter: MemoryVaultAdapter) {
@@ -37,6 +52,7 @@ function setup(files: Record<string, string>) {
     providers: [
       { provide: VAULT_BRIDGE, useValue: bridge },
       { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, markdownEditorPlugin] },
+      { provide: METADATA_PARSER, useValue: linkParser },
     ],
   });
   const session = TestBed.inject(VaultSession);
@@ -104,6 +120,22 @@ describe('VaultSession', () => {
     await vi.waitFor(() => expect(session.vault()?.getFile('neu.md')).not.toBeNull());
 
     expect(session.treeVersion()).toBeGreaterThan(version);
+  });
+
+  it('indexes notes in the background and follows edits', async () => {
+    const { session, shell } = setup({ 'a.md': '[[b]]', 'b.md': '' });
+    await session.open(shell);
+
+    const cache = session.metadataCache()!;
+    await cache.whenIdle();
+    await vi.waitFor(() => expect(session.indexing()).toBe(false));
+    expect(cache.resolvedLinks['a.md']).toEqual({ 'b.md': 1 });
+
+    const vault = session.vault()!;
+    await vault.modify(vault.getFile('b.md')!, '[[a]] [[neu]]');
+    await cache.whenIdle();
+    expect(cache.resolvedLinks['b.md']).toEqual({ 'a.md': 1 });
+    expect(cache.unresolvedLinks['b.md']).toEqual({ neu: 1 });
   });
 
   it('starts fresh when the saved layout is broken', async () => {
