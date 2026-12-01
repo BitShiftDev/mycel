@@ -127,6 +127,7 @@ export abstract class Plugin extends Component {
     const registration = workbenchOf(this.app).settingTabs.add({
       id: this.manifest.id,
       name: this.manifest.name,
+      group: 'plugins',
       containerEl: settingTab.containerEl,
       display: () => settingTab.display(),
       hide: () => settingTab.hide(),

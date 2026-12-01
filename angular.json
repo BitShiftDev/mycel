@@ -26,7 +26,8 @@
               "apps/desktop-renderer/src/markdown-editor.css",
               "apps/desktop-renderer/src/markdown-reading.css",
               "apps/desktop-renderer/src/menu.css",
-              "apps/desktop-renderer/src/modal.css"
+              "apps/desktop-renderer/src/modal.css",
+              "apps/desktop-renderer/src/settings.css"
             ],
             "outputPath": "dist/desktop-renderer"
           },
@@ -36,7 +37,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumError": "1.25MB"
                 },
                 {
                   "type": "anyComponentStyle",

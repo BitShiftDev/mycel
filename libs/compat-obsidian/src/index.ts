@@ -7,6 +7,19 @@
  */
 export { App, type AppServices } from './api/app';
 export { Commands } from './api/commands';
+export {
+  CommunityPlugins,
+  type CommunityPluginInfo,
+  type CommunityPluginsOptions,
+  type PluginTrust,
+} from './community/community-plugins';
+export { COMMUNITY_PLUGINS_TAB_ID, CommunityPluginsTab } from './community/community-plugins-tab';
+export {
+  analyzePluginSource,
+  CAPABILITY_LABELS,
+  type PluginCapability,
+} from './community/plugin-analysis';
+export { confirmCommunityPlugins, type TrustPromptPlugin } from './community/trust-prompt';
 export { Component } from './api/component';
 export { Events, type EventRef } from './api/events';
 export {
@@ -58,6 +71,7 @@ export {
 } from './loader/plugin-require';
 export { createObsidianModule, type ObsidianModuleOptions } from './obsidian-module';
 export { AbstractInputSuggest } from './ui/abstract-input-suggest';
+export { Notice } from './ui/notice';
 export { PopoverSuggest } from './ui/popover-suggest';
 export { FuzzySuggestModal, SuggestModal, type FuzzyMatch } from './ui/suggest-modal';
 export {

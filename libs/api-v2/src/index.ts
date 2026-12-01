@@ -126,10 +126,12 @@ export {
   toDisposable,
   type Disposable,
 } from './lifecycle/disposable';
+export { SettingsModal } from './settings/settings-modal';
 export { ContributionList } from './workbench/contribution-list';
 export {
   Workbench,
   type SettingTabContribution,
+  type SettingTabGroup,
   type WorkbenchOptions,
 } from './workbench/workbench';
 export { EmptyView, MissingView } from './views/builtin-views';

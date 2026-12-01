@@ -143,7 +143,14 @@ export class VaultSession {
     const workbench = new Workbench({ document: this.document, vault: adapter, icons, ...shell });
     // Tastenkürzel der Befehle und die Bereiche offener Dialoge (Bauplan 5, P2).
     disposables.add(workbench.keymap.attach(this.document));
-    const context = { workbench, vault, metadataCache, injector: this.injector, disposables };
+    const context = {
+      info,
+      workbench,
+      vault,
+      metadataCache,
+      injector: this.injector,
+      disposables,
+    };
     for (const plugin of this.corePlugins) plugin.load(context);
 
     const layout = await this.loadLayout(adapter);
@@ -218,6 +225,13 @@ export class VaultSession {
     this.current.set(null);
     this.layout.set(null);
     this.indexing.set(false);
+    for (const plugin of [...this.corePlugins].reverse()) {
+      try {
+        await plugin.onClose?.();
+      } catch (error) {
+        console.error(`Internes Plugin "${plugin.id}" ließ sich nicht sauber schließen:`, error);
+      }
+    }
     await open.workspace.dispose();
     open.disposables.dispose();
   }

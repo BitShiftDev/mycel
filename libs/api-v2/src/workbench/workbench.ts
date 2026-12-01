@@ -9,10 +9,18 @@ import { PostProcessorRegistry } from '../markdown/post-processors';
 import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
 
+/**
+ * Abschnitt der Tab-Liste im Einstellungsdialog: eigene Einstellungen der App oder die Tabs von
+ * Community-Plugins.
+ */
+export type SettingTabGroup = 'app' | 'plugins';
+
 /** Ein Tab im Einstellungsdialog. Den Inhalt füllt der Beitragende als reines DOM. */
 export interface SettingTabContribution {
   readonly id: string;
   readonly name: string;
+  /** Standard `app`. */
+  readonly group?: SettingTabGroup;
   /** Wird in den Einstellungsdialog gehängt, solange der Tab sichtbar ist. */
   readonly containerEl: HTMLElement;
   display(): void;

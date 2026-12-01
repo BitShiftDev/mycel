@@ -1,0 +1,267 @@
+// @vitest-environment jsdom
+/**
+ * Bauplan 6.4: Community-Plugins laufen erst, wenn der Nutzer dem Vault vertraut; Aktivieren und
+ * Deaktivieren landen in `community-plugins.json`.
+ */
+import { MemoryVaultAdapter, SettingsModal, Workbench, type Disposable } from '@mycel/api-v2';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../api/app';
+import { CommunityPlugins, type PluginTrust } from './community-plugins';
+import { CommunityPluginsTab } from './community-plugins-tab';
+import { confirmCommunityPlugins } from './trust-prompt';
+
+const FIXTURE_DIR = join(process.cwd(), 'libs/compat-obsidian/test-fixtures/sample-plugin');
+const fixture = (name: string) => readFileSync(join(FIXTURE_DIR, name), 'utf8');
+const SAMPLE_DIR = '.obsidian/plugins/mycel-sample';
+
+let detachKeys: Disposable | undefined;
+let manager: CommunityPlugins | undefined;
+
+function sampleFiles(): Record<string, string> {
+  return {
+    [`${SAMPLE_DIR}/manifest.json`]: fixture('manifest.json'),
+    [`${SAMPLE_DIR}/main.js`]: fixture('main.js'),
+  };
+}
+
+function brokenPlugin(id: string, main: string): Record<string, string> {
+  return {
+    [`.obsidian/plugins/${id}/manifest.json`]: JSON.stringify({
+      id,
+      name: `Kaputt ${id}`,
+      version: '0.1.0',
+      minAppVersion: '0.15.0',
+    }),
+    [`.obsidian/plugins/${id}/main.js`]: main,
+  };
+}
+
+function setup(files: Record<string, string>, trusted = false) {
+  document.body.innerHTML = '<div class="workspace-ribbon"></div><div class="status-bar"></div>';
+  const vault = new MemoryVaultAdapter(files);
+  const workbench = new Workbench({
+    document,
+    vault,
+    ribbonEl: document.querySelector<HTMLElement>('.workspace-ribbon')!,
+    statusBarEl: document.querySelector<HTMLElement>('.status-bar')!,
+  });
+  detachKeys = workbench.keymap.attach(document);
+  let isTrusted = trusted;
+  const trust: PluginTrust = {
+    isTrusted: () => isTrusted,
+    setTrusted: vi.fn((value: boolean) => {
+      isTrusted = value;
+    }),
+  };
+  manager = new CommunityPlugins({
+    app: new App(workbench),
+    trust,
+    nativeRequire: (id) => ({ native: id }),
+  });
+  return { vault, workbench, trust, manager };
+}
+
+const ribbon = () => document.querySelector('.mycel-sample-ribbon');
+
+afterEach(() => {
+  manager?.dispose();
+  manager = undefined;
+  detachKeys?.dispose();
+  vi.restoreAllMocks();
+  document.body.innerHTML = '';
+  document.head.innerHTML = '';
+});
+
+describe('CommunityPlugins', () => {
+  it('lists installed plugins but loads nothing in restricted mode', async () => {
+    const { manager } = setup({
+      '.obsidian/community-plugins.json': '["mycel-sample"]',
+      ...sampleFiles(),
+    });
+    await manager.start();
+
+    expect(manager.restricted).toBe(true);
+    expect(manager.plugins()).toMatchObject([
+      { id: 'mycel-sample', folder: 'mycel-sample', enabled: true, loaded: false, error: null },
+    ]);
+    expect(ribbon()).toBeNull();
+  });
+
+  it('loads enabled plugins once the vault is trusted and unloads them again', async () => {
+    const { manager, trust } = setup({
+      '.obsidian/community-plugins.json': '["mycel-sample"]',
+      ...sampleFiles(),
+    });
+    await manager.start();
+    const changes = vi.fn();
+    manager.onChange(changes);
+
+    await manager.setRestricted(false);
+    expect(trust.setTrusted).toHaveBeenCalledWith(true);
+    expect(ribbon()).not.toBeNull();
+    expect(manager.plugins()[0]?.loaded).toBe(true);
+    expect(changes).toHaveBeenCalled();
+
+    await manager.setRestricted(true);
+    expect(ribbon()).toBeNull();
+    expect(manager.getPlugin('mycel-sample')).toBeUndefined();
+  });
+
+  it('loads at start when the vault is already trusted', async () => {
+    const { manager } = setup(
+      { '.obsidian/community-plugins.json': '["mycel-sample"]', ...sampleFiles() },
+      true,
+    );
+    await manager.start();
+    expect(ribbon()).not.toBeNull();
+  });
+
+  it('writes community-plugins.json when enabling and disabling', async () => {
+    const { manager, vault } = setup(
+      { '.obsidian/community-plugins.json': '["other"]', ...sampleFiles() },
+      true,
+    );
+    await manager.start();
+
+    await manager.setEnabled('mycel-sample', true);
+    expect(JSON.parse(await vault.read('.obsidian/community-plugins.json'))).toEqual([
+      'other',
+      'mycel-sample',
+    ]);
+    expect(ribbon()).not.toBeNull();
+
+    await manager.setEnabled('mycel-sample', false);
+    expect(JSON.parse(await vault.read('.obsidian/community-plugins.json'))).toEqual(['other']);
+    expect(ribbon()).toBeNull();
+  });
+
+  it('records load errors without stopping the other plugins', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { manager } = setup(
+      {
+        '.obsidian/community-plugins.json': '["broken", "mycel-sample", "missing"]',
+        ...brokenPlugin('broken', 'throw new Error("kaputt beim Laden")'),
+        ...sampleFiles(),
+        '.obsidian/plugins/no-manifest/main.js': '',
+      },
+      true,
+    );
+    await manager.start();
+
+    expect(ribbon()).not.toBeNull();
+    expect(manager.failures().map((failure) => failure.id)).toEqual(['broken', 'missing']);
+    const byId = new Map(manager.plugins().map((plugin) => [plugin.id, plugin]));
+    expect(byId.get('broken')?.error).toContain('kaputt beim Laden');
+    expect(byId.get('no-manifest')).toMatchObject({
+      manifest: null,
+      error: 'manifest.json fehlt.',
+    });
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('analyses main.js for the settings and the trust prompt', async () => {
+    const { manager } = setup({
+      ...brokenPlugin('net', 'var h = require("https"); module.exports = {};'),
+      ...sampleFiles(),
+    });
+    await manager.start();
+    expect(await manager.capabilities('net')).toEqual(['network']);
+    expect(await manager.capabilities('mycel-sample')).toEqual([]);
+  });
+
+  it('unloads everything on dispose and ignores later requests', async () => {
+    const { manager } = setup(
+      { '.obsidian/community-plugins.json': '["mycel-sample"]', ...sampleFiles() },
+      true,
+    );
+    await manager.start();
+    manager.dispose();
+    expect(ribbon()).toBeNull();
+    await manager.setRestricted(false);
+    expect(ribbon()).toBeNull();
+  });
+});
+
+describe('CommunityPluginsTab', () => {
+  async function openTab(trusted: boolean, confirm: boolean) {
+    const context = setup(
+      { '.obsidian/community-plugins.json': '["mycel-sample"]', ...sampleFiles() },
+      trusted,
+    );
+    await context.manager.start();
+    const confirmTrust = vi.fn(async () => confirm);
+    context.workbench.settingTabs.add(
+      new CommunityPluginsTab(context.workbench, context.manager, confirmTrust),
+    );
+    new SettingsModal(context.workbench).open('community-plugins');
+    return { ...context, confirmTrust };
+  }
+
+  const restrictedToggle = () =>
+    document.querySelector<HTMLElement>('.mycel-community-plugins .checkbox-container')!;
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('shows installed plugins and the restricted mode', async () => {
+    await openTab(false, false);
+    const pluginEl = document.querySelector('[data-plugin-id="mycel-sample"]');
+    expect(pluginEl?.querySelector('.setting-item-name')?.textContent).toBe('Mycel Sample');
+    expect(pluginEl?.textContent).toContain('im eingeschränkten Modus nicht geladen');
+    expect(restrictedToggle().classList.contains('is-enabled')).toBe(true);
+  });
+
+  it('asks before leaving restricted mode and keeps it on when declined', async () => {
+    const { confirmTrust, manager } = await openTab(false, false);
+    restrictedToggle().click();
+    await settled();
+    expect(confirmTrust).toHaveBeenCalledOnce();
+    expect(manager.restricted).toBe(true);
+    expect(restrictedToggle().classList.contains('is-enabled')).toBe(true);
+  });
+
+  it('loads plugins and lists their settings tab after confirmation', async () => {
+    const { manager } = await openTab(false, true);
+    restrictedToggle().click();
+    await vi.waitFor(() => expect(ribbon()).not.toBeNull());
+    expect(manager.restricted).toBe(false);
+    expect(
+      [...document.querySelectorAll('.vertical-tab-nav-item')].map((el) => el.textContent),
+    ).toEqual(['Community-Plugins', 'Mycel Sample']);
+  });
+
+  it('disables a plugin from its toggle', async () => {
+    const { vault } = await openTab(true, true);
+    document
+      .querySelector<HTMLElement>('[data-plugin-id="mycel-sample"] .checkbox-container')!
+      .click();
+    await vi.waitFor(() => expect(ribbon()).toBeNull());
+    expect(JSON.parse(await vault.read('.obsidian/community-plugins.json'))).toEqual([]);
+  });
+});
+
+describe('confirmCommunityPlugins', () => {
+  it('names the plugins with their capabilities and defaults to staying restricted', async () => {
+    const { workbench } = setup({});
+    const answer = confirmCommunityPlugins(workbench, [
+      { name: 'Netz', capabilities: ['process', 'network'] },
+    ]);
+    const modal = document.querySelector('.modal.mycel-trust-prompt');
+    expect(modal?.textContent).toContain('Netz');
+    expect(modal?.querySelector('.mycel-plugin-capabilities')?.textContent).toBe(
+      'startet andere Programme, nutzt das Netzwerk',
+    );
+    expect(document.activeElement?.textContent).toBe('Eingeschränkt bleiben');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await expect(answer).resolves.toBe(false);
+    expect(document.querySelector('.modal-container')).toBeNull();
+  });
+
+  it('resolves true for the warning button', async () => {
+    const { workbench } = setup({});
+    const answer = confirmCommunityPlugins(workbench, []);
+    document.querySelector<HTMLElement>('.mycel-trust-prompt button.mod-warning')!.click();
+    await expect(answer).resolves.toBe(true);
+  });
+});

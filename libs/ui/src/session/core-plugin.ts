@@ -1,9 +1,11 @@
 import { EnvironmentInjector, InjectionToken } from '@angular/core';
 import type { DisposableGroup, Workbench, Workspace } from '@mycel/api-v2';
-import type { MetadataCache, Vault } from '@mycel/core';
+import type { MetadataCache, Vault, VaultInfo } from '@mycel/core';
 
 /** Was ein internes Plugin beim Laden bekommt. */
 export interface CorePluginContext {
+  /** Name und Ordner des Vaults auf der Festplatte. */
+  readonly info: VaultInfo;
   readonly workbench: Workbench;
   readonly vault: Vault;
   /** Index über Links, Überschriften und Tags; füllt sich nach dem Öffnen im Hintergrund. */
@@ -24,6 +26,11 @@ export interface CorePlugin {
   load(context: CorePluginContext): void;
   /** Nach dem Wiederherstellen, etwa um einen Tab in der Seitenleiste anzulegen. */
   onLayoutReady?(workspace: Workspace): Promise<void> | void;
+  /**
+   * Vor dem Schließen des Vaults, solange der Workspace noch besteht; in umgekehrter
+   * Ladereihenfolge. Etwa für Community-Plugins, deren `onunload()` noch Tabs schließt.
+   */
+  onClose?(): Promise<void> | void;
 }
 
 /** Die internen Plugins der App, in Ladereihenfolge. */

@@ -3,6 +3,7 @@ import { type Disposable, toDisposable } from '../lifecycle/disposable';
 /** Geordnete Liste von Beiträgen mit eindeutiger ID, etwa Einstellungs-Tabs. */
 export class ContributionList<T extends { readonly id: string }> {
   private readonly items: T[] = [];
+  private readonly listeners = new Set<() => void>();
 
   /** Fügt einen Beitrag hinzu; `dispose()` entfernt genau diesen wieder. */
   add(item: T): Disposable {
@@ -10,9 +11,12 @@ export class ContributionList<T extends { readonly id: string }> {
       throw new Error(`Beitrag "${item.id}" ist bereits registriert.`);
     }
     this.items.push(item);
+    this.notify();
     return toDisposable(() => {
       const index = this.items.indexOf(item);
-      if (index >= 0) this.items.splice(index, 1);
+      if (index < 0) return;
+      this.items.splice(index, 1);
+      this.notify();
     });
   }
 
@@ -22,5 +26,18 @@ export class ContributionList<T extends { readonly id: string }> {
 
   list(): readonly T[] {
     return [...this.items];
+  }
+
+  /**
+   * Meldet Hinzufügen und Entfernen, etwa damit ein offener Einstellungsdialog den Tab eines
+   * gerade deaktivierten Plugins entfernt.
+   */
+  onChange(listener: () => void): Disposable {
+    this.listeners.add(listener);
+    return toDisposable(() => this.listeners.delete(listener));
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) listener();
   }
 }

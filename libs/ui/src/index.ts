@@ -19,6 +19,7 @@ export { Icon } from './icons/icon';
 export { AngularView } from './workspace/angular-view';
 export { PopoutWindows } from './workspace/popout-windows';
 export { Sidedock } from './workspace/sidedock';
+export { OPEN_SETTINGS_COMMAND, settingsPlugin } from './settings/settings-plugin';
 export { SWITCHER_COMMAND, switcherPlugin } from './switcher/switcher-plugin';
 export { SplitPane } from './workspace/split-pane';
 export { workspaceCommandsPlugin } from './workspace/workspace-commands-plugin';

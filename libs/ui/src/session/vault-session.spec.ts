@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { Workspace } from '@mycel/api-v2';
 import {
   MemoryVaultAdapter,
   type MetadataParser,
@@ -9,7 +10,7 @@ import {
 } from '@mycel/core';
 import { fileExplorerPlugin } from '../file-explorer/file-explorer-plugin';
 import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin';
-import { CORE_PLUGINS } from './core-plugin';
+import { CORE_PLUGINS, type CorePlugin } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 import { LAYOUT_FILE, VaultSession } from './vault-session';
@@ -136,6 +137,40 @@ describe('VaultSession', () => {
     await cache.whenIdle();
     expect(cache.resolvedLinks['b.md']).toEqual({ 'a.md': 1 });
     expect(cache.unresolvedLinks['b.md']).toEqual({ neu: 1 });
+  });
+
+  it('closes core plugins in reverse order while the workspace still exists', async () => {
+    const calls: string[] = [];
+    const probe = (id: string): CorePlugin => {
+      let workspace: Workspace | null = null;
+      return {
+        id,
+        load: (context) => calls.push(`load ${id} ${context.info.root}`),
+        onLayoutReady: (ready) => {
+          workspace = ready;
+        },
+        onClose: () => {
+          calls.push(`close ${id} ${workspace?.getLeavesOfType('file-explorer').length}`);
+        },
+      };
+    };
+    const adapter = new MemoryVaultAdapter({});
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VAULT_BRIDGE, useValue: fakeBridge(adapter).bridge },
+        { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, probe('a'), probe('b')] },
+        { provide: METADATA_PARSER, useValue: linkParser },
+      ],
+    });
+    const session = TestBed.inject(VaultSession);
+    await session.open({
+      ribbonEl: document.createElement('div'),
+      statusBarEl: document.createElement('div'),
+    });
+
+    await session.close();
+
+    expect(calls).toEqual(['load a /vaults/Test', 'load b /vaults/Test', 'close b 1', 'close a 1']);
   });
 
   it('starts fresh when the saved layout is broken', async () => {

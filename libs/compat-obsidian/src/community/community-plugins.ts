@@ -1,0 +1,320 @@
+import { toDisposable, type Disposable } from '@mycel/api-v2';
+import { workbenchOf } from '../api/app-context';
+import type { App } from '../api/app';
+import type { Plugin, PluginManifest } from '../api/plugin';
+import { isSafePluginId, parseEnabledPlugins, parseManifest } from '../loader/manifest';
+import { PluginLoader, PluginLoadError } from '../loader/plugin-loader';
+import type { ModuleRequire } from '../loader/plugin-require';
+import { analyzePluginSource, type PluginCapability } from './plugin-analysis';
+
+/**
+ * Ob der Nutzer Community-Plugins für den geöffneten Vault erlaubt hat (Bauplan 6.4). Die Antwort
+ * liegt außerhalb des Vaults: Sonst könnte ein fremder Vault sich selbst das Vertrauen aussprechen.
+ */
+export interface PluginTrust {
+  isTrusted(): boolean;
+  setTrusted(trusted: boolean): void;
+}
+
+export interface CommunityPluginsOptions {
+  readonly app: App;
+  readonly trust: PluginTrust;
+  /** Electrons natives `require` für `electron` und Node-Module (Bauplan 4.1, Regel 6). */
+  readonly nativeRequire: ModuleRequire;
+  /** Die eine Instanz je `@codemirror/*`- und `@lezer/*`-Paket (Bauplan 4.1, Regel 7). */
+  readonly sharedModules?: ReadonlyMap<string, unknown>;
+  /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
+  readonly configDir?: string;
+}
+
+/** Ein installiertes Plugin, wie es die Einstellungen zeigen. */
+export interface CommunityPluginInfo {
+  /** Manifest-ID; ohne gültiges Manifest der Ordnername. */
+  readonly id: string;
+  readonly folder: string;
+  /** `null`, wenn `manifest.json` fehlt oder ungültig ist; dann steht der Grund in `error`. */
+  readonly manifest: PluginManifest | null;
+  /** Steht in `community-plugins.json`. */
+  readonly enabled: boolean;
+  readonly loaded: boolean;
+  readonly error: string | null;
+}
+
+interface InstalledPlugin {
+  readonly folder: string;
+  readonly manifest: PluginManifest | null;
+  readonly manifestError: string | null;
+}
+
+const DEFAULT_CONFIG_DIR = '.obsidian';
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Verwaltet die Community-Plugins des geöffneten Vaults: was installiert ist
+ * (`<configDir>/plugins/*`), was aktiviert ist (`community-plugins.json`) und was gerade läuft.
+ *
+ * Standard ist der eingeschränkte Modus (Bauplan 6.4): Solange {@link PluginTrust} den Vault nicht
+ * freigibt, lädt nichts. Aktivieren und Deaktivieren schreibt `community-plugins.json`, damit der
+ * Vault in beiden Apps dieselben Plugins nutzt; sonst schreibt die Verwaltung nichts in
+ * `.obsidian/` (Bauplan 7).
+ *
+ * Alle Änderungen laufen nacheinander, damit schnelles Umschalten keine halb geladenen Plugins
+ * hinterlässt.
+ */
+export class CommunityPlugins {
+  private readonly loader: PluginLoader;
+  private readonly configDir: string;
+  private installed = new Map<string, InstalledPlugin>();
+  private enabled: string[] = [];
+  private readonly errors = new Map<string, string>();
+  private readonly capabilityCache = new Map<string, Promise<PluginCapability[]>>();
+  private readonly listeners = new Set<() => void>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private disposed = false;
+
+  constructor(private readonly options: CommunityPluginsOptions) {
+    this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
+    this.loader = new PluginLoader({
+      app: options.app,
+      configDir: this.configDir,
+      nativeRequire: options.nativeRequire,
+      ...(options.sharedModules === undefined ? {} : { sharedModules: options.sharedModules }),
+    });
+  }
+
+  /** Eingeschränkter Modus: Plugins bleiben aus, bis der Nutzer dem Vault vertraut. */
+  get restricted(): boolean {
+    return !this.options.trust.isTrusted();
+  }
+
+  /** Installierte Plugins, sortiert nach Namen. */
+  plugins(): CommunityPluginInfo[] {
+    return [...this.installed.entries()]
+      .map(([id, entry]) => ({
+        id,
+        folder: entry.folder,
+        manifest: entry.manifest,
+        enabled: this.enabled.includes(id),
+        loaded: this.loader.getPlugin(id) !== undefined,
+        error: entry.manifestError ?? this.errors.get(id) ?? null,
+      }))
+      .sort((a, b) => (a.manifest?.name ?? a.id).localeCompare(b.manifest?.name ?? b.id));
+  }
+
+  /** IDs aus `community-plugins.json` in Ladereihenfolge. */
+  enabledIds(): readonly string[] {
+    return [...this.enabled];
+  }
+
+  /** Fehler aktivierter Plugins, die beim letzten Versuch nicht geladen werden konnten. */
+  failures(): { readonly id: string; readonly message: string }[] {
+    return [...this.errors].map(([id, message]) => ({ id, message }));
+  }
+
+  getPlugin(id: string): Plugin | undefined {
+    return this.loader.getPlugin(id);
+  }
+
+  /** Symbole aus `obsidian`, die Plugins abgefragt haben, die es aber noch nicht gibt. */
+  missingSymbols(): string[] {
+    return this.loader.missingSymbols();
+  }
+
+  /** Meldet jede Änderung an Installation, Aktivierung, Ladezustand oder Modus. */
+  onChange(listener: () => void): Disposable {
+    this.listeners.add(listener);
+    return toDisposable(() => this.listeners.delete(listener));
+  }
+
+  /**
+   * Hinweise der statischen Analyse zu `main.js` (Bauplan 6.4); je Plugin nur einmal berechnet,
+   * weil gebündelte Plugins mehrere Megabyte groß sein können.
+   */
+  capabilities(id: string): Promise<PluginCapability[]> {
+    const entry = this.installed.get(id);
+    if (!entry) return Promise.resolve([]);
+    let result = this.capabilityCache.get(entry.folder);
+    if (!result) {
+      const { vault } = workbenchOf(this.options.app);
+      const mainPath = `${this.pluginDir(entry.folder)}/main.js`;
+      result = vault
+        .read(mainPath)
+        .then(analyzePluginSource)
+        .catch(() => []);
+      this.capabilityCache.set(entry.folder, result);
+    }
+    return result;
+  }
+
+  /** Liest Plugin-Ordner und `community-plugins.json` neu ein. */
+  refresh(): Promise<void> {
+    return this.enqueue(() => this.scan());
+  }
+
+  /**
+   * Liest den Vault ein und lädt die aktivierten Plugins, sofern der Vault vertraut ist. Ein
+   * fehlerhaftes Plugin hält die übrigen nicht auf; sein Fehler steht in {@link failures}.
+   */
+  start(): Promise<void> {
+    return this.enqueue(async () => {
+      await this.scan();
+      if (!this.restricted) await this.loadEnabled();
+    });
+  }
+
+  /**
+   * Schaltet den eingeschränkten Modus. Aus: aktivierte Plugins laden. An: alle Plugins entladen.
+   * Ob der Nutzer vorher gewarnt wurde, entscheidet der Aufrufer.
+   */
+  setRestricted(restricted: boolean): Promise<void> {
+    return this.enqueue(async () => {
+      this.options.trust.setTrusted(!restricted);
+      if (restricted) {
+        this.unloadAll();
+        this.errors.clear();
+      } else {
+        await this.loadEnabled();
+      }
+    });
+  }
+
+  /**
+   * Aktiviert oder deaktiviert ein Plugin und schreibt `community-plugins.json`. Außerhalb des
+   * eingeschränkten Modus wird es sofort geladen bzw. entladen.
+   */
+  setEnabled(id: string, enabled: boolean): Promise<void> {
+    return this.enqueue(async () => {
+      if (enabled === this.enabled.includes(id)) return;
+      this.enabled = enabled ? [...this.enabled, id] : this.enabled.filter((item) => item !== id);
+      await this.writeEnabled();
+      if (enabled) {
+        if (!this.restricted) await this.loadOne(id);
+      } else {
+        this.unloadOne(id);
+        this.errors.delete(id);
+      }
+    });
+  }
+
+  /** Entlädt alle Plugins; danach nimmt die Verwaltung keine Aufträge mehr an. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.unloadAll();
+    this.listeners.clear();
+  }
+
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const run = async () => {
+      if (this.disposed) return;
+      try {
+        await task();
+      } finally {
+        if (!this.disposed) this.notify();
+      }
+    };
+    const result = this.queue.then(run, run);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error('Fehler in einem Beobachter der Community-Plugins:', error);
+      }
+    }
+  }
+
+  private pluginDir(folder: string): string {
+    return `${this.configDir}/plugins/${folder}`;
+  }
+
+  private async scan(): Promise<void> {
+    const { vault } = workbenchOf(this.options.app);
+    const enabledPath = `${this.configDir}/community-plugins.json`;
+    this.enabled = (await vault.stat(enabledPath))
+      ? parseEnabledPlugins(await vault.read(enabledPath), enabledPath).filter(isSafePluginId)
+      : [];
+
+    const pluginsDir = `${this.configDir}/plugins`;
+    const folders =
+      (await vault.stat(pluginsDir))?.type === 'folder'
+        ? (await vault.list(pluginsDir)).folders.map((path) => path.split('/').pop() ?? path)
+        : [];
+
+    const installed = new Map<string, InstalledPlugin>();
+    for (const folder of folders.filter(isSafePluginId).sort()) {
+      const entry = await this.readInstalled(folder);
+      const id = entry.manifest?.id ?? folder;
+      if (!installed.has(id)) installed.set(id, entry);
+    }
+    this.installed = installed;
+    this.capabilityCache.clear();
+  }
+
+  private async readInstalled(folder: string): Promise<InstalledPlugin> {
+    const { vault } = workbenchOf(this.options.app);
+    const path = `${this.pluginDir(folder)}/manifest.json`;
+    try {
+      if (!(await vault.stat(path))) {
+        return { folder, manifest: null, manifestError: 'manifest.json fehlt.' };
+      }
+      const manifest = parseManifest(await vault.read(path), path);
+      return {
+        folder,
+        manifest: { ...manifest, dir: this.pluginDir(folder) },
+        manifestError: null,
+      };
+    } catch (error) {
+      return { folder, manifest: null, manifestError: messageOf(error) };
+    }
+  }
+
+  private async writeEnabled(): Promise<void> {
+    const { vault } = workbenchOf(this.options.app);
+    const path = `${this.configDir}/community-plugins.json`;
+    await vault.write(path, `${JSON.stringify(this.enabled, null, 2)}\n`);
+  }
+
+  private async loadEnabled(): Promise<void> {
+    for (const id of this.enabled) {
+      if (this.disposed) return;
+      if (!this.loader.getPlugin(id)) await this.loadOne(id);
+    }
+  }
+
+  private async loadOne(id: string): Promise<void> {
+    this.errors.delete(id);
+    const entry = this.installed.get(id);
+    try {
+      if (!entry) throw new PluginLoadError(id, `Ordner ${this.pluginDir(id)} fehlt.`);
+      await this.loader.load(entry.folder);
+    } catch (error) {
+      const loadError =
+        error instanceof PluginLoadError
+          ? error
+          : new PluginLoadError(id, messageOf(error), { cause: error });
+      this.errors.set(id, loadError.message);
+      // Der Stacktrace aus `cause` hilft beim Melden des Fehlers (Bauplan 11).
+      console.error(loadError, loadError.cause);
+    }
+  }
+
+  private unloadOne(id: string): void {
+    try {
+      this.loader.unload(id);
+    } catch (error) {
+      console.error(`Plugin "${id}" ließ sich nicht sauber entladen:`, error);
+    }
+  }
+
+  private unloadAll(): void {
+    for (const id of this.loader.loadedIds().reverse()) this.unloadOne(id);
+  }
+}
