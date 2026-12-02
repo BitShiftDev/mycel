@@ -4,6 +4,29 @@
  * Reines TypeScript ohne Angular und ohne Electron (Bauplan 4.1, Regel 2). Läuft im Renderer
  * und im Worker; Dateizugriff kommt über einen {@link VaultAdapter} von außen.
  */
+export {
+  listSnippets,
+  listThemes,
+  snippetPath,
+  snippetsFolder,
+  themeCssPath,
+  themesFolder,
+  type ThemeInfo,
+  type ThemeManifest,
+} from './config/css-files';
+export {
+  appearanceFromJson,
+  appearanceToJson,
+  DEFAULT_APPEARANCE,
+  DEFAULT_CONFIG_DIR,
+  DEFAULT_OWN_CONFIG_DIR,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  VaultConfig,
+  type AppearanceSettings,
+  type ThemeMode,
+  type VaultConfigOptions,
+} from './config/vault-config';
 export { Emitter, type Unsubscribe } from './events/emitter';
 export type {
   BlockCache,

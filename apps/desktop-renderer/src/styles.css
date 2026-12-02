@@ -11,7 +11,24 @@ body {
 body {
   background: var(--background-primary);
   color: var(--text-normal);
-  font-family: system-ui, sans-serif;
+  /*
+   * Schriften in drei Stufen wie in der Theme-Doku (Bauplan 7, „Themes“): Themes setzen
+   * `--font-*-theme`, die Einstellung „Darstellung“ setzt `--font-*-override` am `body`, alles
+   * andere liest nur `--font-interface`, `--font-text` und `--font-monospace`.
+   */
+  --font-default: system-ui, sans-serif;
+  --font-monospace-default: ui-monospace, monospace;
+  --font-interface: var(
+    --font-interface-override,
+    var(--font-interface-theme, var(--font-default))
+  );
+  --font-text: var(--font-text-override, var(--font-text-theme, var(--font-default)));
+  --font-monospace: var(
+    --font-monospace-override,
+    var(--font-monospace-theme, var(--font-monospace-default))
+  );
+  --font-text-size: 16px;
+  font-family: var(--font-interface);
   /* Größen wie in der Theme-Doku, damit Themes sie überschreiben können (Bauplan 7). */
   --icon-size: 18px;
   --icon-stroke: 2px;

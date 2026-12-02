@@ -20,11 +20,20 @@ export {
   prepareFuzzySearch,
   prepareSimpleSearch,
   resolveSubpath,
+  snippetPath,
+  snippetsFolder,
   sortSearchResults,
+  themeCssPath,
+  themesFolder,
   Vault,
+  VaultConfig,
   VaultFile,
   VaultFolder,
+  type AppearanceSettings,
   type CachedMetadata,
+  type ThemeInfo,
+  type ThemeManifest,
+  type ThemeMode,
   type LayoutRootSide,
   type LeafMode,
   type LinkCounts,
@@ -162,6 +171,23 @@ export {
   type Disposable,
 } from './lifecycle/disposable';
 export { SettingsModal } from './settings/settings-modal';
+export {
+  addButton,
+  addDropdown,
+  addTextInput,
+  addToggle,
+  createSettingRow,
+  type SettingRow,
+  type SettingRowOptions,
+} from './settings/setting-row';
+export { hexToHsl, hslToHex, type AccentHsl } from './appearance/accent-color';
+export {
+  Appearance,
+  APPEARANCE_STYLE_ATTRIBUTE,
+  type AppearanceOptions,
+  type FontKind,
+} from './appearance/appearance';
+export { APPEARANCE_TAB_ID, AppearanceSettingTab } from './appearance/appearance-tab';
 export { ContributionList } from './workbench/contribution-list';
 export {
   Workbench,

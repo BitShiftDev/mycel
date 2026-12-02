@@ -5,6 +5,12 @@
  * `ViewEncapsulation.None` und die Strukturklassen; Angular rendert nie in DOM, das ein Plugin
  * bekommt (Bauplan 4.1, Regeln 3 und 5).
  */
+export {
+  appearancePlugin,
+  TOGGLE_THEME_COMMAND,
+  USE_DARK_COMMAND,
+  USE_LIGHT_COMMAND,
+} from './appearance/appearance-plugin';
 export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
 export {
   COMMAND_PALETTE_COMMAND,

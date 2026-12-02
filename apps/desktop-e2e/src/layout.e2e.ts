@@ -66,7 +66,9 @@ test('Tabs lassen sich teilen, verschieben und in ein eigenes Fenster holen', as
     await expect(popout).toHaveTitle('Alpha – Mycel');
     // Styles sind gespiegelt: Die Tab-Leiste ist wie im Hauptfenster eine Flex-Zeile.
     await expect(popout.locator('.workspace-tab-header-container')).toHaveCSS('display', 'flex');
-    await expect(popout.locator('body')).toHaveClass('theme-light');
+    // Farbschema wie im Hauptfenster; welches, hängt beim Standard „Wie das System“ vom Desktop ab.
+    const mainBodyClass = await window.locator('body').getAttribute('class');
+    await expect(popout.locator('body')).toHaveClass(mainBodyClass ?? '');
     // Im Hauptfenster bleibt nur Beta; Alphas leere Gruppe ist verschwunden, Beta füllt die Breite.
     await expect(main.locator('.workspace-tab-header')).toHaveText(['Beta']);
     await expect(groups).toHaveCount(1);

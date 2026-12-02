@@ -1,0 +1,137 @@
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryVaultAdapter } from '../vault/memory-vault-adapter';
+import {
+  appearanceFromJson,
+  appearanceToJson,
+  DEFAULT_APPEARANCE,
+  MAX_FONT_SIZE,
+  VaultConfig,
+} from './vault-config';
+
+async function loaded(files: Record<string, string>) {
+  const adapter = new MemoryVaultAdapter(files);
+  const config = new VaultConfig(adapter);
+  await config.load();
+  return { adapter, config };
+}
+
+describe('appearanceFromJson', () => {
+  it('maps the file format of appearance.json', () => {
+    expect(
+      appearanceFromJson({
+        theme: 'obsidian',
+        cssTheme: 'Mond',
+        enabledCssSnippets: ['a', 'b', 'a', 3],
+        accentColor: '#AbC',
+        baseFontSize: 18,
+        textFontFamily: 'Serif',
+      }),
+    ).toEqual({
+      ...DEFAULT_APPEARANCE,
+      mode: 'dark',
+      cssTheme: 'Mond',
+      enabledCssSnippets: ['a', 'b'],
+      accentColor: '#aabbcc',
+      baseFontSize: 18,
+      textFontFamily: 'Serif',
+    });
+    expect(appearanceFromJson({ theme: 'moonstone' }).mode).toBe('light');
+  });
+
+  it('falls back to defaults for broken values', () => {
+    expect(
+      appearanceFromJson({ theme: 42, accentColor: 'rot', baseFontSize: 400, cssTheme: null }),
+    ).toEqual({ ...DEFAULT_APPEARANCE, baseFontSize: MAX_FONT_SIZE });
+  });
+
+  it('writes the same format back', () => {
+    expect(appearanceToJson({ mode: 'light', accentColor: '#FFF', baseFontSize: 3 })).toEqual({
+      theme: 'moonstone',
+      accentColor: '#ffffff',
+      baseFontSize: 10,
+    });
+  });
+});
+
+describe('VaultConfig', () => {
+  it('layers own appearance over the one from .obsidian and app.json below both', async () => {
+    const { config } = await loaded({
+      '.obsidian/app.json': JSON.stringify({ useMarkdownLinks: true, theme: 'von-app' }),
+      '.obsidian/appearance.json': JSON.stringify({ theme: 'obsidian', cssTheme: 'Mond' }),
+      '.mycel/appearance.json': JSON.stringify({ cssTheme: 'Sonne' }),
+    });
+
+    expect(config.get('useMarkdownLinks')).toBe(true);
+    expect(config.get('theme')).toBe('obsidian');
+    expect(config.get('cssTheme')).toBe('Sonne');
+    expect(config.get('fehlt')).toBeUndefined();
+    expect(config.appearance).toMatchObject({ mode: 'dark', cssTheme: 'Sonne' });
+  });
+
+  it('treats missing and broken files as empty', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { config } = await loaded({
+      '.obsidian/appearance.json': '{ kaputt',
+      '.obsidian/app.json': '[1, 2]',
+    });
+
+    expect(config.appearance).toEqual(DEFAULT_APPEARANCE);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it('writes changes only to its own folder and notifies listeners', async () => {
+    const original = JSON.stringify({ theme: 'obsidian' });
+    const { adapter, config } = await loaded({ '.obsidian/appearance.json': original });
+    const listener = vi.fn();
+    config.on(listener);
+
+    await config.updateAppearance({ mode: 'light', enabledCssSnippets: ['breit'] });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(config.appearance).toMatchObject({ mode: 'light', enabledCssSnippets: ['breit'] });
+    expect(await adapter.read('.obsidian/appearance.json')).toBe(original);
+    expect(JSON.parse(await adapter.read('.mycel/appearance.json'))).toEqual({
+      theme: 'moonstone',
+      enabledCssSnippets: ['breit'],
+    });
+  });
+
+  it('stays quiet when an update changes nothing', async () => {
+    const { config } = await loaded({});
+    const listener = vi.fn();
+    config.on(listener);
+
+    await config.updateAppearance({ mode: 'system' });
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('reloads files changed on disk and reports only real changes', async () => {
+    const { adapter, config } = await loaded({
+      '.obsidian/appearance.json': JSON.stringify({ cssTheme: 'Mond' }),
+    });
+    const listener = vi.fn();
+    config.on(listener);
+
+    await adapter.write('.obsidian/appearance.json', JSON.stringify({ cssTheme: 'Sonne' }));
+    expect(
+      await config.handleChanges([{ type: 'update', path: '.obsidian/appearance.json' }]),
+    ).toBe(true);
+    expect(config.appearance.cssTheme).toBe('Sonne');
+
+    expect(
+      await config.handleChanges([{ type: 'update', path: '.obsidian/appearance.json' }]),
+    ).toBe(false);
+    expect(await config.handleChanges([{ type: 'update', path: 'Notiz.md' }])).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('knows which paths are configuration files', () => {
+    const config = new VaultConfig(new MemoryVaultAdapter(), { configDir: 'cfg/' });
+
+    expect(config.affects('cfg/app.json')).toBe(true);
+    expect(config.affects('.mycel/appearance.json')).toBe(true);
+    expect(config.affects('.obsidian/app.json')).toBe(false);
+  });
+});

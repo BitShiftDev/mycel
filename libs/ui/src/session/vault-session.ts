@@ -11,6 +11,7 @@ import {
   LayoutParseError,
   MetadataCache,
   Vault,
+  VaultConfig,
   VaultSearch,
   WorkspaceLayout,
   type VaultAdapter,
@@ -159,7 +160,22 @@ export class VaultSession {
 
     // Eigenes Icon-Set unter Lucide-kompatiblen Namen (Bauplan 8.1, Ablauf Schritt 5).
     const icons = new IconRegistry(mycelIconEntries());
-    const workbench = new Workbench({ document: this.document, vault: adapter, icons, ...shell });
+    const config = new VaultConfig(adapter);
+    await config.load();
+    const workbench = new Workbench({
+      document: this.document,
+      vault: adapter,
+      icons,
+      config,
+      ...shell,
+    });
+    // Theme und Snippets vor dem ersten Rendern, damit nichts im falschen Farbschema aufblitzt.
+    await workbench.appearance.start();
+    disposables.add(() => workbench.appearance.dispose());
+    // Das Vault-Modell übergeht `.obsidian/`; Theme, Snippets und Konfiguration hören hier mit.
+    disposables.add(
+      bridge.onChanged((changes) => void workbench.appearance.handleChanges(changes).catch(report)),
+    );
     // Tastenkürzel der Befehle und die Bereiche offener Dialoge (Bauplan 5, P2).
     disposables.add(workbench.keymap.attach(this.document));
     const context = {

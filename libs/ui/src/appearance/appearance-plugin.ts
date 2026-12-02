@@ -1,0 +1,50 @@
+import { AppearanceSettingTab } from '@mycel/api-v2';
+import type { CorePlugin } from '../session/core-plugin';
+
+/** IDs wie die gleichnamigen Befehle, die Plugins per `executeCommandById` aufrufen. */
+export const TOGGLE_THEME_COMMAND = 'theme:toggle-light-dark';
+export const USE_DARK_COMMAND = 'theme:use-dark';
+export const USE_LIGHT_COMMAND = 'theme:use-light';
+
+function report(action: Promise<void>): void {
+  action.catch((error: unknown) =>
+    console.error('Farbschema konnte nicht gespeichert werden:', error),
+  );
+}
+
+/**
+ * Darstellung als internes Plugin (Bauplan 5, P3): Tab „Darstellung“ in den Einstellungen und
+ * Befehle für hell und dunkel. Die Arbeit macht `workbench.appearance`; `VaultSession` startet sie
+ * vor dem ersten Rendern.
+ */
+export const appearancePlugin: CorePlugin = {
+  id: 'appearance',
+  load({ workbench, disposables }) {
+    const { appearance } = workbench;
+    disposables.add(
+      workbench.settingTabs.add(new AppearanceSettingTab(workbench.document, appearance)),
+    );
+    disposables.add(
+      workbench.commands.register({
+        id: TOGGLE_THEME_COMMAND,
+        name: 'Zwischen hellem und dunklem Farbschema wechseln',
+        icon: 'palette',
+        run: () => report(appearance.setMode(appearance.isDark ? 'light' : 'dark')),
+      }),
+    );
+    disposables.add(
+      workbench.commands.register({
+        id: USE_DARK_COMMAND,
+        name: 'Dunkles Farbschema verwenden',
+        run: () => report(appearance.setMode('dark')),
+      }),
+    );
+    disposables.add(
+      workbench.commands.register({
+        id: USE_LIGHT_COMMAND,
+        name: 'Helles Farbschema verwenden',
+        run: () => report(appearance.setMode('light')),
+      }),
+    );
+  },
+};

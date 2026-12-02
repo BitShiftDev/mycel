@@ -18,7 +18,8 @@
 }
 
 .markdown-source-view .cm-scroller {
-  font-family: inherit;
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
   line-height: 1.6;
 }
 
@@ -100,7 +101,7 @@
 }
 
 .markdown-source-view .cm-inline-code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-monospace);
   font-size: 0.9em;
 }
 
@@ -139,13 +140,13 @@
 }
 
 .markdown-source-view .HyperMD-codeblock {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-monospace);
   font-size: 0.9em;
   background: var(--background-primary-alt);
 }
 
 .markdown-source-view .HyperMD-frontmatter {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-monospace);
   font-size: 0.9em;
   color: var(--text-muted);
 }

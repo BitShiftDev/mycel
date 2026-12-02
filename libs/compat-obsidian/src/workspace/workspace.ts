@@ -80,6 +80,8 @@ export class Workspace extends Events {
     options.runtime.on((event) => this.#forward(event));
     // Hover-Links aus der App und von Plugins laufen über denselben Kanal (Bauplan 5, P2).
     workbenchOf(options.app).hoverLinks.on((event) => super.trigger('hover-link', event));
+    // Farbschema, Theme oder Snippets gewechselt: Plugins mit Canvas oder eigenen Farben lesen neu.
+    workbenchOf(options.app).appearance.onCssChange(() => this.trigger('css-change'));
     this.#lastFileKey = this.#activeFileKey();
   }
 

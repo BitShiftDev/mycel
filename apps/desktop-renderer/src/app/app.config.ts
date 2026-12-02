@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import type { ModuleRequire } from '@mycel/compat-obsidian';
 import {
+  appearancePlugin,
   backlinkPlugin,
   commandPalettePlugin,
   CORE_PLUGINS,
@@ -64,6 +65,7 @@ export const appConfig: ApplicationConfig = {
         // Vor den Community-Plugins: Bei gleichem Auslöser gewinnt die zuerst angemeldete Liste.
         slashCommandsPlugin,
         settingsPlugin,
+        appearancePlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,

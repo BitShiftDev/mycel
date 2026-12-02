@@ -12,11 +12,26 @@ import { entryOf, TAbstractFile, TFile, TFolder, wrapEntry } from './files';
 export interface VaultOptions {
   /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
   readonly configDir?: string;
+  /** Quelle für `getConfig`; ohne sie gelten nur die Voreinstellungen. */
+  readonly config?: { get(key: string): unknown };
   /** Absoluter Pfad des Vault-Ordners, für `FileSystemAdapter.getBasePath()`. */
   readonly basePath?: string;
 }
 
 const DEFAULT_CONFIG_DIR = '.obsidian';
+
+/**
+ * Voreinstellungen für Schlüssel aus `app.json`, die Plugins im Korpus lesen (Bauplan 10,
+ * Schritt 1), soweit Mycel sich schon so verhält: Wiki-Links, neue Dateien und Anhänge im Stamm,
+ * lesbare Zeilenlänge, kein Vim-Modus.
+ */
+const APP_CONFIG_DEFAULTS: Readonly<Record<string, unknown>> = {
+  useMarkdownLinks: false,
+  newFileLocation: 'root',
+  attachmentFolderPath: '/',
+  readableLineLength: true,
+  vimMode: false,
+};
 
 function concat(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
   const result = new Uint8Array(a.byteLength + b.byteLength);
@@ -46,11 +61,13 @@ export class Vault extends Events {
   readonly adapter: FileSystemAdapter;
   readonly configDir: string;
   readonly #model: VaultModel;
+  readonly #config: VaultOptions['config'];
 
   constructor(model: VaultModel, options: VaultOptions = {}) {
     super();
     this.#model = model;
     this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
+    this.#config = options.config;
     this.adapter = new FileSystemAdapter(model.adapter, model.name, options.basePath ?? '');
     model.on((event) => this.#forward(event));
   }
@@ -62,6 +79,14 @@ export class Vault extends Events {
       cb(file);
       if (file instanceof TFolder) pending.push(...file.children.reverse());
     }
+  }
+
+  /**
+   * Inoffiziell, aber verbreitet (Bauplan 6.2, Stufe 3): Wert aus `app.json` oder
+   * `appearance.json`, etwa `theme`, `accentColor` oder `useMarkdownLinks`.
+   */
+  getConfig(key: string): unknown {
+    return this.#config?.get(key) ?? APP_CONFIG_DEFAULTS[key];
   }
 
   getName(): string {

@@ -40,6 +40,7 @@ test('Community-Plugins laufen erst nach Freigabe', async ({ app, window, consol
     // In den Einstellungen freigeben.
     await window.keyboard.press('Control+Comma');
     const settings = window.locator('.modal.mod-settings');
+    await settings.locator('.vertical-tab-nav-item', { hasText: 'Community-Plugins' }).click();
     await expect(settings.locator('.vertical-tab-nav-item.is-active')).toHaveText(
       'Community-Plugins',
     );

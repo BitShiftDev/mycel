@@ -136,8 +136,21 @@ describe('PopoutWindows', () => {
     document.head.append(late);
     await Promise.resolve();
     expect(popout.document.head.lastElementChild?.textContent).toBe(late.textContent);
+
+    // Styles von Plugins stehen vor dem Theme, im Popout an derselben Stelle.
+    const anchor = document.head.querySelector('style[data-mycel-css="theme"]')!;
+    const pluginStyle = document.createElement('style');
+    pluginStyle.textContent = '.plugin { color: var(--text-accent); }';
+    document.head.insertBefore(pluginStyle, anchor);
+    await Promise.resolve();
+    const mirrored = [...popout.document.head.children];
+    const pluginIndex = mirrored.findIndex((el) => el.textContent === pluginStyle.textContent);
+    const themeIndex = mirrored.findIndex((el) => el.getAttribute('data-mycel-css') === 'theme');
+    expect(pluginIndex).toBeGreaterThanOrEqual(0);
+    expect(pluginIndex).toBe(themeIndex - 1);
     style.remove();
     late.remove();
+    pluginStyle.remove();
   });
 
   it('closes the window when its last tab moves back', async () => {

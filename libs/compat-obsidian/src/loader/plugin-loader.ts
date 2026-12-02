@@ -97,7 +97,7 @@ export class PluginLoader {
   /** Lädt das Plugin im Ordner `<configDir>/plugins/<folder>`. */
   async load(folder: string): Promise<Plugin> {
     if (!isSafePluginId(folder)) throw new PluginLoadError(folder, 'ungültiger Ordnername.');
-    const { vault, document } = workbenchOf(this.options.app);
+    const { vault, document, appearance } = workbenchOf(this.options.app);
     const dir = `${this.configDir}/plugins/${folder}`;
 
     const manifest = await this.readManifest(folder, dir);
@@ -130,9 +130,10 @@ export class PluginLoader {
       ? createElement(document, 'style', {
           text: await vault.read(stylesPath),
           attr: { 'data-plugin-id': manifest.id },
-          parent: document.head,
         })
       : null;
+    // Vor Theme und Snippets, damit Nutzer-CSS gewinnt wie bei Obsidian (Bauplan 7, „Themes“).
+    if (styleEl) document.head.insertBefore(styleEl, appearance.styleAnchor);
 
     try {
       await loadComponentAsync(plugin);

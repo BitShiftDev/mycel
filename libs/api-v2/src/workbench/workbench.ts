@@ -1,4 +1,5 @@
-import type { VaultAdapter } from '@mycel/core';
+import { VaultConfig, type VaultAdapter } from '@mycel/core';
+import { Appearance } from '../appearance/appearance';
 import { CommandRegistry } from '../commands/command-registry';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { EditorSuggestRegistry } from '../editor/editor-suggest';
@@ -38,6 +39,11 @@ export interface WorkbenchOptions {
   /** Container der Statusleiste, gestellt von der App-Shell. */
   readonly statusBarEl: HTMLElement;
   readonly icons?: IconRegistry;
+  /**
+   * Konfiguration des Vaults (`.obsidian/app.json`, `appearance.json`), schon geladen. Standard:
+   * eine ungelesene über `vault`, also die Voreinstellungen.
+   */
+  readonly config?: VaultConfig;
   /** Standard: aus `navigator` erkannt; für Kürzel mit `Mod`. */
   readonly isMac?: boolean;
 }
@@ -67,6 +73,8 @@ export class Workbench {
   readonly editorSuggests: EditorSuggestRegistry;
   /** Hover-Links für die Seitenvorschau: Quellen melden, die Vorschau hört zu. */
   readonly hoverLinks = new HoverLinks();
+  /** Farbschema, Theme und Snippets; meldet `css-change` (Bauplan 5, P3). */
+  readonly appearance: Appearance;
   private renderer: MarkdownRenderService | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
@@ -83,6 +91,11 @@ export class Workbench {
         : { commands: this.commands, isMac: options.isMac },
     );
     this.editorSuggests = new EditorSuggestRegistry(this.keymap);
+    this.appearance = new Appearance({
+      document: this.document,
+      adapter: this.vault,
+      config: options.config ?? new VaultConfig(this.vault),
+    });
   }
 
   /**

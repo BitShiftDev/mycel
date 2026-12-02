@@ -13,6 +13,7 @@ import { Vault } from '../vault/vault';
 import { Workspace } from '../workspace/workspace';
 import { bindWorkbench, workbenchOf } from './app-context';
 import { Commands } from './commands';
+import { CustomCss } from './custom-css';
 
 export { currentWorkbench, workbenchOf } from './app-context';
 
@@ -37,6 +38,7 @@ interface AppParts {
 const services = new WeakMap<App, AppServices>();
 const parts = new WeakMap<App, AppParts>();
 const commandsByApp = new WeakMap<App, Commands>();
+const customCssByApp = new WeakMap<App, CustomCss>();
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -96,6 +98,16 @@ export class App {
     return commands;
   }
 
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Theme und CSS-Snippets, siehe {@link CustomCss}. */
+  get customCss(): CustomCss {
+    let customCss = customCssByApp.get(this);
+    if (!customCss) {
+      customCss = new CustomCss(workbenchOf(this).appearance);
+      customCssByApp.set(this, customCss);
+    }
+    return customCss;
+  }
+
   /** Dunkles Theme aktiv? Themes schalten über die Klasse `theme-dark` am `body` (Bauplan 7). */
   isDarkMode(): boolean {
     return workbenchOf(this).document.body.classList.contains('theme-dark');
@@ -137,6 +149,7 @@ function partsOf(app: App): AppParts {
   const vault = new Vault(source.vault, {
     ...(source.basePath === undefined ? {} : { basePath: source.basePath }),
     ...(source.configDir === undefined ? {} : { configDir: source.configDir }),
+    config: workbench.appearance.config,
   });
   const metadataCache = new MetadataCache(source.metadataCache, vault);
   const workspace = new Workspace({

@@ -316,3 +316,19 @@
   border-radius: 4px;
   background: color-mix(in oklab, var(--background-modifier-error) 10%, transparent);
 }
+
+/* Schieberegler und Farbwähler, etwa im Tab „Darstellung“; Akzent über `accent-color`. */
+.setting-item-control input.slider {
+  width: 180px;
+  accent-color: var(--interactive-accent);
+}
+
+.setting-item-control input[type='color'] {
+  width: 44px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-modifier-form-field);
+  cursor: pointer;
+}

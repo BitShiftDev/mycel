@@ -199,7 +199,10 @@ export class PopoutWindows {
       if (clone instanceof HTMLLinkElement && node instanceof HTMLLinkElement)
         clone.href = node.href;
       copies.set(node, clone);
-      target.head.append(clone);
+      // An derselben Stelle wie im Hauptfenster: Plugin-Styles stehen dort vor Theme und Snippets.
+      let next = node.nextSibling;
+      while (next && !copies.has(next)) next = next.nextSibling;
+      target.head.insertBefore(clone, next ? (copies.get(next) ?? null) : null);
     };
     const copyAttributes = () => {
       for (const [from, to] of [
