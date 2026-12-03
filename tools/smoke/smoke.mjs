@@ -5,9 +5,9 @@
 // Jedes Plugin bekommt einen eigenen Start der App: Plugins ändern globale Objekte, ein
 // gemeinsamer Prozess würde Fehler dem falschen Plugin zuschreiben.
 import { _electron as electron } from '@playwright/test';
-import { access, mkdtemp, realpath, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { access } from 'node:fs/promises';
 import path from 'node:path';
+import { makeTempDir, removeTempDir, stopProcessTree, trackProcess } from './cleanup.mjs';
 import { createSmokeVault, readPluginManifest } from './vault.mjs';
 
 /**
@@ -58,7 +58,7 @@ const messageOf = (error) => (error instanceof Error ? error.message : String(er
  * @param {(error: string) => void} onError
  */
 async function launchApp(options, onError) {
-  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-smoke-profile-'));
+  const profile = await makeTempDir('mycel-smoke-profile-');
   const app = await electron
     .launch({
       args: [options.root],
@@ -67,13 +67,19 @@ async function launchApp(options, onError) {
       timeout: options.timeoutMs,
     })
     .catch(async (error) => {
-      await rm(profile, { recursive: true, force: true });
+      await removeTempDir(profile);
       throw error;
     });
+  // Das Handle jetzt holen: Nach `app.close()` wirft `app.process()` einen TypeError, weil
+  // Playwright das Objekt schon verworfen hat. Genau daran scheiterte früher jedes Aufräumen.
+  const child = app.process();
+  trackProcess(child);
   const close = async () => {
     await Promise.race([app.close(), sleep(5_000)]).catch(() => {});
-    app.process().kill();
-    await rm(profile, { recursive: true, force: true });
+    // Hängt `app.close()`, lebt die App noch; erst alle Chromium-Kinder beenden, sonst schreiben
+    // sie beim Herunterfahren weiter ins Profil, das gerade gelöscht wird.
+    await stopProcessTree(child);
+    await removeTempDir(profile);
   };
   try {
     const window = await app.firstWindow();
@@ -83,10 +89,13 @@ async function launchApp(options, onError) {
     window.on('pageerror', (error) => onError(error.stack ?? error.message));
     return { app, window, close };
   } catch (error) {
-    await close();
+    await close().catch(warnCleanup);
     throw error;
   }
 }
+
+/** @param {unknown} error */
+const warnCleanup = (error) => console.warn(`Aufräumen scheiterte: ${messageOf(error)}`);
 
 /**
  * Öffnet den Vault in `vaultRoot` über den ersetzten Ordnerdialog und vertraut ihm vorab, damit
@@ -138,7 +147,10 @@ async function withApp(options, onError, task) {
     return await Promise.race([launching.then(task), timeout]);
   } finally {
     clearTimeout(timer);
-    await launching.then((session) => session.close()).catch(() => {});
+    // Startfehler meldet schon `Promise.race`; ein Fehler beim Aufräumen soll das Ergebnis nicht
+    // ersetzen, aber auch nicht still verschwinden.
+    const session = await launching.catch(() => null);
+    await session?.close().catch(warnCleanup);
   }
 }
 
@@ -151,7 +163,7 @@ class TimeoutError extends Error {}
  * @returns {Promise<string[]>}
  */
 export async function runBaseline(options) {
-  const vaultRoot = await realpath(await mkdtemp(path.join(tmpdir(), 'mycel-smoke-vault-')));
+  const vaultRoot = await makeTempDir('mycel-smoke-vault-');
   /** @type {string[]} */
   const errors = [];
   try {
@@ -165,7 +177,7 @@ export async function runBaseline(options) {
       },
     );
   } finally {
-    await rm(vaultRoot, { recursive: true, force: true });
+    await removeTempDir(vaultRoot).catch(warnCleanup);
   }
   return errors;
 }
@@ -255,7 +267,7 @@ export async function smokeTestPlugin(pluginDir, options) {
 
   /** @type {SmokePhase} */
   let phase = 'laden';
-  const vaultRoot = await realpath(await mkdtemp(path.join(tmpdir(), 'mycel-smoke-vault-')));
+  const vaultRoot = await makeTempDir('mycel-smoke-vault-');
 
   /** @param {Awaited<ReturnType<typeof launchApp>>} session */
   const run = async (session) => {
@@ -315,7 +327,7 @@ export async function smokeTestPlugin(pluginDir, options) {
     if (error instanceof TimeoutError) result.timedOut = true;
     result.errors.push({ phase, message: `Smoke-Test brach ab: ${messageOf(error)}` });
   } finally {
-    await rm(vaultRoot, { recursive: true, force: true });
+    await removeTempDir(vaultRoot).catch(warnCleanup);
   }
   result.durationMs = Date.now() - started;
   return result;
