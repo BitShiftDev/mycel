@@ -41,6 +41,11 @@ export class MetadataCache extends Events {
     return this.#index.getCache(path);
   }
 
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Pfade aller Notizen mit Metadaten, etwa für Tag Wrangler. */
+  getCachedFiles(): string[] {
+    return this.#index.cachedPaths();
+  }
+
   getFirstLinkpathDest(linkpath: string, sourcePath: string): TFile | null {
     const file = this.#index.getFirstLinkpathDest(linkpath, sourcePath);
     return file ? wrapEntry(file, this.#vault) : null;

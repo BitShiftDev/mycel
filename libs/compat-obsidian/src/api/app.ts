@@ -14,6 +14,7 @@ import { Workspace } from '../workspace/workspace';
 import { bindWorkbench, workbenchOf } from './app-context';
 import { Commands } from './commands';
 import { CustomCss } from './custom-css';
+import { InternalPlugins, Plugins } from './plugins';
 
 export { currentWorkbench, workbenchOf } from './app-context';
 
@@ -39,6 +40,8 @@ const services = new WeakMap<App, AppServices>();
 const parts = new WeakMap<App, AppParts>();
 const commandsByApp = new WeakMap<App, Commands>();
 const customCssByApp = new WeakMap<App, CustomCss>();
+const pluginsByApp = new WeakMap<App, Plugins>();
+const internalPluginsByApp = new WeakMap<App, InternalPlugins>();
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -106,6 +109,31 @@ export class App {
       customCssByApp.set(this, customCss);
     }
     return customCss;
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Community-Plugins, siehe {@link Plugins}. */
+  get plugins(): Plugins {
+    let plugins = pluginsByApp.get(this);
+    if (!plugins) {
+      plugins = new Plugins(this);
+      pluginsByApp.set(this, plugins);
+    }
+    return plugins;
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): eingebaute Funktionen, siehe {@link InternalPlugins}. */
+  get internalPlugins(): InternalPlugins {
+    let internalPlugins = internalPluginsByApp.get(this);
+    if (!internalPlugins) {
+      internalPlugins = new InternalPlugins();
+      internalPluginsByApp.set(this, internalPlugins);
+    }
+    return internalPlugins;
+  }
+
+  /** Inoffiziell: `obsidian` für das dunkle, `moonstone` für das helle Farbschema (Bauplan 7). */
+  getTheme(): 'obsidian' | 'moonstone' {
+    return this.isDarkMode() ? 'obsidian' : 'moonstone';
   }
 
   /** Dunkles Theme aktiv? Themes schalten über die Klasse `theme-dark` am `body` (Bauplan 7). */

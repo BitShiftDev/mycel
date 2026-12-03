@@ -1,0 +1,166 @@
+import type { App } from './app';
+import type { Plugin, PluginManifest } from './plugin';
+
+/**
+ * Was `app.plugins` über die Community-Plugins wissen muss. `CommunityPlugins` meldet sich damit
+ * an; ohne Anmeldung (etwa in Tests) sieht `app.plugins` keine Plugins.
+ */
+export interface CommunityPluginSource {
+  /** Eingeschränkter Modus: Plugins laufen nicht (Bauplan 6.4). */
+  readonly restricted: boolean;
+  /** Manifeste aller installierten Plugins. */
+  manifests(): PluginManifest[];
+  enabledIds(): readonly string[];
+  loadedIds(): string[];
+  getPlugin(id: string): Plugin | undefined;
+  setEnabled(id: string, enabled: boolean): Promise<void>;
+  refresh(): Promise<void>;
+}
+
+const sources = new WeakMap<App, CommunityPluginSource>();
+
+/** Verbindet `app.plugins` mit der Verwaltung der Community-Plugins; nicht Teil der Plugin-API. */
+export function attachCommunityPlugins(app: App, source: CommunityPluginSource): void {
+  sources.set(app, source);
+}
+
+const EMPTY_SOURCE: CommunityPluginSource = {
+  restricted: true,
+  manifests: () => [],
+  enabledIds: () => [],
+  loadedIds: () => [],
+  getPlugin: () => undefined,
+  setEnabled: () => Promise.resolve(),
+  refresh: () => Promise.resolve(),
+};
+
+/**
+ * Inoffiziell, aber von vielen Plugins genutzt (Bauplan 6.2, Stufe 3; im Korpus 41 von 100):
+ * `app.plugins` mit den geladenen Plugins, ihren Manifesten und den aktivierten IDs. Die Form
+ * folgt den offenen Typen von obsidian-typings und den Quelltexten der Plugins, die sie nutzen.
+ *
+ * Aktivieren und Deaktivieren schreibt in Mycel immer `community-plugins.json`; die Varianten
+ * „…AndSave“ und ohne verhalten sich deshalb gleich.
+ */
+export class Plugins {
+  readonly #app: App;
+
+  constructor(app: App) {
+    this.#app = app;
+  }
+
+  get #source(): CommunityPluginSource {
+    return sources.get(this.#app) ?? EMPTY_SOURCE;
+  }
+
+  /** Geladene Plugins nach ID. */
+  get plugins(): Record<string, Plugin> {
+    const source = this.#source;
+    const result: Record<string, Plugin> = {};
+    for (const id of source.loadedIds()) {
+      const plugin = source.getPlugin(id);
+      if (plugin) result[id] = plugin;
+    }
+    return result;
+  }
+
+  /** Manifeste aller installierten Plugins nach ID. */
+  get manifests(): Record<string, PluginManifest> {
+    return Object.fromEntries(this.#source.manifests().map((manifest) => [manifest.id, manifest]));
+  }
+
+  /** IDs aus `community-plugins.json`. */
+  get enabledPlugins(): Set<string> {
+    return new Set(this.#source.enabledIds());
+  }
+
+  getPlugin(id: string): Plugin | null {
+    return this.#source.getPlugin(id) ?? null;
+  }
+
+  /** Ob Community-Plugins laufen dürfen, also der eingeschränkte Modus aus ist. */
+  isEnabled(): boolean {
+    return !this.#source.restricted;
+  }
+
+  async enablePlugin(id: string): Promise<boolean> {
+    await this.#source.setEnabled(id, true);
+    return this.#source.getPlugin(id) !== undefined;
+  }
+
+  enablePluginAndSave(id: string): Promise<boolean> {
+    return this.enablePlugin(id);
+  }
+
+  disablePlugin(id: string): Promise<void> {
+    return this.#source.setEnabled(id, false);
+  }
+
+  disablePluginAndSave(id: string): Promise<void> {
+    return this.disablePlugin(id);
+  }
+
+  loadManifests(): Promise<void> {
+    return this.#source.refresh();
+  }
+}
+
+/** Ein eingebautes Plugin, wie `app.internalPlugins` es beschreibt. */
+export interface InternalPluginInstance {
+  readonly id: string;
+  readonly name: string;
+  /** Einstellungen des eingebauten Plugins; Mycel hat dafür noch keine eigenen. */
+  readonly options: Record<string, unknown>;
+}
+
+export interface InternalPluginWrapper {
+  readonly enabled: boolean;
+  readonly instance: InternalPluginInstance;
+  readonly _loaded: boolean;
+}
+
+/**
+ * Eingebaute Funktionen von Mycel unter den IDs, unter denen Plugins die Gegenstücke abfragen.
+ * Was fehlt (etwa `daily-notes`, `templates`, `bookmarks`), liefert `null`, so wie ein
+ * abgeschaltetes Kern-Plugin.
+ */
+const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string])[] = [
+  ['backlink', 'Backlinks'],
+  ['command-palette', 'Befehlspalette'],
+  ['file-explorer', 'Dateibaum'],
+  ['global-search', 'Suche'],
+  ['outgoing-link', 'Ausgehende Links'],
+  ['page-preview', 'Seitenvorschau'],
+  ['slash-command', 'Slash-Befehle'],
+  ['switcher', 'Schnellwechsler'],
+  ['tag-pane', 'Tags'],
+];
+
+/**
+ * Inoffiziell (Bauplan 6.2, Stufe 3; im Korpus 29 von 100): `app.internalPlugins`. Plugins fragen
+ * damit vor allem, ob ein Kern-Plugin aktiv ist und welche Einstellungen es hat. Die Instanzen
+ * tragen nur `id`, `name` und `options`; Methoden der Kern-Plugins fehlen noch.
+ */
+export class InternalPlugins {
+  readonly plugins: Record<string, InternalPluginWrapper> = Object.fromEntries(
+    INTERNAL_PLUGINS.map(([id, name]) => [
+      id,
+      { enabled: true, _loaded: true, instance: { id, name, options: {} } },
+    ]),
+  );
+
+  getPluginById(id: string): InternalPluginWrapper | null {
+    return this.plugins[id] ?? null;
+  }
+
+  getEnabledPluginById(id: string): InternalPluginInstance | null {
+    const wrapper = this.getPluginById(id);
+    return wrapper?.enabled ? wrapper.instance : null;
+  }
+
+  getEnabledPlugins(): InternalPluginInstance[] {
+    return Object.values(this.plugins)
+      .filter((wrapper) => wrapper.enabled)
+      .map((wrapper) => wrapper.instance);
+  }
+}

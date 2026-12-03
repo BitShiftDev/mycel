@@ -92,6 +92,8 @@ export async function createSmokeVault(root, plugin) {
   }
   const configDir = path.join(root, '.obsidian');
   await mkdir(configDir, { recursive: true });
+  // Obsidian legt app.json in jedem Vault an; Plugins wie Make.md lesen sie ungeprüft.
+  await writeFile(path.join(configDir, 'app.json'), '{}\n');
   if (!plugin) return;
 
   const target = path.join(configDir, 'plugins', plugin.id);

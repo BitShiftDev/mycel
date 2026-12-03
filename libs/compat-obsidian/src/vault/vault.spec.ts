@@ -209,6 +209,7 @@ describe('MetadataCache', () => {
     expect(metadataCache.unresolvedLinks['Start.md']).toEqual({ Fehlt: 1 });
     expect(metadataCache.fileToLinktext(vault.getFileByPath('Ordner/Ziel.md')!, '')).toBe('Ziel');
     expect(metadataCache.getTags()).toEqual({ '#projekt': 1, '#idee': 1 });
+    expect(metadataCache.getCachedFiles()).toContain('Start.md');
   });
 
   it('lists backlinks per source in the shape plugins read', async () => {

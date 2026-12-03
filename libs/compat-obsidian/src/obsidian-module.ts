@@ -24,7 +24,14 @@ import { App } from './api/app';
 import { Component } from './api/component';
 import { debounce } from './api/debounce';
 import { Events } from './api/events';
-import { addIcon, getIcon, getIconIds, setIcon } from './api/icons';
+import {
+  arrayBufferToBase64,
+  arrayBufferToHex,
+  base64ToArrayBuffer,
+  hexToArrayBuffer,
+} from './api/binary';
+import { addIcon, getIcon, getIconIds, removeIcon, setIcon } from './api/icons';
+import { setTooltip } from './api/tooltip';
 import { getLanguage } from './api/language';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
 import { Platform } from './api/platform';
@@ -42,8 +49,12 @@ import {
   AbstractTextComponent,
   BaseComponent,
   ButtonComponent,
+  ColorComponent,
   DropdownComponent,
   ExtraButtonComponent,
+  MomentFormatComponent,
+  ProgressBarComponent,
+  SearchComponent,
   SliderComponent,
   TextAreaComponent,
   TextComponent,
@@ -51,7 +62,10 @@ import {
   ValueComponent,
 } from './ui/components';
 import { EditorSuggest } from './ui/editor-suggest';
+import { ConfirmationButton, ConfirmationModal } from './ui/confirmation-modal';
+import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 import { Modal } from './ui/modal';
+import { SettingGroup, SettingPage } from './ui/setting-group';
 import { PopoverSuggest } from './ui/popover-suggest';
 import { Notice } from './ui/notice';
 import { Setting } from './ui/setting';
@@ -76,7 +90,10 @@ const publicApi = {
   App,
   BaseComponent,
   ButtonComponent,
+  ColorComponent,
   Component,
+  ConfirmationButton,
+  ConfirmationModal,
   DropdownComponent,
   EditableFileView,
   Editor,
@@ -96,24 +113,32 @@ const publicApi = {
   MarkdownRenderChild,
   MarkdownRenderer,
   MarkdownView,
+  Menu,
+  MenuItem,
+  MenuSeparator,
   MetadataCache,
   Modal,
+  MomentFormatComponent,
   Notice,
   Platform,
   Plugin,
   PluginSettingTab,
   PopoverSuggest,
+  ProgressBarComponent,
   Scope,
+  SearchComponent,
   Setting,
+  SettingGroup,
+  SettingPage,
   SettingTab,
   SliderComponent,
   SuggestModal,
   TAbstractFile,
+  TFile,
+  TFolder,
   TextAreaComponent,
   TextComponent,
   TextFileView,
-  TFile,
-  TFolder,
   ToggleComponent,
   ValueComponent,
   Vault,
@@ -122,6 +147,9 @@ const publicApi = {
   WorkspaceLeaf,
   addIcon,
   apiVersion: COMPAT_API_VERSION,
+  arrayBufferToBase64,
+  arrayBufferToHex,
+  base64ToArrayBuffer,
   debounce,
   editorEditorField,
   editorInfoField,
@@ -133,6 +161,7 @@ const publicApi = {
   getIconIds,
   getLanguage,
   getLinkpath,
+  hexToArrayBuffer,
   moment,
   normalizePath,
   parseFrontMatterAliases,
@@ -143,11 +172,13 @@ const publicApi = {
   parseYaml,
   prepareFuzzySearch,
   prepareSimpleSearch,
+  removeIcon,
   renderMatches,
   renderResults,
   requireApiVersion,
   resolveSubpath,
   setIcon,
+  setTooltip,
   sortSearchResults,
   stringifyYaml,
 };

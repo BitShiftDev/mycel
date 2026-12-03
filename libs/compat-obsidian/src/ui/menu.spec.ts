@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { IconRegistry, MemoryVaultAdapter, Workbench } from '@mycel/api-v2';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../api/app';
+import { Component } from '../api/component';
+import { Menu } from './menu';
+
+beforeEach(() => {
+  new App(
+    new Workbench({
+      document,
+      vault: new MemoryVaultAdapter({}),
+      ribbonEl: document.createElement('div'),
+      statusBarEl: document.createElement('div'),
+      icons: new IconRegistry([['check', '<svg xmlns="http://www.w3.org/2000/svg"></svg>']]),
+    }),
+  );
+});
+
+afterEach(() => document.body.replaceChildren());
+
+const titles = () =>
+  [...document.querySelectorAll('.menu > *')].map((el) =>
+    el.classList.contains('menu-separator') ? '—' : el.textContent,
+  );
+
+describe('Menu', () => {
+  it('builds items through the callbacks and runs the chosen one', () => {
+    const onClick = vi.fn();
+    const menu = new Menu()
+      .addItem((item) => item.setTitle('Öffnen').setIcon('check').onClick(onClick))
+      .addSeparator()
+      .addItem((item) => item.setTitle('Gesperrt').setDisabled(true))
+      .addItem((item) => item.setTitle('Aktiv').setChecked(true));
+    const onHide = vi.fn();
+    menu.onHide(onHide);
+    menu.showAtPosition({ x: 5, y: 5 });
+
+    expect(titles()).toEqual(['Öffnen', '—', 'Gesperrt', 'Aktiv']);
+    expect(document.querySelector('[aria-checked="true"]')?.textContent).toBe('Aktiv');
+    document.querySelector<HTMLElement>('.menu-item')!.click();
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(document.querySelector('.menu')).toBeNull();
+    expect(onHide).toHaveBeenCalledOnce();
+  });
+
+  it('groups items by section in the order the sections first appear', () => {
+    new Menu()
+      .addItem((item) => item.setTitle('A1').setSection('a'))
+      .addItem((item) => item.setTitle('B1').setSection('b'))
+      .addItem((item) => item.setTitle('A2').setSection('a'))
+      .showAtPosition({ x: 0, y: 0 });
+    expect(titles()).toEqual(['A1', 'A2', '—', 'B1']);
+  });
+
+  it('is a component that loads while shown', () => {
+    const menu = new Menu().addItem((item) => item.setTitle('x'));
+    const child = new Component();
+    const unloaded = vi.spyOn(child, 'onunload');
+    menu.showAtPosition({ x: 0, y: 0 });
+    menu.addChild(child);
+    menu.hide();
+    expect(unloaded).toHaveBeenCalledOnce();
+  });
+
+  it('opens at the event when created with forEvent', async () => {
+    const target = document.body.appendChild(document.createElement('div'));
+    const event = new MouseEvent('contextmenu', { clientX: 3, clientY: 4 });
+    Object.defineProperty(event, 'target', { value: target });
+    Menu.forEvent(event).addItem((item) => item.setTitle('Später ergänzt'));
+    await Promise.resolve();
+    expect(titles()).toEqual(['Später ergänzt']);
+  });
+});

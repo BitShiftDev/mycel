@@ -1,3 +1,4 @@
+import moment from 'moment';
 import { setIcon } from '../api/icons';
 import { createChild } from '../dom/create-element';
 
@@ -353,6 +354,210 @@ export class SliderComponent extends ValueComponent<number> {
 
   onChange(callback: (value: number) => unknown): this {
     this.#callback = callback;
+    return this;
+  }
+}
+
+/** Farbe in `#rrggbb`, wie `HexString` in `obsidian.d.ts`. */
+export type HexString = string;
+
+/** Rot, Grün, Blau je 0–255. */
+export interface RGB {
+  r: number;
+  g: number;
+  b: number;
+}
+
+/** Farbton 0–360, Sättigung und Helligkeit 0–100. */
+export interface HSL {
+  h: number;
+  s: number;
+  l: number;
+}
+
+/** Liest `#rgb` oder `#rrggbb`; Ungültiges wird Schwarz. */
+export function hexToRgb(hex: string): RGB {
+  let digits = hex.trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(digits)) digits = [...digits].map((d) => d + d).join('');
+  if (!/^[0-9a-f]{6}$/i.test(digits)) return { r: 0, g: 0, b: 0 };
+  const value = Number.parseInt(digits, 16);
+  return { r: (value >> 16) & 0xff, g: (value >> 8) & 0xff, b: value & 0xff };
+}
+
+/** Rechnet RGB in HSL um, gerundet auf ganze Zahlen wie in `obsidian.d.ts` beschrieben. */
+export function rgbToHsl({ r, g, b }: RGB): HSL {
+  const [red, green, blue] = [r / 255, g / 255, b / 255];
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const lightness = (max + min) / 2;
+  const delta = max - min;
+  if (delta === 0) return { h: 0, s: 0, l: Math.round(lightness * 100) };
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1));
+  let hue: number;
+  if (max === red) hue = ((green - blue) / delta) % 6;
+  else if (max === green) hue = (blue - red) / delta + 2;
+  else hue = (red - green) / delta + 4;
+  return {
+    h: Math.round((hue * 60 + 360) % 360),
+    s: Math.round(saturation * 100),
+    l: Math.round(lightness * 100),
+  };
+}
+
+/** Farbwähler: `<input type="color">` (Bauplan 6.2, Stufe 1). */
+export class ColorComponent extends ValueComponent<string> {
+  colorPickerEl: HTMLInputElement;
+  #callback: ((value: string) => unknown) | undefined;
+
+  constructor(containerEl: HTMLElement) {
+    super();
+    this.colorPickerEl = createChild(containerEl, 'input', { type: 'color' });
+    this.colorPickerEl.addEventListener('input', () => void this.#callback?.(this.getValue()));
+  }
+
+  override setDisabled(disabled: boolean): this {
+    super.setDisabled(disabled);
+    this.colorPickerEl.disabled = disabled;
+    return this;
+  }
+
+  getValue(): HexString {
+    return this.colorPickerEl.value;
+  }
+
+  getValueRgb(): RGB {
+    return hexToRgb(this.getValue());
+  }
+
+  getValueHsl(): HSL {
+    return rgbToHsl(this.getValueRgb());
+  }
+
+  setValue(value: HexString): this {
+    this.colorPickerEl.value = value;
+    return this;
+  }
+
+  setValueRgb(rgb: RGB): this {
+    const hex = [rgb.r, rgb.g, rgb.b]
+      .map((part) =>
+        Math.max(0, Math.min(255, Math.round(part)))
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('');
+    return this.setValue(`#${hex}`);
+  }
+
+  onChange(callback: (value: string) => unknown): this {
+    this.#callback = callback;
+    return this;
+  }
+}
+
+/** Suchfeld mit Löschknopf, in `.search-input-container` wie in Themes erwartet. */
+export class SearchComponent extends AbstractTextComponent<HTMLInputElement> {
+  clearButtonEl: HTMLElement;
+
+  constructor(containerEl: HTMLElement) {
+    const wrapperEl = createChild(containerEl, 'div', 'search-input-container');
+    super(
+      createChild(wrapperEl, 'input', {
+        type: 'search',
+        attr: { enterkeyhint: 'search', spellcheck: false },
+      }),
+    );
+    this.clearButtonEl = createChild(wrapperEl, 'div', {
+      cls: 'search-input-clear-button',
+      attr: { 'aria-label': 'Suche leeren' },
+    });
+    this.clearButtonEl.addEventListener('click', () => {
+      this.inputEl.value = '';
+      this.onChanged();
+      this.inputEl.focus();
+    });
+    this.#toggleClear();
+  }
+
+  override setValue(value: string): this {
+    super.setValue(value);
+    this.#toggleClear();
+    return this;
+  }
+
+  override onChanged(): void {
+    this.#toggleClear();
+    super.onChanged();
+  }
+
+  #toggleClear(): void {
+    this.clearButtonEl.toggleAttribute('hidden', this.inputEl.value === '');
+  }
+}
+
+/** Textfeld für ein Moment-Format mit Beispielausgabe in `sampleEl`. */
+export class MomentFormatComponent extends TextComponent {
+  sampleEl: HTMLElement;
+  #defaultFormat = '';
+
+  constructor(containerEl: HTMLElement) {
+    super(containerEl);
+    this.sampleEl = createChild(containerEl, 'span', 'u-pop');
+  }
+
+  setDefaultFormat(defaultFormat: string): this {
+    this.#defaultFormat = defaultFormat;
+    this.setPlaceholder(defaultFormat);
+    this.updateSample();
+    return this;
+  }
+
+  setSampleEl(sampleEl: HTMLElement): this {
+    this.sampleEl = sampleEl;
+    this.updateSample();
+    return this;
+  }
+
+  override setValue(value: string): this {
+    super.setValue(value);
+    this.updateSample();
+    return this;
+  }
+
+  override onChanged(): void {
+    this.updateSample();
+    super.onChanged();
+  }
+
+  updateSample(): void {
+    this.sampleEl.textContent = moment().format(this.getValue() || this.#defaultFormat);
+  }
+}
+
+/** Fortschrittsbalken 0–100 in `.setting-progress-bar`. */
+export class ProgressBarComponent extends ValueComponent<number> {
+  progressBar: HTMLElement;
+  #lineEl: HTMLElement;
+  #value = 0;
+
+  constructor(containerEl: HTMLElement) {
+    super();
+    this.progressBar = createChild(containerEl, 'div', {
+      cls: 'setting-progress-bar',
+      attr: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' },
+    });
+    this.#lineEl = createChild(this.progressBar, 'div', 'setting-progress-bar-inner');
+    this.setValue(0);
+  }
+
+  getValue(): number {
+    return this.#value;
+  }
+
+  setValue(value: number): this {
+    this.#value = Math.max(0, Math.min(100, value));
+    this.#lineEl.style.width = `${this.#value}%`;
+    this.progressBar.setAttribute('aria-valuenow', String(this.#value));
     return this;
   }
 }

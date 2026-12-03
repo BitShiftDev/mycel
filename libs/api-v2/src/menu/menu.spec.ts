@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IconRegistry } from '../icons/icon-registry';
 import { Menu } from './menu';
 
-const icons = new IconRegistry([['x', '<svg xmlns="http://www.w3.org/2000/svg"></svg>']]);
+const icons = new IconRegistry([
+  ['x', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+  ['check', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+]);
 
 function key(target: Element, name: string): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
@@ -34,6 +37,28 @@ describe('Menu', () => {
     ]);
     expect(menuEl?.querySelector('.menu-item-icon svg.svg-icon.x')).not.toBeNull();
     expect(document.activeElement?.textContent).toBe('Schließen');
+  });
+
+  it('shows check marks, labels and titles given as DOM', () => {
+    const onClick = vi.fn();
+    const title = document.createDocumentFragment();
+    title.append('Fett ', Object.assign(document.createElement('b'), { textContent: 'markiert' }));
+    new Menu(icons)
+      .addItem({ title: 'Gruppe', label: true, onClick })
+      .addItem({ title, checked: true, onClick })
+      .addItem({ title: 'Aus', checked: false, onClick })
+      .showAtPosition({ x: 0, y: 0 }, document);
+
+    const [labelEl, onEl, offEl] = document.querySelectorAll<HTMLElement>('.menu-item');
+    expect(labelEl?.className).toBe('menu-item is-disabled is-label');
+    expect(onEl?.querySelector('.menu-item-title b')?.textContent).toBe('markiert');
+    expect(onEl?.getAttribute('aria-checked')).toBe('true');
+    expect(onEl?.querySelector('.mod-checked svg')).not.toBeNull();
+    expect(offEl?.querySelector('.mod-checked')).toBeNull();
+    expect(document.activeElement).toBe(onEl);
+
+    labelEl?.click();
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('runs the chosen item once and closes', () => {

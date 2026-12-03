@@ -23,7 +23,8 @@ import { EditorSuggests } from '../ui/editor-suggest';
 import type { TFile } from '../vault/files';
 import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
-import type { View } from './view';
+import { InternalView } from './internal-view';
+import { FileView, type View } from './view';
 import { WorkspaceLeaf, type OpenViewState } from './workspace-leaf';
 
 /** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
@@ -195,6 +196,16 @@ export class Workspace extends Events {
   getActiveViewOfType<T extends View>(type: ViewConstructor<T>): T | null {
     const view = this.activeLeaf?.view;
     return view instanceof type ? view : null;
+  }
+
+  /**
+   * Inoffiziell: die View im aktiven Tab, wenn sie eine Datei zeigt, sonst `null`. Das sind
+   * `FileView`s und eigene Views von Mycel mit Datei, etwa die Notiz im Editor.
+   */
+  getActiveFileView(): View | null {
+    const view = this.activeLeaf?.view ?? null;
+    if (view instanceof FileView) return view;
+    return view instanceof InternalView && view.file ? view : null;
   }
 
   /** Datei im zuletzt aktiven Inhalts-Tab, auch wenn gerade eine Seitenleiste den Fokus hat. */

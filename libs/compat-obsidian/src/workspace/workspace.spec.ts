@@ -184,6 +184,19 @@ describe('Workspace', () => {
     expect(workspace.getLastOpenFiles()).toEqual(['Eins.md']);
   });
 
+  it('reports the active file view and ignores state for closed tabs', async () => {
+    const { workspace, vault } = await setup();
+    expect(workspace.getActiveFileView()).toBeNull();
+    const leaf = workspace.getLeaf();
+    await leaf.openFile(vault.getFileByPath('Eins.md')!);
+    expect(workspace.getActiveFileView()).toBe(leaf.view);
+
+    leaf.detach();
+    await expect(
+      leaf.setViewState({ type: 'note', state: { file: 'Zwei.md' } }),
+    ).resolves.toBeUndefined();
+  });
+
   it('opens link text through the link resolution of the index', async () => {
     const { workspace, vault } = await setup();
     await workspace.openLinkText('Zwei', 'Eins.md');

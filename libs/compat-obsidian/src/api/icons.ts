@@ -1,3 +1,4 @@
+import type { Disposable } from '@mycel/api-v2';
 import { currentWorkbench } from './app-context';
 
 /** Fügt `parent` das Icon hinzu; unbekannte Namen zeigen den Platzhalter (Bauplan 8.1). */
@@ -26,5 +27,15 @@ export function addIcon(iconId: string, svgContent: string): void {
   const source = svgContent.trimStart().startsWith('<svg')
     ? svgContent
     : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor">${svgContent}</svg>`;
-  currentWorkbench().icons.add(iconId, source);
+  addedIcons.get(iconId)?.dispose();
+  addedIcons.set(iconId, currentWorkbench().icons.add(iconId, source));
+}
+
+/** Icons, die Plugins mit `addIcon` angemeldet haben; nur diese kann `removeIcon` entfernen. */
+const addedIcons = new Map<string, Disposable>();
+
+/** Entfernt ein Icon, das ein Plugin mit {@link addIcon} angemeldet hat. */
+export function removeIcon(iconId: string): void {
+  addedIcons.get(iconId)?.dispose();
+  addedIcons.delete(iconId);
 }

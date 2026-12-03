@@ -1,5 +1,6 @@
 import { toDisposable, type Disposable } from '@mycel/api-v2';
 import { workbenchOf } from '../api/app-context';
+import { attachCommunityPlugins } from '../api/plugins';
 import type { App } from '../api/app';
 import { pluginRegistrations, type Plugin, type PluginManifest } from '../api/plugin';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from '../loader/manifest';
@@ -96,12 +97,29 @@ export class CommunityPlugins {
   private disposed = false;
 
   constructor(private readonly options: CommunityPluginsOptions) {
+    // Im Getter des Objektliterals unten wäre `this` das Literal, nicht die Verwaltung.
+    const manager = this;
     this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
     this.loader = new PluginLoader({
       app: options.app,
       configDir: this.configDir,
       nativeRequire: options.nativeRequire,
       ...(options.sharedModules === undefined ? {} : { sharedModules: options.sharedModules }),
+    });
+    // `app.plugins` für Plugins, die einander finden wollen (Bauplan 6.2, Stufe 3).
+    attachCommunityPlugins(options.app, {
+      get restricted() {
+        return manager.restricted;
+      },
+      manifests: () =>
+        [...manager.installed.values()].flatMap((entry) =>
+          entry.manifest ? [entry.manifest] : [],
+        ),
+      enabledIds: () => manager.enabledIds(),
+      loadedIds: () => manager.loader.loadedIds(),
+      getPlugin: (id) => manager.getPlugin(id),
+      setEnabled: (id, enabled) => manager.setEnabled(id, enabled),
+      refresh: () => manager.refresh(),
     });
   }
 

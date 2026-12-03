@@ -94,6 +94,9 @@ export class WorkspaceLeaf extends Events {
   }
 
   async setViewState(viewState: ViewState, _eState?: unknown): Promise<void> {
+    // Plugins halten Tabs über das Schließen hinaus fest (Markmind setzt beim Entladen noch den
+    // Zustand); ein geschlossener Tab nimmt nichts mehr an, statt zu werfen.
+    if (this.#leaf.workspace.getLeafById(this.#leaf.id) !== this.#leaf) return;
     await this.#leaf.setViewState({
       type: viewState.type,
       ...(viewState.state ? { state: viewState.state } : {}),

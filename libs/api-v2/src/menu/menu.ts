@@ -2,11 +2,16 @@ import type { IconRegistry } from '../icons/icon-registry';
 
 /** Ein Eintrag im Menü. */
 export interface MenuItemOptions {
-  readonly title: string;
+  /** Text oder fertiges DOM (`DocumentFragment` von Plugins), das kopiert wird. */
+  readonly title: string | DocumentFragment;
   readonly icon?: string;
   readonly disabled?: boolean;
   /** Ein Eintrag mit Warncharakter, etwa „Schließen“ oder „Löschen“. */
   readonly warning?: boolean;
+  /** Zeigt ein Häkchen; `undefined` heißt: kein Schalter. */
+  readonly checked?: boolean;
+  /** Reine Beschriftung, nicht auswählbar. */
+  readonly label?: boolean;
   onClick(event: MouseEvent | KeyboardEvent): unknown;
 }
 
@@ -123,11 +128,14 @@ export class Menu {
     }
     const itemEl = document.createElement('div');
     itemEl.className = 'menu-item';
-    itemEl.setAttribute('role', 'menuitem');
+    const checkable = entry.checked !== undefined;
+    itemEl.setAttribute('role', checkable ? 'menuitemcheckbox' : 'menuitem');
     itemEl.tabIndex = -1;
-    itemEl.classList.toggle('is-disabled', entry.disabled === true);
+    itemEl.classList.toggle('is-disabled', entry.disabled === true || entry.label === true);
+    itemEl.classList.toggle('is-label', entry.label === true);
     itemEl.classList.toggle('is-warning', entry.warning === true);
     if (entry.disabled) itemEl.setAttribute('aria-disabled', 'true');
+    if (checkable) itemEl.setAttribute('aria-checked', String(entry.checked));
 
     const iconEl = document.createElement('div');
     iconEl.className = 'menu-item-icon';
@@ -135,8 +143,17 @@ export class Menu {
     if (svg) iconEl.append(svg);
     const titleEl = document.createElement('div');
     titleEl.className = 'menu-item-title';
-    titleEl.textContent = entry.title;
+    if (typeof entry.title === 'string') titleEl.textContent = entry.title;
+    else titleEl.append(document.importNode(entry.title, true));
     itemEl.append(iconEl, titleEl);
+    if (entry.checked) {
+      const checkEl = document.createElement('div');
+      checkEl.className = 'menu-item-icon mod-checked';
+      const check = this.icons?.createElement(document, 'check');
+      if (check) checkEl.append(check);
+      itemEl.append(checkEl);
+    }
+    if (entry.label) return itemEl;
 
     itemEl.addEventListener('click', (event) => this.select(entry, event));
     itemEl.addEventListener('pointermove', () => {
@@ -152,7 +169,7 @@ export class Menu {
   }
 
   private select(entry: MenuItemOptions, event: MouseEvent | KeyboardEvent): void {
-    if (entry.disabled) return;
+    if (entry.disabled || entry.label) return;
     this.hide();
     entry.onClick(event);
   }

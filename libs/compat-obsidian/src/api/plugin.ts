@@ -86,6 +86,9 @@ export function protocolHandler(app: App, action: string): ObsidianProtocolHandl
   return protocolHandlers.get(app)?.get(action);
 }
 
+/** Codeblock-Sprachen je Plugin (kleingeschrieben), damit erneutes Anmelden ersetzt. */
+const pluginCodeBlocks = new WeakMap<Plugin, Map<string, Disposable>>();
+
 /** Angemeldete View-Typen je Plugin, für die Diagnose (Bauplan 10, Schritt 2). */
 const pluginViewTypes = new WeakMap<Plugin, Set<string>>();
 
@@ -255,11 +258,18 @@ export abstract class Plugin extends Component {
     ) => Promise<unknown> | void,
     sortOrder?: number,
   ): MarkdownPostProcessor {
+    // Dieselbe Sprache noch einmal vom selben Plugin ersetzt den alten Handler; Admonition meldet
+    // seine Typen beim Neuaufbau erneut an. Gegen fremde Plugins bleibt der Konflikt ein Fehler.
+    const languages = pluginCodeBlocks.get(this) ?? new Map<string, Disposable>();
+    pluginCodeBlocks.set(this, languages);
+    const key = language.toLowerCase();
+    languages.get(key)?.dispose();
     const registration = workbenchOf(this.app).postProcessors.registerCodeBlock(
       language,
       adaptCodeBlockHandler(handler),
       sortOrder,
     );
+    languages.set(key, registration);
     registerDisposable(this, registration);
     return MarkdownPreviewRenderer.createCodeBlockPostProcessor(language, handler);
   }
@@ -306,9 +316,17 @@ export abstract class Plugin extends Component {
     return notSupported('Plugin.registerBasesView');
   }
 
-  registerCliHandler(): never {
-    return notSupported('Plugin.registerCliHandler');
-  }
+  /**
+   * Nimmt einen Befehl für die Kommandozeile an. Mycel hat noch kein CLI (Bauplan 5, P6); der
+   * Handler wird nie aufgerufen, aber Plugins wie Excalidraw melden ihn in `onload()` an und
+   * scheiterten sonst ganz.
+   */
+  registerCliHandler(
+    _command: string,
+    _description: string,
+    _flags: Record<string, unknown> | null,
+    _handler: (params: Record<string, unknown>) => string | Promise<string>,
+  ): void {}
 }
 
 /**

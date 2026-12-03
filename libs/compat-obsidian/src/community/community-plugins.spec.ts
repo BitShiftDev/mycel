@@ -55,12 +55,13 @@ function setup(files: Record<string, string>, trusted = false) {
       isTrusted = value;
     }),
   };
+  const app = new App(workbench);
   manager = new CommunityPlugins({
-    app: new App(workbench),
+    app,
     trust,
     nativeRequire: (id) => ({ native: id }),
   });
-  return { vault, workbench, trust, manager };
+  return { vault, workbench, trust, manager, app };
 }
 
 const ribbon = () => document.querySelector('.mycel-sample-ribbon');
@@ -206,6 +207,43 @@ describe('CommunityPlugins', () => {
       loaded: false,
       viewTypes: [],
     });
+  });
+
+  it('lets plugins find each other through app.plugins', async () => {
+    const { manager, workbench } = setup(
+      {
+        '.obsidian/community-plugins.json': '["mycel-sample", "broken"]',
+        ...sampleFiles(),
+        ...brokenPlugin('broken', 'throw new Error("kaputt")'),
+      },
+      true,
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await manager.start();
+    const app = manager.getPlugin('mycel-sample')!.app;
+
+    expect(app.plugins.isEnabled()).toBe(true);
+    expect(Object.keys(app.plugins.plugins)).toEqual(['mycel-sample']);
+    expect(app.plugins.getPlugin('mycel-sample')).toBe(manager.getPlugin('mycel-sample'));
+    expect(app.plugins.getPlugin('broken')).toBeNull();
+    expect(Object.keys(app.plugins.manifests).sort()).toEqual(['broken', 'mycel-sample']);
+    expect([...app.plugins.enabledPlugins]).toEqual(['mycel-sample', 'broken']);
+
+    await app.plugins.disablePluginAndSave('mycel-sample');
+    expect(app.plugins.getPlugin('mycel-sample')).toBeNull();
+    expect(app.plugins.enabledPlugins.has('mycel-sample')).toBe(false);
+    expect(workbench.commands.list()).toEqual([]);
+  });
+
+  it('answers app.internalPlugins for the built-in features Mycel has', () => {
+    const { app } = setup({});
+    expect(app.internalPlugins.getEnabledPluginById('global-search')?.id).toBe('global-search');
+    expect(app.internalPlugins.getPluginById('daily-notes')).toBeNull();
+    expect(app.internalPlugins.getPluginById('daily-notes')?.instance?.options ?? {}).toEqual({});
+    document.body.classList.add('theme-dark');
+    expect(app.getTheme()).toBe('obsidian');
+    document.body.classList.remove('theme-dark');
+    expect(app.getTheme()).toBe('moonstone');
   });
 
   it('analyses main.js for the settings and the trust prompt', async () => {

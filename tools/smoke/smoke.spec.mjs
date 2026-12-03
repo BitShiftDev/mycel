@@ -196,6 +196,7 @@ describe('Test-Vault', () => {
     await createSmokeVault(vault, { dir: plugin, id: 'demo' });
     const read = (/** @type {string} */ file) => readFile(path.join(vault, file), 'utf8');
     expect(await read('.obsidian/community-plugins.json')).toBe('["demo"]');
+    expect(await read('.obsidian/app.json')).toBe('{}\n');
     expect(await read('.obsidian/plugins/demo/main.js')).toBe('// main');
     expect(await read('Start.md')).toBe(SMOKE_NOTES['Start.md']);
     await expect(read('.obsidian/plugins/demo/styles.css')).rejects.toThrow();

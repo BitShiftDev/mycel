@@ -145,6 +145,11 @@ export class MetadataCache {
     return this.caches.get(path) ?? null;
   }
 
+  /** Pfade aller Notizen, zu denen es schon Metadaten gibt. */
+  cachedPaths(): string[] {
+    return [...this.caches.keys()];
+  }
+
   /** Beste Datei zu einem Link-Pfad ohne Abschnitt, gesehen von `sourcePath` aus. */
   getFirstLinkpathDest(linkpath: string, sourcePath: string): VaultFile | null {
     return this.resolver.resolve(linkpath, sourcePath);

@@ -3,8 +3,12 @@ import { createChild, setContent } from '../dom/create-element';
 import {
   type BaseComponent,
   ButtonComponent,
+  ColorComponent,
   DropdownComponent,
   ExtraButtonComponent,
+  MomentFormatComponent,
+  ProgressBarComponent,
+  SearchComponent,
   SliderComponent,
   TextAreaComponent,
   TextComponent,
@@ -110,20 +114,20 @@ export class Setting {
     return this;
   }
 
-  addSearch(): never {
-    return notSupported('Setting.addSearch');
+  addSearch(cb: (component: SearchComponent) => unknown): this {
+    return addTo(this, new SearchComponent(this.controlEl), cb);
   }
 
-  addMomentFormat(): never {
-    return notSupported('Setting.addMomentFormat');
+  addMomentFormat(cb: (component: MomentFormatComponent) => unknown): this {
+    return addTo(this, new MomentFormatComponent(this.controlEl), cb);
   }
 
-  addColorPicker(): never {
-    return notSupported('Setting.addColorPicker');
+  addColorPicker(cb: (component: ColorComponent) => unknown): this {
+    return addTo(this, new ColorComponent(this.controlEl), cb);
   }
 
-  addProgressBar(): never {
-    return notSupported('Setting.addProgressBar');
+  addProgressBar(cb: (component: ProgressBarComponent) => unknown): this {
+    return addTo(this, new ProgressBarComponent(this.controlEl), cb);
   }
 
   addDisplayValue(): never {

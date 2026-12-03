@@ -4,6 +4,7 @@ import { loadComponentAsync } from '../api/component';
 import { Plugin, type PluginManifest } from '../api/plugin';
 import { COMPAT_API_VERSION, compareVersions } from '../api/version';
 import { createElement } from '../dom/create-element';
+import { installLegacyCodeMirror } from '../api/legacy-codemirror';
 import { installDomExtensions } from '../dom/dom-extensions';
 import { createObsidianModule } from '../obsidian-module';
 import { evaluateCommonJs } from './evaluate-common-js';
@@ -63,7 +64,10 @@ export class PluginLoader {
     this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
     // Die globalen Helfer müssen vor dem ersten Plugin existieren (Bauplan 6.3).
     const win = workbenchOf(options.app).document.defaultView;
-    if (win) installDomExtensions(win as Window & typeof globalThis);
+    if (win) {
+      installDomExtensions(win as Window & typeof globalThis);
+      installLegacyCodeMirror(win);
+    }
   }
 
   /** IDs aus `community-plugins.json`; ohne Datei keine. */
