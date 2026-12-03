@@ -4,6 +4,8 @@ import type { CorePlugin, CorePluginContext } from '../session/core-plugin';
 export interface DockViewPluginOptions {
   /** ID des internen Plugins, zugleich Präfix des Befehls `<id>:open`. */
   readonly id: string;
+  /** Eigene ID für den Befehl, der die View zeigt; Standard `<id>:open`. */
+  readonly commandId?: string;
   readonly viewType: string;
   readonly side: 'left' | 'right';
   /** Name des Befehls in der Befehlspalette, etwa „Backlinks anzeigen“. */
@@ -21,7 +23,8 @@ export interface DockViewPluginOptions {
 /**
  * Internes Plugin für eine View in einer Seitenleiste (Bauplan 5, P2: Backlinks, ausgehende
  * Links, Tags): meldet den View-Typ an, legt den Tab nach dem Wiederherstellen an, falls er
- * fehlt, und bietet den Befehl `<id>:open`, der ihn zeigt und die Seitenleiste aufklappt.
+ * fehlt, und bietet den Befehl `<id>:open` (oder `commandId`), der ihn zeigt und die
+ * Seitenleiste aufklappt.
  */
 export function dockViewPlugin(options: DockViewPluginOptions): CorePlugin {
   let workspace: Workspace | null = null;
@@ -35,7 +38,7 @@ export function dockViewPlugin(options: DockViewPluginOptions): CorePlugin {
       );
       disposables.add(
         workbench.commands.register({
-          id: `${options.id}:open`,
+          id: options.commandId ?? `${options.id}:open`,
           name: options.commandName,
           icon: options.icon,
           ...(options.hotkeys ? { hotkeys: options.hotkeys } : {}),

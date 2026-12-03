@@ -43,6 +43,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>',
   'circle-x':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9l6 6"/><path d="M15 9l-6 6"/></svg>',
+  clock:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12h4"/></svg>',
   'code-xml':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7.5 3 12l4.5 4.5"/><path d="M16.5 7.5 21 12l-4.5 4.5"/><path d="M14 4.5l-4 15"/></svg>',
   'columns-2':
@@ -141,6 +143,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.98 5.4L10.15 2.48A9.7 9.7 0 0 1 13.85 2.48L14.02 5.4A6.9 6.9 0 0 1 16.71 6.95L19.32 5.64A9.7 9.7 0 0 1 21.17 8.84L18.72 10.45A6.9 6.9 0 0 1 18.72 13.55L21.17 15.16A9.7 9.7 0 0 1 19.32 18.36L16.71 17.05A6.9 6.9 0 0 1 14.02 18.6L13.85 21.52A9.7 9.7 0 0 1 10.15 21.52L9.98 18.6A6.9 6.9 0 0 1 7.29 17.05L4.68 18.36A9.7 9.7 0 0 1 2.83 15.16L5.28 13.55A6.9 6.9 0 0 1 5.28 10.45L2.83 8.84A9.7 9.7 0 0 1 4.68 5.64L7.29 6.95A6.9 6.9 0 0 1 9.98 5.4Z"/><circle cx="12" cy="12" r="2.5"/></svg>',
   square:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg>',
+  'square-check':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12.5 2.75 2.75L16.5 9"/></svg>',
   'square-pen':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M9 15l.71-3.53 7.88-7.88a2 2 0 0 1 2.82 2.82l-7.88 7.88Z"/></svg>',
   'square-terminal':
@@ -169,6 +173,7 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
 export const ICON_ALIASES: Readonly<Record<string, string>> = {
   'alert-triangle': 'triangle-alert',
   'check-circle': 'circle-check',
+  'check-square': 'square-check',
   checkmark: 'check',
   'code-2': 'code-xml',
   cross: 'x',

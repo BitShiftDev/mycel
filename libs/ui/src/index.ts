@@ -20,6 +20,11 @@ export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/fil
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/outgoing-link-plugin';
 export { pagePreviewPlugin } from './page-preview/page-preview-plugin';
+export {
+  ALL_PROPERTIES_VIEW_TYPE,
+  allPropertiesPlugin,
+  filePropertiesPlugin,
+} from './properties/properties-plugin';
 export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session/core-plugin';
 export { METADATA_PARSER } from './session/metadata-parser';
 export { SEARCH_BACKEND } from './session/search-backend';

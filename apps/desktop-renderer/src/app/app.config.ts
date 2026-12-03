@@ -6,11 +6,13 @@ import {
 } from '@angular/core';
 import type { ModuleRequire } from '@mycel/compat-obsidian';
 import {
+  allPropertiesPlugin,
   appearancePlugin,
   backlinkPlugin,
   commandPalettePlugin,
   CORE_PLUGINS,
   fileExplorerPlugin,
+  filePropertiesPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
   outgoingLinkPlugin,
@@ -49,16 +51,19 @@ export const appConfig: ApplicationConfig = {
     {
       provide: CORE_PLUGINS,
       useFactory: () => [
-        // Linke Seitenleiste: Dateibaum, dahinter die Suche.
+        // Linke Seitenleiste: Dateibaum, dahinter Suche und alle Eigenschaften.
         fileExplorerPlugin,
         searchPlugin,
         markdownEditorPlugin,
+        allPropertiesPlugin,
         pagePreviewPlugin,
         // Rechte Seitenleiste in dieser Reihenfolge; der erste Tab bleibt sichtbar.
-        // Die Tag-Übersicht braucht den Renderer aus markdownEditorPlugin.
+        // Tag-Übersicht und Eigenschaften brauchen Renderer und Eigenschaften aus
+        // markdownEditorPlugin.
         backlinkPlugin,
         outgoingLinkPlugin,
         tagPanePlugin,
+        filePropertiesPlugin,
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,

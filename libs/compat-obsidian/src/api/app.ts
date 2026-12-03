@@ -1,10 +1,11 @@
-import type {
-  Keymap,
-  MetadataCache as MetadataIndex,
-  Scope,
-  Vault as VaultModel,
-  Workbench,
-  Workspace as WorkspaceRuntime,
+import {
+  Properties,
+  type Keymap,
+  type MetadataCache as MetadataIndex,
+  type Scope,
+  type Vault as VaultModel,
+  type Workbench,
+  type Workspace as WorkspaceRuntime,
 } from '@mycel/api-v2';
 import { connectMarkdownEditors } from '../editor/editor-integration';
 import { FileManager } from '../vault/file-manager';
@@ -137,7 +138,18 @@ export class App {
   get metadataTypeManager(): MetadataTypeManager {
     let manager = typeManagers.get(this);
     if (!manager) {
-      manager = new MetadataTypeManager(this);
+      // Ohne Editor (etwa in Tests) eigene Eigenschaften über denselben Index und dieselbe Datei.
+      const workbench = workbenchOf(this);
+      const index = services.get(this)?.metadataCache;
+      const properties =
+        workbench.properties ??
+        (index
+          ? new Properties({ config: workbench.appearance.config, metadataCache: index })
+          : null);
+      if (!properties) {
+        throw new Error('Diese Funktion braucht einen geöffneten Vault; die App hat noch keinen.');
+      }
+      manager = new MetadataTypeManager(properties);
       typeManagers.set(this, manager);
     }
     return manager;

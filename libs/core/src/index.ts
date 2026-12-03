@@ -57,6 +57,17 @@ export {
 } from './metadata/frontmatter-values';
 export { LinkResolver } from './metadata/link-resolver';
 export {
+  BUILTIN_PROPERTY_TYPES,
+  collectProperties,
+  convertPropertyValue,
+  inferPropertyType,
+  isListPropertyType,
+  RESERVED_PROPERTY_TYPES,
+  reservedPropertyType,
+  type PropertyInfo,
+  type PropertyType,
+} from './properties/property-types';
+export {
   resolveSubpath,
   type BlockSubpathResult,
   type FootnoteSubpathResult,

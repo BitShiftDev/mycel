@@ -14,11 +14,15 @@ import {
   livePreview,
   mycelMarkdownLanguage,
   mycelSyntaxHighlighting,
+  updateFrontMatter,
 } from '@mycel/markdown';
 import type { HoverParent, PopoverHandle } from '../hover/hover-links';
 import { toDisposable } from '../lifecycle/disposable';
 import { MarkdownPreview } from '../markdown/markdown-preview';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
+import { frontmatterProperties, propertiesDisplay } from '../properties/frontmatter-block';
+import type { Properties } from '../properties/properties';
+import { PropertiesEditor, type FrontmatterUpdate } from '../properties/properties-editor';
 import { BaseView } from '../views/view';
 import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorSuggestRegistry } from './editor-suggest';
@@ -50,6 +54,17 @@ export interface MarkdownViewOptions {
   readonly extensions?: EditorExtensionRegistry;
   /** Schwebende Vorschläge beim Tippen, etwa Slash-Befehle (`registerEditorSuggest`). */
   readonly suggests?: EditorSuggestRegistry;
+  /** Eigenschaften als Editor über dem Text; ohne sie bleibt die Frontmatter YAML. */
+  readonly properties?: Properties;
+}
+
+/** Die Eigenschaften-Editoren einer View: einer im Editor, einer in der Leseansicht. */
+interface PropertiesParts {
+  readonly properties: Properties;
+  readonly source: PropertiesEditor;
+  readonly preview: PropertiesEditor | null;
+  readonly block: ReturnType<typeof frontmatterProperties>;
+  readonly display: Compartment;
 }
 
 /** Kennzeichnet Änderungen, die von der Festplatte kommen und nicht gespeichert werden müssen. */
@@ -92,6 +107,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   private readonly suggestRegistry: EditorSuggestRegistry | null;
   /** Hält die Erweiterungen aus der Registry, damit sie sich ohne neuen Zustand tauschen lassen. */
   private readonly registered = new Compartment();
+  private readonly propertiesParts: PropertiesParts | null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -109,13 +125,16 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.suggestRegistry = options.suggests ?? null;
 
     const document = this.contentEl.ownerDocument;
+    this.propertiesParts = options.properties
+      ? this.createPropertiesParts(options.properties, document)
+      : null;
     this.sourceEl = document.createElement('div');
     this.sourceEl.className = 'markdown-source-view mod-cm6 is-live-preview';
     this.contentEl.append(this.sourceEl);
     // Erst den Editor, dann den Zustand: Erweiterungen aus der Registry dürfen beim Anlegen ihres
     // Zustands schon auf `editorView` zugreifen (`editorEditorField` der Kompatibilitätsschicht).
     this.editorView = new EditorView({ parent: this.sourceEl, root: document });
-    this.editorView.setState(this.createState(''));
+    this.resetState('');
     this.disposables.add(toDisposable(vault.on((event) => this.followVault(event))));
     if (this.extensionRegistry) {
       this.disposables.add(this.extensionRegistry.onChange(() => this.reconfigureExtensions()));
@@ -133,6 +152,10 @@ export class MarkdownView extends BaseView implements HoverParent {
     });
     this.preview.containerEl.hidden = true;
     this.contentEl.append(this.preview.containerEl);
+    if (this.propertiesParts?.preview) {
+      this.preview.headerEl.append(this.propertiesParts.preview.containerEl);
+      this.syncProperties();
+    }
     this.preview.previewEl.addEventListener('keydown', (event) => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
@@ -269,7 +292,7 @@ export class MarkdownView extends BaseView implements HoverParent {
    */
   setViewData(text: string, clear = false): void {
     if (clear) {
-      this.editorView.setState(this.createState(text));
+      this.resetState(text);
       void this.renderPreview();
       if (text !== this.savedText) this.scheduleSave();
       return;
@@ -280,7 +303,7 @@ export class MarkdownView extends BaseView implements HoverParent {
 
   /** Verwirft den Rückgängig-Verlauf; der Text bleibt, damit nichts ungewollt gespeichert wird. */
   clearHistory(): void {
-    this.editorView.setState(this.createState(this.getViewData()));
+    this.resetState(this.getViewData());
   }
 
   /** Speichert nach der üblichen Wartezeit, wie nach einer Eingabe. */
@@ -306,6 +329,54 @@ export class MarkdownView extends BaseView implements HoverParent {
     } finally {
       this.writesInFlight--;
     }
+  }
+
+  /**
+   * Ändert die Frontmatter im Editor, etwa aus dem Eigenschaften-Editor; gespeichert wird wie nach
+   * einer Eingabe, Rückgängig nimmt die Änderung zurück. Liefert, ob die Änderung angewendet
+   * werden konnte (nicht ohne Datei und nicht bei ungültigem YAML).
+   */
+  applyFrontmatter(update: FrontmatterUpdate): boolean {
+    if (!this.currentFile) return false;
+    const current = this.getViewData();
+    let next: string;
+    try {
+      next = updateFrontMatter(current, update);
+    } catch (error) {
+      console.error('Eigenschaften ließen sich nicht ändern:', error);
+      return false;
+    }
+    if (next === current) {
+      // Nichts geändert, aber ein Feld zeigt vielleicht noch die verworfene Eingabe.
+      this.propertiesParts?.source.refresh();
+      this.propertiesParts?.preview?.refresh();
+      return true;
+    }
+    this.replaceDocument(current, next, false);
+    return true;
+  }
+
+  /**
+   * Befehl „Eigenschaft hinzufügen“: legt bei Bedarf einen leeren Frontmatter-Block an und setzt
+   * den Fokus in eine neue Zeile. Liefert `false`, wenn Eigenschaften hier nicht als Editor
+   * erscheinen (ohne Datei, mit `hidden`/`source` oder bei ungültigem YAML).
+   */
+  addProperty(): boolean {
+    const parts = this.propertiesParts;
+    if (!parts || !this.currentFile || parts.properties.documentDisplay !== 'visible') return false;
+    const block = this.editorView.state.field(parts.block.field).block;
+    if (block?.data === null) return false;
+    if (!block) {
+      const eol = this.editorView.state.doc.line(1).text.endsWith('\r') ? '\r\n' : '\n';
+      this.editorView.dispatch({ changes: { from: 0, insert: `---${eol}---${eol}` } });
+    }
+    if (this.mode === 'preview') {
+      parts.preview?.addProperty();
+    } else {
+      this.editorView.dispatch({ effects: EditorView.scrollIntoView(0, { y: 'start' }) });
+      parts.source.addProperty();
+    }
+    return true;
   }
 
   /** Schaltet die Aufgabe in einer Zeile um: offen wird erledigt, alles andere wieder offen. */
@@ -349,6 +420,61 @@ export class MarkdownView extends BaseView implements HoverParent {
     } finally {
       this.editorView.destroy();
     }
+  }
+
+  /** Neuer Editor-Zustand, etwa beim Dateiwechsel; die Eigenschaften folgen. */
+  private resetState(text: string): void {
+    this.editorView.setState(this.createState(text));
+    this.syncProperties();
+  }
+
+  private createPropertiesParts(properties: Properties, document: Document): PropertiesParts {
+    const icons = this.renderer?.icons ?? null;
+    const onChange = (update: FrontmatterUpdate) => void this.applyFrontmatter(update);
+    const source = new PropertiesEditor({ document, properties, icons, onChange });
+    const preview = this.renderer
+      ? new PropertiesEditor({ document, properties, icons, onChange })
+      : null;
+    const parts: PropertiesParts = {
+      properties,
+      source,
+      preview,
+      block: frontmatterProperties(source.containerEl),
+      display: new Compartment(),
+    };
+    this.disposables.add(
+      properties.onChange(() => {
+        this.editorView.dispatch({
+          effects: parts.display.reconfigure(propertiesDisplay.of(properties.documentDisplay)),
+        });
+        source.refresh();
+        preview?.refresh();
+        this.syncProperties();
+      }),
+    );
+    return parts;
+  }
+
+  /** Gibt die Frontmatter des Editors an die Eigenschaften-Editoren weiter. */
+  private syncProperties(): void {
+    const parts = this.propertiesParts;
+    if (!parts) return;
+    const block = this.editorView.state.field(parts.block.field, false)?.block ?? null;
+    const data = block?.data ?? null;
+    const readOnly = this.currentFile === null;
+    parts.source.setReadOnly(readOnly);
+    parts.source.setProperties(data);
+    const preview = parts.preview;
+    if (!preview || !this.preview) return;
+    preview.setReadOnly(readOnly);
+    preview.setProperties(data);
+    const display = parts.properties.documentDisplay;
+    preview.containerEl.hidden = display !== 'visible' || data === null;
+    // Die Leseansicht zeigt das YAML nur, wenn es als Text gewünscht oder ungültig ist.
+    this.preview.containerEl.classList.toggle(
+      'mycel-hide-frontmatter',
+      display !== 'source' && data !== null,
+    );
   }
 
   private createState(text: string): EditorState {
@@ -403,6 +529,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       mycelMarkdownLanguage(),
       mycelSyntaxHighlighting(),
       livePreview(),
+      this.propertiesExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
         mouseover: (event, view) => this.triggerEditorHover(event, view),
@@ -415,7 +542,20 @@ export class MarkdownView extends BaseView implements HoverParent {
         );
         if (local) this.scheduleSave();
         if (update.docChanged) void this.renderPreview();
+        const field = this.propertiesParts?.block.field;
+        if (field && update.state.field(field, false) !== update.startState.field(field, false)) {
+          this.syncProperties();
+        }
       }),
+    ];
+  }
+
+  private propertiesExtensions(): Extension {
+    const parts = this.propertiesParts;
+    if (!parts) return [];
+    return [
+      parts.display.of(propertiesDisplay.of(parts.properties.documentDisplay)),
+      parts.block.extension,
     ];
   }
 
@@ -449,7 +589,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     if (this.currentFile !== file) return;
     this.savedText = text;
     // Neuer Zustand je Datei, damit Rückgängig nicht in die vorige Datei springt.
-    this.editorView.setState(this.createState(text));
+    this.resetState(text);
     await this.renderPreview();
   }
 

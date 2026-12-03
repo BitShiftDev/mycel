@@ -9,6 +9,7 @@ import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { PostProcessorRegistry } from '../markdown/post-processors';
+import type { Properties } from '../properties/properties';
 import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
 
@@ -76,6 +77,7 @@ export class Workbench {
   /** Farbschema, Theme und Snippets; meldet `css-change` (Bauplan 5, P3). */
   readonly appearance: Appearance;
   private renderer: MarkdownRenderService | null = null;
+  private propertiesService: Properties | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
 
@@ -111,6 +113,22 @@ export class Workbench {
     this.renderer = renderer;
     return toDisposable(() => {
       if (this.renderer === renderer) this.renderer = null;
+    });
+  }
+
+  /**
+   * Typen und Darstellung der Eigenschaften, sobald das interne Plugin des Editors sie
+   * bereitstellt (Bauplan 5, P4); für `app.metadataTypeManager` der Kompatibilitätsschicht.
+   */
+  get properties(): Properties | null {
+    return this.propertiesService;
+  }
+
+  /** Stellt die Eigenschaften bereit; `dispose()` nimmt sie zurück. */
+  provideProperties(properties: Properties): Disposable {
+    this.propertiesService = properties;
+    return toDisposable(() => {
+      if (this.propertiesService === properties) this.propertiesService = null;
     });
   }
 

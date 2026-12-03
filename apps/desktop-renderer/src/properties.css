@@ -1,0 +1,277 @@
+/*
+ * Eigenschaften (Bauplan 5, P4): der Editor `.metadata-container` über dem Text, in der
+ * Leseansicht und in der Seitenleiste, dazu die Übersicht aller Eigenschaften. Reines DOM aus
+ * API v2 mit den Strukturklassen, die Themes kennen (Bauplan 6.3). Farben nur über Rollen
+ * (Bauplan 7, „Farbrollen“).
+ */
+
+.metadata-container {
+  margin: 0 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-family: var(--font-interface);
+  font-size: 14px;
+  color: var(--text-normal);
+}
+
+.metadata-container:focus {
+  outline: none;
+}
+
+.metadata-properties-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.metadata-properties-heading:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.metadata-properties-heading .collapse-indicator {
+  display: flex;
+  transition: transform 100ms ease-in-out;
+}
+
+.metadata-properties-heading .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.metadata-container.is-collapsed .collapse-indicator {
+  transform: rotate(-90deg);
+}
+
+.metadata-container.is-collapsed .metadata-content {
+  display: none;
+}
+
+.metadata-property {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 30px;
+  border-radius: 4px;
+}
+
+.metadata-property:hover,
+.metadata-property:focus-within {
+  background: var(--background-modifier-hover);
+}
+
+.metadata-property-key {
+  display: flex;
+  flex: 0 0 160px;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  color: var(--text-muted);
+}
+
+.metadata-property-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  color: var(--text-faint);
+}
+
+.metadata-property-icon[role='button'] {
+  cursor: pointer;
+}
+
+.metadata-property-icon[role='button']:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-active-hover);
+}
+
+.metadata-property-icon .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.metadata-property input {
+  font: inherit;
+  color: inherit;
+}
+
+.metadata-property-key-input,
+.metadata-input,
+.multi-select-input {
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.metadata-property-key-input {
+  flex: 1;
+  color: var(--text-muted);
+}
+
+.metadata-property-key-input:focus,
+.metadata-input:focus,
+.multi-select-input:focus {
+  outline: none;
+  border-color: var(--background-modifier-border-focus);
+  background: var(--background-modifier-form-field);
+}
+
+.metadata-property-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.metadata-property-value .metadata-input {
+  flex: 1;
+}
+
+.metadata-property-value.is-invalid .metadata-input {
+  color: var(--text-error);
+}
+
+.metadata-input::placeholder,
+.multi-select-input::placeholder,
+.metadata-property-key-input::placeholder {
+  color: var(--text-faint);
+}
+
+.metadata-input-checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0 6px;
+  accent-color: var(--interactive-accent);
+}
+
+.multi-select-container {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 2px 0;
+}
+
+.multi-select-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0 2px 0 8px;
+  border-radius: 12px;
+  background: var(--background-secondary-alt);
+  color: var(--text-normal);
+  line-height: 22px;
+}
+
+.metadata-property[data-property-type='tags'] .multi-select-pill {
+  background: var(--tag-background);
+  color: var(--tag-color);
+}
+
+.multi-select-pill:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+}
+
+.multi-select-pill-content {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-select-pill-remove-button {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.multi-select-pill-remove-button:hover {
+  color: var(--text-normal);
+}
+
+.multi-select-pill-remove-button .svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.multi-select-input {
+  flex: 1;
+  min-width: 60px;
+}
+
+.metadata-add-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.metadata-add-button:hover,
+.metadata-add-button:focus-visible {
+  outline: none;
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.metadata-add-button .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.metadata-container.is-read-only .metadata-add-button {
+  display: none;
+}
+
+/* Im Editor steht der Block wie eine Zeile Text, nur ohne Cursor. */
+.markdown-source-view .cm-content > .metadata-container {
+  white-space: normal;
+  cursor: default;
+}
+
+/* Leseansicht: Kopf über den Abschnitten; das YAML entfällt, solange der Editor es zeigt. */
+.markdown-reading-view .mod-header:empty {
+  display: none;
+}
+
+.markdown-reading-view.mycel-hide-frontmatter .mod-frontmatter {
+  display: none;
+}
+
+/* Seitenleiste „Eigenschaften der Notiz“. */
+.file-properties-view {
+  padding: 8px 12px;
+}
+
+.file-properties-view .metadata-container {
+  border-bottom: none;
+}
+
+.file-properties-view .metadata-property-key {
+  flex-basis: 120px;
+}
+
+.file-properties-view .pane-empty {
+  color: var(--text-muted);
+}

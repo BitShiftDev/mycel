@@ -30,6 +30,11 @@ export class MarkdownPreview {
   readonly containerEl: HTMLElement;
   readonly previewEl: HTMLElement;
   readonly sizerEl: HTMLElement;
+  /**
+   * Kopf über den Abschnitten (`.mod-header`), etwa für die Eigenschaften der Notiz; bleibt beim
+   * Neuzeichnen stehen.
+   */
+  readonly headerEl: HTMLElement;
   private sections: RenderedSection[] = [];
   private text = '';
   private sourcePath = '';
@@ -51,6 +56,9 @@ export class MarkdownPreview {
     this.previewEl.tabIndex = -1;
     this.sizerEl = document.createElement('div');
     this.sizerEl.className = 'markdown-preview-sizer markdown-preview-section';
+    this.headerEl = document.createElement('div');
+    this.headerEl.className = 'mod-header';
+    this.sizerEl.append(this.headerEl);
     this.previewEl.append(this.sizerEl);
     this.containerEl.append(this.previewEl);
     this.previewEl.addEventListener('click', (event) => this.onClick(event));
@@ -100,7 +108,7 @@ export class MarkdownPreview {
     for (const list of reusable.values()) for (const entry of list) this.unloadSection(entry);
     this.sections = next;
     // Vorhandene Knoten werden nur umgehängt; was Plugins hineingesetzt haben, bleibt.
-    this.sizerEl.replaceChildren(...next.map((entry) => entry.el));
+    this.sizerEl.replaceChildren(this.headerEl, ...next.map((entry) => entry.el));
 
     for (const entry of fresh) {
       if (generation !== this.generation) return;
@@ -123,7 +131,7 @@ export class MarkdownPreview {
     this.generation++;
     for (const entry of this.sections) this.unloadSection(entry);
     this.sections = [];
-    this.sizerEl.replaceChildren();
+    this.sizerEl.replaceChildren(this.headerEl);
     this.docId = createDocId();
   }
 

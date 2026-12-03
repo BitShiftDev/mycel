@@ -1,0 +1,34 @@
+<div class="nav-header">
+  <div class="nav-buttons-container">
+    <button
+      type="button"
+      class="clickable-icon nav-action-button"
+      [attr.aria-label]="sort() === 'name' ? 'Nach Häufigkeit sortieren' : 'Nach Namen sortieren'"
+      (click)="toggleSort()"
+    >
+      <span [myIcon]="sort() === 'name' ? 'arrow-up-down' : 'list'"></span>
+    </button>
+  </div>
+</div>
+<div class="tree-item-children">
+  @for (item of items(); track item.key) {
+    <div class="tree-item">
+      <div class="tree-item-self" [attr.data-property-key]="item.name">
+        <span class="tree-item-icon" [title]="item.typeName" [myIcon]="item.icon"></span>
+        <button
+          type="button"
+          class="tree-item-inner is-clickable"
+          [title]="'Notizen mit „' + item.name + '“'"
+          (click)="showNotes(item)"
+        >
+          <span class="tree-item-inner-text">{{ item.name }}</span>
+        </button>
+        <span class="tree-item-flair-outer">
+          <span class="tree-item-flair">{{ item.count }}</span>
+        </span>
+      </div>
+    </div>
+  } @empty {
+    <div class="search-empty-state">Keine Eigenschaften im Vault.</div>
+  }
+</div>

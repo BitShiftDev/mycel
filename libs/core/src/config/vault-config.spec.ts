@@ -135,3 +135,58 @@ describe('VaultConfig', () => {
     expect(config.affects('.obsidian/app.json')).toBe(false);
   });
 });
+
+describe('VaultConfig property types', () => {
+  it('legt eigene Typen über types.json und übergeht reservierte Namen', async () => {
+    const { config } = await loaded({
+      '.obsidian/types.json': JSON.stringify({
+        types: { Status: 'text', frist: 'date', tags: 'text', kaputt: 3 },
+      }),
+      '.mycel/types.json': JSON.stringify({ types: { status: 'checkbox' } }),
+    });
+
+    expect([...config.propertyTypes]).toEqual([
+      ['status', 'checkbox'],
+      ['frist', 'date'],
+    ]);
+  });
+
+  it('schreibt eigene Typen nur nach .mycel und meldet Änderungen', async () => {
+    const { adapter, config } = await loaded({
+      '.obsidian/types.json': JSON.stringify({ types: { frist: 'date' } }),
+    });
+    const settings = vi.fn();
+    const types = vi.fn();
+    config.on(settings);
+    config.onPropertyTypes(types);
+
+    await config.setPropertyType('Seiten', 'number');
+    await config.setPropertyType('tags', 'number');
+
+    expect(config.propertyTypes.get('seiten')).toBe('number');
+    expect(JSON.parse(await adapter.read('.mycel/types.json'))).toEqual({
+      types: { seiten: 'number' },
+    });
+    expect(JSON.parse(await adapter.read('.obsidian/types.json'))).toEqual({
+      types: { frist: 'date' },
+    });
+    expect(types).toHaveBeenCalledTimes(1);
+    expect(settings).not.toHaveBeenCalled();
+
+    await config.setPropertyType('seiten', null);
+    expect(config.propertyTypes.has('seiten')).toBe(false);
+  });
+
+  it('folgt types.json, wenn sie sich von außen ändert', async () => {
+    const { adapter, config } = await loaded({});
+    const types = vi.fn();
+    config.onPropertyTypes(types);
+    await adapter.write('.obsidian/types.json', JSON.stringify({ types: { frist: 'date' } }));
+
+    expect(await config.handleChanges([{ type: 'create', path: '.obsidian/types.json' }])).toBe(
+      true,
+    );
+    expect(config.propertyTypes.get('frist')).toBe('date');
+    expect(types).toHaveBeenCalledTimes(1);
+  });
+});

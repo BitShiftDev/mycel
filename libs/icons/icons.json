@@ -534,5 +534,20 @@
     "group": "Dateitypen",
     "meaning": "Tabelle (.xlsx, .ods, .csv)",
     "idea": "Seite mit Raster aus vier Zellen"
+  },
+  "clock": {
+    "wave": 2,
+    "group": "Eigenschaften",
+    "meaning": "Uhrzeit, Typ „Datum und Uhrzeit“",
+    "idea": "Zifferblatt mit Stundenzeiger nach oben und Minutenzeiger nach rechts"
+  },
+  "square-check": {
+    "wave": 2,
+    "group": "Eigenschaften",
+    "meaning": "Kontrollkästchen, Typ „Kontrollkästchen“",
+    "idea": "abgerundetes Kästchen mit Haken",
+    "aliases": [
+      "check-square"
+    ]
   }
 }

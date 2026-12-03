@@ -3,6 +3,7 @@ import {
   MARKDOWN_VIEW_TYPE,
   MarkdownRenderService,
   MarkdownView,
+  Properties,
   type Workspace,
 } from '@mycel/api-v2';
 import type { MetadataCache, Vault } from '@mycel/core';
@@ -14,7 +15,8 @@ import type { CorePlugin } from '../session/core-plugin';
  * (Bauplan 4.1, Regel 3).
  *
  * Der Renderer steht auch Plugins zur Verfügung (`MarkdownRenderer.render`), die
- * Post-Processor-Kette liegt an der Workbench.
+ * Post-Processor-Kette liegt an der Workbench. Ebenso die Eigenschaften (Bauplan 5, P4), die der
+ * Editor über dem Text zeigt.
  */
 export const markdownEditorPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
@@ -25,6 +27,12 @@ export const markdownEditorPlugin: CorePlugin = (() => {
   const activeMarkdownView = (): MarkdownView | null => {
     const view = workspace?.activeLeaf?.view;
     return view instanceof MarkdownView ? view : null;
+  };
+
+  /** Aktiver Editor mit Datei, in dem sich eine Eigenschaft anlegen lässt. */
+  const activeFileView = (): MarkdownView | null => {
+    const view = activeMarkdownView();
+    return view?.file ? view : null;
   };
 
   return {
@@ -44,6 +52,12 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       });
       renderer = service;
       disposables.add(workbench.provideMarkdownRenderer(service));
+      const properties = new Properties({
+        config: workbench.appearance.config,
+        metadataCache: context.metadataCache,
+      });
+      disposables.add(() => properties.dispose());
+      disposables.add(workbench.provideProperties(properties));
       disposables.add(
         workbench.views.register(
           MARKDOWN_VIEW_TYPE,
@@ -52,6 +66,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
               renderer: service,
               extensions: workbench.editorExtensions,
               suggests: workbench.editorSuggests,
+              properties,
             }),
         ),
       );
@@ -67,6 +82,16 @@ export const markdownEditorPlugin: CorePlugin = (() => {
               ?.toggleMode()
               .catch((error: unknown) => console.error('Umschalten fehlgeschlagen:', error));
           },
+        }),
+      );
+      disposables.add(
+        workbench.commands.register({
+          id: 'markdown:add-property',
+          name: 'Eigenschaft hinzufügen',
+          icon: 'plus',
+          hotkeys: [{ modifiers: ['Mod'], key: ';' }],
+          isEnabled: () => properties.documentDisplay === 'visible' && activeFileView() !== null,
+          run: () => void activeFileView()?.addProperty(),
         }),
       );
     },

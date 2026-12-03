@@ -143,7 +143,7 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['outgoing-link', 'Ausgehende Links', true],
   ['outline', 'Gliederung', false],
   ['page-preview', 'Seitenvorschau', true],
-  ['properties', 'Eigenschaften', false],
+  ['properties', 'Eigenschaften', true],
   ['publish', 'Veröffentlichen', false],
   ['random-note', 'Zufällige Notiz', false],
   ['slash-command', 'Slash-Befehle', true],

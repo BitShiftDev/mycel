@@ -23,7 +23,7 @@ async function setup(onToggleTask?: (line: number) => void) {
 }
 
 function sectionEls(preview: MarkdownPreview): HTMLElement[] {
-  return [...preview.sizerEl.children] as HTMLElement[];
+  return ([...preview.sizerEl.children] as HTMLElement[]).filter((el) => el !== preview.headerEl);
 }
 
 describe('MarkdownPreview', () => {

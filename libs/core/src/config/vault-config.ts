@@ -2,6 +2,7 @@ import { Emitter, type Unsubscribe } from '../events/emitter';
 import { normalizePath } from '../vault/normalize-path';
 import type { VaultAdapter } from '../vault/vault-adapter';
 import type { VaultChange } from '../vault/vault-ipc';
+import { reservedPropertyType, type PropertyType } from '../properties/property-types';
 
 /** Konfigurationsordner, den Obsidian und damit Plugins und Themes erwarten (Bauplan 7). */
 export const DEFAULT_CONFIG_DIR = '.obsidian';
@@ -62,9 +63,31 @@ interface ConfigFiles {
   appearance: JsonObject;
   /** `<ownDir>/appearance.json`: was der Nutzer in Mycel geändert hat; gewinnt. */
   ownAppearance: JsonObject;
+  /** `<configDir>/types.json`: Typen der Eigenschaften, wie Obsidian sie gespeichert hat. */
+  types: JsonObject;
+  /** `<ownDir>/types.json`: in Mycel festgelegte Typen; gewinnen. */
+  ownTypes: JsonObject;
 }
 
 type ConfigFileKey = keyof ConfigFiles;
+/** Dateien, die Mycel selbst schreibt, alle im eigenen Ordner. */
+type OwnFileKey = 'ownAppearance' | 'ownTypes';
+
+const FILE_NAMES: Record<ConfigFileKey, readonly [inOwnDir: boolean, name: string]> = {
+  app: [false, 'app.json'],
+  appearance: [false, 'appearance.json'],
+  ownAppearance: [true, 'appearance.json'],
+  types: [false, 'types.json'],
+  ownTypes: [true, 'types.json'],
+};
+
+const EMPTY_FILES: ConfigFiles = {
+  app: {},
+  appearance: {},
+  ownAppearance: {},
+  types: {},
+  ownTypes: {},
+};
 
 export interface VaultConfigOptions {
   /** Standard `.obsidian`. */
@@ -132,22 +155,36 @@ export function appearanceToJson(patch: Partial<AppearanceSettings>): JsonObject
   return json;
 }
 
+/** Liest die Zuordnung `types` aus `types.json`: Eigenschaft → Typ, Namen in Kleinbuchstaben. */
+function typesFromJson(json: JsonObject): Map<string, PropertyType> {
+  const types = new Map<string, PropertyType>();
+  const entries = json['types'];
+  if (!isObject(entries)) return types;
+  for (const [name, type] of Object.entries(entries)) {
+    if (typeof type === 'string' && type !== '') types.set(name.toLowerCase(), type);
+  }
+  return types;
+}
+
 /**
- * Konfiguration eines Vaults: liest `app.json` und `appearance.json` aus `.obsidian/` und legt
- * darüber, was der Nutzer in Mycel geändert hat (`.mycel/appearance.json`).
+ * Konfiguration eines Vaults: liest `app.json`, `appearance.json` und `types.json` aus
+ * `.obsidian/` und legt darüber, was der Nutzer in Mycel geändert hat (`.mycel/appearance.json`,
+ * `.mycel/types.json`).
  *
- * Mycel schreibt die Darstellung nur in den eigenen Ordner, damit Obsidian im selben Vault seine
- * Einstellungen behält (Bauplan 7 und 11, „Paralleler Einsatz“). Änderungen von außen kommen über
- * {@link handleChanges}; Listener erfahren nur von tatsächlich geänderten Werten.
+ * Mycel schreibt nur in den eigenen Ordner, damit Obsidian im selben Vault seine Einstellungen
+ * behält (Bauplan 7 und 11, „Paralleler Einsatz“). Änderungen von außen kommen über
+ * {@link handleChanges}; Listener erfahren nur von tatsächlich geänderten Werten, und zwar getrennt:
+ * {@link on} für Einstellungen und Darstellung, {@link onPropertyTypes} für Eigenschaftstypen.
  */
 export class VaultConfig {
   readonly configDir: string;
   readonly ownDir: string;
-  private files: ConfigFiles = { app: {}, appearance: {}, ownAppearance: {} };
+  private files: ConfigFiles = EMPTY_FILES;
   private readonly changes = new Emitter<void>();
+  private readonly typeChanges = new Emitter<void>();
   /** Eigene Schreibvorgänge nacheinander, damit die Datei immer den letzten Stand hat. */
   private writeQueue: Promise<void> = Promise.resolve();
-  private pendingWrites = 0;
+  private readonly pendingWrites: Record<OwnFileKey, number> = { ownAppearance: 0, ownTypes: 0 };
 
   constructor(
     private readonly adapter: VaultAdapter,
@@ -159,12 +196,11 @@ export class VaultConfig {
 
   /** Liest alle Dateien; fehlende oder kaputte zählen als leer. */
   async load(): Promise<void> {
-    const [app, appearance, ownAppearance] = await Promise.all([
-      this.readFile('app'),
-      this.readFile('appearance'),
-      this.readFile('ownAppearance'),
-    ]);
-    this.files = { app, appearance, ownAppearance };
+    const keys = Object.keys(EMPTY_FILES) as ConfigFileKey[];
+    const contents = await Promise.all(keys.map((key) => this.readFile(key)));
+    const files = { ...EMPTY_FILES };
+    keys.forEach((key, i) => (files[key] = contents[i] ?? {}));
+    this.files = files;
   }
 
   /**
@@ -193,17 +229,36 @@ export class VaultConfig {
       ownAppearance: { ...this.files.ownAppearance, ...appearanceToJson(patch) },
     };
     if (JSON.stringify(this.appearance) !== before) this.changes.emit();
-    const json = `${JSON.stringify(this.files.ownAppearance, null, 2)}\n`;
-    this.pendingWrites++;
-    const write = this.writeQueue.then(() =>
-      this.adapter.write(this.pathOf('ownAppearance'), json),
-    );
-    this.writeQueue = write
-      .catch(() => undefined)
-      .finally(() => {
-        this.pendingWrites--;
-      });
-    return write;
+    return this.writeOwn('ownAppearance');
+  }
+
+  /**
+   * Festgelegte Typen der Eigenschaften nach Namen in Kleinbuchstaben: die aus `.mycel/types.json`
+   * über denen aus `.obsidian/types.json`. Reservierte Eigenschaften (`tags`, `aliases` …) fehlen,
+   * ihr Typ steht fest.
+   */
+  get propertyTypes(): ReadonlyMap<string, PropertyType> {
+    const types = typesFromJson(this.files.types);
+    for (const [name, type] of typesFromJson(this.files.ownTypes)) types.set(name, type);
+    for (const name of types.keys()) if (reservedPropertyType(name)) types.delete(name);
+    return types;
+  }
+
+  /**
+   * Legt den Typ einer Eigenschaft fest und schreibt ihn nach `.mycel/types.json`; `null` nimmt
+   * die eigene Festlegung zurück. Ein Typ aus `.obsidian/types.json` gilt danach wieder, weil
+   * Mycel diese Datei nicht ändert.
+   */
+  setPropertyType(name: string, type: PropertyType | null): Promise<void> {
+    if (reservedPropertyType(name)) return Promise.resolve();
+    const key = name.toLowerCase();
+    const before = this.propertyTypes.get(key);
+    const own = Object.fromEntries(typesFromJson(this.files.ownTypes));
+    if (type === null) delete own[key];
+    else own[key] = type;
+    this.files = { ...this.files, ownTypes: { ...this.files.ownTypes, types: own } };
+    if (this.propertyTypes.get(key) !== before) this.typeChanges.emit();
+    return this.writeOwn('ownTypes');
   }
 
   /** Ob eine Änderung auf der Festplatte eine der Konfigurationsdateien betrifft. */
@@ -218,26 +273,49 @@ export class VaultConfig {
   async handleChanges(changes: readonly VaultChange[]): Promise<boolean> {
     const keys = new Set(changes.flatMap((change) => this.keyOf(normalizePath(change.path)) ?? []));
     // Solange eigene Schreibvorgänge laufen, ist der Speicher neuer als die Datei.
-    if (this.pendingWrites > 0) keys.delete('ownAppearance');
+    for (const key of ['ownAppearance', 'ownTypes'] as const) {
+      if (this.pendingWrites[key] > 0) keys.delete(key);
+    }
     if (keys.size === 0) return false;
-    const before = JSON.stringify(this.files);
+    const before = this.files;
     const next = { ...this.files };
     for (const key of keys) next[key] = await this.readFile(key);
-    if (JSON.stringify(next) === before) return false;
+    const settingsChanged = (['app', 'appearance', 'ownAppearance'] as const).some(
+      (key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]),
+    );
+    const typesBefore = JSON.stringify([...this.propertyTypes]);
     this.files = next;
-    this.changes.emit();
-    return true;
+    const typesChanged = JSON.stringify([...this.propertyTypes]) !== typesBefore;
+    if (settingsChanged) this.changes.emit();
+    if (typesChanged) this.typeChanges.emit();
+    return settingsChanged || typesChanged;
   }
 
-  /** Meldet geänderte Werte, egal ob aus Mycel oder von außen. */
+  /** Meldet geänderte Einstellungen und Darstellung, egal ob aus Mycel oder von außen. */
   on(listener: () => void): Unsubscribe {
     return this.changes.on(listener);
   }
 
+  /** Meldet geänderte Typen der Eigenschaften, egal ob aus Mycel oder von außen. */
+  onPropertyTypes(listener: () => void): Unsubscribe {
+    return this.typeChanges.on(listener);
+  }
+
+  private writeOwn(key: OwnFileKey): Promise<void> {
+    const json = `${JSON.stringify(this.files[key], null, 2)}\n`;
+    this.pendingWrites[key]++;
+    const write = this.writeQueue.then(() => this.adapter.write(this.pathOf(key), json));
+    this.writeQueue = write
+      .catch(() => undefined)
+      .finally(() => {
+        this.pendingWrites[key]--;
+      });
+    return write;
+  }
+
   private pathOf(key: ConfigFileKey): string {
-    if (key === 'app') return `${this.configDir}/app.json`;
-    if (key === 'appearance') return `${this.configDir}/appearance.json`;
-    return `${this.ownDir}/appearance.json`;
+    const [inOwnDir, name] = FILE_NAMES[key];
+    return `${inOwnDir ? this.ownDir : this.configDir}/${name}`;
   }
 
   private keyOf(path: string): ConfigFileKey | null {

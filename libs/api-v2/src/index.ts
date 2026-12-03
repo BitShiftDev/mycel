@@ -41,6 +41,8 @@ export {
   type LinkReference,
   type MetadataEvent,
   type OutgoingLink,
+  type PropertyInfo,
+  type PropertyType,
   type ReferenceCache,
   type SubpathResult,
   type VaultEntry,
@@ -167,6 +169,27 @@ export {
 } from './suggest/suggest-prompt';
 export { SuggestionList, type SuggestionListOptions } from './suggest/suggestion-list';
 export { Menu, type MenuItemOptions } from './menu/menu';
+export {
+  FILE_PROPERTIES_VIEW_TYPE,
+  FilePropertiesView,
+  type FilePropertiesViewOptions,
+} from './properties/file-properties-view';
+export { findFrontmatterBlock, type FrontmatterBlock } from './properties/frontmatter-block';
+export {
+  Properties,
+  PROPERTY_TYPE_INFO,
+  propertyTypeInfo,
+  SELECTABLE_PROPERTY_TYPES,
+  type PropertiesDisplay,
+  type PropertiesOptions,
+  type PropertyTypeInfo,
+} from './properties/properties';
+export {
+  PropertiesEditor,
+  type FrontmatterData,
+  type FrontmatterUpdate,
+  type PropertiesEditorOptions,
+} from './properties/properties-editor';
 export {
   DisposableGroup,
   DisposeError,

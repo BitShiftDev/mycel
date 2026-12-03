@@ -97,7 +97,11 @@ export function updateFrontMatter(
 
   if (!info.exists && Object.keys(frontmatter).length === 0) return content;
   const eol = content.includes('\r\n') ? '\r\n' : '\n';
-  const yaml = Object.keys(frontmatter).length === 0 ? '' : stringifyYaml(frontmatter);
+  // Leere Werte als `name:` wie von Hand geschrieben, nicht als `name: null`.
+  const yaml =
+    Object.keys(frontmatter).length === 0
+      ? ''
+      : stringify(frontmatter, { lineWidth: 0, nullStr: '' });
   const block = `---${eol}${yaml.replace(/\n/g, eol)}---${eol}`;
   return block + content.slice(info.contentStart);
 }
