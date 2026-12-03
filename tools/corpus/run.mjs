@@ -3,7 +3,8 @@
 //
 // Aufruf: npm run corpus -- [--top 100] [--offline] [--refresh] [--out .cache/corpus]
 //
-// Der Plugin-Code wird nur geparst, nie ausgeführt. Heruntergeladenes landet im Cache-Ordner
+// Der Plugin-Code wird nur geparst, nie ausgeführt. `manifest.json` und `styles.css` landen daneben,
+// damit der Smoke-Test (`npm run smoke`, Bauplan 10, Schritt 2) dieselben Plugins laden kann. Heruntergeladenes landet im Cache-Ordner
 // (nicht im Repository); Plugins werden nicht in Mycel eingebündelt (Bauplan 2).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,8 +30,16 @@ async function download(url, kind) {
     redirect: 'follow',
     signal: AbortSignal.timeout(60_000),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status} für ${url}`);
+  if (!response.ok) throw new HttpError(response.status, url);
   return kind === 'json' ? response.json() : response.text();
+}
+
+class HttpError extends Error {
+  /** @param {number} status @param {string} url */
+  constructor(status, url) {
+    super(`HTTP ${status} für ${url}`);
+    this.status = status;
+  }
 }
 
 /**
@@ -47,6 +56,36 @@ async function cached(file, url, mode) {
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, text);
   return text;
+}
+
+/**
+ * Wie {@link cached}, aber für Release-Dateien, die fehlen dürfen (`styles.css`). Ein 404 wird als
+ * leere Markierungsdatei `<name>.missing` gemerkt, damit spätere Läufe nicht erneut fragen.
+ * Gibt `null` zurück, wenn es die Datei nicht gibt.
+ * @param {string} file @param {string} url @param {{ offline: boolean, refresh: boolean }} mode
+ */
+async function cachedOptional(file, url, mode) {
+  const marker = `${file}.missing`;
+  if (!mode.refresh) {
+    const text = await readFile(file, 'utf8').catch(() => null);
+    if (text !== null) return text;
+    if (
+      await readFile(marker, 'utf8').then(
+        () => true,
+        () => false,
+      )
+    )
+      return null;
+  }
+  if (mode.offline) return null;
+  try {
+    return await cached(file, url, { offline: false, refresh: true });
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== 404) throw error;
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(marker, '');
+    return null;
+  }
 }
 
 /**
@@ -128,10 +167,15 @@ async function main() {
       if (!/^[\w.-]+\/[\w.-]+$/.test(plugin.repo))
         throw new Error(`ungültiges Repo "${plugin.repo}"`);
       if (!/^[\w.-]+$/.test(plugin.id)) throw new Error(`ungültige ID "${plugin.id}"`);
-      const source = await cached(
-        path.join(outDir, 'plugins', plugin.id, 'main.js'),
-        `https://github.com/${plugin.repo}/releases/latest/download/main.js`,
-        mode,
+      const releaseUrl = `https://github.com/${plugin.repo}/releases/latest/download`;
+      const pluginDir = path.join(outDir, 'plugins', plugin.id);
+      const source = await cached(path.join(pluginDir, 'main.js'), `${releaseUrl}/main.js`, mode);
+      // Nur für den Smoke-Test; die Analyse selbst braucht beides nicht.
+      await Promise.all([
+        cached(path.join(pluginDir, 'manifest.json'), `${releaseUrl}/manifest.json`, mode),
+        cachedOptional(path.join(pluginDir, 'styles.css'), `${releaseUrl}/styles.css`, mode),
+      ]).catch((/** @type {unknown} */ error) =>
+        console.warn(`  ${plugin.id}: ${error instanceof Error ? error.message : error}`),
       );
       return { ...base, usage: analyzePlugin(source, index) };
     } catch (error) {

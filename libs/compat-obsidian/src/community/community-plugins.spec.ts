@@ -161,6 +161,53 @@ describe('CommunityPlugins', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it('reports registrations, errors and missing symbols for the smoke test', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const demo = `
+      const obsidian = require('obsidian');
+      class DemoView extends obsidian.ItemView {
+        getViewType() { return 'demo-view'; }
+        getDisplayText() { return 'Demo'; }
+      }
+      module.exports = class extends obsidian.Plugin {
+        onload() {
+          this.addCommand({ id: 'go', name: 'Los', callback() {} });
+          this.registerView('demo-view', (leaf) => new DemoView(leaf));
+          void obsidian.gibtEsNicht;
+        }
+      };`;
+    const { manager } = setup(
+      {
+        '.obsidian/community-plugins.json': '["demo", "broken"]',
+        ...brokenPlugin('demo', demo),
+        ...brokenPlugin('broken', 'throw new Error("kaputt beim Laden")'),
+      },
+      true,
+    );
+    await manager.start();
+
+    const report = manager.diagnostics();
+    expect(report.restricted).toBe(false);
+    expect(report.missingSymbols).toEqual(['gibtEsNicht']);
+    const byId = new Map(report.plugins.map((plugin) => [plugin.id, plugin]));
+    expect(byId.get('demo')).toEqual({
+      id: 'demo',
+      enabled: true,
+      loaded: true,
+      error: null,
+      commands: ['demo:go'],
+      viewTypes: ['demo-view'],
+    });
+    expect(byId.get('broken')).toMatchObject({ loaded: false, commands: [], viewTypes: [] });
+    expect(byId.get('broken')?.error).toContain('kaputt beim Laden');
+
+    await manager.setEnabled('demo', false);
+    expect(manager.diagnostics().plugins.find((plugin) => plugin.id === 'demo')).toMatchObject({
+      loaded: false,
+      viewTypes: [],
+    });
+  });
+
   it('analyses main.js for the settings and the trust prompt', async () => {
     const { manager } = setup({
       ...brokenPlugin('net', 'var h = require("https"); module.exports = {};'),

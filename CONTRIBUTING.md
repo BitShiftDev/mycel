@@ -56,6 +56,17 @@ Das baut die App und startet Playwright im Electron-Modus; einen Browser-Downloa
 Desktop etwa über `xvfb-run`). Diese Tests laufen nicht in `npm test`, weil sie deutlich langsamer
 sind.
 
+Der **Smoke-Test** über die meistgeladenen Community-Plugins misst, wie viele davon in Mycel
+laufen. Er braucht vorher die Korpus-Analyse, die die Plugins herunterlädt:
+
+```bash
+npm run corpus
+npm run smoke
+```
+
+Der Bericht landet in `.cache/smoke/report.md`. Dabei läuft fremder Plugin-Code mit vollem
+Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner.
+
 ## Vor jedem Pull Request
 
 ```bash

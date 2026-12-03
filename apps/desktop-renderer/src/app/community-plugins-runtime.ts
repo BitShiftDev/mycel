@@ -10,6 +10,7 @@ import {
   CommunityPluginsTab,
   confirmCommunityPlugins,
   Notice,
+  type CommunityPluginsDiagnostics,
   type ModuleRequire,
 } from '@mycel/compat-obsidian';
 import type { CorePluginContext } from '@mycel/ui';
@@ -25,6 +26,20 @@ export interface CommunityPluginsStart extends CorePluginContext {
   readonly nativeRequire: ModuleRequire;
   readonly storage: Storage | null;
 }
+
+/**
+ * Unter `window.mycelDiagnostics`: Zustand der Community-Plugins für den Smoke-Test über die
+ * Top-100-Plugins (Bauplan 10, Schritt 2) und für Fehlerberichte (Bauplan 11).
+ */
+export interface MycelDiagnostics {
+  /** `true`, sobald die aktivierten Plugins einmal geladen wurden, ob erfolgreich oder nicht. */
+  readonly ready: boolean;
+  communityPlugins(): CommunityPluginsDiagnostics;
+  /** Deaktiviert ein Plugin wie der Schalter in den Einstellungen. */
+  disablePlugin(id: string): Promise<void>;
+}
+
+type DiagnosticsGlobals = Window & { app?: App; mycelDiagnostics?: MycelDiagnostics };
 
 /** Wie lange der Hinweis auf Ladefehler stehen bleibt, in Millisekunden. */
 const FAILURE_NOTICE_MS = 10_000;
@@ -101,8 +116,32 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
       new CommunityPluginsTab(workbench, plugins, () => confirmTrust(workbench, plugins)),
     ),
   );
-  void loadPlugins(app, workbench, plugins, trust).catch((error: unknown) =>
-    console.error('Community-Plugins konnten nicht gestartet werden:', error),
-  );
-  return { dispose: () => plugins.dispose() };
+  let ready = false;
+  const diagnostics: MycelDiagnostics = {
+    get ready() {
+      return ready;
+    },
+    communityPlugins: () => plugins.diagnostics(),
+    disablePlugin: (id) => plugins.setEnabled(id, false),
+  };
+  // Viele Plugins greifen auf das globale `app` zu statt auf `this.app` (Bauplan 6.2, Stufe 3).
+  const globals = workbench.document.defaultView as DiagnosticsGlobals | null;
+  if (globals) {
+    globals.app = app;
+    globals.mycelDiagnostics = diagnostics;
+  }
+  void loadPlugins(app, workbench, plugins, trust)
+    .catch((error: unknown) =>
+      console.error('Community-Plugins konnten nicht gestartet werden:', error),
+    )
+    .finally(() => {
+      ready = true;
+    });
+  return {
+    dispose: () => {
+      plugins.dispose();
+      if (globals?.app === app) delete globals.app;
+      if (globals?.mycelDiagnostics === diagnostics) delete globals.mycelDiagnostics;
+    },
+  };
 }

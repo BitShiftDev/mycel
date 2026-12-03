@@ -9,7 +9,9 @@ export { App, type AppServices } from './api/app';
 export { Commands } from './api/commands';
 export {
   CommunityPlugins,
+  type CommunityPluginDiagnostics,
   type CommunityPluginInfo,
+  type CommunityPluginsDiagnostics,
   type CommunityPluginsOptions,
   type PluginTrust,
 } from './community/community-plugins';
@@ -32,7 +34,13 @@ export {
 } from './api/markdown';
 export { NotSupportedError } from './api/not-supported';
 export { detectPlatform, Platform, type PlatformInfo } from './api/platform';
-export { Plugin, type Command, type PluginManifest } from './api/plugin';
+export {
+  Plugin,
+  pluginRegistrations,
+  type Command,
+  type PluginManifest,
+  type PluginRegistrations,
+} from './api/plugin';
 export { COMPAT_API_VERSION, compareVersions, requireApiVersion } from './api/version';
 export { installDomExtensions } from './dom/dom-extensions';
 export { CodeMirrorEditor, type EditorViewSource } from './editor/codemirror-editor';

@@ -1,7 +1,7 @@
 import { toDisposable, type Disposable } from '@mycel/api-v2';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
-import type { Plugin, PluginManifest } from '../api/plugin';
+import { pluginRegistrations, type Plugin, type PluginManifest } from '../api/plugin';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from '../loader/manifest';
 import { PluginLoader, PluginLoadError } from '../loader/plugin-loader';
 import type { ModuleRequire } from '../loader/plugin-require';
@@ -38,6 +38,26 @@ export interface CommunityPluginInfo {
   readonly enabled: boolean;
   readonly loaded: boolean;
   readonly error: string | null;
+}
+
+/**
+ * Zustand eines Plugins für Smoke-Test und Fehlerbericht (Bauplan 10, Schritt 2; Bauplan 11):
+ * ob es läuft, woran es scheiterte und was es angemeldet hat.
+ */
+export interface CommunityPluginDiagnostics {
+  readonly id: string;
+  readonly enabled: boolean;
+  readonly loaded: boolean;
+  readonly error: string | null;
+  readonly commands: readonly string[];
+  readonly viewTypes: readonly string[];
+}
+
+export interface CommunityPluginsDiagnostics {
+  readonly restricted: boolean;
+  readonly plugins: readonly CommunityPluginDiagnostics[];
+  /** Symbole aus `obsidian`, die Plugins abgefragt haben, die es aber noch nicht gibt. */
+  readonly missingSymbols: readonly string[];
 }
 
 interface InstalledPlugin {
@@ -121,6 +141,24 @@ export class CommunityPlugins {
   /** Symbole aus `obsidian`, die Plugins abgefragt haben, die es aber noch nicht gibt. */
   missingSymbols(): string[] {
     return this.loader.missingSymbols();
+  }
+
+  /** Momentaufnahme aller installierten Plugins für Smoke-Test und Fehlerbericht. */
+  diagnostics(): CommunityPluginsDiagnostics {
+    return {
+      restricted: this.restricted,
+      plugins: this.plugins().map((info) => {
+        const plugin = this.loader.getPlugin(info.id);
+        return {
+          id: info.id,
+          enabled: info.enabled,
+          loaded: info.loaded,
+          error: info.error,
+          ...(plugin ? pluginRegistrations(plugin) : { commands: [], viewTypes: [] }),
+        };
+      }),
+      missingSymbols: this.missingSymbols(),
+    };
   }
 
   /** Meldet jede Änderung an Installation, Aktivierung, Ladezustand oder Modus. */

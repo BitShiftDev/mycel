@@ -67,6 +67,24 @@ const DEFAULT_PLUGIN_ROOT = '.obsidian/plugins';
 /** Befehle je Plugin, für `removeCommand()`; außerhalb der Instanz, siehe `Component`. */
 const pluginCommands = new WeakMap<Plugin, Map<string, Disposable>>();
 
+/** Angemeldete View-Typen je Plugin, für die Diagnose (Bauplan 10, Schritt 2). */
+const pluginViewTypes = new WeakMap<Plugin, Set<string>>();
+
+/** Was ein geladenes Plugin gerade angemeldet hat; Grundlage für Smoke-Test und Fehlerbericht. */
+export interface PluginRegistrations {
+  /** Befehls-IDs mit Plugin-Präfix, wie sie die Befehlspalette kennt. */
+  readonly commands: readonly string[];
+  readonly viewTypes: readonly string[];
+}
+
+export function pluginRegistrations(plugin: Plugin): PluginRegistrations {
+  const prefix = `${plugin.manifest.id}:`;
+  return {
+    commands: [...(pluginCommands.get(plugin)?.keys() ?? [])].map((id) => `${prefix}${id}`),
+    viewTypes: [...(pluginViewTypes.get(plugin) ?? [])],
+  };
+}
+
 /**
  * Basisklasse der Community-Plugins (Bauplan 6.2, Stufe 1). Jede Methode meldet über die
  * {@link Workbench} an und räumt beim Entladen automatisch auf.
@@ -167,7 +185,11 @@ export abstract class Plugin extends Component {
       const view = viewCreator(this.app.workspace.wrapLeaf(leaf));
       return new PluginViewHost(view, leaf, workbench.keymap);
     });
+    const types = pluginViewTypes.get(this) ?? new Set<string>();
+    pluginViewTypes.set(this, types);
+    types.add(type);
     registerDisposable(this, registration);
+    this.register(() => types.delete(type));
   }
 
   /** Öffnet Dateien mit diesen Endungen (ohne Punkt) in der View des Typs. */

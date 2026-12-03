@@ -1,0 +1,308 @@
+// Ein Durchlauf des Smoke-Tests (Bauplan 10, Schritt 2): App mit eigenem Profil und Test-Vault
+// starten, genau ein Plugin aktivieren und prüfen, ob `onload()` gelingt, was es anmeldet, ob seine
+// Views öffnen, ob es sich entladen lässt und welche Konsolenfehler dabei entstehen.
+//
+// Jedes Plugin bekommt einen eigenen Start der App: Plugins ändern globale Objekte, ein
+// gemeinsamer Prozess würde Fehler dem falschen Plugin zuschreiben.
+import { _electron as electron } from '@playwright/test';
+import { access, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createSmokeVault, readPluginManifest } from './vault.mjs';
+
+/** Schlüssel in `localStorage`, unter dem Mycel das Vertrauen je Vault speichert (`plugin-trust.ts`). */
+const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
+
+/**
+ * @typedef {'laden' | 'notiz' | 'views' | 'entladen'} SmokePhase
+ * @typedef {{ phase: SmokePhase, message: string }} SmokeError
+ * @typedef {{ type: string, ok: boolean, error?: string }} SmokeView
+ * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   version?: string,
+ *   downloads?: number,
+ *   skipped?: string,
+ *   timedOut?: boolean,
+ *   loaded: boolean,
+ *   loadError: string | null,
+ *   commands: string[],
+ *   views: SmokeView[],
+ *   errors: SmokeError[],
+ *   missingSymbols: string[],
+ *   durationMs: number,
+ * }} SmokeResult
+ * @typedef {{
+ *   root: string,
+ *   timeoutMs: number,
+ *   settleMs: number,
+ * }} SmokeOptions
+ */
+
+/** @param {number} ms */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** @param {unknown} error */
+const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Startet die App mit frischem Profil; `onError` bekommt jeden Konsolenfehler des Renderers.
+ * @param {SmokeOptions} options
+ * @param {(error: string) => void} onError
+ */
+async function launchApp(options, onError) {
+  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-smoke-profile-'));
+  const app = await electron
+    .launch({
+      args: [options.root],
+      cwd: options.root,
+      env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: profile },
+      timeout: options.timeoutMs,
+    })
+    .catch(async (error) => {
+      await rm(profile, { recursive: true, force: true });
+      throw error;
+    });
+  const close = async () => {
+    await Promise.race([app.close(), sleep(5_000)]).catch(() => {});
+    app.process().kill();
+    await rm(profile, { recursive: true, force: true });
+  };
+  try {
+    const window = await app.firstWindow();
+    window.on('console', (message) => {
+      if (message.type() === 'error') onError(message.text());
+    });
+    window.on('pageerror', (error) => onError(error.stack ?? error.message));
+    return { app, window, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+/**
+ * Öffnet den Vault in `vaultRoot` über den ersetzten Ordnerdialog und vertraut ihm vorab, damit
+ * der eingeschränkte Modus nicht fragt (Bauplan 6.4). Wartet, bis die Plugins geladen sind.
+ * @param {Awaited<ReturnType<typeof launchApp>>} session
+ * @param {string} vaultRoot
+ * @param {number} timeoutMs
+ */
+async function openVault({ app, window }, vaultRoot, timeoutMs) {
+  await app.evaluate(({ dialog }, root) => {
+    dialog.showOpenDialog = /** @type {typeof dialog.showOpenDialog} */ (
+      /** @type {unknown} */ (async () => ({ canceled: false, filePaths: [root] }))
+    );
+  }, vaultRoot);
+  const openButton = window.getByRole('button', { name: 'Vault öffnen …' });
+  await openButton.waitFor({ timeout: timeoutMs });
+  await window.evaluate(
+    ([key, root]) => localStorage.setItem(key, JSON.stringify({ [root]: true })),
+    [PLUGIN_TRUST_KEY, vaultRoot],
+  );
+  await openButton.click();
+  await window.waitForFunction(
+    () => /** @type {{ mycelDiagnostics?: { ready: boolean } }} */ (window).mycelDiagnostics?.ready,
+    null,
+    { timeout: timeoutMs },
+  );
+}
+
+/**
+ * Führt `task` mit einer gestarteten App aus und beendet sie danach in jedem Fall, auch wenn die
+ * Zeit abläuft, während die App noch startet.
+ * @template T
+ * @param {SmokeOptions} options
+ * @param {(error: string) => void} onError
+ * @param {(session: Awaited<ReturnType<typeof launchApp>>) => Promise<T>} task
+ * @returns {Promise<T>}
+ */
+async function withApp(options, onError, task) {
+  const launching = launchApp(options, onError);
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new TimeoutError(`Zeitüberschreitung nach ${options.timeoutMs} ms`)),
+      options.timeoutMs,
+    );
+  });
+  try {
+    return await Promise.race([launching.then(task), timeout]);
+  } finally {
+    clearTimeout(timer);
+    await launching.then((session) => session.close()).catch(() => {});
+  }
+}
+
+class TimeoutError extends Error {}
+
+/**
+ * Grundlinie: dieselben Schritte ohne Plugin. Fehler, die schon hier auftreten, rechnet der
+ * Bericht keinem Plugin zu.
+ * @param {SmokeOptions} options
+ * @returns {Promise<string[]>}
+ */
+export async function runBaseline(options) {
+  const vaultRoot = await realpath(await mkdtemp(path.join(tmpdir(), 'mycel-smoke-vault-')));
+  /** @type {string[]} */
+  const errors = [];
+  try {
+    await createSmokeVault(vaultRoot, null);
+    await withApp(
+      options,
+      (message) => errors.push(message),
+      async (session) => {
+        await openVault(session, vaultRoot, options.timeoutMs);
+        await exerciseNote(session.window, options.settleMs);
+      },
+    );
+  } finally {
+    await rm(vaultRoot, { recursive: true, force: true });
+  }
+  return errors;
+}
+
+/**
+ * Öffnet die Startnotiz im Editor und danach in der Leseansicht, damit Editor-Erweiterungen und
+ * Post-Processor laufen.
+ * @param {import('@playwright/test').Page} window
+ * @param {number} settleMs
+ */
+async function exerciseNote(window, settleMs) {
+  await window.evaluate(async () => {
+    const { app } = /** @type {any} */ (window);
+    await app.workspace.openLinkText('Start', '', false);
+  });
+  await sleep(settleMs);
+  await window.evaluate(() => {
+    const { app } = /** @type {any} */ (window);
+    app.commands.executeCommandById('markdown:toggle-preview');
+  });
+  await sleep(settleMs);
+}
+
+/**
+ * Öffnet eine View des Plugins in einem neuen Tab und schließt ihn wieder.
+ * @param {import('@playwright/test').Page} window
+ * @param {string} type
+ * @param {number} settleMs
+ * @returns {Promise<SmokeView>}
+ */
+async function openView(window, type, settleMs) {
+  return window.evaluate(async ([viewType, wait]) => {
+    const { app } = /** @type {any} */ (window);
+    const leaf = app.workspace.getLeaf('tab');
+    try {
+      await leaf.setViewState({ type: viewType, active: true });
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      const actual = leaf.view?.getViewType?.();
+      if (actual !== viewType) {
+        return { type: viewType, ok: false, error: `Tab zeigt "${actual}" statt "${viewType}".` };
+      }
+      return { type: viewType, ok: true };
+    } catch (error) {
+      return {
+        type: viewType,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    } finally {
+      leaf.detach();
+    }
+  }, /** @type {[string, number]} */ ([type, settleMs]));
+}
+
+/**
+ * Testet das Plugin im Ordner `pluginDir`.
+ * @param {string} pluginDir
+ * @param {SmokeOptions} options
+ * @returns {Promise<SmokeResult>}
+ */
+export async function smokeTestPlugin(pluginDir, options) {
+  const started = Date.now();
+  const folder = path.basename(pluginDir);
+  /** @type {SmokeResult} */
+  const result = {
+    id: folder,
+    name: folder,
+    loaded: false,
+    loadError: null,
+    commands: [],
+    views: [],
+    errors: [],
+    missingSymbols: [],
+    durationMs: 0,
+  };
+
+  let manifest;
+  try {
+    manifest = await readPluginManifest(pluginDir);
+    await access(path.join(pluginDir, 'main.js')).catch(() => {
+      throw new Error('main.js fehlt.');
+    });
+  } catch (error) {
+    return { ...result, skipped: messageOf(error), durationMs: Date.now() - started };
+  }
+  Object.assign(result, { id: manifest.id, name: manifest.name, version: manifest.version });
+
+  /** @type {SmokePhase} */
+  let phase = 'laden';
+  const vaultRoot = await realpath(await mkdtemp(path.join(tmpdir(), 'mycel-smoke-vault-')));
+
+  /** @param {Awaited<ReturnType<typeof launchApp>>} session */
+  const run = async (session) => {
+    const { window } = session;
+    await openVault(session, vaultRoot, options.timeoutMs);
+    // Plugins erledigen viel in `onLayoutReady` und Zeitgebern; kurz warten, bevor gemessen wird.
+    await sleep(options.settleMs);
+
+    const report = await window.evaluate((id) => {
+      const diagnostics = /** @type {any} */ (window).mycelDiagnostics.communityPlugins();
+      return {
+        plugin: diagnostics.plugins.find((/** @type {{ id: string }} */ p) => p.id === id),
+        missingSymbols: diagnostics.missingSymbols,
+      };
+    }, manifest.id);
+    result.missingSymbols = report.missingSymbols;
+    result.loaded = report.plugin?.loaded === true;
+    result.loadError = report.plugin
+      ? report.plugin.error
+      : 'Plugin taucht in der Verwaltung nicht auf.';
+    if (!result.loaded) return;
+    result.commands = report.plugin.commands;
+
+    phase = 'notiz';
+    await exerciseNote(window, options.settleMs);
+
+    phase = 'views';
+    for (const type of report.plugin.viewTypes) {
+      // Fehler aus `onOpen` landen über den Workspace in der Konsole, nicht bei `setViewState`.
+      const before = result.errors.length;
+      const view = await openView(window, type, options.settleMs);
+      const logged = result.errors.slice(before)[0];
+      result.views.push(
+        view.ok && logged ? { type, ok: false, error: logged.message.split('\n')[0] } : view,
+      );
+    }
+
+    phase = 'entladen';
+    await window.evaluate(
+      (id) => /** @type {any} */ (window).mycelDiagnostics.disablePlugin(id),
+      manifest.id,
+    );
+    await sleep(Math.min(options.settleMs, 500));
+  };
+
+  try {
+    await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id });
+    await withApp(options, (message) => result.errors.push({ phase, message }), run);
+  } catch (error) {
+    if (error instanceof TimeoutError) result.timedOut = true;
+    result.errors.push({ phase, message: `Smoke-Test brach ab: ${messageOf(error)}` });
+  } finally {
+    await rm(vaultRoot, { recursive: true, force: true });
+  }
+  result.durationMs = Date.now() - started;
+  return result;
+}

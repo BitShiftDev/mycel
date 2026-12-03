@@ -29,6 +29,7 @@
     "check": "npm run check:boundaries && npm run check:colors && npm run check:icons && npm run typecheck && npm test",
     "icons:sheet": "python3 -B tools/icons/render_icons.py",
     "corpus": "node tools/corpus/run.mjs",
+    "smoke": "npm run build && node tools/smoke/run.mjs",
     "ng": "ng"
   },
   "dependencies": {

@@ -132,7 +132,12 @@ export class VaultSession {
     const adapter = new IpcVaultAdapter(bridge.invoke);
     const vault = new Vault(adapter, { name: info.name });
     const disposables = new DisposableGroup();
-    const report = (error: unknown) => this.error.set(messageOf(error));
+    // Das Banner zeigt nur die Meldung; die Konsole behält den Stacktrace für Fehlerberichte und
+    // den Smoke-Test (Bauplan 10, Schritt 2; Bauplan 11).
+    const report = (error: unknown) => {
+      console.error(error);
+      this.error.set(messageOf(error));
+    };
 
     disposables.add(bridge.onChanged((changes) => void vault.applyChanges(changes).catch(report)));
     disposables.add(

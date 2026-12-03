@@ -1,0 +1,290 @@
+// Auswertung des Smoke-Tests (Bauplan 10, Schritt 2): Status je Plugin, Quote, fehlende Symbole
+// und häufige Fehlermeldungen als Markdown und JSON. Reine Funktionen, ohne Electron testbar.
+
+/**
+ * @typedef {import('./smoke.mjs').SmokeResult} SmokeResult
+ * @typedef {'passed' | 'not-loaded' | 'view-errors' | 'console-errors' | 'timeout' | 'skipped'} SmokeStatus
+ */
+
+/** Beschriftung je Status, in der Reihenfolge des Berichts. */
+export const STATUS_LABELS = /** @type {const} */ ({
+  passed: 'Bestanden',
+  'not-loaded': 'Nicht geladen',
+  'view-errors': 'Views öffnen nicht',
+  'console-errors': 'Konsolenfehler',
+  timeout: 'Zeitüberschreitung',
+  skipped: 'Übersprungen',
+});
+
+/** Längste Meldung in Tabellen; der volle Text steht in `report.json`. */
+const MAX_MESSAGE = 160;
+
+/**
+ * Erste Zeile einer Fehlermeldung, ohne Stacktrace und Fundstellen. Gleiche Fehler verschiedener
+ * Plugins fallen so zusammen.
+ * @param {string} message
+ * @param {string} [pluginId]
+ */
+export function normalizeMessage(message, pluginId) {
+  const line = (message.split('\n').find((part) => part.trim() !== '') ?? '')
+    .trim()
+    .replace(/(?:file:\/\/|app:\/\/|plugin:)[^\s)]*?:\d+(?::\d+)?/g, '<ort>')
+    .replace(/\s+/g, ' ');
+  return pluginId ? line.split(pluginId).join('<plugin>') : line;
+}
+
+/**
+ * Fehler, die schon ohne Plugin auftreten, fallen weg; Folgemeldungen des Ladefehlers auch, weil
+ * er selbst schon im Ergebnis steht.
+ * @param {SmokeResult} result
+ * @param {ReadonlySet<string>} baseline normalisierte Meldungen der Grundlinie
+ */
+export function pluginErrors(result, baseline) {
+  return result.errors.filter((error) => {
+    const normalized = normalizeMessage(error.message);
+    if (baseline.has(normalized)) return false;
+    return !(result.loadError && error.message.includes(result.loadError));
+  });
+}
+
+/**
+ * @param {SmokeResult} result
+ * @param {ReadonlySet<string>} baseline
+ * @returns {SmokeStatus}
+ */
+export function classify(result, baseline) {
+  if (result.skipped) return 'skipped';
+  if (result.timedOut) return 'timeout';
+  if (!result.loaded) return 'not-loaded';
+  if (result.views.some((view) => !view.ok)) return 'view-errors';
+  if (pluginErrors(result, baseline).length > 0) return 'console-errors';
+  return 'passed';
+}
+
+/**
+ * Namen aus Fehlermeldungen, die auf Lücken in Mycel deuten: ausdrücklich nicht unterstützte
+ * Symbole und fehlende Module (Kompatibilitätsschicht) sowie Eigenschaften, an denen Plugins
+ * scheitern (`reading 'x'`, `x is not a function`), Kandidaten für Stufe 3 (Bauplan 6.2).
+ * @param {readonly string[]} messages
+ */
+export function extractGaps(messages) {
+  /** @type {Set<string>} */
+  const symbols = new Set();
+  /** @type {Set<string>} */
+  const modules = new Set();
+  /** @type {Set<string>} */
+  const properties = new Set();
+  for (const message of messages) {
+    for (const match of message.matchAll(/"([^"]+)" wird von Mycel noch nicht unterstützt/g)) {
+      symbols.add(/** @type {string} */ (match[1]));
+    }
+    for (const match of message.matchAll(/verlangt Modul "([^"]+)"/g)) {
+      modules.add(/** @type {string} */ (match[1]));
+    }
+    for (const match of message.matchAll(/\(reading '([^']+)'\)/g)) {
+      properties.add(/** @type {string} */ (match[1]));
+    }
+    for (const match of message.matchAll(/([\w$.]+) is not a (?:function|constructor)/g)) {
+      properties.add(/** @type {string} */ (match[1]).split('.').slice(-1)[0] ?? '');
+    }
+  }
+  properties.delete('');
+  return { symbols: [...symbols], modules: [...modules], properties: [...properties] };
+}
+
+/**
+ * Zählt je Name, wie viele Plugins betroffen sind, absteigend.
+ * @param {Iterable<{ id: string, names: Iterable<string> }>} entries
+ * @returns {{ name: string, plugins: string[] }[]}
+ */
+function countByName(entries) {
+  /** @type {Map<string, Set<string>>} */
+  const byName = new Map();
+  for (const { id, names } of entries) {
+    for (const name of names) {
+      const plugins = byName.get(name) ?? new Set();
+      plugins.add(id);
+      byName.set(name, plugins);
+    }
+  }
+  return [...byName]
+    .map(([name, plugins]) => ({ name, plugins: [...plugins].sort() }))
+    .sort((a, b) => b.plugins.length - a.plugins.length || a.name.localeCompare(b.name));
+}
+
+/**
+ * Fasst alle Ergebnisse zusammen.
+ * @param {readonly SmokeResult[]} results
+ * @param {readonly string[]} baselineErrors Meldungen der Grundlinie ohne Plugin
+ */
+export function summarize(results, baselineErrors) {
+  const baseline = new Set(baselineErrors.map((message) => normalizeMessage(message)));
+  const plugins = results.map((result) => {
+    const errors = pluginErrors(result, baseline);
+    const messages = [
+      ...(result.loadError ? [result.loadError] : []),
+      ...result.views.flatMap((view) => (view.error ? [view.error] : [])),
+      ...errors.map((error) => error.message),
+    ];
+    const gaps = extractGaps(messages);
+    return {
+      ...result,
+      status: classify(result, baseline),
+      pluginErrors: errors,
+      gaps: { ...gaps, symbols: [...new Set([...result.missingSymbols, ...gaps.symbols])] },
+      messages: [...new Set(messages.map((message) => normalizeMessage(message, result.id)))],
+    };
+  });
+
+  /** @type {Record<SmokeStatus, number>} */
+  const counts = {
+    passed: 0,
+    'not-loaded': 0,
+    'view-errors': 0,
+    'console-errors': 0,
+    timeout: 0,
+    skipped: 0,
+  };
+  for (const plugin of plugins) counts[plugin.status]++;
+  const tested = plugins.length - counts.skipped;
+  const loaded = plugins.filter((plugin) => plugin.loaded && plugin.status !== 'skipped').length;
+
+  return {
+    tested,
+    counts,
+    loaded,
+    passRate: tested > 0 ? counts.passed / tested : 0,
+    loadRate: tested > 0 ? loaded / tested : 0,
+    plugins,
+    missingSymbols: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.symbols }))),
+    missingModules: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.modules }))),
+    failingProperties: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.properties }))),
+    messages: countByName(
+      plugins.filter((p) => p.status !== 'skipped').map((p) => ({ id: p.id, names: p.messages })),
+    ),
+    baseline: [...baseline],
+  };
+}
+
+/** @param {string} text */
+function cell(text) {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const short = flat.length > MAX_MESSAGE ? `${flat.slice(0, MAX_MESSAGE - 1)}…` : flat;
+  return short.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+}
+
+/** @param {number} value */
+const percent = (value) => `${(value * 100).toFixed(0)} %`;
+
+/** @param {readonly string[]} ids @param {number} [max] */
+function pluginList(ids, max = 5) {
+  const shown = ids.slice(0, max).map((id) => `\`${id}\``);
+  return ids.length > max ? `${shown.join(', ')} … (+${ids.length - max})` : shown.join(', ');
+}
+
+/**
+ * @param {string} title
+ * @param {string} intro
+ * @param {{ name: string, plugins: string[] }[]} rows
+ * @param {string} column
+ * @param {(name: string) => string} [format]
+ */
+function countTable(title, intro, rows, column, format = (name) => `\`${cell(name)}\``) {
+  const lines = [`## ${title}`, '', intro, ''];
+  if (rows.length === 0) return [...lines, 'Keine.', ''];
+  lines.push(`| ${column} | Plugins | Betroffen |`, '| --- | ---: | --- |');
+  for (const row of rows) {
+    lines.push(`| ${format(row.name)} | ${row.plugins.length} | ${pluginList(row.plugins)} |`);
+  }
+  return [...lines, ''];
+}
+
+/**
+ * @param {ReturnType<typeof summarize>} summary
+ * @param {{ date: string, apiVersion: string, source: string }} meta
+ */
+export function renderMarkdown(summary, meta) {
+  const lines = [
+    '# Smoke-Test: Community-Plugins in Mycel',
+    '',
+    `Stand ${meta.date}. Mycel entspricht API ${meta.apiVersion}. ${summary.plugins.length} Plugins aus \`${meta.source}\`, ` +
+      'je Plugin ein eigener Start der App mit Test-Vault. Erzeugt von `npm run smoke` ' +
+      '(Bauplan 10, Schritt 2); nicht von Hand bearbeiten.',
+    '',
+    'Geprüft wird: `onload()` ohne Ausnahme, Notiz in Editor und Leseansicht, jede angemeldete View ' +
+      'öffnet, Entladen, keine Konsolenfehler, die nicht schon ohne Plugin auftreten.',
+    '',
+    '## Quote',
+    '',
+    `**${percent(summary.passRate)} bestanden** (${summary.counts.passed} von ${summary.tested}), ` +
+      `${percent(summary.loadRate)} geladen (${summary.loaded} von ${summary.tested}).`,
+    '',
+    '| Status | Plugins |',
+    '| --- | ---: |',
+    ...Object.entries(STATUS_LABELS).map(
+      ([status, label]) => `| ${label} | ${summary.counts[/** @type {SmokeStatus} */ (status)]} |`,
+    ),
+    '',
+    ...countTable(
+      'Fehlende Symbole',
+      'Namen am Modul `obsidian`, die Plugins abgefragt haben, und Teile der API, die Mycel ' +
+        'ausdrücklich noch nicht unterstützt.',
+      summary.missingSymbols,
+      'Symbol',
+    ),
+    ...countTable(
+      'Fehlende Module',
+      'Module, die Plugins über `require` verlangen und die Mycel nicht bereitstellt.',
+      summary.missingModules,
+      'Modul',
+    ),
+    ...countTable(
+      'Eigenschaften in Fehlermeldungen',
+      "`reading 'x'` und `x is not a function`: Kandidaten für fehlende Interna (Bauplan 6.2, " +
+        'Stufe 3). Unscharf, weil auch Fehler der Plugins selbst hier landen.',
+      summary.failingProperties,
+      'Eigenschaft',
+    ),
+    ...countTable(
+      'Häufigste Fehlermeldungen',
+      'Erste Zeile je Meldung, Plugin-ID als `<plugin>`.',
+      summary.messages.slice(0, 40),
+      'Meldung',
+      (name) => cell(name),
+    ),
+    '## Grundlinie ohne Plugin',
+    '',
+    'Diese Meldungen treten auch ohne Plugin auf und zählen bei keinem Plugin.',
+    '',
+    ...(summary.baseline.length > 0
+      ? summary.baseline.map((message) => `- ${cell(message)}`)
+      : ['Keine.']),
+    '',
+    '## Plugins',
+    '',
+    '| # | Plugin | Status | Befehle | Views | Dauer | Erster Fehler |',
+    '| ---: | --- | --- | ---: | --- | ---: | --- |',
+  ];
+  summary.plugins.forEach((plugin, index) => {
+    const views =
+      plugin.views.length === 0
+        ? '–'
+        : `${plugin.views.filter((view) => view.ok).length}/${plugin.views.length}`;
+    const firstError =
+      plugin.skipped ?? plugin.messages[0] ?? (plugin.status === 'passed' ? '' : '?');
+    lines.push(
+      `| ${index + 1} | ${cell(plugin.name)} (\`${plugin.id}\`) | ${STATUS_LABELS[plugin.status]} | ` +
+        `${plugin.commands.length} | ${views} | ${(plugin.durationMs / 1000).toFixed(1)} s | ${cell(firstError)} |`,
+    );
+  });
+  lines.push('');
+  return lines.join('\n');
+}
+
+/**
+ * @param {ReturnType<typeof summarize>} summary
+ * @param {{ date: string, apiVersion: string, source: string }} meta
+ */
+export function renderJson(summary, meta) {
+  return `${JSON.stringify({ ...meta, ...summary }, null, 2)}\n`;
+}

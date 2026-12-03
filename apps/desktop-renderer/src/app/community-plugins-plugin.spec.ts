@@ -12,6 +12,7 @@ import {
 import { inlineMetadataParser } from '@mycel/worker';
 import { App } from './app';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
+import type { MycelDiagnostics } from './community-plugins-runtime';
 import { PLUGIN_TRUST_KEY } from './plugin-trust';
 import { MemoryStorage } from './plugin-trust.spec';
 
@@ -94,6 +95,29 @@ describe('Community-Plugins in der App', () => {
 
     await session.close();
     expect(root.querySelector('.spec-ribbon')).toBeNull();
+  });
+
+  it('exposes the global app and the diagnostics while the vault is open', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(PLUGIN_TRUST_KEY, JSON.stringify({ '/vaults/Test': true }));
+    const { root, session } = await openVault(storage);
+    const globals = window as Window & {
+      app?: unknown;
+      mycelDiagnostics?: MycelDiagnostics;
+    };
+
+    await vi.waitFor(() => expect(globals.mycelDiagnostics?.ready).toBe(true));
+    expect(globals.app).toBeDefined();
+    expect(globals.mycelDiagnostics!.communityPlugins().plugins).toEqual([
+      expect.objectContaining({ id: 'spec-plugin', loaded: true, error: null }),
+    ]);
+
+    await globals.mycelDiagnostics!.disablePlugin('spec-plugin');
+    expect(root.querySelector('.spec-ribbon')).toBeNull();
+
+    await session.close();
+    expect(globals.app).toBeUndefined();
+    expect(globals.mycelDiagnostics).toBeUndefined();
   });
 
   it('stays restricted when declined and lists the plugin in the settings', async () => {
