@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { createObsidianModule } from '../obsidian-module';
 import { installDomExtensions } from './dom-extensions';
 
 /** Zugriff auf die installierten Helfer ohne die globalen Typen aus `obsidian.d.ts`. */
@@ -90,6 +91,13 @@ describe('installDomExtensions', () => {
     await expect(call(window, 'sleep', 1)).resolves.toBeUndefined();
     expect(call(Object('{0} von {1}') as object, 'format', 'a', 'b')).toBe('a von b');
     expect(call(Math, 'clamp', 5, 0, 3)).toBe(3);
+  });
+
+  it('provides moment globally as the same instance as the obsidian module', () => {
+    const globals = window as unknown as Record<string, unknown>;
+    const module = createObsidianModule() as { moment: (input: string) => { year(): number } };
+    expect(globals['moment']).toBe(module.moment);
+    expect(module.moment('2026-12-03').year()).toBe(2026);
   });
 
   it('keeps existing implementations untouched', () => {

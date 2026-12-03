@@ -19,11 +19,13 @@ import {
   sortSearchResults,
   stringifyYaml,
 } from '@mycel/api-v2';
+import moment from 'moment';
 import { App } from './api/app';
 import { Component } from './api/component';
 import { debounce } from './api/debounce';
 import { Events } from './api/events';
 import { addIcon, getIcon, getIconIds, setIcon } from './api/icons';
+import { getLanguage } from './api/language';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
 import { Platform } from './api/platform';
 import { Plugin } from './api/plugin';
@@ -129,7 +131,9 @@ const publicApi = {
   getFrontMatterInfo,
   getIcon,
   getIconIds,
+  getLanguage,
   getLinkpath,
+  moment,
   normalizePath,
   parseFrontMatterAliases,
   parseFrontMatterEntry,

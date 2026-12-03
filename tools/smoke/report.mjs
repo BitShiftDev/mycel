@@ -63,8 +63,13 @@ export function classify(result, baseline) {
 
 /**
  * Namen aus Fehlermeldungen, die auf Lücken in Mycel deuten: ausdrücklich nicht unterstützte
- * Symbole und fehlende Module (Kompatibilitätsschicht) sowie Eigenschaften, an denen Plugins
- * scheitern (`reading 'x'`, `x is not a function`), Kandidaten für Stufe 3 (Bauplan 6.2).
+ * Symbole und fehlende Module (Kompatibilitätsschicht), benannte Importe, die es nicht gibt
+ * (`(0 , x.requestUrl) is not a function`, so ruft esbuild Importe auf), fehlende globale Namen
+ * (`moment is not defined`) sowie Eigenschaften, an denen Plugins scheitern (`reading 'x'`,
+ * `x is not a function`), Kandidaten für Stufe 3 (Bauplan 6.2).
+ *
+ * Die Symbolliste des Loaders allein reicht nicht: Gebündelte Plugins kopieren beim Import nur
+ * vorhandene Namen, fehlende fragen sie nie beim Modul ab.
  * @param {readonly string[]} messages
  */
 export function extractGaps(messages) {
@@ -74,12 +79,22 @@ export function extractGaps(messages) {
   const modules = new Set();
   /** @type {Set<string>} */
   const properties = new Set();
+  /** @type {Set<string>} */
+  const globals = new Set();
   for (const message of messages) {
     for (const match of message.matchAll(/"([^"]+)" wird von Mycel noch nicht unterstützt/g)) {
       symbols.add(/** @type {string} */ (match[1]));
     }
     for (const match of message.matchAll(/verlangt Modul "([^"]+)"/g)) {
       modules.add(/** @type {string} */ (match[1]));
+    }
+    for (const match of message.matchAll(
+      /\(0\s*,\s*[\w$]+\.([\w$]+)\) is not a (?:function|constructor)/g,
+    )) {
+      symbols.add(/** @type {string} */ (match[1]));
+    }
+    for (const match of message.matchAll(/ReferenceError: ([\w$]+) is not defined/g)) {
+      globals.add(/** @type {string} */ (match[1]));
     }
     for (const match of message.matchAll(/\(reading '([^']+)'\)/g)) {
       properties.add(/** @type {string} */ (match[1]));
@@ -89,7 +104,12 @@ export function extractGaps(messages) {
     }
   }
   properties.delete('');
-  return { symbols: [...symbols], modules: [...modules], properties: [...properties] };
+  return {
+    symbols: [...symbols],
+    modules: [...modules],
+    globals: [...globals],
+    properties: [...properties],
+  };
 }
 
 /**
@@ -158,6 +178,7 @@ export function summarize(results, baselineErrors) {
     plugins,
     missingSymbols: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.symbols }))),
     missingModules: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.modules }))),
+    missingGlobals: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.globals }))),
     failingProperties: countByName(plugins.map((p) => ({ id: p.id, names: p.gaps.properties }))),
     messages: countByName(
       plugins.filter((p) => p.status !== 'skipped').map((p) => ({ id: p.id, names: p.messages })),
@@ -227,8 +248,8 @@ export function renderMarkdown(summary, meta) {
     '',
     ...countTable(
       'Fehlende Symbole',
-      'Namen am Modul `obsidian`, die Plugins abgefragt haben, und Teile der API, die Mycel ' +
-        'ausdrücklich noch nicht unterstützt.',
+      'Namen am Modul `obsidian`, die Plugins abgefragt oder als Import aufgerufen haben, und ' +
+        'Teile der API, die Mycel ausdrücklich noch nicht unterstützt.',
       summary.missingSymbols,
       'Symbol',
     ),
@@ -237,6 +258,12 @@ export function renderMarkdown(summary, meta) {
       'Module, die Plugins über `require` verlangen und die Mycel nicht bereitstellt.',
       summary.missingModules,
       'Modul',
+    ),
+    ...countTable(
+      'Fehlende globale Namen',
+      '`ReferenceError: x is not defined`: Namen, die Plugins global erwarten (Bauplan 6.3).',
+      summary.missingGlobals,
+      'Name',
     ),
     ...countTable(
       'Eigenschaften in Fehlermeldungen',

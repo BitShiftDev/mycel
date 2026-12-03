@@ -31,9 +31,13 @@ function optionalString(record: Record<string, unknown>, key: string): string | 
   return typeof value === 'string' ? value : undefined;
 }
 
+/** Mindestversion, wenn ein Manifest keine nennt: läuft mit jeder Version. */
+const ANY_APP_VERSION = '0.0.0';
+
 /**
- * Prüft ein `manifest.json` (Bauplan 6.1, Schritt 1). Pflicht sind `id`, `name`, `version` und
- * `minAppVersion`; `author` und `description` fehlen in manchen Manifesten und werden dann leer.
+ * Prüft ein `manifest.json` (Bauplan 6.1, Schritt 1). Pflicht sind `id`, `name` und `version`.
+ * `minAppVersion` fehlt in älteren Manifesten (etwa Better Word Count) und gilt dann als
+ * `0.0.0`; `author` und `description` werden leer.
  */
 export function parseManifest(json: string, source: string): PluginManifest {
   let value: unknown;
@@ -54,7 +58,7 @@ export function parseManifest(json: string, source: string): PluginManifest {
     id,
     name: requireString(record, 'name', source),
     version: requireString(record, 'version', source),
-    minAppVersion: requireString(record, 'minAppVersion', source),
+    minAppVersion: optionalString(record, 'minAppVersion')?.trim() || ANY_APP_VERSION,
     author: optionalString(record, 'author') ?? '',
     description: optionalString(record, 'description') ?? '',
   };

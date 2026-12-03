@@ -37,7 +37,10 @@ export { detectPlatform, Platform, type PlatformInfo } from './api/platform';
 export {
   Plugin,
   pluginRegistrations,
+  protocolHandler,
   type Command,
+  type ObsidianProtocolData,
+  type ObsidianProtocolHandler,
   type PluginManifest,
   type PluginRegistrations,
 } from './api/plugin';

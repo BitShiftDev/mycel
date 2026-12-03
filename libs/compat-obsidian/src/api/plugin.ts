@@ -67,6 +67,25 @@ const DEFAULT_PLUGIN_ROOT = '.obsidian/plugins';
 /** Befehle je Plugin, für `removeCommand()`; außerhalb der Instanz, siehe `Component`. */
 const pluginCommands = new WeakMap<Plugin, Map<string, Disposable>>();
 
+/** Daten eines Protokoll-Aufrufs, wie `ObsidianProtocolData` in `obsidian.d.ts`. */
+export interface ObsidianProtocolData {
+  action: string;
+  [key: string]: string;
+}
+
+export type ObsidianProtocolHandler = (params: ObsidianProtocolData) => unknown;
+
+/** Protokoll-Handler je App und Aktion. */
+const protocolHandlers = new WeakMap<App, Map<string, ObsidianProtocolHandler>>();
+
+/**
+ * Der Handler, den ein Plugin für `action` angemeldet hat. Noch ruft ihn nichts auf: Mycel hat
+ * kein eigenes URL-Schema, und `obsidian://` bleibt Obsidian vorbehalten (CONTRIBUTING.md).
+ */
+export function protocolHandler(app: App, action: string): ObsidianProtocolHandler | undefined {
+  return protocolHandlers.get(app)?.get(action);
+}
+
 /** Angemeldete View-Typen je Plugin, für die Diagnose (Bauplan 10, Schritt 2). */
 const pluginViewTypes = new WeakMap<Plugin, Set<string>>();
 
@@ -130,12 +149,13 @@ export abstract class Plugin extends Component {
       name: `${this.manifest.name}: ${command.name}`,
     };
     const definition = toCommandDefinition(prefixed, this.app);
-    const registration = workbenchOf(this.app).commands.register(definition);
-    rememberPluginCommand(definition, prefixed);
-
     const commands = pluginCommands.get(this) ?? new Map<string, Disposable>();
     pluginCommands.set(this, commands);
+    // Gleiche ID noch einmal ersetzt den Befehl, statt zu werfen; Plugins wie Highlightr melden
+    // Befehle beim Neuaufbau ihrer Liste erneut an.
     commands.get(command.id)?.dispose();
+    const registration = workbenchOf(this.app).commands.register(definition);
+    rememberPluginCommand(definition, prefixed);
     commands.set(command.id, registration);
     registerDisposable(this, registration);
     return prefixed;
@@ -268,8 +288,18 @@ export abstract class Plugin extends Component {
     });
   }
 
-  registerObsidianProtocolHandler(): never {
-    return notSupported('Plugin.registerObsidianProtocolHandler');
+  /**
+   * Nimmt einen Handler für Links der Form `<schema>://<action>?…` an. Er wird gemerkt und beim
+   * Entladen abgemeldet, aber noch nie aufgerufen (siehe {@link protocolHandler}); viele Plugins
+   * melden ihn in `onload()` an und scheiterten sonst ganz.
+   */
+  registerObsidianProtocolHandler(action: string, handler: ObsidianProtocolHandler): void {
+    const handlers = protocolHandlers.get(this.app) ?? new Map<string, ObsidianProtocolHandler>();
+    protocolHandlers.set(this.app, handlers);
+    handlers.set(action, handler);
+    this.register(() => {
+      if (handlers.get(action) === handler) handlers.delete(action);
+    });
   }
 
   registerBasesView(): never {

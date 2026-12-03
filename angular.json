@@ -18,6 +18,7 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "apps/desktop-renderer/src/main.ts",
+            "allowedCommonJsDependencies": ["moment"],
             "tsConfig": "apps/desktop-renderer/tsconfig.app.json",
             "styles": [
               "apps/desktop-renderer/src/theme/palette.css",

@@ -1,3 +1,4 @@
+import moment from 'moment';
 import {
   createElement,
   createSvgElement,
@@ -43,6 +44,8 @@ export function installDomExtensions(win: Window & typeof globalThis): void {
 
   const doc = win.document;
   define(win, {
+    // Dieselbe Instanz wie `require('obsidian').moment`; manche Plugins greifen global zu.
+    moment,
     activeWindow: win,
     activeDocument: doc,
     sleep: (ms: number) => new Promise<void>((resolve) => win.setTimeout(resolve, ms)),

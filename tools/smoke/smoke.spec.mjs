@@ -37,7 +37,7 @@ describe('normalizeMessage', () => {
 });
 
 describe('extractGaps', () => {
-  it('finds unsupported symbols, missing modules and failing properties', () => {
+  it('finds unsupported symbols, missing imports, modules, globals and failing properties', () => {
     expect(
       extractGaps([
         'NotSupportedError: "Plugin.registerBasesView" wird von Mycel noch nicht unterstützt.',
@@ -45,10 +45,13 @@ describe('extractGaps', () => {
         "TypeError: Cannot read properties of undefined (reading 'getPlugin')",
         'TypeError: this.app.setting.open is not a function',
         'TypeError: n.Menu is not a constructor',
+        'Failed to check for updates: TypeError: (0 , rt.requestUrl) is not a function',
+        'Plugin "x" konnte nicht geladen werden: main.js warf: ReferenceError: moment is not defined',
       ]),
     ).toEqual({
-      symbols: ['Plugin.registerBasesView'],
+      symbols: ['Plugin.registerBasesView', 'requestUrl'],
       modules: ['moment'],
+      globals: ['moment'],
       properties: ['getPlugin', 'open', 'Menu'],
     });
   });
@@ -135,6 +138,7 @@ describe('summarize and renderMarkdown', () => {
       { name: 'moment', plugins: ['view'] },
     ]);
     expect(summary.failingProperties).toEqual([{ name: 'plugins', plugins: ['kaputt'] }]);
+    expect(summary.missingGlobals).toEqual([]);
   });
 
   it('renders the rate, the gaps and an escaped plugin table', () => {

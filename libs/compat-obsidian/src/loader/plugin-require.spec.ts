@@ -29,14 +29,20 @@ describe('createPluginRequire', () => {
     expect(() => setup().require('@codemirror/lint')).toThrow(PluginModuleNotFoundError);
   });
 
-  it.each(['electron', 'fs', 'fs/promises', 'node:path', 'child_process'])(
-    'passes %s to the native require',
-    (id) => {
-      const { require, nativeRequire } = setup();
-      expect(require(id)).toEqual({ native: id });
-      expect(nativeRequire).toHaveBeenCalledWith(id);
-    },
-  );
+  it.each([
+    'electron',
+    'fs',
+    'fs/promises',
+    'node:path',
+    'child_process',
+    'constants',
+    'tls',
+    'vm',
+  ])('passes %s to the native require', (id) => {
+    const { require, nativeRequire } = setup();
+    expect(require(id)).toEqual({ native: id });
+    expect(nativeRequire).toHaveBeenCalledWith(id);
+  });
 
   it('names plugin and module for anything else', () => {
     expect(() => setup().require('lodash')).toThrow(/"sample-plugin".*"lodash"/);

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
+import { protocolHandler } from '../api/plugin';
 import { PluginLoader, PluginLoadError } from './plugin-loader';
 
 // Pfad relativ zum Projektstamm: Unter jsdom zeigt `import.meta.url` nicht aufs Dateisystem.
@@ -189,7 +190,7 @@ describe('PluginLoader errors', () => {
       '.obsidian/plugins/broken/main.js': `
         const { Plugin } = require('obsidian');
         module.exports = class extends Plugin {
-          onload() { this.registerObsidianProtocolHandler('x', () => {}); }
+          onload() { this.registerCliHandler(); }
         };`,
     });
     const results = await loader.loadEnabled();
@@ -200,7 +201,40 @@ describe('PluginLoader errors', () => {
     ]);
     const [broken] = results;
     expect(!broken?.ok && broken?.error).toBeInstanceOf(PluginLoadError);
-    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerObsidianProtocolHandler/);
+    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerCliHandler/);
+  });
+
+  it('replaces re-added commands and keeps protocol handlers until unload', async () => {
+    const { loader, workbench } = setup({
+      '.obsidian/community-plugins.json': '["again"]',
+      '.obsidian/plugins/again/manifest.json': JSON.stringify({
+        id: 'again',
+        name: 'Again',
+        version: '1.0.0',
+      }),
+      '.obsidian/plugins/again/main.js': `
+        const { Plugin } = require('obsidian');
+        module.exports = class extends Plugin {
+          onload() {
+            this.addCommand({ id: 'mark', name: 'Alt', callback() {} });
+            this.addCommand({ id: 'mark', name: 'Neu', callback() {} });
+            this.registerObsidianProtocolHandler('open-thing', (params) => params.file);
+          }
+        };`,
+    });
+    const [result] = await loader.loadEnabled();
+    expect(result?.ok).toBe(true);
+    expect(workbench.commands.list().map((c) => [c.id, c.name])).toEqual([
+      ['again:mark', 'Again: Neu'],
+    ]);
+    const app = loader.getPlugin('again')!.app;
+    expect(protocolHandler(app, 'open-thing')?.({ action: 'open-thing', file: 'a.md' })).toBe(
+      'a.md',
+    );
+
+    loader.unload('again');
+    expect(workbench.commands.list()).toEqual([]);
+    expect(protocolHandler(app, 'open-thing')).toBeUndefined();
   });
 
   it('rejects exports that are not a plugin class', async () => {
