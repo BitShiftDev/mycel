@@ -120,32 +120,55 @@ export interface InternalPluginWrapper {
 }
 
 /**
- * Eingebaute Funktionen von Mycel unter den IDs, unter denen Plugins die Gegenstücke abfragen.
- * Was fehlt (etwa `daily-notes`, `templates`, `bookmarks`), liefert `null`, so wie ein
- * abgeschaltetes Kern-Plugin.
+ * Die Kern-Plugins unter ihren IDs (Bauplan 5, Tabelle), mit dem Hinweis, ob Mycel ein Gegenstück
+ * hat. Plugins erwarten, dass jedes Kern-Plugin als Hülle existiert, nur eben aus: Metadata Menu
+ * liest `getPluginById(…).instance` ohne Prüfung auf `null`.
  */
-const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string])[] = [
-  ['backlink', 'Backlinks'],
-  ['command-palette', 'Befehlspalette'],
-  ['file-explorer', 'Dateibaum'],
-  ['global-search', 'Suche'],
-  ['outgoing-link', 'Ausgehende Links'],
-  ['page-preview', 'Seitenvorschau'],
-  ['slash-command', 'Slash-Befehle'],
-  ['switcher', 'Schnellwechsler'],
-  ['tag-pane', 'Tags'],
+const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: boolean])[] = [
+  ['audio-recorder', 'Audioaufnahme', false],
+  ['backlink', 'Backlinks', true],
+  ['bases', 'Bases', false],
+  ['bookmarks', 'Lesezeichen', false],
+  ['canvas', 'Canvas', false],
+  ['command-palette', 'Befehlspalette', true],
+  ['daily-notes', 'Tägliche Notizen', false],
+  ['editor-status', 'Editor-Status', false],
+  ['file-explorer', 'Dateibaum', true],
+  ['file-recovery', 'Dateiwiederherstellung', false],
+  ['footnotes', 'Fußnoten', false],
+  ['global-search', 'Suche', true],
+  ['graph', 'Graph', false],
+  ['markdown-importer', 'Markdown-Import', false],
+  ['note-composer', 'Notizen zusammenführen', false],
+  ['outgoing-link', 'Ausgehende Links', true],
+  ['outline', 'Gliederung', false],
+  ['page-preview', 'Seitenvorschau', true],
+  ['properties', 'Eigenschaften', false],
+  ['publish', 'Veröffentlichen', false],
+  ['random-note', 'Zufällige Notiz', false],
+  ['slash-command', 'Slash-Befehle', true],
+  ['slides', 'Folien', false],
+  ['switcher', 'Schnellwechsler', true],
+  ['sync', 'Sync', false],
+  ['tag-pane', 'Tags', true],
+  ['templates', 'Vorlagen', false],
+  ['webviewer', 'Webviewer', false],
+  ['word-count', 'Wortzähler', false],
+  ['workspaces', 'Arbeitsbereiche', false],
+  ['zk-prefixer', 'Zettelkasten-Präfix', false],
 ];
 
 /**
  * Inoffiziell (Bauplan 6.2, Stufe 3; im Korpus 29 von 100): `app.internalPlugins`. Plugins fragen
- * damit vor allem, ob ein Kern-Plugin aktiv ist und welche Einstellungen es hat. Die Instanzen
- * tragen nur `id`, `name` und `options`; Methoden der Kern-Plugins fehlen noch.
+ * damit vor allem, ob ein Kern-Plugin aktiv ist und welche Einstellungen es hat. Kern-Plugins ohne
+ * Gegenstück in Mycel sind aus; unbekannte IDs liefern `null`. Die Instanzen tragen nur `id`,
+ * `name` und `options`; Methoden der Kern-Plugins fehlen noch.
  */
 export class InternalPlugins {
   readonly plugins: Record<string, InternalPluginWrapper> = Object.fromEntries(
-    INTERNAL_PLUGINS.map(([id, name]) => [
+    INTERNAL_PLUGINS.map(([id, name, enabled]) => [
       id,
-      { enabled: true, _loaded: true, instance: { id, name, options: {} } },
+      { enabled, _loaded: enabled, instance: { id, name, options: {} } },
     ]),
   );
 

@@ -1,4 +1,4 @@
-import type { CommandDefinition, Workbench } from '@mycel/api-v2';
+import type { CommandDefinition, Disposable, Workbench } from '@mycel/api-v2';
 import type { Command } from './plugin';
 
 /**
@@ -9,9 +9,17 @@ const pluginCommands = new WeakMap<CommandDefinition, Command>();
 /** Ersatzobjekte für eigene Befehle der App, stabil je Definition. */
 const builtinCommands = new WeakMap<CommandDefinition, Command>();
 
+/** Anmeldungen von Plugin-Befehlen nach voller ID, für `app.commands.removeCommand`. */
+const registrations = new Map<string, Disposable>();
+
 /** Merkt sich das Befehlsobjekt eines Plugins; nur für `Plugin.addCommand`. */
-export function rememberPluginCommand(definition: CommandDefinition, command: Command): void {
+export function rememberPluginCommand(
+  definition: CommandDefinition,
+  command: Command,
+  registration: Disposable,
+): void {
   pluginCommands.set(definition, command);
+  registrations.set(definition.id, registration);
 }
 
 function toCommand(definition: CommandDefinition): Command {
@@ -65,5 +73,14 @@ export class Commands {
 
   executeCommand(command: Pick<Command, 'id'>): boolean {
     return this.executeCommandById(command.id);
+  }
+
+  /**
+   * Entfernt einen Befehl eines Plugins über die volle ID (`plugin-id:befehl`), wie Periodic Notes
+   * es beim Umschalten seiner Zeiträume tut. Eigene Befehle von Mycel bleiben.
+   */
+  removeCommand(id: string): void {
+    registrations.get(id)?.dispose();
+    registrations.delete(id);
   }
 }

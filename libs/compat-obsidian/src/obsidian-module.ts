@@ -31,6 +31,8 @@ import {
   hexToArrayBuffer,
 } from './api/binary';
 import { addIcon, getIcon, getIconIds, removeIcon, setIcon } from './api/icons';
+import { request, requestUrl } from './api/request-url';
+import { sanitizeHTMLToDom } from './api/sanitize';
 import { setTooltip } from './api/tooltip';
 import { getLanguage } from './api/language';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
@@ -81,6 +83,17 @@ import { MarkdownEditView, MarkdownPreviewView, MarkdownView } from './workspace
 import { EditableFileView, TextFileView } from './workspace/text-file-view';
 import { FileView, ItemView, View } from './workspace/view';
 import { Workspace } from './workspace/workspace';
+import {
+  WorkspaceContainer,
+  WorkspaceFloating,
+  WorkspaceItem,
+  WorkspaceParent,
+  WorkspaceRoot,
+  WorkspaceSidedock,
+  WorkspaceSplit,
+  WorkspaceTabs,
+  WorkspaceWindow,
+} from './workspace/workspace-items';
 import { WorkspaceLeaf } from './workspace/workspace-leaf';
 
 /** Was Plugins unter `require('obsidian')` sehen; nur öffentliche API, keine Interna von Mycel. */
@@ -144,7 +157,16 @@ const publicApi = {
   Vault,
   View,
   Workspace,
+  WorkspaceContainer,
+  WorkspaceFloating,
+  WorkspaceItem,
   WorkspaceLeaf,
+  WorkspaceParent,
+  WorkspaceRoot,
+  WorkspaceSidedock,
+  WorkspaceSplit,
+  WorkspaceTabs,
+  WorkspaceWindow,
   addIcon,
   apiVersion: COMPAT_API_VERSION,
   arrayBufferToBase64,
@@ -175,8 +197,11 @@ const publicApi = {
   removeIcon,
   renderMatches,
   renderResults,
+  request,
+  requestUrl,
   requireApiVersion,
   resolveSubpath,
+  sanitizeHTMLToDom,
   setIcon,
   setTooltip,
   sortSearchResults,

@@ -29,8 +29,13 @@ import type {
 } from './workspace-snapshot';
 
 export type WorkspaceEvent =
-  /** Struktur, sichtbare Tabs, Titel oder Seitenleisten haben sich geändert. */
+  /** Struktur, sichtbare Tabs oder Seitenleisten haben sich geändert. */
   | { readonly type: 'layout-change' }
+  /**
+   * Titel oder Icon eines Tabs haben sich geändert. Eigenes Ereignis, weil Plugins `layout-change`
+   * hören und darin oft `updateHeader()` rufen; das darf keine Schleife auslösen.
+   */
+  | { readonly type: 'header-change'; readonly leaf: WorkspaceLeaf }
   | { readonly type: 'active-leaf-change'; readonly leaf: WorkspaceLeaf | null }
   /** Ein Tab zeigt eine andere View oder einen anderen Zustand, etwa eine andere Datei. */
   | { readonly type: 'view-change'; readonly leaf: WorkspaceLeaf };
@@ -262,7 +267,7 @@ export class Workspace {
   /** Titel und Icons haben sich geändert; die Shell zeichnet die Tab-Leisten neu. */
   notifyHeaderChange(leaf: WorkspaceLeaf): void {
     if (this.leaves.get(leaf.model) !== leaf) return;
-    this.events.emit({ type: 'layout-change' });
+    this.events.emit({ type: 'header-change', leaf });
   }
 
   /** Layout samt aktuellem Zustand jeder View, zum Speichern in `.mycel/workspace.json`. */

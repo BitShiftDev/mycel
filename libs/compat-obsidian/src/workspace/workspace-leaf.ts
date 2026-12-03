@@ -1,11 +1,11 @@
 import type { WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel/api-v2';
 import type { App } from '../api/app';
-import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
 import type { TFile } from '../vault/files';
 import { internalViewOf } from './internal-view';
 import { setLeafApp } from './leaf-context';
 import type { View } from './view';
+import { WorkspaceItem, type WorkspaceContainer } from './workspace-items';
 import { hostOf, pluginViewOf } from './view-host';
 
 /** Zustand eines Tabs, wie `ViewState` in `obsidian.d.ts`. */
@@ -30,6 +30,9 @@ export interface LeafOwner {
   readonly app: App;
   setActiveLeaf(leaf: WorkspaceLeaf): void;
   viewTypeForExtension(extension: string): string | null;
+  /** Wurzel des Tabs im Workspace-Baum: Hauptbereich, Seitenleiste oder eigenes Fenster. */
+  rootOf(leaf: LeafRuntime): WorkspaceItem;
+  containerOf(leaf: LeafRuntime): WorkspaceContainer;
 }
 
 /** Platzhalter, solange der Tab noch keine View hat; Plugins erwarten immer eine. */
@@ -53,7 +56,7 @@ function pendingView(leaf: LeafRuntime): WorkspaceView {
  * Für jeden Tab gibt es genau eine Hülle; `view` ist die Plugin-View oder eine Hülle um die
  * eigene View von Mycel.
  */
-export class WorkspaceLeaf extends Events {
+export class WorkspaceLeaf extends WorkspaceItem {
   readonly #leaf: LeafRuntime;
   readonly #owner: LeafOwner;
   #pending: WorkspaceView | null = null;
@@ -63,6 +66,14 @@ export class WorkspaceLeaf extends Events {
     this.#leaf = leaf;
     this.#owner = owner;
     setLeafApp(this, owner.app);
+  }
+
+  getRoot(): WorkspaceItem {
+    return this.#owner.rootOf(this.#leaf);
+  }
+
+  getContainer(): WorkspaceContainer {
+    return this.#owner.containerOf(this.#leaf);
   }
 
   /** Inoffiziell, aber verbreitet (Bauplan 6.2, Stufe 3). */

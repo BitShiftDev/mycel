@@ -14,6 +14,7 @@ import { Plugin } from '../api/plugin';
 import { TFile } from '../vault/files';
 import { InternalView } from './internal-view';
 import { FileView, ItemView, type ViewStateResult } from './view';
+import { WorkspaceItem, WorkspaceRoot, WorkspaceWindow } from './workspace-items';
 import { WorkspaceLeaf } from './workspace-leaf';
 
 /** Eine eigene View von Mycel, wie der Editor: zeigt eine Datei aus dem Zustand. */
@@ -187,6 +188,9 @@ describe('Workspace', () => {
   it('reports the active file view and ignores state for closed tabs', async () => {
     const { workspace, vault } = await setup();
     expect(workspace.getActiveFileView()).toBeNull();
+    workspace.iterateCodeMirrors(() => {
+      throw new Error('Es gibt keine Editoren von CodeMirror 5.');
+    });
     const leaf = workspace.getLeaf();
     await leaf.openFile(vault.getFileByPath('Eins.md')!);
     expect(workspace.getActiveFileView()).toBe(leaf.view);
@@ -195,6 +199,41 @@ describe('Workspace', () => {
     await expect(
       leaf.setViewState({ type: 'note', state: { file: 'Zwei.md' } }),
     ).resolves.toBeUndefined();
+  });
+
+  it('tells which root a leaf lives in and collapses the side docks', async () => {
+    const { workspace, runtime } = await setup();
+    const main = workspace.getLeaf();
+    const left = workspace.getLeftLeaf(false);
+    const right = workspace.getRightLeaf(true);
+    expect(main.getRoot()).toBe(workspace.rootSplit);
+    expect(main.getRoot()).toBeInstanceOf(WorkspaceRoot);
+    expect(left.getRoot()).toBe(workspace.leftSplit);
+    expect(right.getRoot()).toBe(workspace.rightSplit);
+    expect(left.getContainer()).toBe(workspace.rootSplit);
+    expect(main.getContainer().doc).toBe(document);
+    expect(main).toBeInstanceOf(WorkspaceItem);
+
+    workspace.leftSplit.collapse();
+    expect(runtime.layout.left.collapsed).toBe(true);
+    expect(workspace.leftSplit.collapsed).toBe(true);
+    workspace.leftSplit.toggle();
+    expect(workspace.leftSplit.collapsed).toBe(false);
+
+    runtime.layout.moveLeafToWindow(runtime.layout.getLeafById(main.id)!);
+    expect(main.getRoot()).toBeInstanceOf(WorkspaceWindow);
+    expect(workspace.floatingSplit.children).toEqual([main.getRoot()]);
+    expect(main.getContainer()).toBe(main.getRoot());
+  });
+
+  it('does not fire layout-change when a plugin updates a header in its listener', async () => {
+    const { workspace } = await setup();
+    const leaf = workspace.getLeaf();
+    // Wie Day Planner: Titel im `layout-change`-Listener auffrischen darf keine Schleife geben.
+    const listener = vi.fn(() => leaf.updateHeader());
+    workspace.on('layout-change', listener);
+    workspace.leftSplit.collapse();
+    expect(listener).toHaveBeenCalledOnce();
   });
 
   it('opens link text through the link resolution of the index', async () => {

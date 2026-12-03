@@ -238,8 +238,13 @@ describe('CommunityPlugins', () => {
   it('answers app.internalPlugins for the built-in features Mycel has', () => {
     const { app } = setup({});
     expect(app.internalPlugins.getEnabledPluginById('global-search')?.id).toBe('global-search');
-    expect(app.internalPlugins.getPluginById('daily-notes')).toBeNull();
-    expect(app.internalPlugins.getPluginById('daily-notes')?.instance?.options ?? {}).toEqual({});
+    // Kern-Plugins ohne Gegenstück gibt es als abgeschaltete Hülle, wie Plugins es erwarten.
+    expect(app.internalPlugins.getPluginById('daily-notes')).toMatchObject({
+      enabled: false,
+      instance: { id: 'daily-notes', options: {} },
+    });
+    expect(app.internalPlugins.getEnabledPluginById('daily-notes')).toBeNull();
+    expect(app.internalPlugins.getPluginById('gibt-es-nicht')).toBeNull();
     document.body.classList.add('theme-dark');
     expect(app.getTheme()).toBe('obsidian');
     document.body.classList.remove('theme-dark');

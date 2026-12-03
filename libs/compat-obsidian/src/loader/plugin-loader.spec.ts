@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
-import { protocolHandler } from '../api/plugin';
+import { pluginRegistrations, protocolHandler } from '../api/plugin';
 import { PluginLoader, PluginLoadError } from './plugin-loader';
 
 // Pfad relativ zum Projektstamm: Unter jsdom zeigt `import.meta.url` nicht aufs Dateisystem.
@@ -235,6 +235,12 @@ describe('PluginLoader errors', () => {
       'a.md',
     );
     expect(workbench.postProcessors.hasCodeBlock('ad-note')).toBe(true);
+    app.commands.removeCommand('again:mark');
+    expect(workbench.commands.list()).toEqual([]);
+    expect(loader.getPlugin('again') && pluginRegistrations(loader.getPlugin('again')!)).toEqual({
+      commands: [],
+      viewTypes: [],
+    });
 
     loader.unload('again');
     expect(workbench.commands.list()).toEqual([]);

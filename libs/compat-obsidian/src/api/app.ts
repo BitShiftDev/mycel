@@ -14,6 +14,7 @@ import { Workspace } from '../workspace/workspace';
 import { bindWorkbench, workbenchOf } from './app-context';
 import { Commands } from './commands';
 import { CustomCss } from './custom-css';
+import { MetadataTypeManager } from './metadata-type-manager';
 import { InternalPlugins, Plugins } from './plugins';
 
 export { currentWorkbench, workbenchOf } from './app-context';
@@ -42,6 +43,7 @@ const commandsByApp = new WeakMap<App, Commands>();
 const customCssByApp = new WeakMap<App, CustomCss>();
 const pluginsByApp = new WeakMap<App, Plugins>();
 const internalPluginsByApp = new WeakMap<App, InternalPlugins>();
+const typeManagers = new WeakMap<App, MetadataTypeManager>();
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -129,6 +131,16 @@ export class App {
       internalPluginsByApp.set(this, internalPlugins);
     }
     return internalPlugins;
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Typen der Eigenschaften, siehe {@link MetadataTypeManager}. */
+  get metadataTypeManager(): MetadataTypeManager {
+    let manager = typeManagers.get(this);
+    if (!manager) {
+      manager = new MetadataTypeManager(this);
+      typeManagers.set(this, manager);
+    }
+    return manager;
   }
 
   /** Inoffiziell: `obsidian` für das dunkle, `moonstone` für das helle Farbschema (Bauplan 7). */

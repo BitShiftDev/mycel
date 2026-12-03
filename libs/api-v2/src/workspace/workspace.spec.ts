@@ -164,6 +164,11 @@ describe('Workspace', () => {
 
     workspace.layout.setDockCollapsed('left', true);
     expect(listener).toHaveBeenCalledWith({ type: 'layout-change' });
+
+    listener.mockClear();
+    leaf.updateHeader();
+    expect(listener).toHaveBeenCalledWith({ type: 'header-change', leaf });
+    expect(listener).not.toHaveBeenCalledWith({ type: 'layout-change' });
     expect(workspace.snapshot().left.collapsed).toBe(true);
   });
 

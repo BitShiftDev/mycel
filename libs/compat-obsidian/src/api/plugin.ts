@@ -102,7 +102,10 @@ export interface PluginRegistrations {
 export function pluginRegistrations(plugin: Plugin): PluginRegistrations {
   const prefix = `${plugin.manifest.id}:`;
   return {
-    commands: [...(pluginCommands.get(plugin)?.keys() ?? [])].map((id) => `${prefix}${id}`),
+    // Ohne Befehle, die `app.commands.removeCommand` inzwischen entfernt hat.
+    commands: [...(pluginCommands.get(plugin)?.keys() ?? [])]
+      .map((id) => `${prefix}${id}`)
+      .filter((id) => workbenchOf(plugin.app).commands.get(id) !== undefined),
     viewTypes: [...(pluginViewTypes.get(plugin) ?? [])],
   };
 }
@@ -158,7 +161,7 @@ export abstract class Plugin extends Component {
     // Befehle beim Neuaufbau ihrer Liste erneut an.
     commands.get(command.id)?.dispose();
     const registration = workbenchOf(this.app).commands.register(definition);
-    rememberPluginCommand(definition, prefixed);
+    rememberPluginCommand(definition, prefixed, registration);
     commands.set(command.id, registration);
     registerDisposable(this, registration);
     return prefixed;

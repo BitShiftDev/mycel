@@ -2,6 +2,7 @@ import {
   createLinkOpener,
   type HoverLinkEvent,
   type HoverLinkSource,
+  type LayoutWindow,
   type LeafMode,
   type LinkOpener,
   type MetadataCache as MetadataIndex,
@@ -25,6 +26,14 @@ import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
 import { InternalView } from './internal-view';
 import { FileView, type View } from './view';
+import {
+  WorkspaceContainer,
+  WorkspaceFloating,
+  WorkspaceItem,
+  WorkspaceRoot,
+  WorkspaceSidedock,
+  WorkspaceWindow,
+} from './workspace-items';
 import { WorkspaceLeaf, type OpenViewState } from './workspace-leaf';
 
 /** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
@@ -54,7 +63,7 @@ const LAST_OPEN_LIMIT = 10;
  * Tabs kommen als {@link WorkspaceLeaf}, je Tab immer dieselbe Hülle. Ereignisse folgen dem
  * Workspace aus API v2: `layout-change`, `active-leaf-change` und `file-open`, sobald sich die
  * Datei im zuletzt aktiven Inhalts-Tab ändert. Teilungen, Seitenleisten und Fenster als eigene
- * Objekte (`rootSplit`, `leftSplit` …) fehlen noch.
+ * Objekte gibt es nur für die Wurzeln (`rootSplit`, `leftSplit`, `rightSplit`, `floatingSplit`).
  */
 export class Workspace extends Events {
   /** Inoffiziell: die Vorschlagslisten im Editor, siehe {@link EditorSuggests}. */
@@ -65,6 +74,11 @@ export class Workspace extends Events {
   readonly #leaves = new WeakMap<LeafRuntime, WorkspaceLeaf>();
   readonly #runtimes = new WeakMap<WorkspaceLeaf, LeafRuntime>();
   readonly #openLink: LinkOpener;
+  readonly #windows = new WeakMap<LayoutWindow, WorkspaceWindow>();
+  #rootSplit: WorkspaceRoot | null = null;
+  #leftSplit: WorkspaceSidedock | null = null;
+  #rightSplit: WorkspaceSidedock | null = null;
+  #floatingSplit: WorkspaceFloating | null = null;
   #layoutReady = false;
   #readyCallbacks: (() => unknown)[] = [];
   #lastFileKey: string | null = null;
@@ -108,6 +122,31 @@ export class Workspace extends Events {
   }
 
   /** Ob das Layout wiederhergestellt ist; siehe {@link onLayoutReady}. */
+  /** Hauptbereich im Hauptfenster (Bauplan 6.2, Stufe 2). */
+  get rootSplit(): WorkspaceRoot {
+    this.#rootSplit ??= new WorkspaceRoot(this.containerEl, this.#options.document);
+    return this.#rootSplit;
+  }
+
+  get leftSplit(): WorkspaceSidedock {
+    this.#leftSplit ??= new WorkspaceSidedock(this.#layout, 'left', this.rootSplit);
+    return this.#leftSplit;
+  }
+
+  get rightSplit(): WorkspaceSidedock {
+    this.#rightSplit ??= new WorkspaceSidedock(this.#layout, 'right', this.rootSplit);
+    return this.#rightSplit;
+  }
+
+  /** Alle eigenen Fenster; `children` folgt dem aktuellen Layout. */
+  get floatingSplit(): WorkspaceFloating {
+    this.#floatingSplit ??= new WorkspaceFloating(
+      () => this.#layout.floating.map((window) => this.#windowItem(window)),
+      this.rootSplit,
+    );
+    return this.#floatingSplit;
+  }
+
   get layoutReady(): boolean {
     return this.#layoutReady;
   }
@@ -197,6 +236,12 @@ export class Workspace extends Events {
     const view = this.activeLeaf?.view;
     return view instanceof type ? view : null;
   }
+
+  /**
+   * Inoffiziell: ruft `callback` für jeden Editor von CodeMirror 5 auf. Mycel hat nur CodeMirror 6,
+   * es gibt also keinen; Admonition ruft das nach dem Anmelden seiner Modi auf.
+   */
+  iterateCodeMirrors(_callback: (cm: unknown) => unknown): void {}
 
   /**
    * Inoffiziell: die View im aktiven Tab, wenn sie eine Datei zeigt, sonst `null`. Das sind
@@ -294,6 +339,45 @@ export class Workspace extends Events {
     for (const callback of callbacks) runSafely(callback);
   }
 
+  get #layout() {
+    return this.#options.runtime.layout;
+  }
+
+  #windowItem(window: LayoutWindow): WorkspaceWindow {
+    let item = this.#windows.get(window);
+    if (!item) {
+      // Das Dokument des Fensters kennt nur ein Tab darin; ohne Tab gilt das Hauptdokument.
+      const documentOf = () => {
+        const [first] = this.#layout.leaves(window);
+        const runtime = first ? this.#options.runtime.getLeafById(first.id) : null;
+        return runtime?.containerEl.ownerDocument ?? this.#options.document;
+      };
+      item = new WorkspaceWindow(window, documentOf);
+      this.#windows.set(window, item);
+    }
+    return item;
+  }
+
+  #rootOf(leaf: LeafRuntime): WorkspaceItem {
+    switch (this.#layout.sideOf(leaf.model)) {
+      case 'left':
+        return this.leftSplit;
+      case 'right':
+        return this.rightSplit;
+      case 'window': {
+        const window = this.#layout.windowOf(leaf.model);
+        return window ? this.#windowItem(window) : this.rootSplit;
+      }
+      default:
+        return this.rootSplit;
+    }
+  }
+
+  #containerOf(leaf: LeafRuntime): WorkspaceContainer {
+    const window = this.#layout.windowOf(leaf.model);
+    return window ? this.#windowItem(window) : this.rootSplit;
+  }
+
   #sideLeaf(side: 'left' | 'right', split: boolean): WorkspaceLeaf {
     const model = this.#options.runtime.layout.createDockLeaf(side, split);
     return this.#leafOfModel(model.id);
@@ -310,6 +394,8 @@ export class Workspace extends Events {
         app: this.#options.app,
         setActiveLeaf: (item) => this.setActiveLeaf(item),
         viewTypeForExtension: (extension) => this.#options.views.typeForExtension(extension),
+        rootOf: (runtime) => this.#rootOf(runtime),
+        containerOf: (runtime) => this.#containerOf(runtime),
       });
       this.#leaves.set(leaf, wrapper);
       this.#runtimes.set(wrapper, leaf);

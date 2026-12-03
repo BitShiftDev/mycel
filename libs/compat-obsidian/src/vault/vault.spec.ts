@@ -212,6 +212,24 @@ describe('MetadataCache', () => {
     expect(metadataCache.getCachedFiles()).toContain('Start.md');
   });
 
+  it('derives property types from the frontmatter and keeps assigned ones', async () => {
+    const { app } = await setup({
+      'Aufgabe.md': '---\nPriorität: 2\nfällig: 2026-12-24\nerledigt: false\n---\nText',
+      'Andere.md': '---\npriorität: 1\n---\n',
+    });
+    const types = app.metadataTypeManager;
+    expect(types.getAllProperties()).toMatchObject({
+      tags: { type: 'tags', count: 1 },
+      priorität: { type: 'number', count: 2 },
+      fällig: { type: 'date' },
+      erledigt: { type: 'checkbox' },
+    });
+    types.setType('fällig', 'datetime');
+    types.setType('neu', 'text');
+    expect(types.getPropertyInfo('Fällig')?.type).toBe('datetime');
+    expect(types.getAllProperties()['neu']).toEqual({ name: 'neu', type: 'text', count: 0 });
+  });
+
   it('lists backlinks per source in the shape plugins read', async () => {
     const { app, vault } = await setup();
     const backlinks = app.metadataCache.getBacklinksForFile(vault.getFileByPath('Ordner/Ziel.md')!);

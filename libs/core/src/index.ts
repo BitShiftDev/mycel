@@ -153,3 +153,9 @@ export {
   type LeafMode,
   type WorkspaceLayoutOptions,
 } from './workspace/workspace-layout';
+export {
+  HTTP_CHANNELS,
+  parseHttpRequest,
+  type HttpRequest,
+  type HttpResponse,
+} from './http/http-ipc';

@@ -258,8 +258,44 @@ const cssMethods = {
   },
 };
 
+/** Rückrufe von `onWindowMigrated` je Element; die Elemente schwach gehalten. */
+const migrationListeners = new WeakMap<HTMLElement, Set<(win: Window) => unknown>>();
+const migrationElements = new Set<WeakRef<HTMLElement>>();
+
+/**
+ * Meldet allen Elementen unter `root`, die `onWindowMigrated` angemeldet haben, dass sie jetzt in
+ * `win` hängen. Der View-Host ruft das, wenn ein Tab in ein anderes Fenster wandert.
+ */
+export function notifyWindowMigrated(root: Node, win: Window): void {
+  for (const ref of [...migrationElements]) {
+    const el = ref.deref();
+    if (!el) {
+      migrationElements.delete(ref);
+      continue;
+    }
+    if (!root.contains(el)) continue;
+    for (const listener of [...(migrationListeners.get(el) ?? [])]) {
+      try {
+        listener(win);
+      } catch (error) {
+        console.error('Fehler in einem Rückruf von onWindowMigrated:', error);
+      }
+    }
+  }
+}
+
 const htmlElementMethods = {
   ...cssMethods,
+  onWindowMigrated(this: HTMLElement, listener: (win: Window) => unknown): () => void {
+    let listeners = migrationListeners.get(this);
+    if (!listeners) {
+      listeners = new Set();
+      migrationListeners.set(this, listeners);
+      migrationElements.add(new WeakRef(this));
+    }
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
   show(this: HTMLElement) {
     this.style.removeProperty('display');
   },

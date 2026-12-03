@@ -1,5 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, shell } from 'electron';
 import path from 'node:path';
+import { registerHttpIpc } from './http/http-ipc';
 import { registerVaultIpc } from './vault/vault-ipc';
 
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
@@ -100,6 +101,10 @@ function start(): void {
     },
     onWatchError: (error) => console.error('Vault-Beobachtung fehlgeschlagen:', error),
   });
+
+  // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
+  // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.
+  registerHttpIpc({ ipcMain, fetch: (url, init) => net.fetch(url, init as RequestInit) });
 
   app.on('second-instance', () => {
     const [window] = BrowserWindow.getAllWindows();

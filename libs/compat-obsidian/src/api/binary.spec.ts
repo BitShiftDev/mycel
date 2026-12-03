@@ -9,6 +9,7 @@ import {
   hexToArrayBuffer,
 } from './binary';
 import { addIcon, getIcon, removeIcon } from './icons';
+import { sanitizeHTMLToDom } from './sanitize';
 import { setTooltip } from './tooltip';
 
 const bytes = (...values: number[]) => new Uint8Array(values).buffer;
@@ -19,6 +20,22 @@ describe('binary helpers', () => {
     expect([...new Uint8Array(base64ToArrayBuffer('TXlj'))]).toEqual([77, 121, 99]);
     expect(arrayBufferToHex(bytes(0, 15, 255))).toBe('000fff');
     expect([...new Uint8Array(hexToArrayBuffer('000fff'))]).toEqual([0, 15, 255]);
+  });
+});
+
+describe('sanitizeHTMLToDom', () => {
+  it('keeps structure but drops scripts and handlers', () => {
+    new App(
+      new Workbench({
+        document,
+        vault: new MemoryVaultAdapter({}),
+        ribbonEl: document.createElement('div'),
+        statusBarEl: document.createElement('div'),
+      }),
+    );
+    const host = document.createElement('div');
+    host.append(sanitizeHTMLToDom('<b onclick="x()">fett</b><script>alert(1)</script>'));
+    expect(host.innerHTML).toBe('<b>fett</b>');
   });
 });
 

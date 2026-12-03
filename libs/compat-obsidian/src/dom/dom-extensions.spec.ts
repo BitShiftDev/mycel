@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createObsidianModule } from '../obsidian-module';
-import { installDomExtensions } from './dom-extensions';
+import { installDomExtensions, notifyWindowMigrated } from './dom-extensions';
 
 /** Zugriff auf die installierten Helfer ohne die globalen Typen aus `obsidian.d.ts`. */
 type Extended = Record<string, (...args: never[]) => unknown> & HTMLElement;
@@ -98,6 +98,24 @@ describe('installDomExtensions', () => {
     const module = createObsidianModule() as { moment: (input: string) => { year(): number } };
     expect(globals['moment']).toBe(module.moment);
     expect(module.moment('2026-12-03').year()).toBe(2026);
+  });
+
+  it('tells elements when their view moved to another window', () => {
+    const viewEl = document.body.appendChild(document.createElement('div'));
+    const inner = viewEl.appendChild(document.createElement('span'));
+    const outside = document.body.appendChild(document.createElement('span'));
+    const moved = vi.fn();
+    const untouched = vi.fn();
+    const off = call(inner, 'onWindowMigrated', moved) as () => void;
+    call(outside, 'onWindowMigrated', untouched);
+
+    notifyWindowMigrated(viewEl, window);
+    expect(moved).toHaveBeenCalledWith(window);
+    expect(untouched).not.toHaveBeenCalled();
+
+    off();
+    notifyWindowMigrated(viewEl, window);
+    expect(moved).toHaveBeenCalledOnce();
   });
 
   it('keeps existing implementations untouched', () => {

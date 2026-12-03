@@ -10,9 +10,12 @@ import {
   CommunityPluginsTab,
   confirmCommunityPlugins,
   Notice,
+  setHttpTransport,
   type CommunityPluginsDiagnostics,
+  type HttpTransport,
   type ModuleRequire,
 } from '@mycel/compat-obsidian';
+import { HTTP_CHANNELS } from '@mycel/core';
 import type { CorePluginContext } from '@mycel/ui';
 import { StoredPluginTrust } from './plugin-trust';
 
@@ -40,6 +43,25 @@ export interface MycelDiagnostics {
 }
 
 type DiagnosticsGlobals = Window & { app?: App; mycelDiagnostics?: MycelDiagnostics };
+
+/**
+ * `requestUrl` über den Main-Prozess, ohne CORS (Bauplan 6.2, Stufe 1). `null`, wenn `electron`
+ * fehlt, etwa in Unit-Tests; dann bleibt `fetch` des Fensters.
+ */
+function ipcHttpTransport(nativeRequire: ModuleRequire): HttpTransport | null {
+  try {
+    const { ipcRenderer } = nativeRequire('electron') as {
+      ipcRenderer?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+    };
+    if (!ipcRenderer) return null;
+    return async (request) =>
+      (await ipcRenderer.invoke(HTTP_CHANNELS.request, request)) as Awaited<
+        ReturnType<HttpTransport>
+      >;
+  } catch {
+    return null;
+  }
+}
 
 /** Wie lange der Hinweis auf Ladefehler stehen bleibt, in Millisekunden. */
 const FAILURE_NOTICE_MS = 10_000;
@@ -116,6 +138,7 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
       new CommunityPluginsTab(workbench, plugins, () => confirmTrust(workbench, plugins)),
     ),
   );
+  setHttpTransport(ipcHttpTransport(options.nativeRequire));
   let ready = false;
   const diagnostics: MycelDiagnostics = {
     get ready() {
@@ -140,6 +163,7 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
   return {
     dispose: () => {
       plugins.dispose();
+      setHttpTransport(null);
       if (globals?.app === app) delete globals.app;
       if (globals?.mycelDiagnostics === diagnostics) delete globals.mycelDiagnostics;
     },

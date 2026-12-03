@@ -35,6 +35,7 @@ export {
   type ThemeManifest,
   type ThemeMode,
   type LayoutRootSide,
+  type LayoutWindow,
   type LeafMode,
   type LinkCounts,
   type LinkReference,
@@ -55,10 +56,12 @@ export {
   type VaultEntryStat,
   type ViewState,
   type WindowBounds,
+  type WorkspaceLayout,
 } from '@mycel/core';
 export {
   getFrontMatterInfo,
   parseYaml,
+  sanitizeToFragment,
   stringifyYaml,
   updateFrontMatter,
   type FrontMatterInfo,

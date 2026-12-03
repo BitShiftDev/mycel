@@ -1,5 +1,6 @@
 import type { Keymap, WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel/api-v2';
 import { loadComponentAsync } from '../api/component';
+import { notifyWindowMigrated } from '../dom/dom-extensions';
 import type { TFile } from '../vault/files';
 import { reloadTextFileView, TextFileView } from './text-file-view';
 import { FileView, View, type ViewStateResult } from './view';
@@ -61,6 +62,12 @@ export class PluginViewHost implements WorkspaceView {
     const result: ViewStateResult = { history: false };
     await this.#view.setState({ ...state }, result);
     this.refreshHeader();
+  }
+
+  /** Der Tab hängt jetzt in einem anderen Fenster (Popout); `onWindowMigrated` erfährt davon. */
+  onDocumentChange(document: Document): void {
+    const win = document.defaultView;
+    if (win) notifyWindowMigrated(this.#view.containerEl, win);
   }
 
   async open(): Promise<void> {

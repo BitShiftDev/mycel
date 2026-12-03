@@ -11,6 +11,7 @@ export { extractMetadata } from './metadata/extract-metadata';
 export { mycelHighlightStyle, mycelSyntaxHighlighting } from './editor/markdown-highlight';
 export { internalLinkAt } from './editor/internal-link-at';
 export { mycelMarkdownLanguage } from './editor/markdown-language';
+export { tokenClassNodeProp } from './editor/token-class';
 export {
   Footnotes,
   Frontmatter,

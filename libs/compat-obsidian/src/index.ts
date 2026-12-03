@@ -115,3 +115,10 @@ export { FileView, ItemView, View, type ViewStateResult } from './workspace/view
 export { PluginViewHost, type ViewCreator } from './workspace/view-host';
 export { Workspace, type PaneType, type WorkspaceOptions } from './workspace/workspace';
 export { WorkspaceLeaf, type OpenViewState, type ViewState } from './workspace/workspace-leaf';
+export {
+  requestUrl,
+  setHttpTransport,
+  type HttpTransport,
+  type HttpTransportRequest,
+  type HttpTransportResponse,
+} from './api/request-url';

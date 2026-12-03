@@ -8,6 +8,7 @@ import * as codemirrorView from '@codemirror/view';
 import * as lezerCommon from '@lezer/common';
 import * as lezerHighlight from '@lezer/highlight';
 import * as lezerLr from '@lezer/lr';
+import { tokenClassNodeProp } from '@mycel/markdown';
 
 /**
  * Die eine Instanz je `@codemirror/*`- und `@lezer/*`-Paket, die auch der Editor nutzt. Der
@@ -22,7 +23,9 @@ import * as lezerLr from '@lezer/lr';
 export const SHARED_EDITOR_MODULES: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ['@codemirror/autocomplete', codemirrorAutocomplete],
   ['@codemirror/commands', codemirrorCommands],
-  ['@codemirror/language', codemirrorLanguage],
+  // Obsidians Fassung exportiert zusätzlich `tokenClassNodeProp`; ohne den Namen stürzen die
+  // Editor-Erweiterungen von Dataview und Code Styler beim ersten Durchlauf ab.
+  ['@codemirror/language', { ...codemirrorLanguage, tokenClassNodeProp }],
   ['@codemirror/lint', codemirrorLint],
   ['@codemirror/search', codemirrorSearch],
   ['@codemirror/state', codemirrorState],
