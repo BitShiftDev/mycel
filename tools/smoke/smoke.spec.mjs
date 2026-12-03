@@ -6,7 +6,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { classify, extractGaps, normalizeMessage, renderMarkdown, summarize } from './report.mjs';
+import {
+  classify,
+  extractGaps,
+  normalizeMessage,
+  parseReportJson,
+  renderJson,
+  renderMarkdown,
+  summarize,
+  trimStack,
+} from './report.mjs';
 import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
 
 /** @param {Partial<import('./smoke.mjs').SmokeResult>} overrides */
@@ -119,20 +128,27 @@ describe('summarize and renderMarkdown', () => {
         views: [{ type: 'v', ok: false, error: 'Error: View kaputt' }],
       }),
       result({ id: 'leer', name: 'leer', skipped: 'manifest.json fehlt.' }),
+      result({
+        id: 'flut',
+        name: 'Flut',
+        errors: [{ phase: 'notiz', message: 'RangeError: Maximum call stack size exceeded' }],
+        droppedErrors: 1234,
+      }),
     ],
     ['Fehler ohne Plugin'],
   );
 
   it('computes the rates without skipped plugins and ranks the gaps', () => {
-    expect(summary.tested).toBe(3);
+    expect(summary.tested).toBe(4);
     expect(summary.counts).toMatchObject({
       passed: 1,
       'not-loaded': 1,
       'view-errors': 1,
+      'console-errors': 1,
       skipped: 1,
     });
-    expect(summary.passRate).toBeCloseTo(1 / 3);
-    expect(summary.loadRate).toBeCloseTo(2 / 3);
+    expect(summary.passRate).toBeCloseTo(1 / 4);
+    expect(summary.loadRate).toBeCloseTo(3 / 4);
     expect(summary.missingSymbols).toEqual([
       { name: 'Menu', plugins: ['kaputt', 'view'] },
       { name: 'moment', plugins: ['view'] },
@@ -147,11 +163,61 @@ describe('summarize and renderMarkdown', () => {
       apiVersion: '1.14.4',
       source: '.cache/corpus/plugins',
     });
-    expect(markdown).toContain('**33 % bestanden** (1 von 3), 67 % geladen (2 von 3).');
+    expect(markdown).toContain('**25 % bestanden** (1 von 4), 75 % geladen (3 von 4).');
+    expect(markdown).toContain('Maximum call stack size exceeded (+1234 weitere Meldungen) |');
     expect(markdown).toContain('| `Menu` | 2 | `kaputt`, `view` |');
     expect(markdown).toContain('- Fehler ohne Plugin');
     expect(markdown).toContain('| 2 | Kaputt \\| mit Strich (`kaputt`) | Nicht geladen |');
     expect(markdown).toContain('| 3 | View (`view`) | Views öffnen nicht | 0 | 0/1 |');
+  });
+});
+
+describe('report.json', () => {
+  it('keeps the first frames of a stack trace and says how many it dropped', () => {
+    const stack = [
+      'TypeError: kaputt',
+      ...Array.from({ length: 10 }, (_, i) => `    at f${i} (x.js:${i})`),
+    ];
+    expect(trimStack(stack.join('\n')).split('\n')).toEqual([
+      ...stack.slice(0, 7),
+      '    … 4 weitere Zeilen',
+    ]);
+    expect(trimStack('ohne Stack')).toBe('ohne Stack');
+  });
+
+  it('stores no derived duplicates and recomputes the same report from its raw data', () => {
+    const meta = { date: '2026-12-03', apiVersion: '1.14.4', source: 'x' };
+    const results = [
+      result({ id: 'gut', name: 'Gut', version: '1.0.0', downloads: 10 }),
+      result({
+        id: 'laut',
+        name: 'Laut',
+        errors: [
+          { phase: 'notiz', message: 'Fehler ohne Plugin' },
+          { phase: 'views', message: 'TypeError: (0 , n.requestUrl) is not a function' },
+        ],
+        droppedErrors: 7,
+      }),
+    ];
+    const summary = summarize(results, ['Fehler ohne Plugin']);
+    const json = renderJson(summary, meta);
+    const stored = JSON.parse(json);
+    expect(stored.plugins[0]).not.toHaveProperty('pluginErrors');
+    expect(Object.keys(stored.plugins[0]).slice(0, 5)).toEqual([
+      'id',
+      'name',
+      'version',
+      'downloads',
+      'status',
+    ]);
+    expect(stored.plugins[1].droppedErrors).toBe(7);
+
+    const again = parseReportJson(json);
+    expect(again.meta).toEqual(meta);
+    expect(renderJson(summarize(again.results, again.baseline), again.meta)).toBe(json);
+    expect(renderMarkdown(summarize(again.results, again.baseline), again.meta)).toBe(
+      renderMarkdown(summary, meta),
+    );
   });
 });
 

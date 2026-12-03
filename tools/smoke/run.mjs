@@ -5,6 +5,9 @@
 // Aufruf: npm run smoke -- [--plugins .cache/corpus/plugins] [--only id,id] [--top 100]
 //                          [--concurrency 2] [--timeout 60000] [--settle 750] [--out .cache/smoke]
 //
+// Mit --report-only startet nichts: report.md und report.json entstehen neu aus den Rohdaten
+// des letzten Laufs in --out, etwa nach einer Änderung an der Auswertung.
+//
 // Achtung: Dabei läuft fremder Plugin-Code mit vollem Node-Zugriff, wie in Obsidian auch. Jeder
 // Lauf nutzt ein frisches Profil und einen Vault im Temp-Ordner, das echte Profil bleibt unberührt.
 import { existsSync } from 'node:fs';
@@ -12,7 +15,13 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { renderJson, renderMarkdown, STATUS_LABELS, summarize } from './report.mjs';
+import {
+  parseReportJson,
+  renderJson,
+  renderMarkdown,
+  STATUS_LABELS,
+  summarize,
+} from './report.mjs';
 import { runBaseline, smokeTestPlugin } from './smoke.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -76,8 +85,17 @@ async function main() {
       concurrency: { type: 'string', default: '2' },
       timeout: { type: 'string', default: '60000' },
       settle: { type: 'string', default: '750' },
+      'report-only': { type: 'boolean', default: false },
     },
   });
+  const outDir = path.resolve(root, values.out);
+  if (values['report-only']) {
+    const { meta, results, baseline } = parseReportJson(
+      await readFile(path.join(outDir, 'report.json'), 'utf8'),
+    );
+    await writeReport(outDir, summarize(results, baseline), meta);
+    return;
+  }
   const concurrency = Number.parseInt(values.concurrency, 10);
   const timeoutMs = Number.parseInt(values.timeout, 10);
   const settleMs = Number.parseInt(values.settle, 10);
@@ -126,11 +144,18 @@ async function main() {
     apiVersion: await compatApiVersion(),
     source: pluginsDir.startsWith(root) ? path.relative(root, pluginsDir) : pluginsDir,
   };
-  const outDir = path.resolve(root, values.out);
+  await writeReport(outDir, summary, meta);
+}
+
+/**
+ * @param {string} outDir
+ * @param {ReturnType<typeof summarize>} summary
+ * @param {{ date: string, apiVersion: string, source: string }} meta
+ */
+async function writeReport(outDir, summary, meta) {
   await mkdir(outDir, { recursive: true });
   await writeFile(path.join(outDir, 'report.md'), renderMarkdown(summary, meta));
   await writeFile(path.join(outDir, 'report.json'), renderJson(summary, meta));
-
   console.log(
     `Fertig: ${summary.counts.passed} von ${summary.tested} bestanden ` +
       `(${(summary.passRate * 100).toFixed(0)} %), ${summary.loaded} geladen. ` +

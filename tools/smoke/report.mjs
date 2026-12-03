@@ -301,11 +301,59 @@ export function renderMarkdown(summary, meta) {
       plugin.skipped ?? plugin.messages[0] ?? (plugin.status === 'passed' ? '' : '?');
     lines.push(
       `| ${index + 1} | ${cell(plugin.name)} (\`${plugin.id}\`) | ${STATUS_LABELS[plugin.status]} | ` +
-        `${plugin.commands.length} | ${views} | ${(plugin.durationMs / 1000).toFixed(1)} s | ${cell(firstError)} |`,
+        `${plugin.commands.length} | ${views} | ${(plugin.durationMs / 1000).toFixed(1)} s | ${cell(firstError)}` +
+        `${plugin.droppedErrors ? ` (+${plugin.droppedErrors} weitere Meldungen)` : ''} |`,
     );
   });
   lines.push('');
   return lines.join('\n');
+}
+
+/** So viele Zeilen eines Stacktraces bleiben in `report.json`, nach der Meldung selbst. */
+const MAX_STACK_LINES = 6;
+
+/**
+ * Meldung mit gekürztem Stacktrace; die ersten Aufrufe zeigen, wo es im Plugin knallt.
+ * @param {string} message
+ */
+export function trimStack(message) {
+  const lines = message.split('\n');
+  const firstFrame = lines.findIndex((line) => /^\s+at /.test(line));
+  if (firstFrame < 0) return message;
+  const kept = lines.slice(0, firstFrame + MAX_STACK_LINES);
+  const dropped = lines.length - kept.length;
+  return dropped > 0 ? [...kept, `    … ${dropped} weitere Zeilen`].join('\n') : kept.join('\n');
+}
+
+/**
+ * Ein Plugin in `report.json`: erst Kennung und Ergebnis, dann die Befunde, zuletzt die
+ * Rohdaten des Laufs (`errors` mit gekürzten Stacktraces), aus denen `--report-only` den Bericht
+ * neu berechnet. Abgeleitetes, das sich daraus ergibt, steht nicht doppelt drin.
+ * @param {ReturnType<typeof summarize>['plugins'][number]} plugin
+ */
+function jsonPlugin(plugin) {
+  return {
+    id: plugin.id,
+    name: plugin.name,
+    ...(plugin.version === undefined ? {} : { version: plugin.version }),
+    ...(plugin.downloads === undefined ? {} : { downloads: plugin.downloads }),
+    status: plugin.status,
+    ...(plugin.skipped === undefined ? {} : { skipped: plugin.skipped }),
+    ...(plugin.timedOut ? { timedOut: true } : {}),
+    durationMs: plugin.durationMs,
+    loaded: plugin.loaded,
+    loadError: plugin.loadError,
+    commands: plugin.commands,
+    views: plugin.views,
+    messages: plugin.messages,
+    gaps: plugin.gaps,
+    missingSymbols: plugin.missingSymbols,
+    errors: plugin.errors.map((error) => ({
+      phase: error.phase,
+      message: trimStack(error.message),
+    })),
+    ...(plugin.droppedErrors ? { droppedErrors: plugin.droppedErrors } : {}),
+  };
 }
 
 /**
@@ -313,5 +361,39 @@ export function renderMarkdown(summary, meta) {
  * @param {{ date: string, apiVersion: string, source: string }} meta
  */
 export function renderJson(summary, meta) {
-  return `${JSON.stringify({ ...meta, ...summary }, null, 2)}\n`;
+  const { plugins, ...overview } = summary;
+  return `${JSON.stringify({ ...meta, ...overview, plugins: plugins.map(jsonPlugin) }, null, 2)}\n`;
+}
+
+/**
+ * Liest die Rohdaten eines früheren Laufs aus `report.json`, damit sich der Bericht neu berechnen
+ * lässt, ohne die Plugins noch einmal zu starten.
+ * @param {string} json
+ * @returns {{ meta: { date: string, apiVersion: string, source: string }, results: import('./smoke.mjs').SmokeResult[], baseline: string[] }}
+ */
+export function parseReportJson(json) {
+  const report = JSON.parse(json);
+  if (!Array.isArray(report?.plugins)) throw new Error('report.json enthält keine Plugins.');
+  /** @type {import('./smoke.mjs').SmokeResult[]} */
+  const results = report.plugins.map((/** @type {Record<string, any>} */ plugin) => ({
+    id: plugin.id,
+    name: plugin.name,
+    ...(plugin.version === undefined ? {} : { version: plugin.version }),
+    ...(plugin.downloads === undefined ? {} : { downloads: plugin.downloads }),
+    ...(plugin.skipped === undefined ? {} : { skipped: plugin.skipped }),
+    ...(plugin.timedOut ? { timedOut: true } : {}),
+    loaded: plugin.loaded === true,
+    loadError: plugin.loadError ?? null,
+    commands: plugin.commands ?? [],
+    views: plugin.views ?? [],
+    errors: plugin.errors ?? [],
+    missingSymbols: plugin.missingSymbols ?? [],
+    ...(plugin.droppedErrors ? { droppedErrors: plugin.droppedErrors } : {}),
+    durationMs: plugin.durationMs ?? 0,
+  }));
+  return {
+    meta: { date: report.date, apiVersion: report.apiVersion, source: report.source },
+    results,
+    baseline: report.baseline ?? [],
+  };
 }

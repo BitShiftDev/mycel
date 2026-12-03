@@ -10,6 +10,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createSmokeVault, readPluginManifest } from './vault.mjs';
 
+/**
+ * Höchstens so viele Meldungen je Plugin. Eine Schleife im Plugin erzeugte im dritten Lauf über
+ * 160.000 Meldungen und einen Bericht von 56 MB; mehr als die ersten sagt die Flut nicht.
+ */
+export const MAX_ERRORS_PER_PLUGIN = 50;
+
 /** Schlüssel in `localStorage`, unter dem Mycel das Vertrauen je Vault speichert (`plugin-trust.ts`). */
 const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
 
@@ -30,6 +36,7 @@ const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
  *   views: SmokeView[],
  *   errors: SmokeError[],
  *   missingSymbols: string[],
+ *   droppedErrors?: number,
  *   durationMs: number,
  * }} SmokeResult
  * @typedef {{
@@ -296,7 +303,14 @@ export async function smokeTestPlugin(pluginDir, options) {
 
   try {
     await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id });
-    await withApp(options, (message) => result.errors.push({ phase, message }), run);
+    await withApp(
+      options,
+      (message) => {
+        if (result.errors.length < MAX_ERRORS_PER_PLUGIN) result.errors.push({ phase, message });
+        else result.droppedErrors = (result.droppedErrors ?? 0) + 1;
+      },
+      run,
+    );
   } catch (error) {
     if (error instanceof TimeoutError) result.timedOut = true;
     result.errors.push({ phase, message: `Smoke-Test brach ab: ${messageOf(error)}` });
