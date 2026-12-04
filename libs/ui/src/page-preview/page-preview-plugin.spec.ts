@@ -17,6 +17,7 @@ async function setup() {
     'Quelle.md': '',
     'Ziel.md': '# Titel\n\nInhalt der Notiz',
     'Leer.md': '',
+    'Buch.pdf': '',
   });
   const vault = new Vault(adapter);
   await vault.load();
@@ -69,6 +70,15 @@ async function setup() {
 
 describe('pagePreviewPlugin', () => {
   afterEach(() => document.body.replaceChildren());
+
+  it('reicht bei anderen Dateien den Unterpfad an die Einbettung weiter', async () => {
+    const render = vi.spyOn(MarkdownRenderService.prototype, 'render');
+    const { hover, disposables } = await setup();
+    hover('preview', 'Buch.pdf#page=4');
+    await vi.waitFor(() => expect(render.mock.calls[0]?.[0]).toBe('![[Buch.pdf#page=4]]'));
+    render.mockRestore();
+    disposables.dispose();
+  });
 
   it('zeigt die verlinkte Notiz gerendert im Popover', async () => {
     const { hover, disposables } = await setup();

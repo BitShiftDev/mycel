@@ -2,6 +2,7 @@ import { sanitizeSvg, type CodeToken, type RichRenderer } from '@mycel/markdown'
 import { toDisposable, type Disposable } from '../lifecycle/disposable';
 import { codeTokens, type PrismToken } from './code-tokens';
 import { diagramThemeVariables } from './diagram-theme';
+import type { PdfJsApi, PdfLoadingTask } from './pdf-types';
 import { PRISM_LANGUAGES } from './prism-languages';
 import { domScriptLoader, type ScriptLoader } from './script-loader';
 
@@ -26,12 +27,17 @@ export interface PrismApi {
   highlightElement(element: Element): void;
 }
 
-type LibraryWindow = Window & { MathJax?: unknown; mermaid?: unknown; Prism?: unknown };
+type LibraryWindow = Window & {
+  MathJax?: unknown;
+  mermaid?: unknown;
+  Prism?: unknown;
+  pdfjsLib?: unknown;
+};
 
 export interface ExternalLibrariesOptions {
   /** Hauptdokument; die Bibliotheken laufen in seinem Fenster. */
   readonly document: Document;
-  /** Ordner mit `mathjax/`, `mermaid/` und `prism/`; Standard `vendor/` neben der Seite. */
+  /** Ordner mit `mathjax/`, `mermaid/`, `prism/` und `pdfjs/`; Standard `vendor/` neben der Seite. */
   readonly baseUrl?: string;
   readonly loadScript?: ScriptLoader;
   readonly onError?: (error: unknown) => void;
@@ -40,11 +46,11 @@ export interface ExternalLibrariesOptions {
 const MATH_STYLE_ID = 'MJX-CHTML-styles';
 
 /**
- * MathJax, Mermaid und Prism (Bauplan 5, P4 und 8): erst geladen, wenn eine Notiz oder ein Plugin
- * sie braucht, aus Dateien der App, also auch ohne Netz.
+ * MathJax, Mermaid, Prism und PDF.js (Bauplan 5, P4 und 8): erst geladen, wenn eine Notiz, eine
+ * Ansicht oder ein Plugin sie braucht, aus Dateien der App, also auch ohne Netz.
  *
- * Eigene Leseansicht, Live Preview und die Plugin-API (`loadMathJax`, `renderMath`,
- * `loadMermaid`, `loadPrism`) nutzen dieselben Instanzen.
+ * Eigene Leseansicht, Live Preview, PDF-Ansicht und die Plugin-API (`loadMathJax`, `renderMath`,
+ * `loadMermaid`, `loadPrism`, `loadPdfJs`) nutzen dieselben Instanzen.
  */
 export class ExternalLibraries implements RichRenderer {
   private readonly document: Document;
@@ -56,6 +62,7 @@ export class ExternalLibraries implements RichRenderer {
   private mermaidPromise: Promise<MermaidApi> | null = null;
   private prismPromise: Promise<PrismApi> | null = null;
   private prismApi: PrismApi | null = null;
+  private pdfPromise: Promise<PdfJsApi> | null = null;
   private flushScheduled = false;
   /** Zählt Themewechsel; Diagramme tragen Farben fest im SVG und müssen neu entstehen. */
   private themeGeneration = 0;
@@ -269,6 +276,47 @@ export class ExternalLibraries implements RichRenderer {
     }
     this.prismApi = window.Prism as PrismApi;
     return this.prismApi;
+  }
+
+  /** Lädt PDF.js samt Worker und liefert `window.pdfjsLib`. */
+  loadPdfJs(): Promise<PdfJsApi> {
+    this.pdfPromise ??= this.startPdfJs().catch((error: unknown) => {
+      this.pdfPromise = null;
+      throw error;
+    });
+    return this.pdfPromise;
+  }
+
+  private async startPdfJs(): Promise<PdfJsApi> {
+    const url = `${this.baseUrl}pdfjs/pdf.min.mjs`;
+    await this.loadScript(url, { module: true });
+    // Ein Modul, das beim Ausführen scheitert, meldet trotzdem `load`.
+    const api = this.window.pdfjsLib as PdfJsApi | undefined;
+    if (!api) throw new Error('PDF.js ließ sich nicht starten.');
+    api.GlobalWorkerOptions.workerSrc = `${this.baseUrl}pdfjs/pdf.worker.min.mjs`;
+    return api;
+  }
+
+  /**
+   * Öffnet ein PDF mit den mitgelieferten Zeichentabellen, Schriften und Bilddekodern.
+   * `ownerDocument` ist das Fenster, in dem gezeichnet wird; dorthin lädt PDF.js eingebettete
+   * Schriften. Die Daten gehen an den Worker über und sind danach leer.
+   */
+  async openPdf(data: Uint8Array, ownerDocument: Document): Promise<PdfLoadingTask> {
+    const api = await this.loadPdfJs();
+    const folder = `${this.baseUrl}pdfjs/`;
+    return api.getDocument({
+      data,
+      ownerDocument,
+      cMapUrl: `${folder}cmaps/`,
+      cMapPacked: true,
+      // Nur die freien Schriften liegen bei; den Rest ersetzen Schriften des Systems.
+      standardFontDataUrl: `${folder}standard_fonts/`,
+      wasmUrl: `${folder}wasm/`,
+      iccUrl: `${folder}iccs/`,
+      // XFA-Formulare brächten eigenes DOM und Skripte; der Renderer hat Node-Zugriff.
+      enableXfa: false,
+    });
   }
 
   /** Färbt die Codeblöcke in `root`, deren Sprache Prism kennt. */

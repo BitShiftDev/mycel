@@ -308,6 +308,16 @@ export {
   templatesSettingsFromJson,
   type TemplatesSettings,
 } from './templates/templates-settings';
+export { PDF_EXTENSION, PDF_VIEW_TYPE, PdfView, type PdfViewOptions } from './pdf/pdf-view';
+export { parsePdfSubpath, pdfPageLink, type PdfTarget } from './pdf/pdf-subpath';
+export type { PdfZoom } from './pdf/pdf-layout';
+export type { PdfViewer } from './pdf/pdf-viewer';
+export type {
+  PdfDocumentProxy,
+  PdfJsApi,
+  PdfLoadingTask,
+  PdfPageProxy,
+} from './libraries/pdf-types';
 export {
   ExternalLibraries,
   type ExternalLibrariesOptions,
@@ -315,4 +325,4 @@ export {
   type MermaidApi,
   type PrismApi,
 } from './libraries/external-libraries';
-export type { ScriptLoader } from './libraries/script-loader';
+export type { ScriptLoader, ScriptOptions } from './libraries/script-loader';

@@ -35,7 +35,14 @@ import { request, requestUrl } from './api/request-url';
 import { sanitizeHTMLToDom } from './api/sanitize';
 import { setTooltip } from './api/tooltip';
 import { getLanguage } from './api/language';
-import { finishRenderMath, loadMathJax, loadMermaid, loadPrism, renderMath } from './api/libraries';
+import {
+  finishRenderMath,
+  loadMathJax,
+  loadMermaid,
+  loadPdfJs,
+  loadPrism,
+  renderMath,
+} from './api/libraries';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
 import { Platform } from './api/platform';
 import { Plugin } from './api/plugin';
@@ -188,6 +195,7 @@ const publicApi = {
   hexToArrayBuffer,
   loadMathJax,
   loadMermaid,
+  loadPdfJs,
   loadPrism,
   moment,
   normalizePath,

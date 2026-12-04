@@ -25,6 +25,7 @@ import {
   outgoingLinkPlugin,
   outlinePlugin,
   pagePreviewPlugin,
+  pdfPlugin,
   SEARCH_BACKEND,
   searchPlugin,
   settingsPlugin,
@@ -84,6 +85,7 @@ export const appConfig: ApplicationConfig = {
         graphPlugin,
         // Canvas für `.canvas`-Dateien; nach markdownEditorPlugin, dessen Renderer es nutzt.
         canvasPlugin,
+        pdfPlugin,
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,

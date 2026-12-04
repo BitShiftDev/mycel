@@ -68,7 +68,8 @@ async function fillPopover(
   popover.hoverEl.append(embedEl);
 
   const isNote = file.extension.toLowerCase() === 'md';
-  const text = isNote ? await renderer.readExcerpt(file, subpath) : `![[${file.path}]]`;
+  // Andere Dateien wie eine Einbettung, samt Unterpfad: `Buch.pdf#page=4` zeigt Seite 4.
+  const text = isNote ? await renderer.readExcerpt(file, subpath) : `![[${file.path}${subpath}]]`;
   if (popover.state === 'hidden') return;
   if (text === null) {
     embedEl.classList.add('mod-empty');

@@ -7,7 +7,12 @@ import { PostProcessorRegistry } from '../markdown/post-processors';
 import { codeTokens } from './code-tokens';
 import { ExternalLibraries } from './external-libraries';
 
-type Globals = Window & { MathJax?: unknown; mermaid?: unknown; Prism?: unknown };
+type Globals = Window & {
+  MathJax?: unknown;
+  mermaid?: unknown;
+  Prism?: unknown;
+  pdfjsLib?: unknown;
+};
 
 /** Ersetzt die Skripte durch kleine Nachbauten und merkt sich, was geladen wurde. */
 function setup(fail: (url: string) => boolean = () => false) {
@@ -62,6 +67,7 @@ afterEach(() => {
   delete view.MathJax;
   delete view.mermaid;
   delete view.Prism;
+  delete view.pdfjsLib;
   document.head.replaceChildren();
   document.body.replaceChildren();
 });
@@ -127,6 +133,40 @@ describe('ExternalLibraries', () => {
       '<pre><code class="language-js">a</code></pre><pre><code class="language-foo">b</code></pre>';
     await libraries.highlightCodeBlocks(root);
     expect(highlighted).toEqual(['a']);
+  });
+
+  it('lädt PDF.js als Modul, setzt den Worker und öffnet Dateien mit den Beilagen', async () => {
+    const sources: Record<string, unknown>[] = [];
+    const api = {
+      GlobalWorkerOptions: { workerSrc: '' },
+      getDocument: (source: Record<string, unknown>) => (sources.push(source), {}),
+    };
+    let modules: unknown;
+    const loadScript = vi.fn(async (_url: string, options?: { module?: boolean }) => {
+      modules = options?.module;
+      (window as Globals).pdfjsLib = api;
+    });
+    const libraries = new ExternalLibraries({ document, baseUrl: 'app:/vendor/', loadScript });
+    await expect(libraries.loadPdfJs()).resolves.toBe(api);
+    await libraries.openPdf(new Uint8Array([1]), document);
+    expect(loadScript).toHaveBeenCalledOnce();
+    expect(modules).toBe(true);
+    expect(api.GlobalWorkerOptions.workerSrc).toBe('app:/vendor/pdfjs/pdf.worker.min.mjs');
+    expect(sources[0]).toMatchObject({
+      ownerDocument: document,
+      cMapUrl: 'app:/vendor/pdfjs/cmaps/',
+      standardFontDataUrl: 'app:/vendor/pdfjs/standard_fonts/',
+      wasmUrl: 'app:/vendor/pdfjs/wasm/',
+      enableXfa: false,
+    });
+  });
+
+  it('meldet, wenn sich PDF.js nicht starten lässt, und versucht es erneut', async () => {
+    const loadScript = vi.fn(async () => {});
+    const libraries = new ExternalLibraries({ document, loadScript });
+    await expect(libraries.loadPdfJs()).rejects.toThrow('PDF.js');
+    await expect(libraries.loadPdfJs()).rejects.toThrow('PDF.js');
+    expect(loadScript).toHaveBeenCalledTimes(2);
   });
 
   it('rechnet verschachtelte Tokens in Bereiche um', () => {

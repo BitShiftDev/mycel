@@ -1,0 +1,300 @@
+/*
+ * PDF-Ansicht und PDF-Einbettungen (Bauplan 5, P4). Die Klassen sind die, die Themes ansprechen
+ * (`.pdf-container`, `.pdf-toolbar`, `.pdf-viewer-container`, `.page`, `.textLayer`); Farben nur
+ * über Rollen (Bauplan 7, „Farbrollen“). Die Seiten selbst zeigen die Farben des Dokuments.
+ */
+.workspace-leaf-content[data-type='pdf'] > .view-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.pdf-container {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  container-type: inline-size;
+}
+
+.pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 13px;
+}
+
+.pdf-toolbar .pdf-toolbar-button {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.pdf-toolbar .pdf-toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pdf-toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+.pdf-page-input,
+.pdf-zoom,
+.pdf-password input {
+  padding: 4px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  color: var(--text-normal);
+  background: var(--background-modifier-form-field);
+  font: inherit;
+}
+
+.pdf-page-input {
+  width: 5ch;
+  box-sizing: content-box;
+  text-align: right;
+}
+
+.pdf-page-count {
+  white-space: nowrap;
+}
+
+/* Schmale Karten und Seitenleisten: enger setzen, statt die Leiste umzubrechen. */
+@container (max-width: 480px) {
+  .pdf-toolbar {
+    gap: 1px;
+    padding-inline: 4px;
+  }
+
+  .pdf-toolbar .pdf-toolbar-button {
+    min-width: 26px;
+    padding-inline: 2px;
+  }
+
+  .pdf-page-input {
+    width: 3ch;
+  }
+
+  .pdf-zoom {
+    max-width: 124px;
+  }
+}
+
+.pdf-content-container {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pdf-viewer-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  /* Fester Platz für den Rollbalken, sonst pendelt „Seitenbreite“ zwischen zwei Maßstäben. */
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+  scrollbar-color: var(--background-modifier-border-hover) var(--pdf-background);
+  background: var(--pdf-background);
+  outline: none;
+}
+
+.pdf-viewer-container:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: max-content;
+  min-width: 100%;
+  padding: 12px 0;
+}
+
+.pdf-viewer .page {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--pdf-page-background);
+  box-shadow: var(--pdf-shadow);
+  user-select: text;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+
+.pdf-viewer .canvasWrapper,
+.pdf-viewer .canvasWrapper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pdf-page-error {
+  margin: 0;
+  padding: 24px;
+  color: var(--text-error);
+}
+
+/*
+ * Unsichtbarer, auswählbarer Text über dem Bild. Regeln nach `pdf_viewer.css` aus PDF.js
+ * (Apache-2.0, Mozilla Foundation), das die Variablen je Textstück setzt.
+ */
+.pdf-viewer .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-viewer .textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.pdf-viewer .textLayer > :not(.markedContent),
+.pdf-viewer .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-viewer .textLayer .markedContent {
+  display: contents;
+}
+
+.pdf-viewer .textLayer ::selection {
+  color: transparent;
+  background: var(--text-selection);
+}
+
+.pdf-viewer .textLayer br::selection {
+  background: transparent;
+}
+
+.pdf-viewer .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.pdf-viewer .textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/* Drehung der Seite, die PDF.js an der Textebene vermerkt. */
+.pdf-viewer .textLayer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.pdf-viewer .textLayer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.pdf-viewer .textLayer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+/* Laden, Fehler und Passwort */
+.pdf-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 12px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: var(--background-primary);
+  font-family: var(--font-interface);
+  font-size: 14px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.pdf-status[hidden] {
+  display: none;
+}
+
+.pdf-status p {
+  margin: 0;
+}
+
+.pdf-status.mod-error {
+  color: var(--text-error);
+}
+
+.pdf-password,
+.pdf-password label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Einbettung in Notizen; die Höhe setzt `#height=…`. */
+.internal-embed.pdf-embed {
+  display: block;
+  margin: 0.6em 0;
+}
+
+.pdf-embed > .pdf-container {
+  box-sizing: border-box;
+  height: var(--pdf-embed-height, 600px);
+  border: 1px solid var(--embed-border-color);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* Die Seitenvorschau ist klein; dort reicht ein Ausschnitt. */
+.hover-popover .internal-embed.pdf-embed {
+  margin: 0;
+}
+
+.hover-popover .pdf-embed > .pdf-container {
+  height: 320px;
+}
+
+/* In einer PDF-Karte des Canvas füllt das Dokument die Karte. */
+.canvas-node-content.mod-pdf :has(.pdf-embed),
+.canvas-node-content.mod-pdf .internal-embed.pdf-embed {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.canvas-node-content.mod-pdf .pdf-embed > .pdf-container {
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}

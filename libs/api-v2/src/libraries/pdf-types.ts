@@ -1,0 +1,58 @@
+/**
+ * Der Teil von `window.pdfjsLib`, den Mycel nutzt (PDF.js, Bauplan 5, P4 und 8). Eigene
+ * Schnittstellen statt der Typen aus `pdfjs-dist`, damit Tests mit kleinen Nachbauten auskommen.
+ */
+export interface PdfViewport {
+  /** Maße der Seite in CSS-Pixeln bei diesem Maßstab. */
+  readonly width: number;
+  readonly height: number;
+  readonly scale: number;
+  /** Größe einer Einheit der Seite in Punkten; meist 1. */
+  readonly userUnit?: number;
+}
+
+export interface PdfRenderTask {
+  readonly promise: Promise<unknown>;
+  cancel(): void;
+}
+
+export interface PdfPageProxy {
+  getViewport(options: { scale: number }): PdfViewport;
+  render(options: {
+    canvas: HTMLCanvasElement;
+    viewport: PdfViewport;
+    transform: number[] | null;
+  }): PdfRenderTask;
+  /** Text der Seite als Strom für die Textebene. */
+  streamTextContent(options?: Record<string, unknown>): unknown;
+  /** Gibt die Zwischenspeicher der Seite frei. */
+  cleanup(): unknown;
+}
+
+export interface PdfDocumentProxy {
+  readonly numPages: number;
+  getPage(pageNumber: number): Promise<PdfPageProxy>;
+}
+
+export interface PdfLoadingTask {
+  readonly promise: Promise<PdfDocumentProxy>;
+  /** Wird gerufen, wenn die Datei ein Passwort verlangt; `reason` aus `PasswordResponses`. */
+  onPassword: ((update: (password: string) => void, reason: number) => void) | null;
+  destroy(): Promise<void>;
+}
+
+export interface PdfTextLayer {
+  render(): Promise<unknown>;
+  cancel(): void;
+}
+
+export interface PdfJsApi {
+  readonly GlobalWorkerOptions: { workerSrc: string };
+  readonly PasswordResponses: { readonly INCORRECT_PASSWORD: number };
+  getDocument(source: Record<string, unknown>): PdfLoadingTask;
+  readonly TextLayer: new (options: {
+    textContentSource: unknown;
+    container: HTMLElement;
+    viewport: PdfViewport;
+  }) => PdfTextLayer;
+}

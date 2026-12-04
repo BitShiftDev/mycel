@@ -266,7 +266,9 @@ export class CanvasNodeView {
       return;
     }
     if (file.extension.toLowerCase() !== 'md') {
-      await this.renderEmbed(this.contentEl, file);
+      this.contentEl.classList.toggle('mod-pdf', file.extension.toLowerCase() === 'pdf');
+      // Mit Unterpfad, damit etwa eine PDF-Karte auf ihrer Seite beginnt.
+      await this.renderEmbed(this.contentEl, file, node.subpath);
       return;
     }
     const text = await vault.cachedRead(file);
@@ -305,9 +307,9 @@ export class CanvasNodeView {
   }
 
   /** Bilder, Audio, Video und alles andere so, wie es eine Einbettung in einer Notiz zeigt. */
-  private renderEmbed(parentEl: HTMLElement, file: VaultFile): Promise<void> {
+  private renderEmbed(parentEl: HTMLElement, file: VaultFile, subpath = ''): Promise<void> {
     return this.host.renderer.render(
-      `![[${file.path}]]`,
+      `![[${file.path}${subpath}]]`,
       parentEl,
       this.host.sourcePath(),
       {
@@ -406,6 +408,7 @@ export class CanvasNodeView {
         this.host.report(error);
       }
     }
+    this.contentEl.classList.remove('mod-pdf');
     this.contentEl.replaceChildren();
   }
 }

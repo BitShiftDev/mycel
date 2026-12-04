@@ -41,6 +41,7 @@ export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { OUTLINE_VIEW_TYPE, outlinePlugin } from './outline/outline-plugin';
 export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/outgoing-link-plugin';
 export { pagePreviewPlugin } from './page-preview/page-preview-plugin';
+export { pdfPlugin } from './pdf/pdf-plugin';
 export {
   ALL_PROPERTIES_VIEW_TYPE,
   allPropertiesPlugin,

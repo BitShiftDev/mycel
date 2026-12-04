@@ -393,10 +393,13 @@ export class MarkdownRenderService {
     }
     const extension = file.extension.toLowerCase();
     if (extension === 'md') return this.fillMarkdownEmbed(embed, file, subpath, context);
+    if (extension === 'pdf' && this.libraries) {
+      return this.fillPdfEmbed(embed, file, subpath, context);
+    }
     const media = IMAGE_TYPES[extension] ? 'img' : AUDIO_TYPES[extension] ? 'audio' : null;
     const type = media ?? (VIDEO_TYPES[extension] ? 'video' : null);
     if (!type) {
-      // PDF und andere Dateien zeigen vorerst nur ihren Namen (PDF folgt in P4, Bauplan 5).
+      // Andere Dateien zeigen nur ihren Namen.
       embed.classList.add('file-embed', 'is-loaded');
       this.embedTitle(embed, file.name);
       return;
@@ -418,6 +421,26 @@ export class MarkdownRenderService {
       mediaEl.setAttribute('controls', '');
     }
     embed.replaceChildren(mediaEl);
+  }
+
+  /** Der Viewer samt PDF.js kommt erst mit der ersten PDF-Einbettung. */
+  private async fillPdfEmbed(
+    embed: HTMLElement,
+    file: VaultFile,
+    subpath: string,
+    context: SectionContext,
+  ): Promise<void> {
+    const { createPdfEmbed } = await import('../pdf/pdf-embed');
+    context.owner.addChild(
+      createPdfEmbed(embed, {
+        renderer: this,
+        libraries: this.libraries!,
+        file,
+        subpath,
+        sourcePath: context.sourcePath,
+        onError: this.onError,
+      }),
+    );
   }
 
   private async fillMarkdownEmbed(

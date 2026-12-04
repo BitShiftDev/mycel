@@ -29,3 +29,8 @@ export function loadMermaid(): Promise<unknown> {
 export function loadPrism(): Promise<unknown> {
   return currentWorkbench().libraries.loadPrism();
 }
+
+/** Lädt PDF.js und liefert dasselbe Objekt wie `window.pdfjsLib`. */
+export function loadPdfJs(): Promise<unknown> {
+  return currentWorkbench().libraries.loadPdfJs();
+}

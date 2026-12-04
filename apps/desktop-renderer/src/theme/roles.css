@@ -122,6 +122,11 @@ body {
   --canvas-color-5: var(--color-cyan-rgb);
   --canvas-color-6: var(--color-purple-rgb);
 
+  /* PDF-Ansicht; die Seiten selbst zeigen die Farben des Dokuments. */
+  --pdf-background: var(--background-secondary);
+  --pdf-page-background: var(--background-primary);
+  --pdf-shadow: 0 1px 4px var(--background-modifier-border-hover);
+
   /*
    * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
    * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.
