@@ -234,3 +234,31 @@ export type {
   WindowSnapshot,
   WorkspaceSnapshot,
 } from './workspace/workspace-snapshot';
+export {
+  insertTemplate,
+  mergeTemplateProperties,
+  prepareTemplate,
+  type PreparedTemplate,
+} from './templates/note-template';
+export {
+  adjacentDailyNote,
+  createDailyNote,
+  dailyNoteDate,
+  dailyNotePath,
+  dailyNoteSettingsFromJson,
+  dailyNoteText,
+  getDailyNote,
+  DEFAULT_DAILY_NOTE_FORMAT,
+  type DailyNoteSettings,
+} from './templates/daily-notes';
+export { expandTemplate, type TemplateContext } from './templates/template-variables';
+export {
+  DEFAULT_TEMPLATE_DATE_FORMAT,
+  DEFAULT_TEMPLATE_TIME_FORMAT,
+  findTemplateFile,
+  insertionContext,
+  listTemplateFiles,
+  normalizeFolder,
+  templatesSettingsFromJson,
+  type TemplatesSettings,
+} from './templates/templates-settings';

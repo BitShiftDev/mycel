@@ -11,6 +11,7 @@ import {
   backlinkPlugin,
   commandPalettePlugin,
   CORE_PLUGINS,
+  dailyNotesPlugin,
   fileExplorerPlugin,
   filePropertiesPlugin,
   markdownEditorPlugin,
@@ -23,6 +24,7 @@ import {
   slashCommandsPlugin,
   switcherPlugin,
   tagPanePlugin,
+  templatesPlugin,
   VAULT_BRIDGE,
   workspaceCommandsPlugin,
 } from '@mycel/ui';
@@ -71,6 +73,9 @@ export const appConfig: ApplicationConfig = {
         slashCommandsPlugin,
         settingsPlugin,
         appearancePlugin,
+        // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.
+        dailyNotesPlugin,
+        templatesPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,

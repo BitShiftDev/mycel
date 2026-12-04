@@ -1,3 +1,4 @@
+import { dailyNoteSettingsFromJson, templatesSettingsFromJson } from '@mycel/api-v2';
 import type { App } from './app';
 import type { Plugin, PluginManifest } from './plugin';
 
@@ -109,9 +110,24 @@ export class Plugins {
 export interface InternalPluginInstance {
   readonly id: string;
   readonly name: string;
-  /** Einstellungen des eingebauten Plugins; Mycel hat dafür noch keine eigenen. */
+  /**
+   * Einstellungen des eingebauten Plugins im Format seiner `<id>.json`, mit Voreinstellungen und
+   * bei jedem Zugriff aktuell; leer bei Kern-Plugins ohne Einstellungen in Mycel.
+   */
   readonly options: Record<string, unknown>;
 }
+
+/** Liest die rohen Einstellungen eines Kern-Plugins, in der App aus `VaultConfig`. */
+export type InternalPluginOptionsSource = (id: string) => Record<string, unknown>;
+
+/**
+ * Einstellungen mit Voreinstellungen: Calendar, Periodic Notes oder Natural Language Dates lesen
+ * etwa `options.format` der täglichen Notizen und erwarten dort ein Format, keinen leeren Wert.
+ */
+const OPTION_PARSERS: Readonly<Record<string, (json: Record<string, unknown>) => object>> = {
+  'daily-notes': dailyNoteSettingsFromJson,
+  templates: templatesSettingsFromJson,
+};
 
 export interface InternalPluginWrapper {
   readonly enabled: boolean;
@@ -131,7 +147,7 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['bookmarks', 'Lesezeichen', false],
   ['canvas', 'Canvas', false],
   ['command-palette', 'Befehlspalette', true],
-  ['daily-notes', 'Tägliche Notizen', false],
+  ['daily-notes', 'Tägliche Notizen', true],
   ['editor-status', 'Editor-Status', false],
   ['file-explorer', 'Dateibaum', true],
   ['file-recovery', 'Dateiwiederherstellung', false],
@@ -151,26 +167,46 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['switcher', 'Schnellwechsler', true],
   ['sync', 'Sync', false],
   ['tag-pane', 'Tags', true],
-  ['templates', 'Vorlagen', false],
+  ['templates', 'Vorlagen', true],
   ['webviewer', 'Webviewer', false],
   ['word-count', 'Wortzähler', false],
   ['workspaces', 'Arbeitsbereiche', false],
   ['zk-prefixer', 'Zettelkasten-Präfix', false],
 ];
 
+function createInstance(
+  id: string,
+  name: string,
+  source: InternalPluginOptionsSource,
+): InternalPluginInstance {
+  const parse = OPTION_PARSERS[id];
+  return {
+    id,
+    name,
+    get options() {
+      return parse ? { ...parse(source(id)) } : {};
+    },
+  };
+}
+
 /**
  * Inoffiziell (Bauplan 6.2, Stufe 3; im Korpus 29 von 100): `app.internalPlugins`. Plugins fragen
  * damit vor allem, ob ein Kern-Plugin aktiv ist und welche Einstellungen es hat. Kern-Plugins ohne
  * Gegenstück in Mycel sind aus; unbekannte IDs liefern `null`. Die Instanzen tragen nur `id`,
- * `name` und `options`; Methoden der Kern-Plugins fehlen noch.
+ * `name` und `options` (für `daily-notes` und `templates` aus deren Einstellungsdateien);
+ * Methoden der Kern-Plugins fehlen noch.
  */
 export class InternalPlugins {
-  readonly plugins: Record<string, InternalPluginWrapper> = Object.fromEntries(
-    INTERNAL_PLUGINS.map(([id, name, enabled]) => [
-      id,
-      { enabled, _loaded: enabled, instance: { id, name, options: {} } },
-    ]),
-  );
+  readonly plugins: Record<string, InternalPluginWrapper>;
+
+  constructor(options: InternalPluginOptionsSource = () => ({})) {
+    this.plugins = Object.fromEntries(
+      INTERNAL_PLUGINS.map(([id, name, enabled]) => [
+        id,
+        { enabled, _loaded: enabled, instance: createInstance(id, name, options) },
+      ]),
+    );
+  }
 
   getPluginById(id: string): InternalPluginWrapper | null {
     return this.plugins[id] ?? null;

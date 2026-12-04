@@ -89,11 +89,30 @@ const EMPTY_FILES: ConfigFiles = {
   ownTypes: {},
 };
 
+/**
+ * Kern-Plugins mit eigener Einstellungsdatei `<id>.json`: Obsidian legt sie in `.obsidian/` an,
+ * Mycel schreibt Änderungen nach `.mycel/` (Bauplan 5, P4). Plugins lesen sie über
+ * `app.internalPlugins`.
+ */
+export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = ['daily-notes', 'templates'];
+
+/** Einstellungsdateien eines Kern-Plugins. */
+interface PluginConfigFiles {
+  /** `<configDir>/<id>.json`, wie Obsidian sie gespeichert hat. */
+  readonly base: JsonObject;
+  /** `<ownDir>/<id>.json`, was der Nutzer in Mycel geändert hat; gewinnt. */
+  readonly own: JsonObject;
+}
+
+const EMPTY_PLUGIN_FILES: PluginConfigFiles = { base: {}, own: {} };
+
 export interface VaultConfigOptions {
   /** Standard `.obsidian`. */
   readonly configDir?: string;
   /** Standard `.mycel`. */
   readonly ownDir?: string;
+  /** Kern-Plugins mit Einstellungsdatei; Standard {@link CORE_PLUGIN_CONFIG_IDS}. */
+  readonly pluginIds?: readonly string[];
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -167,14 +186,15 @@ function typesFromJson(json: JsonObject): Map<string, PropertyType> {
 }
 
 /**
- * Konfiguration eines Vaults: liest `app.json`, `appearance.json` und `types.json` aus
- * `.obsidian/` und legt darüber, was der Nutzer in Mycel geändert hat (`.mycel/appearance.json`,
- * `.mycel/types.json`).
+ * Konfiguration eines Vaults: liest `app.json`, `appearance.json`, `types.json` und die
+ * Einstellungen der Kern-Plugins (`daily-notes.json` …) aus `.obsidian/` und legt darüber, was der
+ * Nutzer in Mycel geändert hat (gleichnamige Dateien in `.mycel/`).
  *
  * Mycel schreibt nur in den eigenen Ordner, damit Obsidian im selben Vault seine Einstellungen
  * behält (Bauplan 7 und 11, „Paralleler Einsatz“). Änderungen von außen kommen über
  * {@link handleChanges}; Listener erfahren nur von tatsächlich geänderten Werten, und zwar getrennt:
- * {@link on} für Einstellungen und Darstellung, {@link onPropertyTypes} für Eigenschaftstypen.
+ * {@link on} für Einstellungen und Darstellung, {@link onPropertyTypes} für Eigenschaftstypen,
+ * {@link onPluginOptions} für die Einstellungen der Kern-Plugins.
  */
 export class VaultConfig {
   readonly configDir: string;
@@ -182,9 +202,13 @@ export class VaultConfig {
   private files: ConfigFiles = EMPTY_FILES;
   private readonly changes = new Emitter<void>();
   private readonly typeChanges = new Emitter<void>();
+  private readonly pluginChanges = new Emitter<string>();
+  private readonly pluginIds: readonly string[];
+  private pluginFiles = new Map<string, PluginConfigFiles>();
   /** Eigene Schreibvorgänge nacheinander, damit die Datei immer den letzten Stand hat. */
   private writeQueue: Promise<void> = Promise.resolve();
-  private readonly pendingWrites: Record<OwnFileKey, number> = { ownAppearance: 0, ownTypes: 0 };
+  /** Laufende eigene Schreibvorgänge je Pfad. */
+  private readonly pendingWrites = new Map<string, number>();
 
   constructor(
     private readonly adapter: VaultAdapter,
@@ -192,15 +216,22 @@ export class VaultConfig {
   ) {
     this.configDir = normalizePath(options.configDir ?? DEFAULT_CONFIG_DIR);
     this.ownDir = normalizePath(options.ownDir ?? DEFAULT_OWN_CONFIG_DIR);
+    this.pluginIds = [...(options.pluginIds ?? CORE_PLUGIN_CONFIG_IDS)];
   }
 
   /** Liest alle Dateien; fehlende oder kaputte zählen als leer. */
   async load(): Promise<void> {
     const keys = Object.keys(EMPTY_FILES) as ConfigFileKey[];
-    const contents = await Promise.all(keys.map((key) => this.readFile(key)));
+    const [contents, plugins] = await Promise.all([
+      Promise.all(keys.map((key) => this.readJson(this.pathOf(key)))),
+      Promise.all(this.pluginIds.map((id) => this.readPluginFiles(id))),
+    ]);
     const files = { ...EMPTY_FILES };
     keys.forEach((key, i) => (files[key] = contents[i] ?? {}));
     this.files = files;
+    this.pluginFiles = new Map(
+      this.pluginIds.map((id, i) => [id, plugins[i] ?? EMPTY_PLUGIN_FILES]),
+    );
   }
 
   /**
@@ -261,9 +292,39 @@ export class VaultConfig {
     return this.writeOwn('ownTypes');
   }
 
+  /**
+   * Einstellungen eines Kern-Plugins im Format seiner `<id>.json`: die eigenen über denen aus
+   * `.obsidian/`, roh und als Kopie. Leer für Kern-Plugins ohne Einstellungsdatei.
+   */
+  pluginOptions(id: string): Record<string, unknown> {
+    const files = this.pluginFiles.get(id) ?? EMPTY_PLUGIN_FILES;
+    return { ...files.base, ...files.own };
+  }
+
+  /**
+   * Ändert Einstellungen eines Kern-Plugins und schreibt sie nach `.mycel/<id>.json`; ein Wert
+   * `undefined` nimmt die eigene Festlegung zurück.
+   */
+  updatePluginOptions(id: string, patch: Record<string, unknown>): Promise<void> {
+    if (!this.pluginIds.includes(id)) {
+      return Promise.reject(new Error(`Kern-Plugin "${id}" hat keine Einstellungsdatei.`));
+    }
+    const files = this.pluginFiles.get(id) ?? EMPTY_PLUGIN_FILES;
+    const before = JSON.stringify(this.pluginOptions(id));
+    const own = { ...files.own };
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete own[key];
+      else own[key] = value;
+    }
+    this.pluginFiles.set(id, { ...files, own });
+    if (JSON.stringify(this.pluginOptions(id)) !== before) this.pluginChanges.emit(id);
+    return this.writeJson(this.pluginPath(id, true), own);
+  }
+
   /** Ob eine Änderung auf der Festplatte eine der Konfigurationsdateien betrifft. */
   affects(path: string): boolean {
-    return this.keyOf(normalizePath(path)) !== null;
+    const normalized = normalizePath(path);
+    return this.keyOf(normalized) !== null || this.pluginFileOf(normalized) !== null;
   }
 
   /**
@@ -271,15 +332,15 @@ export class VaultConfig {
    * Liefert, ob sich ein Wert geändert hat.
    */
   async handleChanges(changes: readonly VaultChange[]): Promise<boolean> {
-    const keys = new Set(changes.flatMap((change) => this.keyOf(normalizePath(change.path)) ?? []));
+    const paths = new Set(changes.map((change) => normalizePath(change.path)));
     // Solange eigene Schreibvorgänge laufen, ist der Speicher neuer als die Datei.
-    for (const key of ['ownAppearance', 'ownTypes'] as const) {
-      if (this.pendingWrites[key] > 0) keys.delete(key);
-    }
-    if (keys.size === 0) return false;
+    for (const path of paths) if ((this.pendingWrites.get(path) ?? 0) > 0) paths.delete(path);
+    const keys = new Set([...paths].flatMap((path) => this.keyOf(path) ?? []));
+    const pluginsChanged = await this.reloadPluginFiles(paths);
+    if (keys.size === 0) return pluginsChanged;
     const before = this.files;
     const next = { ...this.files };
-    for (const key of keys) next[key] = await this.readFile(key);
+    for (const key of keys) next[key] = await this.readJson(this.pathOf(key));
     const settingsChanged = (['app', 'appearance', 'ownAppearance'] as const).some(
       (key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]),
     );
@@ -288,7 +349,7 @@ export class VaultConfig {
     const typesChanged = JSON.stringify([...this.propertyTypes]) !== typesBefore;
     if (settingsChanged) this.changes.emit();
     if (typesChanged) this.typeChanges.emit();
-    return settingsChanged || typesChanged;
+    return settingsChanged || typesChanged || pluginsChanged;
   }
 
   /** Meldet geänderte Einstellungen und Darstellung, egal ob aus Mycel oder von außen. */
@@ -301,16 +362,73 @@ export class VaultConfig {
     return this.typeChanges.on(listener);
   }
 
+  /** Meldet die ID eines Kern-Plugins, dessen Einstellungen sich geändert haben. */
+  onPluginOptions(listener: (id: string) => void): Unsubscribe {
+    return this.pluginChanges.on(listener);
+  }
+
   private writeOwn(key: OwnFileKey): Promise<void> {
-    const json = `${JSON.stringify(this.files[key], null, 2)}\n`;
-    this.pendingWrites[key]++;
-    const write = this.writeQueue.then(() => this.adapter.write(this.pathOf(key), json));
+    return this.writeJson(this.pathOf(key), this.files[key]);
+  }
+
+  private writeJson(path: string, value: JsonObject): Promise<void> {
+    const json = `${JSON.stringify(value, null, 2)}\n`;
+    this.pendingWrites.set(path, (this.pendingWrites.get(path) ?? 0) + 1);
+    const write = this.writeQueue.then(() => this.adapter.write(path, json));
     this.writeQueue = write
       .catch(() => undefined)
       .finally(() => {
-        this.pendingWrites[key]--;
+        const pending = (this.pendingWrites.get(path) ?? 1) - 1;
+        if (pending > 0) this.pendingWrites.set(path, pending);
+        else this.pendingWrites.delete(path);
       });
     return write;
+  }
+
+  /** Liest geänderte Einstellungsdateien der Kern-Plugins neu und meldet geänderte Werte. */
+  private async reloadPluginFiles(paths: ReadonlySet<string>): Promise<boolean> {
+    const affected = new Map<string, Set<'base' | 'own'>>();
+    for (const path of paths) {
+      const hit = this.pluginFileOf(path);
+      if (!hit) continue;
+      const [id, own] = hit;
+      const kinds = affected.get(id) ?? new Set();
+      kinds.add(own ? 'own' : 'base');
+      affected.set(id, kinds);
+    }
+    let changed = false;
+    for (const [id, kinds] of affected) {
+      const before = JSON.stringify(this.pluginOptions(id));
+      const files = { ...(this.pluginFiles.get(id) ?? EMPTY_PLUGIN_FILES) };
+      for (const kind of kinds)
+        files[kind] = await this.readJson(this.pluginPath(id, kind === 'own'));
+      this.pluginFiles.set(id, files);
+      if (JSON.stringify(this.pluginOptions(id)) !== before) {
+        changed = true;
+        this.pluginChanges.emit(id);
+      }
+    }
+    return changed;
+  }
+
+  private async readPluginFiles(id: string): Promise<PluginConfigFiles> {
+    const [base, own] = await Promise.all([
+      this.readJson(this.pluginPath(id, false)),
+      this.readJson(this.pluginPath(id, true)),
+    ]);
+    return { base, own };
+  }
+
+  private pluginPath(id: string, own: boolean): string {
+    return `${own ? this.ownDir : this.configDir}/${id}.json`;
+  }
+
+  private pluginFileOf(path: string): readonly [id: string, own: boolean] | null {
+    for (const id of this.pluginIds) {
+      if (this.pluginPath(id, false) === path) return [id, false];
+      if (this.pluginPath(id, true) === path) return [id, true];
+    }
+    return null;
   }
 
   private pathOf(key: ConfigFileKey): string {
@@ -323,8 +441,7 @@ export class VaultConfig {
     return keys.find((key) => this.pathOf(key) === path) ?? null;
   }
 
-  private async readFile(key: ConfigFileKey): Promise<JsonObject> {
-    const path = this.pathOf(key);
+  private async readJson(path: string): Promise<JsonObject> {
     try {
       if ((await this.adapter.stat(path))?.type !== 'file') return {};
       const json: unknown = JSON.parse(await this.adapter.read(path));

@@ -239,16 +239,34 @@ describe('CommunityPlugins', () => {
     const { app } = setup({});
     expect(app.internalPlugins.getEnabledPluginById('global-search')?.id).toBe('global-search');
     // Kern-Plugins ohne Gegenstück gibt es als abgeschaltete Hülle, wie Plugins es erwarten.
-    expect(app.internalPlugins.getPluginById('daily-notes')).toMatchObject({
+    expect(app.internalPlugins.getPluginById('graph')).toMatchObject({
       enabled: false,
-      instance: { id: 'daily-notes', options: {} },
+      instance: { id: 'graph', options: {} },
     });
-    expect(app.internalPlugins.getEnabledPluginById('daily-notes')).toBeNull();
+    expect(app.internalPlugins.getEnabledPluginById('graph')).toBeNull();
     expect(app.internalPlugins.getPluginById('gibt-es-nicht')).toBeNull();
     document.body.classList.add('theme-dark');
     expect(app.getTheme()).toBe('obsidian');
     document.body.classList.remove('theme-dark');
     expect(app.getTheme()).toBe('moonstone');
+  });
+
+  it('shows the settings of daily notes and templates in app.internalPlugins', async () => {
+    const { app, workbench } = setup({});
+    const dailyNotes = app.internalPlugins.getEnabledPluginById('daily-notes');
+    expect(dailyNotes?.options).toEqual({
+      format: 'YYYY-MM-DD',
+      folder: '',
+      template: '',
+      autorun: false,
+    });
+    await workbench.config.updatePluginOptions('daily-notes', { folder: 'Journal/' });
+    expect(dailyNotes?.options['folder']).toBe('Journal');
+    expect(app.internalPlugins.getPluginById('templates')?.instance.options).toEqual({
+      folder: '',
+      dateFormat: 'YYYY-MM-DD',
+      timeFormat: 'HH:mm',
+    });
   });
 
   it('analyses main.js for the settings and the trust prompt', async () => {

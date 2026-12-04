@@ -41,7 +41,7 @@ export interface WorkbenchOptions {
   readonly statusBarEl: HTMLElement;
   readonly icons?: IconRegistry;
   /**
-   * Konfiguration des Vaults (`.obsidian/app.json`, `appearance.json`), schon geladen. Standard:
+   * Konfiguration des Vaults (`.obsidian/app.json`, `appearance.json` …), schon geladen. Standard:
    * eine ungelesene über `vault`, also die Voreinstellungen.
    */
   readonly config?: VaultConfig;
@@ -74,6 +74,11 @@ export class Workbench {
   readonly editorSuggests: EditorSuggestRegistry;
   /** Hover-Links für die Seitenvorschau: Quellen melden, die Vorschau hört zu. */
   readonly hoverLinks = new HoverLinks();
+  /**
+   * Konfiguration des Vaults: Einstellungen, Darstellung, Typen der Eigenschaften und die
+   * Einstellungen der Kern-Plugins (`daily-notes`, `templates` …).
+   */
+  readonly config: VaultConfig;
   /** Farbschema, Theme und Snippets; meldet `css-change` (Bauplan 5, P3). */
   readonly appearance: Appearance;
   private renderer: MarkdownRenderService | null = null;
@@ -93,10 +98,11 @@ export class Workbench {
         : { commands: this.commands, isMac: options.isMac },
     );
     this.editorSuggests = new EditorSuggestRegistry(this.keymap);
+    this.config = options.config ?? new VaultConfig(this.vault);
     this.appearance = new Appearance({
       document: this.document,
       adapter: this.vault,
-      config: options.config ?? new VaultConfig(this.vault),
+      config: this.config,
     });
   }
 

@@ -16,6 +16,13 @@ export {
   COMMAND_PALETTE_COMMAND,
   commandPalettePlugin,
 } from './command-palette/command-palette-plugin';
+export {
+  DAILY_NOTES_ID,
+  dailyNotesPlugin,
+  NEXT_DAILY_NOTE_COMMAND,
+  OPEN_TODAY_COMMAND,
+  PREVIOUS_DAILY_NOTE_COMMAND,
+} from './daily-notes/daily-notes-plugin';
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/outgoing-link-plugin';
@@ -46,3 +53,10 @@ export { SWITCHER_COMMAND, switcherPlugin } from './switcher/switcher-plugin';
 export { SplitPane } from './workspace/split-pane';
 export { TAG_VIEW_TYPE, tagPanePlugin } from './tags/tag-pane-plugin';
 export { workspaceCommandsPlugin } from './workspace/workspace-commands-plugin';
+export {
+  INSERT_DATE_COMMAND,
+  INSERT_TEMPLATE_COMMAND,
+  INSERT_TIME_COMMAND,
+  TEMPLATES_ID,
+  templatesPlugin,
+} from './templates/templates-plugin';

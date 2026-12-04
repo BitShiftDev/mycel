@@ -190,3 +190,60 @@ describe('VaultConfig property types', () => {
     expect(types).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('VaultConfig: Einstellungen der Kern-Plugins', () => {
+  it('layers .mycel/<id>.json over .obsidian/<id>.json', async () => {
+    const { config } = await loaded({
+      '.obsidian/daily-notes.json': JSON.stringify({ format: 'DD.MM.YYYY', folder: 'Journal' }),
+      '.mycel/daily-notes.json': JSON.stringify({ folder: 'Tage' }),
+    });
+    expect(config.pluginOptions('daily-notes')).toEqual({ format: 'DD.MM.YYYY', folder: 'Tage' });
+    expect(config.pluginOptions('templates')).toEqual({});
+    expect(config.pluginOptions('unbekannt')).toEqual({});
+  });
+
+  it('writes changes only to the own folder and reports them', async () => {
+    const { adapter, config } = await loaded({
+      '.obsidian/templates.json': JSON.stringify({ folder: 'Vorlagen', dateFormat: 'L' }),
+    });
+    const listener = vi.fn();
+    config.onPluginOptions(listener);
+    await config.updatePluginOptions('templates', { folder: 'Muster', timeFormat: 'HH:mm' });
+    expect(listener).toHaveBeenCalledWith('templates');
+    expect(JSON.parse(await adapter.read('.mycel/templates.json'))).toEqual({
+      folder: 'Muster',
+      timeFormat: 'HH:mm',
+    });
+    expect(JSON.parse(await adapter.read('.obsidian/templates.json'))).toEqual({
+      folder: 'Vorlagen',
+      dateFormat: 'L',
+    });
+
+    await config.updatePluginOptions('templates', { folder: undefined });
+    expect(config.pluginOptions('templates')).toEqual({
+      folder: 'Vorlagen',
+      dateFormat: 'L',
+      timeFormat: 'HH:mm',
+    });
+    listener.mockClear();
+    await config.updatePluginOptions('templates', { timeFormat: 'HH:mm' });
+    expect(listener).not.toHaveBeenCalled();
+    await expect(config.updatePluginOptions('graph', {})).rejects.toThrow('graph');
+  });
+
+  it('rereads plugin files changed on disk', async () => {
+    const { adapter, config } = await loaded({});
+    const listener = vi.fn();
+    config.onPluginOptions(listener);
+    await adapter.write('.obsidian/daily-notes.json', JSON.stringify({ autorun: true }));
+    expect(config.affects('.obsidian/daily-notes.json')).toBe(true);
+    expect(
+      await config.handleChanges([{ type: 'create', path: '.obsidian/daily-notes.json' }]),
+    ).toBe(true);
+    expect(listener).toHaveBeenCalledWith('daily-notes');
+    expect(config.pluginOptions('daily-notes')).toEqual({ autorun: true });
+    expect(
+      await config.handleChanges([{ type: 'update', path: '.obsidian/daily-notes.json' }]),
+    ).toBe(false);
+  });
+});

@@ -17,6 +17,7 @@ export {
 export {
   appearanceFromJson,
   appearanceToJson,
+  CORE_PLUGIN_CONFIG_IDS,
   DEFAULT_APPEARANCE,
   DEFAULT_CONFIG_DIR,
   DEFAULT_OWN_CONFIG_DIR,
