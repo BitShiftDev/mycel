@@ -14,6 +14,7 @@ import {
   livePreview,
   mycelMarkdownLanguage,
   mycelSyntaxHighlighting,
+  richPreview,
   updateFrontMatter,
 } from '@mycel/markdown';
 import type { HoverParent, PopoverHandle } from '../hover/hover-links';
@@ -529,6 +530,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       mycelMarkdownLanguage(),
       mycelSyntaxHighlighting(),
       livePreview(),
+      this.richExtensions(),
       this.propertiesExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
@@ -548,6 +550,15 @@ export class MarkdownView extends BaseView implements HoverParent {
         }
       }),
     ];
+  }
+
+  private richExtensions(): Extension {
+    const libraries = this.renderer?.libraries;
+    if (!libraries) return [];
+    return richPreview(libraries, (redraw) => {
+      const registration = libraries.onRedraw(redraw);
+      return () => registration.dispose();
+    });
   }
 
   private propertiesExtensions(): Extension {

@@ -1,0 +1,135 @@
+/*
+ * Formeln, Diagramme und Syntaxfarben in Leseansicht und Live Preview (Bauplan 5, P4). Die
+ * Klassen sind die, die Themes ansprechen (`.math`, `.mermaid`, Prism `.token`, im Editor `cm-*`);
+ * Farben nur über Rollen (Bauplan 7, „Farbrollen“).
+ */
+.math-block {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.math.mod-error {
+  color: var(--text-error);
+  font-family: var(--font-monospace);
+  white-space: pre-wrap;
+}
+
+.mermaid {
+  overflow-x: auto;
+  text-align: center;
+}
+
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid.mod-error {
+  text-align: left;
+}
+
+.mermaid-error-message {
+  color: var(--text-error);
+}
+
+/* Live Preview: ersetzte Blöcke lassen sich anklicken, um den Quelltext zu bearbeiten. */
+.markdown-source-view .cm-embed-block {
+  padding: 8px 0;
+  border-radius: 6px;
+  cursor: text;
+}
+
+.markdown-source-view .cm-embed-block:hover {
+  background: var(--background-modifier-hover);
+}
+
+.markdown-source-view .cm-math {
+  color: var(--code-value);
+  font-family: var(--font-monospace);
+}
+
+/* Leseansicht: Prism */
+.markdown-rendered .token:is(.comment, .prolog, .doctype, .cdata) {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.markdown-rendered .token:is(.keyword, .atrule, .rule) {
+  color: var(--code-keyword);
+}
+
+.markdown-rendered .token:is(.string, .char, .attr-value, .regex, .url, .inserted) {
+  color: var(--code-string);
+}
+
+.markdown-rendered .token:is(.function, .class-name) {
+  color: var(--code-function);
+}
+
+.markdown-rendered .token:is(.number, .boolean, .constant, .symbol) {
+  color: var(--code-value);
+}
+
+.markdown-rendered .token:is(.property, .attr-name, .builtin, .variable) {
+  color: var(--code-property);
+}
+
+.markdown-rendered .token:is(.tag, .selector, .deleted) {
+  color: var(--code-tag);
+}
+
+.markdown-rendered .token.important {
+  color: var(--code-important);
+  font-weight: 700;
+}
+
+.markdown-rendered .token.operator {
+  color: var(--code-operator);
+}
+
+.markdown-rendered .token.punctuation {
+  color: var(--code-punctuation);
+}
+
+/* Editor: dieselben Farben unter den Klassen von CodeMirror */
+.markdown-source-view .HyperMD-codeblock .cm-comment,
+.markdown-source-view .HyperMD-codeblock .cm-meta {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.markdown-source-view .HyperMD-codeblock .cm-keyword {
+  color: var(--code-keyword);
+}
+
+.markdown-source-view .HyperMD-codeblock :is(.cm-string, .cm-string-2) {
+  color: var(--code-string);
+}
+
+.markdown-source-view .HyperMD-codeblock :is(.cm-def, .cm-type) {
+  color: var(--code-function);
+}
+
+.markdown-source-view .HyperMD-codeblock :is(.cm-number, .cm-atom) {
+  color: var(--code-value);
+}
+
+.markdown-source-view
+  .HyperMD-codeblock
+  :is(.cm-property, .cm-attribute, .cm-builtin, .cm-variable-2) {
+  color: var(--code-property);
+}
+
+.markdown-source-view .HyperMD-codeblock .cm-tag {
+  color: var(--code-tag);
+}
+
+.markdown-source-view .HyperMD-codeblock .cm-operator {
+  color: var(--code-operator);
+}
+
+.markdown-source-view .HyperMD-codeblock .cm-punctuation {
+  color: var(--code-punctuation);
+}

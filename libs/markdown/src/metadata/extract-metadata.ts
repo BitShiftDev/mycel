@@ -40,6 +40,8 @@ const OPAQUE_NODES = new Set([
   'CommentBlock',
   'HTMLBlock',
   MycelNode.HiddenComment,
+  MycelNode.InlineMath,
+  MycelNode.BlockMath,
 ]);
 
 /** Abschnitte, deren letzte Zeile eine Block-ID tragen kann; Listen tragen sie je Punkt. */

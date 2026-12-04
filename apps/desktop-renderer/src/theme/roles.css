@@ -64,6 +64,17 @@ body {
   --tag-background-hover: color-mix(in oklab, var(--interactive-accent) 20%, transparent);
   --code-background: var(--background-primary-alt);
   --code-normal: var(--text-normal);
+  /* Syntaxfarben in Codeblöcken, in Leseansicht und Editor */
+  --code-comment: var(--text-muted);
+  --code-keyword: var(--color-purple);
+  --code-string: var(--color-green);
+  --code-function: var(--color-blue);
+  --code-value: var(--color-orange);
+  --code-property: var(--color-cyan);
+  --code-tag: var(--color-red);
+  --code-important: var(--color-orange);
+  --code-operator: var(--text-normal);
+  --code-punctuation: var(--text-muted);
   --blockquote-border-color: var(--interactive-accent);
   --hr-color: var(--background-modifier-border);
   --table-border-color: var(--background-modifier-border);

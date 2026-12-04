@@ -60,6 +60,7 @@ export interface SectionCache extends CacheItem {
     | 'code'
     | 'element'
     | 'footnoteDefinition'
+    | 'math'
     | 'heading'
     | 'html'
     | 'list'

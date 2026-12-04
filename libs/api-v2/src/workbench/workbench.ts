@@ -5,6 +5,7 @@ import { ActiveEditor } from '../editor/active-editor';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { EditorSuggestRegistry } from '../editor/editor-suggest';
 import { HoverLinks } from '../hover/hover-links';
+import { ExternalLibraries } from '../libraries/external-libraries';
 import { IconRegistry } from '../icons/icon-registry';
 import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
@@ -82,6 +83,8 @@ export class Workbench {
   readonly config: VaultConfig;
   /** Farbschema, Theme und Snippets; meldet `css-change` (Bauplan 5, P3). */
   readonly appearance: Appearance;
+  /** MathJax, Mermaid und Prism, geladen bei Bedarf (Bauplan 5, P4). */
+  readonly libraries: ExternalLibraries;
   /**
    * Der Markdown-Editor im zuletzt aktiven Inhalts-Tab, mit Text und Cursor live (Bauplan 5, P4:
    * Gliederung, Wortzähler, Fußnoten). Folgt dem Workspace, sobald der Host ihn mit `connect`
@@ -112,6 +115,13 @@ export class Workbench {
       document: this.document,
       adapter: this.vault,
       config: this.config,
+    });
+    this.libraries = new ExternalLibraries({ document: this.document });
+    // Diagramme tragen ihre Farben fest im SVG.
+    this.appearance.onCssChange(() => {
+      void this.libraries
+        .refreshTheme()
+        .catch((error: unknown) => console.error('Diagramme neu zeichnen fehlgeschlagen:', error));
     });
   }
 

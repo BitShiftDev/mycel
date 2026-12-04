@@ -1,5 +1,6 @@
 import type { SyntaxNode } from '@lezer/common';
 import { MycelNode, mycelParser } from '../syntax/mycel-syntax';
+import { mathSource } from '../syntax/math-source';
 import { escapeHtml } from './sanitize';
 
 /** Ziel und Titel einer Link-Definition `[id]: ziel "Titel"`. */
@@ -153,6 +154,8 @@ export class HtmlWriter {
         return this.slice(node.from, node.to);
       case MycelNode.Frontmatter:
         return this.frontmatter(node);
+      case MycelNode.BlockMath:
+        return `<div class="math math-block">${escapeHtml(mathSource(this.text, node))}</div>`;
       default:
         return `<p dir="auto">${escapeHtml(this.slice(node.from, node.to))}</p>`;
     }
@@ -201,6 +204,11 @@ export class HtmlWriter {
       case MycelNode.Hashtag: {
         const tag = this.slice(node.from, node.to);
         return `<a${attr('href', tag)} class="tag" target="_blank">${escapeHtml(tag)}</a>`;
+      }
+      case MycelNode.InlineMath: {
+        // `$$…$$` im Absatz setzt die Formel abgesetzt, bleibt aber im Satz stehen.
+        const display = this.text.startsWith('$$', node.from) ? 'math-block' : 'math-inline';
+        return `<span class="math ${display}">${escapeHtml(mathSource(this.text, node))}</span>`;
       }
       case MycelNode.FootnoteReference:
         return this.footnoteReference(node);

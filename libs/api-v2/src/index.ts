@@ -299,3 +299,11 @@ export {
   templatesSettingsFromJson,
   type TemplatesSettings,
 } from './templates/templates-settings';
+export {
+  ExternalLibraries,
+  type ExternalLibrariesOptions,
+  type MathJaxApi,
+  type MermaidApi,
+  type PrismApi,
+} from './libraries/external-libraries';
+export type { ScriptLoader } from './libraries/script-loader';

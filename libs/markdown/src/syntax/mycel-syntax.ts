@@ -42,6 +42,9 @@ export const MycelNode = {
   FootnoteMark: 'FootnoteMark',
   FootnoteLabel: 'FootnoteLabel',
   InlineFootnoteContent: 'InlineFootnoteContent',
+  InlineMath: 'InlineMath',
+  BlockMath: 'BlockMath',
+  MathMark: 'MathMark',
 } as const;
 
 /**
@@ -56,6 +59,7 @@ export const mycelTags = {
   hashtag: Tag.define(t.labelName),
   frontmatter: Tag.define(t.meta),
   footnote: Tag.define(t.link),
+  math: Tag.define(),
 };
 
 const BRACKET_OPEN = 91; // [
@@ -69,6 +73,8 @@ const CARET = 94; // ^
 const SPACE = 32;
 const TAB = 9;
 const NEWLINE = 10;
+const DOLLAR = 36; // $
+const BACKSLASH = 92;
 
 /** Satzzeichen nach Unicode, wie CommonMark sie für Begrenzer prüft. */
 const PUNCTUATION = /[\p{P}\p{S}]/u;
@@ -403,6 +409,127 @@ function parseFrontmatter(cx: BlockContext, line: Line): boolean {
 }
 
 /**
+ * Mathe `$…$` und `$$…$$` (Bauplan 7, Markdown-Dialekt). Der Inhalt ist TeX und wird nicht als
+ * Markdown gelesen: Links, Tags oder `_` darin bleiben Teil der Formel.
+ *
+ * Damit Preise wie „5 $ bis 10 $“ keine Formel ergeben, steht hinter dem öffnenden und vor dem
+ * schließenden `$` kein Leerraum, und hinter dem schließenden keine Ziffer.
+ *
+ * Ein Block beginnt eine Zeile mit `$$` und endet mit der nächsten Zeile, die auf `$$` endet;
+ * fehlt sie, reicht er wie ein Codeblock bis zum Ende.
+ */
+export const MathSyntax: MarkdownConfig = {
+  defineNodes: [
+    { name: MycelNode.InlineMath, style: { [`${MycelNode.InlineMath}/...`]: mycelTags.math } },
+    {
+      name: MycelNode.BlockMath,
+      block: true,
+      style: { [`${MycelNode.BlockMath}/...`]: mycelTags.math },
+    },
+    { name: MycelNode.MathMark, style: t.processingInstruction },
+  ],
+  parseInline: [
+    {
+      name: MycelNode.InlineMath,
+      parse(cx, next, pos) {
+        if (next !== DOLLAR) return -1;
+        const size = cx.char(pos + 1) === DOLLAR ? 2 : 1;
+        // Ein `$` hinter einem `$` gehört zu einer Folge, die schon abgelehnt wurde.
+        if (cx.char(pos - 1) === DOLLAR || cx.char(pos + size) === DOLLAR) return -1;
+        const close = findMathEnd(cx, pos + size, size);
+        if (close < 0) return -1;
+        return cx.addElement(
+          cx.elt(MycelNode.InlineMath, pos, close + size, [
+            cx.elt(MycelNode.MathMark, pos, pos + size),
+            cx.elt(MycelNode.MathMark, close, close + size),
+          ]),
+        );
+      },
+      // Nach `Escape` (`\$` bleibt ein Dollarzeichen), vor allem, was TeX missverstehen würde.
+      after: 'InlineCode',
+      before: 'Emphasis',
+    },
+  ],
+  parseBlock: [
+    {
+      name: MycelNode.BlockMath,
+      parse: parseBlockMath,
+      endLeaf: (_cx, line) => startsBlockMath(line),
+      before: 'FencedCode',
+    },
+  ],
+};
+
+/** Position des schließenden Begrenzers der Länge `size` ab `from`, sonst -1. */
+function findMathEnd(cx: InlineContext, from: number, size: number): number {
+  if (size === 1 && WHITESPACE_OR_EMPTY.test(cx.slice(from, from + 1))) return -1;
+  for (let pos = from; pos < cx.end; pos++) {
+    const char = cx.char(pos);
+    if (char === BACKSLASH) {
+      pos++;
+      continue;
+    }
+    if (char !== DOLLAR) continue;
+    if (size === 2) {
+      if (cx.char(pos + 1) === DOLLAR) return pos > from ? pos : -1;
+      continue;
+    }
+    // Das erste `$` entscheidet; passt es nicht, ist das öffnende bloß ein Dollarzeichen.
+    const spaceBefore = /\s/.test(cx.slice(pos - 1, pos));
+    const digitAfter = /\d/.test(cx.slice(pos + 1, pos + 2));
+    return pos > from && !spaceBefore && !digitAfter ? pos : -1;
+  }
+  return -1;
+}
+
+/**
+ * Ob die Zeile einen Formelblock beginnt: `$$` am Anfang, und entweder bleibt er offen oder er
+ * endet genau am Zeilenende. `$$x$$ und Text` ist dagegen eine Formel im Absatz.
+ */
+function startsBlockMath(line: Line): boolean {
+  if (line.next !== DOLLAR || line.indent >= line.baseIndent + 4) return false;
+  const text = line.text.slice(line.pos).trimEnd();
+  if (!text.startsWith('$$')) return false;
+  const close = text.indexOf('$$', 2);
+  return close < 0 || close === text.length - 2;
+}
+
+/**
+ * Wie tief die Zeile noch in den umgebenden Zitaten und Listen steckt. Lezer führt das Feld an
+ * `Line`, nennt es aber nicht in den Typen; die eigenen Block-Parser für Codeblöcke nutzen es so.
+ */
+function containerDepth(line: Line): number {
+  return (line as Line & { readonly depth: number }).depth;
+}
+
+function parseBlockMath(cx: BlockContext, line: Line): boolean {
+  if (!startsBlockMath(line)) return false;
+  const from = cx.lineStart + line.pos;
+  const children: Element[] = [cx.elt(MycelNode.MathMark, from, from + 2)];
+  const first = line.text.slice(line.pos).trimEnd();
+  let end = cx.lineStart + line.pos + first.length;
+  if (first.length >= 4 && first.endsWith('$$')) {
+    children.push(cx.elt(MycelNode.MathMark, end - 2, end));
+    cx.nextLine();
+  } else {
+    // `depth`: Der Block endet auch dort, wo das umgebende Zitat oder der Listenpunkt endet.
+    while (cx.nextLine() && containerDepth(line) >= cx.depth) {
+      const text = line.text.trimEnd();
+      end = cx.lineStart + line.text.length;
+      if (text.endsWith('$$')) {
+        const close = cx.lineStart + text.length - 2;
+        end = close + 2;
+        children.push(cx.elt(MycelNode.MathMark, close, end));
+        cx.nextLine();
+        break;
+      }
+    }
+  }
+  cx.addElement(cx.elt(MycelNode.BlockMath, from, end, children));
+  return true;
+}
+
+/**
  * Die eigene Syntax ohne GFM, für Parser, die GFM schon mitbringen (etwa im Editor über
  * `@codemirror/lang-markdown`).
  */
@@ -414,12 +541,13 @@ export const mycelSyntax: MarkdownExtension = [
   Hashtags,
   Footnotes,
   Tasks,
+  MathSyntax,
 ];
 
 /**
  * Der Markdown-Dialekt von Mycel als Erweiterung für `@lezer/markdown` (Bauplan 7): GFM plus
- * Frontmatter, Wiki-Links, Einbettungen, Hervorhebung, Kommentare, Tags und Fußnoten. Block-IDs
- * und Callouts erkennen Index und Leseansicht am Text; Mathe folgt in P4 (Bauplan 5).
+ * Frontmatter, Wiki-Links, Einbettungen, Hervorhebung, Kommentare, Tags, Fußnoten und Mathe.
+ * Block-IDs und Callouts erkennen Index und Leseansicht am Text.
  */
 export const mycelMarkdown: MarkdownExtension = [GFM, mycelSyntax];
 

@@ -35,6 +35,7 @@ import { request, requestUrl } from './api/request-url';
 import { sanitizeHTMLToDom } from './api/sanitize';
 import { setTooltip } from './api/tooltip';
 import { getLanguage } from './api/language';
+import { finishRenderMath, loadMathJax, loadMermaid, loadPrism, renderMath } from './api/libraries';
 import { MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownRenderer } from './api/markdown';
 import { Platform } from './api/platform';
 import { Plugin } from './api/plugin';
@@ -177,6 +178,7 @@ const publicApi = {
   editorInfoField,
   editorLivePreviewField,
   editorViewField,
+  finishRenderMath,
   getAllTags,
   getFrontMatterInfo,
   getIcon,
@@ -184,6 +186,9 @@ const publicApi = {
   getLanguage,
   getLinkpath,
   hexToArrayBuffer,
+  loadMathJax,
+  loadMermaid,
+  loadPrism,
   moment,
   normalizePath,
   parseFrontMatterAliases,
@@ -195,6 +200,7 @@ const publicApi = {
   prepareFuzzySearch,
   prepareSimpleSearch,
   removeIcon,
+  renderMath,
   renderMatches,
   renderResults,
   request,

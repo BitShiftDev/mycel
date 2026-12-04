@@ -44,6 +44,21 @@ export function sanitizeToFragment(html: string, document: Document): DocumentFr
   return fragment.ownerDocument === document ? fragment : document.importNode(fragment, true);
 }
 
+/**
+ * Zweite Schranke für erzeugte Diagramme: Mermaid prüft selbst, aber der Renderer hat Node-Zugriff,
+ * da darf kein Skript aus dem Quelltext einer Notiz durchrutschen. `<style>` bleibt, weil die
+ * Regeln eines Diagramms auf seine ID begrenzt sind.
+ */
+export function sanitizeSvg(svg: string, document: Document): DocumentFragment {
+  const window = document.defaultView;
+  if (!window) throw new Error('Das Dokument gehört zu keinem Fenster.');
+  const fragment = purifierFor(window).sanitize(svg, {
+    RETURN_DOM_FRAGMENT: true,
+    USE_PROFILES: { svg: true, svgFilters: true },
+  });
+  return fragment.ownerDocument === document ? fragment : document.importNode(fragment, true);
+}
+
 /** Maskiert Text für HTML-Inhalt und Attributwerte. */
 export function escapeHtml(text: string): string {
   return text

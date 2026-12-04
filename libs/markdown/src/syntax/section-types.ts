@@ -14,6 +14,7 @@ export type SectionType =
   | 'heading'
   | 'html'
   | 'list'
+  | 'math'
   | 'paragraph'
   | 'table'
   | 'text'
@@ -38,6 +39,7 @@ const SECTION_TYPES: Readonly<Record<string, SectionType>> = {
   CodeBlock: 'code',
   HorizontalRule: 'thematicBreak',
   Table: 'table',
+  [MycelNode.BlockMath]: 'math',
   HTMLBlock: 'html',
   CommentBlock: 'html',
   ProcessingInstructionBlock: 'html',

@@ -19,6 +19,38 @@
           "options": {
             "browser": "apps/desktop-renderer/src/main.ts",
             "allowedCommonJsDependencies": ["moment"],
+            "assets": [
+              {
+                "glob": "tex-chtml-full.js",
+                "input": "node_modules/mathjax/es5",
+                "output": "vendor/mathjax"
+              },
+              {
+                "glob": "safe.js",
+                "input": "node_modules/mathjax/es5/ui",
+                "output": "vendor/mathjax/ui"
+              },
+              {
+                "glob": "*.woff",
+                "input": "node_modules/mathjax/es5/output/chtml/fonts/woff-v2",
+                "output": "vendor/mathjax/output/chtml/fonts/woff-v2"
+              },
+              {
+                "glob": "mermaid.min.js",
+                "input": "node_modules/mermaid/dist",
+                "output": "vendor/mermaid"
+              },
+              {
+                "glob": "prism-core.min.js",
+                "input": "node_modules/prismjs/components",
+                "output": "vendor/prism"
+              },
+              {
+                "glob": "prism-{markup,css,clike,javascript,typescript,jsx,tsx,json,yaml,toml,ini,markdown,markup-templating,bash,powershell,python,ruby,perl,php,lua,r,c,cpp,csharp,java,kotlin,scala,swift,dart,go,rust,haskell,elixir,clojure,lisp,sql,graphql,regex,diff,git,makefile,docker,nginx,nix,latex,scss,less}.min.js",
+                "input": "node_modules/prismjs/components",
+                "output": "vendor/prism"
+              }
+            ],
             "tsConfig": "apps/desktop-renderer/tsconfig.app.json",
             "styles": [
               "apps/desktop-renderer/src/theme/palette.css",
@@ -26,6 +58,7 @@
               "apps/desktop-renderer/src/styles.css",
               "apps/desktop-renderer/src/markdown-editor.css",
               "apps/desktop-renderer/src/markdown-reading.css",
+              "apps/desktop-renderer/src/rich-content.css",
               "apps/desktop-renderer/src/menu.css",
               "apps/desktop-renderer/src/modal.css",
               "apps/desktop-renderer/src/settings.css",

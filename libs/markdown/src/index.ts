@@ -18,6 +18,7 @@ export {
   Hashtags,
   HiddenComments,
   Highlights,
+  MathSyntax,
   mycelMarkdown,
   MycelNode,
   mycelParser,
@@ -33,7 +34,15 @@ export {
   type ReadingSectionType,
   type RenderSectionOptions,
 } from './render/markdown-document';
-export { sanitizeToFragment } from './render/sanitize';
+export { sanitizeSvg, sanitizeToFragment } from './render/sanitize';
+export { mathSource } from './syntax/math-source';
+export {
+  buildBlockPreviews,
+  buildCodeTokens,
+  richPreview,
+  type CodeToken,
+  type RichRenderer,
+} from './editor/rich-preview';
 export { sectionTypeOf, type SectionType } from './syntax/section-types';
 export {
   getFrontMatterInfo,

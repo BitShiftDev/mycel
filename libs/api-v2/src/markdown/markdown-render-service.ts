@@ -7,6 +7,7 @@ import {
   type VaultFile,
 } from '@mycel/core';
 import { MarkdownDocument } from '@mycel/markdown';
+import type { ExternalLibraries } from '../libraries/external-libraries';
 import { watchInternalLinkHover, type HoverLinks, type HoverParent } from '../hover/hover-links';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { PostProcessorRegistry, RenderChild, SectionInfo } from './post-processors';
@@ -29,6 +30,8 @@ export interface MarkdownRenderServiceOptions {
   readonly metadataCache: MetadataCache;
   readonly postProcessors: PostProcessorRegistry;
   readonly icons?: IconRegistry;
+  /** Für Formeln, Diagramme und Syntaxfarben; ohne sie bleibt der Quelltext stehen. */
+  readonly libraries?: ExternalLibraries;
   /** Kanal der Seitenvorschau; ohne ihn melden Links beim Hovern nichts. */
   readonly hoverLinks?: HoverLinks;
   /** Standard: eine Blob-URL aus dem Dateiinhalt. */
@@ -143,6 +146,7 @@ export class MarkdownRenderService {
   tagOpener: TagOpener | null = null;
   readonly icons: IconRegistry | undefined;
   readonly hoverLinks: HoverLinks | null;
+  readonly libraries: ExternalLibraries | null;
   private readonly resourceUrl: (file: VaultFile) => Promise<ResourceUrl>;
   private readonly onError: (error: unknown) => void;
 
@@ -152,6 +156,7 @@ export class MarkdownRenderService {
     this.postProcessors = options.postProcessors;
     this.icons = options.icons;
     this.hoverLinks = options.hoverLinks ?? null;
+    this.libraries = options.libraries ?? null;
     this.resourceUrl = options.resourceUrl ?? ((file) => this.blobUrl(file));
     this.onError =
       options.onError ?? ((error) => console.error('Fehler in der Leseansicht:', error));
@@ -197,11 +202,14 @@ export class MarkdownRenderService {
     }
   }
 
-  /** Fertigmachen eines Abschnitts: Links, Einbettungen, Callouts, dann die Post-Processor. */
+  /**
+   * Fertigmachen eines Abschnitts: Links, Einbettungen, Callouts, Formeln, dann die
+   * Post-Processor. Was sie an Codeblöcken übrig lassen, wird zum Diagramm oder bekommt Farben.
+   */
   async processSection(el: HTMLElement, context: SectionContext): Promise<void> {
     this.refreshLinks(el, context.sourcePath);
     this.decorateCallouts(el);
-    this.addCopyButtons(el);
+    await this.renderMathIn(el);
     const embeds = [...el.querySelectorAll<HTMLElement>('.internal-embed')];
     for (const embed of embeds) {
       await this.fillEmbed(embed, context).catch(this.onError);
@@ -219,6 +227,30 @@ export class MarkdownRenderService {
       } catch (error) {
         this.onError(error);
       }
+    }
+    // Erst jetzt: Ein Plugin, das `mermaid` oder eine andere Sprache selbst rendert, hat Vorrang.
+    await this.renderDiagrams(el);
+    this.addCopyButtons(el);
+    await this.libraries?.highlightCodeBlocks(el);
+  }
+
+  private async renderMathIn(root: HTMLElement): Promise<void> {
+    const libraries = this.libraries;
+    if (!libraries) return;
+    // Nur eigene, noch leere Formeln: Eingebettete Notizen setzen ihre selbst.
+    const pending = [...root.querySelectorAll<HTMLElement>('.math:not(.is-loaded)')].map((el) =>
+      libraries.fillMath(el, el.textContent ?? '', el.classList.contains('math-block')),
+    );
+    await Promise.all(pending);
+  }
+
+  private async renderDiagrams(root: HTMLElement): Promise<void> {
+    const libraries = this.libraries;
+    if (!libraries) return;
+    for (const code of root.querySelectorAll('pre:not(.frontmatter) > code.language-mermaid')) {
+      const container = root.ownerDocument.createElement('div');
+      code.parentElement?.replaceWith(container);
+      await libraries.renderDiagram(container, (code.textContent ?? '').replace(/\n$/, ''));
     }
   }
 
