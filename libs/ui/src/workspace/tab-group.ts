@@ -80,7 +80,13 @@ export class TabGroup {
     const target = workspace?.getLeafById(leaf.id);
     if (!workspace || !workbench || !target) return;
     const report = (error: unknown) => this.session.error.set(String(error));
-    createLeafMenu(workspace, target, workbench.icons, report).showAtMouseEvent(event);
+    createLeafMenu(
+      workspace,
+      target,
+      workbench.icons,
+      report,
+      workbench.bookmarks,
+    ).showAtMouseEvent(event);
   }
 
   protected startDrag(event: DragEvent, leaf: LeafSnapshot): void {

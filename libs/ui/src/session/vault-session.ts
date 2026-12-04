@@ -80,6 +80,13 @@ export class VaultSession {
   readonly treeVersion = signal(0);
   /** Zählt Änderungen im Index: Metadaten einer Notiz oder aufgelöste Links. */
   readonly metadataVersion = signal(0);
+  /**
+   * Zählt Wechsel des aktiven Editors und Änderungen an seinem Text (`workbench.activeEditor`;
+   * Gliederung, Fußnoten, Wortzähler).
+   */
+  readonly editorVersion = signal(0);
+  /** Zählt Cursorbewegungen im aktiven Editor, die den Text nicht ändern. */
+  readonly selectionVersion = signal(0);
   readonly error = signal<string | null>(null);
   readonly opening = signal(false);
   /** Solange der erste Durchlauf des Index läuft; der Vault ist währenddessen schon nutzbar. */
@@ -206,6 +213,13 @@ export class VaultSession {
         if (event.type === 'active-leaf-change') return;
         this.updateLayout();
         this.scheduleSave();
+      }),
+    );
+    disposables.add(workbench.activeEditor.connect(workspace));
+    disposables.add(
+      workbench.activeEditor.on((event) => {
+        if (event.type === 'selection') this.selectionVersion.update((version) => version + 1);
+        else this.editorVersion.update((version) => version + 1);
       }),
     );
     this.lastSaved = serializeLayout(workspace);

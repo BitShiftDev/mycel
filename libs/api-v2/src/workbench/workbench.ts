@@ -1,6 +1,7 @@
-import { VaultConfig, type VaultAdapter } from '@mycel/core';
+import { VaultConfig, type Bookmarks, type VaultAdapter } from '@mycel/core';
 import { Appearance } from '../appearance/appearance';
 import { CommandRegistry } from '../commands/command-registry';
+import { ActiveEditor } from '../editor/active-editor';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { EditorSuggestRegistry } from '../editor/editor-suggest';
 import { HoverLinks } from '../hover/hover-links';
@@ -81,8 +82,15 @@ export class Workbench {
   readonly config: VaultConfig;
   /** Farbschema, Theme und Snippets; meldet `css-change` (Bauplan 5, P3). */
   readonly appearance: Appearance;
+  /**
+   * Der Markdown-Editor im zuletzt aktiven Inhalts-Tab, mit Text und Cursor live (Bauplan 5, P4:
+   * Gliederung, Wortzähler, Fußnoten). Folgt dem Workspace, sobald der Host ihn mit `connect`
+   * verbindet.
+   */
+  readonly activeEditor: ActiveEditor;
   private renderer: MarkdownRenderService | null = null;
   private propertiesService: Properties | null = null;
+  private bookmarksStore: Bookmarks | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
 
@@ -98,6 +106,7 @@ export class Workbench {
         : { commands: this.commands, isMac: options.isMac },
     );
     this.editorSuggests = new EditorSuggestRegistry(this.keymap);
+    this.activeEditor = new ActiveEditor(this.editorExtensions);
     this.config = options.config ?? new VaultConfig(this.vault);
     this.appearance = new Appearance({
       document: this.document,
@@ -135,6 +144,22 @@ export class Workbench {
     this.propertiesService = properties;
     return toDisposable(() => {
       if (this.propertiesService === properties) this.propertiesService = null;
+    });
+  }
+
+  /**
+   * Lesezeichen des Vaults, sobald das interne Plugin sie bereitstellt (Bauplan 5, P4); für
+   * `app.internalPlugins.getPluginById('bookmarks')` der Kompatibilitätsschicht.
+   */
+  get bookmarks(): Bookmarks | null {
+    return this.bookmarksStore;
+  }
+
+  /** Stellt die Lesezeichen bereit; `dispose()` nimmt sie zurück. */
+  provideBookmarks(bookmarks: Bookmarks): Disposable {
+    this.bookmarksStore = bookmarks;
+    return toDisposable(() => {
+      if (this.bookmarksStore === bookmarks) this.bookmarksStore = null;
     });
   }
 

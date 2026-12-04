@@ -1,5 +1,6 @@
+import { noticeContainer } from '@mycel/api-v2';
 import { currentWorkbench } from '../api/app-context';
-import { createChild, createElement, setContent } from '../dom/create-element';
+import { createChild, setContent } from '../dom/create-element';
 
 /** Anzeigedauer ohne Angabe, in Millisekunden. */
 const DEFAULT_DURATION = 5000;
@@ -16,9 +17,8 @@ export class Notice {
 
   constructor(message: string | DocumentFragment, duration?: number) {
     const { document } = currentWorkbench();
-    const stackEl =
-      document.body.querySelector<HTMLElement>(':scope > .notice-container') ??
-      createElement(document, 'div', { cls: 'notice-container', parent: document.body });
+    // Derselbe Stapel wie für Mycels eigene Hinweise, damit sich nichts überlagert.
+    const stackEl = noticeContainer(document);
 
     this.containerEl = createChild(stackEl, 'div', { cls: 'notice', attr: { role: 'status' } });
     this.messageEl = createChild(this.containerEl, 'div', 'notice-message');

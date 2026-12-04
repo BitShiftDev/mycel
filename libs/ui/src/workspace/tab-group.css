@@ -187,3 +187,45 @@
   text-align: center;
   color: var(--text-faint);
 }
+
+/*
+ * Seitenleisten zeigen Tabs nur als Icon, der Titel steht im Tooltip und bleibt der Name für
+ * Screenreader. Mit Gliederung, Fußnoten und Lesezeichen (Bauplan 5, P4) wurden Titel sonst bis
+ * zur Unkenntlichkeit gekürzt, und der schmale Titel war die einzige Klickfläche. Jetzt nimmt der
+ * Titel-Knopf den ganzen Tab ein. Schließen geht über das Kontextmenü des Tabs.
+ */
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header {
+  flex: 0 0 auto;
+}
+
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner {
+  position: relative;
+  height: 100%;
+}
+
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner-icon {
+  margin: 0 10px;
+}
+
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner-title {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  color: transparent;
+  font-size: 0;
+}
+
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner-title:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header:not(.is-active):hover {
+  color: var(--text-normal);
+}
+
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner-close-button,
+:is(.mod-left-split, .mod-right-split) .workspace-tab-header-status-icon {
+  display: none;
+}

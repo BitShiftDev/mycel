@@ -5,8 +5,18 @@
  * Kompatibilitätsschicht bildet Obsidian-Aufrufe darauf ab. Ohne Angular, ohne Node.
  */
 export {
+  Bookmarks,
+  countNote,
+  countText,
   EMPTY_VIEW_TYPE,
+  flattenBookmarks,
   getAllTags,
+  isFileBookmark,
+  isFolderBookmark,
+  isGroupBookmark,
+  isSearchBookmark,
+  isUrlBookmark,
+  readingMinutes,
   getLinkpath,
   isHiddenPath,
   MemoryVaultAdapter,
@@ -30,7 +40,19 @@ export {
   VaultFile,
   VaultFolder,
   type AppearanceSettings,
+  type BookmarkItem,
+  type BookmarkPlace,
   type CachedMetadata,
+  type FileBookmark,
+  type FolderBookmark,
+  type FootnoteCache,
+  type FootnoteRefCache,
+  type GroupBookmark,
+  type HeadingCache,
+  type NewBookmark,
+  type SearchBookmark,
+  type TextCounts,
+  type UrlBookmark,
   type ThemeInfo,
   type ThemeManifest,
   type ThemeMode,
@@ -73,6 +95,12 @@ export {
   DuplicateCommandError,
   type CommandDefinition,
 } from './commands/command-registry';
+export {
+  ActiveEditor,
+  type ActiveEditorEvent,
+  type ActiveEditorOptions,
+  type EditorRange,
+} from './editor/active-editor';
 export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
   anchorAt,
@@ -169,6 +197,14 @@ export {
 } from './suggest/suggest-prompt';
 export { SuggestionList, type SuggestionListOptions } from './suggest/suggestion-list';
 export { Menu, type MenuItemOptions } from './menu/menu';
+export {
+  DEFAULT_NOTICE_DURATION,
+  noticeContainer,
+  showNotice,
+  type NoticeAction,
+  type NoticeHandle,
+  type NoticeOptions,
+} from './notice/notice';
 export {
   FILE_PROPERTIES_VIEW_TYPE,
   FilePropertiesView,

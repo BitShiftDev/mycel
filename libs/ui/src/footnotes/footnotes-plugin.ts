@@ -1,0 +1,36 @@
+import type { EnvironmentInjector } from '@angular/core';
+import type { WorkspaceLeaf } from '@mycel/api-v2';
+import { AngularView } from '../workspace/angular-view';
+import { dockViewPlugin } from '../workspace/dock-view-plugin';
+import { FootnotesPane } from './footnotes-pane';
+
+/** View-Typ wie beim gleichnamigen Core-Plugin. */
+export const FOOTNOTES_VIEW_TYPE = 'footnotes';
+
+class FootnotesView extends AngularView<FootnotesPane> {
+  constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
+    super(leaf, FootnotesPane, injector);
+  }
+
+  getViewType(): string {
+    return FOOTNOTES_VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    return 'Fußnoten';
+  }
+
+  override getIcon(): string {
+    return 'footnote';
+  }
+}
+
+/** Fußnoten als internes Plugin (Bauplan 5, P4): rechte Seitenleiste, Befehl `footnotes:open`. */
+export const footnotesPlugin = dockViewPlugin({
+  id: 'footnotes',
+  viewType: FOOTNOTES_VIEW_TYPE,
+  side: 'right',
+  commandName: 'Fußnoten anzeigen',
+  icon: 'footnote',
+  createView: (leaf, { injector }) => new FootnotesView(leaf, injector),
+});

@@ -57,7 +57,27 @@
 }
 
 .status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
   height: 24px;
+  padding-inline: 8px;
   background: var(--background-secondary);
   border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Einträge von Mycel (Wortzähler) und Plugins (`addStatusBarItem`). */
+.status-bar-item {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-bar-item[hidden] {
+  display: none;
 }

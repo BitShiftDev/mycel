@@ -1,0 +1,132 @@
+@if (store()) {
+  <div class="link-pane-toolbar nav-buttons-container">
+    <button
+      type="button"
+      class="clickable-icon nav-action-button"
+      [class.is-active]="activeBookmarked()"
+      [disabled]="activePath() === null"
+      [attr.aria-pressed]="activeBookmarked()"
+      [attr.aria-label]="
+        activeBookmarked()
+          ? 'Lesezeichen der aktiven Datei entfernen'
+          : 'Aktive Datei als Lesezeichen'
+      "
+      [attr.title]="
+        activeBookmarked()
+          ? 'Lesezeichen der aktiven Datei entfernen'
+          : 'Aktive Datei als Lesezeichen'
+      "
+      myIcon="bookmark"
+      (click)="toggleActive()"
+    ></button>
+    <button
+      type="button"
+      class="clickable-icon nav-action-button"
+      aria-label="Neue Gruppe"
+      title="Neue Gruppe"
+      myIcon="folder-plus"
+      (click)="addGroup()"
+    ></button>
+    @if (hasGroups()) {
+      <button
+        type="button"
+        class="clickable-icon nav-action-button"
+        [attr.aria-label]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+        [attr.title]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+        [myIcon]="allCollapsed() ? 'chevrons-up-down' : 'chevrons-down-up'"
+        (click)="toggleAll()"
+      ></button>
+    }
+  </div>
+
+  <div
+    class="tree-item-children bookmarks-list"
+    role="list"
+    (dragover)="dragOver(null, $event)"
+    (drop)="drop($event)"
+  >
+    @for (row of rows(); track row.item) {
+      @let item = row.item;
+      <div
+        class="tree-item"
+        role="listitem"
+        [class.is-collapsed]="isCollapsed(item)"
+        [class.mod-group]="isGroup(item)"
+      >
+        <div
+          class="tree-item-self bookmark"
+          [class.is-being-dragged-over]="dropClass(item, 'inside')"
+          [class.mod-drop-before]="dropClass(item, 'before')"
+          [class.mod-drop-after]="dropClass(item, 'after')"
+          [style.padding-inline-start.px]="4 + row.depth * 16"
+          [attr.draggable]="editing() !== item"
+          (dragstart)="startDrag(item, $event)"
+          (dragend)="endDrag()"
+          (dragover)="dragOver(item, $event)"
+          (drop)="drop($event)"
+        >
+          @if (isGroup(item)) {
+            <button
+              type="button"
+              class="tree-item-icon collapse-icon clickable-icon"
+              [class.is-collapsed]="isCollapsed(item)"
+              [attr.aria-expanded]="!isCollapsed(item)"
+              [attr.aria-label]="isCollapsed(item) ? 'Aufklappen' : 'Zuklappen'"
+              (click)="toggle(item)"
+            ></button>
+          } @else {
+            <span class="tree-item-icon" [myIcon]="icon(item)"></span>
+          }
+          @if (editing() === item) {
+            <input
+              type="text"
+              class="bookmark-rename"
+              spellcheck="false"
+              [attr.aria-label]="isGroup(item) ? 'Name der Gruppe' : 'Titel des Lesezeichens'"
+              [attr.placeholder]="isGroup(item) ? '' : title(item)"
+              [value]="item.title ?? ''"
+              (keydown.enter)="commitRename(item, $event)"
+              (keydown.escape)="cancelRename()"
+              (blur)="commitRename(item, $event)"
+            />
+          } @else {
+            <button
+              type="button"
+              class="tree-item-inner is-clickable"
+              [class.is-unresolved]="isMissing(item)"
+              [attr.title]="isMissing(item) ? 'Nicht mehr vorhanden' : title(item)"
+              (click)="open(item, $event)"
+              (auxclick)="open(item, $event)"
+              (mouseover)="preview(item, $event)"
+              (contextmenu)="showMenu(row, $event)"
+              (keydown.delete)="remove(item)"
+              (keydown.f2)="editing.set(item)"
+            >
+              {{ title(item) }}
+              @if (detail(item); as where) {
+                <span class="link-pane-folder">{{ where }}</span>
+              }
+            </button>
+            @if (isGroup(item)) {
+              <span class="tree-item-flair-outer">
+                <span class="tree-item-flair">{{ item.items.length }}</span>
+              </span>
+            }
+          }
+        </div>
+      </div>
+    } @empty {
+      <div class="search-empty-state">
+        Noch keine Lesezeichen. Der Knopf oben merkt sich die aktive Notiz; Überschriften lassen
+        sich über das Kontextmenü der Gliederung merken.
+      </div>
+    }
+    <div
+      class="bookmarks-drop-end"
+      [class.mod-drop-before]="dropClass(null, 'after')"
+      aria-hidden="true"
+    ></div>
+  </div>
+} @else {
+  <div class="search-empty-state">Lesezeichen werden geladen …</div>
+}

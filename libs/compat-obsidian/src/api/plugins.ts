@@ -1,5 +1,6 @@
 import { dailyNoteSettingsFromJson, templatesSettingsFromJson } from '@mycel/api-v2';
 import type { App } from './app';
+import { BookmarksInstance, type BookmarksSource } from './bookmarks-instance';
 import type { Plugin, PluginManifest } from './plugin';
 
 /**
@@ -144,20 +145,20 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['audio-recorder', 'Audioaufnahme', false],
   ['backlink', 'Backlinks', true],
   ['bases', 'Bases', false],
-  ['bookmarks', 'Lesezeichen', false],
+  ['bookmarks', 'Lesezeichen', true],
   ['canvas', 'Canvas', false],
   ['command-palette', 'Befehlspalette', true],
   ['daily-notes', 'Tägliche Notizen', true],
   ['editor-status', 'Editor-Status', false],
   ['file-explorer', 'Dateibaum', true],
   ['file-recovery', 'Dateiwiederherstellung', false],
-  ['footnotes', 'Fußnoten', false],
+  ['footnotes', 'Fußnoten', true],
   ['global-search', 'Suche', true],
   ['graph', 'Graph', false],
   ['markdown-importer', 'Markdown-Import', false],
   ['note-composer', 'Notizen zusammenführen', false],
   ['outgoing-link', 'Ausgehende Links', true],
-  ['outline', 'Gliederung', false],
+  ['outline', 'Gliederung', true],
   ['page-preview', 'Seitenvorschau', true],
   ['properties', 'Eigenschaften', true],
   ['publish', 'Veröffentlichen', false],
@@ -169,16 +170,23 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['tag-pane', 'Tags', true],
   ['templates', 'Vorlagen', true],
   ['webviewer', 'Webviewer', false],
-  ['word-count', 'Wortzähler', false],
+  ['word-count', 'Wortzähler', true],
   ['workspaces', 'Arbeitsbereiche', false],
   ['zk-prefixer', 'Zettelkasten-Präfix', false],
 ];
+
+/** Weitere Quellen für Kern-Plugins mit eigener Instanz. */
+export interface InternalPluginSources {
+  readonly bookmarks?: BookmarksSource;
+}
 
 function createInstance(
   id: string,
   name: string,
   source: InternalPluginOptionsSource,
+  sources: InternalPluginSources,
 ): InternalPluginInstance {
+  if (id === 'bookmarks') return new BookmarksInstance(name, sources.bookmarks ?? (() => null));
   const parse = OPTION_PARSERS[id];
   return {
     id,
@@ -192,18 +200,22 @@ function createInstance(
 /**
  * Inoffiziell (Bauplan 6.2, Stufe 3; im Korpus 29 von 100): `app.internalPlugins`. Plugins fragen
  * damit vor allem, ob ein Kern-Plugin aktiv ist und welche Einstellungen es hat. Kern-Plugins ohne
- * Gegenstück in Mycel sind aus; unbekannte IDs liefern `null`. Die Instanzen tragen nur `id`,
- * `name` und `options` (für `daily-notes` und `templates` aus deren Einstellungsdateien);
- * Methoden der Kern-Plugins fehlen noch.
+ * Gegenstück in Mycel sind aus; unbekannte IDs liefern `null`. Die Instanzen tragen `id`,
+ * `name` und `options` (für `daily-notes` und `templates` aus deren Einstellungsdateien); die
+ * Lesezeichen zusätzlich ihre Einträge ({@link BookmarksInstance}). Methoden der übrigen
+ * Kern-Plugins fehlen noch.
  */
 export class InternalPlugins {
   readonly plugins: Record<string, InternalPluginWrapper>;
 
-  constructor(options: InternalPluginOptionsSource = () => ({})) {
+  constructor(
+    options: InternalPluginOptionsSource = () => ({}),
+    sources: InternalPluginSources = {},
+  ) {
     this.plugins = Object.fromEntries(
       INTERNAL_PLUGINS.map(([id, name, enabled]) => [
         id,
-        { enabled, _loaded: enabled, instance: createInstance(id, name, options) },
+        { enabled, _loaded: enabled, instance: createInstance(id, name, options, sources) },
       ]),
     );
   }

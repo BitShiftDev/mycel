@@ -1,0 +1,73 @@
+@if (file(); as current) {
+  @let footnotes = list().footnotes;
+  @let missing = list().missing;
+  <div class="link-pane-header">
+    <span class="link-pane-header-title">Fußnoten</span>
+    <span class="tree-item-flair">{{ footnotes.length }}</span>
+  </div>
+  <div class="search-result-container" role="list">
+    @for (entry of footnotes; track entry.id) {
+      <div class="tree-item footnote-item" role="listitem">
+        <div class="tree-item-self" [class.is-unreferenced]="entry.number === null">
+          <button
+            type="button"
+            class="tree-item-inner is-clickable"
+            [attr.title]="'Zur Definition von [^' + entry.id + '] springen'"
+            (click)="revealDefinition(entry)"
+          >
+            <span class="footnote-number">{{ entry.number ?? '–' }}</span>
+            <span class="footnote-text">{{ entry.text || '(leer)' }}</span>
+          </button>
+          @if (entry.references.length > 0) {
+            <button
+              type="button"
+              class="tree-item-flair-outer footnote-references"
+              [attr.aria-label]="referenceLabel(entry.references.length)"
+              [attr.title]="referenceLabel(entry.references.length)"
+              (click)="revealReference(entry.references)"
+            >
+              <span class="tree-item-flair">↑ {{ entry.references.length }}</span>
+            </button>
+          } @else {
+            <span class="tree-item-flair-outer" title="Kein Verweis im Text">
+              <span class="tree-item-flair">ohne Verweis</span>
+            </span>
+          }
+        </div>
+      </div>
+    } @empty {
+      <div class="search-empty-state">
+        „{{ current.basename }}“ hat keine Fußnoten. Schreibe [^1] in den Text und darunter [^1]:
+        mit der Anmerkung.
+      </div>
+    }
+  </div>
+
+  @if (missing.length > 0) {
+    <div class="link-pane-header">
+      <span class="link-pane-header-title">Verweise ohne Fußnote</span>
+      <span class="tree-item-flair">{{ missing.length }}</span>
+    </div>
+    <div class="search-result-container" role="list">
+      @for (item of missing; track item.id) {
+        <div class="tree-item" role="listitem">
+          <div class="tree-item-self">
+            <button
+              type="button"
+              class="tree-item-inner is-clickable is-unresolved"
+              [attr.title]="referenceLabel(item.references.length)"
+              (click)="revealReference(item.references)"
+            >
+              [^{{ item.id }}]
+            </button>
+            <span class="tree-item-flair-outer">
+              <span class="tree-item-flair">{{ item.references.length }}</span>
+            </span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+} @else {
+  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+}

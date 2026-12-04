@@ -5,6 +5,28 @@
  * und im Worker; Dateizugriff kommt über einen {@link VaultAdapter} von außen.
  */
 export {
+  BOOKMARKS_FILE,
+  Bookmarks,
+  flattenBookmarks,
+  isFileBookmark,
+  isFolderBookmark,
+  isGroupBookmark,
+  isSearchBookmark,
+  isUrlBookmark,
+  parseBookmarks,
+  type BookmarkItem,
+  type BookmarkItemBase,
+  type BookmarkPlace,
+  type BookmarksEvent,
+  type BookmarksOptions,
+  type FileBookmark,
+  type FolderBookmark,
+  type GroupBookmark,
+  type NewBookmark,
+  type SearchBookmark,
+  type UrlBookmark,
+} from './bookmarks/bookmarks';
+export {
   listSnippets,
   listThemes,
   snippetPath,
@@ -171,3 +193,4 @@ export {
   type HttpRequest,
   type HttpResponse,
 } from './http/http-ipc';
+export { countNote, countText, readingMinutes, type TextCounts } from './text/word-count';

@@ -30,6 +30,7 @@
           <button
             type="button"
             class="workspace-tab-header-inner-title"
+            [attr.title]="leaf.title"
             [attr.aria-current]="leaf.id === group().current ? 'page' : null"
             (click)="activateLeaf(leaf)"
           >

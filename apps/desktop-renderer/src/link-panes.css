@@ -1,9 +1,16 @@
 /*
- * Listen der Seitenleiste: Backlinks, ausgehende Links und Tags (libs/ui; Bauplan 5, P2). Klassen
- * wie in der Theme-Doku (`search-result-file-title`, `tag-pane-tag` …), Farben nur über Rollen
- * (Bauplan 7, „Farbrollen“).
+ * Listen der Seitenleiste: Backlinks, ausgehende Links, Tags (Bauplan 5, P2), Gliederung,
+ * Fußnoten und Lesezeichen (P4), alle in libs/ui. Klassen wie in der Theme-Doku
+ * (`search-result-file-title`, `tag-pane-tag` …), Farben nur über Rollen (Bauplan 7, „Farbrollen“).
  */
-.workspace-leaf-content:is([data-type='backlink'], [data-type='outgoing-link'], [data-type='tag'])
+.workspace-leaf-content:is(
+    [data-type='backlink'],
+    [data-type='outgoing-link'],
+    [data-type='tag'],
+    [data-type='outline'],
+    [data-type='footnotes'],
+    [data-type='bookmarks']
+  )
   > .view-content {
   padding: 4px 0;
 }
@@ -155,4 +162,133 @@ button.search-result-file-match:hover {
 
 .tag-pane-tag-text {
   color: var(--tag-color);
+}
+
+/* Sichtbarer Fokus für alle Zeilenknöpfe, auch ohne Maus erreichbar. */
+.link-pane button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* Kopfzeile mit Filterfeld oder Knöpfen (Gliederung, Lesezeichen). */
+.link-pane-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px 6px;
+}
+
+.link-pane-toolbar .clickable-icon {
+  --icon-size: 16px;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.link-pane-toolbar .clickable-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.link-pane-toolbar .clickable-icon.is-active {
+  color: var(--interactive-accent);
+}
+
+/* Gliederung: Abschnitt am Cursor. */
+.link-pane .tree-item-self.is-active {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-normal);
+}
+
+.outline .tree-item-inner[data-heading-level='1'] {
+  font-weight: 600;
+}
+
+/* Fußnoten: Nummer wie in der Leseansicht, Text einzeilig gekürzt. */
+.footnotes .footnote-number {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-inline-end: 6px;
+  color: var(--text-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.footnotes .tree-item-self.is-unreferenced .footnote-number {
+  color: var(--text-faint);
+}
+
+.link-pane button.footnote-references {
+  padding: 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-pane button.footnote-references:hover .tree-item-flair {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-normal);
+}
+
+/* Lesezeichen: Umbenennen direkt in der Zeile, Ablagelinien beim Ziehen. */
+.bookmarks .tree-item-icon {
+  --icon-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+}
+
+.bookmarks .bookmark-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1px 4px;
+  border: 1px solid var(--background-modifier-border-focus);
+  border-radius: 4px;
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.bookmarks .bookmark-rename:focus {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+
+.bookmarks .tree-item-self[draggable='true'] {
+  cursor: grab;
+}
+
+.bookmarks .tree-item-self.is-being-dragged-over {
+  background: var(--background-modifier-active-hover);
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.bookmarks .mod-drop-before,
+.bookmarks .mod-drop-after {
+  position: relative;
+}
+
+.bookmarks .mod-drop-before::after,
+.bookmarks .mod-drop-after::after {
+  content: '';
+  position: absolute;
+  inset-inline: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--interactive-accent);
+  pointer-events: none;
+}
+
+.bookmarks .mod-drop-before::after {
+  top: -1px;
+}
+
+.bookmarks .mod-drop-after::after {
+  bottom: -1px;
+}
+
+/* Freie Fläche unter der Liste: Ablegen dort schiebt ans Ende der obersten Ebene. */
+.bookmarks .bookmarks-drop-end {
+  min-height: 48px;
 }

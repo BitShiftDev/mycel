@@ -9,14 +9,17 @@ import {
   allPropertiesPlugin,
   appearancePlugin,
   backlinkPlugin,
+  bookmarksPlugin,
   commandPalettePlugin,
   CORE_PLUGINS,
   dailyNotesPlugin,
   fileExplorerPlugin,
   filePropertiesPlugin,
+  footnotesPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
   outgoingLinkPlugin,
+  outlinePlugin,
   pagePreviewPlugin,
   SEARCH_BACKEND,
   searchPlugin,
@@ -26,6 +29,7 @@ import {
   tagPanePlugin,
   templatesPlugin,
   VAULT_BRIDGE,
+  wordCountPlugin,
   workspaceCommandsPlugin,
 } from '@mycel/ui';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
@@ -53,9 +57,10 @@ export const appConfig: ApplicationConfig = {
     {
       provide: CORE_PLUGINS,
       useFactory: () => [
-        // Linke Seitenleiste: Dateibaum, dahinter Suche und alle Eigenschaften.
+        // Linke Seitenleiste: Dateibaum, dahinter Suche, Lesezeichen und alle Eigenschaften.
         fileExplorerPlugin,
         searchPlugin,
+        bookmarksPlugin,
         markdownEditorPlugin,
         allPropertiesPlugin,
         pagePreviewPlugin,
@@ -64,6 +69,8 @@ export const appConfig: ApplicationConfig = {
         // markdownEditorPlugin.
         backlinkPlugin,
         outgoingLinkPlugin,
+        outlinePlugin,
+        footnotesPlugin,
         tagPanePlugin,
         filePropertiesPlugin,
         workspaceCommandsPlugin,
@@ -76,6 +83,8 @@ export const appConfig: ApplicationConfig = {
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.
         dailyNotesPlugin,
         templatesPlugin,
+        // Vor den Community-Plugins, damit der eigene Eintrag in der Statusleiste vorn steht.
+        wordCountPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,

@@ -1,0 +1,40 @@
+import type { EnvironmentInjector } from '@angular/core';
+import type { WorkspaceLeaf } from '@mycel/api-v2';
+import { AngularView } from '../workspace/angular-view';
+import { dockViewPlugin } from '../workspace/dock-view-plugin';
+import { OutlinePane } from './outline-pane';
+
+/** View-Typ wie beim gleichnamigen Core-Plugin. */
+export const OUTLINE_VIEW_TYPE = 'outline';
+
+class OutlineView extends AngularView<OutlinePane> {
+  constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
+    super(leaf, OutlinePane, injector);
+  }
+
+  getViewType(): string {
+    return OUTLINE_VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    return 'Gliederung';
+  }
+
+  override getIcon(): string {
+    return 'list-tree';
+  }
+}
+
+/**
+ * Gliederung als internes Plugin (Bauplan 5, P4): Überschriften der aktiven Notiz in der rechten
+ * Seitenleiste; der Befehl `outline:open` zeigt sie (auch von Plugins über
+ * `app.commands.executeCommandById` genutzt).
+ */
+export const outlinePlugin = dockViewPlugin({
+  id: 'outline',
+  viewType: OUTLINE_VIEW_TYPE,
+  side: 'right',
+  commandName: 'Gliederung anzeigen',
+  icon: 'list-tree',
+  createView: (leaf, { injector }) => new OutlineView(leaf, injector),
+});

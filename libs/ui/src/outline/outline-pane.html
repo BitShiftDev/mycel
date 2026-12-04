@@ -1,0 +1,74 @@
+@if (file(); as current) {
+  <div class="link-pane-toolbar">
+    <div class="search-input-container">
+      <input
+        #filterInput
+        type="search"
+        enterkeyhint="search"
+        spellcheck="false"
+        placeholder="Überschriften filtern …"
+        aria-label="Überschriften filtern"
+        [value]="filter()"
+        (input)="setFilter($event)"
+        (keydown.escape)="clearFilter(filterInput)"
+      />
+    </div>
+    @if (hasParents() && !filter()) {
+      <button
+        type="button"
+        class="clickable-icon"
+        [attr.aria-label]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+        [attr.title]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+        [myIcon]="allCollapsed() ? 'chevrons-up-down' : 'chevrons-down-up'"
+        (click)="toggleAll()"
+      ></button>
+    }
+  </div>
+
+  <div class="tree-item-children" role="list">
+    @for (entry of visible(); track entry.key) {
+      <div class="tree-item" role="listitem" [class.is-collapsed]="isCollapsed(entry)">
+        <div
+          class="tree-item-self"
+          [class.is-active]="entry === active()"
+          [style.padding-inline-start.px]="4 + entry.depth * 16"
+        >
+          @if (entry.hasChildren && !filter()) {
+            <button
+              type="button"
+              class="tree-item-icon collapse-icon clickable-icon"
+              [class.is-collapsed]="isCollapsed(entry)"
+              [attr.aria-expanded]="!isCollapsed(entry)"
+              [attr.aria-label]="isCollapsed(entry) ? 'Aufklappen' : 'Zuklappen'"
+              (click)="toggle(entry)"
+            ></button>
+          } @else {
+            <span class="tree-item-icon"></span>
+          }
+          <button
+            type="button"
+            class="tree-item-inner is-clickable"
+            [attr.data-heading-level]="entry.level"
+            [attr.aria-current]="entry === active() ? 'location' : null"
+            [attr.title]="entry.heading"
+            (click)="reveal(entry)"
+            (contextmenu)="showMenu(entry, $event)"
+          >
+            {{ entry.heading }}
+          </button>
+        </div>
+      </div>
+    } @empty {
+      <div class="search-empty-state">
+        @if (filter()) {
+          Keine Überschrift enthält „{{ filter() }}“.
+        } @else {
+          „{{ current.basename }}“ hat noch keine Überschriften. Zeilen mit # am Anfang erscheinen
+          hier.
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+}

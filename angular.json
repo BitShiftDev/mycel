@@ -32,7 +32,8 @@
               "apps/desktop-renderer/src/properties.css",
               "apps/desktop-renderer/src/link-panes.css",
               "apps/desktop-renderer/src/search.css",
-              "apps/desktop-renderer/src/hover-popover.css"
+              "apps/desktop-renderer/src/hover-popover.css",
+              "apps/desktop-renderer/src/notice.css"
             ],
             "outputPath": "dist/desktop-renderer"
           },
@@ -42,7 +43,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1.3MB"
+                  "maximumError": "1.4MB"
                 },
                 {
                   "type": "anyComponentStyle",

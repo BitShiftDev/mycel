@@ -78,4 +78,4 @@ einen Browser nach.
 | Welle | Inhalt | Icons |
 | --- | --- | ---: |
 | 1 | Kern-UI: Dateien, Dateitypen, Navigation, Arbeitsbereich, Status, Inhalt; dazu die häufigsten Namen aus der Korpus-Analyse | 80 |
-| 2 | Eigene Funktionen (P4), begonnen mit den Typen der Eigenschaften: `clock`, `square-check` | 2 |
+| 2 | Eigene Funktionen (P4): Typen der Eigenschaften (`clock`, `square-check`), Seitenleisten (`bookmark`, `list-tree`, `footnote`) | 5 |

@@ -128,8 +128,10 @@ export class App {
   get internalPlugins(): InternalPlugins {
     let internalPlugins = internalPluginsByApp.get(this);
     if (!internalPlugins) {
-      const { config } = workbenchOf(this);
-      internalPlugins = new InternalPlugins((id) => config.pluginOptions(id));
+      const workbench = workbenchOf(this);
+      internalPlugins = new InternalPlugins((id) => workbench.config.pluginOptions(id), {
+        bookmarks: () => workbench.bookmarks,
+      });
       internalPluginsByApp.set(this, internalPlugins);
     }
     return internalPlugins;

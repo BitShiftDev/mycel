@@ -11,11 +11,16 @@ import { VaultSession } from '../session/vault-session';
 export class LinkNavigation {
   private readonly session = inject(VaultSession);
 
-  /** Öffnet eine Datei des Vaults. */
-  openFile(path: string, event: MouseEvent): void {
-    this.session
-      .workspace()
-      ?.openFile(path, Keymap.isModEvent(event))
+  /**
+   * Öffnet eine Datei des Vaults, mit `subpath` an einer Überschrift (`#Titel`) oder einem Block
+   * (`#^id`).
+   */
+  openFile(path: string, event: MouseEvent | KeyboardEvent, subpath?: string): void {
+    const opened = this.session.workspace()?.openFile(path, Keymap.isModEvent(event));
+    void opened
+      ?.then((leaf) => {
+        if (subpath && leaf.view instanceof MarkdownView) leaf.view.revealSubpath(subpath);
+      })
       .catch((error: unknown) => this.report(error));
   }
 

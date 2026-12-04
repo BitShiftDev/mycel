@@ -1,0 +1,75 @@
+/*
+ * Hinweise am Fensterrand (`.notice-container`, `.notice`): von Plugins über `Notice` und von Mycel
+ * über `showNotice` aus API v2, dort auch mit Knopf wie „Rückgängig“. Farben nur über Rollen
+ * (Bauplan 7, „Farbrollen“).
+ */
+.notice-container {
+  position: fixed;
+  z-index: var(--layer-notice, 60);
+  inset-block-start: 40px;
+  inset-inline-end: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  box-shadow: 0 6px 20px color-mix(in oklab, var(--text-normal) 18%, transparent);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.notice-message {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notice-action {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notice-action:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.notice-action:focus-visible {
+  outline: 2px solid var(--text-normal);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice {
+    animation: notice-in 120ms ease-out;
+  }
+
+  @keyframes notice-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}

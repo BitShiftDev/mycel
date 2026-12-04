@@ -549,5 +549,23 @@
     "aliases": [
       "check-square"
     ]
+  },
+  "bookmark": {
+    "wave": 2,
+    "group": "Seitenleisten",
+    "meaning": "Lesezeichen setzen und anzeigen",
+    "idea": "Lesezeichenband mit abgerundeten oberen Ecken und flacher Kerbe unten"
+  },
+  "list-tree": {
+    "wave": 2,
+    "group": "Seitenleisten",
+    "meaning": "Gliederung einer Notiz",
+    "idea": "drei Punkte mit Strichen, jeweils eine Stufe weiter eingerückt und kürzer"
+  },
+  "footnote": {
+    "wave": 2,
+    "group": "Seitenleisten",
+    "meaning": "Fußnoten einer Notiz",
+    "idea": "Textzeilen mit hochgestelltem Punkt, kurze Trennlinie, darunter eine Anmerkung mit Punkt am Anfang"
   }
 }

@@ -12,6 +12,7 @@ export {
   USE_LIGHT_COMMAND,
 } from './appearance/appearance-plugin';
 export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
+export { BOOKMARKS_VIEW_TYPE, bookmarksPlugin } from './bookmarks/bookmarks-plugin';
 export {
   COMMAND_PALETTE_COMMAND,
   commandPalettePlugin,
@@ -23,8 +24,10 @@ export {
   OPEN_TODAY_COMMAND,
   PREVIOUS_DAILY_NOTE_COMMAND,
 } from './daily-notes/daily-notes-plugin';
+export { FOOTNOTES_VIEW_TYPE, footnotesPlugin } from './footnotes/footnotes-plugin';
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
+export { OUTLINE_VIEW_TYPE, outlinePlugin } from './outline/outline-plugin';
 export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/outgoing-link-plugin';
 export { pagePreviewPlugin } from './page-preview/page-preview-plugin';
 export {
@@ -60,3 +63,4 @@ export {
   TEMPLATES_ID,
   templatesPlugin,
 } from './templates/templates-plugin';
+export { wordCountPlugin } from './word-count/word-count-plugin';
