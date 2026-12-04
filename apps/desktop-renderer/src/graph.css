@@ -1,0 +1,319 @@
+/*
+ * Graph-Ansicht (libs/ui/src/graph; Bauplan 5, P4). Das Bild zeichnet PixiJS in ein Canvas;
+ * hier stehen Rahmen, Werkzeugleiste und Steuerung. Farben nur über Rollen (Bauplan 7).
+ */
+.workspace-leaf-content[data-type='graph'] > .view-content,
+.workspace-leaf-content[data-type='localgraph'] > .view-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+/*
+ * Probe-Elemente für die Farben des Canvas. Themes setzen entweder die Rollen oder, wie in der
+ * Theme-Doku beschrieben, `color` an diesen Klassen; der Graph liest die berechnete Farbe.
+ */
+.graph-view.color-fill {
+  color: var(--graph-node);
+}
+.graph-view.color-fill-focused {
+  color: var(--graph-node-focused);
+}
+.graph-view.color-fill-tag {
+  color: var(--graph-node-tag);
+}
+.graph-view.color-fill-attachment {
+  color: var(--graph-node-attachment);
+}
+.graph-view.color-fill-unresolved {
+  color: var(--graph-node-unresolved);
+}
+.graph-view.color-line {
+  color: var(--graph-line);
+}
+.graph-view.color-arrow {
+  color: var(--graph-line);
+}
+.graph-view.color-fill-highlight,
+.graph-view.color-line-highlight {
+  color: var(--interactive-accent);
+}
+.graph-view.color-text {
+  color: var(--graph-text);
+}
+
+.graph-pane {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--background-primary);
+}
+
+.graph-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.graph-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+
+.graph-canvas:active {
+  cursor: grabbing;
+}
+
+.graph-canvas.is-hovering-node {
+  cursor: pointer;
+}
+
+.graph-canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+/* Werkzeuge sichtbar am Rand statt hinter einem einzelnen Zahnrad. */
+.graph-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+}
+
+.graph-toolbar .clickable-icon {
+  min-width: 30px;
+  min-height: 30px;
+  justify-content: center;
+}
+
+.graph-toolbar .clickable-icon.is-active {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.graph-status {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  color: var(--text-muted);
+  font-size: 0.8em;
+  pointer-events: none;
+}
+
+.graph-empty-state {
+  position: absolute;
+  inset: 48px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  text-align: center;
+  pointer-events: none;
+}
+
+.graph-empty-state.graph-error {
+  color: var(--text-error);
+}
+
+.graph-color-probes {
+  display: none;
+}
+
+/* Steuerung als Spalte rechts; in schmalen Bereichen (Seitenleiste) unter dem Bild. */
+.graph-controls {
+  display: flex;
+  flex: 0 0 var(--graph-controls-width);
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: var(--graph-controls-width);
+  padding: 8px;
+  overflow-y: auto;
+  border-left: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+@container (max-width: 520px) {
+  .graph-pane.is-controls-open {
+    flex-direction: column;
+  }
+
+  .graph-controls {
+    flex: 0 1 55%;
+    width: auto;
+    border-top: 1px solid var(--background-modifier-border);
+    border-left: none;
+  }
+}
+
+.graph-control-section-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.graph-control-section-header:hover {
+  background: var(--background-modifier-hover);
+}
+
+.graph-control-section-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.graph-control-section-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform 120ms ease;
+  --icon-size: 12px;
+}
+
+.graph-control-section:not(.is-collapsed) .graph-control-section-icon {
+  transform: rotate(90deg);
+}
+
+.graph-control-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 4px 8px 20px;
+}
+
+.graph-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.graph-control-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.graph-control-description,
+.graph-control-value,
+.graph-control-hint,
+.graph-color-group-count {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.graph-control-hint {
+  margin: 0;
+}
+
+.graph-control-slider {
+  flex-wrap: wrap;
+}
+
+.graph-control-row .checkbox-container {
+  flex: none;
+}
+
+.graph-control-slider .slider {
+  flex: 1 1 100%;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--interactive-accent);
+}
+
+.graph-control-error,
+.graph-color-group-count.mod-error {
+  color: var(--text-error);
+}
+
+.graph-color-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.graph-color-group-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.graph-color-group-query {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  margin-inline: 4px;
+}
+
+.graph-color-group-query input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.graph-color-group .clickable-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.graph-control-button {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+
+.graph-control-button:hover {
+  background: var(--interactive-hover);
+}
+
+.graph-control-button.mod-cta {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.graph-control-button.mod-cta:hover {
+  background: var(--interactive-accent-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-control-section-icon {
+    transition: none;
+  }
+}

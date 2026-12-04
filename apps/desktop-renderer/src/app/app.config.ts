@@ -16,6 +16,9 @@ import {
   fileExplorerPlugin,
   filePropertiesPlugin,
   footnotesPlugin,
+  GRAPH_LAYOUT_FACTORY,
+  graphPlugin,
+  localGraphPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
   outgoingLinkPlugin,
@@ -34,6 +37,7 @@ import {
 } from '@mycel/ui';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
 import { createElectronVaultBridge } from './electron-vault-bridge';
+import { createGraphLayout } from './graph-worker';
 import { createMetadataParser, createSearchBackend } from './index-worker';
 
 /**
@@ -52,6 +56,7 @@ export const appConfig: ApplicationConfig = {
     { provide: VAULT_BRIDGE, useFactory: createElectronVaultBridge },
     { provide: METADATA_PARSER, useFactory: createMetadataParser },
     { provide: SEARCH_BACKEND, useFactory: createSearchBackend },
+    { provide: GRAPH_LAYOUT_FACTORY, useValue: createGraphLayout },
     // Eigene Funktionen als interne Plugins (Bauplan 1, Grundsatz 2), in Ladereihenfolge.
     // Community-Plugins kommen zuletzt, damit sie die Befehle und Views der App vorfinden.
     {
@@ -71,8 +76,11 @@ export const appConfig: ApplicationConfig = {
         outgoingLinkPlugin,
         outlinePlugin,
         footnotesPlugin,
+        localGraphPlugin,
         tagPanePlugin,
         filePropertiesPlugin,
+        // Graph als Tab im Hauptbereich, mit Knopf in der Ribbon-Leiste.
+        graphPlugin,
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,

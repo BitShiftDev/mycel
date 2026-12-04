@@ -25,7 +25,7 @@ export class LinkNavigation {
   }
 
   /** Öffnet einen Link wie in der Leseansicht; fehlende Notizen werden angelegt. */
-  openLinktext(linktext: string, sourcePath: string, event: MouseEvent): void {
+  openLinktext(linktext: string, sourcePath: string, event: MouseEvent | KeyboardEvent): void {
     const workspace = this.session.workspace();
     const vault = this.session.vault();
     const metadataCache = this.session.metadataCache();

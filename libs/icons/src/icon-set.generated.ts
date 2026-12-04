@@ -93,6 +93,10 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h11"/><circle cx="18" cy="5" r="0.5"/><path d="M3.5 11h17"/><path d="M3.5 15.5h5"/><circle cx="4" cy="19.5" r="0.5"/><path d="M7.5 19.5h13"/></svg>',
   globe:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5c-2.6 2.6-4 6-4 9.5s1.4 6.9 4 9.5c2.6-2.6 4-6 4-9.5s-1.4-6.9-4-9.5Z"/><path d="M2.5 12h19"/></svg>',
+  graph:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="6" r="2.5"/><circle cx="18" cy="5" r="2"/><circle cx="9.5" cy="17.5" r="2.5"/><circle cx="19.5" cy="19.5" r="1.5"/><path d="M9.49 5.68L14.51 5.28M6.81 9.78L8.19 13.72M16.03 7.89L11.75 14.19M13.42 18.28L16.56 18.91"/></svg>',
+  'graph-local':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12.5" r="2.5"/><circle cx="12" cy="4" r="1.75"/><circle cx="19.36" cy="16.75" r="1.75"/><circle cx="4.64" cy="16.75" r="1.75"/><path d="M12 9L12 6.75M15.03 14.25L16.98 15.38M8.97 14.25L7.02 15.38"/></svg>',
   hash:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4 8 20"/><path d="M16 4l-1.5 16"/><path d="M4.5 9h15"/><path d="M4 15h15"/></svg>',
   heading:
@@ -143,6 +147,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>',
   save:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7V3"/><path d="M7 21v-6h10v6"/></svg>',
+  scan:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3"/></svg>',
   search:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>',
   settings:

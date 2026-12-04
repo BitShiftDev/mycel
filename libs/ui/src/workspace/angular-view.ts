@@ -14,10 +14,15 @@ import { BaseView, type WorkspaceLeaf } from '@mycel/api-v2';
  */
 export abstract class AngularView<C> extends BaseView {
   private componentRef: ComponentRef<C> | null = null;
+  private closed = false;
 
+  /**
+   * `component` als Klasse oder als `{ load }`, das sie erst beim Öffnen per `import()` holt;
+   * große Ansichten wie der Graph landen so nicht im Startbundle.
+   */
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly component: Type<C>,
+    private readonly component: Type<C> | { readonly load: () => Promise<Type<C>> },
     private readonly injector: EnvironmentInjector,
   ) {
     super(leaf);
@@ -29,15 +34,25 @@ export abstract class AngularView<C> extends BaseView {
   }
 
   protected override async onOpen(): Promise<void> {
-    const ref = createComponent(this.component, {
+    const component = 'load' in this.component ? await this.component.load() : this.component;
+    // Während des Nachladens geschlossen: nichts mehr anlegen.
+    if (this.closed) return;
+    const ref = createComponent(component, {
       environmentInjector: this.injector,
       hostElement: this.contentEl,
     });
     this.injector.get(ApplicationRef).attachView(ref.hostView);
     this.componentRef = ref;
+    this.onComponentCreated(ref);
+  }
+
+  /** Nach dem Erzeugen der Komponente, etwa um Eingaben per `setInput` zu setzen. */
+  protected onComponentCreated(_ref: ComponentRef<C>): void {
+    // Für Unterklassen.
   }
 
   protected override async onClose(): Promise<void> {
+    this.closed = true;
     this.componentRef?.destroy();
     this.componentRef = null;
   }

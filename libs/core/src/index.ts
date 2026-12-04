@@ -51,6 +51,43 @@ export {
   type VaultConfigOptions,
 } from './config/vault-config';
 export { Emitter, type Unsubscribe } from './events/emitter';
+export {
+  buildGraph,
+  colorGroupIndices,
+  EMPTY_GRAPH,
+  localGraph,
+  sameGraphStructure,
+  type GraphData,
+  type GraphFileInfo,
+  type GraphFilter,
+  type GraphLink,
+  type GraphNode,
+  type GraphNodeKind,
+  type GraphSource,
+  type LocalGraphFilter,
+} from './graph/graph-data';
+export {
+  graphLayoutRequest,
+  isGraphLayoutRequest,
+  isGraphLayoutResponse,
+  WorkerGraphLayout,
+  type GraphLayout,
+  type GraphLayoutRequest,
+  type GraphLayoutResponse,
+} from './graph/graph-layout';
+export {
+  DEFAULT_GRAPH_OPTIONS,
+  DEFAULT_LOCAL_GRAPH_OPTIONS,
+  forcesFromOptions,
+  GRAPH_NUMBER_RANGES,
+  graphOptionsFromJson,
+  localGraphOptionsFromJson,
+  type GraphColor,
+  type GraphColorGroup,
+  type GraphForces,
+  type GraphOptions,
+  type LocalGraphOptions,
+} from './graph/graph-options';
 export type {
   BlockCache,
   CachedMetadata,

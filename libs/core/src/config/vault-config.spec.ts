@@ -228,7 +228,7 @@ describe('VaultConfig: Einstellungen der Kern-Plugins', () => {
     listener.mockClear();
     await config.updatePluginOptions('templates', { timeFormat: 'HH:mm' });
     expect(listener).not.toHaveBeenCalled();
-    await expect(config.updatePluginOptions('graph', {})).rejects.toThrow('graph');
+    await expect(config.updatePluginOptions('canvas', {})).rejects.toThrow('canvas');
   });
 
   it('rereads plugin files changed on disk', async () => {

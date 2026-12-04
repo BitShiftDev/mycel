@@ -239,11 +239,16 @@ describe('CommunityPlugins', () => {
     const { app } = setup({});
     expect(app.internalPlugins.getEnabledPluginById('global-search')?.id).toBe('global-search');
     // Kern-Plugins ohne Gegenstück gibt es als abgeschaltete Hülle, wie Plugins es erwarten.
-    expect(app.internalPlugins.getPluginById('graph')).toMatchObject({
+    expect(app.internalPlugins.getPluginById('canvas')).toMatchObject({
       enabled: false,
-      instance: { id: 'graph', options: {} },
+      instance: { id: 'canvas', options: {} },
     });
-    expect(app.internalPlugins.getEnabledPluginById('graph')).toBeNull();
+    expect(app.internalPlugins.getEnabledPluginById('canvas')).toBeNull();
+    // Der Graph ist aktiv und liefert seine Einstellungen samt Voreinstellungen.
+    expect(app.internalPlugins.getEnabledPluginById('graph')?.options).toMatchObject({
+      showTags: false,
+      linkDistance: 250,
+    });
     expect(app.internalPlugins.getPluginById('gibt-es-nicht')).toBeNull();
     document.body.classList.add('theme-dark');
     expect(app.getTheme()).toBe('obsidian');

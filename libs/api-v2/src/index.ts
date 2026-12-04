@@ -11,6 +11,7 @@ export {
   EMPTY_VIEW_TYPE,
   flattenBookmarks,
   getAllTags,
+  graphOptionsFromJson,
   isFileBookmark,
   isFolderBookmark,
   isGroupBookmark,

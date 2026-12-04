@@ -567,5 +567,23 @@
     "group": "Seitenleisten",
     "meaning": "Fußnoten einer Notiz",
     "idea": "Textzeilen mit hochgestelltem Punkt, kurze Trennlinie, darunter eine Anmerkung mit Punkt am Anfang"
+  },
+  "graph": {
+    "wave": 2,
+    "group": "Seitenleisten",
+    "meaning": "Graph aller Notizen",
+    "idea": "vier Knoten: drei als Dreieck verbunden, ein kleiner vierter hängt unten rechts an"
+  },
+  "graph-local": {
+    "wave": 2,
+    "group": "Seitenleisten",
+    "meaning": "Lokaler Graph um die aktive Notiz",
+    "idea": "Knoten in der Mitte, drei Nachbarn im Dreieck darum, jeder mit einer Speiche zur Mitte"
+  },
+  "scan": {
+    "wave": 2,
+    "group": "Seitenleisten",
+    "meaning": "Ansicht einpassen",
+    "idea": "vier abgerundete Ecken eines Rahmens, in der Mitte ein Knoten"
   }
 }

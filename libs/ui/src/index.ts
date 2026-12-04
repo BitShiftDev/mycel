@@ -26,6 +26,16 @@ export {
 } from './daily-notes/daily-notes-plugin';
 export { FOOTNOTES_VIEW_TYPE, footnotesPlugin } from './footnotes/footnotes-plugin';
 export { fileExplorerPlugin, FILE_EXPLORER_VIEW_TYPE } from './file-explorer/file-explorer-plugin';
+export {
+  GRAPH_VIEW_TYPE,
+  graphPlugin,
+  LOCAL_GRAPH_VIEW_TYPE,
+  localGraphPlugin,
+  OPEN_GRAPH_COMMAND,
+  OPEN_LOCAL_GRAPH_COMMAND,
+} from './graph/graph-plugin';
+export { GRAPH_LAYOUT_FACTORY } from './graph/graph-layout-factory';
+export { GRAPH_RENDERER_FACTORY, type GraphRenderer } from './graph/graph-renderer';
 export { markdownEditorPlugin } from './markdown-editor/markdown-editor-plugin';
 export { OUTLINE_VIEW_TYPE, outlinePlugin } from './outline/outline-plugin';
 export { OUTGOING_LINK_VIEW_TYPE, outgoingLinkPlugin } from './outgoing-links/outgoing-link-plugin';

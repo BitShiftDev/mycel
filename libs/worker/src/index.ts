@@ -6,3 +6,5 @@
  */
 export { inlineMetadataParser, serveMetadataParser } from './metadata/metadata-worker';
 export { serveSearchIndex } from './search/search-worker';
+export { ForceLayout } from './graph/force-layout';
+export { serveGraphLayout, type LayoutScheduler } from './graph/graph-worker';

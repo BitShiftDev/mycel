@@ -1,4 +1,8 @@
-import { dailyNoteSettingsFromJson, templatesSettingsFromJson } from '@mycel/api-v2';
+import {
+  dailyNoteSettingsFromJson,
+  graphOptionsFromJson,
+  templatesSettingsFromJson,
+} from '@mycel/api-v2';
 import type { App } from './app';
 import { BookmarksInstance, type BookmarksSource } from './bookmarks-instance';
 import type { Plugin, PluginManifest } from './plugin';
@@ -127,6 +131,7 @@ export type InternalPluginOptionsSource = (id: string) => Record<string, unknown
  */
 const OPTION_PARSERS: Readonly<Record<string, (json: Record<string, unknown>) => object>> = {
   'daily-notes': dailyNoteSettingsFromJson,
+  graph: graphOptionsFromJson,
   templates: templatesSettingsFromJson,
 };
 
@@ -154,7 +159,7 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['file-recovery', 'Dateiwiederherstellung', false],
   ['footnotes', 'Fußnoten', true],
   ['global-search', 'Suche', true],
-  ['graph', 'Graph', false],
+  ['graph', 'Graph', true],
   ['markdown-importer', 'Markdown-Import', false],
   ['note-composer', 'Notizen zusammenführen', false],
   ['outgoing-link', 'Ausgehende Links', true],

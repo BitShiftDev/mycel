@@ -90,14 +90,20 @@ body {
   --callout-example: var(--color-purple-rgb);
   --callout-quote: var(--color-gray-rgb);
 
+  /* Graph-Ansicht; die Canvas liest sie über die Probe-Klassen `.graph-view.color-*`. */
+  --graph-controls-width: 280px;
+  --graph-text: var(--text-normal);
+  --graph-line: var(--color-base-35);
+  --graph-node: var(--text-muted);
+  --graph-node-unresolved: var(--text-faint);
+  --graph-node-focused: var(--text-accent);
+  --graph-node-tag: var(--color-green);
+  --graph-node-attachment: var(--color-yellow);
+
   /*
    * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
    * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.
    */
-  --mycel-graph-node: var(--text-muted);
-  --mycel-graph-node-focused: var(--interactive-accent);
-  --mycel-graph-node-unresolved: var(--text-faint);
-  --mycel-graph-line: var(--background-modifier-border);
   --mycel-sync-ok: var(--text-success);
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);

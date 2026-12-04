@@ -1,0 +1,307 @@
+<div class="graph-stage">
+  <canvas
+    #canvas
+    class="graph-canvas"
+    tabindex="0"
+    role="application"
+    aria-roledescription="Graph"
+    [attr.aria-label]="canvasLabel()"
+  ></canvas>
+
+  @if (!available) {
+    <div class="graph-empty-state">Der Graph steht erst in der Desktop-App zur Verfügung.</div>
+  } @else if (renderError(); as message) {
+    <div class="graph-empty-state graph-error" role="alert">{{ message }}</div>
+  } @else if (emptyMessage(); as message) {
+    <div class="graph-empty-state">{{ message }}</div>
+  }
+
+  <div class="graph-toolbar" role="toolbar" aria-label="Graph">
+    <button
+      type="button"
+      class="clickable-icon"
+      aria-label="Alles einpassen (0)"
+      title="Alles einpassen (0)"
+      (click)="fit()"
+      [myIcon]="'scan'"
+    ></button>
+    <button
+      type="button"
+      class="clickable-icon"
+      aria-label="Vergrößern (+)"
+      title="Vergrößern (+)"
+      (click)="zoom(1.25)"
+      [myIcon]="'plus'"
+    ></button>
+    <button
+      type="button"
+      class="clickable-icon"
+      aria-label="Verkleinern (−)"
+      title="Verkleinern (−)"
+      (click)="zoom(0.8)"
+      [myIcon]="'minus'"
+    ></button>
+    <button
+      type="button"
+      class="clickable-icon"
+      aria-label="Neu anordnen"
+      title="Neu anordnen"
+      (click)="reheat()"
+      [myIcon]="'refresh-cw'"
+    ></button>
+    <button
+      type="button"
+      class="clickable-icon"
+      aria-label="Steuerung"
+      title="Steuerung"
+      aria-controls="graph-controls"
+      [class.is-active]="controlsOpen()"
+      [attr.aria-expanded]="controlsOpen()"
+      (click)="toggleControls()"
+      [myIcon]="'settings'"
+    ></button>
+  </div>
+
+  <div class="graph-status" aria-live="polite">
+    {{ summary() }}
+    @if (running()) {
+      <span class="graph-status-running">· ordnet an …</span>
+    }
+  </div>
+</div>
+
+@if (controlsOpen()) {
+  @let o = options();
+  <div class="graph-controls" id="graph-controls">
+    <section class="graph-control-section" [class.is-collapsed]="o['collapse-filter']">
+      <button
+        type="button"
+        class="graph-control-section-header"
+        [attr.aria-expanded]="!o['collapse-filter']"
+        (click)="toggleSection('collapse-filter')"
+      >
+        <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
+        Filter
+      </button>
+      @if (!o['collapse-filter']) {
+        <div class="graph-control-section-body">
+          <div class="search-input-container">
+            <input
+              type="search"
+              spellcheck="false"
+              placeholder="Notizen suchen …"
+              aria-label="Graph nach Suchabfrage filtern"
+              [value]="o.search"
+              (input)="setSearch($event)"
+            />
+            @if (o.search !== '') {
+              <button
+                type="button"
+                class="search-input-clear-button clickable-icon"
+                aria-label="Filter leeren"
+                (click)="clearSearch()"
+                [myIcon]="'x'"
+              ></button>
+            }
+          </div>
+          @if (filterResult(); as result) {
+            @if ('error' in result) {
+              <div class="graph-control-error" role="alert">{{ result.error }}</div>
+            }
+          }
+          @if (mode() === 'local') {
+            <label class="graph-control-row">
+              <span class="graph-control-label">{{ localDepth.label }}</span>
+              <span class="graph-control-value">{{ localDepth.format(o.localJumps) }}</span>
+              <input
+                type="range"
+                class="slider"
+                [min]="localDepth.min"
+                [max]="localDepth.max"
+                [step]="localDepth.step"
+                [value]="o.localJumps"
+                (input)="setSlider(localDepth, $event)"
+              />
+            </label>
+            @for (control of localToggles; track control.key) {
+              <ng-container
+                *ngTemplateOutlet="toggle; context: { $implicit: control, value: o[control.key] }"
+              />
+            }
+          }
+          @for (control of filterToggles; track control.key) {
+            <ng-container
+              *ngTemplateOutlet="toggle; context: { $implicit: control, value: o[control.key] }"
+            />
+          }
+        </div>
+      }
+    </section>
+
+    <section class="graph-control-section" [class.is-collapsed]="o['collapse-color-groups']">
+      <button
+        type="button"
+        class="graph-control-section-header"
+        [attr.aria-expanded]="!o['collapse-color-groups']"
+        (click)="toggleSection('collapse-color-groups')"
+      >
+        <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
+        Farbgruppen
+      </button>
+      @if (!o['collapse-color-groups']) {
+        <div class="graph-control-section-body">
+          @for (
+            group of o.colorGroups;
+            track $index;
+            let i = $index, first = $first, last = $last
+          ) {
+            <div class="graph-color-group">
+              <input
+                type="color"
+                class="graph-color-group-swatch"
+                [attr.aria-label]="'Farbe der Gruppe ' + (i + 1)"
+                [value]="colorToHex(group.color)"
+                (input)="setGroupColor(i, $event)"
+              />
+              <div class="graph-color-group-query">
+                <input
+                  type="search"
+                  spellcheck="false"
+                  placeholder="Suchabfrage, etwa tag:#idee"
+                  [attr.aria-label]="'Abfrage der Gruppe ' + (i + 1)"
+                  [value]="group.query"
+                  (input)="setGroupQuery(i, $event)"
+                />
+                @let result = groupResults()[i] ?? null;
+                <span
+                  class="graph-color-group-count"
+                  [class.mod-error]="result !== null && 'error' in result"
+                >
+                  {{ groupMatchLabel(result) }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="clickable-icon"
+                [attr.aria-label]="'Gruppe ' + (i + 1) + ' nach oben'"
+                [disabled]="first"
+                (click)="moveGroup(i, -1)"
+                [myIcon]="'chevron-up'"
+              ></button>
+              <button
+                type="button"
+                class="clickable-icon"
+                [attr.aria-label]="'Gruppe ' + (i + 1) + ' nach unten'"
+                [disabled]="last"
+                (click)="moveGroup(i, 1)"
+                [myIcon]="'chevron-down'"
+              ></button>
+              <button
+                type="button"
+                class="clickable-icon"
+                [attr.aria-label]="'Gruppe ' + (i + 1) + ' entfernen'"
+                (click)="removeGroup(i)"
+                [myIcon]="'x'"
+              ></button>
+            </div>
+          } @empty {
+            <p class="graph-control-hint">
+              Notizen, die zu einer Abfrage passen, bekommen eine eigene Farbe. Die erste passende
+              Gruppe gewinnt.
+            </p>
+          }
+          <button type="button" class="mod-cta graph-control-button" (click)="addGroup()">
+            Neue Farbgruppe
+          </button>
+        </div>
+      }
+    </section>
+
+    <section class="graph-control-section" [class.is-collapsed]="o['collapse-display']">
+      <button
+        type="button"
+        class="graph-control-section-header"
+        [attr.aria-expanded]="!o['collapse-display']"
+        (click)="toggleSection('collapse-display')"
+      >
+        <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
+        Darstellung
+      </button>
+      @if (!o['collapse-display']) {
+        <div class="graph-control-section-body">
+          @for (control of displayToggles; track control.key) {
+            <ng-container
+              *ngTemplateOutlet="toggle; context: { $implicit: control, value: o[control.key] }"
+            />
+          }
+          @for (control of displaySliders; track control.key) {
+            <ng-container
+              *ngTemplateOutlet="slider; context: { $implicit: control, value: o[control.key] }"
+            />
+          }
+        </div>
+      }
+    </section>
+
+    <section class="graph-control-section" [class.is-collapsed]="o['collapse-forces']">
+      <button
+        type="button"
+        class="graph-control-section-header"
+        [attr.aria-expanded]="!o['collapse-forces']"
+        (click)="toggleSection('collapse-forces')"
+      >
+        <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
+        Kräfte
+      </button>
+      @if (!o['collapse-forces']) {
+        <div class="graph-control-section-body">
+          @for (control of forceSliders; track control.key) {
+            <ng-container
+              *ngTemplateOutlet="slider; context: { $implicit: control, value: o[control.key] }"
+            />
+          }
+        </div>
+      }
+    </section>
+
+    <button type="button" class="graph-control-button" (click)="resetDisplay()">
+      Darstellung und Kräfte zurücksetzen
+    </button>
+  </div>
+}
+
+<ng-template #toggle let-control let-value="value">
+  <div class="graph-control-row">
+    <span class="graph-control-text">
+      <span class="graph-control-label">{{ control.label }}</span>
+      @if (control.description) {
+        <span class="graph-control-description">{{ control.description }}</span>
+      }
+    </span>
+    <button
+      type="button"
+      role="switch"
+      class="checkbox-container"
+      [class.is-enabled]="value"
+      [attr.aria-checked]="value"
+      [attr.aria-label]="control.label"
+      (click)="toggleOption(control)"
+    ></button>
+  </div>
+</ng-template>
+
+<ng-template #slider let-control let-value="value">
+  <label class="graph-control-row graph-control-slider">
+    <span class="graph-control-label">{{ control.label }}</span>
+    <span class="graph-control-value">{{ control.format(value) }}</span>
+    <input
+      type="range"
+      class="slider"
+      [min]="control.min"
+      [max]="control.max"
+      [step]="control.step"
+      [value]="value"
+      (input)="setSlider(control, $event)"
+    />
+  </label>
+</ng-template>
