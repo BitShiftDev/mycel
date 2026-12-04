@@ -151,7 +151,7 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['backlink', 'Backlinks', true],
   ['bases', 'Bases', false],
   ['bookmarks', 'Lesezeichen', true],
-  ['canvas', 'Canvas', false],
+  ['canvas', 'Canvas', true],
   ['command-palette', 'Befehlspalette', true],
   ['daily-notes', 'Tägliche Notizen', true],
   ['editor-status', 'Editor-Status', false],

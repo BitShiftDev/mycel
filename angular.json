@@ -63,6 +63,7 @@
               "apps/desktop-renderer/src/modal.css",
               "apps/desktop-renderer/src/settings.css",
               "apps/desktop-renderer/src/properties.css",
+              "apps/desktop-renderer/src/canvas.css",
               "apps/desktop-renderer/src/link-panes.css",
               "apps/desktop-renderer/src/graph.css",
               "apps/desktop-renderer/src/search.css",
@@ -77,7 +78,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1.4MB"
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",

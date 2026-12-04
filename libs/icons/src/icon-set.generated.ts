@@ -97,6 +97,10 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="6" r="2.5"/><circle cx="18" cy="5" r="2"/><circle cx="9.5" cy="17.5" r="2.5"/><circle cx="19.5" cy="19.5" r="1.5"/><path d="M9.49 5.68L14.51 5.28M6.81 9.78L8.19 13.72M16.03 7.89L11.75 14.19M13.42 18.28L16.56 18.91"/></svg>',
   'graph-local':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12.5" r="2.5"/><circle cx="12" cy="4" r="1.75"/><circle cx="19.36" cy="16.75" r="1.75"/><circle cx="4.64" cy="16.75" r="1.75"/><path d="M12 9L12 6.75M15.03 14.25L16.98 15.38M8.97 14.25L7.02 15.38"/></svg>',
+  'grid-3x3':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>',
+  group:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M13 11h3a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-3"/></svg>',
   hash:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4 8 20"/><path d="M16 4l-1.5 16"/><path d="M4.5 9h15"/><path d="M4 15h15"/></svg>',
   heading:
@@ -109,6 +113,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.75" r="0.5"/></svg>',
   keyboard:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 9.5h1"/><path d="M9.67 9.5h1"/><path d="M13.33 9.5h1"/><path d="M17 9.5h1"/><path d="M8 14.5h8"/></svg>',
+  'layout-dashboard':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="11" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="13" width="6" height="8" rx="1.5"/><rect x="3" y="18" width="8" height="3" rx="1.5"/></svg>',
   link:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.76 19.76 13.26 15.26a3.2 3.2 0 0 0-4.52-4.52L4.24 15.24a3.2 3.2 0 0 0 4.52 4.52Z"/><path d="M15.26 13.26l4.5-4.5a3.2 3.2 0 0 0-4.52-4.52l-4.5 4.5a3.2 3.2 0 0 0 4.52 4.52Z"/></svg>',
   list:
@@ -117,6 +123,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 5 8.5l3.5-4"/><path d="M3 15.5 5 17.5l3.5-4"/><path d="M12 6.5h9"/><path d="M12 12h9"/><path d="M12 17.5h9"/></svg>',
   'list-tree':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="5.5" r="0.5"/><path d="M8.5 5.5h12"/><circle cx="8.5" cy="12" r="0.5"/><path d="M12.5 12h8"/><circle cx="12.5" cy="18.5" r="0.5"/><path d="M16.5 18.5h4"/></svg>',
+  maximize:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5h6v6M20.5 3.5L14 10M9.5 20.5h-6v-6M3.5 20.5L10 14"/></svg>',
   menu:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>',
   minus:
@@ -137,6 +145,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15"/><path d="M4.5 12h15"/></svg>',
   puzzle:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 1 2-2h3.2a2.6 2.6 0 1 1 3.6 0H15a2 2 0 0 1 2 2v3.2a2.6 2.6 0 1 1 0 3.6V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>',
+  'redo-2':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5L20 9l-4.5 4.5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
   'refresh-cw':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.66-5.66"/><path d="M17.66 2.34v4h-4"/><path d="M20 12a8 8 0 0 1-13.66 5.66"/><path d="M10.34 17.66h-4v4"/></svg>',
   'right-triangle':
@@ -161,6 +171,8 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M9 15l.71-3.53 7.88-7.88a2 2 0 0 1 2.82 2.82l-7.88 7.88Z"/></svg>',
   'square-terminal':
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12.5 15h4.5"/></svg>',
+  'sticky-note':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5h13a2 2 0 0 1 2 2v9l-6 6h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M20.5 14.5h-4a2 2 0 0 0-2 2v4M8 9h8"/></svg>',
   tag:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5v6.3a2 2 0 0 0 .6 1.4l8.2 8.2a2 2 0 0 0 2.8 0l5.8-5.8a2 2 0 0 0 0-2.8L12.2 3.6a2 2 0 0 0-1.4-.6H4.5A1.5 1.5 0 0 0 3 4.5Z"/><circle cx="7.5" cy="7.5" r="1"/></svg>',
   terminal:
@@ -173,17 +185,24 @@ export const ICON_SOURCES: Readonly<Record<string, string>> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4 3 17a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5"/><circle cx="12" cy="16.75" r="0.5"/></svg>',
   type:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7V4.5h14V7"/><path d="M12 4.5v15"/><path d="M9.5 19.5h5"/></svg>',
+  'undo-2':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4.5L4 9l4.5 4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   upload:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>',
   vault:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="4"/><path d="M12 11l2.5-2.5"/><path d="M7 19v2"/><path d="M17 19v2"/></svg>',
   x:
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5.5l13 13"/><path d="M18.5 5.5l-13 13"/></svg>',
+  'zoom-in':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg>',
+  'zoom-out':
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/></svg>',
 };
 
 /** Weitere Namen, unter denen Plugins dasselbe Icon anfragen (Alias → Name). */
 export const ICON_ALIASES: Readonly<Record<string, string>> = {
   'alert-triangle': 'triangle-alert',
+  canvas: 'layout-dashboard',
   'check-circle': 'circle-check',
   'check-square': 'square-check',
   checkmark: 'check',
@@ -193,15 +212,18 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   edit: 'square-pen',
   'file-chart-pie': 'file-presentation',
   gear: 'settings',
+  grid: 'grid-3x3',
   'help-circle': 'circle-help',
   'more-horizontal': 'ellipsis',
   'more-vertical': 'ellipsis-vertical',
   'pen-square': 'square-pen',
   'plus-circle': 'circle-plus',
   'plus-with-circle': 'circle-plus',
+  redo: 'redo-2',
   reset: 'rotate-ccw',
   'sidebar-left': 'panel-left',
   'sidebar-right': 'panel-right',
   'terminal-square': 'square-terminal',
+  undo: 'undo-2',
   'x-circle': 'circle-x',
 };

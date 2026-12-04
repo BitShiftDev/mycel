@@ -92,6 +92,15 @@ export {
   type FrontMatterInfo,
 } from '@mycel/markdown';
 export {
+  CANVAS_EXTENSION,
+  CANVAS_VIEW_TYPE,
+  CanvasView,
+  type CanvasViewOptions,
+} from './canvas/canvas-view';
+export { createCanvasFile, followCanvasRenames, VAULT_FILE_DRAG_TYPE } from './canvas/canvas-files';
+export type { CanvasBoard } from './canvas/canvas-board';
+export type { CanvasController } from './canvas/canvas-controller';
+export {
   CommandRegistry,
   DuplicateCommandError,
   type CommandDefinition,

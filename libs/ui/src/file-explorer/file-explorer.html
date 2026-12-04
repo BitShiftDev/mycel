@@ -42,6 +42,8 @@
           [class.is-active]="node.path === activeFile()"
           [style.padding-inline-start.px]="24 + depth * 16"
           [attr.data-path]="node.path"
+          draggable="true"
+          (dragstart)="dragFile(node, $event)"
           (click)="openFile(node, $event)"
           (mouseover)="previewFile(node, $event)"
         >

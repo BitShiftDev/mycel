@@ -585,5 +585,71 @@
     "group": "Seitenleisten",
     "meaning": "Ansicht einpassen",
     "idea": "vier abgerundete Ecken eines Rahmens, in der Mitte ein Knoten"
+  },
+  "layout-dashboard": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Canvas",
+    "idea": "vier Kacheln verschiedener Höhe auf einer Fläche",
+    "aliases": [
+      "canvas"
+    ]
+  },
+  "sticky-note": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Textkarte",
+    "idea": "Zettel mit umgeknickter Ecke unten rechts und einer Textzeile"
+  },
+  "zoom-in": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Vergrößern",
+    "idea": "Lupe mit Plus"
+  },
+  "zoom-out": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Verkleinern",
+    "idea": "Lupe mit Minus"
+  },
+  "maximize": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Einpassen, vergrößern",
+    "idea": "zwei Pfeile diagonal nach außen"
+  },
+  "undo-2": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Rückgängig",
+    "idea": "Pfeil nach links, der in weitem Bogen zurückführt",
+    "aliases": [
+      "undo"
+    ]
+  },
+  "redo-2": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Wiederholen",
+    "idea": "Pfeil nach rechts, der in weitem Bogen zurückführt",
+    "aliases": [
+      "redo"
+    ]
+  },
+  "group": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Gruppieren",
+    "idea": "vier Rahmenecken um zwei versetzte Quadrate"
+  },
+  "grid-3x3": {
+    "wave": 2,
+    "group": "Canvas",
+    "meaning": "Raster",
+    "idea": "Quadrat mit je zwei Linien quer und hoch",
+    "aliases": [
+      "grid"
+    ]
   }
 }

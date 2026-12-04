@@ -10,6 +10,7 @@ import {
   appearancePlugin,
   backlinkPlugin,
   bookmarksPlugin,
+  canvasPlugin,
   commandPalettePlugin,
   CORE_PLUGINS,
   dailyNotesPlugin,
@@ -81,6 +82,8 @@ export const appConfig: ApplicationConfig = {
         filePropertiesPlugin,
         // Graph als Tab im Hauptbereich, mit Knopf in der Ribbon-Leiste.
         graphPlugin,
+        // Canvas für `.canvas`-Dateien; nach markdownEditorPlugin, dessen Renderer es nutzt.
+        canvasPlugin,
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,

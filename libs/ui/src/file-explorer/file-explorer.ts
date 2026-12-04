@@ -7,7 +7,7 @@ import {
   ViewEncapsulation,
   type OnDestroy,
 } from '@angular/core';
-import type { HoverParent, LeafMode } from '@mycel/api-v2';
+import { VAULT_FILE_DRAG_TYPE, type HoverParent, type LeafMode } from '@mycel/api-v2';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { toFileTree, type FileTreeNode } from './file-tree';
@@ -66,6 +66,19 @@ export class FileExplorer implements OnDestroy {
       .workspace()
       ?.openFile(node.path, mode)
       .catch((error: unknown) => this.session.error.set(String(error)));
+  }
+
+  /**
+   * Dateien lassen sich ziehen: auf ein Canvas als Karte, in den Editor als Wiki-Link
+   * (`text/plain`).
+   */
+  protected dragFile(node: Extract<FileTreeNode, { kind: 'file' }>, event: DragEvent): void {
+    const data = event.dataTransfer;
+    if (!data) return;
+    data.effectAllowed = 'copy';
+    data.setData(VAULT_FILE_DRAG_TYPE, node.path);
+    const embed = node.extension === 'md' ? '' : '!';
+    data.setData('text/plain', `${embed}[[${node.path.replace(/\.md$/i, '')}]]`);
   }
 
   /** Seitenvorschau der Datei, wenn Strg bzw. ⌘ gedrückt ist (Bauplan 5, P2). */

@@ -21,6 +21,7 @@ import type { HoverParent, PopoverHandle } from '../hover/hover-links';
 import { toDisposable } from '../lifecycle/disposable';
 import { MarkdownPreview } from '../markdown/markdown-preview';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
+import { taskToggle } from '../markdown/toggle-task';
 import { frontmatterProperties, propertiesDisplay } from '../properties/frontmatter-block';
 import type { Properties } from '../properties/properties';
 import { PropertiesEditor, type FrontmatterUpdate } from '../properties/properties-editor';
@@ -34,9 +35,6 @@ export const MARKDOWN_VIEW_TYPE = 'markdown';
 
 /** Bearbeiten mit Live Preview oder Lesen (`MarkdownViewModeType` in `obsidian.d.ts`). */
 export type MarkdownViewMode = 'source' | 'preview';
-
-/** Aufgabe mit Statuszeichen am Zeilenanfang: `- [ ] `, `  1. [x] `. */
-const TASK_LINE = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([^\]\n])\]/;
 
 /** Quelle der Hover-Links aus dem Editor; dort erscheint die Vorschau nur mit Strg bzw. ⌘. */
 export const EDITOR_HOVER_SOURCE = 'editor';
@@ -385,11 +383,11 @@ export class MarkdownView extends BaseView implements HoverParent {
     const doc = this.editorView.state.doc;
     if (line < 0 || line >= doc.lines || !this.currentFile) return;
     const text = doc.line(line + 1);
-    const match = TASK_LINE.exec(text.text);
-    if (!match) return;
-    const from = text.from + (match[1]?.length ?? 0);
+    const toggle = taskToggle(text.text);
+    if (!toggle) return;
+    const from = text.from + toggle.column;
     this.editorView.dispatch({
-      changes: { from, to: from + 1, insert: match[2] === ' ' ? 'x' : ' ' },
+      changes: { from, to: from + 1, insert: toggle.mark },
       userEvent: 'input.toggle-task',
     });
   }

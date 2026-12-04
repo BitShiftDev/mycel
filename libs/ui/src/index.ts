@@ -13,6 +13,7 @@ export {
 } from './appearance/appearance-plugin';
 export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
 export { BOOKMARKS_VIEW_TYPE, bookmarksPlugin } from './bookmarks/bookmarks-plugin';
+export { canvasPlugin, NEW_CANVAS_COMMAND } from './canvas/canvas-plugin';
 export {
   COMMAND_PALETTE_COMMAND,
   commandPalettePlugin,

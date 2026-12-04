@@ -239,11 +239,12 @@ describe('CommunityPlugins', () => {
     const { app } = setup({});
     expect(app.internalPlugins.getEnabledPluginById('global-search')?.id).toBe('global-search');
     // Kern-Plugins ohne Gegenstück gibt es als abgeschaltete Hülle, wie Plugins es erwarten.
-    expect(app.internalPlugins.getPluginById('canvas')).toMatchObject({
+    expect(app.internalPlugins.getPluginById('bases')).toMatchObject({
       enabled: false,
-      instance: { id: 'canvas', options: {} },
+      instance: { id: 'bases', options: {} },
     });
-    expect(app.internalPlugins.getEnabledPluginById('canvas')).toBeNull();
+    expect(app.internalPlugins.getEnabledPluginById('bases')).toBeNull();
+    expect(app.internalPlugins.getEnabledPluginById('canvas')?.id).toBe('canvas');
     // Der Graph ist aktiv und liefert seine Einstellungen samt Voreinstellungen.
     expect(app.internalPlugins.getEnabledPluginById('graph')?.options).toMatchObject({
       showTags: false,
