@@ -18,6 +18,8 @@ export interface VaultOptions {
   readonly config?: { get(key: string): unknown };
   /** Absoluter Pfad des Vault-Ordners, für `FileSystemAdapter.getBasePath()`. */
   readonly basePath?: string;
+  /** Anfang der Ressourcen-URLs, für `getResourcePath`. */
+  readonly resourceBase?: string;
 }
 
 const DEFAULT_CONFIG_DIR = '.obsidian';
@@ -81,7 +83,10 @@ export class Vault extends Events {
     this.#model = model;
     this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
     this.#config = options.config;
-    this.adapter = new FileSystemAdapter(model.adapter, model.name, options.basePath ?? '');
+    this.adapter = new FileSystemAdapter(model.adapter, model.name, options.basePath ?? '', {
+      ...(options.resourceBase === undefined ? {} : { resourceBase: options.resourceBase }),
+      modifiedAt: (path) => model.getFile(path)?.stat.mtime,
+    });
     model.on((event) => this.#forward(event));
   }
 

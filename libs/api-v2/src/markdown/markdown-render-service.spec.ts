@@ -96,6 +96,24 @@ describe('MarkdownRenderService', () => {
     expect(el.querySelector('.markdown-embed.mod-empty')).not.toBeNull();
   });
 
+  it('liest Bilder selbst, wenn es für sie keine Ressourcen-URL gibt', async () => {
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ersatz');
+    const { vault, metadataCache, postProcessors } = await setup({
+      'Quelle.md': '',
+      'Bild.png': '',
+    });
+    const service = new MarkdownRenderService({
+      vault,
+      metadataCache,
+      postProcessors,
+      resourceUrl: async () => null,
+    });
+    const el = document.createElement('div');
+    await service.render('![[Bild.png]]', el, 'Quelle.md', { addChild: () => {} });
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('blob:ersatz');
+    create.mockRestore();
+  });
+
   it('zeigt Bilder über die Ressourcen-URL und gibt sie beim Entladen frei', async () => {
     const { render, children, released } = await setup({ 'Quelle.md': '', 'Bild.png': '' });
     const el = await render('![[Bild.png|120]]');

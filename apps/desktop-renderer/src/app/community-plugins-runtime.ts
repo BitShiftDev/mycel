@@ -156,6 +156,7 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
     metadataCache,
     workspace,
     basePath: info.root,
+    ...(info.resourceBase === undefined ? {} : { resourceBase: info.resourceBase }),
     secrets,
   });
   const trust = new StoredPluginTrust(options.storage, info.root);

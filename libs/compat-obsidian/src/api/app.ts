@@ -34,6 +34,8 @@ export interface AppServices {
   readonly basePath?: string;
   /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
   readonly configDir?: string;
+  /** Anfang der Ressourcen-URLs des Vaults (`VaultInfo.resourceBase`), für `getResourcePath`. */
+  readonly resourceBase?: string;
   /** Speicher für `app.secretStorage`; Standard: nur im Arbeitsspeicher. */
   readonly secrets?: SecretBackend;
 }
@@ -281,6 +283,7 @@ function partsOf(app: App): AppParts {
   const vault = new Vault(source.vault, {
     ...(source.basePath === undefined ? {} : { basePath: source.basePath }),
     ...(source.configDir === undefined ? {} : { configDir: source.configDir }),
+    ...(source.resourceBase === undefined ? {} : { resourceBase: source.resourceBase }),
     config: workbench.appearance.config,
   });
   const metadataCache = new MetadataCache(source.metadataCache, vault);

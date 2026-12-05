@@ -42,8 +42,8 @@ export interface MarkdownRenderServiceOptions {
   readonly libraries?: ExternalLibraries;
   /** Kanal der Seitenvorschau; ohne ihn melden Links beim Hovern nichts. */
   readonly hoverLinks?: HoverLinks;
-  /** Standard: eine Blob-URL aus dem Dateiinhalt. */
-  readonly resourceUrl?: (file: VaultFile) => Promise<ResourceUrl>;
+  /** Standard, auch wenn die Antwort `null` ist: eine Blob-URL aus dem Dateiinhalt. */
+  readonly resourceUrl?: (file: VaultFile) => Promise<ResourceUrl | null>;
   /** Fehler aus Post-Processorn und Einbettungen; Standard ist `console.error`. */
   readonly onError?: (error: unknown) => void;
 }
@@ -166,7 +166,7 @@ export class MarkdownRenderService {
   readonly icons: IconRegistry | undefined;
   readonly hoverLinks: HoverLinks | null;
   readonly libraries: ExternalLibraries | null;
-  private readonly resourceUrl: (file: VaultFile) => Promise<ResourceUrl>;
+  private readonly resourceUrl: (file: VaultFile) => Promise<ResourceUrl | null>;
   private readonly onError: (error: unknown) => void;
   /** Einbettungen eigener Funktionen je Endung, etwa `.base`. */
   private readonly fileEmbeds = new Map<string, FileEmbed>();
@@ -178,7 +178,7 @@ export class MarkdownRenderService {
     this.icons = options.icons;
     this.hoverLinks = options.hoverLinks ?? null;
     this.libraries = options.libraries ?? null;
-    this.resourceUrl = options.resourceUrl ?? ((file) => this.blobUrl(file));
+    this.resourceUrl = options.resourceUrl ?? (async () => null);
     this.onError =
       options.onError ?? ((error) => console.error('Fehler in der Leseansicht:', error));
   }
@@ -445,7 +445,7 @@ export class MarkdownRenderService {
       this.embedTitle(embed, file.name);
       return;
     }
-    const resource = await this.resourceUrl(file);
+    const resource = (await this.resourceUrl(file)) ?? (await this.blobUrl(file));
     if (resource.release) context.owner.addChild({ load() {}, unload: resource.release });
     const mediaEl = embed.ownerDocument.createElement(type);
     mediaEl.setAttribute('src', resource.url);

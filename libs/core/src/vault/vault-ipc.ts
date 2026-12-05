@@ -38,6 +38,11 @@ export interface VaultInfo {
   readonly root: string;
   /** Ordnername, zugleich der angezeigte Vault-Name. */
   readonly name: string;
+  /**
+   * Anfang der Ressourcen-URLs dieses Vaults (siehe `resourceUrl`); fehlt ohne Main-Prozess,
+   * etwa in Unit-Tests.
+   */
+  readonly resourceBase?: string;
 }
 
 /**

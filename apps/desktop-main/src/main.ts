@@ -1,7 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
+import { RESOURCE_SCHEME } from '@mycel/core';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { registerHttpIpc } from './http/http-ipc';
 import { registerRemoteIpc } from './remote/remote-ipc';
+import { createResourceHandler } from './resource/resource-protocol';
 import { SecretStore, type SecretCipher } from './secrets/secret-store';
 import { registerSecretsIpc } from './secrets/secrets-ipc';
 import { registerVaultIpc } from './vault/vault-ipc';
@@ -43,6 +45,27 @@ function createMainWindow(): BrowserWindow {
   }
 
   return window;
+}
+
+/**
+ * Rechte des eigenen Protokolls für Dateien des Vaults; Chromium verlangt sie vor `ready`.
+ * `standard` für Pfade und Kennung als Host, `stream` zum Springen in Audio und Video,
+ * `supportFetchAPI` und `corsEnabled`, damit Plugins die URLs auch mit `fetch` lesen. Die
+ * Content-Security-Policy umgeht das Protokoll nicht (`bypassCSP` bleibt aus).
+ */
+function declareResourceScheme(): void {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: RESOURCE_SCHEME,
+      privileges: {
+        standard: true,
+        secure: true,
+        stream: true,
+        supportFetchAPI: true,
+        corsEnabled: true,
+      },
+    },
+  ]);
 }
 
 /**
@@ -128,9 +151,10 @@ function start(): void {
   }
 
   keepNavigationInside();
+  declareResourceScheme();
 
   // Vault öffnen und beobachten (Bauplan 5, Phase P0); der Renderer erreicht ihn über IPC.
-  registerVaultIpc({
+  const vaults = registerVaultIpc({
     ipcMain,
     trash: (absolutePath) => shell.trashItem(absolutePath),
     chooseFolder: async (sender) => {
@@ -174,7 +198,14 @@ function start(): void {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
   });
 
-  void app.whenReady().then(createMainWindow);
+  void app.whenReady().then(() => {
+    // `getResourcePath` der Plugins und Medien der Leseansicht, nur aus offenen Vaults.
+    protocol.handle(
+      RESOURCE_SCHEME,
+      createResourceHandler((id) => vaults.vaultFor(id)),
+    );
+    createMainWindow();
+  });
 }
 
 start();

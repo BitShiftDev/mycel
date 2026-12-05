@@ -34,6 +34,8 @@ export {
   prepareFuzzySearch,
   prepareSimpleSearch,
   resolveSubpath,
+  resourceBaseUrl,
+  resourceUrl,
   snippetPath,
   snippetsFolder,
   sortSearchResults,

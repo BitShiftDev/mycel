@@ -1,4 +1,4 @@
-import { normalizePath, type VaultAdapter } from '@mycel/api-v2';
+import { normalizePath, resourceUrl, type VaultAdapter } from '@mycel/api-v2';
 import { notSupported } from '../api/not-supported';
 
 /** Metadaten eines Eintrags, Form wie `Stat` in `obsidian.d.ts`. */
@@ -55,6 +55,13 @@ export interface DataAdapter {
   copy(normalizedPath: string, normalizedNewPath: string): Promise<void>;
 }
 
+export interface ResourceOptions {
+  /** Anfang der Ressourcen-URLs des Vaults; ohne ihn gibt es kein `getResourcePath`. */
+  readonly resourceBase?: string;
+  /** Änderungszeit einer Datei, soweit das Vault-Modell sie kennt. */
+  readonly modifiedAt?: (path: string) => number | undefined;
+}
+
 /** Ordner für `trashLocal`, wie in der Beschreibung von `DataAdapter.trashLocal`. */
 const LOCAL_TRASH = '.trash';
 
@@ -86,11 +93,23 @@ export class FileSystemAdapter implements DataAdapter {
   readonly #adapter: VaultAdapter;
   readonly #name: string;
   readonly #basePath: string;
+  readonly #resources: ResourceOptions;
+  /**
+   * Wann über diesen Adapter zuletzt geschrieben wurde. Das Modell erfährt davon erst über den
+   * Watcher und von versteckten Dateien gar nicht; {@link getResourcePath} braucht die Zeit sofort.
+   */
+  readonly #written = new Map<string, number>();
 
-  constructor(adapter: VaultAdapter, name: string, basePath: string) {
+  constructor(
+    adapter: VaultAdapter,
+    name: string,
+    basePath: string,
+    resources: ResourceOptions = {},
+  ) {
     this.#adapter = adapter;
     this.#name = name;
     this.#basePath = basePath;
+    this.#resources = resources;
   }
 
   getName(): string {
@@ -135,7 +154,8 @@ export class FileSystemAdapter implements DataAdapter {
   }
 
   write(normalizedPath: string, data: string, _options?: DataWriteOptions): Promise<void> {
-    return this.#adapter.write(normalizePath(normalizedPath), data);
+    const path = normalizePath(normalizedPath);
+    return this.#writing(path, this.#adapter.write(path, data));
   }
 
   writeBinary(
@@ -143,13 +163,14 @@ export class FileSystemAdapter implements DataAdapter {
     data: ArrayBuffer,
     _options?: DataWriteOptions,
   ): Promise<void> {
-    return this.#adapter.writeBinary(normalizePath(normalizedPath), data);
+    const path = normalizePath(normalizedPath);
+    return this.#writing(path, this.#adapter.writeBinary(path, data));
   }
 
   async append(normalizedPath: string, data: string, _options?: DataWriteOptions): Promise<void> {
     const path = normalizePath(normalizedPath);
     const current = (await this.exists(path)) ? await this.#adapter.read(path) : '';
-    await this.#adapter.write(path, current + data);
+    await this.write(path, current + data);
   }
 
   async appendBinary(
@@ -161,7 +182,7 @@ export class FileSystemAdapter implements DataAdapter {
     const current = (await this.exists(path))
       ? await this.#adapter.readBinary(path)
       : new ArrayBuffer(0);
-    await this.#adapter.writeBinary(path, concat(current, data));
+    await this.writeBinary(path, concat(current, data));
   }
 
   async process(
@@ -171,13 +192,21 @@ export class FileSystemAdapter implements DataAdapter {
   ): Promise<string> {
     const path = normalizePath(normalizedPath);
     const data = fn(await this.#adapter.read(path));
-    await this.#adapter.write(path, data);
+    await this.write(path, data);
     return data;
   }
 
-  /** Braucht ein eigenes Protokoll im Main-Prozess; das fehlt noch (siehe Leseansicht). */
-  getResourcePath(_normalizedPath: string): string {
-    return notSupported('DataAdapter.getResourcePath');
+  /**
+   * URL im eigenen Protokoll des Main-Prozesses, mit `?<mtime>` gegen veraltete Caches. Synchron,
+   * deshalb nur mit bekannten Zeiten: Eine versteckte Datei, die hier niemand geschrieben hat,
+   * bekommt keine. Ob es die Datei gibt, prüft erst das Laden.
+   */
+  getResourcePath(normalizedPath: string): string {
+    const { resourceBase, modifiedAt } = this.#resources;
+    if (resourceBase === undefined) return notSupported('DataAdapter.getResourcePath');
+    const path = normalizePath(normalizedPath);
+    const known = Math.max(modifiedAt?.(path) ?? 0, this.#written.get(path) ?? 0);
+    return resourceUrl(resourceBase, path, known || undefined);
   }
 
   mkdir(normalizedPath: string): Promise<void> {
@@ -218,7 +247,8 @@ export class FileSystemAdapter implements DataAdapter {
 
   rename(normalizedPath: string, normalizedNewPath: string): Promise<void> {
     const path = normalizePath(normalizedPath);
-    return this.#existing(path, this.#adapter.rename(path, normalizePath(normalizedNewPath)));
+    const target = normalizePath(normalizedNewPath);
+    return this.#writing(target, this.#existing(path, this.#adapter.rename(path, target)));
   }
 
   /** Kopiert eine Datei; scheitert, wenn es das Ziel schon gibt. */
@@ -226,7 +256,12 @@ export class FileSystemAdapter implements DataAdapter {
     const target = normalizePath(normalizedNewPath);
     if (await this.exists(target)) throw new Error(`"${target}" existiert bereits.`);
     const data = await this.readBinary(normalizedPath);
-    await this.#adapter.writeBinary(target, data);
+    await this.writeBinary(target, data);
+  }
+
+  async #writing(path: string, task: Promise<void>): Promise<void> {
+    await task;
+    this.#written.set(path, Date.now());
   }
 
   /** Reicht `task` weiter; scheitert er, weil `path` fehlt, mit `code: 'ENOENT'`. */

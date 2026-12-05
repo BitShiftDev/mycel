@@ -1,4 +1,11 @@
-import { isVaultMethod, VAULT_CHANNELS, type VaultChange, type VaultInfo } from '@mycel/core';
+import {
+  isVaultMethod,
+  resourceBaseUrl,
+  VAULT_CHANNELS,
+  type VaultChange,
+  type VaultInfo,
+} from '@mycel/core';
+import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { FsVaultAdapter } from './fs-vault-adapter';
@@ -32,7 +39,15 @@ export interface VaultIpcOptions {
   readonly onWatchError?: (error: Error) => void;
 }
 
+export interface VaultIpc {
+  /** Der offene Vault zur Kennung aus einer Ressourcen-URL; für das eigene Protokoll. */
+  vaultFor(resourceId: string): FsVaultAdapter | null;
+  close(): Promise<void>;
+}
+
 interface VaultSession {
+  /** Zufällige Kennung in den Ressourcen-URLs, neu bei jedem Öffnen. */
+  readonly resourceId: string;
   readonly adapter: FsVaultAdapter;
   readonly watch: VaultWatch;
 }
@@ -43,7 +58,7 @@ interface VaultSession {
  * Festplatte als `VAULT_CHANNELS.changed` zugeschickt. Schließt sich das Fenster, endet die
  * Beobachtung.
  */
-export function registerVaultIpc(options: VaultIpcOptions): { close(): Promise<void> } {
+export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
   const { ipcMain } = options;
   const watch = options.watch ?? watchVault;
   const sessions = new Map<number, VaultSession>();
@@ -66,6 +81,7 @@ export function registerVaultIpc(options: VaultIpcOptions): { close(): Promise<v
     await closeSession(sender.id);
     const adapter = new FsVaultAdapter(root, { trash: options.trash });
     const session: VaultSession = {
+      resourceId: randomUUID(),
       adapter,
       watch: await watch(root, {
         onChanges: (changes: VaultChange[]) => {
@@ -83,7 +99,8 @@ export function registerVaultIpc(options: VaultIpcOptions): { close(): Promise<v
         void closeSession(sender.id);
       });
     }
-    return { root, name: path.basename(root) };
+    const resourceBase = resourceBaseUrl(session.resourceId);
+    return { root, name: path.basename(root), resourceBase };
   }
 
   async function call(sender: VaultIpcSender, method: unknown, args: unknown): Promise<unknown> {
@@ -99,6 +116,12 @@ export function registerVaultIpc(options: VaultIpcOptions): { close(): Promise<v
   ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
 
   return {
+    vaultFor(resourceId) {
+      for (const session of sessions.values()) {
+        if (session.resourceId === resourceId) return session.adapter;
+      }
+      return null;
+    },
     async close() {
       ipcMain.removeHandler(VAULT_CHANNELS.open);
       ipcMain.removeHandler(VAULT_CHANNELS.call);

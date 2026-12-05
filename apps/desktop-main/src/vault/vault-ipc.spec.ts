@@ -1,4 +1,4 @@
-import { VAULT_CHANNELS, type VaultChange } from '@mycel/core';
+import { parseResourceUrl, VAULT_CHANNELS, type VaultChange, type VaultInfo } from '@mycel/core';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -65,6 +65,7 @@ describe('registerVaultIpc', () => {
     await expect(invoke(VAULT_CHANNELS.open)).resolves.toEqual({
       root,
       name: path.basename(root),
+      resourceBase: expect.stringMatching(/^mycel-file:\/\/[0-9a-f-]{36}\/$/),
     });
     await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).resolves.toBe('# Notiz');
     await invoke(VAULT_CHANNELS.call, 'write', ['Neu.md', 'neu']);
@@ -119,6 +120,24 @@ describe('registerVaultIpc', () => {
     await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).rejects.toThrow(
       'Kein Vault geöffnet.',
     );
+  });
+
+  it('hands out a vault for resource URLs only while it is open', async () => {
+    const { invoke, bridge, destroy } = setup();
+    const open = async () => {
+      const info = (await invoke(VAULT_CHANNELS.open, root)) as VaultInfo;
+      return parseResourceUrl(info.resourceBase!)!.vaultId;
+    };
+    const first = await open();
+    expect(bridge.vaultFor(first)?.root).toBe(root);
+
+    const second = await open();
+    expect(second).not.toBe(first);
+    expect(bridge.vaultFor(first)).toBeNull();
+    expect(bridge.vaultFor(second)?.root).toBe(root);
+
+    destroy();
+    expect(bridge.vaultFor(second)).toBeNull();
   });
 
   it('removes its handlers and watchers on close', async () => {

@@ -309,6 +309,13 @@ export {
   type RemoteReply,
   type RemoteTarget,
 } from './remote/remote-ipc';
+export {
+  parseResourceUrl,
+  RESOURCE_SCHEME,
+  resourceBaseUrl,
+  resourceUrl,
+  type ResourceTarget,
+} from './resource/resource-url';
 export { countNote, countText, readingMinutes, type TextCounts } from './text/word-count';
 export {
   collapseDiff,

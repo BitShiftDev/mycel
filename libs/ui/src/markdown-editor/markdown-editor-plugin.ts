@@ -6,7 +6,7 @@ import {
   Properties,
   type Workspace,
 } from '@mycel/api-v2';
-import type { MetadataCache, Vault } from '@mycel/core';
+import { resourceUrl, type MetadataCache, type Vault, type VaultFile } from '@mycel/core';
 import type { CorePlugin } from '../session/core-plugin';
 
 /**
@@ -42,6 +42,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       vault = context.vault;
       metadataCache = context.metadataCache;
       const { workbench, disposables } = context;
+      const { resourceBase } = context.info;
       const service = new MarkdownRenderService({
         vault: context.vault,
         metadataCache: context.metadataCache,
@@ -50,6 +51,21 @@ export const markdownEditorPlugin: CorePlugin = (() => {
         libraries: workbench.libraries,
         // Links in der Leseansicht melden Hover an die Seitenvorschau.
         hoverLinks: workbench.hoverLinks,
+        // Bilder, Audio und Video lädt Chromium über das Protokoll des Main-Prozesses, statt sie
+        // erst ganz in den Speicher zu holen. Liefert es eine Datei nicht aus, etwa hinter einem
+        // symbolischen Link aus dem Vault hinaus, bleibt es wie ohne Protokoll bei der Blob-URL.
+        ...(resourceBase === undefined
+          ? {}
+          : {
+              resourceUrl: async (file: VaultFile) => {
+                const url = resourceUrl(resourceBase, file.path, file.stat.mtime);
+                const served = await fetch(url, { method: 'HEAD' }).then(
+                  (response) => response.ok,
+                  () => false,
+                );
+                return served ? { url } : null;
+              },
+            }),
       });
       renderer = service;
       disposables.add(workbench.provideMarkdownRenderer(service));
