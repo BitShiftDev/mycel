@@ -14,6 +14,7 @@ import type { LeafSnapshot, TabsSnapshot } from '@mycel/api-v2';
 import { Icon } from '../icons/icon';
 import { VaultSession } from '../session/vault-session';
 import { createLeafMenu } from './leaf-actions';
+import { leafMenuItems } from './leaf-menu-items';
 import { LeafSlot } from './leaf-slot';
 import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from './tab-drag';
 
@@ -86,6 +87,7 @@ export class TabGroup {
       workbench.icons,
       report,
       workbench.bookmarks,
+      leafMenuItems(workbench, target),
     ).showAtMouseEvent(event);
   }
 

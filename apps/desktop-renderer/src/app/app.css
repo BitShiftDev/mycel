@@ -81,3 +81,19 @@
 .status-bar-item[hidden] {
   display: none;
 }
+
+/* Einträge, die selbst ein Knopf sind (Arbeitsbereich, Auswahl auslagern). */
+button.status-bar-item.mod-clickable {
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.status-bar-item.mod-clickable:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}

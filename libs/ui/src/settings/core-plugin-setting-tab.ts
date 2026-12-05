@@ -1,4 +1,5 @@
 import {
+  addDropdown,
   addTextInput,
   addToggle,
   createSettingRow,
@@ -17,11 +18,20 @@ export type CorePluginOptionField =
       /** Zeigt unter der Beschreibung, was der Wert ergibt, etwa das heutige Datum im Format. */
       readonly preview?: (value: string) => string;
     }
-  | { readonly kind: 'toggle'; readonly key: string; readonly name: string; readonly desc: string };
+  | { readonly kind: 'toggle'; readonly key: string; readonly name: string; readonly desc: string }
+  | {
+      readonly kind: 'dropdown';
+      readonly key: string;
+      readonly name: string;
+      readonly desc: string;
+      readonly entries: readonly (readonly [value: string, label: string])[];
+      /** Angezeigt, solange nichts gespeichert ist. */
+      readonly fallback: string;
+    };
 
 /**
- * Einstellungs-Tab eines Kern-Plugins mit Textfeldern und Schaltern (Bauplan 5, P4), reines DOM
- * mit den Strukturklassen der Einstellungen. Werte gehen über {@link VaultConfig} nach
+ * Einstellungs-Tab eines Kern-Plugins mit Textfeldern, Schaltern und Auswahllisten (Bauplan 5,
+ * P4), reines DOM mit den Strukturklassen der Einstellungen. Werte gehen über {@link VaultConfig} nach
  * `.mycel/<id>.json`; ein geleertes Feld wird als leerer Text gespeichert, damit die
  * Voreinstellung gilt und nicht ein älterer Wert aus `.obsidian/`.
  */
@@ -46,6 +56,21 @@ export class CorePluginSettingTab implements SettingTabContribution {
     for (const field of this.fields) {
       const row = createSettingRow(this.containerEl, { name: field.name, desc: field.desc });
       const value = options[field.key];
+      if (field.kind === 'dropdown') {
+        const stored = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+        const selected = stored || field.fallback;
+        // Ein von Hand gesetzter Wert bleibt wählbar, statt die Liste leer zu lassen.
+        const entries = field.entries.some(([entry]) => entry === selected)
+          ? field.entries
+          : [...field.entries, [selected, selected] as const];
+        addDropdown(row.controlEl, {
+          entries,
+          value: selected,
+          label: field.name,
+          onChange: (next) => this.save(field.key, next),
+        });
+        continue;
+      }
       if (field.kind === 'toggle') {
         addToggle(row.controlEl, {
           value: value === true,

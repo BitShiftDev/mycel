@@ -372,6 +372,66 @@ export class WorkspaceLayout {
     this.changed();
   }
 
+  /**
+   * Ersetzt den ganzen Inhalt durch ein gespeichertes Layout, etwa beim Laden eines
+   * Arbeitsbereichs (Bauplan 5, P4: workspaces). Hauptbereich und Seitenleisten bleiben dieselben
+   * Objekte; alle Tabs werden geschlossen und neu angelegt, mit neuen IDs, damit die Oberfläche
+   * nichts Altes wiederverwendet. Wirft `LayoutParseError`, bevor sich etwas ändert.
+   */
+  replace(json: unknown): void {
+    const parsed = parseLayout(json);
+    const removed = this.leaves();
+    for (const root of [this.main, this.left, this.right]) root.children.length = 0;
+    this.floating.length = 0;
+    this.recent = [];
+    this.active = null;
+    for (const leaf of removed) this.events.emit({ type: 'leaf-removed', leaf });
+
+    const created = new Map<LayoutLeaf, LayoutLeaf>();
+    const adopt = (target: LayoutSplit, source: LayoutSplit) => {
+      for (const child of source.children) {
+        if (child instanceof LayoutTabs) {
+          const tabs = new LayoutTabs(this.createId(), target);
+          tabs.size = child.size;
+          tabs.current = child.current;
+          for (const leaf of child.children) {
+            const copy = new LayoutLeaf(this.createId(), tabs, leaf.view);
+            tabs.children.push(copy);
+            created.set(leaf, copy);
+          }
+          target.children.push(tabs);
+        } else {
+          const split = new LayoutSplit(this.createId(), target, child.direction);
+          split.size = child.size;
+          adopt(split, child);
+          target.children.push(split);
+        }
+      }
+    };
+    this.main.direction = parsed.main.direction;
+    adopt(this.main, parsed.main);
+    for (const side of ['left', 'right'] as const) {
+      this[side].collapsed = parsed[side].collapsed;
+      this[side].size = parsed[side].size;
+      adopt(this[side], parsed[side]);
+    }
+    for (const source of parsed.floating) {
+      const window = new LayoutWindow(this.createId(), source.bounds);
+      window.direction = source.direction;
+      adopt(window, source);
+      this.floating.push(window);
+    }
+    for (const leaf of created.values()) this.events.emit({ type: 'leaf-added', leaf });
+
+    if (this.leaves(this.main).length === 0) this.addEmptyMainLeaf();
+    const active =
+      (parsed.active ? created.get(parsed.active) : undefined) ?? this.leaves(this.main)[0];
+    this.active = active ?? null;
+    this.recent = active ? [active] : [];
+    this.events.emit({ type: 'active-leaf-changed', leaf: this.active });
+    this.changed();
+  }
+
   toJSON(): LayoutJson {
     const sized = (item: LayoutSplit | LayoutTabs) => (item.size === 1 ? {} : { size: item.size });
     const node = (item: LayoutSplit | LayoutTabs): SplitJson | TabsJson =>

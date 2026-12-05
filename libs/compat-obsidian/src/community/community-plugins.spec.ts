@@ -245,6 +245,13 @@ describe('CommunityPlugins', () => {
     });
     expect(app.internalPlugins.getEnabledPluginById('bases')).toBeNull();
     expect(app.internalPlugins.getEnabledPluginById('canvas')?.id).toBe('canvas');
+    for (const id of ['file-recovery', 'note-composer', 'workspaces']) {
+      expect(app.internalPlugins.getEnabledPluginById(id)?.id).toBe(id);
+    }
+    expect(app.internalPlugins.getEnabledPluginById('note-composer')?.options).toEqual({
+      replacementText: 'link',
+      template: '',
+    });
     // Der Graph ist aktiv und liefert seine Einstellungen samt Voreinstellungen.
     expect(app.internalPlugins.getEnabledPluginById('graph')?.options).toMatchObject({
       showTags: false,

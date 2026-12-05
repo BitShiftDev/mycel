@@ -84,6 +84,7 @@ export {
   type WorkspaceLayout,
 } from '@mycel/core';
 export {
+  extractMetadata,
   getFrontMatterInfo,
   parseYaml,
   sanitizeToFragment,
@@ -326,3 +327,45 @@ export {
   type PrismApi,
 } from './libraries/external-libraries';
 export type { ScriptLoader, ScriptOptions } from './libraries/script-loader';
+export {
+  markdownViewsOf,
+  readCurrent,
+  saveOpenEditors,
+  VaultChanges,
+} from './editor/vault-changes';
+export {
+  collapseDiff,
+  DEFAULT_FILE_RECOVERY_SETTINGS,
+  diffLines,
+  FileRecovery,
+  fileRecoverySettingsFromJson,
+  MemorySnapshotStorage,
+  type DiffRow,
+  type FileRecoverySettings,
+  type RecoverableFile,
+  type Snapshot,
+  type SnapshotStorage,
+} from '@mycel/core';
+export { IndexedDbSnapshotStorage } from './recovery/indexed-db-snapshot-storage';
+export {
+  restoreAsCopy,
+  restoreSnapshot,
+  type RestoredSnapshot,
+  type RestoreHost,
+} from './recovery/restore-snapshot';
+export { LayoutParseError, SavedWorkspaces, type SavedWorkspace } from '@mycel/core';
+export { headingSectionAt, noteNameFromText, noteNameProblem } from './composer/composer-text';
+export {
+  extractedNotePath,
+  extractSelection,
+  mergeNotes,
+  type ComposeResult,
+  type ExtractOptions,
+  type ExtractTarget,
+  type NoteComposerHost,
+} from './composer/note-composer';
+export {
+  noteComposerSettingsFromJson,
+  type NoteComposerSettings,
+  type ReplacementText,
+} from './composer/note-composer-settings';

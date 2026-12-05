@@ -241,3 +241,58 @@
   margin: 4px -4px -4px;
   padding: 6px 10px;
 }
+
+/* Dialog „Arbeitsbereiche“ (libs/ui, internes Plugin `workspaces`). */
+.modal.mycel-workspaces {
+  width: 640px;
+}
+
+.mycel-workspaces button.modal-close-button {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.mycel-workspaces button.modal-close-button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mycel-workspaces-new {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.mycel-workspaces-new input,
+.mycel-workspaces .setting-item-control input {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 14px;
+}
+
+.mycel-workspaces-new input {
+  flex: 1;
+}
+
+.mycel-workspaces-status {
+  color: var(--text-error);
+  font-size: 13px;
+}
+
+.mycel-workspaces-status:empty {
+  display: none;
+}
+
+.mycel-workspaces .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.mycel-workspaces-empty {
+  color: var(--text-muted);
+}

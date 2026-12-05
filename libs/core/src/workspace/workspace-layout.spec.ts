@@ -360,3 +360,44 @@ describe('WorkspaceLayout', () => {
     ).toThrow(/doppelt/);
   });
 });
+
+describe('WorkspaceLayout.replace', () => {
+  it('legt alle Tabs neu an, mit neuen IDs und denselben Wurzeln', () => {
+    const { layout, events } = setup();
+    layout.setViewState(layout.getLeaf(), { type: 'markdown', state: { file: 'A.md' } });
+    layout.setViewState(layout.getLeaf('split'), { type: 'markdown', state: { file: 'B.md' } });
+    layout.openWindow();
+    layout.setDockCollapsed('right', false);
+    const saved = layout.toJSON();
+    const { main, right } = layout;
+    const old = new Set(layout.leaves().map((leaf) => leaf.id));
+    layout.setDockCollapsed('right', true);
+    events.length = 0;
+
+    layout.replace(saved);
+
+    expect(layout.main).toBe(main);
+    expect(right.collapsed).toBe(false);
+    expect(layout.leaves().map((leaf) => leaf.view.state?.['file'])).toEqual([
+      'A.md',
+      'B.md',
+      undefined,
+    ]);
+    expect(layout.leaves().some((leaf) => old.has(leaf.id))).toBe(false);
+    expect(layout.floating).toHaveLength(1);
+    expect(shape(layout.main).startsWith('v(')).toBe(true);
+    expect(layout.activeLeaf?.view.state?.['file']).toBe('A.md');
+    expect(events.filter((event) => event.startsWith('leaf-removed'))).toHaveLength(3);
+    expect(events.filter((event) => event.startsWith('leaf-added'))).toHaveLength(3);
+    // Die neuen Knoten hängen richtig: Schließen räumt sie wie gewohnt auf.
+    layout.detachLeaf(layout.leaves()[1]!);
+    expect(layout.leaves(layout.main)).toHaveLength(1);
+  });
+
+  it('ändert nichts bei kaputtem JSON', () => {
+    const { layout } = setup();
+    const before = layout.leaves();
+    expect(() => layout.replace({ version: 7 })).toThrow(LayoutParseError);
+    expect(layout.leaves()).toEqual(before);
+  });
+});

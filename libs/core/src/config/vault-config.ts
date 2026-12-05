@@ -94,7 +94,13 @@ const EMPTY_FILES: ConfigFiles = {
  * Mycel schreibt Änderungen nach `.mycel/` (Bauplan 5, P4). Plugins lesen sie über
  * `app.internalPlugins`.
  */
-export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = ['daily-notes', 'graph', 'templates'];
+export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = [
+  'daily-notes',
+  'file-recovery',
+  'graph',
+  'note-composer',
+  'templates',
+];
 
 /** Einstellungsdateien eines Kern-Plugins. */
 interface PluginConfigFiles {

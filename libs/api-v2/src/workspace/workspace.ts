@@ -13,7 +13,7 @@ import {
   type Unsubscribe,
   type ViewState,
   type WindowBounds,
-  type WorkspaceLayout,
+  WorkspaceLayout,
 } from '@mycel/core';
 import { EmptyView, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
@@ -73,6 +73,8 @@ export class Workspace {
   private readonly onError: (error: unknown) => void;
   private readonly subscriptions: Unsubscribe[];
   private disposed = false;
+  /** Läuft, solange {@link replaceLayout} arbeitet; weitere Aufrufe warten. */
+  private replacing: Promise<void> = Promise.resolve();
 
   constructor(options: WorkspaceOptions) {
     this.layout = options.layout;
@@ -262,6 +264,27 @@ export class Workspace {
     const leaf = this.leafOf(this.layout.createDockLeaf(side, false));
     await leaf.setViewState({ type });
     return leaf;
+  }
+
+  /**
+   * Lädt ein anderes Layout, etwa einen gespeicherten Arbeitsbereich: Alle Views schließen (und
+   * speichern) zuerst, dann entstehen die neuen. So liest keine neue View eine Datei, bevor die
+   * alte sie geschrieben hat. Wirft `LayoutParseError`, ohne etwas zu schließen.
+   */
+  replaceLayout(json: unknown): Promise<void> {
+    const result = this.replacing.then(async () => {
+      WorkspaceLayout.fromJSON(json);
+      await Promise.all(
+        [...this.leaves.values()].map((leaf) =>
+          leaf.enqueue(() => this.closeView(leaf)).catch(this.onError),
+        ),
+      );
+      if (this.disposed) return;
+      this.layout.replace(json);
+      await this.whenIdle();
+    });
+    this.replacing = result.catch(() => undefined);
+    return result;
   }
 
   /** Titel und Icons haben sich geändert; die Shell zeichnet die Tab-Leisten neu. */

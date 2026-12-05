@@ -16,12 +16,14 @@ import {
   dailyNotesPlugin,
   fileExplorerPlugin,
   filePropertiesPlugin,
+  fileRecoveryPlugin,
   footnotesPlugin,
   GRAPH_LAYOUT_FACTORY,
   graphPlugin,
   localGraphPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
+  noteComposerPlugin,
   outgoingLinkPlugin,
   outlinePlugin,
   pagePreviewPlugin,
@@ -36,6 +38,7 @@ import {
   VAULT_BRIDGE,
   wordCountPlugin,
   workspaceCommandsPlugin,
+  workspacesPlugin,
 } from '@mycel/ui';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
 import { createElectronVaultBridge } from './electron-vault-bridge';
@@ -96,8 +99,12 @@ export const appConfig: ApplicationConfig = {
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.
         dailyNotesPlugin,
         templatesPlugin,
-        // Vor den Community-Plugins, damit der eigene Eintrag in der Statusleiste vorn steht.
+        noteComposerPlugin,
+        // Nach dem Layout: sichert die Dateien der wiederhergestellten Tabs.
+        fileRecoveryPlugin,
+        // Vor den Community-Plugins, damit die eigenen Einträge in der Statusleiste vorn stehen.
         wordCountPlugin,
+        workspacesPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,

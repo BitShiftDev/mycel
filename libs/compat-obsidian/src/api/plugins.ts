@@ -1,6 +1,8 @@
 import {
   dailyNoteSettingsFromJson,
+  fileRecoverySettingsFromJson,
   graphOptionsFromJson,
+  noteComposerSettingsFromJson,
   templatesSettingsFromJson,
 } from '@mycel/api-v2';
 import type { App } from './app';
@@ -131,7 +133,9 @@ export type InternalPluginOptionsSource = (id: string) => Record<string, unknown
  */
 const OPTION_PARSERS: Readonly<Record<string, (json: Record<string, unknown>) => object>> = {
   'daily-notes': dailyNoteSettingsFromJson,
+  'file-recovery': fileRecoverySettingsFromJson,
   graph: graphOptionsFromJson,
+  'note-composer': noteComposerSettingsFromJson,
   templates: templatesSettingsFromJson,
 };
 
@@ -156,12 +160,12 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['daily-notes', 'Tägliche Notizen', true],
   ['editor-status', 'Editor-Status', false],
   ['file-explorer', 'Dateibaum', true],
-  ['file-recovery', 'Dateiwiederherstellung', false],
+  ['file-recovery', 'Dateiwiederherstellung', true],
   ['footnotes', 'Fußnoten', true],
   ['global-search', 'Suche', true],
   ['graph', 'Graph', true],
   ['markdown-importer', 'Markdown-Import', false],
-  ['note-composer', 'Notizen zusammenführen', false],
+  ['note-composer', 'Notizen zusammenführen', true],
   ['outgoing-link', 'Ausgehende Links', true],
   ['outline', 'Gliederung', true],
   ['page-preview', 'Seitenvorschau', true],
@@ -176,7 +180,7 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['templates', 'Vorlagen', true],
   ['webviewer', 'Webviewer', false],
   ['word-count', 'Wortzähler', true],
-  ['workspaces', 'Arbeitsbereiche', false],
+  ['workspaces', 'Arbeitsbereiche', true],
   ['zk-prefixer', 'Zettelkasten-Präfix', false],
 ];
 

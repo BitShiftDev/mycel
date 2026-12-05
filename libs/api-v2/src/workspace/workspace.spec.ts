@@ -240,3 +240,30 @@ describe('Workspace', () => {
     expect(FileView.log.filter((entry) => entry === 'close')).toHaveLength(2);
   });
 });
+
+describe('Workspace.replaceLayout', () => {
+  it('schließt erst alle Views und baut dann das neue Layout auf', async () => {
+    const { workspace } = setup();
+    await workspace.openFile('a.md');
+    const saved = workspace.serialize();
+    await workspace.openFile('b.md');
+    const old = workspace.activeLeaf!;
+    FileView.log = [];
+
+    await workspace.replaceLayout(saved);
+
+    expect(FileView.log).toEqual(['close', 'open', 'state a.md']);
+    expect(old.containerEl.isConnected).toBe(false);
+    expect(workspace.getActiveFile()).toBe('a.md');
+    expect(workspace.activeLeaf?.view).toBeInstanceOf(FileView);
+    await workspace.dispose();
+  });
+
+  it('lässt bei einem unbrauchbaren Layout alles offen', async () => {
+    const { workspace } = setup();
+    const leaf = await workspace.openFile('a.md');
+    await expect(workspace.replaceLayout({})).rejects.toThrow(/ungültig/);
+    expect(leaf.view).toBeInstanceOf(FileView);
+    await workspace.dispose();
+  });
+});

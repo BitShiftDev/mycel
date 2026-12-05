@@ -1,0 +1,179 @@
+/* Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.workspace-leaf-content[data-type='file-recovery'] > .view-content {
+  padding: 0;
+  container-type: inline-size;
+}
+
+.mycel-recovery {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) 3fr;
+  height: 100%;
+  font-size: 0.875rem;
+}
+
+.mycel-recovery-empty {
+  grid-column: 1 / -1;
+  padding: 24px;
+  color: var(--text-muted);
+}
+
+.mycel-recovery-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+  border-inline-end: 1px solid var(--background-modifier-border);
+}
+
+.mycel-recovery :is(.mycel-recovery-actions button, .mycel-recovery-capture, input) {
+  padding: 6px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.mycel-recovery button {
+  cursor: pointer;
+}
+
+.mycel-recovery :is(.mycel-recovery-actions button, .mycel-recovery-capture):hover {
+  background: var(--interactive-hover);
+}
+
+.mycel-recovery .mycel-recovery-actions button.mod-cta {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.mycel-recovery .mycel-recovery-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mycel-recovery :is(button, input):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.mycel-recovery input {
+  background: var(--background-modifier-form-field);
+}
+
+.mycel-recovery ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mycel-recovery .mycel-recovery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mycel-recovery .mycel-recovery-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mycel-recovery .mycel-recovery-item.is-active {
+  background: var(--background-modifier-active-hover);
+}
+
+.mycel-recovery-name,
+.mycel-recovery-item .mycel-recovery-detail {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mycel-recovery-detail {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.mycel-recovery .mod-deleted {
+  color: var(--text-error);
+}
+
+.mycel-recovery-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 12px;
+}
+
+.mycel-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mycel-recovery .mycel-recovery-actions .mycel-recovery-toggle[aria-pressed='true'] {
+  background: var(--background-modifier-active-hover);
+}
+
+.mycel-recovery-text {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 0;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  font-family: var(--font-monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+pre.mycel-recovery-text {
+  padding-inline: 8px;
+}
+
+.mycel-recovery-text div {
+  padding-inline: 8px;
+}
+
+.mycel-recovery-text span {
+  display: inline-block;
+  width: 2ch;
+}
+
+.mycel-recovery-text .mod-added {
+  background: color-mix(in oklab, var(--text-success) 16%, transparent);
+}
+
+.mycel-recovery-text .mod-removed {
+  background: color-mix(in oklab, var(--text-error) 16%, transparent);
+}
+
+.mycel-recovery-text .mycel-recovery-gap {
+  color: var(--text-muted);
+}
+
+/* In schmalen Bereichen untereinander. */
+@container (max-width: 640px) {
+  .mycel-recovery {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  }
+}

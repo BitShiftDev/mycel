@@ -1,4 +1,10 @@
-import type { Bookmarks, IconRegistry, Workspace, WorkspaceLeaf } from '@mycel/api-v2';
+import type {
+  Bookmarks,
+  IconRegistry,
+  MenuItemOptions,
+  Workspace,
+  WorkspaceLeaf,
+} from '@mycel/api-v2';
 import { Menu } from '@mycel/api-v2';
 import { toggleFileBookmark } from '../bookmarks/bookmark-actions';
 
@@ -13,7 +19,7 @@ export function isAloneInWindow(workspace: Workspace, leaf: WorkspaceLeaf): bool
 
 /**
  * Das Kontextmenü eines Tabs: teilen, in ein eigenes Fenster verschieben, anheften, schließen,
- * bei Dateien auch das Lesezeichen. Dieselben Aktionen gibt es als Befehle
+ * bei Dateien auch das Lesezeichen und Einträge anderer interner Plugins (`extra`). Dieselben Aktionen gibt es als Befehle
  * (`workspaceCommandsPlugin`, `bookmarks:bookmark-current-view`), damit nichts nur per Ziehen
  * erreichbar ist.
  */
@@ -23,6 +29,7 @@ export function createLeafMenu(
   icons: IconRegistry,
   report: ReportError,
   bookmarks: Bookmarks | null = null,
+  extra: readonly MenuItemOptions[] = [],
 ): Menu {
   const pinned = leaf.model.view.pinned === true;
   const file = leaf.getViewState().state?.['file'];
@@ -37,6 +44,8 @@ export function createLeafMenu(
       })
       .addSeparator();
   }
+  for (const item of extra) menu.addItem(item);
+  if (extra.length > 0) menu.addSeparator();
   return menu
     .addItem({
       title: 'Rechts teilen',

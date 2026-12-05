@@ -1,0 +1,127 @@
+@if (files(); as all) {
+  @if (all.length === 0 && !selectedPath()) {
+    <div class="mycel-recovery-empty">
+      Noch keine früheren Versionen. Mycel sichert Notizen und Canvas beim Öffnen und nach
+      Änderungen höchstens alle {{ intervalMinutes() }} Minuten.
+    </div>
+  } @else {
+    <nav class="mycel-recovery-column mycel-recovery-files" aria-label="Dateien mit Versionen">
+      <input
+        type="search"
+        class="mycel-recovery-filter"
+        placeholder="Dateien filtern …"
+        aria-label="Dateien filtern"
+        [value]="filter()"
+        (input)="setFilter($event)"
+      />
+      <ul>
+        @for (file of visibleFiles(); track file.path) {
+          <li>
+            <button
+              type="button"
+              class="mycel-recovery-item"
+              [class.is-active]="file.path === selectedPath()"
+              [attr.aria-current]="file.path === selectedPath() ? 'true' : null"
+              [attr.title]="file.path"
+              (click)="selectFile(file.path)"
+            >
+              <span class="mycel-recovery-name">{{ name(file.path) }}</span>
+              <span class="mycel-recovery-detail">
+                {{ count(file.count) }}
+                @if (!file.exists) {
+                  · <span class="mod-deleted">gelöscht</span>
+                }
+                @if (folder(file.path); as parent) {
+                  · {{ parent }}
+                }
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="mycel-recovery-detail">Keine Datei passt zum Filter.</li>
+        }
+      </ul>
+    </nav>
+
+    <nav class="mycel-recovery-column mycel-recovery-versions" aria-label="Versionen">
+      @if (detail(); as selected) {
+        @if (selected.current !== null) {
+          <button type="button" class="mycel-recovery-capture" (click)="captureNow(selected.path)">
+            Jetzt sichern
+          </button>
+        }
+        <ul>
+          @for (item of selected.snapshots; track item.time) {
+            <li>
+              <button
+                type="button"
+                class="mycel-recovery-item"
+                [class.is-active]="item.time === snapshot()?.time"
+                [attr.aria-current]="item.time === snapshot()?.time ? 'true' : null"
+                (click)="selectSnapshot(item)"
+              >
+                <span class="mycel-recovery-name">{{ time(item.time) }}</span>
+                @if (item.data === selected.current) {
+                  <span class="mycel-recovery-detail">wie die heutige Fassung</span>
+                }
+              </button>
+            </li>
+          } @empty {
+            <li class="mycel-recovery-detail">Zu dieser Datei gibt es noch keine Version.</li>
+          }
+        </ul>
+      }
+    </nav>
+
+    <section class="mycel-recovery-preview" aria-label="Vorschau der Version">
+      @if (snapshot(); as shown) {
+        @let deleted = detail()?.current === null;
+        <div class="mycel-recovery-actions">
+          <button type="button" class="mod-cta" [disabled]="identical()" (click)="restore(shown)">
+            Wiederherstellen
+          </button>
+          <button type="button" (click)="restoreCopy(shown)">Als Kopie anlegen</button>
+          <button type="button" (click)="copy(shown)">Text kopieren</button>
+          @if (!deleted) {
+            <button type="button" (click)="openFile(shown.path)">Datei öffnen</button>
+            <button
+              type="button"
+              class="mycel-recovery-toggle"
+              [attr.aria-pressed]="showText()"
+              (click)="showText.set(!showText())"
+            >
+              Ganzer Text
+            </button>
+          }
+        </div>
+        @if (rows(); as lines) {
+          <p class="mycel-recovery-detail">
+            Beim Wiederherstellen kommen die Zeilen mit „+“ dazu, die mit „−“ fallen weg.
+          </p>
+          <div class="mycel-recovery-text">
+            @for (row of lines; track $index) {
+              @switch (row.kind) {
+                @case ('gap') {
+                  <div class="mycel-recovery-gap">⋯ {{ row.count }} unveränderte Zeilen</div>
+                }
+                @case ('added') {
+                  <div class="mod-added"><span aria-label="dazu">+</span>{{ row.text }}</div>
+                }
+                @case ('removed') {
+                  <div class="mod-removed"><span aria-label="weg">−</span>{{ row.text }}</div>
+                }
+                @case ('same') {
+                  <div><span></span>{{ row.text }}</div>
+                }
+              }
+            }
+          </div>
+        } @else {
+          <pre class="mycel-recovery-text">{{ shown.data }}</pre>
+        }
+      }
+    </section>
+  }
+} @else {
+  <div class="mycel-recovery-empty">Versionen werden geladen …</div>
+}

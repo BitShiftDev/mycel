@@ -260,6 +260,13 @@ export {
 } from './vault/vault-ipc';
 export { LayoutParseError, type LayoutJson, type WindowJson } from './workspace/layout-json';
 export {
+  renameLayoutPaths,
+  SavedWorkspaces,
+  WORKSPACES_FILE,
+  type SavedWorkspace,
+  type SavedWorkspacesOptions,
+} from './workspace/saved-workspaces';
+export {
   DEFAULT_DOCK_SIZE,
   DEFAULT_WINDOW_BOUNDS,
   EMPTY_VIEW_TYPE,
@@ -287,3 +294,27 @@ export {
   type HttpResponse,
 } from './http/http-ipc';
 export { countNote, countText, readingMinutes, type TextCounts } from './text/word-count';
+export {
+  collapseDiff,
+  diffLines,
+  type DiffGap,
+  type DiffKind,
+  type DiffLine,
+  type DiffRow,
+} from './text/line-diff';
+export {
+  DEFAULT_FILE_RECOVERY_SETTINGS,
+  FileRecovery,
+  fileRecoverySettingsFromJson,
+  MAX_SNAPSHOT_LENGTH,
+  RECOVERABLE_EXTENSIONS,
+  type FileRecoveryOptions,
+  type FileRecoverySettings,
+  type RecoverableFile,
+} from './recovery/file-recovery';
+export {
+  MemorySnapshotStorage,
+  type Snapshot,
+  type SnapshotKey,
+  type SnapshotStorage,
+} from './recovery/snapshot-storage';
