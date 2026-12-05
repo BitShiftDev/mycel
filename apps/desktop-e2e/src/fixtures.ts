@@ -11,6 +11,8 @@ import path from 'node:path';
 
 const root = path.resolve(__dirname, '../../..');
 const mainEntry = path.join(root, 'dist/desktop-main/main.cjs');
+/** Programm aus einem Paket (`npm run package`) statt des Builds mit dem Electron des Projekts. */
+const packagedApp = process.env['MYCEL_APP_EXECUTABLE'];
 
 interface AppFixtures {
   /** Die gestartete Electron-App, nach jedem Test beendet. */
@@ -23,13 +25,15 @@ interface AppFixtures {
 
 export const test = base.extend<AppFixtures>({
   app: async ({}, use) => {
-    if (!existsSync(mainEntry)) {
-      throw new Error(`${mainEntry} fehlt. Vorher \`npm run build\` ausführen.`);
+    if (!existsSync(packagedApp ?? mainEntry)) {
+      throw new Error(`${packagedApp ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
     }
     // Frisches Profil je Test: unabhängig von einer offenen Mycel-Instanz und vom echten Profil.
     const userDataDir = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-profile-'));
     const app = await electron.launch({
-      args: [root],
+      ...(packagedApp
+        ? { executablePath: path.resolve(root, packagedApp), args: [] }
+        : { args: [root] }),
       cwd: root,
       env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: userDataDir },
     });

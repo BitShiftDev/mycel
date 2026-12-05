@@ -1,0 +1,37 @@
+# Pakete für die Desktop-App (Bauplan 8, App-Shell). Aufruf: npm run package
+appId: app.mycel.desktop
+productName: Mycel
+
+directories:
+  output: release
+
+# Das Electron aus node_modules verwenden, statt dieselbe Version noch einmal herunterzuladen.
+electronDist: node_modules/electron/dist
+
+# @parcel/watcher bringt fertige Node-API-Binaries mit; neu übersetzt werden muss nichts.
+npmRebuild: false
+
+# Renderer und Main-Prozess sind gebündelt. Aus node_modules lädt zur Laufzeit nur der Watcher
+# (`external` in tools/build-main.mjs); alle anderen Abhängigkeiten blieben ungenutzt im Paket.
+files:
+  - package.json
+  - LICENSE
+  - dist/desktop-main/main.cjs
+  - dist/desktop-renderer/**/*
+  - '!node_modules/**/*'
+  - node_modules/@parcel/watcher*/**/*
+  - node_modules/detect-libc/**/*
+  - node_modules/is-glob/**/*
+  - node_modules/is-extglob/**/*
+  - node_modules/picomatch/**/*
+
+linux:
+  target: AppImage
+  category: Office
+  # Fenster tragen den Namen aus `desktopName` (package.json); so ordnet die Arbeitsfläche sie dem
+  # Menüeintrag zu.
+  syncDesktopName: true
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+# Noch kein Veröffentlichungsweg: nie automatisch irgendwohin hochladen.
+publish: null

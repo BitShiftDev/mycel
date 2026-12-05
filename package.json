@@ -6,6 +6,7 @@
   "private": true,
   "license": "MPL-2.0",
   "main": "dist/desktop-main/main.cjs",
+  "desktopName": "mycel.desktop",
   "packageManager": "npm@12.2.3",
   "engines": {
     "node": ">=22.22.0"
@@ -17,6 +18,7 @@
     "build:renderer": "ng build",
     "build:main": "node tools/build-main.mjs",
     "electron": "electron .",
+    "package": "npm run build && electron-builder --linux --publish never",
     "test": "npm run test:libs && npm run test:renderer",
     "test:libs": "vitest run",
     "test:renderer": "ng test --watch=false",
@@ -75,6 +77,7 @@
     "acorn": "^8.19.0",
     "acorn-walk": "^8.3.5",
     "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.0",
     "obsidian": "^1.14.4",

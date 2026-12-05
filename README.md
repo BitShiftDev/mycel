@@ -47,6 +47,12 @@ npm run dev
 
 `npm run dev` startet die App im Entwicklungsmodus. Beim ersten Start lädt Electron sein Binary nach.
 
+Unter Linux baut dieser Befehl ein AppImage nach `release/`:
+
+```bash
+npm run package
+```
+
 ## Mitmachen
 
 Beiträge sind willkommen. Bitte vorher [CONTRIBUTING.md](CONTRIBUTING.md) lesen: Mycel folgt einer
