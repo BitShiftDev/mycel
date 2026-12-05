@@ -71,7 +71,7 @@ export const CODE_BLOCK_SORT_ORDER = -100;
  */
 export class PostProcessorRegistry {
   private readonly entries: Entry[] = [];
-  private readonly languages = new Set<string>();
+  private readonly languages = new Map<string, PostProcessor>();
   private sequence = 0;
 
   /** Kleinere `sortOrder` läuft früher; bei Gleichstand gilt die Reihenfolge der Anmeldung. */
@@ -96,8 +96,9 @@ export class PostProcessorRegistry {
   ): Disposable {
     const key = language.toLowerCase();
     if (this.languages.has(key)) throw new DuplicateCodeBlockError(language);
-    this.languages.add(key);
-    const registration = this.register(codeBlockProcessor(key, handler), sortOrder);
+    const processor = codeBlockProcessor(key, handler);
+    this.languages.set(key, processor);
+    const registration = this.register(processor, sortOrder);
     return toDisposable(() => {
       registration.dispose();
       this.languages.delete(key);
@@ -107,6 +108,11 @@ export class PostProcessorRegistry {
   /** Ob ein Handler Codeblöcke dieser Sprache rendert. */
   hasCodeBlock(language: string): boolean {
     return this.languages.has(language.toLowerCase());
+  }
+
+  /** Die Codeblock-Processor nach Sprache (kleingeschrieben). */
+  codeBlocks(): ReadonlyMap<string, PostProcessor> {
+    return this.languages;
   }
 
   /** Alle Post-Processor in Ausführungsreihenfolge. */

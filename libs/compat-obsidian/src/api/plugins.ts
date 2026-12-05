@@ -7,6 +7,7 @@ import {
 } from '@mycel/api-v2';
 import type { App } from './app';
 import { BookmarksInstance, type BookmarksSource } from './bookmarks-instance';
+import { Events } from './events';
 import type { Plugin, PluginManifest } from './plugin';
 
 /**
@@ -127,12 +128,25 @@ export interface InternalPluginInstance {
 /** Liest die rohen Einstellungen eines Kern-Plugins, in der App aus `VaultConfig`. */
 export type InternalPluginOptionsSource = (id: string) => Record<string, unknown>;
 
+type OptionParser = (json: Record<string, unknown>) => object;
+
+/** Nur was in der Datei steht, geprüft wie von Mycel selbst gelesen. */
+function onlyStored(parse: OptionParser): OptionParser {
+  return (json) => {
+    const parsed = parse(json) as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.entries(json).map(([key, value]) => [key, key in parsed ? parsed[key] : value]),
+    );
+  };
+}
+
 /**
- * Einstellungen mit Voreinstellungen: Calendar, Periodic Notes oder Natural Language Dates lesen
- * etwa `options.format` der täglichen Notizen und erwarten dort ein Format, keinen leeren Wert.
+ * Die Einstellungen der Kern-Plugins, wie Plugins sie lesen. Bei den täglichen Notizen fehlen
+ * Voreinstellungen: Plugins ergänzen sie selbst und halten gesetzte Werte für eine eigene
+ * Einrichtung des Nutzers; Periodic Notes übernimmt sie dann und scheiterte daran.
  */
-const OPTION_PARSERS: Readonly<Record<string, (json: Record<string, unknown>) => object>> = {
-  'daily-notes': dailyNoteSettingsFromJson,
+const OPTION_PARSERS: Readonly<Record<string, OptionParser>> = {
+  'daily-notes': onlyStored(dailyNoteSettingsFromJson),
   'file-recovery': fileRecoverySettingsFromJson,
   graph: graphOptionsFromJson,
   'note-composer': noteComposerSettingsFromJson,
@@ -143,6 +157,14 @@ export interface InternalPluginWrapper {
   readonly enabled: boolean;
   readonly instance: InternalPluginInstance;
   readonly _loaded: boolean;
+  /**
+   * Ein- und Ausschalten eines Kern-Plugins aus einem Plugin heraus bleibt ohne Wirkung: Was in
+   * Mycel läuft, entscheidet der Nutzer. Plugins rufen es auch nur, um eigene Eingriffe
+   * wirksam zu machen (Leaflet bei der Seitenvorschau).
+   */
+  enable(): Promise<void>;
+  disable(): Promise<void>;
+  load(): Promise<void>;
 }
 
 /**
@@ -184,6 +206,27 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
   ['zk-prefixer', 'Zettelkasten-Präfix', false],
 ];
 
+/** Eine Instanz mit Ereignissen: Plugins hören auch auf Kern-Plugins, die nie eines melden. */
+class CorePluginInstance extends Events implements InternalPluginInstance {
+  /** Nur beim Sync: leer, also läuft nichts. Smart Connections liest den Text ungeprüft. */
+  declare readonly syncStatus?: string;
+  readonly #options: () => Record<string, unknown>;
+
+  constructor(
+    readonly id: string,
+    readonly name: string,
+    options: () => Record<string, unknown>,
+  ) {
+    super();
+    this.#options = options;
+    if (id === 'sync') Object.defineProperty(this, 'syncStatus', { value: '' });
+  }
+
+  get options(): Record<string, unknown> {
+    return this.#options();
+  }
+}
+
 /** Weitere Quellen für Kern-Plugins mit eigener Instanz. */
 export interface InternalPluginSources {
   readonly bookmarks?: BookmarksSource;
@@ -197,14 +240,10 @@ function createInstance(
 ): InternalPluginInstance {
   if (id === 'bookmarks') return new BookmarksInstance(name, sources.bookmarks ?? (() => null));
   const parse = OPTION_PARSERS[id];
-  return {
-    id,
-    name,
-    get options() {
-      return parse ? { ...parse(source(id)) } : {};
-    },
-  };
+  return new CorePluginInstance(id, name, () => (parse ? { ...parse(source(id)) } : {}));
 }
+
+const ignore = (): Promise<void> => Promise.resolve();
 
 /**
  * Inoffiziell (Bauplan 6.2, Stufe 3; im Korpus 29 von 100): `app.internalPlugins`. Plugins fragen
@@ -224,7 +263,14 @@ export class InternalPlugins {
     this.plugins = Object.fromEntries(
       INTERNAL_PLUGINS.map(([id, name, enabled]) => [
         id,
-        { enabled, _loaded: enabled, instance: createInstance(id, name, options, sources) },
+        {
+          enabled,
+          _loaded: enabled,
+          instance: createInstance(id, name, options, sources),
+          enable: ignore,
+          disable: ignore,
+          load: ignore,
+        },
       ]),
     );
   }

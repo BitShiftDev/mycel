@@ -13,6 +13,11 @@ import { MetadataCache } from '../vault/metadata-cache';
 import { Vault } from '../vault/vault';
 import { Workspace } from '../workspace/workspace';
 import { bindWorkbench, workbenchOf } from './app-context';
+import { AppSetting } from './app-setting';
+import { EmbedRegistryShim } from './embed-registry';
+import { HotkeyManager } from './hotkey-manager';
+import { ViewRegistryShim } from './view-registry';
+import { createMemorySecretBackend, SecretStorage, type SecretBackend } from './secret-storage';
 import { Commands } from './commands';
 import { CustomCss } from './custom-css';
 import { MetadataTypeManager } from './metadata-type-manager';
@@ -29,6 +34,8 @@ export interface AppServices {
   readonly basePath?: string;
   /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
   readonly configDir?: string;
+  /** Speicher für `app.secretStorage`; Standard: nur im Arbeitsspeicher. */
+  readonly secrets?: SecretBackend;
 }
 
 interface AppParts {
@@ -45,6 +52,11 @@ const customCssByApp = new WeakMap<App, CustomCss>();
 const pluginsByApp = new WeakMap<App, Plugins>();
 const internalPluginsByApp = new WeakMap<App, InternalPlugins>();
 const typeManagers = new WeakMap<App, MetadataTypeManager>();
+const secretStorages = new WeakMap<App, SecretStorage>();
+const hotkeyManagers = new WeakMap<App, HotkeyManager>();
+const viewRegistries = new WeakMap<App, ViewRegistryShim>();
+const embedRegistries = new WeakMap<App, EmbedRegistryShim>();
+const settingsByApp = new WeakMap<App, AppSetting>();
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -102,6 +114,49 @@ export class App {
       commandsByApp.set(this, commands);
     }
     return commands;
+  }
+
+  /** API-Schlüssel und Passwörter von Plugins, siehe {@link SecretStorage}. */
+  get secretStorage(): SecretStorage {
+    return once(
+      secretStorages,
+      this,
+      () => new SecretStorage(services.get(this)?.secrets ?? createMemorySecretBackend()),
+    );
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): Kennung des Vaults. Plugins benennen damit ihre
+   * IndexedDB-Datenbanken (Notebook Navigator), deshalb je Vault-Ordner dieselbe.
+   */
+  get appId(): string {
+    const source = services.get(this);
+    return vaultId(source?.basePath ?? source?.vault.name ?? '');
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Kürzel der Befehle, siehe {@link HotkeyManager}. */
+  get hotkeyManager(): HotkeyManager {
+    return once(hotkeyManagers, this, () => new HotkeyManager(workbenchOf(this)));
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): View-Typen, siehe {@link ViewRegistryShim}. */
+  get viewRegistry(): ViewRegistryShim {
+    return once(viewRegistries, this, () => new ViewRegistryShim(workbenchOf(this)));
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Einbettungen, siehe {@link EmbedRegistryShim}. */
+  get embedRegistry(): EmbedRegistryShim {
+    return once(embedRegistries, this, () => new EmbedRegistryShim());
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): der Einstellungsdialog, siehe {@link AppSetting}. */
+  get setting(): AppSetting {
+    return once(settingsByApp, this, () => new AppSetting(workbenchOf(this)));
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): die Statusleiste, in die Plugins selbst einhängen. */
+  get statusBar(): { readonly containerEl: HTMLElement } {
+    return { containerEl: workbenchOf(this).statusBarContainerEl };
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): Theme und CSS-Snippets, siehe {@link CustomCss}. */
@@ -187,6 +242,28 @@ export class App {
     if (data === null || data === undefined) storage.removeItem(fullKey);
     else storage.setItem(fullKey, JSON.stringify(data));
   }
+}
+
+/** Der Wert zu `app`, beim ersten Zugriff angelegt. */
+function once<T>(map: WeakMap<App, T>, app: App, create: () => T): T {
+  let value = map.get(app);
+  if (value === undefined) {
+    value = create();
+    map.set(app, value);
+  }
+  return value;
+}
+
+/** 16 Hex-Ziffern aus dem Vault-Pfad (zweimal FNV-1a); eine Kennung, keine Prüfsumme. */
+function vaultId(path: string): string {
+  const hash = (seed: number) => {
+    let value = seed;
+    for (let i = 0; i < path.length; i++) {
+      value = Math.imul(value ^ path.charCodeAt(i), 0x01000193) >>> 0;
+    }
+    return value.toString(16).padStart(8, '0');
+  };
+  return hash(0x811c9dc5) + hash(0x050c5d1f);
 }
 
 /**

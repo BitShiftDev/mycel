@@ -243,7 +243,10 @@ describe('EditorSuggest', () => {
   it('steht im Modul obsidian bereit', async () => {
     const { app } = await setup();
     const module = createObsidianModule() as Record<string, unknown>;
-    expect(module['EditorSuggest']).toBe(EditorSuggest);
+    // Ein Stellvertreter für ES5-Unterklassen, aber dieselbe Klasse.
+    expect((module['EditorSuggest'] as typeof EditorSuggest).prototype).toBe(
+      EditorSuggest.prototype,
+    );
     expect(app.workspace.editorSuggest.suggests).toEqual([]);
   });
 });

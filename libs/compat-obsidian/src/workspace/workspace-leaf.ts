@@ -176,6 +176,16 @@ export class WorkspaceLeaf extends WorkspaceItem {
     this.view.onResize();
   }
 
+  /**
+   * Inoffiziell (Stufe 3): die View neu aufbauen, etwa nachdem ein Plugin ihre Klasse verändert
+   * hat. Der Zustand des Tabs bleibt.
+   */
+  async rebuildView(): Promise<void> {
+    const state = this.getViewState();
+    await this.setViewState({ type: 'empty' });
+    await this.setViewState(state);
+  }
+
   /** Inoffiziell (Stufe 3): Titel und Icon neu zeichnen. */
   updateHeader(): void {
     const view = pluginViewOf(this.#leaf.view);

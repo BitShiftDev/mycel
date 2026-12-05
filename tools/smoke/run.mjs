@@ -4,6 +4,10 @@
 //
 // Aufruf: npm run smoke -- [--plugins .cache/corpus/plugins] [--only id,id] [--top 100]
 //                          [--concurrency 2] [--timeout 60000] [--settle 750] [--out .cache/smoke]
+//                          [--headless]
+//
+// --headless zeichnet ohne Bildschirm (`--ozone-platform=headless`), sodass nicht hundert Fenster
+// nacheinander aufgehen und der Lauf auch auf Rechnern ohne Desktop geht.
 //
 // Mit --report-only startet nichts: report.md und report.json entstehen neu aus den Rohdaten
 // des letzten Laufs in --out, etwa nach einer Änderung an der Auswertung.
@@ -53,7 +57,9 @@ async function mapLimited(items, limit, task) {
  */
 async function listPlugins(pluginsDir) {
   const entries = await readdir(pluginsDir, { withFileTypes: true });
-  const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const folders = entries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map((entry) => entry.name);
   /** @type {Map<string, number>} */
   const downloads = new Map();
   const corpusReport = path.join(path.dirname(pluginsDir), 'report.json');
@@ -86,6 +92,7 @@ async function main() {
       timeout: { type: 'string', default: '60000' },
       settle: { type: 'string', default: '750' },
       'report-only': { type: 'boolean', default: false },
+      headless: { type: 'boolean', default: false },
     },
   });
   const outDir = path.resolve(root, values.out);
@@ -117,7 +124,10 @@ async function main() {
     .slice(0, top);
   if (selected.length === 0) throw new Error('Keine Plugins ausgewählt.');
 
-  const options = { root, timeoutMs, settleMs };
+  const electronArgs = values.headless
+    ? ['--ozone-platform=headless', '--ozone-override-screen-size=1600,1000']
+    : [];
+  const options = { root, timeoutMs, settleMs, electronArgs };
   console.log('Grundlinie ohne Plugin …');
   const baseline = await runBaseline(options);
   console.log(`  ${baseline.length} Konsolenfehler ohne Plugin.`);

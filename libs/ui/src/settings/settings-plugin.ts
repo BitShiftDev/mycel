@@ -17,6 +17,7 @@ export const settingsPlugin: CorePlugin = {
   load({ workbench, disposables }) {
     const modal = new SettingsModal(workbench);
     disposables.add(() => modal.close());
+    disposables.add(workbench.provideSettingsDialog(modal));
     disposables.add(
       workbench.commands.register({
         id: OPEN_SETTINGS_COMMAND,

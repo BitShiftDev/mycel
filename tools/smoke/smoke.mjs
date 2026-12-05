@@ -43,6 +43,7 @@ const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
  *   root: string,
  *   timeoutMs: number,
  *   settleMs: number,
+ *   electronArgs?: readonly string[],
  * }} SmokeOptions
  */
 
@@ -61,7 +62,7 @@ async function launchApp(options, onError) {
   const profile = await makeTempDir('mycel-smoke-profile-');
   const app = await electron
     .launch({
-      args: [options.root],
+      args: [...(options.electronArgs ?? []), options.root],
       cwd: options.root,
       env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: profile },
       timeout: options.timeoutMs,

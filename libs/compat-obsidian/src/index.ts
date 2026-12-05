@@ -44,6 +44,7 @@ export {
   type PluginManifest,
   type PluginRegistrations,
 } from './api/plugin';
+export { createMemorySecretBackend, SecretStorage, type SecretBackend } from './api/secret-storage';
 export { COMPAT_API_VERSION, compareVersions, requireApiVersion } from './api/version';
 export { installDomExtensions } from './dom/dom-extensions';
 export { CodeMirrorEditor, type EditorViewSource } from './editor/codemirror-editor';

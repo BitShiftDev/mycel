@@ -1,6 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, net, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { registerHttpIpc } from './http/http-ipc';
+import { SecretStore, type SecretCipher } from './secrets/secret-store';
+import { registerSecretsIpc } from './secrets/secrets-ipc';
 import { registerVaultIpc } from './vault/vault-ipc';
 
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
@@ -75,6 +77,19 @@ function keepNavigationInside(): void {
   });
 }
 
+/**
+ * Der Schlüsselbund des Systems. Unter Linux ohne Schlüsselbund bietet Chromium nur
+ * `basic_text` mit festem Schlüssel an; das zählt nicht als Verschlüsselung.
+ */
+const systemCipher: SecretCipher = {
+  isAvailable: async () => {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) return false;
+    return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text';
+  },
+  encrypt: (text) => safeStorage.encryptStringAsync(text),
+  decrypt: async (data) => (await safeStorage.decryptStringAsync(data)).result,
+};
+
 function start(): void {
   if (userDataDir) app.setPath('userData', userDataDir);
   if (!app.requestSingleInstanceLock()) {
@@ -105,6 +120,12 @@ function start(): void {
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
   // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.
   registerHttpIpc({ ipcMain, fetch: (url, init) => net.fetch(url, init as RequestInit) });
+
+  // `app.secretStorage` der Plugins, verschlüsselt im Profil (Bauplan 6.4).
+  registerSecretsIpc({
+    ipcMain,
+    store: new SecretStore(path.join(app.getPath('userData'), 'secrets.json'), systemCipher),
+  });
 
   app.on('second-instance', () => {
     const [window] = BrowserWindow.getAllWindows();

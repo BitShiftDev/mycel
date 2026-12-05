@@ -18,6 +18,7 @@ import {
 import { HTTP_CHANNELS } from '@mycel/core';
 import type { CorePluginContext } from '@mycel/ui';
 import { StoredPluginTrust } from './plugin-trust';
+import { IpcSecretBackend } from './secret-backend';
 
 /**
  * Laufzeit der Community-Plugins, als eigener Chunk nachgeladen: Die Kompatibilitätsschicht wird
@@ -88,7 +89,13 @@ async function loadPlugins(
   workbench: Workbench,
   plugins: CommunityPlugins,
   trust: StoredPluginTrust,
+  secrets: IpcSecretBackend,
 ): Promise<void> {
+  // Vor den Plugins: `getSecret` antwortet sofort, auch schon in `onload()`.
+  await secrets.load().catch((error: unknown) => {
+    console.error('Geheimnisse der Plugins konnten nicht geladen werden:', error);
+    new Notice('Die gespeicherten Geheimnisse der Plugins ließen sich nicht lesen.');
+  });
   await plugins.start();
   // Plugins, die beim Start geladen wurden, erfahren danach vom fertigen Layout
   // (`onLayoutReady`); später geladene bekommen den Rückruf sofort.
@@ -125,7 +132,16 @@ async function loadPlugins(
  */
 export function startCommunityPlugins(options: CommunityPluginsStart): Disposable {
   const { workbench, vault, metadataCache, workspace, info, disposables } = options;
-  const app = new App(workbench, { vault, metadataCache, workspace, basePath: info.root });
+  const secrets = new IpcSecretBackend(options.nativeRequire, info.root, (message) => {
+    new Notice(message, FAILURE_NOTICE_MS);
+  });
+  const app = new App(workbench, {
+    vault,
+    metadataCache,
+    workspace,
+    basePath: info.root,
+    secrets,
+  });
   const trust = new StoredPluginTrust(options.storage, info.root);
   const plugins = new CommunityPlugins({
     app,
@@ -153,7 +169,7 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
     globals.app = app;
     globals.mycelDiagnostics = diagnostics;
   }
-  void loadPlugins(app, workbench, plugins, trust)
+  void loadPlugins(app, workbench, plugins, trust, secrets)
     .catch((error: unknown) =>
       console.error('Community-Plugins konnten nicht gestartet werden:', error),
     )

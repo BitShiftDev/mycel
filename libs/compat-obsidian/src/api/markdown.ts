@@ -96,9 +96,11 @@ async function renderInto(
   sourcePath: string,
   component: Component,
 ): Promise<void> {
-  await rendererOf(workbench).render(markdown, el, sourcePath, {
-    addChild: (child) => void component.addChild(new RenderChildComponent(child)),
-  });
+  const owner = {
+    addChild: (child: RenderChild) => void component.addChild(new RenderChildComponent(child)),
+  };
+  // Ohne Abschnitts-Hüllen: Plugins erwarten die Blöcke direkt in `el`.
+  await rendererOf(workbench).render(markdown, el, sourcePath, owner, { flat: true });
 }
 
 /**
@@ -147,6 +149,21 @@ const staticRegistrations = new Map<MarkdownPostProcessor, Disposable>();
  * wieder abmelden.
  */
 export class MarkdownPreviewRenderer {
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): die Codeblock-Processor nach Sprache. Plugins prüfen
+   * damit, ob schon jemand eine Sprache rendert (Code Styler). Bei jedem Zugriff eine Kopie.
+   */
+  static get codeBlockPostProcessors(): Record<string, MarkdownPostProcessor> {
+    return Object.fromEntries(
+      [...currentWorkbench().postProcessors.codeBlocks()].map(([language, processor]) => [
+        language,
+        (el: HTMLElement, ctx: MarkdownPostProcessorContext) =>
+          // Der Kontext eines Plugins ist der aus API v2 in anderer Typisierung.
+          Promise.resolve(processor(el, ctx as PostProcessorContext)),
+      ]),
+    );
+  }
+
   static registerPostProcessor(postProcessor: MarkdownPostProcessor, sortOrder?: number): void {
     MarkdownPreviewRenderer.unregisterPostProcessor(postProcessor);
     const registration = currentWorkbench().postProcessors.register(

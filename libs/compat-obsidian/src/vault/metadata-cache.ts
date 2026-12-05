@@ -1,4 +1,5 @@
 import {
+  extractMetadata,
   type CachedMetadata,
   type LinkCounts,
   type LinkReference,
@@ -53,6 +54,11 @@ export class MetadataCache extends Events {
 
   fileToLinktext(file: TFile, sourcePath: string, omitMdExtension?: boolean): string {
     return this.#index.fileToLinktext(entryOf(file), sourcePath, omitMdExtension);
+  }
+
+  /** Inoffiziell (Stufe 3): die Metadaten eines Inhalts, ohne ihn in den Index zu nehmen. */
+  computeFileMetadataAsync(data: ArrayBuffer): Promise<CachedMetadata> {
+    return Promise.resolve(extractMetadata(new TextDecoder().decode(data)));
   }
 
   /**

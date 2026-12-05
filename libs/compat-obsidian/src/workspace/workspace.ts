@@ -35,6 +35,7 @@ import {
   WorkspaceWindow,
 } from './workspace-items';
 import { WorkspaceLeaf, type OpenViewState } from './workspace-leaf';
+import { WorkspaceRibbon } from './workspace-ribbon';
 
 /** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
 export type PaneType = 'tab' | 'split' | 'window';
@@ -75,6 +76,7 @@ export class Workspace extends Events {
   readonly #runtimes = new WeakMap<WorkspaceLeaf, LeafRuntime>();
   readonly #openLink: LinkOpener;
   readonly #windows = new WeakMap<LayoutWindow, WorkspaceWindow>();
+  #leftRibbon: WorkspaceRibbon | null = null;
   #rootSplit: WorkspaceRoot | null = null;
   #leftSplit: WorkspaceSidedock | null = null;
   #rightSplit: WorkspaceSidedock | null = null;
@@ -119,6 +121,17 @@ export class Workspace extends Events {
    */
   registerHoverLinkSource(id: string, info: HoverLinkSource): void {
     workbenchOf(this.#options.app).hoverLinks.registerSource(id, info);
+  }
+
+  /** Inoffiziell (Stufe 3): Gegenstück zu {@link registerHoverLinkSource}. */
+  unregisterHoverLinkSource(id: string): void {
+    workbenchOf(this.#options.app).hoverLinks.unregisterSource(id);
+  }
+
+  /** Inoffiziell (Stufe 3): die Ribbon-Leiste, siehe {@link WorkspaceRibbon}. */
+  get leftRibbon(): WorkspaceRibbon {
+    this.#leftRibbon ??= new WorkspaceRibbon(workbenchOf(this.#options.app).ribbonContainerEl);
+    return this.#leftRibbon;
   }
 
   /** Ob das Layout wiederhergestellt ist; siehe {@link onLayoutReady}. */

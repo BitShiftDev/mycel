@@ -56,6 +56,11 @@ export class HoverLinks {
     });
   }
 
+  /** Meldet die Quelle mit dieser ID ab, gleich wer sie angemeldet hat. */
+  unregisterSource(id: string): void {
+    this.sources.delete(id);
+  }
+
   getSource(id: string): HoverLinkSource | null {
     return this.sources.get(id) ?? null;
   }

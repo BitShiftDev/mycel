@@ -267,14 +267,10 @@ describe('CommunityPlugins', () => {
   it('shows the settings of daily notes and templates in app.internalPlugins', async () => {
     const { app, workbench } = setup({});
     const dailyNotes = app.internalPlugins.getEnabledPluginById('daily-notes');
-    expect(dailyNotes?.options).toEqual({
-      format: 'YYYY-MM-DD',
-      folder: '',
-      template: '',
-      autorun: false,
-    });
+    // Ohne eigene Einrichtung ist nichts gesetzt; Voreinstellungen ergänzen Plugins selbst.
+    expect(dailyNotes?.options).toEqual({});
     await workbench.config.updatePluginOptions('daily-notes', { folder: 'Journal/' });
-    expect(dailyNotes?.options['folder']).toBe('Journal');
+    expect(dailyNotes?.options).toEqual({ folder: 'Journal' });
     expect(app.internalPlugins.getPluginById('templates')?.instance.options).toEqual({
       folder: '',
       dateFormat: 'YYYY-MM-DD',

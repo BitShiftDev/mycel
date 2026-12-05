@@ -1,4 +1,9 @@
-import type { Properties, PropertyType } from '@mycel/api-v2';
+import {
+  PROPERTY_TYPE_INFO,
+  propertyTypeInfo,
+  type Properties,
+  type PropertyType,
+} from '@mycel/api-v2';
 
 export type { PropertyType };
 
@@ -7,6 +12,13 @@ export interface PropertyInfo {
   type: PropertyType;
   /** In wie vielen Notizen die Eigenschaft vorkommt. */
   count: number;
+}
+
+/** Ein Eintrag in `registeredTypeWidgets`: Beschreibung eines Eigenschaftstyps. */
+export interface TypeWidget {
+  type: string;
+  icon: string;
+  name: () => string;
 }
 
 /**
@@ -19,6 +31,15 @@ export interface PropertyInfo {
  * schreibt nur in den eigenen Ordner (Bauplan 7).
  */
 export class MetadataTypeManager {
+  /**
+   * Die Typen nach ID, dazu `unknown`. Plugins ergänzen oder umwickeln Einträge; Mycels
+   * Eigenschaften-Editor zeichnet vorerst nur seine eigenen Typen.
+   */
+  readonly registeredTypeWidgets: Record<string, TypeWidget> = Object.fromEntries(
+    [...PROPERTY_TYPE_INFO, { type: 'unknown', name: 'Unbekannt', icon: 'file-question' }].map(
+      ({ type, name, icon }) => [type, { type, icon, name: () => name }],
+    ),
+  );
   readonly #properties: Properties;
 
   constructor(properties: Properties) {
@@ -34,6 +55,20 @@ export class MetadataTypeManager {
 
   getPropertyInfo(name: string): PropertyInfo | null {
     return this.getAllProperties()[name.toLowerCase()] ?? null;
+  }
+
+  getWidget(type: string): TypeWidget {
+    return this.registeredTypeWidgets[type] ?? this.registeredTypeWidgets['unknown']!;
+  }
+
+  /** Der festgelegte Typ einer Eigenschaft (`expected`) und der zum Wert passende. */
+  getTypeInfo(property: { key: string; value?: unknown }): {
+    expected: TypeWidget;
+    inferred: TypeWidget;
+  } {
+    const assigned = this.#properties.assignedType(property.key);
+    const inferred = propertyTypeInfo(this.#properties.typeOf(property.key, property.value)).type;
+    return { expected: this.getWidget(assigned ?? inferred), inferred: this.getWidget(inferred) };
   }
 
   getAssignedType(name: string): PropertyType | null {

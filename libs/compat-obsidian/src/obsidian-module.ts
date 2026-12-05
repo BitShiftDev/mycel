@@ -21,6 +21,7 @@ import {
 } from '@mycel/api-v2';
 import moment from 'moment';
 import { App } from './api/app';
+import { allowEs5Subclass } from './loader/es5-subclass';
 import { Component } from './api/component';
 import { debounce } from './api/debounce';
 import { Events } from './api/events';
@@ -33,6 +34,7 @@ import {
 import { addIcon, getIcon, getIconIds, removeIcon, setIcon } from './api/icons';
 import { request, requestUrl } from './api/request-url';
 import { sanitizeHTMLToDom } from './api/sanitize';
+import { SecretStorage } from './api/secret-storage';
 import { setTooltip } from './api/tooltip';
 import { getLanguage } from './api/language';
 import {
@@ -77,6 +79,7 @@ import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 import { Modal } from './ui/modal';
 import { SettingGroup, SettingPage } from './ui/setting-group';
 import { PopoverSuggest } from './ui/popover-suggest';
+import { SecretComponent } from './ui/secret-component';
 import { Notice } from './ui/notice';
 import { Setting } from './ui/setting';
 import { PluginSettingTab, SettingTab } from './ui/setting-tab';
@@ -148,6 +151,8 @@ const publicApi = {
   ProgressBarComponent,
   Scope,
   SearchComponent,
+  SecretComponent,
+  SecretStorage,
   Setting,
   SettingGroup,
   SettingPage,
@@ -235,7 +240,12 @@ export interface ObsidianModuleOptions {
 
 /** Baut das Modul `obsidian`, das der Plugin-Loader unter `require('obsidian')` herausgibt. */
 export function createObsidianModule(options: ObsidianModuleOptions = {}): object {
-  const target = Object.freeze({ ...publicApi });
+  // Jede Klasse so, dass auch nach ES5 übersetzte Plugins von ihr erben können.
+  const target = Object.freeze(
+    Object.fromEntries(
+      Object.entries(publicApi).map(([name, value]) => [name, allowEs5Subclass<unknown>(value)]),
+    ),
+  );
   const { onMissingSymbol } = options;
   if (!onMissingSymbol) return target;
 

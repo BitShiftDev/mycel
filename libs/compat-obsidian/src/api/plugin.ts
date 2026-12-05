@@ -15,6 +15,7 @@ import type { PluginSettingTab } from '../ui/setting-tab';
 import { PluginViewHost, type ViewCreator } from '../workspace/view-host';
 import { workbenchOf } from './app-context';
 import type { App } from './app';
+import { rememberSettingTab } from './app-setting';
 import type { MarkdownView } from '../workspace/markdown-view';
 import { rememberPluginCommand } from './commands';
 import { Component } from './component';
@@ -175,9 +176,17 @@ export abstract class Plugin extends Component {
   }
 
   addSettingTab(settingTab: PluginSettingTab): void {
-    const registration = workbenchOf(this.app).settingTabs.add({
-      id: this.manifest.id,
-      name: this.manifest.name,
+    const { settingTabs } = workbenchOf(this.app);
+    // Ein Plugin darf mehrere Tabs anmelden (Smart Connections); der erste trägt die Plugin-ID,
+    // unter der `app.setting.openTabById` ihn findet.
+    let id = this.manifest.id;
+    for (let n = 2; settingTabs.get(id); n++) id = `${this.manifest.id}:${n}`;
+    const ownName = (settingTab as { name?: unknown }).name;
+    const name = typeof ownName === 'string' && ownName ? ownName : this.manifest.name;
+    this.register(rememberSettingTab(id, settingTab));
+    const registration = settingTabs.add({
+      id,
+      name,
       group: 'plugins',
       containerEl: settingTab.containerEl,
       display: () => settingTab.display(),

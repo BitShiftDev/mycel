@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createLegacyCodeMirror, StringStream, type LegacyMode } from './legacy-codemirror';
+import {
+  createLegacyCodeMirror,
+  installLegacyCodeMirror,
+  StringStream,
+  type LegacyMode,
+} from './legacy-codemirror';
 
 describe('legacy CodeMirror', () => {
   it('stores modes like Dataview defines them and hands them out again', () => {
@@ -44,5 +49,19 @@ describe('StringStream', () => {
     stream.backUp(1);
     expect(stream.next()).toBe(')');
     expect(stream.indentation()).toBe(2);
+  });
+});
+
+describe('Helfer von CodeMirror 5', () => {
+  it('nimmt Helfer an und legt den Adapter für den Vim-Modus an', () => {
+    const win = {} as Window & {
+      CodeMirror?: ReturnType<typeof createLegacyCodeMirror>;
+      CodeMirrorAdapter?: { commands: Record<string, unknown> };
+    };
+    installLegacyCodeMirror(win);
+    win.CodeMirror?.registerHelper('hint', 'tp', 42);
+    expect(win.CodeMirror?.helpers['hint']?.['tp']).toBe(42);
+    expect((win.CodeMirror as unknown as { hint: Record<string, unknown> }).hint['tp']).toBe(42);
+    expect(win.CodeMirrorAdapter?.commands).toEqual({});
   });
 });

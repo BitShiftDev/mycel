@@ -236,6 +236,7 @@
 }
 
 .setting-item-control input[type='text'],
+.setting-item-control input[type='password'],
 .setting-item-control input:not([type]),
 .setting-item-control textarea,
 .setting-item-control select {
@@ -254,6 +255,29 @@
 .setting-item-control select:focus {
   border-color: var(--interactive-accent);
   outline: none;
+}
+
+/* Geheimnis wählen oder neu anlegen (`SecretComponent`). */
+.secret-component {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.secret-component-row,
+.secret-component-form {
+  display: flex;
+  gap: 8px;
+}
+
+.secret-component-form {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.secret-component-form[hidden] {
+  display: none;
 }
 
 .extra-setting-button {

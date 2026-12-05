@@ -25,6 +25,18 @@ export class FileManager {
     return this.#vault.getRoot();
   }
 
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): neue Notiz in `folder`, bei Bedarf mit Zähler. */
+  async createNewMarkdownFile(
+    folder: TFolder | null | undefined,
+    name?: string,
+    contents = '',
+  ): Promise<TFile> {
+    const parent = folder ?? this.getNewFileParent('');
+    const prefix = parent.isRoot() ? '' : `${parent.path}/`;
+    const base = normalizePath(`${prefix}${(name || 'Unbenannt').replace(/\.md$/i, '')}`);
+    return this.#vault.create(this.#vault.getAvailablePath(base, 'md'), contents);
+  }
+
   async renameFile(file: TAbstractFile, newPath: string): Promise<void> {
     return this.#vault.rename(file, newPath);
   }

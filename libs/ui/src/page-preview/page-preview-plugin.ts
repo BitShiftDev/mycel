@@ -79,7 +79,7 @@ async function fillPopover(
     sizerEl.textContent = `„${file.basename}“ ist leer.`;
   } else {
     // Links in der Vorschau öffnen ihrerseits Vorschauen; das Popover ist deren Elternteil.
-    await renderer.render(text, sizerEl, file.path, owner, popover);
+    await renderer.render(text, sizerEl, file.path, owner, { hoverParent: popover });
   }
   popover.reposition();
 }

@@ -89,6 +89,47 @@ export class Vault extends Events {
     return this.#config?.get(key) ?? APP_CONFIG_DEFAULTS[key];
   }
 
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): dieselben Werte wie {@link getConfig} als Eigenschaften,
+   * etwa `vault.config.cssTheme`. Lesen geht, Aufzählen und Schreiben nicht.
+   */
+  get config(): Readonly<Record<string, unknown>> {
+    return new Proxy<Record<string, unknown>>(
+      {},
+      { get: (_target, key) => (typeof key === 'string' ? this.getConfig(key) : undefined) },
+    );
+  }
+
+  /** Inoffiziell (Stufe 3): Eintrag ohne Rücksicht auf Groß- und Kleinschreibung. */
+  getAbstractFileByPathInsensitive(path: string): TAbstractFile | null {
+    const exact = this.getAbstractFileByPath(path);
+    if (exact) return exact;
+    const wanted = path.toLowerCase();
+    const found = this.#model.allEntries().find((entry) => entry.path.toLowerCase() === wanted);
+    return found ? this.#wrap(found) : null;
+  }
+
+  /**
+   * Inoffiziell (Stufe 3): `base.extension`, oder mit Zähler (`base 1.extension`), wenn es den
+   * Pfad schon gibt, auch nur in anderer Schreibweise.
+   */
+  getAvailablePath(base: string, extension: string): string {
+    const suffix = extension ? `.${extension}` : '';
+    const taken = new Set(this.#model.allEntries().map((entry) => entry.path.toLowerCase()));
+    let path = `${base}${suffix}`;
+    for (let n = 1; taken.has(path.toLowerCase()); n++) path = `${base} ${n}${suffix}`;
+    return path;
+  }
+
+  /** Inoffiziell (Stufe 3): freier Pfad für einen Anhang; Anhänge liegen vorerst im Stamm. */
+  getAvailablePathForAttachments(
+    filename: string,
+    extension: string,
+    _currentFile?: TFile | null,
+  ): Promise<string> {
+    return Promise.resolve(this.getAvailablePath(filename, extension));
+  }
+
   getName(): string {
     return this.#model.name;
   }

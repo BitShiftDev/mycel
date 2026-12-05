@@ -33,6 +33,15 @@ export interface SettingTabContribution {
   hide(): void;
 }
 
+/** Was andere vom Einstellungsdialog brauchen, ohne ihn selbst zu kennen. */
+export interface SettingsDialog {
+  readonly isOpen: boolean;
+  readonly activeTabId: string | null;
+  open(tabId?: string): void;
+  openTab(tabId: string): void;
+  close(): void;
+}
+
 export interface WorkbenchOptions {
   /** Dokument des Hauptfensters; Modals und Hinweise werden dort eingehängt. */
   readonly document: Document;
@@ -94,6 +103,7 @@ export class Workbench {
   private renderer: MarkdownRenderService | null = null;
   private propertiesService: Properties | null = null;
   private bookmarksStore: Bookmarks | null = null;
+  private settings: SettingsDialog | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
 
@@ -171,6 +181,32 @@ export class Workbench {
     return toDisposable(() => {
       if (this.bookmarksStore === bookmarks) this.bookmarksStore = null;
     });
+  }
+
+  /**
+   * Der Einstellungsdialog, sobald das interne Plugin ihn bereitstellt; für `app.setting` der
+   * Kompatibilitätsschicht.
+   */
+  get settingsDialog(): SettingsDialog | null {
+    return this.settings;
+  }
+
+  /** Stellt den Einstellungsdialog bereit; `dispose()` nimmt ihn zurück. */
+  provideSettingsDialog(dialog: SettingsDialog): Disposable {
+    this.settings = dialog;
+    return toDisposable(() => {
+      if (this.settings === dialog) this.settings = null;
+    });
+  }
+
+  /** Der Container der Ribbon-Leiste; Einträge meldet man über {@link addRibbonItem} an. */
+  get ribbonContainerEl(): HTMLElement {
+    return this.ribbonEl;
+  }
+
+  /** Der Container der Statusleiste; Einträge meldet man über {@link addStatusBarItem} an. */
+  get statusBarContainerEl(): HTMLElement {
+    return this.statusBarEl;
   }
 
   /** Hängt ein Element an die Ribbon-Leiste; `dispose()` entfernt es. */

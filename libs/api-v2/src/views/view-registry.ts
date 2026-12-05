@@ -27,6 +27,16 @@ export class ViewRegistry {
     return this.factories.get(type) ?? null;
   }
 
+  /** Alle angemeldeten View-Typen in Anmeldereihenfolge. */
+  types(): string[] {
+    return [...this.factories.keys()];
+  }
+
+  /** Alle Paare aus Dateiendung und View-Typ. */
+  extensionEntries(): [string, string][] {
+    return [...this.extensions];
+  }
+
   /** Ordnet Dateiendungen (ohne Punkt) einem View-Typ zu. */
   registerExtensions(extensions: readonly string[], type: string): Disposable {
     const taken = extensions.filter((extension) => this.extensions.has(extension.toLowerCase()));

@@ -36,6 +36,15 @@ export class Scope {
   }
 
   /**
+   * Die angemeldeten Listener in Anmeldereihenfolge. Nicht Teil der öffentlichen API, aber Plugins
+   * suchen darin, um einzelne Tasten abzumelden oder zu ersetzen (Bauplan 6.2, Stufe 3; im Korpus
+   * Various Complements).
+   */
+  get keys(): KeyHandler[] {
+    return this.registrations.map((entry) => entry.handler);
+  }
+
+  /**
    * Meldet einen Listener an. `null` als Modifikatoren oder Taste passt auf alles. Später
    * angemeldete Listener haben Vorrang, solche mit Taste vor denen ohne.
    */
@@ -44,13 +53,15 @@ export class Scope {
     key: string | null,
     func: KeyListener,
   ): KeyHandler {
+    // Plugins sind JavaScript und lassen die Angaben auch weg (`register(void 0, 'Escape', …)`).
+    const wanted = modifiers ? [...modifiers] : null;
     const handler: KeyHandler = {
       scope: this,
-      modifiers: modifiers === null ? null : modifiers.join(','),
-      key,
+      modifiers: wanted ? wanted.join(',') : null,
+      key: key ?? null,
       func,
     };
-    this.registrations.push({ handler, modifiers: modifiers === null ? null : [...modifiers] });
+    this.registrations.push({ handler, modifiers: wanted });
     return handler;
   }
 

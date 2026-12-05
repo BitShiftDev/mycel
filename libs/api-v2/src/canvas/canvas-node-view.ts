@@ -318,7 +318,7 @@ export class CanvasNodeView {
           child.load();
         },
       },
-      this.host.hoverParent,
+      { hoverParent: this.host.hoverParent },
     );
   }
 

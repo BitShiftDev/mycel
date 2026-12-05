@@ -42,6 +42,11 @@ export class Keymap {
     return this.stack.at(-1) ?? this.rootScope;
   }
 
+  /** {@link rootScope} als Methode: Plugins fragen ihn so ab (Bauplan 6.2, Stufe 3). */
+  getRootScope(): Scope {
+    return this.rootScope;
+  }
+
   /** Macht einen Bereich aktiv; war er schon auf dem Stapel, wandert er nach oben. */
   pushScope(scope: Scope): void {
     this.removeFromStack(scope);

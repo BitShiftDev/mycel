@@ -200,6 +200,14 @@ export interface LegacyCodeMirror {
   modeInfo: LegacyModeInfo[];
   defaults: Record<string, unknown>;
   StringStream: typeof StringStream;
+  /** Helfer je Art und Sprache, wie `registerHelper` sie ablegt (`helpers['hint']['sql']`). */
+  helpers: Record<string, Record<string, unknown>>;
+  registerHelper(type: string, name: string, value: unknown): void;
+  registerGlobalHelper(type: string, name: string, predicate: unknown, value: unknown): void;
+  defineExtension(name: string, value: unknown): void;
+  defineDocExtension(name: string, value: unknown): void;
+  defineOption(name: string, value: unknown, onChange?: unknown): void;
+  defineInitHook(hook: unknown): void;
   defineMode(name: string, factory: LegacyModeFactory, ...dependencies: string[]): void;
   defineMIME(mime: string, spec: unknown): void;
   getMode(config: unknown, spec: unknown): LegacyMode;
@@ -238,6 +246,24 @@ export function createLegacyCodeMirror(): LegacyCodeMirror {
     modeInfo: MODE_INFO.map((info) => ({ ...info })),
     defaults: {},
     StringStream,
+    helpers: {},
+    // Wie in CodeMirror 5 hängen die Helfer auch direkt an der Art (`CodeMirror.hint.sql`).
+    registerHelper(type, name, value) {
+      const byName = (codeMirror.helpers[type] ??= {});
+      byName[name] = value;
+      const target = codeMirror as unknown as Record<string, Record<string, unknown> | undefined>;
+      (target[type] ??= {})[name] = value;
+    },
+    registerGlobalHelper(type, name, _predicate, value) {
+      codeMirror.registerHelper(type, name, value);
+    },
+    // Erweiterungen, Optionen und Haken gelten für Editoren von CodeMirror 5; die gibt es nicht.
+    defineExtension() {},
+    defineDocExtension() {},
+    defineOption(name, value) {
+      codeMirror.defaults[name] = value;
+    },
+    defineInitHook() {},
     defineMode(name, factory) {
       modes[name] = factory;
     },
@@ -282,13 +308,26 @@ export function createLegacyCodeMirror(): LegacyCodeMirror {
   return codeMirror;
 }
 
-/** Legt `window.CodeMirror` an, falls es noch fehlt. */
+/**
+ * Der Adapter, über den Obsidians Vim-Modus die Befehle von CodeMirror 5 anbietet. Plugins tragen
+ * dort eigene ein (Linter: `commands.save`); `Vim` fehlt, weil Mycel keinen Vim-Modus hat.
+ */
+export interface LegacyCodeMirrorAdapter {
+  commands: Record<string, unknown>;
+}
+
+type LegacyGlobals = Window & {
+  CodeMirror?: LegacyCodeMirror;
+  CodeMirrorAdapter?: LegacyCodeMirrorAdapter;
+};
+
+/** Legt `window.CodeMirror` und `window.CodeMirrorAdapter` an, falls sie noch fehlen. */
 export function installLegacyCodeMirror(win: Window): void {
-  const target = win as Window & { CodeMirror?: LegacyCodeMirror };
-  if (target.CodeMirror) return;
-  Object.defineProperty(target, 'CodeMirror', {
-    value: createLegacyCodeMirror(),
-    configurable: true,
-    writable: true,
-  });
+  const target = win as LegacyGlobals;
+  const define = (name: keyof LegacyGlobals, value: unknown) => {
+    if (target[name]) return;
+    Object.defineProperty(target, name, { value, configurable: true, writable: true });
+  };
+  define('CodeMirror', createLegacyCodeMirror());
+  define('CodeMirrorAdapter', { commands: {} } satisfies LegacyCodeMirrorAdapter);
 }

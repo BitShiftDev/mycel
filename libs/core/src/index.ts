@@ -293,6 +293,14 @@ export {
   type HttpRequest,
   type HttpResponse,
 } from './http/http-ipc';
+export {
+  isSecretId,
+  parseSecretVault,
+  parseSecretWrite,
+  SECRET_CHANNELS,
+  type SecretSnapshot,
+  type SecretWrite,
+} from './secrets/secrets-ipc';
 export { countNote, countText, readingMinutes, type TextCounts } from './text/word-count';
 export {
   collapseDiff,

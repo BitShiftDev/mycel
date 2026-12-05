@@ -83,6 +83,7 @@ export {
   type WindowBounds,
   type WorkspaceLayout,
 } from '@mycel/core';
+export { isSecretId } from '@mycel/core';
 export {
   extractMetadata,
   getFrontMatterInfo,
@@ -148,6 +149,7 @@ export {
   type ResourceUrl,
   type SectionContext,
   type TagOpener,
+  type RenderOptions,
 } from './markdown/markdown-render-service';
 export {
   CODE_BLOCK_SORT_ORDER,
@@ -267,6 +269,7 @@ export {
   type SettingTabContribution,
   type SettingTabGroup,
   type WorkbenchOptions,
+  type SettingsDialog,
 } from './workbench/workbench';
 export { EmptyView, MissingView } from './views/builtin-views';
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';

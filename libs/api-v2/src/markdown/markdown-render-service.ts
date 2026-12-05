@@ -45,6 +45,17 @@ export interface RenderOwner {
   addChild(child: RenderChild): void;
 }
 
+export interface RenderOptions {
+  /** Wem das Popover der Hover-Vorschau gehört; Standard: ein eigenes Elternteil je Aufruf. */
+  readonly hoverParent?: HoverParent;
+  /**
+   * Die Blöcke direkt in das Element setzen, ohne eine Hülle je Abschnitt. So beschreiben Plugins
+   * das Ergebnis von `MarkdownRenderer.render`: Sie ziehen etwa den ersten Absatz mit
+   * `insertBefore` aus dem Element (Tasks).
+   */
+  readonly flat?: boolean;
+}
+
 /** Alles, was ein Abschnitt beim Fertigmachen über seine Umgebung wissen muss. */
 export interface SectionContext {
   readonly docId: string;
@@ -164,16 +175,16 @@ export class MarkdownRenderService {
 
   /**
    * Rendert Markdown einmalig in `el` (`MarkdownRenderer.render`). Kinder hängen an `owner` und
-   * werden mit ihm entladen; ebenso die Handler für Klicks und für Hover-Links, deren Popover
-   * `hoverParent` gehört (Standard: ein eigenes Elternteil je Aufruf).
+   * werden mit ihm entladen; ebenso die Handler für Klicks und für Hover-Links.
    */
   async render(
     markdown: string,
     el: HTMLElement,
     sourcePath: string,
     owner: RenderOwner,
-    hoverParent: HoverParent = { hoverPopover: null },
+    options: RenderOptions = {},
   ): Promise<void> {
+    const { flat = false, hoverParent = { hoverPopover: null } } = options;
     const doc = MarkdownDocument.parse(markdown);
     const docId = createDocId();
     const sections = doc.sections.map((section) => {
@@ -191,14 +202,23 @@ export class MarkdownRenderService {
         stopHover();
       },
     });
+    // Die Blöcke je Abschnitt, falls die Hüllen am Ende wegfallen.
+    const blocks = new Map<HTMLElement, Node[]>();
     const sectionInfo = (target: HTMLElement): SectionInfo | null => {
-      const entry = sections.find((item) => item.el.contains(target));
+      const entry = sections.find((item) =>
+        (blocks.get(item.el) ?? [item.el]).some((node) => node.contains(target)),
+      );
       return entry
         ? { text: markdown, lineStart: entry.section.lineStart, lineEnd: entry.section.lineEnd }
         : null;
     };
     for (const entry of sections) {
       await this.processSection(entry.el, { docId, sourcePath, owner, sectionInfo });
+      if (flat) {
+        const nodes = [...entry.el.childNodes];
+        blocks.set(entry.el, nodes);
+        entry.el.replaceWith(...nodes);
+      }
     }
   }
 
