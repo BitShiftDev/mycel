@@ -158,10 +158,7 @@ export class Menu extends Component {
     state.view?.hide();
     const workbench = currentWorkbench();
     const view = new MenuView(workbench.icons);
-    for (const entry of arrange(state.entries)) {
-      if (entry instanceof MenuItem) view.addItem(toOptions(entry));
-      else view.addSeparator();
-    }
+    appendMenuEntries(this, view);
     view.onHide(() => {
       if (state.view !== view) return;
       state.view = null;
@@ -195,6 +192,17 @@ export class Menu extends Component {
 
   onHide(callback: () => unknown): void {
     stateOf(this).hideCallbacks.push(callback);
+  }
+}
+
+/**
+ * Hängt die Einträge eines Plugin-Menüs an ein Menü der App, etwa für Ereignisse wie
+ * `property-menu`.
+ */
+export function appendMenuEntries(menu: Menu, target: MenuView): void {
+  for (const entry of arrange(stateOf(menu).entries)) {
+    if (entry instanceof MenuItem) target.addItem(toOptions(entry));
+    else target.addSeparator();
   }
 }
 

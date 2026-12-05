@@ -19,8 +19,10 @@ import { workbenchOf } from '../api/app-context';
 import { debounce, type Debouncer } from '../api/debounce';
 import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
+import { protocolHandlersOf, type ObsidianProtocolHandler } from '../api/protocol-handlers';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { EditorSuggests } from '../ui/editor-suggest';
+import { appendMenuEntries, Menu } from '../ui/menu';
 import type { TFile } from '../vault/files';
 import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
@@ -99,6 +101,11 @@ export class Workspace extends Events {
     workbenchOf(options.app).hoverLinks.on((event) => super.trigger('hover-link', event));
     // Farbschema, Theme oder Snippets gewechselt: Plugins mit Canvas oder eigenen Farben lesen neu.
     workbenchOf(options.app).appearance.onCssChange(() => this.trigger('css-change'));
+    workbenchOf(options.app).properties?.addMenuContributor((view, names, source) => {
+      const menu = new Menu();
+      this.trigger('property-menu', menu, [...names], source);
+      appendMenuEntries(menu, view);
+    });
     this.#lastFileKey = this.#activeFileKey();
   }
 
@@ -126,6 +133,11 @@ export class Workspace extends Events {
   /** Inoffiziell (Stufe 3): Gegenstück zu {@link registerHoverLinkSource}. */
   unregisterHoverLinkSource(id: string): void {
     workbenchOf(this.#options.app).hoverLinks.unregisterSource(id);
+  }
+
+  /** Inoffiziell (Stufe 3): Handler aus `registerObsidianProtocolHandler` nach Aktion. */
+  get protocolHandlers(): Map<string, ObsidianProtocolHandler> {
+    return protocolHandlersOf(this.#options.app);
   }
 
   /** Inoffiziell (Stufe 3): die Ribbon-Leiste, siehe {@link WorkspaceRibbon}. */

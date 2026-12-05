@@ -5,6 +5,7 @@ import {
   type Hotkey,
   type HoverLinkSource,
   type Modifier,
+  type PropertyType,
 } from '@mycel/api-v2';
 import type { Editor } from '../editor/editor';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
@@ -28,6 +29,7 @@ import {
 } from './markdown';
 import { setIcon } from './icons';
 import { notSupported } from './not-supported';
+import { protocolHandlersOf, type ObsidianProtocolHandler } from './protocol-handlers';
 
 /** Manifest eines Plugins, wie in `obsidian.d.ts` als `PluginManifest` deklariert. */
 export interface PluginManifest {
@@ -67,25 +69,6 @@ const DEFAULT_PLUGIN_ROOT = '.obsidian/plugins';
 
 /** Befehle je Plugin, für `removeCommand()`; außerhalb der Instanz, siehe `Component`. */
 const pluginCommands = new WeakMap<Plugin, Map<string, Disposable>>();
-
-/** Daten eines Protokoll-Aufrufs, wie `ObsidianProtocolData` in `obsidian.d.ts`. */
-export interface ObsidianProtocolData {
-  action: string;
-  [key: string]: string;
-}
-
-export type ObsidianProtocolHandler = (params: ObsidianProtocolData) => unknown;
-
-/** Protokoll-Handler je App und Aktion. */
-const protocolHandlers = new WeakMap<App, Map<string, ObsidianProtocolHandler>>();
-
-/**
- * Der Handler, den ein Plugin für `action` angemeldet hat. Noch ruft ihn nichts auf: Mycel hat
- * kein eigenes URL-Schema, und `obsidian://` bleibt Obsidian vorbehalten (CONTRIBUTING.md).
- */
-export function protocolHandler(app: App, action: string): ObsidianProtocolHandler | undefined {
-  return protocolHandlers.get(app)?.get(action);
-}
 
 /** Codeblock-Sprachen je Plugin (kleingeschrieben), damit erneutes Anmelden ersetzt. */
 const pluginCodeBlocks = new WeakMap<Plugin, Map<string, Disposable>>();
@@ -227,6 +210,14 @@ export abstract class Plugin extends Component {
     this.register(() => types.delete(type));
   }
 
+  /**
+   * Legt den Typ einer Eigenschaft fest, solange das Plugin geladen ist, ohne `types.json` zu
+   * ändern. Hat ein anderes Plugin den Namen schon angemeldet, gilt dessen Typ.
+   */
+  registerPropertyType(name: string, type: string): void {
+    registerDisposable(this, this.app.metadataTypeManager.registerType(name, type as PropertyType));
+  }
+
   /** Öffnet Dateien mit diesen Endungen (ohne Punkt) in der View des Typs. */
   registerExtensions(extensions: string[], viewType: string): void {
     const registration = workbenchOf(this.app).views.registerExtensions(extensions, viewType);
@@ -316,8 +307,7 @@ export abstract class Plugin extends Component {
    * melden ihn in `onload()` an und scheiterten sonst ganz.
    */
   registerObsidianProtocolHandler(action: string, handler: ObsidianProtocolHandler): void {
-    const handlers = protocolHandlers.get(this.app) ?? new Map<string, ObsidianProtocolHandler>();
-    protocolHandlers.set(this.app, handlers);
+    const handlers = protocolHandlersOf(this.app);
     handlers.set(action, handler);
     this.register(() => {
       if (handlers.get(action) === handler) handlers.delete(action);

@@ -37,13 +37,15 @@ export { detectPlatform, Platform, type PlatformInfo } from './api/platform';
 export {
   Plugin,
   pluginRegistrations,
-  protocolHandler,
   type Command,
-  type ObsidianProtocolData,
-  type ObsidianProtocolHandler,
   type PluginManifest,
   type PluginRegistrations,
 } from './api/plugin';
+export {
+  protocolHandler,
+  type ObsidianProtocolData,
+  type ObsidianProtocolHandler,
+} from './api/protocol-handlers';
 export { createMemorySecretBackend, SecretStorage, type SecretBackend } from './api/secret-storage';
 export { COMPAT_API_VERSION, compareVersions, requireApiVersion } from './api/version';
 export { installDomExtensions } from './dom/dom-extensions';
@@ -100,7 +102,7 @@ export {
   type ListedFiles,
   type Stat,
 } from './vault/data-adapter';
-export { FileManager } from './vault/file-manager';
+export { FileManager, type NewNoteOptions } from './vault/file-manager';
 export { TAbstractFile, TFile, TFolder } from './vault/files';
 export { MetadataCache } from './vault/metadata-cache';
 export { Vault, type VaultOptions } from './vault/vault';

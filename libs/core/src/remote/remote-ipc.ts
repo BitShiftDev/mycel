@@ -1,0 +1,73 @@
+/**
+ * Brücke zu den Teilen des Main-Prozesses, die Plugins über `window.electron.remote` erreichen
+ * (Bauplan 5, P5; Bauplan 6.2, Stufe 3). Electron selbst liefert `remote` nicht mehr mit.
+ *
+ * Anders als das frühere Modul gibt es keine Objekte des Main-Prozesses frei, sondern nur die
+ * Aufrufe dieser Liste: Fenster steuern, Dialoge zeigen, Eckdaten der App lesen.
+ */
+export const REMOTE_CHANNELS = {
+  /** `sendSync`: Die meisten Aufrufe erwarten sofort eine Antwort. */
+  sync: 'mycel:remote:sync',
+  /** `invoke`: Dialoge, die den Renderer nicht anhalten. */
+  call: 'mycel:remote:call',
+} as const;
+
+export const REMOTE_METHODS = {
+  window: [
+    'isMaximized',
+    'isMinimized',
+    'isFullScreen',
+    'isFocused',
+    'isVisible',
+    'isAlwaysOnTop',
+    'getBounds',
+    'getTitle',
+    'minimize',
+    'maximize',
+    'unmaximize',
+    'restore',
+    'focus',
+    'show',
+    'hide',
+    'setFullScreen',
+    'setAlwaysOnTop',
+    'setBounds',
+  ],
+  webContents: [
+    'openDevTools',
+    'closeDevTools',
+    'toggleDevTools',
+    'isDevToolsOpened',
+    'showDefinitionForSelection',
+  ],
+  app: ['getName', 'getPath', 'getLocale', 'getAppPath'],
+  dialog: ['showOpenDialogSync', 'showSaveDialogSync', 'showMessageBoxSync'],
+  asyncDialog: ['showOpenDialog', 'showSaveDialog', 'showMessageBox'],
+} as const;
+
+export type RemoteTarget = keyof typeof REMOTE_METHODS;
+
+export interface RemoteCall {
+  readonly target: RemoteTarget;
+  readonly method: string;
+  readonly args: readonly unknown[];
+}
+
+/** Antwort auf {@link REMOTE_CHANNELS.sync}; über `sendSync` gehen Fehler sonst verloren. */
+export type RemoteReply =
+  { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string };
+
+/** Prüft einen Aufruf gegen die Liste; wirft bei allem, was nicht darin steht. */
+export function parseRemoteCall(value: unknown): RemoteCall {
+  const input = (value ?? {}) as Partial<Record<keyof RemoteCall, unknown>>;
+  const { target, method, args } = input;
+  if (typeof target !== 'string' || !Object.hasOwn(REMOTE_METHODS, target)) {
+    throw new Error(`Unbekanntes Ziel: ${String(target)}`);
+  }
+  const allowed: readonly string[] = REMOTE_METHODS[target as RemoteTarget];
+  if (typeof method !== 'string' || !allowed.includes(method)) {
+    throw new Error(`"${target}.${String(method)}" stellt Mycel nicht bereit.`);
+  }
+  if (!Array.isArray(args)) throw new Error('Argumente fehlen.');
+  return { target: target as RemoteTarget, method, args };
+}

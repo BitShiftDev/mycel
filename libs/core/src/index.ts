@@ -301,6 +301,14 @@ export {
   type SecretSnapshot,
   type SecretWrite,
 } from './secrets/secrets-ipc';
+export {
+  parseRemoteCall,
+  REMOTE_CHANNELS,
+  REMOTE_METHODS,
+  type RemoteCall,
+  type RemoteReply,
+  type RemoteTarget,
+} from './remote/remote-ipc';
 export { countNote, countText, readingMinutes, type TextCounts } from './text/word-count';
 export {
   collapseDiff,

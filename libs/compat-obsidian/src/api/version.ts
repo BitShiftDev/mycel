@@ -2,7 +2,7 @@
  * Kompatibilitätsversion: die Version von `obsidian.d.ts`, gegen die die Schicht implementiert
  * ist (Bauplan 6.1, letzter Absatz). Mit dem Paket `obsidian` in package.json anheben.
  */
-export const COMPAT_API_VERSION = '1.14.4';
+export const COMPAT_API_VERSION = '1.16.0';
 
 /** Zerlegt `1.2.3` in Zahlen; fehlende oder ungültige Teile zählen als 0. */
 function parts(version: string): number[] {

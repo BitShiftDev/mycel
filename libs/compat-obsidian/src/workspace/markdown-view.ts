@@ -15,6 +15,7 @@ import type { TFile } from '../vault/files';
 import { TextFileView } from './text-file-view';
 import type { ViewStateResult } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
+import { MetadataEditorView } from './metadata-editor';
 
 /** Bearbeiten oder Lesen (`MarkdownSubView` in `obsidian.d.ts`). */
 export interface MarkdownSubView {
@@ -143,6 +144,7 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   previewMode: MarkdownPreviewView;
   hoverPopover: unknown = null;
   readonly #editMode: MarkdownEditView;
+  #metadataEditor: MetadataEditorView | null = null;
 
   constructor(leaf: WorkspaceLeaf, runtime?: MarkdownRuntime) {
     super(leaf);
@@ -179,6 +181,12 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
     // Plugins hängen Kinder an die View (`addChild`, `registerEvent`); sie leben so lange wie sie.
     this.load();
     runtime.onClosed(() => this.unload());
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): die Zeilen der Eigenschaften dieser Notiz. */
+  get metadataEditor(): MetadataEditorView {
+    this.#metadataEditor ??= new MetadataEditorView(this);
+    return this.#metadataEditor;
   }
 
   /** Die gerade sichtbare Teilansicht. */

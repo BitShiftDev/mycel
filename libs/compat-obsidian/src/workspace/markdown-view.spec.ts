@@ -6,10 +6,17 @@ import {
   MarkdownRenderService,
   MarkdownView as MarkdownRuntime,
   MemoryVaultAdapter,
+  PropertiesEditor,
+  Properties,
   Workbench,
   Workspace as WorkspaceRuntime,
 } from '@mycel/api-v2';
-import { MetadataCache as MetadataIndex, Vault as VaultModel, WorkspaceLayout } from '@mycel/core';
+import {
+  MetadataCache as MetadataIndex,
+  Vault as VaultModel,
+  VaultConfig,
+  WorkspaceLayout,
+} from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
@@ -103,10 +110,34 @@ async function setup() {
     return { leaf, view };
   }
 
-  return { adapter, app, plugin, workbench, open };
+  return { adapter, app, plugin, workbench, index, open };
 }
 
 describe('MarkdownView', () => {
+  it('zeigt Plugins unter metadataEditor die Zeilen des Eigenschaften-Editors', async () => {
+    const { adapter, index, open } = await setup();
+    const { view } = await open();
+    expect(view.metadataEditor.rendered).toEqual([]);
+    expect(view.metadataEditor.contentEl).toBeNull();
+
+    const config = new VaultConfig(adapter);
+    await config.load();
+    const editor = new PropertiesEditor({
+      document,
+      properties: new Properties({ config, metadataCache: index }),
+      onChange: () => undefined,
+    });
+    editor.setProperties({ status: 'offen' });
+    view.contentEl.querySelector('.markdown-source-view')!.prepend(editor.containerEl);
+
+    const [row] = view.metadataEditor.rendered;
+    expect(row?.entry.key).toBe('status');
+    expect(row?.containerEl.classList.contains('metadata-property')).toBe(true);
+    expect(view.metadataEditor.rendered[0]).toBe(row);
+    expect(view.metadataEditor.contentEl?.classList.contains('metadata-content')).toBe(true);
+    expect(view.metadataEditor.addPropertyButtonEl).not.toBeNull();
+  });
+
   it('is what plugins find for notes: leaf.view, getActiveViewOfType and activeEditor', async () => {
     const { app, open } = await setup();
     const { leaf, view } = await open();

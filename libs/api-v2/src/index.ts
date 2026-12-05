@@ -4,6 +4,7 @@
  * Eigene Funktionen (Dateibaum, Suche, Graph …) sind interne Plugins auf dieser API; die
  * Kompatibilitätsschicht bildet Obsidian-Aufrufe darauf ab. Ohne Angular, ohne Node.
  */
+export type { RemoteReply, RemoteTarget } from '@mycel/core';
 export {
   Bookmarks,
   countNote,
@@ -28,6 +29,8 @@ export {
   parseFrontMatterStringArray,
   parseFrontMatterTags,
   parseLinktext,
+  REMOTE_CHANNELS,
+  REMOTE_METHODS,
   prepareFuzzySearch,
   prepareSimpleSearch,
   resolveSubpath,
@@ -231,6 +234,7 @@ export {
   SELECTABLE_PROPERTY_TYPES,
   type PropertiesDisplay,
   type PropertiesOptions,
+  type PropertyMenuContributor,
   type PropertyTypeInfo,
 } from './properties/properties';
 export {

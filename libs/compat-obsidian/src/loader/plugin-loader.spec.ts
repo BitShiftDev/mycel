@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
-import { pluginRegistrations, protocolHandler } from '../api/plugin';
+import { pluginRegistrations } from '../api/plugin';
+import { protocolHandler } from '../api/protocol-handlers';
 import { PluginLoader, PluginLoadError } from './plugin-loader';
 
 // Pfad relativ zum Projektstamm: Unter jsdom zeigt `import.meta.url` nicht aufs Dateisystem.

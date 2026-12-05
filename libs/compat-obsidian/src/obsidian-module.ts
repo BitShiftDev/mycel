@@ -42,6 +42,7 @@ import {
   loadMathJax,
   loadMermaid,
   loadPdfJs,
+  loadPixi,
   loadPrism,
   renderMath,
 } from './api/libraries';
@@ -201,6 +202,7 @@ const publicApi = {
   loadMathJax,
   loadMermaid,
   loadPdfJs,
+  loadPixi,
   loadPrism,
   moment,
   normalizePath,

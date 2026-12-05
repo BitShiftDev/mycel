@@ -1,3 +1,5 @@
+import { electronBridge } from '../api/electron-bridge';
+
 export type ModuleRequire = (id: string) => unknown;
 
 export interface PluginRequireOptions {
@@ -85,7 +87,8 @@ function isNativeModule(id: string): boolean {
 /**
  * Baut das `require`, das ein Plugin beim Ausführen seiner `main.js` bekommt (Bauplan 6.1, Schritt 3):
  * `obsidian` → Kompatibilitätsmodul, `@codemirror/*` und `@lezer/*` → geteilte Instanz,
- * `electron` und Node-Module → echte Module, alles andere → Fehler mit Klartext.
+ * `electron` und Node-Module → echte Module, alles andere → Fehler mit Klartext. `electron`
+ * bekommt dazu `remote` (siehe {@link electronBridge}).
  */
 export function createPluginRequire(options: PluginRequireOptions): ModuleRequire {
   const { pluginId, obsidianModule, sharedModules, nativeRequire } = options;
@@ -98,6 +101,7 @@ export function createPluginRequire(options: PluginRequireOptions): ModuleRequir
       throw new PluginModuleNotFoundError(pluginId, id, 'Mycel stellt dieses Paket nicht bereit.');
     }
 
+    if (id === 'electron') return electronBridge(nativeRequire(id));
     if (isNativeModule(id)) return nativeRequire(id);
 
     throw new PluginModuleNotFoundError(

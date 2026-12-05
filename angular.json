@@ -76,6 +76,11 @@
                 "output": "vendor/pdfjs/iccs"
               },
               {
+                "glob": "pixi.min.js",
+                "input": "node_modules/pixi.js/dist",
+                "output": "vendor/pixi"
+              },
+              {
                 "glob": "mermaid.min.js",
                 "input": "node_modules/mermaid/dist",
                 "output": "vendor/mermaid"

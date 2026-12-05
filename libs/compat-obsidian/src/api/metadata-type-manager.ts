@@ -1,6 +1,7 @@
 import {
   PROPERTY_TYPE_INFO,
   propertyTypeInfo,
+  type Disposable,
   type Properties,
   type PropertyType,
 } from '@mycel/api-v2';
@@ -81,6 +82,11 @@ export class MetadataTypeManager {
 
   unsetType(name: string): void {
     this.#save(this.#properties.setType(name, null));
+  }
+
+  /** Für `Plugin.registerPropertyType`: Typ festlegen, ohne `types.json` zu ändern. */
+  registerType(name: string, type: PropertyType): Disposable {
+    return this.#properties.registerType(name, type);
   }
 
   #save(write: Promise<void>): void {

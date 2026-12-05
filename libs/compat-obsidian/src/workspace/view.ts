@@ -75,6 +75,8 @@ export abstract class View extends Component {
  */
 export abstract class ItemView extends View {
   contentEl: HTMLElement;
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): der Titel in der Kopfzeile. */
+  declare titleEl: HTMLElement;
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
@@ -87,7 +89,12 @@ export abstract class ItemView extends View {
       cls: 'view-header-title-container',
       parent: headerEl,
     });
-    createElement(document, 'div', { cls: 'view-header-title', parent: titleContainerEl });
+    const titleEl = createElement(document, 'div', {
+      cls: 'view-header-title',
+      parent: titleContainerEl,
+    });
+    // Eine Unterklasse mit eigenem `titleEl` (etwa als Getter) behält ihres.
+    if (!('titleEl' in this)) (this as ItemView).titleEl = titleEl;
     createElement(document, 'div', { cls: 'view-actions', parent: headerEl });
     this.contentEl = createElement(document, 'div', {
       cls: 'view-content',

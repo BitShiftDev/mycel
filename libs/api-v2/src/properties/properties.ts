@@ -9,6 +9,7 @@ import {
   type VaultConfig,
 } from '@mycel/core';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
+import type { Menu } from '../menu/menu';
 
 /**
  * Wie Eigenschaften in Notizen erscheinen; Schlüssel `propertiesInDocument` in
@@ -52,6 +53,16 @@ function displayOf(value: unknown): PropertiesDisplay {
   return value === 'hidden' || value === 'source' ? value : 'visible';
 }
 
+/**
+ * Ergänzt das Menü einer oder mehrerer Eigenschaften; `source` nennt das Menü, bisher nur
+ * `property-editor` (die Eigenschaften einer Notiz).
+ */
+export type PropertyMenuContributor = (
+  menu: Menu,
+  names: readonly string[],
+  source: string,
+) => void;
+
 export interface PropertiesOptions {
   readonly config: VaultConfig;
   readonly metadataCache: MetadataCache;
@@ -70,6 +81,9 @@ export class Properties {
   private readonly config: VaultConfig;
   private readonly metadataCache: MetadataCache;
   private readonly changes = new Emitter<void>();
+  /** Von Plugins festgelegte Typen je Name; es gilt die älteste Anmeldung. */
+  private readonly registered = new Map<string, { type: PropertyType }[]>();
+  private readonly menuContributors = new Set<PropertyMenuContributor>();
   private cached: Map<string, PropertyInfo> | null = null;
   private display: PropertiesDisplay;
   private readonly unsubscribe: (() => void)[];
@@ -102,13 +116,19 @@ export class Properties {
 
   /** Alle Eigenschaften im Vault nach Namen in Kleinbuchstaben. */
   all(): ReadonlyMap<string, PropertyInfo> {
-    this.cached ??= collectProperties(this.frontmatters(), this.config.propertyTypes);
+    this.cached ??= collectProperties(this.frontmatters(), this.assignedTypes());
     return this.cached;
   }
 
-  /** Festgelegter Typ (reserviert oder aus `types.json`), sonst `null`. */
+  /** Festgelegter Typ (reserviert, von einem Plugin oder aus `types.json`), sonst `null`. */
   assignedType(name: string): PropertyType | null {
-    return reservedPropertyType(name) ?? this.config.propertyTypes.get(name.toLowerCase()) ?? null;
+    const key = name.toLowerCase();
+    return (
+      reservedPropertyType(name) ??
+      this.registered.get(key)?.[0]?.type ??
+      this.config.propertyTypes.get(key) ??
+      null
+    );
   }
 
   /**
@@ -124,9 +144,46 @@ export class Properties {
     );
   }
 
-  /** Ob sich der Typ ändern lässt; nicht bei `tags`, `aliases` und `cssclasses`. */
+  /**
+   * Ob sich der Typ ändern lässt; nicht bei `tags`, `aliases`, `cssclasses` und nicht, solange
+   * ein Plugin ihn festlegt.
+   */
   canChangeType(name: string): boolean {
-    return reservedPropertyType(name) === null;
+    return reservedPropertyType(name) === null && !this.registered.has(name.toLowerCase());
+  }
+
+  /**
+   * Legt den Typ fest, bis die Anmeldung aufgehoben wird, ohne `types.json` zu ändern. Haben
+   * mehrere denselben Namen angemeldet, gilt die älteste.
+   */
+  registerType(name: string, type: PropertyType): Disposable {
+    const key = name.toLowerCase();
+    const entry = { type };
+    this.registered.set(key, [...(this.registered.get(key) ?? []), entry]);
+    this.typesChanged();
+    return toDisposable(() => {
+      const rest = (this.registered.get(key) ?? []).filter((other) => other !== entry);
+      if (rest.length > 0) this.registered.set(key, rest);
+      else this.registered.delete(key);
+      this.typesChanged();
+    });
+  }
+
+  /** Hängt eigene Einträge an die Menüs von Eigenschaften, etwa für Plugins. */
+  addMenuContributor(contributor: PropertyMenuContributor): Disposable {
+    this.menuContributors.add(contributor);
+    return toDisposable(() => void this.menuContributors.delete(contributor));
+  }
+
+  /** Lässt alle Beiträge ihre Einträge an `menu` hängen. */
+  contributeMenu(menu: Menu, names: readonly string[], source: string): void {
+    for (const contributor of [...this.menuContributors]) {
+      try {
+        contributor(menu, names, source);
+      } catch (error) {
+        console.error('Fehler beim Ergänzen eines Eigenschaftsmenüs:', error);
+      }
+    }
   }
 
   /** Legt den Typ fest (`.mycel/types.json`); `null` nimmt die Festlegung zurück. */
@@ -142,6 +199,18 @@ export class Properties {
   dispose(): void {
     for (const unsubscribe of this.unsubscribe) unsubscribe();
     this.unsubscribe.length = 0;
+  }
+
+  private typesChanged(): void {
+    this.cached = null;
+    this.changes.emit();
+  }
+
+  private assignedTypes(): ReadonlyMap<string, PropertyType> {
+    if (this.registered.size === 0) return this.config.propertyTypes;
+    const types = new Map(this.config.propertyTypes);
+    for (const [name, [first]] of this.registered) if (first) types.set(name, first.type);
+    return types;
   }
 
   private *frontmatters() {

@@ -6,6 +6,7 @@ import { COMPAT_API_VERSION, compareVersions } from '../api/version';
 import { createElement } from '../dom/create-element';
 import { installLegacyCodeMirror } from '../api/legacy-codemirror';
 import { installDomExtensions } from '../dom/dom-extensions';
+import { installElectronGlobal } from '../api/electron-bridge';
 import { createObsidianModule } from '../obsidian-module';
 import { evaluateCommonJs } from './evaluate-common-js';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from './manifest';
@@ -67,6 +68,7 @@ export class PluginLoader {
     if (win) {
       installDomExtensions(win as Window & typeof globalThis);
       installLegacyCodeMirror(win);
+      installElectronGlobal(win, options.nativeRequire);
     }
   }
 

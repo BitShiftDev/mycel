@@ -78,6 +78,9 @@ function nameOf(path: string): string {
  * Änderungen erreichen das Modell über den Watcher, wie bei direktem Dateizugriff. Endgültig
  * gelöscht wird nie; `remove` und `rmdir` verschieben in den Papierkorb des Systems, weil der
  * Adapter im Main-Prozess kein Löschen kennt (Bauplan 6.4).
+ *
+ * Fehlt ein Eintrag, trägt der Fehler `code: 'ENOENT'` wie bei Node: Plugins fangen genau das ab,
+ * und über IPC geht der ursprüngliche Code verloren.
  */
 export class FileSystemAdapter implements DataAdapter {
   readonly #adapter: VaultAdapter;
@@ -116,16 +119,19 @@ export class FileSystemAdapter implements DataAdapter {
   }
 
   async list(normalizedPath: string): Promise<ListedFiles> {
-    const { files, folders } = await this.#adapter.list(normalizePath(normalizedPath));
+    const path = normalizePath(normalizedPath);
+    const { files, folders } = await this.#existing(path, this.#adapter.list(path));
     return { files: [...files], folders: [...folders] };
   }
 
   read(normalizedPath: string): Promise<string> {
-    return this.#adapter.read(normalizePath(normalizedPath));
+    const path = normalizePath(normalizedPath);
+    return this.#existing(path, this.#adapter.read(path));
   }
 
   readBinary(normalizedPath: string): Promise<ArrayBuffer> {
-    return this.#adapter.readBinary(normalizePath(normalizedPath));
+    const path = normalizePath(normalizedPath);
+    return this.#existing(path, this.#adapter.readBinary(path));
   }
 
   write(normalizedPath: string, data: string, _options?: DataWriteOptions): Promise<void> {
@@ -179,7 +185,7 @@ export class FileSystemAdapter implements DataAdapter {
   }
 
   async trashSystem(normalizedPath: string): Promise<boolean> {
-    await this.#adapter.trash(normalizePath(normalizedPath));
+    await this.remove(normalizedPath);
     return true;
   }
 
@@ -193,31 +199,45 @@ export class FileSystemAdapter implements DataAdapter {
     for (let n = 1; await this.exists(target); n++) {
       target = `${LOCAL_TRASH}/${base} ${n}${extension}`;
     }
-    await this.#adapter.rename(path, target);
+    await this.rename(path, target);
   }
 
   async rmdir(normalizedPath: string, recursive: boolean): Promise<void> {
     const path = normalizePath(normalizedPath);
     if (!recursive) {
-      const { files, folders } = await this.#adapter.list(path);
+      const { files, folders } = await this.list(path);
       if (files.length + folders.length > 0) throw new Error(`Ordner "${path}" ist nicht leer.`);
     }
-    await this.#adapter.trash(path);
+    await this.remove(path);
   }
 
   remove(normalizedPath: string): Promise<void> {
-    return this.#adapter.trash(normalizePath(normalizedPath));
+    const path = normalizePath(normalizedPath);
+    return this.#existing(path, this.#adapter.trash(path));
   }
 
   rename(normalizedPath: string, normalizedNewPath: string): Promise<void> {
-    return this.#adapter.rename(normalizePath(normalizedPath), normalizePath(normalizedNewPath));
+    const path = normalizePath(normalizedPath);
+    return this.#existing(path, this.#adapter.rename(path, normalizePath(normalizedNewPath)));
   }
 
   /** Kopiert eine Datei; scheitert, wenn es das Ziel schon gibt. */
   async copy(normalizedPath: string, normalizedNewPath: string): Promise<void> {
     const target = normalizePath(normalizedNewPath);
     if (await this.exists(target)) throw new Error(`"${target}" existiert bereits.`);
-    const data = await this.#adapter.readBinary(normalizePath(normalizedPath));
+    const data = await this.readBinary(normalizedPath);
     await this.#adapter.writeBinary(target, data);
+  }
+
+  /** Reicht `task` weiter; scheitert er, weil `path` fehlt, mit `code: 'ENOENT'`. */
+  async #existing<T>(path: string, task: Promise<T>): Promise<T> {
+    try {
+      return await task;
+    } catch (error) {
+      if ((await this.#adapter.stat(path)) !== null) throw error;
+      throw Object.assign(new Error(`ENOENT: "${path}" fehlt.`, { cause: error }), {
+        code: 'ENOENT',
+      });
+    }
   }
 }

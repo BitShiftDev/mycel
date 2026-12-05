@@ -4,12 +4,27 @@ import type { TAbstractFile, TFile, TFolder } from './files';
 import type { MetadataCache } from './metadata-cache';
 import type { Vault } from './vault';
 
+/** Optionen für {@link FileManager.createNewNote}, wie `NewNoteOptions` in `obsidian.d.ts`. */
+export interface NewNoteOptions {
+  /** Pfad der aktuellen Datei, für die Wahl des Ordners. */
+  sourcePath?: string;
+  /** Ordner der neuen Datei statt des eingestellten Ablageorts. */
+  parent?: TFolder;
+  /** Name oder Pfad; Standard „Unbenannt“. */
+  name?: string;
+}
+
+const UNTITLED = 'Unbenannt';
+
+/** Eine Endung am Namen, etwa `.canvas`; „Fassung 1.2“ oder „z. B. Notizen“ haben keine. */
+const EXTENSION = /\.([a-z][a-z0-9]{0,7})$/i;
+
 /**
  * `app.fileManager` (Bauplan 6.2, Stufe 1): Dateioperationen, die Nutzereinstellungen beachten.
  *
- * Stand P2: Die Einstellungen aus `.obsidian/app.json` liest Mycel noch nicht; es gelten die
- * Standardwerte (neue Dateien und Anhänge im Vault-Stamm, Wiki-Links). `renameFile` passt Links in
- * anderen Notizen noch nicht an.
+ * Aus `.obsidian/app.json` gilt bisher nur der Ablageort neuer Dateien; Anhänge landen im
+ * Vault-Stamm, Links sind Wiki-Links, und `renameFile` passt Links in anderen Notizen noch nicht
+ * an.
  */
 export class FileManager {
   readonly #vault: Vault;
@@ -20,9 +35,41 @@ export class FileManager {
     this.#metadataCache = metadataCache;
   }
 
-  /** Ordner für neue Dateien; nach Standardeinstellung der Vault-Stamm. */
-  getNewFileParent(_sourcePath: string, _newFilePath?: string): TFolder {
+  /**
+   * Ordner für neue Dateien nach `newFileLocation` aus `app.json`: Vault-Stamm (Standard), neben
+   * der Datei in `sourcePath` oder der Ordner aus `newFileFolderPath`. Gibt es den Ordner nicht,
+   * gilt der Stamm.
+   */
+  getNewFileParent(sourcePath: string, _newFilePath?: string): TFolder {
+    const location = this.#vault.getConfig('newFileLocation');
+    if (location === 'current') {
+      return this.#vault.getFileByPath(sourcePath)?.parent ?? this.#vault.getRoot();
+    }
+    if (location === 'folder') {
+      const path = this.#vault.getConfig('newFileFolderPath');
+      const folder = typeof path === 'string' ? this.#vault.getFolderByPath(path) : null;
+      if (folder) return folder;
+    }
     return this.#vault.getRoot();
+  }
+
+  /**
+   * Neue, leere Notiz am eingestellten Ablageort; ein Name mit anderer Endung (`Brett.canvas`)
+   * gibt eine Datei dieses Typs. Ein Name mit `/` ist ein Pfad, ab `parent` oder ab dem Stamm;
+   * fehlende Ordner entstehen. Gibt es den Namen schon, bekommt er einen Zähler.
+   */
+  async createNewNote(options: NewNoteOptions = {}): Promise<TFile> {
+    const name = normalizePath(options.name?.trim() || UNTITLED).replace(/^\//, '') || UNTITLED;
+    const parent =
+      options.parent ??
+      (name.includes('/')
+        ? this.#vault.getRoot()
+        : this.getNewFileParent(options.sourcePath ?? '', name));
+    const prefix = parent.isRoot() ? '' : `${parent.path}/`;
+    const extension = EXTENSION.exec(name)?.[1] ?? 'md';
+    const base = `${prefix}${name.replace(EXTENSION, '')}`;
+    await this.#ensureFolder(base.slice(0, Math.max(0, base.lastIndexOf('/'))));
+    return this.#vault.create(this.#vault.getAvailablePath(base, extension), '');
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): neue Notiz in `folder`, bei Bedarf mit Zähler. */
@@ -41,8 +88,10 @@ export class FileManager {
     return this.#vault.rename(file, newPath);
   }
 
-  async trashFile(file: TAbstractFile): Promise<void> {
-    return this.#vault.trash(file, true);
+  /** Verschiebt in den Papierkorb; `true`, wenn der Eintrag weg ist. Fehler werden geworfen. */
+  async trashFile(file: TAbstractFile): Promise<boolean> {
+    await this.#vault.trash(file, true);
+    return true;
   }
 
   /**
@@ -78,5 +127,14 @@ export class FileManager {
     let path = name;
     for (let n = 1; await this.#vault.adapter.exists(path); n++) path = `${base} ${n}${extension}`;
     return path;
+  }
+
+  /** Legt `path` samt fehlender Elternordner an. */
+  async #ensureFolder(path: string): Promise<void> {
+    let current = '';
+    for (const segment of path.split('/').filter(Boolean)) {
+      current = current ? `${current}/${segment}` : segment;
+      if (!this.#vault.getAbstractFileByPath(current)) await this.#vault.createFolder(current);
+    }
   }
 }

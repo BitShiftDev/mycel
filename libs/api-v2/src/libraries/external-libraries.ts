@@ -32,12 +32,16 @@ type LibraryWindow = Window & {
   mermaid?: unknown;
   Prism?: unknown;
   pdfjsLib?: unknown;
+  PIXI?: unknown;
 };
 
 export interface ExternalLibrariesOptions {
   /** Hauptdokument; die Bibliotheken laufen in seinem Fenster. */
   readonly document: Document;
-  /** Ordner mit `mathjax/`, `mermaid/`, `prism/` und `pdfjs/`; Standard `vendor/` neben der Seite. */
+  /**
+   * Ordner mit `mathjax/`, `mermaid/`, `prism/`, `pdfjs/` und `pixi/`; Standard `vendor/` neben
+   * der Seite.
+   */
   readonly baseUrl?: string;
   readonly loadScript?: ScriptLoader;
   readonly onError?: (error: unknown) => void;
@@ -63,6 +67,7 @@ export class ExternalLibraries implements RichRenderer {
   private prismPromise: Promise<PrismApi> | null = null;
   private prismApi: PrismApi | null = null;
   private pdfPromise: Promise<PdfJsApi> | null = null;
+  private pixiPromise: Promise<unknown> | null = null;
   private flushScheduled = false;
   /** Zählt Themewechsel; Diagramme tragen Farben fest im SVG und müssen neu entstehen. */
   private themeGeneration = 0;
@@ -276,6 +281,25 @@ export class ExternalLibraries implements RichRenderer {
     }
     this.prismApi = window.Prism as PrismApi;
     return this.prismApi;
+  }
+
+  /**
+   * Lädt PixiJS und liefert `window.PIXI` (`loadPixi`). Die eigene Graph-Ansicht bündelt PixiJS
+   * selbst; Plugins bekommen so eine Instanz, die sie verändern dürfen, ohne den Graphen zu
+   * treffen.
+   */
+  loadPixi(): Promise<unknown> {
+    this.pixiPromise ??= this.loadScript(`${this.baseUrl}pixi/pixi.min.js`)
+      .then(() => {
+        const api = this.window.PIXI;
+        if (!api) throw new Error('PixiJS wurde geladen, hat aber `window.PIXI` nicht gesetzt.');
+        return api;
+      })
+      .catch((error: unknown) => {
+        this.pixiPromise = null;
+        throw error;
+      });
+    return this.pixiPromise;
   }
 
   /** Lädt PDF.js samt Worker und liefert `window.pdfjsLib`. */

@@ -30,6 +30,11 @@ export function loadPrism(): Promise<unknown> {
   return currentWorkbench().libraries.loadPrism();
 }
 
+/** Lädt PixiJS und liefert dasselbe Objekt wie `window.PIXI`. */
+export function loadPixi(): Promise<unknown> {
+  return currentWorkbench().libraries.loadPixi();
+}
+
 /** Lädt PDF.js und liefert dasselbe Objekt wie `window.pdfjsLib`. */
 export function loadPdfJs(): Promise<unknown> {
   return currentWorkbench().libraries.loadPdfJs();

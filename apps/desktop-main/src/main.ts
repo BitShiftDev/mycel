@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { registerHttpIpc } from './http/http-ipc';
+import { registerRemoteIpc } from './remote/remote-ipc';
 import { SecretStore, type SecretCipher } from './secrets/secret-store';
 import { registerSecretsIpc } from './secrets/secrets-ipc';
 import { registerVaultIpc } from './vault/vault-ipc';
@@ -90,6 +91,35 @@ const systemCipher: SecretCipher = {
   decrypt: async (data) => (await safeStorage.decryptStringAsync(data)).result,
 };
 
+/** Die Objekte hinter `window.electron.remote` der Plugins (Bauplan 6.2, Stufe 3). */
+function remoteTarget(call: { target: string }, sender: unknown): object | null {
+  const contents = sender as Electron.WebContents;
+  const window = BrowserWindow.fromWebContents(contents);
+  switch (call.target) {
+    case 'window':
+      return window;
+    case 'webContents':
+      return contents;
+    case 'app':
+      return app;
+    default: {
+      // Dialoge hängen sich an das Fenster, das fragt; Plugins übergeben keines.
+      const bound = (method: (...args: never[]) => unknown) =>
+        window
+          ? method.bind(dialog, window as never)
+          : (method.bind(dialog) as (...args: unknown[]) => unknown);
+      return {
+        showOpenDialog: bound(dialog.showOpenDialog),
+        showOpenDialogSync: bound(dialog.showOpenDialogSync),
+        showSaveDialog: bound(dialog.showSaveDialog),
+        showSaveDialogSync: bound(dialog.showSaveDialogSync),
+        showMessageBox: bound(dialog.showMessageBox),
+        showMessageBoxSync: bound(dialog.showMessageBoxSync),
+      };
+    }
+  }
+}
+
 function start(): void {
   if (userDataDir) app.setPath('userData', userDataDir);
   if (!app.requestSingleInstanceLock()) {
@@ -120,6 +150,9 @@ function start(): void {
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
   // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.
   registerHttpIpc({ ipcMain, fetch: (url, init) => net.fetch(url, init as RequestInit) });
+
+  // `window.electron.remote` der Plugins, auf eine feste Liste von Aufrufen beschränkt.
+  registerRemoteIpc({ ipcMain, resolve: remoteTarget });
 
   // `app.secretStorage` der Plugins, verschlüsselt im Profil (Bauplan 6.4).
   registerSecretsIpc({

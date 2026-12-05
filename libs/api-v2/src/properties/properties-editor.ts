@@ -535,6 +535,8 @@ export class PropertiesEditor {
       });
     }
     menu.addSeparator();
+    this.properties.contributeMenu(menu, [key], 'property-editor');
+    menu.addSeparator();
     menu.addItem({
       title: 'Entfernen',
       icon: 'trash-2',

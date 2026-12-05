@@ -1,4 +1,6 @@
 import {
+  isHiddenPath,
+  normalizePath,
   VaultFile,
   VaultFolder,
   type Vault as VaultModel,
@@ -38,6 +40,17 @@ function concat(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
   result.set(new Uint8Array(a), 0);
   result.set(new Uint8Array(b), a.byteLength);
   return result.buffer;
+}
+
+/** Der normalisierte Pfad, wenn er versteckt ist, sonst `null`. */
+function hiddenPath(path: string): string | null {
+  const normalized = normalizePath(path);
+  return normalized !== '/' && isHiddenPath(normalized) ? normalized : null;
+}
+
+/** Ordner eines Pfads; leer für den Stamm. */
+function parentOf(path: string): string {
+  return path.slice(0, Math.max(0, path.lastIndexOf('/')));
 }
 
 /** Der Dateieintrag hinter einer Hülle; Plugins sind JavaScript, deshalb zur Laufzeit geprüft. */
@@ -175,15 +188,25 @@ export class Vault extends Events {
   }
 
   async create(path: string, data: string, _options?: DataWriteOptions): Promise<TFile> {
+    const hidden = hiddenPath(path);
+    if (hidden) return this.#createHiddenFile(hidden, (to) => this.#model.adapter.write(to, data));
     return wrapEntry(await this.#model.create(path, data), this);
   }
 
   async createBinary(path: string, data: ArrayBuffer, _options?: DataWriteOptions): Promise<TFile> {
+    const hidden = hiddenPath(path);
+    if (hidden) {
+      return this.#createHiddenFile(hidden, (to) => this.#model.adapter.writeBinary(to, data));
+    }
     return wrapEntry(await this.#model.createBinary(path, data), this);
   }
 
   async createFolder(path: string): Promise<TFolder> {
-    return wrapEntry(await this.#model.createFolder(path), this);
+    const hidden = hiddenPath(path);
+    if (!hidden) return wrapEntry(await this.#model.createFolder(path), this);
+    await this.#checkFree(hidden);
+    await this.#model.adapter.mkdir(hidden);
+    return wrapEntry(this.#detachedFolder(hidden), this);
   }
 
   async read(file: TFile): Promise<string> {
@@ -260,6 +283,37 @@ export class Vault extends Events {
       await this.copy(this.#wrap(child), `${folder.path}/${child.name}`);
     }
     return wrapEntry(folder, this) as TAbstractFile as T;
+  }
+
+  /*
+   * Versteckte Pfade wie `.tasknotes/` gehören nicht ins Vault-Modell, Plugins legen dort aber
+   * eigene Dateien an. Sie entstehen über den Adapter; zurück kommt ein loser Eintrag, den weder
+   * `getFiles` noch `getAbstractFileByPath` kennen.
+   */
+  async #createHiddenFile(path: string, write: (path: string) => Promise<void>): Promise<TFile> {
+    await this.#checkFree(path);
+    await write(path);
+    const stat = await this.#model.adapter.stat(path);
+    const parent = this.#detachedFolder(parentOf(path));
+    const file = new VaultFile(path, parent, {
+      ctime: stat?.ctime ?? 0,
+      mtime: stat?.mtime ?? 0,
+      size: stat?.size ?? 0,
+    });
+    return wrapEntry(file, this);
+  }
+
+  async #checkFree(path: string): Promise<void> {
+    if ((await this.#model.adapter.stat(path)) !== null) {
+      throw new Error(`"${path}" existiert bereits.`);
+    }
+  }
+
+  #detachedFolder(path: string): VaultFolder {
+    if (path === '') return this.#model.root;
+    const known = this.#model.getEntry(path);
+    if (known instanceof VaultFolder) return known;
+    return new VaultFolder(path, this.#detachedFolder(parentOf(path)));
   }
 
   #wrap(entry: VaultEntry): TAbstractFile {

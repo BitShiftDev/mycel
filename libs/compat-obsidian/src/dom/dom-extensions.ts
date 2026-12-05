@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { globalI18n } from '../api/i18n';
 import {
   createElement,
   createSvgElement,
@@ -30,6 +31,9 @@ export function installDomExtensions(win: Window & typeof globalThis): void {
   define(win.SVGElement.prototype, cssMethods);
   define(win.DocumentFragment.prototype, fragmentMethods);
   define(win.Document.prototype, { on: delegateOn, off: delegateOff });
+  defineGetters(win.Event.prototype, eventGetters);
+  defineGetters(win.UIEvent.prototype, uiEventGetters);
+  define(win.UIEvent.prototype, uiEventMethods);
 
   define(win.Array.prototype, arrayMethods);
   define(win.Array, { combine: <T>(arrays: T[][]): T[] => arrays.flat() as T[] });
@@ -46,6 +50,7 @@ export function installDomExtensions(win: Window & typeof globalThis): void {
   define(win, {
     // Dieselbe Instanz wie `require('obsidian').moment`; manche Plugins greifen global zu.
     moment,
+    i18next: globalI18n(),
     activeWindow: win,
     activeDocument: doc,
     sleep: (ms: number) => new Promise<void>((resolve) => win.setTimeout(resolve, ms)),
@@ -186,6 +191,46 @@ const nodeGetters = {
     return documentOf(this).defaultView;
   },
 };
+
+/** `Event.constructorWin` und die Helfer an `UIEvent` (`obsidian.d.ts` ab 1.16). */
+const eventGetters = {
+  constructorWin(this: Event) {
+    return windowOfEvent(this);
+  },
+};
+
+const uiEventGetters = {
+  targetNode(this: UIEvent) {
+    return asNode(this.target);
+  },
+  win(this: UIEvent) {
+    return windowOfEvent(this);
+  },
+  doc(this: UIEvent) {
+    return windowOfEvent(this).document;
+  },
+};
+
+const uiEventMethods = {
+  instanceOf(this: UIEvent, type: abstract new (...args: never[]) => unknown): boolean {
+    if (this instanceof type) return true;
+    const win = windowOfEvent(this) as unknown as Record<string, unknown>;
+    const local = win[type.name];
+    return typeof local === 'function' && this instanceof (local as typeof type);
+  },
+};
+
+/** Ob `target` ein Knoten ist; über `nodeType`, damit auch Knoten aus Popout-Fenstern zählen. */
+function asNode(target: EventTarget | null): Node | null {
+  return target && 'nodeType' in target ? (target as Node) : null;
+}
+
+function windowOfEvent(event: Event): Window {
+  const view = (event as Partial<UIEvent>).view;
+  if (view) return view;
+  const node = asNode(event.target);
+  return (node ? documentOf(node).defaultView : null) ?? window;
+}
 
 const elementMethods = {
   getText(this: Element) {
