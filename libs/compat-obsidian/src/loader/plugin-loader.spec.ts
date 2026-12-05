@@ -191,7 +191,7 @@ describe('PluginLoader errors', () => {
       '.obsidian/plugins/broken/main.js': `
         const { Plugin } = require('obsidian');
         module.exports = class extends Plugin {
-          onload() { this.registerBasesView(); }
+          onload() { throw new Error('absichtlich kaputt'); }
         };`,
     });
     const results = await loader.loadEnabled();
@@ -202,7 +202,7 @@ describe('PluginLoader errors', () => {
     ]);
     const [broken] = results;
     expect(!broken?.ok && broken?.error).toBeInstanceOf(PluginLoadError);
-    expect(!broken?.ok && broken?.error.message).toMatch(/Plugin\.registerBasesView/);
+    expect(!broken?.ok && broken?.error.message).toMatch(/absichtlich kaputt/);
   });
 
   it('replaces re-added commands and code blocks and accepts protocol and CLI handlers', async () => {

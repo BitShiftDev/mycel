@@ -1,7 +1,6 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import { drawSelection, EditorView, keymap } from '@codemirror/view';
-import { livePreview, mycelMarkdownLanguage, mycelSyntaxHighlighting } from '@mycel/markdown';
+import { EditorView, keymap } from '@codemirror/view';
+import { markdownEditingExtensions } from '../editor/editing-extensions';
 
 export interface CardEditorOptions {
   /** Bekommt den Editor als `.markdown-source-view`, wie der große Editor. */
@@ -42,20 +41,12 @@ export function createCardEditor(options: CardEditorOptions): CardEditor {
       doc: options.text,
       selection: { anchor: options.text.length },
       extensions: [
-        history(),
-        drawSelection(),
-        EditorView.lineWrapping,
         keymap.of([
           { key: 'Escape', run: () => done(true), preventDefault: true },
           { key: 'Mod-Enter', run: () => done(true), preventDefault: true },
           { key: 'Mod-s', run: () => (options.onSave(), true), preventDefault: true },
-          ...defaultKeymap,
-          ...historyKeymap,
-          indentWithTab,
         ]),
-        mycelMarkdownLanguage(),
-        mycelSyntaxHighlighting(),
-        livePreview(),
+        markdownEditingExtensions(),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) options.onChange(update.state.doc.toString());
         }),

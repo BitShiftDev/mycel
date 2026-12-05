@@ -237,3 +237,33 @@ describe('app.commands und Kürzel von Plugins', () => {
     expect(app.scope).toBe(workbench.keymap.rootScope);
   });
 });
+
+describe('PopoverSuggest', () => {
+  it('zeigt jede Liste über showSuggestions, damit Plugins die Methode einwickeln können', async () => {
+    const original = AbstractInputSuggest.prototype.showSuggestions;
+    const seen: unknown[] = [];
+    AbstractInputSuggest.prototype.showSuggestions = function (values) {
+      seen.push(values);
+      original.call(this, values);
+    };
+    try {
+      class Colors extends AbstractInputSuggest<string> {
+        getSuggestions() {
+          return ['Rot'];
+        }
+        renderSuggestion(value: string, el: HTMLElement) {
+          el.textContent = value;
+        }
+      }
+      const input = document.body.appendChild(document.createElement('input'));
+      new Colors(app, input);
+      input.focus();
+      type(input, 'r');
+      await flush();
+      expect(seen).toEqual([['Rot']]);
+      expect(document.querySelector('.suggestion-item')?.textContent).toBe('Rot');
+    } finally {
+      AbstractInputSuggest.prototype.showSuggestions = original;
+    }
+  });
+});

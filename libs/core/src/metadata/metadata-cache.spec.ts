@@ -58,6 +58,13 @@ async function setup(files: Record<string, string>, parser: MetadataParser = reg
 }
 
 describe('MetadataCache', () => {
+  it('gilt erst nach dem ersten vollständigen Durchlauf als initialisiert', async () => {
+    const { cache } = await setup({ 'a.md': '' });
+    expect(cache.initialized).toBe(false);
+    await cache.initialize();
+    expect(cache.initialized).toBe(true);
+  });
+
   it('indiziert beim Start alle Notizen und löst ihre Links auf', async () => {
     const { vault, cache, events } = await setup({
       'a.md': '[[b]] [[b|zwei]] ![[Bild.png]] [[Fehlt]] [[#Abschnitt]]',

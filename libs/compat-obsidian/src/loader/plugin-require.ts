@@ -102,6 +102,12 @@ export function createPluginRequire(options: PluginRequireOptions): ModuleRequir
     }
 
     if (id === 'electron') return electronBridge(nativeRequire(id));
+    // Früher Teil von Electron, den Obsidian weiter mitliefert; hier dieselbe begrenzte Brücke.
+    if (id === '@electron/remote') {
+      const remote = (electronBridge(nativeRequire('electron')) as { remote?: unknown } | null)
+        ?.remote;
+      if (remote) return remote;
+    }
     if (isNativeModule(id)) return nativeRequire(id);
 
     throw new PluginModuleNotFoundError(

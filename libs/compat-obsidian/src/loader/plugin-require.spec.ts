@@ -63,3 +63,17 @@ describe('evaluateCommonJs', () => {
     expect(new exports.default()).toBeInstanceOf(obsidianModule.Plugin);
   });
 });
+
+describe('@electron/remote', () => {
+  it('bekommt dieselbe begrenzte Brücke wie electron.remote', () => {
+    const native = { ipcRenderer: { sendSync: vi.fn(), invoke: vi.fn() } };
+    const require = createPluginRequire({
+      pluginId: 'sample-plugin',
+      obsidianModule,
+      sharedModules: new Map(),
+      nativeRequire: () => native,
+    });
+    const electron = require('electron') as { remote: unknown };
+    expect(require('@electron/remote')).toBe(electron.remote);
+  });
+});

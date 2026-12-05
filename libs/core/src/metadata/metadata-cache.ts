@@ -107,6 +107,9 @@ export class MetadataCache {
   private idleWaiters: (() => void)[] = [];
   private readonly unsubscribe: Unsubscribe;
   private disposed = false;
+  /** `initialize()` läuft oder lief schon. */
+  private initializing = false;
+  private complete = false;
 
   constructor(vault: Vault, options: MetadataCacheOptions) {
     this.vault = vault;
@@ -124,11 +127,17 @@ export class MetadataCache {
 
   /** Indiziert alle Notizen, die der Vault schon kennt; erfüllt sich nach dem ersten `resolved`. */
   initialize(): Promise<void> {
+    this.initializing = true;
     for (const file of this.vault.markdownFiles()) this.enqueue(file);
     this.needsFullResolve = true;
     this.pendingResolved = true;
     this.scheduleSettle();
     return this.whenIdle();
+  }
+
+  /** Ob der erste vollständige Durchlauf fertig ist, also einmal `resolved` kam. */
+  get initialized(): boolean {
+    return this.complete;
   }
 
   /** Erfüllt sich, sobald nichts mehr zu lesen, zu parsen oder aufzulösen ist. */
@@ -388,6 +397,7 @@ export class MetadataCache {
       }
       if (this.pendingResolved) {
         this.pendingResolved = false;
+        if (this.initializing) this.complete = true;
         this.events.emit({ type: 'resolved' });
       }
     }

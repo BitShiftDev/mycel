@@ -53,6 +53,23 @@ function release(state: ComponentState): void {
  * `register*()` angemeldet wurde, wird beim `unload()` freigegeben, ebenso alle Kinder.
  */
 export class Component {
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): die Kinder. PDF++ sucht darin eingebettete PDF-Ansichten.
+   */
+  get _children(): Component[] {
+    return stateOf(this).children;
+  }
+
+  /** Eine Unterklasse, die selbst ein Feld `_children` führt, bekommt ihr eigenes. */
+  set _children(value: Component[]) {
+    Object.defineProperty(this, '_children', {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  }
+
   load(): void {
     const state = stateOf(this);
     if (state.loaded) return;

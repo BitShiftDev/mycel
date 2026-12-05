@@ -225,4 +225,34 @@ describe('Interna für Plugins (Stufe 3)', () => {
     expect(typeof module['SecretComponent']).toBe('function');
     expect(typeof module['SecretStorage']).toBe('function');
   });
+
+  it('hat die Interna, in die Plugins aus dem Korpus eingreifen', async () => {
+    const { app, plugin } = await setup();
+    const bases = app.internalPlugins.getEnabledPluginById('bases');
+    expect(
+      (bases as unknown as { registrations: { table: { factory: unknown } } }).registrations.table
+        .factory,
+    ).toBeTypeOf('function');
+    expect(plugin.registerBasesView('x', {})).toBe(false);
+    expect(app.workspace.recentFileTracker.getRecentFiles({ maxCount: 1 })).toEqual([]);
+    expect(() => app.metadataCache.resolveLinks('Notiz.md')).not.toThrow();
+    const child = plugin.addChild(new Component());
+    expect(plugin._children).toContain(child);
+  });
+
+  it('meldet am MetadataCache, dass der Index vollständig ist', async () => {
+    const { app } = await setup();
+    expect(app.metadataCache.initialized).toBe(true);
+  });
+
+  it('schlägt Dateien, Aliasse und fehlende Ziele als Links vor', async () => {
+    const { app } = await setup();
+    const file = app.vault.getFileByPath('Notiz.md')!;
+    await app.vault.modify(file, '---\naliases: [Zettel]\n---\n[[Fehlt]]\n');
+    await vi.waitFor(() => {
+      const suggestions = app.metadataCache.getLinkSuggestions();
+      expect(suggestions).toContainEqual({ file, path: 'Notiz.md', alias: 'Zettel' });
+      expect(suggestions).toContainEqual({ file: null, path: 'Fehlt' });
+    });
+  });
 });

@@ -25,10 +25,30 @@ export interface MarkdownSubView {
   set(data: string, clear: boolean): void;
 }
 
+/**
+ * Inoffiziell (Bauplan 6.2, Stufe 3): was beim Ziehen und Einfügen passiert. PDF++ wickelt diese
+ * Methoden an der Klasse ein; Mycel behandelt Ziehen und Einfügen im Editor selbst und ruft sie
+ * nicht auf.
+ */
+export class MarkdownClipboardManager {
+  handlePaste(_event: ClipboardEvent): boolean {
+    return false;
+  }
+
+  handleDragOver(_event: DragEvent): void {}
+
+  handleDrop(_event: DragEvent): boolean {
+    return false;
+  }
+}
+
 /** Der Editor in der Markdown-View als Teilansicht (`MarkdownEditView`). */
 export class MarkdownEditView implements MarkdownSubView, MarkdownFileInfo {
   app: App;
   hoverPopover: unknown = null;
+  readonly clipboardManager = new MarkdownClipboardManager();
+  /** Inoffiziell: Plugins durchsuchen `currentMode` wie eine Komponente nach Kindern. */
+  readonly _children: never[] = [];
   readonly #view: MarkdownView;
 
   constructor(view: MarkdownView) {
@@ -187,6 +207,11 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   get metadataEditor(): MetadataEditorView {
     this.#metadataEditor ??= new MetadataEditorView(this);
     return this.#metadataEditor;
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): die Teilansicht zum Bearbeiten. */
+  get editMode(): MarkdownEditView {
+    return this.#editMode;
   }
 
   /** Die gerade sichtbare Teilansicht. */

@@ -48,6 +48,11 @@ export class ViewRegistry {
     });
   }
 
+  /** Löst Endungen von ihrem View-Typ, etwa damit ein Plugin sie übernehmen kann. */
+  unregisterExtensions(extensions: readonly string[]): void {
+    for (const extension of extensions) this.extensions.delete(extension.toLowerCase());
+  }
+
   /** View-Typ für eine Endung, ohne Rücksicht auf Groß- und Kleinschreibung. */
   typeForExtension(extension: string): string | null {
     return this.extensions.get(extension.toLowerCase()) ?? null;

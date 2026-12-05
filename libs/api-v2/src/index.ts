@@ -118,6 +118,7 @@ export {
   type ActiveEditorOptions,
   type EditorRange,
 } from './editor/active-editor';
+export { markdownEditingExtensions } from './editor/editing-extensions';
 export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
   anchorAt,

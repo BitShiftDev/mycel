@@ -310,10 +310,46 @@ export function createLegacyCodeMirror(): LegacyCodeMirror {
 
 /**
  * Der Adapter, über den Obsidians Vim-Modus die Befehle von CodeMirror 5 anbietet. Plugins tragen
- * dort eigene ein (Linter: `commands.save`); `Vim` fehlt, weil Mycel keinen Vim-Modus hat.
+ * dort eigene ein (Linter: `commands.save`, Outliner: `Vim.defineAction`).
  */
 export interface LegacyCodeMirrorAdapter {
   commands: Record<string, unknown>;
+  Vim: LegacyVim;
+}
+
+/**
+ * Anmeldungen am Vim-Modus. Mycel hat keinen; die Aufrufe werden angenommen und tun nichts, damit
+ * Plugins mit Vim-Zusätzen trotzdem laden.
+ */
+export interface LegacyVim {
+  defineAction(...args: unknown[]): void;
+  defineEx(...args: unknown[]): void;
+  defineMotion(...args: unknown[]): void;
+  defineOperator(...args: unknown[]): void;
+  mapCommand(...args: unknown[]): void;
+  map(...args: unknown[]): void;
+  noremap(...args: unknown[]): void;
+  unmap(...args: unknown[]): void;
+  enterInsertMode(...args: unknown[]): void;
+  exitInsertMode(...args: unknown[]): void;
+  /** Kein Tastendruck wird verbraucht. */
+  handleKey(...args: unknown[]): boolean;
+}
+
+function createLegacyVim(): LegacyVim {
+  return {
+    defineAction() {},
+    defineEx() {},
+    defineMotion() {},
+    defineOperator() {},
+    mapCommand() {},
+    map() {},
+    noremap() {},
+    unmap() {},
+    enterInsertMode() {},
+    exitInsertMode() {},
+    handleKey: () => false,
+  };
 }
 
 type LegacyGlobals = Window & {
@@ -329,5 +365,8 @@ export function installLegacyCodeMirror(win: Window): void {
     Object.defineProperty(target, name, { value, configurable: true, writable: true });
   };
   define('CodeMirror', createLegacyCodeMirror());
-  define('CodeMirrorAdapter', { commands: {} } satisfies LegacyCodeMirrorAdapter);
+  define('CodeMirrorAdapter', {
+    commands: {},
+    Vim: createLegacyVim(),
+  } satisfies LegacyCodeMirrorAdapter);
 }

@@ -37,3 +37,14 @@ describe('parseManifest', () => {
     ).toThrow('ungültige ID');
   });
 });
+
+describe('parseManifest mit eigenen Feldern', () => {
+  it('behält unbekannte Felder und verwirft falsch getippte bekannte', () => {
+    const manifest = parseManifest(
+      JSON.stringify({ id: 'x', name: 'X', version: '1.0.0', versions: { a: '1' }, authorUrl: 3 }),
+      'manifest.json',
+    );
+    expect(manifest).toMatchObject({ versions: { a: '1' } });
+    expect('authorUrl' in manifest).toBe(false);
+  });
+});

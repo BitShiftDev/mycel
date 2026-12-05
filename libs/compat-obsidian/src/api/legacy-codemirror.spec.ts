@@ -3,6 +3,7 @@ import {
   createLegacyCodeMirror,
   installLegacyCodeMirror,
   StringStream,
+  type LegacyCodeMirrorAdapter,
   type LegacyMode,
 } from './legacy-codemirror';
 
@@ -56,12 +57,14 @@ describe('Helfer von CodeMirror 5', () => {
   it('nimmt Helfer an und legt den Adapter für den Vim-Modus an', () => {
     const win = {} as Window & {
       CodeMirror?: ReturnType<typeof createLegacyCodeMirror>;
-      CodeMirrorAdapter?: { commands: Record<string, unknown> };
+      CodeMirrorAdapter?: LegacyCodeMirrorAdapter;
     };
     installLegacyCodeMirror(win);
     win.CodeMirror?.registerHelper('hint', 'tp', 42);
     expect(win.CodeMirror?.helpers['hint']?.['tp']).toBe(42);
     expect((win.CodeMirror as unknown as { hint: Record<string, unknown> }).hint['tp']).toBe(42);
     expect(win.CodeMirrorAdapter?.commands).toEqual({});
+    expect(() => win.CodeMirrorAdapter?.Vim.defineAction('x', () => {})).not.toThrow();
+    expect(win.CodeMirrorAdapter?.Vim.handleKey({}, 'j')).toBe(false);
   });
 });

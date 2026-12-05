@@ -28,7 +28,6 @@ import {
   type MarkdownPostProcessorContext,
 } from './markdown';
 import { setIcon } from './icons';
-import { notSupported } from './not-supported';
 import { protocolHandlersOf, type ObsidianProtocolHandler } from './protocol-handlers';
 
 /** Manifest eines Plugins, wie in `obsidian.d.ts` als `PluginManifest` deklariert. */
@@ -314,8 +313,12 @@ export abstract class Plugin extends Component {
     });
   }
 
-  registerBasesView(): never {
-    return notSupported('Plugin.registerBasesView');
+  /**
+   * Eigene Ansichten für Bases. Mycel zeigt sie noch nicht an und sagt das, wie `obsidian.d.ts`
+   * es für abgeschaltete Bases vorsieht, mit `false`.
+   */
+  registerBasesView(_viewId: string, _registration: unknown): boolean {
+    return false;
   }
 
   /**

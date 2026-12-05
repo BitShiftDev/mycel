@@ -1,5 +1,6 @@
 import {
   extractMetadata,
+  parseFrontMatterAliases,
   type CachedMetadata,
   type LinkCounts,
   type LinkReference,
@@ -10,6 +11,13 @@ import { Events } from '../api/events';
 import { entryOf, wrapEntry, type TFile } from './files';
 import type { Vault } from './vault';
 
+/** Ein Eintrag aus {@link MetadataCache.getLinkSuggestions}. */
+export interface LinkSuggestion {
+  readonly file: TFile | null;
+  readonly path: string;
+  readonly alias?: string;
+}
+
 /**
  * `app.metadataCache` (Bauplan 6.2, Stufe 1): bildet den Index aus `@mycel/core` auf die
  * Plugin-API ab. `resolvedLinks` und `unresolvedLinks` sind dieselben Objekte wie im Index, also
@@ -18,11 +26,14 @@ import type { Vault } from './vault';
 export class MetadataCache extends Events {
   readonly #index: MetadataIndex;
   readonly #vault: Vault;
+  /** Ob `initialized` schon gemeldet ist oder der Index schon fertig war. */
+  #announced: boolean;
 
   constructor(index: MetadataIndex, vault: Vault) {
     super();
     this.#index = index;
     this.#vault = vault;
+    this.#announced = index.initialized;
     index.on((event) => this.#forward(event));
   }
 
@@ -32,6 +43,14 @@ export class MetadataCache extends Events {
 
   get unresolvedLinks(): LinkCounts {
     return this.#index.unresolvedLinks;
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): ob der Index einmal vollständig ist. Breadcrumbs wartet
+   * sonst auf das Ereignis `initialized`, bevor es seinen Graphen baut.
+   */
+  get initialized(): boolean {
+    return this.#index.initialized;
   }
 
   getFileCache(file: TFile): CachedMetadata | null {
@@ -56,6 +75,13 @@ export class MetadataCache extends Events {
     return this.#index.fileToLinktext(entryOf(file), sourcePath, omitMdExtension);
   }
 
+  /**
+   * Inoffiziell (Stufe 3): die Links einer Datei neu auflösen. Mycels Index tut das selbst; die
+   * Methode gibt es, weil Advanced Canvas sie einwickelt, um eigene Links zu ergänzen. Mycel ruft
+   * sie nicht auf.
+   */
+  resolveLinks(_path: string): void {}
+
   /** Inoffiziell (Stufe 3): die Metadaten eines Inhalts, ohne ihn in den Index zu nehmen. */
   computeFileMetadataAsync(data: ArrayBuffer): Promise<CachedMetadata> {
     return Promise.resolve(extractMetadata(new TextDecoder().decode(data)));
@@ -67,6 +93,23 @@ export class MetadataCache extends Events {
    */
   getTags(): Record<string, number> {
     return this.#index.getTags();
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): alles, was sich als Link vorschlagen lässt: jede Datei,
+   * jede Notiz noch einmal je Alias und die Ziele fehlender Links (`file: null`). Fantasy
+   * Statblocks baut daraus sein Verzeichnis der Aliasse.
+   */
+  getLinkSuggestions(): LinkSuggestion[] {
+    const suggestions: LinkSuggestion[] = [];
+    for (const file of this.#vault.getFiles()) {
+      suggestions.push({ file, path: file.path });
+      const aliases = parseFrontMatterAliases(this.getCache(file.path)?.frontmatter) ?? [];
+      for (const alias of aliases) suggestions.push({ file, path: file.path, alias });
+    }
+    const missing = new Set(Object.values(this.unresolvedLinks).flatMap(Object.keys));
+    for (const path of missing) suggestions.push({ file: null, path });
+    return suggestions;
   }
 
   /**
@@ -90,6 +133,10 @@ export class MetadataCache extends Events {
         this.trigger('resolve', wrapEntry(event.file, this.#vault));
         break;
       case 'resolved':
+        if (!this.#announced && this.#index.initialized) {
+          this.#announced = true;
+          this.trigger('initialized');
+        }
         this.trigger('resolved');
         break;
     }

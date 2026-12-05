@@ -87,6 +87,7 @@ export class Workspace extends Events {
   #readyCallbacks: (() => unknown)[] = [];
   #lastFileKey: string | null = null;
   #lastOpenFiles: string[] = [];
+  #editorOverride: MarkdownFileInfo | null = null;
 
   constructor(options: WorkspaceOptions) {
     super();
@@ -188,11 +189,17 @@ export class Workspace extends Events {
 
   /**
    * Die Markdown-View im aktiven Tab, auch in der Leseansicht; `null`, wenn der aktive Tab keine
-   * Notiz zeigt, etwa wenn eine Seitenleiste den Fokus hat.
+   * Notiz zeigt, etwa wenn eine Seitenleiste den Fokus hat. Plugins mit eigenen Editoren setzen
+   * ihren hier ein, solange er den Fokus hat (Kanban), und danach wieder `null`.
    */
   get activeEditor(): MarkdownFileInfo | null {
+    if (this.#editorOverride) return this.#editorOverride;
     const view = this.activeLeaf?.view;
     return view instanceof MarkdownView ? view : null;
+  }
+
+  set activeEditor(editor: MarkdownFileInfo | null) {
+    this.#editorOverride = editor;
   }
 
   /** Ruft `callback` sofort, wenn das Layout steht, sonst sobald es so weit ist. */
@@ -288,6 +295,12 @@ export class Workspace extends Events {
   getLastOpenFiles(): string[] {
     return [...this.#lastOpenFiles];
   }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): die zuletzt geöffneten Dateien, gefiltert nach Art. */
+  readonly recentFileTracker = {
+    getRecentFiles: (options: RecentFileOptions = {}): string[] =>
+      filterRecentFiles(this.#lastOpenFiles, options),
+  };
 
   iterateRootLeaves(callback: (leaf: WorkspaceLeaf) => unknown): void {
     const { layout } = this.#options.runtime;
@@ -477,6 +490,28 @@ export class Workspace extends Events {
     }
     this.trigger('file-open', file);
   }
+}
+
+/** Welche Dateien `recentFileTracker.getRecentFiles` liefert; ohne Angabe nur Notizen. */
+export interface RecentFileOptions {
+  showMarkdown?: boolean;
+  showCanvas?: boolean;
+  showImages?: boolean;
+  showNonImageAttachments?: boolean;
+  maxCount?: number;
+}
+
+const IMAGE_EXTENSIONS = new Set(['avif', 'bmp', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp']);
+
+function filterRecentFiles(paths: readonly string[], options: RecentFileOptions): string[] {
+  const wanted = (path: string) => {
+    const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+    if (extension === 'md') return options.showMarkdown ?? true;
+    if (extension === 'canvas') return options.showCanvas ?? false;
+    if (IMAGE_EXTENSIONS.has(extension)) return options.showImages ?? false;
+    return options.showNonImageAttachments ?? false;
+  };
+  return paths.filter(wanted).slice(0, options.maxCount ?? LAST_OPEN_LIMIT);
 }
 
 /** Ob `workspace.trigger('hover-link', data)` brauchbare Daten bekommen hat. */

@@ -29,9 +29,8 @@ export function showPopoverSuggestions<T>(
   anchor: AnchorRect,
 ): void {
   const state = stateOf(suggest as PopoverSuggest<unknown>);
-  state.values = values;
   state.anchor = anchor;
-  state.popover.show(values, anchor);
+  suggest.showSuggestions(values);
 }
 
 /**
@@ -42,6 +41,11 @@ export function showPopoverSuggestions<T>(
 export abstract class PopoverSuggest<T> {
   app: App;
   scope: Scope;
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): `.suggestion-container` des Popovers. Kanban und Thino
+   * geben ihm eigene Klassen und hängen eine Datumsauswahl hinein.
+   */
+  readonly suggestEl: HTMLElement;
 
   constructor(app: App, scope?: Scope) {
     this.app = app;
@@ -54,6 +58,7 @@ export abstract class PopoverSuggest<T> {
       choose: (value, event) => this.selectSuggestion(value, event),
     });
     this.scope = popover.scope;
+    this.suggestEl = popover.containerEl;
     // Escape über `close()`, damit Unterklassen von Plugins, die `close` überschreiben, es merken.
     this.scope.register([], 'Escape', () => {
       this.close();
@@ -68,6 +73,16 @@ export abstract class PopoverSuggest<T> {
 
   onHistoryBack(): void {
     this.close();
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): zeigt die Werte am letzten Anker. Iconic wickelt die
+   * Methode ein, um die Zeilen mit eigenen Icons zu versehen; deshalb läuft jede Anzeige hierüber.
+   */
+  showSuggestions(values: readonly T[]): void {
+    const state = stateOf(this as PopoverSuggest<unknown>);
+    state.values = values;
+    if (state.anchor) state.popover.show(values, state.anchor);
   }
 
   /** Zeigt die zuletzt ermittelten Vorschläge wieder an. */

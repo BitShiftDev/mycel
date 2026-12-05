@@ -21,6 +21,7 @@ import {
 } from '@mycel/api-v2';
 import moment from 'moment';
 import { App } from './api/app';
+import { BasesView } from './api/bases-view';
 import { allowEs5Subclass } from './loader/es5-subclass';
 import { Component } from './api/component';
 import { debounce } from './api/debounce';
@@ -114,6 +115,7 @@ const publicApi = {
   AbstractTextComponent,
   App,
   BaseComponent,
+  BasesView,
   ButtonComponent,
   ColorComponent,
   Component,

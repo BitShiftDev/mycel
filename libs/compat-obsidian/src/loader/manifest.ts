@@ -54,7 +54,10 @@ export function parseManifest(json: string, source: string): PluginManifest {
   const id = requireString(record, 'id', source);
   if (!isSafePluginId(id)) throw new PluginManifestError(source, `ungültige ID "${id}".`);
 
+  // Unbekannte Felder bleiben: Das Plugin bekommt sein ganzes Manifest, und manche führen dort
+  // eigene Angaben (Media Extended: `versions`).
   const manifest: PluginManifest = {
+    ...record,
     id,
     name: requireString(record, 'name', source),
     version: requireString(record, 'version', source),
@@ -62,10 +65,8 @@ export function parseManifest(json: string, source: string): PluginManifest {
     author: optionalString(record, 'author') ?? '',
     description: optionalString(record, 'description') ?? '',
   };
-  const authorUrl = optionalString(record, 'authorUrl');
-  if (authorUrl !== undefined) manifest.authorUrl = authorUrl;
-  if (typeof record['isDesktopOnly'] === 'boolean')
-    manifest.isDesktopOnly = record['isDesktopOnly'];
+  if (typeof record['authorUrl'] !== 'string') delete manifest.authorUrl;
+  if (typeof record['isDesktopOnly'] !== 'boolean') delete manifest.isDesktopOnly;
   return manifest;
 }
 

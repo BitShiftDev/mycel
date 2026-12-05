@@ -227,6 +227,23 @@ class CorePluginInstance extends Events implements InternalPluginInstance {
   }
 }
 
+function unusedBasesView(name: string, icon: string) {
+  return { name, icon, factory: (): null => null };
+}
+
+/**
+ * Bases mit der Liste der eingebauten Ansichten, in die Plugins eingreifen (Pretty Properties und
+ * Advanced Canvas wickeln deren `factory` ein). Mycel zeichnet Bases selbst und ruft die Fabriken
+ * nie auf; solche Eingriffe bleiben ohne Wirkung.
+ */
+class BasesInstance extends CorePluginInstance {
+  readonly registrations = {
+    table: unusedBasesView('Tabelle', 'table'),
+    cards: unusedBasesView('Karten', 'layout-grid'),
+    list: unusedBasesView('Liste', 'list'),
+  };
+}
+
 /** Weitere Quellen für Kern-Plugins mit eigener Instanz. */
 export interface InternalPluginSources {
   readonly bookmarks?: BookmarksSource;
@@ -240,7 +257,8 @@ function createInstance(
 ): InternalPluginInstance {
   if (id === 'bookmarks') return new BookmarksInstance(name, sources.bookmarks ?? (() => null));
   const parse = OPTION_PARSERS[id];
-  return new CorePluginInstance(id, name, () => (parse ? { ...parse(source(id)) } : {}));
+  const Instance = id === 'bases' ? BasesInstance : CorePluginInstance;
+  return new Instance(id, name, () => (parse ? { ...parse(source(id)) } : {}));
 }
 
 const ignore = (): Promise<void> => Promise.resolve();
