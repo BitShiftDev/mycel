@@ -79,6 +79,19 @@ body {
   --hr-color: var(--background-modifier-border);
   --table-border-color: var(--background-modifier-border);
   --table-header-background: var(--background-secondary);
+  /* Bases: Variablennamen wie in der Entwicklerdoku, damit Themes sie treffen. */
+  --bases-header-height: 44px;
+  --bases-embed-border-color: var(--embed-border-color);
+  --bases-embed-border-radius: 8px;
+  --bases-table-border-color: var(--table-border-color);
+  --bases-table-header-background: var(--table-header-background);
+  --bases-table-header-background-hover: var(--background-modifier-hover);
+  --bases-table-header-color: var(--text-muted);
+  --bases-table-row-background-hover: var(--background-modifier-hover);
+  --bases-table-row-height: 34px;
+  --bases-table-text-size: 14px;
+  --bases-table-column-min-width: 96px;
+  --bases-table-column-max-width: 420px;
   --checkbox-color: var(--interactive-accent);
   --embed-border-color: var(--background-modifier-border);
 

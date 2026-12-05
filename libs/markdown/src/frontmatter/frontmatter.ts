@@ -1,4 +1,4 @@
-import { parse, stringify } from 'yaml';
+import { parse, parseDocument, stringify } from 'yaml';
 
 /** Lage der Frontmatter in einer Notiz, Form wie `FrontMatterInfo` in `obsidian.d.ts`. */
 export interface FrontMatterInfo {
@@ -69,6 +69,24 @@ export function parseYaml(yaml: string): unknown {
  */
 export function stringifyYaml(value: unknown): string {
   return stringify(value, { lineWidth: 0 });
+}
+
+/**
+ * Setzt einen Wert an einer Stelle in YAML, oder entfernt ihn mit `undefined`, und lässt alles
+ * andere samt Kommentaren stehen; etwa für die Sortierung in einer `.base`-Datei.
+ * @throws bei Syntaxfehlern, damit eine unlesbare Datei nicht überschrieben wird
+ */
+export function updateYamlValue(
+  yaml: string,
+  path: readonly (string | number)[],
+  value: unknown,
+): string {
+  const document = parseDocument(yaml);
+  const [error] = document.errors;
+  if (error) throw error;
+  if (value === undefined) document.deleteIn(path);
+  else document.setIn(path, document.createNode(value));
+  return document.toString({ lineWidth: 0 });
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

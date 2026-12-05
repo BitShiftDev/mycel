@@ -110,6 +110,7 @@
               "apps/desktop-renderer/src/properties.css",
               "apps/desktop-renderer/src/canvas.css",
               "apps/desktop-renderer/src/pdf.css",
+              "apps/desktop-renderer/src/bases.css",
               "apps/desktop-renderer/src/link-panes.css",
               "apps/desktop-renderer/src/graph.css",
               "apps/desktop-renderer/src/search.css",

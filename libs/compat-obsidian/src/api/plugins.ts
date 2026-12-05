@@ -175,7 +175,7 @@ export interface InternalPluginWrapper {
 const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: boolean])[] = [
   ['audio-recorder', 'Audioaufnahme', false],
   ['backlink', 'Backlinks', true],
-  ['bases', 'Bases', false],
+  ['bases', 'Bases', true],
   ['bookmarks', 'Lesezeichen', true],
   ['canvas', 'Canvas', true],
   ['command-palette', 'Befehlspalette', true],

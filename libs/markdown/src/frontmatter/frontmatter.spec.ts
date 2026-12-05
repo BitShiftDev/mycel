@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getFrontMatterInfo, parseYaml, stringifyYaml, updateFrontMatter } from './frontmatter';
+import {
+  getFrontMatterInfo,
+  parseYaml,
+  stringifyYaml,
+  updateFrontMatter,
+  updateYamlValue,
+} from './frontmatter';
 
 describe('getFrontMatterInfo', () => {
   it('finds a closed block and its offsets', () => {
@@ -66,5 +72,31 @@ describe('updateFrontMatter', () => {
   it('throws on invalid YAML and on non-mapping frontmatter', () => {
     expect(() => updateFrontMatter('---\na: [\n---\n', () => undefined)).toThrow();
     expect(() => updateFrontMatter('---\n- a\n---\n', () => undefined)).toThrow(/Zuordnung/);
+  });
+});
+
+describe('updateYamlValue', () => {
+  const yaml = '# Bücher\nviews:\n  - type: table # so\n    name: A\n    eigen: 1\n';
+
+  it('ändert nur die genannte Stelle und lässt Kommentare stehen', () => {
+    const result = updateYamlValue(yaml, ['views', 0, 'limit'], 5);
+    expect(result).toContain('# Bücher');
+    expect(result).toContain('type: table # so');
+    expect(parseYaml(result)).toEqual({
+      views: [{ type: 'table', name: 'A', eigen: 1, limit: 5 }],
+    });
+  });
+
+  it('entfernt mit `undefined` und legt in leeren Dateien an', () => {
+    expect(parseYaml(updateYamlValue(yaml, ['views', 0, 'eigen'], undefined))).toEqual({
+      views: [{ type: 'table', name: 'A' }],
+    });
+    expect(parseYaml(updateYamlValue('', ['views'], [{ type: 'table' }]))).toEqual({
+      views: [{ type: 'table' }],
+    });
+  });
+
+  it('wirft bei Syntaxfehlern', () => {
+    expect(() => updateYamlValue('a: [', ['b'], 1)).toThrow();
   });
 });

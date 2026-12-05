@@ -651,5 +651,11 @@
     "aliases": [
       "grid"
     ]
+  },
+  "table": {
+    "wave": 2,
+    "group": "Bases",
+    "meaning": "Tabelle, Base",
+    "idea": "Querformat mit abgesetzter Kopfzeile und einer Spaltenlinie darunter"
   }
 }

@@ -15,6 +15,14 @@ import type { PostProcessorRegistry, RenderChild, SectionInfo } from './post-pro
 /** Öffnet einen Link aus der Leseansicht; `mode` wie bei `Workspace.getLeaf`. */
 export type LinkOpener = (linktext: string, sourcePath: string, mode: LeafMode) => unknown;
 
+/** Füllt eine Einbettung `![[Datei]]` einer angemeldeten Endung. */
+export type FileEmbed = (
+  embed: HTMLElement,
+  file: VaultFile,
+  subpath: string,
+  context: SectionContext,
+) => Promise<void> | void;
+
 /** Reagiert auf einen Klick auf einen Tag wie `#projekt` in gerendertem Markdown. */
 export type TagOpener = (tag: string, event: MouseEvent) => unknown;
 
@@ -160,6 +168,8 @@ export class MarkdownRenderService {
   readonly libraries: ExternalLibraries | null;
   private readonly resourceUrl: (file: VaultFile) => Promise<ResourceUrl>;
   private readonly onError: (error: unknown) => void;
+  /** Einbettungen eigener Funktionen je Endung, etwa `.base`. */
+  private readonly fileEmbeds = new Map<string, FileEmbed>();
 
   constructor(options: MarkdownRenderServiceOptions) {
     this.vault = options.vault;
@@ -220,6 +230,15 @@ export class MarkdownRenderService {
         entry.el.replaceWith(...nodes);
       }
     }
+  }
+
+  /** Meldet an, wie `![[Datei.<endung>]]` aussieht. @returns meldet wieder ab. */
+  registerFileEmbed(extension: string, embed: FileEmbed): () => void {
+    const key = extension.toLowerCase();
+    this.fileEmbeds.set(key, embed);
+    return () => {
+      if (this.fileEmbeds.get(key) === embed) this.fileEmbeds.delete(key);
+    };
   }
 
   /**
@@ -413,6 +432,8 @@ export class MarkdownRenderService {
     }
     const extension = file.extension.toLowerCase();
     if (extension === 'md') return this.fillMarkdownEmbed(embed, file, subpath, context);
+    const custom = this.fileEmbeds.get(extension);
+    if (custom) return custom(embed, file, subpath, context);
     if (extension === 'pdf' && this.libraries) {
       return this.fillPdfEmbed(embed, file, subpath, context);
     }

@@ -9,6 +9,7 @@ import {
   allPropertiesPlugin,
   appearancePlugin,
   backlinkPlugin,
+  basesPlugin,
   bookmarksPlugin,
   canvasPlugin,
   commandPalettePlugin,
@@ -89,6 +90,8 @@ export const appConfig: ApplicationConfig = {
         // Canvas für `.canvas`-Dateien; nach markdownEditorPlugin, dessen Renderer es nutzt.
         canvasPlugin,
         pdfPlugin,
+        // Bases für `.base`-Dateien; ebenfalls nach markdownEditorPlugin.
+        basesPlugin,
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,

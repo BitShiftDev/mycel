@@ -1,0 +1,340 @@
+/*
+ * Bases: Werkzeugleiste, Tabelle und Quelltext (Bauplan 5, P5), als Datei-Ansicht und eingebettet.
+ * Variablen wie in der Theme-Doku (`--bases-*`), Farben nur über Rollen (Bauplan 7, „Farbrollen“).
+ */
+.workspace-leaf-content[data-type='bases'] > .view-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.bases-container {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  font-family: var(--font-interface);
+}
+
+.bases-embed {
+  display: block;
+  margin: 0.8em 0;
+  border: 1px solid var(--bases-embed-border-color);
+  border-radius: var(--bases-embed-border-radius);
+  overflow: hidden;
+}
+
+.bases-embed .bases-table-container {
+  max-height: 420px;
+}
+
+.bases-header {
+  border-bottom: 1px solid var(--bases-table-border-color);
+}
+
+.bases-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--bases-header-height);
+  padding: 4px 12px;
+}
+
+.bases-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bases-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bases-toolbar button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bases-toolbar button[aria-pressed='true'] {
+  border-color: var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.bases-toolbar .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.bases-result-count {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.bases-search {
+  width: 200px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 13px;
+}
+
+.bases-search:focus-visible,
+.bases-source:focus-visible {
+  border-color: var(--background-modifier-border-focus);
+}
+
+.bases-toolbar button:focus-visible,
+.bases-table button:focus-visible,
+.bases-more:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.bases-message {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--bases-table-border-color);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.bases-message.mod-warning {
+  color: var(--text-warning);
+}
+
+.bases-message.mod-error {
+  color: var(--text-error);
+}
+
+.bases-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bases-view[hidden],
+.bases-search[hidden],
+.bases-source[hidden] {
+  display: none;
+}
+
+.bases-table-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Spezifischer als die Tabellen der Leseansicht, sonst gälte deren Abstand auch hier. */
+.bases-container .bases-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--bases-table-text-size);
+}
+
+.bases-table .bases-td {
+  box-sizing: border-box;
+  height: var(--bases-table-row-height);
+  min-width: var(--bases-table-column-min-width);
+  max-width: var(--bases-table-column-max-width);
+  padding: 4px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--bases-table-border-color);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.bases-table .bases-td.mod-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.bases-thead .bases-td {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: var(--bases-table-header-background);
+}
+
+.bases-table .bases-table-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--bases-table-row-height);
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--bases-table-header-color);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bases-table .bases-table-header:hover {
+  background: var(--bases-table-header-background-hover);
+  color: var(--text-normal);
+}
+
+.bases-table-header .svg-icon,
+.bases-group-toggle .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.bases-table-header-sort {
+  display: inline-flex;
+  color: var(--text-accent);
+}
+
+.bases-tbody .bases-tr:not(.bases-group-heading, .bases-summary-row):hover {
+  background: var(--bases-table-row-background-hover);
+}
+
+.bases-group-heading .bases-td {
+  padding: 0;
+  background: var(--background-secondary);
+}
+
+.bases-table .bases-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--bases-table-row-height);
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bases-group-count,
+.bases-summary-name {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+.bases-summary-row .bases-td {
+  color: var(--text-normal);
+  font-size: 13px;
+}
+
+.bases-summary-name {
+  margin-inline-end: 6px;
+}
+
+.bases-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bases-list-item {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+}
+
+.bases-table a.internal-link {
+  color: var(--link-color);
+  cursor: pointer;
+}
+
+.bases-table a.external-link {
+  color: var(--link-external-color);
+}
+
+.bases-table a.tag {
+  color: var(--tag-color);
+  text-decoration: none;
+}
+
+.bases-table a.tag:hover {
+  color: var(--tag-color-hover);
+}
+
+/* Das Tag trägt in Listen schon die Fläche der Pille. */
+.bases-list-item:has(> a.tag) {
+  background: var(--tag-background);
+}
+
+.bases-table a.internal-link.is-unresolved {
+  opacity: 0.7;
+}
+
+.bases-image {
+  display: block;
+  max-width: 160px;
+  max-height: 120px;
+  border-radius: 4px;
+}
+
+.bases-cell-error {
+  color: var(--text-error);
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+.bases-empty {
+  padding: 24px 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.bases-more {
+  display: block;
+  margin: 12px auto;
+  min-height: 32px;
+  padding: 0 16px;
+  cursor: pointer;
+}
+
+.bases-source {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 240px;
+  padding: 12px;
+  border: 1px solid transparent;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  tab-size: 2;
+  white-space: pre;
+}

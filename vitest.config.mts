@@ -6,13 +6,16 @@ import { defineConfig } from 'vitest/config';
  * libs/ui) testet `ng test`.
  */
 const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker', 'icons'];
+/** Eigene Einstiege, die nicht Teil der Barrel-Datei sind: Name → Ordner. */
+const subEntries = [['core/bases', 'core/src/bases']];
 
 export default defineConfig({
   resolve: {
+    // Untereinstiege zuerst: Der Alias `@mycel/core` träfe sonst auch `@mycel/core/bases`.
     alias: Object.fromEntries(
-      libs.map((name) => [
+      [...subEntries, ...libs.map((name) => [name, `${name}/src`])].map(([name, folder]) => [
         `@mycel/${name}`,
-        fileURLToPath(new URL(`./libs/${name}/src/index.ts`, import.meta.url)),
+        fileURLToPath(new URL(`./libs/${folder}/index.ts`, import.meta.url)),
       ]),
     ),
   },

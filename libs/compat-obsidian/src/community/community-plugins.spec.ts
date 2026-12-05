@@ -250,11 +250,12 @@ describe('CommunityPlugins', () => {
     const { app } = setup({});
     expect(app.internalPlugins.getEnabledPluginById('global-search')?.id).toBe('global-search');
     // Kern-Plugins ohne Gegenstück gibt es als abgeschaltete Hülle, wie Plugins es erwarten.
-    expect(app.internalPlugins.getPluginById('bases')).toMatchObject({
+    expect(app.internalPlugins.getPluginById('slides')).toMatchObject({
       enabled: false,
-      instance: { id: 'bases', options: {} },
+      instance: { id: 'slides', options: {} },
     });
-    expect(app.internalPlugins.getEnabledPluginById('bases')).toBeNull();
+    expect(app.internalPlugins.getEnabledPluginById('slides')).toBeNull();
+    expect(app.internalPlugins.getEnabledPluginById('bases')?.id).toBe('bases');
     expect(app.internalPlugins.getEnabledPluginById('canvas')?.id).toBe('canvas');
     for (const id of ['file-recovery', 'note-composer', 'workspaces']) {
       expect(app.internalPlugins.getEnabledPluginById(id)?.id).toBe(id);

@@ -146,6 +146,7 @@ export {
   createDocId,
   MarkdownRenderService,
   PREVIEW_HOVER_SOURCE,
+  type FileEmbed,
   type LinkOpener,
   type MarkdownRenderServiceOptions,
   type RenderOwner,
@@ -316,6 +317,16 @@ export {
   templatesSettingsFromJson,
   type TemplatesSettings,
 } from './templates/templates-settings';
+export {
+  BASE_EXTENSION,
+  BASES_VIEW_TYPE,
+  BaseFileView,
+  type BaseFileViewOptions,
+} from './bases/base-view';
+export { createBaseCodeBlock, createBaseEmbed, type BaseEmbedOptions } from './bases/base-embed';
+export { createBaseFile } from './bases/base-files';
+export { createBasesEnvironment, type BasesEnvironmentOptions } from './bases/bases-environment';
+export type { BaseViewer } from './bases/base-viewer';
 export { PDF_EXTENSION, PDF_VIEW_TYPE, PdfView, type PdfViewOptions } from './pdf/pdf-view';
 export { parsePdfSubpath, pdfPageLink, type PdfTarget } from './pdf/pdf-subpath';
 export type { PdfZoom } from './pdf/pdf-layout';

@@ -49,5 +49,6 @@ export {
   parseYaml,
   stringifyYaml,
   updateFrontMatter,
+  updateYamlValue,
   type FrontMatterInfo,
 } from './frontmatter/frontmatter';
