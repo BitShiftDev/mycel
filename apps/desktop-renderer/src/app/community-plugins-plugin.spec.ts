@@ -13,8 +13,8 @@ import { inlineMetadataParser } from '@mycel/worker';
 import { App } from './app';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
 import type { MycelDiagnostics } from './community-plugins-runtime';
+import { MemoryStorage } from './memory-storage.testing';
 import { PLUGIN_TRUST_KEY } from './plugin-trust';
-import { MemoryStorage } from './plugin-trust.spec';
 
 /** Kleines Plugin im Aufbau eines esbuild-Bundles: CommonJS, `obsidian` als external. */
 const PLUGIN_MAIN = `

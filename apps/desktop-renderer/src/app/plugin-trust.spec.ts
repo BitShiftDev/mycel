@@ -1,27 +1,5 @@
+import { MemoryStorage } from './memory-storage.testing';
 import { PLUGIN_TRUST_KEY, StoredPluginTrust } from './plugin-trust';
-
-/** Minimaler `Storage` für Tests, unabhängig vom `localStorage` der Testumgebung. */
-export class MemoryStorage implements Storage {
-  private readonly items = new Map<string, string>();
-  get length(): number {
-    return this.items.size;
-  }
-  clear(): void {
-    this.items.clear();
-  }
-  getItem(key: string): string | null {
-    return this.items.get(key) ?? null;
-  }
-  key(index: number): string | null {
-    return [...this.items.keys()][index] ?? null;
-  }
-  removeItem(key: string): void {
-    this.items.delete(key);
-  }
-  setItem(key: string, value: string): void {
-    this.items.set(key, value);
-  }
-}
 
 describe('StoredPluginTrust', () => {
   it('starts undecided and untrusted', () => {
