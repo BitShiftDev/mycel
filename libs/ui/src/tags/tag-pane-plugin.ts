@@ -3,14 +3,14 @@ import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
 import { GlobalSearch } from '../search/global-search';
-import { TagPane } from './tag-pane';
+import type { TagPane } from './tag-pane';
 
 /** View-Typ wie beim Core-Plugin `tag-pane`, damit `getLeavesOfType('tag')` greift. */
 export const TAG_VIEW_TYPE = 'tag';
 
 class TagView extends AngularView<TagPane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, TagPane, injector);
+    super(leaf, { load: () => import('./tag-pane').then((module) => module.TagPane) }, injector);
   }
 
   getViewType(): string {

@@ -36,9 +36,7 @@ import {
   type BookmarkRow,
   type DropPosition,
 } from './bookmark-tree';
-
-/** Quelle der Hover-Links aus den Lesezeichen, für die Seitenvorschau. */
-export const BOOKMARKS_HOVER_SOURCE = 'bookmarks';
+import { BOOKMARKS_HOVER_SOURCE } from './bookmarks-ids';
 
 interface DropTarget {
   /** Zeile unter dem Zeiger; `null` für die freie Fläche unter der Liste. */

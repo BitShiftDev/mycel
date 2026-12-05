@@ -3,9 +3,7 @@ import { Component, computed, inject, ViewEncapsulation, type OnDestroy } from '
 import type { HoverParent, OutgoingLink, VaultFile } from '@mycel/api-v2';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
-
-/** Quelle der Hover-Links aus der Liste der ausgehenden Links, für die Seitenvorschau. */
-export const OUTGOING_LINK_HOVER_SOURCE = 'outgoing-link';
+import { OUTGOING_LINK_HOVER_SOURCE } from './outgoing-link-ids';
 
 /** Ein Ziel in der Liste, fertig zum Anzeigen. */
 interface OutgoingItem {

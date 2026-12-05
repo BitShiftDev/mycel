@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   createInlineSearchBackend,
@@ -15,7 +15,7 @@ import { SEARCH_BACKEND } from '../session/search-backend';
 import { VAULT_BRIDGE, type VaultBridge } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
 import { GlobalSearch } from './global-search';
-import { SEARCH_COMMAND, SEARCH_VIEW_TYPE, searchPlugin } from './search-plugin';
+import { SEARCH_COMMAND, SEARCH_VIEW_TYPE, searchPlugin, SearchView } from './search-plugin';
 
 /** Findet nur `#tag`; die echte Grammatik liegt außerhalb von `libs/ui` (Schichtgrenzen). */
 const tagParser: MetadataParser = {
@@ -78,6 +78,24 @@ describe('Suchansicht', () => {
     });
     const command = session.workbench()!.commands.get(SEARCH_COMMAND);
     expect(command?.hotkeys).toEqual([{ modifiers: ['Mod', 'Shift'], key: 'F' }]);
+  });
+
+  it('führt Aufrufe nach, die vor dem Nachladen der Ansicht kamen', async () => {
+    const session = await openVault({ 'a.md': 'x' });
+    const leaf = session.workspace()!.getLeavesOfType(SEARCH_VIEW_TYPE)[0]!;
+    const view = new SearchView(leaf, TestBed.inject(EnvironmentInjector));
+    document.body.append(view.containerEl);
+
+    view.setQuery('brot');
+    view.focusInput();
+    await view.open();
+    await settle();
+
+    const input = view.containerEl.querySelector<HTMLInputElement>('input')!;
+    expect(input.value).toBe('brot');
+    expect(document.activeElement).toBe(input);
+    await view.close();
+    view.containerEl.remove();
   });
 
   it('zeigt Treffer mit hervorgehobener Textstelle, gesetzt über GlobalSearch', async () => {

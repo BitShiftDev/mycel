@@ -11,9 +11,7 @@ import type { HoverParent, VaultFile } from '@mycel/api-v2';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { backlinkContext, type BacklinkMatch } from './backlink-matches';
-
-/** Quelle der Hover-Links aus der Backlink-Liste, für die Seitenvorschau. */
-export const BACKLINK_HOVER_SOURCE = 'backlink';
+import { BACKLINK_HOVER_SOURCE } from './backlink-ids';
 
 /** Eine Quelle in der Liste, fertig zum Anzeigen. */
 interface BacklinkItem {

@@ -1,8 +1,9 @@
-import type { EnvironmentInjector } from '@angular/core';
+import type { ComponentRef, EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { SEARCH_HOVER_SOURCE, SearchPane } from './search-pane';
+import { SEARCH_HOVER_SOURCE } from './search-ids';
+import type { SearchPane } from './search-pane';
 
 /** View-Typ wie beim Core-Plugin `global-search`, damit `getLeavesOfType('search')` greift. */
 export const SEARCH_VIEW_TYPE = 'search';
@@ -11,8 +12,15 @@ export const SEARCH_VIEW_TYPE = 'search';
 export const SEARCH_COMMAND = 'global-search:open';
 
 export class SearchView extends AngularView<SearchPane> {
+  /** Aufrufe von außen, die vor dem Nachladen der Ansicht kamen. */
+  private pending: ((pane: SearchPane) => void)[] = [];
+
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, SearchPane, injector);
+    super(
+      leaf,
+      { load: () => import('./search-pane').then((module) => module.SearchPane) },
+      injector,
+    );
   }
 
   getViewType(): string {
@@ -28,11 +36,24 @@ export class SearchView extends AngularView<SearchPane> {
   }
 
   setQuery(query: string): void {
-    this.instance?.setQuery(query);
+    this.withPane((pane) => pane.setQuery(query));
   }
 
   focusInput(): void {
-    this.instance?.focusInput();
+    this.withPane((pane) => pane.focusInput());
+  }
+
+  protected override onComponentCreated(ref: ComponentRef<SearchPane>): void {
+    const pending = this.pending.splice(0);
+    if (pending.length === 0) return;
+    // Erst nach der ersten Änderungserkennung gibt es das Suchfeld.
+    ref.changeDetectorRef.detectChanges();
+    for (const action of pending) action(ref.instance);
+  }
+
+  private withPane(action: (pane: SearchPane) => void): void {
+    if (this.instance) action(this.instance);
+    else this.pending.push(action);
   }
 }
 

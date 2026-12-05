@@ -2,14 +2,19 @@ import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { OUTGOING_LINK_HOVER_SOURCE, OutgoingLinkPane } from './outgoing-link-pane';
+import { OUTGOING_LINK_HOVER_SOURCE } from './outgoing-link-ids';
+import type { OutgoingLinkPane } from './outgoing-link-pane';
 
 /** View-Typ wie beim gleichnamigen Core-Plugin. */
 export const OUTGOING_LINK_VIEW_TYPE = 'outgoing-link';
 
 class OutgoingLinkView extends AngularView<OutgoingLinkPane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, OutgoingLinkPane, injector);
+    super(
+      leaf,
+      { load: () => import('./outgoing-link-pane').then((module) => module.OutgoingLinkPane) },
+      injector,
+    );
   }
 
   getViewType(): string {

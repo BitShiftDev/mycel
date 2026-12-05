@@ -2,14 +2,18 @@ import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { FootnotesPane } from './footnotes-pane';
+import type { FootnotesPane } from './footnotes-pane';
 
 /** View-Typ wie beim gleichnamigen Core-Plugin. */
 export const FOOTNOTES_VIEW_TYPE = 'footnotes';
 
 class FootnotesView extends AngularView<FootnotesPane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, FootnotesPane, injector);
+    super(
+      leaf,
+      { load: () => import('./footnotes-pane').then((module) => module.FootnotesPane) },
+      injector,
+    );
   }
 
   getViewType(): string {

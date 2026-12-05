@@ -61,9 +61,14 @@ export function dockViewPlugin(options: DockViewPluginOptions): CorePlugin {
       });
       options.load?.(context);
     },
-    async onLayoutReady(current) {
+    onLayoutReady(current) {
       workspace = current;
-      await current.ensureDockLeaf(options.side, options.viewType);
+      // Nicht abwarten: Der Tab entsteht sofort, seine Ansicht lädt oft erst nach. Sonst kämen
+      // die folgenden Plugins der Reihe nach erst dran, und ihre Knöpfe blieben so lange ohne
+      // Wirkung. `VaultSession.open` wartet am Ende auf alle Ansichten.
+      void current
+        .ensureDockLeaf(options.side, options.viewType)
+        .catch((error: unknown) => console.error('Ansicht ließ sich nicht anlegen:', error));
     },
   };
 }

@@ -2,14 +2,18 @@ import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { OutlinePane } from './outline-pane';
+import type { OutlinePane } from './outline-pane';
 
 /** View-Typ wie beim gleichnamigen Core-Plugin. */
 export const OUTLINE_VIEW_TYPE = 'outline';
 
 class OutlineView extends AngularView<OutlinePane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, OutlinePane, injector);
+    super(
+      leaf,
+      { load: () => import('./outline-pane').then((module) => module.OutlinePane) },
+      injector,
+    );
   }
 
   getViewType(): string {

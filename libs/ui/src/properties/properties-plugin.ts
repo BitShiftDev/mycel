@@ -2,14 +2,18 @@ import type { EnvironmentInjector } from '@angular/core';
 import { FILE_PROPERTIES_VIEW_TYPE, FilePropertiesView, type WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { AllPropertiesPane } from './all-properties-pane';
+import type { AllPropertiesPane } from './all-properties-pane';
 
 /** View-Typ wie beim Kern-Plugin `properties`, damit `getLeavesOfType('all-properties')` greift. */
 export const ALL_PROPERTIES_VIEW_TYPE = 'all-properties';
 
 class AllPropertiesView extends AngularView<AllPropertiesPane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, AllPropertiesPane, injector);
+    super(
+      leaf,
+      { load: () => import('./all-properties-pane').then((module) => module.AllPropertiesPane) },
+      injector,
+    );
   }
 
   getViewType(): string {

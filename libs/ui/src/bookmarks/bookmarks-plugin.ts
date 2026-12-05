@@ -5,14 +5,19 @@ import type { CorePlugin } from '../session/core-plugin';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
 import { toggleFileBookmark } from './bookmark-actions';
-import { BOOKMARKS_HOVER_SOURCE, BookmarksPane } from './bookmarks-pane';
+import { BOOKMARKS_HOVER_SOURCE } from './bookmarks-ids';
+import type { BookmarksPane } from './bookmarks-pane';
 
 /** View-Typ wie beim gleichnamigen Core-Plugin. */
 export const BOOKMARKS_VIEW_TYPE = 'bookmarks';
 
 class BookmarksView extends AngularView<BookmarksPane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, BookmarksPane, injector);
+    super(
+      leaf,
+      { load: () => import('./bookmarks-pane').then((module) => module.BookmarksPane) },
+      injector,
+    );
   }
 
   getViewType(): string {

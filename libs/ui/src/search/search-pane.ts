@@ -22,9 +22,7 @@ import {
   type SearchResultItem,
   type SearchSortOrder,
 } from './search-results';
-
-/** Quelle der Hover-Links aus der Trefferliste, für die Seitenvorschau. */
-export const SEARCH_HOVER_SOURCE = 'search';
+import { SEARCH_HOVER_SOURCE } from './search-ids';
 
 /** Kurzhilfe bei leerer Abfrage; ein Klick setzt den Operator ins Suchfeld. */
 const OPERATOR_HINTS: readonly { readonly operator: string; readonly description: string }[] = [

@@ -2,14 +2,19 @@ import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { BACKLINK_HOVER_SOURCE, BacklinkPane } from './backlink-pane';
+import { BACKLINK_HOVER_SOURCE } from './backlink-ids';
+import type { BacklinkPane } from './backlink-pane';
 
 /** View-Typ wie beim gleichnamigen Core-Plugin, damit `getLeavesOfType('backlink')` greift. */
 export const BACKLINK_VIEW_TYPE = 'backlink';
 
 class BacklinkView extends AngularView<BacklinkPane> {
   constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, BacklinkPane, injector);
+    super(
+      leaf,
+      { load: () => import('./backlink-pane').then((module) => module.BacklinkPane) },
+      injector,
+    );
   }
 
   getViewType(): string {
