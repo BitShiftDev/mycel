@@ -34,6 +34,14 @@ export class PluginLoadError extends Error {
   }
 }
 
+/** Das Plugin wurde entladen, bevor sein `onload()` fertig war. */
+export class PluginLoadCancelledError extends PluginLoadError {
+  constructor(pluginId: string) {
+    super(pluginId, 'wurde während des Ladens entladen.');
+    this.name = 'PluginLoadCancelledError';
+  }
+}
+
 export type PluginLoadResult =
   | { readonly id: string; readonly ok: true; readonly plugin: Plugin }
   | { readonly id: string; readonly ok: false; readonly error: PluginLoadError };
@@ -55,6 +63,8 @@ const DEFAULT_CONFIG_DIR = '.obsidian';
  */
 export class PluginLoader {
   private readonly loaded = new Map<string, LoadedPlugin>();
+  /** Plugins, deren `onload()` noch läuft. */
+  private readonly loading = new Map<string, LoadedPlugin>();
   private readonly missing = new Set<string>();
   private readonly obsidianModule = createObsidianModule({
     onMissingSymbol: (name) => this.missing.add(name),
@@ -100,16 +110,20 @@ export class PluginLoader {
     return results;
   }
 
-  /** Lädt das Plugin im Ordner `<configDir>/plugins/<folder>`. */
-  async load(folder: string): Promise<Plugin> {
+  /**
+   * Lädt das Plugin im Ordner `<configDir>/plugins/<folder>`. Erfüllt sich erst, wenn `onload()`
+   * fertig ist; wird das Plugin vorher entladen, wirft es {@link PluginLoadCancelledError}.
+   *
+   * @param onOnloadStart läuft unmittelbar vor `onload()`; ab da steht das Plugin in
+   *   {@link loadingIds} und lässt sich entladen.
+   */
+  async load(folder: string, onOnloadStart?: () => void): Promise<Plugin> {
     if (!isSafePluginId(folder)) throw new PluginLoadError(folder, 'ungültiger Ordnername.');
     const { vault, document, appearance } = workbenchOf(this.options.app);
     const dir = `${this.configDir}/plugins/${folder}`;
 
     const manifest = await this.readManifest(folder, dir);
-    if (this.loaded.has(manifest.id)) {
-      throw new PluginLoadError(manifest.id, 'ist bereits geladen.');
-    }
+    this.checkNotLoaded(manifest.id);
     if (compareVersions(manifest.minAppVersion, COMPAT_API_VERSION) > 0) {
       throw new PluginLoadError(
         manifest.id,
@@ -138,25 +152,38 @@ export class PluginLoader {
           attr: { 'data-plugin-id': manifest.id },
         })
       : null;
+    // Ein zweiter Aufruf kann inzwischen weiter gekommen sein; die Prüfung oben liegt vor `await`.
+    this.checkNotLoaded(manifest.id);
     // Vor Theme und Snippets, damit Nutzer-CSS gewinnt wie bei Obsidian (Bauplan 7, „Themes“).
     if (styleEl) document.head.insertBefore(styleEl, appearance.styleAnchor);
 
+    const entry = { plugin, styleEl };
+    this.loading.set(manifest.id, entry);
+    onOnloadStart?.();
     try {
       await loadComponentAsync(plugin);
     } catch (error) {
+      if (this.loading.get(manifest.id) !== entry) throw new PluginLoadCancelledError(manifest.id);
+      this.loading.delete(manifest.id);
       styleEl?.remove();
       throw new PluginLoadError(manifest.id, `onload() warf: ${String(error)}`, { cause: error });
     }
+    if (this.loading.get(manifest.id) !== entry) throw new PluginLoadCancelledError(manifest.id);
+    this.loading.delete(manifest.id);
 
-    this.loaded.set(manifest.id, { plugin, styleEl });
+    this.loaded.set(manifest.id, entry);
     return plugin;
   }
 
-  /** Entlädt ein Plugin und entfernt alles, was es angemeldet hat (Bauplan 6.1, Schritt 6). */
+  /**
+   * Entlädt ein Plugin und entfernt alles, was es angemeldet hat (Bauplan 6.1, Schritt 6), auch
+   * wenn sein `onload()` noch läuft.
+   */
   unload(id: string): void {
-    const entry = this.loaded.get(id);
+    const entry = this.loaded.get(id) ?? this.loading.get(id);
     if (!entry) return;
     this.loaded.delete(id);
+    this.loading.delete(id);
     try {
       entry.plugin.unload();
     } finally {
@@ -164,9 +191,9 @@ export class PluginLoader {
     }
   }
 
-  /** Entlädt alle Plugins in umgekehrter Ladereihenfolge. */
+  /** Entlädt alle Plugins in umgekehrter Ladereihenfolge, die noch ladenden zuerst. */
   unloadAll(): void {
-    for (const id of [...this.loaded.keys()].reverse()) this.unload(id);
+    for (const id of [...this.loaded.keys(), ...this.loading.keys()].reverse()) this.unload(id);
   }
 
   getPlugin(id: string): Plugin | undefined {
@@ -177,9 +204,19 @@ export class PluginLoader {
     return [...this.loaded.keys()];
   }
 
+  /** IDs der Plugins, deren `onload()` noch läuft. */
+  loadingIds(): string[] {
+    return [...this.loading.keys()];
+  }
+
   /** Symbole aus `obsidian`, die Plugins abgefragt haben, die es aber noch nicht gibt. */
   missingSymbols(): string[] {
     return [...this.missing].sort();
+  }
+
+  private checkNotLoaded(id: string): void {
+    if (this.loaded.has(id)) throw new PluginLoadError(id, 'ist bereits geladen.');
+    if (this.loading.has(id)) throw new PluginLoadError(id, 'lädt bereits.');
   }
 
   private async readManifest(folder: string, dir: string): Promise<PluginManifest> {

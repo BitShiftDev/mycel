@@ -28,6 +28,26 @@ function reportUnloadError(error: unknown): void {
   for (const cause of errors) console.error('Fehler beim Entladen einer Komponente:', cause);
 }
 
+/** Entlädt alle Kinder und gibt alles frei, was angemeldet ist. */
+function release(state: ComponentState): void {
+  const children = state.children.splice(0);
+  for (const child of children.reverse()) {
+    try {
+      child.unload();
+    } catch (error) {
+      reportUnloadError(error);
+    }
+  }
+
+  const resources = state.resources;
+  state.resources = new DisposableGroup();
+  try {
+    resources.dispose();
+  } catch (error) {
+    reportUnloadError(error);
+  }
+}
+
 /**
  * Lebenszyklus mit automatischem Aufräumen (Bauplan 6.1, Schritt 6): Alles, was über
  * `register*()` angemeldet wurde, wird beim `unload()` freigegeben, ebenso alle Kinder.
@@ -54,22 +74,7 @@ export class Component {
       reportUnloadError(error);
     }
 
-    const children = state.children.splice(0);
-    for (const child of children.reverse()) {
-      try {
-        child.unload();
-      } catch (error) {
-        reportUnloadError(error);
-      }
-    }
-
-    const resources = state.resources;
-    state.resources = new DisposableGroup();
-    try {
-      resources.dispose();
-    } catch (error) {
-      reportUnloadError(error);
-    }
+    release(state);
   }
 
   onunload(): void {}
@@ -125,6 +130,9 @@ export function isComponentLoaded(component: Component): boolean {
  * Lädt eine Komponente und wartet auf ein asynchrones `onload()`, wie es `Plugin.onload()` sein
  * darf. Der Loader braucht das, um Fehler beim Start einem Plugin zuzuordnen (Bauplan 6.1,
  * Schritt 4). Kinder werden erst nach `onload()` geladen, wie bei `load()`.
+ *
+ * Wird die Komponente entladen, während `onload()` noch läuft, gibt das Ende von `onload()` auch
+ * das frei, was danach noch angemeldet wurde.
  */
 export async function loadComponentAsync(component: Component): Promise<void> {
   const state = stateOf(component);
@@ -133,8 +141,13 @@ export async function loadComponentAsync(component: Component): Promise<void> {
   try {
     await (component.onload() as unknown);
   } catch (error) {
-    component.unload();
+    if (state.loaded) component.unload();
+    else release(state);
     throw error;
+  }
+  if (!state.loaded) {
+    release(state);
+    return;
   }
   for (const child of [...state.children]) child.load();
 }

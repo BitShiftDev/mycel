@@ -6,9 +6,14 @@
 import { MemoryVaultAdapter, SettingsModal, Workbench, type Disposable } from '@mycel/api-v2';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
-import { CommunityPlugins, type PluginTrust } from './community-plugins';
+import {
+  CommunityPlugins,
+  type CommunityPluginsOptions,
+  type PluginTrust,
+  type SlowLoadEvent,
+} from './community-plugins';
 import { CommunityPluginsTab } from './community-plugins-tab';
 import { confirmCommunityPlugins } from './trust-prompt';
 
@@ -38,7 +43,11 @@ function brokenPlugin(id: string, main: string): Record<string, string> {
   };
 }
 
-function setup(files: Record<string, string>, trusted = false) {
+function setup(
+  files: Record<string, string>,
+  trusted = false,
+  options: Partial<CommunityPluginsOptions> = {},
+) {
   document.body.innerHTML = '<div class="workspace-ribbon"></div><div class="status-bar"></div>';
   const vault = new MemoryVaultAdapter(files);
   const workbench = new Workbench({
@@ -60,6 +69,7 @@ function setup(files: Record<string, string>, trusted = false) {
     app,
     trust,
     nativeRequire: (id) => ({ native: id }),
+    ...options,
   });
   return { vault, workbench, trust, manager, app };
 }
@@ -195,6 +205,7 @@ describe('CommunityPlugins', () => {
       id: 'demo',
       enabled: true,
       loaded: true,
+      loading: false,
       error: null,
       commands: ['demo:go'],
       viewTypes: ['demo-view'],
@@ -380,5 +391,123 @@ describe('confirmCommunityPlugins', () => {
     const answer = confirmCommunityPlugins(workbench, []);
     document.querySelector<HTMLElement>('.mycel-trust-prompt button.mod-warning')!.click();
     await expect(answer).resolves.toBe(true);
+  });
+});
+
+/** Ein Plugin, dessen `onload()` wartet, bis der Test `gate` öffnet oder scheitern lässt. */
+const SLOW_MAIN = `
+const { Plugin } = require('obsidian');
+module.exports = class extends Plugin {
+  async onload() {
+    this.addStatusBarItem().addClass('slow-early');
+    await window.slowGate;
+    this.addStatusBarItem().addClass('slow-late');
+  }
+};
+`;
+
+describe('CommunityPlugins mit einem langsamen onload()', () => {
+  let open: () => void;
+  let fail: (error: Error) => void;
+  const globals = window as unknown as { slowGate?: Promise<void> };
+
+  beforeEach(() => {
+    globals.slowGate = new Promise<void>((resolve, reject) => {
+      open = resolve;
+      fail = reject;
+    });
+  });
+
+  afterEach(() => delete globals.slowGate);
+
+  async function startSlow() {
+    const events: SlowLoadEvent[] = [];
+    const context = setup(
+      {
+        ...brokenPlugin('langsam', SLOW_MAIN),
+        ...sampleFiles(),
+        '.obsidian/community-plugins.json': '["langsam", "mycel-sample"]',
+      },
+      true,
+      { loadWaitMs: 20, onSlowLoad: (event) => events.push(event) },
+    );
+    await context.manager.start();
+    const slow = () => context.manager.plugins().find((plugin) => plugin.id === 'langsam')!;
+    return { ...context, events, slow };
+  }
+
+  const states = (events: SlowLoadEvent[]) => events.map((event) => event.state);
+  const statusBar = (cls: string) => document.querySelector(`.status-bar .${cls}`);
+
+  it('lädt nach der Wartezeit die übrigen und meldet den späteren Erfolg', async () => {
+    const { manager, events, slow } = await startSlow();
+
+    expect(ribbon()).not.toBeNull();
+    expect(slow()).toMatchObject({ loading: true, loaded: false, error: null });
+    expect(events).toEqual([{ id: 'langsam', name: 'Kaputt langsam', state: 'waiting' }]);
+    const changed = vi.fn();
+    manager.onChange(changed);
+
+    open();
+    await vi.waitFor(() => expect(slow()).toMatchObject({ loading: false, loaded: true }));
+    expect(states(events)).toEqual(['waiting', 'loaded']);
+    expect(changed).toHaveBeenCalled();
+    expect(statusBar('slow-late')).not.toBeNull();
+  });
+
+  it('hält einen Fehler nach der Wartezeit fest und räumt auf', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { manager, events, slow } = await startSlow();
+
+    fail(new Error('zu spät'));
+    await vi.waitFor(() => expect(states(events)).toEqual(['waiting', 'failed']));
+    expect(slow()).toMatchObject({ loading: false, loaded: false });
+    expect(slow().error).toContain('zu spät');
+    expect(manager.failures().map((failure) => failure.id)).toEqual(['langsam']);
+    expect(statusBar('slow-early')).toBeNull();
+  });
+
+  it('lässt sich während des Ladens deaktivieren; spätere Anmeldungen verschwinden', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { manager, events, slow } = await startSlow();
+
+    await manager.setEnabled('langsam', false);
+    expect(slow()).toMatchObject({ enabled: false, loading: false, loaded: false });
+    expect(statusBar('slow-early')).toBeNull();
+
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(statusBar('slow-late')).toBeNull();
+    expect(slow()).toMatchObject({ loaded: false, error: null });
+    expect(states(events)).toEqual(['waiting']);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('entlädt noch ladende Plugins mit dem eingeschränkten Modus und beim Schließen', async () => {
+    const { manager, slow } = await startSlow();
+
+    await manager.setRestricted(true);
+    expect(slow().loading).toBe(false);
+    expect(statusBar('slow-early')).toBeNull();
+
+    await manager.setRestricted(false);
+    expect(slow().loading).toBe(true);
+    manager.dispose();
+    expect(statusBar('slow-early')).toBeNull();
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(statusBar('slow-late')).toBeNull();
+  });
+
+  it('zeigt im Einstellungs-Tab, dass das Plugin noch startet', async () => {
+    const { manager, workbench } = await startSlow();
+    const tab = new CommunityPluginsTab(workbench, manager, async () => true);
+    tab.display();
+    const row = () => tab.containerEl.querySelector('[data-plugin-id="langsam"]')!;
+    expect(row().textContent).toContain('Startet noch');
+
+    open();
+    await vi.waitFor(() => expect(row().textContent).not.toContain('Startet noch'));
+    tab.hide();
   });
 });

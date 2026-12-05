@@ -8,7 +8,8 @@ export const COMMUNITY_PLUGINS_TAB_ID = 'community-plugins';
 
 /**
  * Tab „Community-Plugins“ im Einstellungsdialog: eingeschränkter Modus, installierte Plugins zum
- * Ein- und Ausschalten, Ladefehler und fehlende Schnittstellen (Bauplan 6.4, Bauplan 11).
+ * Ein- und Ausschalten, Ladefortschritt, Ladefehler und fehlende Schnittstellen (Bauplan 6.4,
+ * Bauplan 11).
  *
  * Reines DOM mit {@link Setting}, damit Themes ihn wie die Tabs der Plugins darstellen. Solange er
  * sichtbar ist, zeichnet er sich bei jeder Änderung der Verwaltung neu.
@@ -120,6 +121,12 @@ export class CommunityPluginsTab implements SettingTabContribution {
       createChild(setting.descEl, 'div', {
         cls: 'mycel-plugin-status',
         text: 'Aktiviert, aber im eingeschränkten Modus nicht geladen.',
+      });
+    }
+    if (plugin.loading) {
+      createChild(setting.descEl, 'div', {
+        cls: 'mycel-plugin-status',
+        text: 'Startet noch. Zum Abbrechen deaktivieren.',
       });
     }
     setting.setErrorMessage(plugin.error);

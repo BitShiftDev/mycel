@@ -9,11 +9,13 @@ import {
   CommunityPlugins,
   CommunityPluginsTab,
   confirmCommunityPlugins,
+  LOAD_WAIT_MS,
   Notice,
   setHttpTransport,
   type CommunityPluginsDiagnostics,
   type HttpTransport,
   type ModuleRequire,
+  type SlowLoadEvent,
 } from '@mycel/compat-obsidian';
 import { HTTP_CHANNELS } from '@mycel/core';
 import type { CorePluginContext } from '@mycel/ui';
@@ -66,6 +68,20 @@ function ipcHttpTransport(nativeRequire: ModuleRequire): HttpTransport | null {
 
 /** Wie lange der Hinweis auf Ladefehler stehen bleibt, in Millisekunden. */
 const FAILURE_NOTICE_MS = 10_000;
+
+/**
+ * Sagt, dass ein Plugin auf sich warten lässt oder nach der Wartezeit doch noch scheiterte; ein
+ * späterer Erfolg braucht keinen Hinweis.
+ */
+function reportSlowLoad({ name, state }: SlowLoadEvent): void {
+  if (state === 'loaded') return;
+  new Notice(
+    state === 'waiting'
+      ? `„${name}“ braucht länger als ${LOAD_WAIT_MS / 1000} Sekunden zum Starten. Die übrigen Plugins laden weiter; deaktivieren lässt es sich unter Einstellungen → Community-Plugins.`
+      : `„${name}“ ließ sich nicht laden. Details unter Einstellungen → Community-Plugins.`,
+    FAILURE_NOTICE_MS,
+  );
+}
 
 /** Fragt mit den aktivierten Plugins und den Hinweisen der statischen Analyse (Bauplan 6.4). */
 async function confirmTrust(workbench: Workbench, plugins: CommunityPlugins): Promise<boolean> {
@@ -148,6 +164,7 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
     trust,
     nativeRequire: options.nativeRequire,
     sharedModules: SHARED_EDITOR_MODULES,
+    onSlowLoad: reportSlowLoad,
   });
   disposables.add(
     workbench.settingTabs.add(

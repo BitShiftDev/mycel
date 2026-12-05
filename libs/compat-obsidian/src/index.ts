@@ -13,7 +13,9 @@ export {
   type CommunityPluginInfo,
   type CommunityPluginsDiagnostics,
   type CommunityPluginsOptions,
+  LOAD_WAIT_MS,
   type PluginTrust,
+  type SlowLoadEvent,
 } from './community/community-plugins';
 export { COMMUNITY_PLUGINS_TAB_ID, CommunityPluginsTab } from './community/community-plugins-tab';
 export {
@@ -72,6 +74,7 @@ export {
 export { evaluateCommonJs } from './loader/evaluate-common-js';
 export { PluginManifestError, parseEnabledPlugins, parseManifest } from './loader/manifest';
 export {
+  PluginLoadCancelledError,
   PluginLoadError,
   PluginLoader,
   type PluginLoadResult,

@@ -118,8 +118,16 @@ async function openVault({ app, window }, vaultRoot, timeoutMs) {
     [PLUGIN_TRUST_KEY, vaultRoot],
   );
   await openButton.click();
+  // `ready` kommt auch, wenn ein langsames Plugin nebenher weiterlädt; gemessen wird erst, wenn
+  // keines mehr lädt, sonst zählte es als nicht geladen.
   await window.waitForFunction(
-    () => /** @type {{ mycelDiagnostics?: { ready: boolean } }} */ (window).mycelDiagnostics?.ready,
+    () => {
+      const diagnostics = /** @type {any} */ (window).mycelDiagnostics;
+      return (
+        diagnostics?.ready === true &&
+        !diagnostics.communityPlugins().plugins.some((/** @type {any} */ p) => p.loading)
+      );
+    },
     null,
     { timeout: timeoutMs },
   );

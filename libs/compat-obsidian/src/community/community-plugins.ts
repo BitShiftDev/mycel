@@ -4,7 +4,7 @@ import { attachCommunityPlugins } from '../api/plugins';
 import type { App } from '../api/app';
 import { pluginRegistrations, type Plugin, type PluginManifest } from '../api/plugin';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from '../loader/manifest';
-import { PluginLoader, PluginLoadError } from '../loader/plugin-loader';
+import { PluginLoader, PluginLoadCancelledError, PluginLoadError } from '../loader/plugin-loader';
 import type { ModuleRequire } from '../loader/plugin-require';
 import { analyzePluginSource, type PluginCapability } from './plugin-analysis';
 
@@ -26,6 +26,26 @@ export interface CommunityPluginsOptions {
   readonly sharedModules?: ReadonlyMap<string, unknown>;
   /** Konfigurationsordner im Vault; Standard `.obsidian` (Bauplan 7). */
   readonly configDir?: string;
+  /** Wie lange auf das `onload()` eines Plugins gewartet wird; Standard {@link LOAD_WAIT_MS}. */
+  readonly loadWaitMs?: number;
+  /** Für Hinweise an den Nutzer, wenn ein Plugin länger braucht als {@link loadWaitMs}. */
+  readonly onSlowLoad?: (event: SlowLoadEvent) => void;
+}
+
+/**
+ * Wie lange die Verwaltung auf das `onload()` eines Plugins wartet, bevor sie die nächsten lädt.
+ * Das Plugin selbst läuft weiter.
+ */
+export const LOAD_WAIT_MS = 5_000;
+
+/**
+ * Ein Plugin, das länger als die Wartezeit braucht: erst `waiting`, am Ende `loaded` oder
+ * `failed`. Wird es vorher entladen, kommt nichts mehr.
+ */
+export interface SlowLoadEvent {
+  readonly id: string;
+  readonly name: string;
+  readonly state: 'waiting' | 'loaded' | 'failed';
 }
 
 /** Ein installiertes Plugin, wie es die Einstellungen zeigen. */
@@ -38,6 +58,8 @@ export interface CommunityPluginInfo {
   /** Steht in `community-plugins.json`. */
   readonly enabled: boolean;
   readonly loaded: boolean;
+  /** `onload()` läuft noch. */
+  readonly loading: boolean;
   readonly error: string | null;
 }
 
@@ -49,6 +71,7 @@ export interface CommunityPluginDiagnostics {
   readonly id: string;
   readonly enabled: boolean;
   readonly loaded: boolean;
+  readonly loading: boolean;
   readonly error: string | null;
   readonly commands: readonly string[];
   readonly viewTypes: readonly string[];
@@ -73,6 +96,19 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Ob `task` nach `milliseconds` noch läuft; erfüllt sich spätestens dann. */
+async function outlasts(task: Promise<unknown>, milliseconds: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), milliseconds);
+  });
+  try {
+    return await Promise.race([task.then(() => false), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Verwaltet die Community-Plugins des geöffneten Vaults: was installiert ist
  * (`<configDir>/plugins/*`), was aktiviert ist (`community-plugins.json`) und was gerade läuft.
@@ -83,7 +119,10 @@ function messageOf(error: unknown): string {
  * `.obsidian/` (Bauplan 7).
  *
  * Alle Änderungen laufen nacheinander, damit schnelles Umschalten keine halb geladenen Plugins
- * hinterlässt.
+ * hinterlässt. Auf ein `onload()` wartet die Verwaltung aber nur eine begrenzte Zeit: Sonst hielte
+ * ein hängendes Plugin alle folgenden und `onLayoutReady` auf. Das betrifft auch Plugins, die in
+ * `onload()` selbst auf `onLayoutReady` warten. Danach lädt das Plugin nebenher weiter und lässt
+ * sich wie jedes andere deaktivieren. Gegen eine Endlosschleife ohne `await` hilft das nicht.
  */
 export class CommunityPlugins {
   private readonly loader: PluginLoader;
@@ -137,6 +176,7 @@ export class CommunityPlugins {
         manifest: entry.manifest,
         enabled: this.enabled.includes(id),
         loaded: this.loader.getPlugin(id) !== undefined,
+        loading: this.loader.loadingIds().includes(id),
         error: entry.manifestError ?? this.errors.get(id) ?? null,
       }))
       .sort((a, b) => (a.manifest?.name ?? a.id).localeCompare(b.manifest?.name ?? b.id));
@@ -171,6 +211,7 @@ export class CommunityPlugins {
           id: info.id,
           enabled: info.enabled,
           loaded: info.loaded,
+          loading: info.loading,
           error: info.error,
           ...(plugin ? pluginRegistrations(plugin) : { commands: [], viewTypes: [] }),
         };
@@ -341,25 +382,60 @@ export class CommunityPlugins {
   private async loadEnabled(): Promise<void> {
     for (const id of this.enabled) {
       if (this.disposed) return;
-      if (!this.loader.getPlugin(id)) await this.loadOne(id);
+      if (!this.loader.getPlugin(id) && !this.loader.loadingIds().includes(id)) {
+        await this.loadOne(id);
+      }
     }
   }
 
+  /**
+   * Lädt ein Plugin und wartet auf sein `onload()` höchstens die Wartezeit. Das Ergebnis, ob
+   * Erfolg oder Fehler, wird in jedem Fall festgehalten.
+   */
   private async loadOne(id: string): Promise<void> {
     this.errors.delete(id);
     const entry = this.installed.get(id);
-    try {
-      if (!entry) throw new PluginLoadError(id, `Ordner ${this.pluginDir(id)} fehlt.`);
-      await this.loader.load(entry.folder);
-    } catch (error) {
-      const loadError =
-        error instanceof PluginLoadError
-          ? error
-          : new PluginLoadError(id, messageOf(error), { cause: error });
-      this.errors.set(id, loadError.message);
-      // Der Stacktrace aus `cause` hilft beim Melden des Fehlers (Bauplan 11).
-      console.error(loadError, loadError.cause);
-    }
+    let slow = false;
+    const report = (state: SlowLoadEvent['state']) => {
+      if (this.disposed) return;
+      this.options.onSlowLoad?.({ id, name: entry?.manifest?.name ?? id, state });
+    };
+    let onloadStarted = () => {};
+    const started = new Promise<void>((resolve) => (onloadStarted = resolve));
+    const load = entry
+      ? this.loader.load(entry.folder, onloadStarted)
+      : Promise.reject(new PluginLoadError(id, `Ordner ${this.pluginDir(id)} fehlt.`));
+    const settled = load.then(
+      () => {
+        if (!slow) return;
+        report('loaded');
+        if (!this.disposed) this.notify();
+      },
+      (error: unknown) => {
+        if (error instanceof PluginLoadCancelledError) return;
+        this.recordFailure(id, error);
+        if (!slow) return;
+        report('failed');
+        if (!this.disposed) this.notify();
+      },
+    );
+
+    // Die Zeit zählt erst ab `onload()`: Vorher, beim Lesen der Dateien, lässt sich noch nichts
+    // entladen.
+    await Promise.race([started, settled]);
+    slow = await outlasts(settled, this.options.loadWaitMs ?? LOAD_WAIT_MS);
+    // Inzwischen entladen, etwa beim Wechsel des Vaults: nichts melden.
+    if (slow && this.loader.loadingIds().includes(id)) report('waiting');
+  }
+
+  private recordFailure(id: string, error: unknown): void {
+    const loadError =
+      error instanceof PluginLoadError
+        ? error
+        : new PluginLoadError(id, messageOf(error), { cause: error });
+    this.errors.set(id, loadError.message);
+    // Der Stacktrace aus `cause` hilft beim Melden des Fehlers (Bauplan 11).
+    console.error(loadError, loadError.cause);
   }
 
   private unloadOne(id: string): void {
@@ -371,6 +447,7 @@ export class CommunityPlugins {
   }
 
   private unloadAll(): void {
-    for (const id of this.loader.loadedIds().reverse()) this.unloadOne(id);
+    const ids = [...this.loader.loadedIds(), ...this.loader.loadingIds()];
+    for (const id of ids.reverse()) this.unloadOne(id);
   }
 }
