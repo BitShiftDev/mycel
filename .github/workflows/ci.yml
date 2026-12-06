@@ -1,0 +1,96 @@
+# Prüfung jedes Pull Requests und jedes Stands auf main (CONTRIBUTING.md, „Vor jedem Pull Request“).
+# Zwei Jobs nebeneinander: `check` ist dasselbe wie lokal `npm run check`, `e2e` startet die gebaute
+# App in Electron unter Xvfb. Der Smoke-Test über die Korpus-Plugins läuft hier mit Absicht nicht:
+# Er lädt fremden Plugin-Code aus dem Netz und führt ihn mit vollem Node-Zugriff aus.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ein neuer Push auf denselben Branch macht den laufenden Durchgang überflüssig; auf main laufen alle
+# zu Ende, damit jeder Stand ein Ergebnis hat.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # Dieselbe Hauptversion wie in der Entwicklung (Node 26 LTS, npm 12); package.json verlangt ≥ 22.22.
+  NODE_VERSION: '26'
+
+jobs:
+  check:
+    name: Prüfungen und Unit-Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # Electron lädt sein Binary beim Installieren nach; ohne Cache jedes Mal rund 100 MB.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      # Schichtgrenzen, Farbrollen, Radien, Icons (Python 3 aus dem Runner, nur Standardbibliothek),
+      # Typprüfung und alle Unit-Tests.
+      - run: npm run check
+
+  e2e:
+    name: End-to-End-Tests (Electron)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      # Ubuntu 24.04 verbietet per AppArmor unprivilegierte User-Namespaces. Das Electron aus
+      # node_modules hat kein SUID-`chrome-sandbox` und bräuchte sie für seine Sandbox; ohne diese
+      # Freigabe bricht es mit „No usable sandbox“ ab. `--no-sandbox` wäre die schlechtere Lösung,
+      # weil die Tests dann nicht mehr die App prüfen, wie sie ausgeliefert wird.
+      - name: User-Namespaces für die Chromium-Sandbox freigeben
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Xvfb bereitstellen
+        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+
+      # Baut die App und startet Playwright; mit `CI` gilt in playwright.config.ts ein Wiederholversuch
+      # und der HTML-Bericht.
+      - run: xvfb-run --auto-servernum -- npm run test:e2e
+
+      - name: Bericht und Spuren hochladen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

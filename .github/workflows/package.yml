@@ -1,0 +1,44 @@
+# AppImage auf Anfrage bauen (`npm run package`, nur Linux; Abschnitt „Pakete“ der Entwicklernotizen).
+# Das Paket landet nur als Artefakt am Durchgang: Es gibt noch keinen Veröffentlichungsweg
+# (`publish: null` in electron-builder.yml), keine Signatur und keine Updates.
+name: Paket
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appimage:
+    name: AppImage (Linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      # Electron für `electronDist` und die AppImage-Werkzeuge von electron-builder.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: package-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      - run: npm run package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mycel-appimage
+          path: release/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

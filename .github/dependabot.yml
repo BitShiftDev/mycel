@@ -1,0 +1,11 @@
+# Hält die Actions in .github/workflows aktuell. npm-Abhängigkeiten bleiben bewusst draußen: Einige
+# sind exakt gepinnt, weil Plugins dieselben Versionen erwarten (@codemirror/state, @codemirror/view,
+# moment; siehe Entwicklernotizen, Abschnitt Editor).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: CI
