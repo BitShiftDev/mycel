@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { link, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FsVaultAdapter } from './fs-vault-adapter';
+import { FsVaultAdapter, isCaseOnlyRename } from './fs-vault-adapter';
 
 let root: string;
 let trash: ReturnType<typeof vi.fn<(absolutePath: string) => Promise<void>>>;
@@ -72,6 +72,12 @@ describe('FsVaultAdapter', () => {
     await expect(vault.rename('fehlt.md', 'c.md')).rejects.toThrow(/"fehlt.md" fehlt/);
   });
 
+  it('refuses a case variant that is a different entry, e.g. a hard link on Linux', async () => {
+    await vault.write('a.md', 'a');
+    await link(path.join(root, 'a.md'), path.join(root, 'A.md'));
+    await expect(vault.rename('a.md', 'A.md')).rejects.toThrow(/existiert bereits/);
+  });
+
   it('moves entries to the system trash instead of deleting them', async () => {
     await vault.write('a/x.md', 'x');
     await vault.trash('a');
@@ -95,5 +101,32 @@ describe('FsVaultAdapter', () => {
   it('converts absolute paths back to vault paths', () => {
     expect(vault.toVaultPath(path.join(root, 'a', 'b.md'))).toBe('a/b.md');
     expect(vault.toVaultPath(root)).toBe('/');
+  });
+});
+
+describe('isCaseOnlyRename', () => {
+  const same = { dev: 1, ino: 7 };
+
+  it('accepts a new spelling that the file system folds onto the source itself', () => {
+    // Windows und macOS: `stat('Notiz.md')` findet `notiz.md`, die Ordnerliste kennt nur den alten.
+    expect(isCaseOnlyRename('notiz.md', 'Notiz.md', same, same, ['notiz.md'])).toBe(true);
+    expect(isCaseOnlyRename('a/ordner', 'a/Ordner', same, same, ['ordner'])).toBe(true);
+  });
+
+  it('refuses real clashes and unrelated names', () => {
+    expect(isCaseOnlyRename('notiz.md', 'Notiz.md', same, same, ['notiz.md', 'Notiz.md'])).toBe(
+      false,
+    );
+    expect(isCaseOnlyRename('notiz.md', 'Notiz.md', same, { dev: 1, ino: 8 }, ['notiz.md'])).toBe(
+      false,
+    );
+    expect(isCaseOnlyRename('notiz.md', 'andere.md', same, same, ['notiz.md'])).toBe(false);
+    expect(isCaseOnlyRename('notiz.md', 'notiz.md', same, same, ['notiz.md'])).toBe(false);
+  });
+
+  it('relies on the folder listing where the file system reports no file id', () => {
+    const unknown = { dev: 0, ino: 0 };
+    expect(isCaseOnlyRename('x.md', 'X.md', unknown, unknown, ['x.md'])).toBe(true);
+    expect(isCaseOnlyRename('x.md', 'X.md', unknown, unknown, ['x.md', 'X.md'])).toBe(false);
   });
 });

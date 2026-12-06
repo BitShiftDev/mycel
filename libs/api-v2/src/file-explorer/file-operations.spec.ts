@@ -134,6 +134,26 @@ describe('Umbenennen', () => {
     expect(Object.keys(await contents())).toContain('Alt.md');
   });
 
+  it('erlaubt, nur die Schreibweise des eigenen Namens zu ändern', async () => {
+    const { operations, entry, vault, contents } = await setup(FILES);
+    expect(operations.renameProblem(entry('Alt.md'), 'ALT.md')).toBeNull();
+    await operations.rename(entry('Alt.md'), 'ALT.md');
+    expect(vault.getFile('ALT.md')).not.toBeNull();
+    expect(vault.getFile('Alt.md')).toBeNull();
+    // `[[Alt]]` trifft auch als `ALT.md` noch dieselbe Notiz und bleibt deshalb stehen.
+    expect((await contents())['Ref.md']).toBe(FILES['Ref.md']);
+  });
+
+  it('moveTo legt fehlende Ordner an und zieht Links nach', async () => {
+    const { operations, entry, vault, contents } = await setup(FILES);
+    const { relinked } = await operations.moveTo(entry('Alt.md'), 'Neu/Ort/Alt 2.md');
+    expect(relinked).toBe(2);
+    expect(vault.getFile('Neu/Ort/Alt 2.md')).not.toBeNull();
+    expect((await contents())['Ref.md']).toContain('[[Alt 2]]');
+    const same = await operations.moveTo(entry('Neu/Ort/Alt 2.md'), 'Neu/Ort/Alt 2.md');
+    expect(same.changes.isEmpty).toBe(true);
+  });
+
   it('nennt den Namen einer Datei mit demselben Namen nicht um', async () => {
     const { operations, entry } = await setup(FILES);
     const { changes, relinked } = await operations.rename(entry('Alt.md'), 'Alt.md');

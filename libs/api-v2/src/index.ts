@@ -300,6 +300,8 @@ export {
   type FileMenuContext,
   type FileMenuContributor,
   type FileMenuSource,
+  type FilesMenuContext,
+  type FilesMenuContributor,
 } from './menu/file-menus';
 export { placeElements } from './workbench/place-elements';
 export { TabHeader, type TabHeaderState } from './workspace/tab-header';

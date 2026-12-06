@@ -209,6 +209,34 @@ describe('FileExplorerView', () => {
     expect(vault.getFile('archiv/Unbenannt.md')).not.toBeNull();
   });
 
+  it('arbeitet im Dokument eines Popout-Fensters: Menü und Umbenennen entstehen dort', async () => {
+    const { workspace, view, vault } = await setup();
+    const leaf = workspace.getLeavesOfType(FILE_EXPLORER_VIEW_TYPE)[0]!;
+    // Ein Popout ist ein zweites Dokument im selben JavaScript-Kontext; der Tab wandert hinein.
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const popout = frame.contentDocument!;
+    popout.body.append(popout.adoptNode(leaf.containerEl));
+    leaf.syncDocument();
+    expect(view.document).toBe(popout);
+
+    const row = (path: string) =>
+      view.contentEl.querySelector<HTMLElement>(`.tree-item-self[data-path="${path}"]`)!;
+    row('notiz 2.md').dispatchEvent(
+      new popout.defaultView!.MouseEvent('contextmenu', { bubbles: true }),
+    );
+    expect(popout.querySelector('.menu')).not.toBeNull();
+    expect(document.querySelector('.menu')).toBeNull();
+
+    popout.querySelectorAll<HTMLElement>('.menu-item').forEach((item) => {
+      if (item.textContent === 'Umbenennen') item.click();
+    });
+    const input = popout.querySelector<HTMLInputElement>('.nav-rename-input');
+    expect(input).not.toBeNull();
+    input!.value = 'Neu';
+    input!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await vi.waitFor(() => expect(vault.getFile('Neu.md')).not.toBeNull());
+  });
+
   describe('Dateien verwalten', () => {
     const input = (view: FileExplorerView) =>
       view.contentEl.querySelector<HTMLInputElement>('.nav-rename-input');
@@ -263,6 +291,31 @@ describe('FileExplorerView', () => {
       await changes.undo();
       await vi.waitFor(() => expect(rows()).toContain('Bild.png'));
       expect(view.items['Bild.png']).toBeDefined();
+    });
+
+    it('lässt Plugins zur Mehrfachauswahl beitragen (files-menu)', async () => {
+      const { workbench, row } = await setup();
+      const seen: string[][] = [];
+      const single = vi.fn();
+      workbench.fileMenus.add(single);
+      workbench.fileMenus.addMany((menu, { entries, source }) => {
+        seen.push([source, ...entries.map((entry) => entry.path)]);
+        menu.addItem({ title: 'Beitrag für viele', onClick: () => undefined });
+      });
+      row('Bild.png').click();
+      row('Notiz 10.md').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+      row('notiz 2.md').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+      const titles = [...document.querySelectorAll('.menu-item-title')].map((el) => el.textContent);
+      expect(titles).toEqual([
+        '3 Einträge',
+        'Verschieben nach …',
+        'Beitrag für viele',
+        'In den Papierkorb',
+      ]);
+      expect(seen).toEqual([
+        ['file-explorer-context-menu', 'Bild.png', 'notiz 2.md', 'Notiz 10.md'],
+      ]);
+      expect(single).not.toHaveBeenCalled();
     });
 
     it('wählt mit Umschalt Bereiche und löscht sie zusammen', async () => {

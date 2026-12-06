@@ -1,6 +1,6 @@
-import { normalizePath, updateFrontMatter } from '@mycel/api-v2';
+import { normalizePath, updateFrontMatter, type FileOperations } from '@mycel/api-v2';
 import type { DataWriteOptions } from './data-adapter';
-import type { TAbstractFile, TFile, TFolder } from './files';
+import { entryOf, type TAbstractFile, type TFile, type TFolder } from './files';
 import type { MetadataCache } from './metadata-cache';
 import type { Vault } from './vault';
 
@@ -22,17 +22,26 @@ const EXTENSION = /\.([a-z][a-z0-9]{0,7})$/i;
 /**
  * `app.fileManager` (Bauplan 6.2, Stufe 1): Dateioperationen, die Nutzereinstellungen beachten.
  *
- * Aus `.obsidian/app.json` gilt bisher nur der Ablageort neuer Dateien; Anhänge landen im
- * Vault-Stamm, Links sind Wiki-Links, und `renameFile` passt Links in anderen Notizen noch nicht
- * an.
+ * Aus `.obsidian/app.json` gilt bisher nur der Ablageort neuer Dateien und `alwaysUpdateLinks`
+ * (für `renameFile`); Anhänge landen im Vault-Stamm, Links sind Wiki-Links.
  */
 export class FileManager {
   readonly #vault: Vault;
   readonly #metadataCache: MetadataCache;
+  readonly #operations: FileOperations | null;
 
-  constructor(vault: Vault, metadataCache: MetadataCache) {
+  /**
+   * `operations` sind dieselben Dateioperationen wie im Dateibaum; ohne sie (Unit-Tests ohne
+   * Workspace) benennt `renameFile` nur um und lässt Links, wie sie sind.
+   */
+  constructor(
+    vault: Vault,
+    metadataCache: MetadataCache,
+    operations: FileOperations | null = null,
+  ) {
     this.#vault = vault;
     this.#metadataCache = metadataCache;
+    this.#operations = operations;
   }
 
   /**
@@ -84,8 +93,15 @@ export class FileManager {
     return this.#vault.create(this.#vault.getAvailablePath(base, 'md'), contents);
   }
 
+  /**
+   * Benennt um oder verschiebt (`newPath` ist der volle neue Pfad) und passt Links in anderen
+   * Notizen an, solange `alwaysUpdateLinks` in `app.json` nicht ausdrücklich `false` ist. Offene
+   * Editoren werden vorher gesichert und mitgeschrieben, damit nichts Ungespeichertes verloren
+   * geht.
+   */
   async renameFile(file: TAbstractFile, newPath: string): Promise<void> {
-    return this.#vault.rename(file, newPath);
+    if (!this.#operations) return this.#vault.rename(file, newPath);
+    await this.#operations.moveTo(entryOf(file), newPath);
   }
 
   /** Verschiebt in den Papierkorb; `true`, wenn der Eintrag weg ist. Fehler werden geworfen. */

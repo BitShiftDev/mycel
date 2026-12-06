@@ -43,6 +43,7 @@ test('Dateibaum öffnet Notizen in Tabs und folgt der Festplatte', async ({
       'Verschieben nach …',
       'Pfad kopieren',
       'Im Ordner suchen',
+      'Im Dateimanager zeigen',
       'Lesezeichen setzen',
       'In den Papierkorb',
     ]);

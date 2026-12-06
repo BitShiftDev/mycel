@@ -87,3 +87,49 @@ test('Dateien umbenennen, verschieben und löschen, mit Links und Rückgängig',
     await rm(trashDir, { recursive: true, force: true });
   }
 });
+
+/**
+ * Bauplan 9.1, Punkt 6, Rest: „Im Dateimanager zeigen“ geht über den Main-Prozess, und ein
+ * Umbenennen nur der Schreibweise gilt nicht als vergebener Name.
+ */
+test('Im Dateimanager zeigen und Umbenennen nur der Schreibweise', async ({ app, window }) => {
+  const vault = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-files-reveal-'));
+  try {
+    await writeFile(path.join(vault, 'notiz.md'), 'Inhalt');
+    await writeFile(path.join(vault, 'Ref.md'), 'Siehe [[notiz]].');
+
+    await app.evaluate(({ dialog, shell }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+      // Der Test öffnet keinen Dateimanager, sondern merkt sich, was gezeigt werden sollte.
+      const shown: string[] = [];
+      (globalThis as { __revealed?: string[] }).__revealed = shown;
+      shell.showItemInFolder = (target: string) => void shown.push(target);
+    }, vault);
+
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    const explorer = window.locator('.mod-left-split .nav-files-container');
+    const row = (relative: string) => explorer.locator(`[data-path="${relative}"]`);
+
+    await row('notiz.md').click({ button: 'right' });
+    await window.locator('.menu-item', { hasText: 'Im Dateimanager zeigen' }).click();
+    await expect
+      .poll(() =>
+        app.evaluate(() => (globalThis as { __revealed?: string[] }).__revealed?.slice() ?? []),
+      )
+      .toEqual([path.join(vault, 'notiz.md')]);
+
+    await row('notiz.md').press('F2');
+    const input = explorer.locator('.nav-rename-input');
+    await input.fill('Notiz');
+    await expect(explorer.locator('.nav-rename-error')).toBeHidden();
+    await input.press('Enter');
+    await expect(row('Notiz.md')).toBeVisible();
+    await expect(row('notiz.md')).toHaveCount(0);
+    expect(await readFile(path.join(vault, 'Ref.md'), 'utf8')).toBe('Siehe [[notiz]].');
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

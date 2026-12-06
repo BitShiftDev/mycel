@@ -46,21 +46,39 @@ afterEach(async () => {
 function setup(chosen: string | null = root, recent?: RecentVaults) {
   const electron = fakeElectron();
   const watchers: { options: WatchVaultOptions; close: ReturnType<typeof vi.fn> }[] = [];
+  const reveal = vi.fn();
   const bridge = registerVaultIpc({
     ipcMain: electron.ipcMain,
     recent,
     chooseFolder: vi.fn(async () => chosen),
     trash: vi.fn(async () => {}),
+    reveal,
     watch: async (_root, options) => {
       const close = vi.fn(async () => {});
       watchers.push({ options, close });
       return { close };
     },
   });
-  return { ...electron, bridge, watchers };
+  return { ...electron, bridge, watchers, reveal };
 }
 
 describe('registerVaultIpc', () => {
+  it('shows entries in the file manager, but only inside the open vault', async () => {
+    const { invoke, reveal } = setup();
+    await expect(invoke(VAULT_CHANNELS.reveal, 'Notiz.md')).rejects.toThrow(/Kein Vault/);
+
+    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.reveal, 'Notiz.md');
+    expect(reveal).toHaveBeenCalledWith(path.join(root, 'Notiz.md'));
+    await invoke(VAULT_CHANNELS.reveal, '/');
+    expect(reveal).toHaveBeenLastCalledWith(root);
+
+    await expect(invoke(VAULT_CHANNELS.reveal, 'fehlt.md')).rejects.toThrow(/fehlt/);
+    await expect(invoke(VAULT_CHANNELS.reveal, '../draussen')).rejects.toThrow();
+    await expect(invoke(VAULT_CHANNELS.reveal, 42)).rejects.toThrow(/Text/);
+    expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
   it('opens the chosen folder and serves adapter calls', async () => {
     const { invoke } = setup();
 

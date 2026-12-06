@@ -45,7 +45,7 @@ async function setup(files: Record<string, string> = {}) {
     workspace: runtime,
     basePath: '/home/nutzer/Test',
   });
-  return { adapter, model, index, app, vault: app.vault };
+  return { adapter, model, index, app, workbench, vault: app.vault };
 }
 
 describe('TFile and TFolder', () => {
@@ -294,6 +294,39 @@ describe('FileManager', () => {
     expect(vault.getFileByPath('Archiv/Start.md')).toBe(file);
     await app.fileManager.trashFile(file);
     expect(adapter.trashed).toEqual(['Archiv/Start.md']);
+  });
+});
+
+describe('fileManager.renameFile', () => {
+  it('moves links along, like the file explorer', async () => {
+    const { app, vault, model } = await setup({
+      'Ordner/Ziel.md': '# Ziel',
+      'Start.md': 'Siehe [[Ordner/Ziel]] und [[Ziel|Alias]].',
+      'Anderes/Weg.md': 'Nichts zu sehen',
+    });
+    await app.fileManager.renameFile(vault.getFileByPath('Ordner/Ziel.md')!, 'Neu/Ort/Ziel.md');
+    expect(vault.getFileByPath('Neu/Ort/Ziel.md')).not.toBeNull();
+    // `[[Ziel]]` trifft weiter dieselbe Notiz, nur der Pfad-Link muss folgen.
+    expect(await model.read(model.getFile('Start.md')!)).toBe(
+      'Siehe [[Neu/Ort/Ziel]] und [[Ziel|Alias]].',
+    );
+  });
+
+  it('leaves links alone when alwaysUpdateLinks is switched off', async () => {
+    const { app, vault, model, workbench } = await setup({
+      'Start.md': 'Siehe [[Ordner/Ziel]].',
+      '.obsidian/app.json': '{"alwaysUpdateLinks": false}',
+    });
+    await workbench.config.load();
+    await app.fileManager.renameFile(vault.getFileByPath('Ordner/Ziel.md')!, 'Ziel.md');
+    expect(await model.read(model.getFile('Start.md')!)).toBe('Siehe [[Ordner/Ziel]].');
+  });
+
+  it('also accepts a rename that only changes the case', async () => {
+    const { app, vault } = await setup();
+    const file = vault.getFileByPath('Start.md')!;
+    await app.fileManager.renameFile(file, 'START.md');
+    expect(file.path).toBe('START.md');
   });
 });
 

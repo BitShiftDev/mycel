@@ -6,6 +6,7 @@ import {
   FileExplorerView as FileExplorerRuntime,
   FileOperations,
   MemoryVaultAdapter,
+  Menu as MenuRuntime,
   Workbench,
   Workspace as WorkspaceRuntime,
   type WorkspaceLeaf as LeafRuntime,
@@ -17,7 +18,7 @@ import { App } from '../api/app';
 import type { CanvasViews } from '../api/plugins';
 import { MarkdownRenderer } from '../api/markdown';
 import { Plugin } from '../api/plugin';
-import { TFile } from '../vault/files';
+import { entryOf, TFile } from '../vault/files';
 import { Menu } from '../ui/menu';
 import type { createEmbeddedCanvas } from './embedded-canvas';
 import { FileExplorerView } from './file-explorer-view';
@@ -543,5 +544,26 @@ describe('Interna von Tab-Köpfen und Dateibaum', () => {
     item.selfEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
     expect(handler).toHaveBeenCalledWith(expect.any(Menu), file, 'file-explorer-context-menu');
     expect(document.body.textContent).toContain('Aus dem Plugin');
+  });
+
+  it('triggers files-menu for a selection of several entries', async () => {
+    const { workspace, vault, workbench } = await setup();
+    const handler = vi.fn((...[menu]: unknown[]) => {
+      (menu as Menu).addItem((entry) => entry.setTitle('Für alle'));
+    });
+    workspace.on('files-menu', handler);
+    const menu = new MenuRuntime();
+    const entries = [
+      entryOf(vault.getFileByPath('Eins.md')!),
+      entryOf(vault.getFileByPath('Zwei.md')!),
+    ];
+    workbench.fileMenus.contributeMany(menu, { entries, source: 'file-explorer-context-menu' });
+    expect(handler).toHaveBeenCalledWith(
+      expect.any(Menu),
+      [vault.getFileByPath('Eins.md'), vault.getFileByPath('Zwei.md')],
+      'file-explorer-context-menu',
+    );
+    menu.showAtPosition({ x: 0, y: 0 }, document);
+    expect(document.body.textContent).toContain('Für alle');
   });
 });

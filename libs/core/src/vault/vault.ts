@@ -217,7 +217,7 @@ export class Vault {
       for (const change of changes) {
         const path = normalizePath(change.path);
         if (path === '/' || isHiddenPath(path)) continue;
-        await this.syncPath(path);
+        await this.syncPath(path, change.type);
       }
     });
   }
@@ -242,9 +242,14 @@ export class Vault {
   }
 
   /** Gleicht einen Pfad mit dem Adapter ab und meldet, was sich geändert hat. */
-  private async syncPath(path: string): Promise<void> {
-    const stat = await this.adapter.stat(path);
+  private async syncPath(path: string, type?: VaultChange['type']): Promise<void> {
+    let stat = await this.adapter.stat(path);
     const existing = this.entries.get(path);
+
+    // Auf Windows und macOS findet `stat` einen Eintrag auch unter anderer Schreibweise. Meldet der
+    // Watcher nach einem Umbenennen nur der Schreibweise „weg: notiz.md“, wäre der Pfad sonst noch
+    // da und es entstünde neben `Notiz.md` ein zweiter Eintrag (Bauplan 9.1, Punkt 6).
+    if (stat && type === 'delete' && !(await this.isListed(path))) stat = null;
 
     if (!stat) {
       if (existing) this.removeEntry(existing);
@@ -264,6 +269,17 @@ export class Vault {
     } else {
       // Ein von außen hineinkopierter Ordner kommt oft als eine einzige Meldung.
       await this.loadFolder(this.ensureFolder(path));
+    }
+  }
+
+  /** Ob die Ordnerliste des Adapters den Pfad genau so (mit dieser Schreibweise) kennt. */
+  private async isListed(path: string): Promise<boolean> {
+    try {
+      const listing = await this.adapter.list(parentPathOf(path));
+      return listing.files.includes(path) || listing.folders.includes(path);
+    } catch {
+      // Ohne Auskunft gilt, was `stat` gesagt hat.
+      return true;
     }
   }
 

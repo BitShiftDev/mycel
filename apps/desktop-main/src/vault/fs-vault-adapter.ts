@@ -1,5 +1,6 @@
 import { normalizePath, type VaultAdapter, type VaultEntryStat } from '@mycel/core';
 import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
 import path from 'node:path';
 
 export interface FsVaultAdapterOptions {
@@ -13,6 +14,29 @@ export interface FsVaultAdapterOptions {
 /** Fehlercode von Node, falls vorhanden. */
 function codeOf(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
+}
+
+/**
+ * Ob `target` nur dasselbe Objekt wie `source` unter anderer Schreibweise ist. Auf Windows und
+ * macOS unterscheidet das Dateisystem Groß- und Kleinschreibung nicht: `stat` findet unter dem
+ * neuen Namen die Datei selbst, und das ist kein Zusammenstoß, sondern ein erlaubtes Umbenennen
+ * (Bauplan 9.1, Punkt 6). Es zählt nur, wenn Kennung und Gerät übereinstimmen und der neue Name im
+ * Ordner nicht schon genau so steht (sonst wären es zwei Einträge, etwa harte Links unter Linux).
+ */
+export function isCaseOnlyRename(
+  source: string,
+  target: string,
+  sourceStat: Pick<Stats, 'dev' | 'ino'>,
+  targetStat: Pick<Stats, 'dev' | 'ino'>,
+  namesInTargetFolder: readonly string[],
+): boolean {
+  if (source === target || source.toLowerCase() !== target.toLowerCase()) return false;
+  // Manche Dateisysteme (FAT) melden keine Kennung; dann entscheidet allein die Ordnerliste.
+  const known = sourceStat.ino !== 0 && targetStat.ino !== 0;
+  if (known && (sourceStat.dev !== targetStat.dev || sourceStat.ino !== targetStat.ino)) {
+    return false;
+  }
+  return !namesInTargetFolder.includes(path.posix.basename(target));
 }
 
 /**
@@ -120,10 +144,24 @@ export class FsVaultAdapter implements VaultAdapter {
     const target = normalizePath(to);
     if (source === '/') throw new Error('Der Vault-Stamm lässt sich nicht umbenennen.');
     if (!(await this.stat(source))) throw new Error(`"${source}" fehlt.`);
-    if (await this.stat(target)) throw new Error(`Ziel "${target}" existiert bereits.`);
+    const sourcePath = this.resolve(source);
     const targetPath = this.resolve(target);
+    if ((await this.stat(target)) && !(await this.isSameEntry(source, target))) {
+      throw new Error(`Ziel "${target}" existiert bereits.`);
+    }
     await mkdir(path.dirname(targetPath), { recursive: true });
-    await rename(this.resolve(source), targetPath);
+    await rename(sourcePath, targetPath);
+  }
+
+  /** Ob `target` auf diesem Dateisystem nur eine andere Schreibweise von `source` ist. */
+  private async isSameEntry(source: string, target: string): Promise<boolean> {
+    if (source.toLowerCase() !== target.toLowerCase()) return false;
+    const [sourceStat, targetStat, names] = await Promise.all([
+      stat(this.resolve(source)),
+      stat(this.resolve(target)),
+      readdir(path.dirname(this.resolve(target))),
+    ]);
+    return isCaseOnlyRename(source, target, sourceStat, targetStat, names);
   }
 
   async trash(vaultPath: string): Promise<void> {

@@ -130,6 +130,13 @@ export class Workspace extends Events {
       view.addSeparator();
       appendMenuEntries(menu, view);
     });
+    workbenchOf(options.app).fileMenus.addMany((view, { entries, source, leaf }) => {
+      const menu = new Menu();
+      const files = entries.map((entry) => wrapEntry(entry, options.vault));
+      this.trigger('files-menu', menu, files, source, ...(leaf ? [this.#wrap(leaf)] : []));
+      view.addSeparator();
+      appendMenuEntries(menu, view);
+    });
     this.#lastFileKey = this.#activeFileKey();
   }
 

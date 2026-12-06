@@ -538,13 +538,18 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
           icon: 'folder-open',
           onClick: () => actions.chooseFolderAndMove(many),
         })
-        .addSeparator()
-        .addItem({
-          title: 'In den Papierkorb',
-          icon: 'trash',
-          warning: true,
-          onClick: () => void this.deleteSelection(),
-        });
+        .addSeparator();
+      // Beiträge von Plugins (`files-menu`), über der Löschen-Zeile wie beim einzelnen Eintrag.
+      workbench.fileMenus.contributeMany(menu, {
+        entries: many,
+        source: 'file-explorer-context-menu',
+      });
+      menu.addSeparator().addItem({
+        title: 'In den Papierkorb',
+        icon: 'trash',
+        warning: true,
+        onClick: () => void this.deleteSelection(),
+      });
       menu.showAtMouseEvent(event);
       return;
     }

@@ -11,6 +11,7 @@ import {
 import { VaultFolder } from '@mycel/core';
 import { GlobalSearch } from '../search/global-search';
 import type { CorePlugin } from '../session/core-plugin';
+import { VAULT_BRIDGE } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
 
@@ -76,6 +77,27 @@ export const fileExplorerPlugin: CorePlugin = {
         });
       }),
     );
+    // Nur mit Main-Prozess: Ohne Brücke (Browser, Tests) gäbe es keinen Dateimanager zu öffnen.
+    const bridge = injector.get(VAULT_BRIDGE);
+    const showInSystem = bridge?.reveal
+      ? (path: string) =>
+          void bridge
+            .reveal?.(path)
+            .catch((error: unknown) =>
+              showError(workbench.document, 'Im Dateimanager zeigen ist gescheitert', error),
+            )
+      : null;
+    if (showInSystem) {
+      disposables.add(
+        workbench.fileMenus.add((menu, { entry }) => {
+          menu.addItem({
+            title: 'Im Dateimanager zeigen',
+            icon: 'folder-open',
+            onClick: () => showInSystem(entry.path),
+          });
+        }),
+      );
+    }
     disposables.add(
       workbench.hoverLinks.registerSource(FILE_EXPLORER_HOVER_SOURCE, {
         display: 'Dateien',
@@ -117,6 +139,17 @@ export const fileExplorerPlugin: CorePlugin = {
         return undefined;
       },
     );
+    if (showInSystem) {
+      command(
+        'file-explorer:show-in-system-explorer',
+        'Aktive Datei im Dateimanager zeigen',
+        'folder-open',
+        () => {
+          const file = activeFile();
+          if (file) showInSystem(file.path);
+        },
+      );
+    }
     command(
       'file-explorer:new-folder',
       'Neuer Ordner',

@@ -1,4 +1,5 @@
 import {
+  FileOperations,
   Properties,
   revealInFileExplorer,
   type Keymap,
@@ -312,7 +313,19 @@ function partsOf(app: App): AppParts {
     metadataIndex: source.metadataCache,
     document: workbench.document,
   });
-  result = { vault, metadataCache, fileManager: new FileManager(vault, metadataCache), workspace };
+  const operations = new FileOperations({
+    vault: source.vault,
+    workspace: source.workspace,
+    metadataCache: source.metadataCache,
+    // Wie im Dateibaum: Links ziehen mit, solange die Einstellung nicht ausdrücklich `false` ist.
+    updateLinks: () => workbench.config.get('alwaysUpdateLinks') !== false,
+  });
+  result = {
+    vault,
+    metadataCache,
+    fileManager: new FileManager(vault, metadataCache, operations),
+    workspace,
+  };
   parts.set(app, result);
   return result;
 }

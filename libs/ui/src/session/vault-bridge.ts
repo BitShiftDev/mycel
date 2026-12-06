@@ -22,6 +22,11 @@ export interface VaultBridge {
   /** Nimmt einen Vault aus der Liste der zuletzt geöffneten. */
   forgetRecent(path: string): Promise<void>;
   /**
+   * Zeigt einen Eintrag des Vaults (vault-relativer Pfad, `/` für den Ordner selbst) im
+   * Dateimanager des Systems. Fehlt die Methode, gibt es den Menüpunkt nicht.
+   */
+  reveal?(path: string): Promise<void>;
+  /**
    * Das Fenster soll schließen: Der Handler sichert alles und meldet, ob das gelang. Erst danach
    * schließt der Main-Prozess das Fenster (Bauplan 9.1, Punkt 8).
    */

@@ -36,6 +36,7 @@ export function createElectronVaultBridge(): VaultBridge | null {
     recent: async () => (await ipcRenderer.invoke(VAULT_CHANNELS.recent)) as RecentVault[],
     forgetRecent: async (path) =>
       void (await ipcRenderer.invoke(VAULT_CHANNELS.forgetRecent, path)),
+    reveal: async (path) => void (await ipcRenderer.invoke(VAULT_CHANNELS.reveal, path)),
     onCloseRequest(handler) {
       const listener = () => {
         // Auch ein Absturz im Handler muss das Fenster freigeben, sonst wartet der Main-Prozess.

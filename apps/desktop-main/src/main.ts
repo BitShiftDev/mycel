@@ -240,6 +240,7 @@ function start(): void {
     ipcMain,
     recent: new RecentVaults(path.join(app.getPath('userData'), 'vaults.json')),
     trash: (absolutePath) => shell.trashItem(absolutePath),
+    reveal: (absolutePath) => shell.showItemInFolder(absolutePath),
     chooseFolder: async (sender) => {
       const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === sender.id);
       const options: Electron.OpenDialogOptions = {

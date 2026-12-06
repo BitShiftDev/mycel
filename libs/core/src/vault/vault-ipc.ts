@@ -15,6 +15,12 @@ export const VAULT_CHANNELS = {
   recent: 'mycel:vault:recent',
   /** Renderer → Main: einen Vault aus der Liste der zuletzt geöffneten entfernen (Pfad). */
   forgetRecent: 'mycel:vault:forget-recent',
+  /**
+   * Renderer → Main: einen Eintrag des Vaults im Dateimanager des Systems zeigen (vault-relativer
+   * Pfad; `/` öffnet den Vault-Ordner). Der Renderer nennt nie einen absoluten Pfad: Der
+   * Main-Prozess löst ihn im Vault auf und lehnt alles ab, was hinausführt.
+   */
+  reveal: 'mycel:vault:reveal',
   /** Main → Renderer: Das Fenster soll schließen; erst sichern, dann {@link closeReady} melden. */
   closeRequest: 'mycel:window:close-request',
   /** Renderer → Main: Alles ist gesichert, das Fenster darf schließen ({@link CloseReport}). */

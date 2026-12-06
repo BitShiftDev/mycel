@@ -157,6 +157,35 @@ describe('Vault', () => {
     expect(events).toEqual(['delete Neu/c.md', 'create d.md']);
   });
 
+  it('does not duplicate an entry when the watcher reports a case-only rename', async () => {
+    // Dateisystem ohne Unterscheidung von Groß- und Kleinschreibung (Windows, macOS): `stat`
+    // findet `notiz.md` auch, nachdem die Datei `Notiz.md` heißt.
+    class FoldingAdapter extends MemoryVaultAdapter {
+      folding = false;
+      override async stat(path: string) {
+        if (!this.folding) return super.stat(path);
+        const { files } = await this.list('/');
+        const folded = files.find((known) => known.toLowerCase() === path.toLowerCase());
+        return super.stat(folded ?? path);
+      }
+    }
+    const adapter = new FoldingAdapter({ 'notiz.md': 'N' });
+    const vault = new Vault(adapter, { name: 'Test' });
+    await vault.load();
+    const file = vault.getFile('notiz.md')!;
+
+    await vault.rename(file, 'Notiz.md');
+    adapter.folding = true;
+    await vault.applyChanges([
+      { type: 'delete', path: 'notiz.md' },
+      { type: 'create', path: 'Notiz.md' },
+    ]);
+
+    expect(vault.getFile('Notiz.md')).toBe(file);
+    expect(vault.getFile('notiz.md')).toBeFalsy();
+    expect(vault.files()).toHaveLength(1);
+  });
+
   it('serialises writes and watcher changes so nothing is reported twice', async () => {
     const { vault, events } = await setup();
 

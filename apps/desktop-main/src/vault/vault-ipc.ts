@@ -35,6 +35,8 @@ export interface VaultIpcOptions {
   readonly chooseFolder: (sender: VaultIpcSender) => Promise<string | null>;
   /** Papierkorb des Systems, in Electron `shell.trashItem`. */
   readonly trash: (absolutePath: string) => Promise<void>;
+  /** Zeigt eine Datei im Dateimanager des Systems, in Electron `shell.showItemInFolder`. */
+  readonly reveal: (absolutePath: string) => void;
   /** Austauschbar für Tests; Standard ist `@parcel/watcher`. */
   readonly watch?: (root: string, options: WatchVaultOptions) => Promise<VaultWatch>;
   readonly onWatchError?: (error: Error) => void;
@@ -120,8 +122,18 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     return fn.apply(session.adapter, args);
   }
 
+  /** Zeigt einen Eintrag des offenen Vaults im Dateimanager; Pfade außerhalb lehnt `resolve` ab. */
+  async function reveal(sender: VaultIpcSender, vaultPath: unknown): Promise<void> {
+    const session = sessions.get(sender.id);
+    if (!session) throw new Error('Kein Vault geöffnet.');
+    if (typeof vaultPath !== 'string') throw new Error('Der Pfad muss ein Text sein.');
+    if (!(await session.adapter.stat(vaultPath))) throw new Error(`"${vaultPath}" fehlt.`);
+    options.reveal(session.adapter.resolve(vaultPath));
+  }
+
   ipcMain.handle(VAULT_CHANNELS.open, (event, requested) => open(event.sender, requested));
   ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
+  ipcMain.handle(VAULT_CHANNELS.reveal, (event, vaultPath) => reveal(event.sender, vaultPath));
   ipcMain.handle(VAULT_CHANNELS.recent, async () => [...((await options.recent?.list()) ?? [])]);
   ipcMain.handle(VAULT_CHANNELS.forgetRecent, async (_event, vaultPath) => {
     if (typeof vaultPath === 'string') await options.recent?.forget(vaultPath);
@@ -137,6 +149,7 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     async close() {
       ipcMain.removeHandler(VAULT_CHANNELS.open);
       ipcMain.removeHandler(VAULT_CHANNELS.call);
+      ipcMain.removeHandler(VAULT_CHANNELS.reveal);
       ipcMain.removeHandler(VAULT_CHANNELS.recent);
       ipcMain.removeHandler(VAULT_CHANNELS.forgetRecent);
       await Promise.all([...sessions.keys()].map(closeSession));

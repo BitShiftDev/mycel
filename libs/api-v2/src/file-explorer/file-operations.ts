@@ -1,4 +1,5 @@
 import {
+  normalizePath,
   VaultFile,
   VaultFolder,
   type MetadataCache,
@@ -105,6 +106,17 @@ export class FileOperations {
     if (!parent) return Promise.reject(new Error('Der Vault-Stamm lässt sich nicht umbenennen.'));
     if (name === entry.name) return Promise.resolve(this.nothing());
     return this.relocate([{ entry, path: childPath(parent, name) }]);
+  }
+
+  /**
+   * Benennt um oder verschiebt auf einen beliebigen neuen Pfad (auch in Ordner, die es noch nicht
+   * gibt) und zieht Links nach. Das ist `fileManager.renameFile` der Plugin-API: Sie prüft nur,
+   * was der Vault selbst prüft, nicht die Regeln für Namen, die Mycel dem Nutzer vorhält.
+   */
+  moveTo(entry: VaultEntry, path: string): Promise<OperationResult> {
+    const target = normalizePath(path);
+    if (target === entry.path) return Promise.resolve(this.nothing());
+    return this.relocate([{ entry, path: target }]);
   }
 
   /** Warum `entry` nicht nach `folder` darf; `null`, wenn es geht. */
