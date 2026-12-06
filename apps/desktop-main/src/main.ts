@@ -54,6 +54,15 @@ function fallbackTheme(): TitleBarTheme {
   return new TitleBarTheme(FALLBACK_TITLE_BAR_COLORS[mode], () => BrowserWindow.getAllWindows());
 }
 
+/**
+ * Fensterbild (Bauplan 9.1, Punkt 5). Windows und macOS nehmen das Bild der Programmdatei, unter
+ * Linux braucht jedes Fenster es selbst, sonst zeigt die Taskleiste das Standardbild von Electron.
+ * Die Datei kopiert `tools/build-main.mjs` neben `main.cjs`.
+ */
+function iconPath(): string {
+  return path.join(__dirname, 'icon.png');
+}
+
 /** Wurde das Beenden der App angefordert (statt nur ein Fenster zu schließen)? */
 let quitRequested = false;
 
@@ -63,6 +72,7 @@ function createMainWindow(): BrowserWindow {
     height: 800,
     show: false,
     title: 'Mycel',
+    icon: iconPath(),
     ...windowChrome(),
     webPreferences: {
       // Bewusster Kompromiss (Bauplan 3 und 6.4): Community-Plugins rufen require('fs') und
@@ -165,6 +175,7 @@ function keepNavigationInside(): void {
           action: 'allow',
           overrideBrowserWindowOptions: {
             title: 'Mycel',
+            icon: iconPath(),
             ...windowChrome(),
             webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
           },

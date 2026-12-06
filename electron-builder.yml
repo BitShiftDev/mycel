@@ -17,6 +17,7 @@ files:
   - package.json
   - LICENSE
   - dist/desktop-main/main.cjs
+  - dist/desktop-main/icon.png
   - dist/desktop-renderer/**/*
   - '!node_modules/**/*'
   - node_modules/@parcel/watcher*/**/*
@@ -25,7 +26,15 @@ files:
   - node_modules/is-extglob/**/*
   - node_modules/picomatch/**/*
 
+# App-Icon (Bauplan 9.1, Punkt 5); erzeugt von `npm run icons:app` aus build/icon.svg.
+mac:
+  icon: build/icon.icns
+
+win:
+  icon: build/icon.ico
+
 linux:
+  icon: build/icon.png
   target: AppImage
   category: Office
   # Fenster tragen den Namen aus `desktopName` (package.json); so ordnet die Arbeitsfläche sie dem

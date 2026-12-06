@@ -1,6 +1,7 @@
 // Bündelt den Electron-Main-Prozess mit esbuild nach dist/desktop-main/main.cjs.
 // Aufruf: node tools/build-main.mjs [--watch]
 import * as esbuild from 'esbuild';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -21,8 +22,18 @@ const options = {
   logLevel: 'info',
 };
 
+/**
+ * Das Fensterbild (Bauplan 9.1, Punkt 5) liegt neben `main.cjs`, damit es im Paket und im
+ * Entwicklungsmodus unter demselben Pfad steht (`iconPath` in `main.ts`).
+ */
+function copyWindowIcon() {
+  mkdirSync(new URL('dist/desktop-main/', `file://${root}`), { recursive: true });
+  copyFileSync(`${root}build/icon.png`, `${root}dist/desktop-main/icon.png`);
+}
+
 /** @param {{ watch?: boolean }} [opts] */
 export async function buildMain({ watch = false } = {}) {
+  copyWindowIcon();
   if (!watch) {
     await esbuild.build(options);
     return;

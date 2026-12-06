@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- App-Icon von Mycel (Bauplan 8.1, „App-Icon und Logo“). Gestaltungsentscheidungen stehen in
+       build/README.md. Eigene Zeichnung: Geflecht aus Hyphen mit Knoten auf dunklem Waldgrün. -->
+  <defs>
+    <linearGradient id="grund" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#2a4a3a"/>
+      <stop offset="1" stop-color="#14261e"/>
+    </linearGradient>
+    <radialGradient id="schein" cx="0.5" cy="0.54" r="0.5">
+      <stop offset="0" stop-color="#e8b25a" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#e8b25a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#grund)"/>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#schein)"/>
+
+  <g fill="none" stroke="#f1e9d2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Hauptäste vom Zentrum zu den fünf äußeren Knoten -->
+    <g stroke-width="40">
+      <path d="M512 548 C 456 478, 394 412, 296 340"/>
+      <path d="M512 548 C 556 462, 628 392, 742 320"/>
+      <path d="M512 548 C 600 566, 696 606, 800 690"/>
+      <path d="M512 548 C 520 636, 480 724, 424 818"/>
+      <path d="M512 548 C 420 584, 330 626, 238 702"/>
+    </g>
+    <!-- Feine Verzweigungen, die im Kleinen verschwinden -->
+    <g stroke-width="22" stroke-opacity="0.82">
+      <path d="M630 396 C 676 408, 720 392, 772 400"/>
+      <path d="M690 600 C 706 548, 748 520, 800 520"/>
+      <path d="M492 704 C 548 722, 600 770, 620 836"/>
+      <path d="M326 640 C 300 610, 262 596, 208 598"/>
+    </g>
+    <!-- Querverbindung: ein Link zwischen zwei Notizen -->
+    <path d="M296 340 C 400 252, 600 232, 742 320" stroke-width="16" stroke-opacity="0.5"/>
+  </g>
+
+  <g fill="#f1e9d2">
+    <circle cx="296" cy="340" r="52"/>
+    <circle cx="742" cy="320" r="52"/>
+    <circle cx="800" cy="690" r="52"/>
+    <circle cx="424" cy="818" r="52"/>
+    <circle cx="238" cy="702" r="52"/>
+    <g fill-opacity="0.82">
+      <circle cx="772" cy="400" r="26"/>
+      <circle cx="800" cy="520" r="26"/>
+      <circle cx="620" cy="836" r="26"/>
+      <circle cx="208" cy="598" r="26"/>
+    </g>
+  </g>
+  <!-- Zentrum: der Fruchtkörper, in der Akzentfarbe der App -->
+  <circle cx="512" cy="548" r="84" fill="#e8b25a"/>
+  <circle cx="512" cy="548" r="84" fill="none" stroke="#14261e" stroke-width="14" stroke-opacity="0.35"/>
+</svg>
