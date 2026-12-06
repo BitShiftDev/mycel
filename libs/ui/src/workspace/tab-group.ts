@@ -16,6 +16,7 @@ import { VaultSession } from '../session/vault-session';
 import { createLeafMenu } from './leaf-actions';
 import { leafMenuItems } from './leaf-menu-items';
 import { LeafSlot } from './leaf-slot';
+import { WindowControlsInset } from '../window/window-controls-inset';
 import { TabHeaderSlot } from './tab-header-slot';
 import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from './tab-drag';
 
@@ -32,7 +33,7 @@ import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from 
  */
 @Component({
   selector: 'my-tab-group',
-  imports: [LeafSlot, TabHeaderSlot],
+  imports: [LeafSlot, TabHeaderSlot, WindowControlsInset],
   templateUrl: './tab-group.html',
   styleUrl: './tab-group.css',
   encapsulation: ViewEncapsulation.None,

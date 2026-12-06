@@ -343,3 +343,9 @@ export {
   type SnapshotKey,
   type SnapshotStorage,
 } from './recovery/snapshot-storage';
+export {
+  parseTitleBarColors,
+  TITLE_BAR_HEIGHT,
+  WINDOW_CHANNELS,
+  type TitleBarColors,
+} from './window/window-chrome';

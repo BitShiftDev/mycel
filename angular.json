@@ -116,7 +116,8 @@
               "apps/desktop-renderer/src/graph.css",
               "apps/desktop-renderer/src/search.css",
               "apps/desktop-renderer/src/hover-popover.css",
-              "apps/desktop-renderer/src/notice.css"
+              "apps/desktop-renderer/src/notice.css",
+              "apps/desktop-renderer/src/window-chrome.css"
             ],
             "outputPath": "dist/desktop-renderer"
           },

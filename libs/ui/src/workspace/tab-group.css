@@ -11,6 +11,8 @@
   display: flex;
   flex: 0 0 auto;
   height: 36px;
+  /* Platz für die Fensterknöpfe, wenn die Leiste am Fensterrand liegt (`WindowControlsInset`). */
+  padding-inline: var(--window-controls-start, 0) var(--window-controls-end, 0);
   background: var(--background-secondary);
   border-bottom: 1px solid var(--background-modifier-border);
 }

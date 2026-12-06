@@ -1,6 +1,18 @@
 import { RESOURCE_SCHEME } from '@mycel/core';
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  net,
+  protocol,
+  safeStorage,
+  shell,
+} from 'electron';
 import path from 'node:path';
+import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
 import { registerRemoteIpc } from './remote/remote-ipc';
@@ -10,6 +22,12 @@ import { registerSecretsIpc } from './secrets/secrets-ipc';
 import { RecentVaults } from './vault/recent-vaults';
 import { registerVaultIpc } from './vault/vault-ipc';
 import { guardWindowClose } from './window-close';
+import {
+  chromeWindowOptions,
+  FALLBACK_TITLE_BAR_COLORS,
+  registerWindowChromeIpc,
+  TitleBarTheme,
+} from './window-chrome';
 
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
 const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
@@ -23,6 +41,19 @@ const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
 /** Name, unter dem der Renderer Popout-Fenster öffnet (`POPOUT_NAME_PREFIX` in @mycel/ui). */
 const POPOUT_NAME_PREFIX = 'mycel-popout-';
 
+/** Farben der Fensterknöpfe; entsteht, sobald die App bereit ist (`nativeTheme` braucht das). */
+let titleBar: TitleBarTheme | null = null;
+
+/** Rahmen der Fenster (Bauplan 9.1, Punkt 4): ohne Systemleiste, mit Fensterknöpfen im Theme. */
+function windowChrome() {
+  return chromeWindowOptions(process.platform, (titleBar ?? fallbackTheme()).colors);
+}
+
+function fallbackTheme(): TitleBarTheme {
+  const mode = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+  return new TitleBarTheme(FALLBACK_TITLE_BAR_COLORS[mode], () => BrowserWindow.getAllWindows());
+}
+
 /** Wurde das Beenden der App angefordert (statt nur ein Fenster zu schließen)? */
 let quitRequested = false;
 
@@ -32,6 +63,7 @@ function createMainWindow(): BrowserWindow {
     height: 800,
     show: false,
     title: 'Mycel',
+    ...windowChrome(),
     webPreferences: {
       // Bewusster Kompromiss (Bauplan 3 und 6.4): Community-Plugins rufen require('fs') und
       // require('electron') im Renderer auf. Eingegrenzt wird das über den eingeschränkten Modus,
@@ -118,6 +150,12 @@ function keepNavigationInside(): void {
     answerUnknownSyncMessages(contents, ipcMain, (channel) =>
       console.warn(`Synchrone Nachricht über unbekannten Kanal „${channel}“ mit null beantwortet.`),
     );
+    contents.on('before-input-event', (event, input) => {
+      const shortcut = shortcutFor(input, process.platform);
+      if (!shortcut) return;
+      event.preventDefault();
+      runShortcut(shortcut, contents);
+    });
     contents.setWindowOpenHandler(({ url, frameName }) => {
       if (url === 'about:blank' && frameName.startsWith(POPOUT_NAME_PREFIX)) {
         // Gleiche Prozess-Einstellungen wie das Hauptfenster: Sonst startet Electron das Popout
@@ -127,7 +165,7 @@ function keepNavigationInside(): void {
           action: 'allow',
           overrideBrowserWindowOptions: {
             title: 'Mycel',
-            autoHideMenuBar: true,
+            ...windowChrome(),
             webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
           },
         };
@@ -248,6 +286,14 @@ function start(): void {
   });
 
   void app.whenReady().then(() => {
+    // Menü und Fensterknöpfe (Bauplan 9.1, Punkt 4): Unter Windows und Linux fällt das Menü ganz
+    // weg, macOS bekommt ein deutsches. Muss vor dem ersten Fenster stehen, sonst blitzt es auf.
+    const template = applicationMenuTemplate(process.platform, 'Mycel');
+    Menu.setApplicationMenu(
+      template ? Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]) : null,
+    );
+    titleBar = fallbackTheme();
+    registerWindowChromeIpc({ ipcMain, theme: titleBar });
     // `getResourcePath` der Plugins und Medien der Leseansicht, nur aus offenen Vaults.
     protocol.handle(
       RESOURCE_SCHEME,

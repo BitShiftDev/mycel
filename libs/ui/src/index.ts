@@ -98,3 +98,4 @@ export {
   WORKSPACES_ID,
   workspacesPlugin,
 } from './workspaces/workspaces-plugin';
+export { WindowChrome } from './window/window-chrome';

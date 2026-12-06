@@ -1,0 +1,50 @@
+/*
+ * Fensterrahmen ohne Systemleiste (Bauplan 9.1, Punkt 4). `WindowChrome` setzt `mod-frameless` am
+ * `body`, sobald der Main-Prozess die Systemleiste weggelassen hat. Nur CSS, kein Eingriff in das
+ * DOM, das Plugins bekommen; ein Plugin, das etwas in die Tab-Leiste hängt, bleibt bedienbar.
+ *
+ * Ziehfläche ist die freie Fläche der Tab-Leisten. Alles darin, was bedienbar sein muss, nimmt sich
+ * aus (`no-drag`), sonst schluckt das System die Klicks. Doppelklick auf die Fläche maximiert das
+ * Fenster, das übernimmt das System.
+ */
+body.mod-frameless .workspace-tab-header-container {
+  -webkit-app-region: drag;
+}
+
+/* Tabs und alles, was Plugins sonst in die Leiste hängen (Knöpfe, Menüs), bleiben bedienbar. */
+body.mod-frameless .workspace-tab-header-container > * {
+  -webkit-app-region: no-drag;
+}
+
+/* Ohne Vault gibt es keine Tab-Leiste: Die Startseite ist selbst Ziehfläche. */
+body.mod-frameless .mycel-welcome {
+  -webkit-app-region: drag;
+}
+
+body.mod-frameless .mycel-welcome :is(button, a, input) {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * Flächen, die über der Tab-Leiste liegen können, müssen die Ziehfläche abdecken: Chromium
+ * schneidet Überlagerungen nicht selbst aus, ein Klick auf den Hintergrund eines Dialogs würde
+ * sonst das Fenster ziehen, statt den Dialog zu schließen.
+ */
+body.mod-frameless
+  :is(.modal-container, .menu, .popover, .suggestion-container, .tooltip, .notice-container) {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * macOS: Die Ampelknöpfe liegen über der Ribbon-Leiste (44 px breit) und ragen in die Seitenleiste.
+ * Die Ribbon-Leiste rückt ihre Knöpfe darunter; den Rest rückt die Tab-Leiste der Seitenleiste ein
+ * (`WindowControlsInset`).
+ */
+body.mod-frameless.mod-macos .workspace-ribbon {
+  padding-top: 36px;
+  -webkit-app-region: drag;
+}
+
+body.mod-frameless.mod-macos .workspace-ribbon > * {
+  -webkit-app-region: no-drag;
+}
