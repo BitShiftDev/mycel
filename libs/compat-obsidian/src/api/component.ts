@@ -22,6 +22,15 @@ function stateOf(component: Component): ComponentState {
   return state;
 }
 
+function defineOwn(target: object, name: string, value: unknown): void {
+  Object.defineProperty(target, name, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
 /** Meldet Fehler beim Entladen; ein Fehler darf das Aufräumen der übrigen Teile nicht stoppen. */
 function reportUnloadError(error: unknown): void {
   const errors = error instanceof DisposeError ? error.errors : [error];
@@ -54,6 +63,19 @@ function release(state: ComponentState): void {
  */
 export class Component {
   /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): ob die Komponente geladen ist. Excalidraw öffnet seine
+   * Zeichnungen nur dann in der eigenen View.
+   */
+  get _loaded(): boolean {
+    return stateOf(this).loaded;
+  }
+
+  /** Eine Unterklasse, die selbst ein Feld `_loaded` führt, bekommt ihr eigenes. */
+  set _loaded(value: boolean) {
+    defineOwn(this, '_loaded', value);
+  }
+
+  /**
    * Inoffiziell (Bauplan 6.2, Stufe 3): die Kinder. PDF++ sucht darin eingebettete PDF-Ansichten.
    */
   get _children(): Component[] {
@@ -62,12 +84,7 @@ export class Component {
 
   /** Eine Unterklasse, die selbst ein Feld `_children` führt, bekommt ihr eigenes. */
   set _children(value: Component[]) {
-    Object.defineProperty(this, '_children', {
-      value,
-      writable: true,
-      enumerable: true,
-      configurable: true,
-    });
+    defineOwn(this, '_children', value);
   }
 
   load(): void {

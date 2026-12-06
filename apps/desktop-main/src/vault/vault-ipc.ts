@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { FsVaultAdapter } from './fs-vault-adapter';
+import type { RecentVaults } from './recent-vaults';
 import { watchVault, type VaultWatch, type WatchVaultOptions } from './vault-watcher';
 
 /** Der Teil von `WebContents`, den die Vault-Brücke braucht. */
@@ -37,6 +38,8 @@ export interface VaultIpcOptions {
   /** Austauschbar für Tests; Standard ist `@parcel/watcher`. */
   readonly watch?: (root: string, options: WatchVaultOptions) => Promise<VaultWatch>;
   readonly onWatchError?: (error: Error) => void;
+  /** Merkt die geöffneten Vaults fürs nächste Mal (Bauplan 9.1, Punkt 8). */
+  readonly recent?: RecentVaults;
 }
 
 export interface VaultIpc {
@@ -100,7 +103,12 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       });
     }
     const resourceBase = resourceBaseUrl(session.resourceId);
-    return { root, name: path.basename(root), resourceBase };
+    const name = path.basename(root);
+    // Ein Fehler beim Merken darf das Öffnen nicht verhindern.
+    await options.recent?.add(root, name).catch((error: unknown) => {
+      console.error('Liste der zuletzt geöffneten Vaults ließ sich nicht schreiben:', error);
+    });
+    return { root, name, resourceBase };
   }
 
   async function call(sender: VaultIpcSender, method: unknown, args: unknown): Promise<unknown> {
@@ -114,6 +122,10 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
 
   ipcMain.handle(VAULT_CHANNELS.open, (event, requested) => open(event.sender, requested));
   ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
+  ipcMain.handle(VAULT_CHANNELS.recent, async () => [...((await options.recent?.list()) ?? [])]);
+  ipcMain.handle(VAULT_CHANNELS.forgetRecent, async (_event, vaultPath) => {
+    if (typeof vaultPath === 'string') await options.recent?.forget(vaultPath);
+  });
 
   return {
     vaultFor(resourceId) {
@@ -125,6 +137,8 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     async close() {
       ipcMain.removeHandler(VAULT_CHANNELS.open);
       ipcMain.removeHandler(VAULT_CHANNELS.call);
+      ipcMain.removeHandler(VAULT_CHANNELS.recent);
+      ipcMain.removeHandler(VAULT_CHANNELS.forgetRecent);
       await Promise.all([...sessions.keys()].map(closeSession));
     },
   };

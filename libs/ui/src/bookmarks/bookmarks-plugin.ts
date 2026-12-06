@@ -1,10 +1,11 @@
 import type { EnvironmentInjector } from '@angular/core';
 import { Bookmarks, type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
+import { VaultFile } from '@mycel/core';
 import { activeOutlineEntry, outlineEntries } from '../outline/outline-entries';
 import type { CorePlugin } from '../session/core-plugin';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
-import { toggleFileBookmark } from './bookmark-actions';
+import { toggleFileBookmark, toggleFolderBookmark } from './bookmark-actions';
 import { BOOKMARKS_HOVER_SOURCE } from './bookmarks-ids';
 import type { BookmarksPane } from './bookmarks-pane';
 
@@ -54,6 +55,21 @@ const dock = dockViewPlugin({
       }),
     );
     const document = workbench.document;
+    disposables.add(
+      workbench.fileMenus.add((menu, { entry, source }) => {
+        // Das Menü eines Tabs bringt seinen Eintrag selbst mit.
+        if (source !== 'file-explorer-context-menu') return;
+        const isFile = entry instanceof VaultFile;
+        const found = isFile ? bookmarks.findFile(entry.path) : bookmarks.findFolder(entry.path);
+        const toggle = isFile ? toggleFileBookmark : toggleFolderBookmark;
+        menu.addItem({
+          title: found ? 'Lesezeichen entfernen' : 'Lesezeichen setzen',
+          icon: 'bookmark',
+          // Das Dokument des Hauptfensters: dort erscheint der Hinweis mit „Rückgängig“.
+          onClick: () => toggle(bookmarks, document, entry.path),
+        });
+      }),
+    );
 
     disposables.add(
       workbench.commands.register({

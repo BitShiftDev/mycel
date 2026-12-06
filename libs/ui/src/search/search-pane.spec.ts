@@ -38,6 +38,9 @@ function bridgeFor(adapter: MemoryVaultAdapter): VaultBridge {
       return fn.apply(adapter as VaultAdapter, args as unknown[]);
     },
     onChanged: () => () => undefined,
+    recent: async () => [],
+    forgetRecent: async () => undefined,
+    onCloseRequest: () => () => undefined,
   };
 }
 

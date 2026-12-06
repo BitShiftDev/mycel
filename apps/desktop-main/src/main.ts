@@ -2,11 +2,14 @@ import { RESOURCE_SCHEME } from '@mycel/core';
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import { registerHttpIpc } from './http/http-ipc';
+import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
 import { registerRemoteIpc } from './remote/remote-ipc';
 import { createResourceHandler } from './resource/resource-protocol';
 import { SecretStore, type SecretCipher } from './secrets/secret-store';
 import { registerSecretsIpc } from './secrets/secrets-ipc';
+import { RecentVaults } from './vault/recent-vaults';
 import { registerVaultIpc } from './vault/vault-ipc';
+import { guardWindowClose } from './window-close';
 
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
 const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
@@ -19,6 +22,9 @@ const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
 
 /** Name, unter dem der Renderer Popout-Fenster öffnet (`POPOUT_NAME_PREFIX` in @mycel/ui). */
 const POPOUT_NAME_PREFIX = 'mycel-popout-';
+
+/** Wurde das Beenden der App angefordert (statt nur ein Fenster zu schließen)? */
+let quitRequested = false;
 
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -37,6 +43,30 @@ function createMainWindow(): BrowserWindow {
   });
 
   window.once('ready-to-show', () => window.show());
+
+  // Erst sichern lassen, dann schließen (Bauplan 9.1, Punkt 8). Popouts laufen im Kontext des
+  // Hauptfensters und schließen mit ihm.
+  guardWindowClose(window, {
+    ipcMain,
+    onTimeout: () => console.warn('Der Renderer hat das Sichern nicht rechtzeitig gemeldet.'),
+    confirmDiscard: async (error) => {
+      const { response } = await dialog.showMessageBox(window, {
+        type: 'warning',
+        title: 'Mycel',
+        message: 'Beim Sichern ist ein Fehler aufgetreten.',
+        detail: `${error}\n\nUngesicherte Änderungen gehen verloren, wenn Mycel jetzt schließt.`,
+        buttons: ['Zurück zu Mycel', 'Trotzdem beenden'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return response === 1;
+    },
+  });
+  // Cmd+Q und Beenden über das Menü brechen ab, wenn ein Fenster das Schließen anhält; nach dem
+  // Sichern führt dieser Haken das Beenden zu Ende.
+  window.on('closed', () => {
+    if (quitRequested) app.quit();
+  });
 
   if (devServerUrl) {
     void window.loadURL(devServerUrl);
@@ -69,12 +99,25 @@ function declareResourceScheme(): void {
 }
 
 /**
+ * `SharedArrayBuffer` gibt Chromium sonst nur Seiten mit Cross-Origin-Isolation, Plugins erwarten
+ * ihn aber (Copilot legt ihn schon beim Laden an; Bauplan 6.3). Die Schutzwirkung gegen
+ * Spectre-artige Angriffe kostet das hier wenig: Fremder Code mit Zugriff auf den Renderer kommt
+ * nur als Plugin hinein, und Plugins haben ohnehin vollen Node-Zugriff (Bauplan 6.4).
+ */
+function enableSharedArrayBuffer(): void {
+  app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer');
+}
+
+/**
  * Externe Links öffnen im Standardbrowser, nie in einem App-Fenster mit Node-Zugriff. Einzige
  * Ausnahme sind leere Popout-Fenster (Bauplan 5, P1): Der Renderer füllt sie selbst, sie laden
  * nichts von außen.
  */
 function keepNavigationInside(): void {
   app.on('web-contents-created', (_event, contents) => {
+    answerUnknownSyncMessages(contents, ipcMain, (channel) =>
+      console.warn(`Synchrone Nachricht über unbekannten Kanal „${channel}“ mit null beantwortet.`),
+    );
     contents.setWindowOpenHandler(({ url, frameName }) => {
       if (url === 'about:blank' && frameName.startsWith(POPOUT_NAME_PREFIX)) {
         // Gleiche Prozess-Einstellungen wie das Hauptfenster: Sonst startet Electron das Popout
@@ -150,12 +193,14 @@ function start(): void {
     return;
   }
 
+  enableSharedArrayBuffer();
   keepNavigationInside();
   declareResourceScheme();
 
   // Vault öffnen und beobachten (Bauplan 5, Phase P0); der Renderer erreicht ihn über IPC.
   const vaults = registerVaultIpc({
     ipcMain,
+    recent: new RecentVaults(path.join(app.getPath('userData'), 'vaults.json')),
     trash: (absolutePath) => shell.trashItem(absolutePath),
     chooseFolder: async (sender) => {
       const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === sender.id);
@@ -188,6 +233,10 @@ function start(): void {
     const [window] = BrowserWindow.getAllWindows();
     if (window?.isMinimized()) window.restore();
     window?.focus();
+  });
+
+  app.on('before-quit', () => {
+    quitRequested = true;
   });
 
   app.on('window-all-closed', () => {

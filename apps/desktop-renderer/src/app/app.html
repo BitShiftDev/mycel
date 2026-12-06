@@ -11,16 +11,50 @@
         <div class="workspace-split mod-vertical mod-root mycel-welcome">
           <div class="mycel-empty-state">
             <h1>{{ appName }}</h1>
-            <p>Noch kein Vault geöffnet.</p>
-            @if (session.canOpen) {
-              <button
-                type="button"
-                class="mod-cta"
-                [disabled]="session.opening()"
-                (click)="openVault()"
-              >
-                Vault öffnen …
-              </button>
+            @if (!starting()) {
+              @if (session.opening()) {
+                <p role="status">Vault wird geöffnet …</p>
+              } @else {
+                <p>Noch kein Vault geöffnet.</p>
+              }
+              @if (session.canOpen) {
+                <button
+                  type="button"
+                  class="mod-cta"
+                  [disabled]="session.opening()"
+                  (click)="openVault()"
+                >
+                  Vault öffnen …
+                </button>
+              }
+              @if (session.recent().length > 0) {
+                <section class="mycel-recent" aria-labelledby="mycel-recent-title">
+                  <h2 id="mycel-recent-title">Zuletzt geöffnet</h2>
+                  <ul>
+                    @for (vault of session.recent(); track vault.path) {
+                      <li>
+                        <button
+                          type="button"
+                          class="mycel-recent-open"
+                          [disabled]="session.opening()"
+                          (click)="openRecent(vault.path)"
+                        >
+                          <span class="mycel-recent-name">{{ vault.name }}</span>
+                          <span class="mycel-recent-path">{{ vault.path }}</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="mycel-recent-forget"
+                          [attr.aria-label]="'„' + vault.name + '“ aus der Liste entfernen'"
+                          (click)="forgetRecent(vault.path)"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
             }
           </div>
         </div>

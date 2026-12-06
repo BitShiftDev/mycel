@@ -23,6 +23,9 @@ function memoryBridge(files: Record<string, string>): VaultBridge {
       return fn.apply(adapter, args as unknown[]);
     },
     onChanged: () => () => undefined,
+    recent: async () => [],
+    forgetRecent: async () => undefined,
+    onCloseRequest: () => () => undefined,
   };
 }
 
@@ -45,6 +48,62 @@ describe('App', () => {
     expect(root.querySelector('.mycel-empty-state button')).toBeNull();
   });
 
+  it('opens the vault that was open last without a click', async () => {
+    const opened: (string | undefined)[] = [];
+    const bridge: VaultBridge = {
+      ...memoryBridge({ 'a.md': 'A' }),
+      recent: async () => [{ path: '/vaults/Letzter', name: 'Letzter', openedAt: 2 }],
+      open: async (path) => {
+        opened.push(path);
+        return { root: path ?? '', name: 'Letzter' };
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VAULT_BRIDGE, useValue: bridge },
+        { provide: CORE_PLUGINS, useValue: [fileExplorerPlugin, markdownEditorPlugin] },
+        { provide: METADATA_PARSER, useValue: inlineMetadataParser },
+      ],
+    });
+    const fixture = TestBed.createComponent(App);
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelector('.tree-item-self')).not.toBeNull());
+
+    expect(opened).toEqual(['/vaults/Letzter']);
+    expect(root.querySelector('.mycel-empty-state')).toBeNull();
+  });
+
+  it('offers the recent vaults on the start page and drops one on request', async () => {
+    let recent = [
+      { path: '/vaults/A', name: 'A', openedAt: 2 },
+      { path: '/vaults/B', name: 'B', openedAt: 1 },
+    ];
+    const bridge: VaultBridge = {
+      ...memoryBridge({}),
+      recent: async () => recent,
+      forgetRecent: async (path) => void (recent = recent.filter((v) => v.path !== path)),
+      // Der letzte Vault ist weg: Öffnen schlägt fehl, die Startseite bleibt.
+      open: async () => {
+        throw new Error('Ordner existiert nicht.');
+      },
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: VAULT_BRIDGE, useValue: bridge }] });
+    const fixture = TestBed.createComponent(App);
+    const root = fixture.nativeElement as HTMLElement;
+    const names = () =>
+      [...root.querySelectorAll('.mycel-recent-name')].map((el) => el.textContent?.trim());
+
+    await vi.waitFor(() => expect(names()).toEqual(['A', 'B']));
+    expect(root.querySelector('.mycel-error-banner')?.textContent).toContain(
+      'Ordner existiert nicht.',
+    );
+
+    root.querySelector<HTMLButtonElement>('.mycel-recent-forget')!.click();
+
+    await vi.waitFor(() => expect(names()).toEqual(['B']));
+  });
+
   it('opens a vault, shows the file tree and opens notes in tabs', async () => {
     TestBed.configureTestingModule({
       providers: [
@@ -57,6 +116,7 @@ describe('App', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
 
+    await vi.waitFor(() => expect(root.querySelector('.mycel-empty-state button')).not.toBeNull());
     root.querySelector<HTMLButtonElement>('.mycel-empty-state button')!.click();
     await settle(fixture);
 
@@ -114,6 +174,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(root.querySelector('.mycel-empty-state button')).not.toBeNull());
     root.querySelector<HTMLButtonElement>('.mycel-empty-state button')!.click();
     await settle(fixture);
     root.querySelector<HTMLButtonElement>('[data-path="a.md"]')!.click();

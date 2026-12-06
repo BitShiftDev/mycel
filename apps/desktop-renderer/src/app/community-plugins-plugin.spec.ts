@@ -49,6 +49,9 @@ function memoryBridge(files: Record<string, string>): VaultBridge {
       return fn.apply(adapter, args as unknown[]);
     },
     onChanged: () => () => undefined,
+    recent: async () => [],
+    forgetRecent: async () => undefined,
+    onCloseRequest: () => () => undefined,
   };
 }
 
@@ -70,6 +73,7 @@ async function openVault(storage: Storage) {
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
+  await vi.waitFor(() => expect(root.querySelector('.mycel-empty-state button')).not.toBeNull());
   root.querySelector<HTMLButtonElement>('.mycel-empty-state button')!.click();
   await fixture.whenStable();
   return { fixture, root, session: TestBed.inject(VaultSession) };

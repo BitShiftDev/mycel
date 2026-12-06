@@ -4,9 +4,9 @@ import path from 'node:path';
 import { expect, test } from './fixtures';
 
 /**
- * Ein Plugin, das in die Statusleiste schreibt, was es von `window.electron.remote`, `i18next` und
- * `loadPixi` bekommt: Das geht über den Main-Prozess und die mitgelieferten Dateien und lässt sich
- * nur in der laufenden App prüfen.
+ * Ein Plugin, das in die Statusleiste schreibt, was es von `window.electron.remote`, `i18next`,
+ * `loadPixi`, einem unbekannten synchronen IPC-Kanal und `SharedArrayBuffer` bekommt: Das geht über
+ * den Main-Prozess und die mitgelieferten Dateien und lässt sich nur in der laufenden App prüfen.
  */
 const MAIN_JS = `
 const { Plugin, loadPixi } = require('obsidian');
@@ -23,6 +23,8 @@ module.exports = class extends Plugin {
       userData: remote.app.getPath('userData').length > 0,
       i18next: typeof window.i18next.createInstance,
       pixi: typeof pixi.Application,
+      unknownChannel: require('electron').ipcRenderer.sendSync('cli', null),
+      sharedMemory: typeof SharedArrayBuffer,
     }));
   }
 };
@@ -69,6 +71,8 @@ test('Plugins erreichen remote, i18next und PixiJS', async ({ app, window, conso
         userData: true,
         i18next: 'function',
         pixi: 'function',
+        unknownChannel: null,
+        sharedMemory: 'function',
       }),
     );
     expect(consoleErrors).toEqual([]);

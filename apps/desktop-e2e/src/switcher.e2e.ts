@@ -30,9 +30,12 @@ test('Quick Switcher und Befehlspalette reagieren auf ihre Kürzel', async ({
     const main = window.locator('.workspace-split.mod-root');
     const prompt = window.locator('.modal-container > .prompt');
 
-    // Datei unscharf suchen und öffnen.
-    await window.keyboard.press('Control+O');
-    await expect(prompt.locator('.prompt-input')).toBeFocused();
+    // Datei unscharf suchen und öffnen. Der Baum steht schon, während die internen Plugins noch
+    // nacheinander ihr `onLayoutReady` abarbeiten; erst danach ist der Befehl verfügbar.
+    await expect(async () => {
+      await window.keyboard.press('Control+O');
+      await expect(prompt.locator('.prompt-input')).toBeFocused({ timeout: 500 });
+    }).toPass();
     await window.keyboard.type('pln');
     await expect(prompt.locator('.suggestion-item.is-selected .suggestion-title')).toHaveText(
       'Plan',

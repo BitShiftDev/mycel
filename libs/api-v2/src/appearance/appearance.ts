@@ -15,7 +15,7 @@ import {
   type VaultConfig,
 } from '@mycel/core';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
-import { hexToHsl } from './accent-color';
+import { hexToHsl, hslToHex } from './accent-color';
 
 /** Schriftfamilien, die der Nutzer überschreiben kann. */
 export type FontKind = 'interface' | 'text' | 'monospace';
@@ -167,6 +167,17 @@ export class Appearance {
     return this.config.updateAppearance({
       enabledCssSnippets: enabled ? [...current, name] : current,
     });
+  }
+
+  /** Der geltende Akzent als `#rrggbb`: der eingestellte, sonst der des Themes. */
+  accentColor(): string {
+    if (this.settings.accentColor) return this.settings.accentColor;
+    const { body, defaultView } = this.document;
+    const style = defaultView?.getComputedStyle(body);
+    const read = (name: string) => Number.parseFloat(style?.getPropertyValue(name) ?? '');
+    const [h, s, l] = [read('--accent-h'), read('--accent-s'), read('--accent-l')];
+    if (![h, s, l].every(Number.isFinite)) return hslToHex({ h: 0, s: 0, l: 50 });
+    return hslToHex({ h: h!, s: s!, l: l! });
   }
 
   /** `#rrggbb`, oder leer für den Akzent des Themes. */

@@ -207,6 +207,18 @@ export class WorkspaceLayout {
     return this.createLeafInTabs(base.parent, base.parent.children.indexOf(base) + 1);
   }
 
+  /**
+   * Ein Tab, der nicht im Layout hängt: Er wird nicht gespeichert, ist nie aktiv und zählt in
+   * keiner Wurzel mit. Er verweist nur nach oben auf den Hauptbereich, damit Fragen nach seiner
+   * Wurzel eine Antwort haben.
+   */
+  createLooseLeaf(): LayoutLeaf {
+    const tabs = new LayoutTabs(this.createId(), this.main);
+    const leaf = new LayoutLeaf(this.createId(), tabs, { type: EMPTY_VIEW_TYPE });
+    tabs.children.push(leaf);
+    return leaf;
+  }
+
   /** Neuer, leerer Tab in einer Tab-Gruppe; ohne Index am Ende. */
   createLeafInTabs(tabs: LayoutTabs, index = tabs.children.length): LayoutLeaf {
     const leaf = new LayoutLeaf(this.createId(), tabs, { type: EMPTY_VIEW_TYPE });

@@ -8,7 +8,6 @@ import {
   createSettingRow,
 } from '../settings/setting-row';
 import type { SettingTabContribution } from '../workbench/workbench';
-import { hslToHex } from './accent-color';
 import type { Appearance, FontKind } from './appearance';
 
 export const APPEARANCE_TAB_ID = 'appearance';
@@ -91,7 +90,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
     colorEl.type = 'color';
     colorEl.setAttribute('aria-label', 'Akzentfarbe');
     colorEl.setAttribute('data-setting', 'accent');
-    colorEl.value = settings.accentColor || this.currentAccent();
+    colorEl.value = this.appearance.accentColor();
     colorEl.addEventListener('change', () => report(appearance.setAccentColor(colorEl.value)));
     accent.controlEl.append(colorEl);
     if (settings.accentColor) {
@@ -185,17 +184,5 @@ export class AppearanceSettingTab implements SettingTabContribution {
       const all = containerEl.querySelectorAll<HTMLElement>('[data-setting]');
       [...all].find((el) => el.getAttribute('data-setting') === focusedKey)?.focus();
     }
-  }
-
-  /** Akzent der Basispalette, damit der Farbwähler nicht bei Schwarz beginnt. */
-  private currentAccent(): string {
-    const { body, defaultView } = this.containerEl.ownerDocument;
-    const style = defaultView?.getComputedStyle(body);
-    const read = (name: string) => Number.parseFloat(style?.getPropertyValue(name) ?? '');
-    const h = read('--accent-h');
-    const s = read('--accent-s');
-    const l = read('--accent-l');
-    if (![h, s, l].every(Number.isFinite)) return hslToHex({ h: 0, s: 0, l: 50 });
-    return hslToHex({ h, s, l });
   }
 }

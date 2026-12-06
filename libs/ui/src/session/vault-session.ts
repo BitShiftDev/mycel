@@ -14,6 +14,8 @@ import {
   VaultConfig,
   VaultSearch,
   WorkspaceLayout,
+  type CloseReport,
+  type RecentVault,
   type VaultAdapter,
   type VaultInfo,
 } from '@mycel/core';
@@ -93,9 +95,16 @@ export class VaultSession {
   readonly indexing = signal(false);
   /** Ob Vaults geöffnet werden können; nur in Electron. */
   readonly canOpen = this.bridge !== null;
+  /** Die zuletzt geöffneten Vaults, neueste zuerst; für die Startseite. */
+  readonly recent = signal<readonly RecentVault[]>([]);
 
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSaved = '';
+
+  constructor() {
+    // Beim Schließen des Fensters erst sichern, dann beenden (Bauplan 9.1, Punkt 8).
+    this.bridge?.onCloseRequest(() => this.saveForQuit());
+  }
 
   /** Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner. Ein offener Vault wird ersetzt. */
   async open(shell: ShellElements, path?: string): Promise<void> {
@@ -122,6 +131,52 @@ export class VaultSession {
       this.error.set(`Vault konnte nicht geöffnet werden: ${messageOf(error)}`);
     } finally {
       this.opening.set(false);
+      await this.refreshRecent();
+    }
+  }
+
+  /**
+   * Öffnet beim Start den Vault, der zuletzt offen war. Fehlt sein Ordner, steht die Meldung im
+   * Banner, und die Startseite bietet die übrigen Vaults und das Entfernen an.
+   */
+  async openLast(shell: ShellElements): Promise<void> {
+    await this.refreshRecent();
+    const last = this.recent()[0];
+    if (last) await this.open(shell, last.path);
+  }
+
+  /** Nimmt einen Vault aus der Liste der zuletzt geöffneten, etwa weil sein Ordner fehlt. */
+  async forgetRecent(path: string): Promise<void> {
+    try {
+      await this.bridge?.forgetRecent(path);
+    } finally {
+      await this.refreshRecent();
+    }
+  }
+
+  private async refreshRecent(): Promise<void> {
+    try {
+      this.recent.set((await this.bridge?.recent()) ?? []);
+    } catch (error) {
+      console.error('Liste der zuletzt geöffneten Vaults nicht lesbar:', error);
+    }
+  }
+
+  /**
+   * Sichert für das Beenden der App: Layout zuerst (mit allen offenen Tabs), dann schließt das
+   * Entladen die Editoren, und jeder speichert seinen Text. Scheitert das Layout, bleibt der Vault
+   * offen, damit der Nutzer im Fenster bleiben kann.
+   */
+  private async saveForQuit(): Promise<CloseReport> {
+    this.error.set(null);
+    try {
+      await this.flushSave();
+      const failure = this.error();
+      if (failure) return { error: failure };
+      await this.disposeCurrent();
+      return {};
+    } catch (error) {
+      return { error: messageOf(error) };
     }
   }
 
@@ -206,6 +261,7 @@ export class VaultSession {
       document: this.document,
       layout,
       views: workbench.views,
+      icons: workbench.icons,
       onError: report,
     });
     disposables.add(

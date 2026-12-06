@@ -2,6 +2,9 @@ import {
   createLinkOpener,
   type HoverLinkEvent,
   type HoverLinkSource,
+  type LayoutLeaf,
+  type LayoutSplit,
+  type LayoutTabs,
   type LayoutWindow,
   type LeafMode,
   type LinkOpener,
@@ -11,6 +14,7 @@ import {
   type Workspace as WorkspaceRuntime,
   type WorkspaceEvent,
   type WorkspaceLeaf as LeafRuntime,
+  VaultFile,
   type ViewRegistry,
   type EditorExtensionRegistry,
 } from '@mycel/api-v2';
@@ -23,20 +27,26 @@ import { protocolHandlersOf, type ObsidianProtocolHandler } from '../api/protoco
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { EditorSuggests } from '../ui/editor-suggest';
 import { appendMenuEntries, Menu } from '../ui/menu';
-import type { TFile } from '../vault/files';
+import { entryOf, wrapEntry, type TFile } from '../vault/files';
 import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
 import { InternalView } from './internal-view';
 import { FileView, type View } from './view';
 import {
+  bindToLayout,
+  isLooseSplit,
   WorkspaceContainer,
   WorkspaceFloating,
   WorkspaceItem,
   WorkspaceRoot,
   WorkspaceSidedock,
+  WorkspaceSplit,
+  WorkspaceTabs,
   WorkspaceWindow,
+  type LayoutTree,
+  type WorkspaceParent,
 } from './workspace-items';
-import { WorkspaceLeaf, type OpenViewState } from './workspace-leaf';
+import { WorkspaceLeaf, type LeafOwner, type OpenViewState } from './workspace-leaf';
 import { WorkspaceRibbon } from './workspace-ribbon';
 
 /** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
@@ -78,6 +88,12 @@ export class Workspace extends Events {
   readonly #runtimes = new WeakMap<WorkspaceLeaf, LeafRuntime>();
   readonly #openLink: LinkOpener;
   readonly #windows = new WeakMap<LayoutWindow, WorkspaceWindow>();
+  /** Hüllen der inneren Knoten des Layouts, je Knoten genau eine. */
+  readonly #inner = new WeakMap<LayoutSplit | LayoutTabs, WorkspaceItem>();
+  readonly #tree: LayoutTree = {
+    childrenOf: (node) => this.#childrenOf(node),
+    parentOf: (node) => this.#parentOf(node),
+  };
   #leftRibbon: WorkspaceRibbon | null = null;
   #rootSplit: WorkspaceRoot | null = null;
   #leftSplit: WorkspaceSidedock | null = null;
@@ -105,6 +121,13 @@ export class Workspace extends Events {
     workbenchOf(options.app).properties?.addMenuContributor((view, names, source) => {
       const menu = new Menu();
       this.trigger('property-menu', menu, [...names], source);
+      appendMenuEntries(menu, view);
+    });
+    workbenchOf(options.app).fileMenus.add((view, { entry, source, leaf }) => {
+      const menu = new Menu();
+      const file = wrapEntry(entry, options.vault);
+      this.trigger('file-menu', menu, file, source, ...(leaf ? [this.#wrap(leaf)] : []));
+      view.addSeparator();
       appendMenuEntries(menu, view);
     });
     this.#lastFileKey = this.#activeFileKey();
@@ -150,17 +173,26 @@ export class Workspace extends Events {
   /** Ob das Layout wiederhergestellt ist; siehe {@link onLayoutReady}. */
   /** Hauptbereich im Hauptfenster (Bauplan 6.2, Stufe 2). */
   get rootSplit(): WorkspaceRoot {
-    this.#rootSplit ??= new WorkspaceRoot(this.containerEl, this.#options.document);
+    if (!this.#rootSplit) {
+      this.#rootSplit = new WorkspaceRoot(this.containerEl, this.#options.document);
+      bindToLayout(this.#rootSplit, this.#layout.main, this.#tree);
+    }
     return this.#rootSplit;
   }
 
   get leftSplit(): WorkspaceSidedock {
-    this.#leftSplit ??= new WorkspaceSidedock(this.#layout, 'left', this.rootSplit);
+    if (!this.#leftSplit) {
+      this.#leftSplit = new WorkspaceSidedock(this.#layout, 'left', this.rootSplit);
+      bindToLayout(this.#leftSplit, this.#layout.left, this.#tree);
+    }
     return this.#leftSplit;
   }
 
   get rightSplit(): WorkspaceSidedock {
-    this.#rightSplit ??= new WorkspaceSidedock(this.#layout, 'right', this.rootSplit);
+    if (!this.#rightSplit) {
+      this.#rightSplit = new WorkspaceSidedock(this.#layout, 'right', this.rootSplit);
+      bindToLayout(this.#rightSplit, this.#layout.right, this.#tree);
+    }
     return this.#rightSplit;
   }
 
@@ -248,6 +280,34 @@ export class Workspace extends Events {
     if (options.reveal ?? true) await this.revealLeaf(leaf);
     if (options.active) this.setActiveLeaf(leaf);
     return leaf;
+  }
+
+  /**
+   * Legt einen Tab in einer Teilung an. Mycel kann das nur in freien Teilungen, die ein Plugin
+   * selbst erzeugt hat.
+   */
+  createLeafInParent(parent: WorkspaceSplit, index: number): WorkspaceLeaf {
+    if (!isLooseSplit(parent)) {
+      return notSupported('Workspace.createLeafInParent in den Teilungen des Layouts');
+    }
+    const leaf = new WorkspaceLeaf(this.#options.app);
+    parent.insertChild(index, leaf);
+    return leaf;
+  }
+
+  /** Nur für `new WorkspaceSplit(app.workspace, …)`: das Element einer freien Teilung. */
+  createSplitElement(direction: SplitDirection): HTMLElement {
+    const element = this.#options.document.createElement('div');
+    element.className = `workspace-split mod-${direction}`;
+    return element;
+  }
+
+  /** Nur für `new WorkspaceLeaf(app)`: legt den freien Tab hinter dieser Hülle an. */
+  adoptLooseLeaf(wrapper: WorkspaceLeaf): { runtime: LeafRuntime; owner: LeafOwner } {
+    const runtime = this.#options.runtime.createLooseLeaf();
+    this.#leaves.set(runtime, wrapper);
+    this.#runtimes.set(wrapper, runtime);
+    return { runtime, owner: this.#leafOwner() };
   }
 
   splitActiveLeaf(direction?: SplitDirection): WorkspaceLeaf {
@@ -391,9 +451,51 @@ export class Workspace extends Events {
         return runtime?.containerEl.ownerDocument ?? this.#options.document;
       };
       item = new WorkspaceWindow(window, documentOf);
+      bindToLayout(item, window, this.#tree);
       this.#windows.set(window, item);
     }
     return item;
+  }
+
+  /** Die Hülle eines Knotens im Layout; innere Knoten legt sie beim ersten Zugriff an. */
+  #itemOf(node: LayoutSplit | LayoutTabs): WorkspaceItem {
+    const layout = this.#layout;
+    if (node.type === 'split') {
+      if (node === layout.main) return this.rootSplit;
+      if (node === layout.left) return this.leftSplit;
+      if (node === layout.right) return this.rightSplit;
+      if (layout.floating.includes(node as LayoutWindow)) {
+        return this.#windowItem(node as LayoutWindow);
+      }
+    }
+    let item = this.#inner.get(node);
+    if (!item) {
+      if (node.type === 'tabs') {
+        item = new WorkspaceTabs();
+      } else {
+        const element = this.#options.document.createElement('div');
+        element.className = `workspace-split mod-${node.direction}`;
+        item = new WorkspaceSplit(element);
+      }
+      bindToLayout(item, node, this.#tree);
+      this.#inner.set(node, item);
+    }
+    return item;
+  }
+
+  #childrenOf(node: LayoutSplit | LayoutTabs): WorkspaceItem[] {
+    if (node.type === 'split') return node.children.map((child) => this.#itemOf(child));
+    return node.children.flatMap((child) => {
+      const runtime = this.#options.runtime.getLeafById(child.id);
+      return runtime ? [this.#wrap(runtime)] : [];
+    });
+  }
+
+  #parentOf(node: LayoutSplit | LayoutTabs | LayoutLeaf): WorkspaceParent | null {
+    // Freie Tabs verweisen im Modell auf den Hauptbereich, hängen aber in keinem Baum.
+    if (node.type === 'leaf' && !this.#layout.getLeafById(node.id)) return null;
+    const parent = node.parent;
+    return parent ? (this.#itemOf(parent) as WorkspaceParent) : null;
   }
 
   #rootOf(leaf: LeafRuntime): WorkspaceItem {
@@ -428,17 +530,26 @@ export class Workspace extends Events {
   #wrap(leaf: LeafRuntime): WorkspaceLeaf {
     let wrapper = this.#leaves.get(leaf);
     if (!wrapper) {
-      wrapper = new WorkspaceLeaf(leaf, {
-        app: this.#options.app,
-        setActiveLeaf: (item) => this.setActiveLeaf(item),
-        viewTypeForExtension: (extension) => this.#options.views.typeForExtension(extension),
-        rootOf: (runtime) => this.#rootOf(runtime),
-        containerOf: (runtime) => this.#containerOf(runtime),
-      });
+      wrapper = new WorkspaceLeaf(leaf, this.#leafOwner());
+      bindToLayout(wrapper, leaf.model, this.#tree);
       this.#leaves.set(leaf, wrapper);
       this.#runtimes.set(wrapper, leaf);
     }
     return wrapper;
+  }
+
+  #leafOwner(): LeafOwner {
+    return {
+      app: this.#options.app,
+      setActiveLeaf: (item) => this.setActiveLeaf(item),
+      viewTypeForExtension: (extension) => this.#options.views.typeForExtension(extension),
+      pendingMetadata: (file) => {
+        const entry = entryOf(file);
+        return entry instanceof VaultFile ? this.#options.metadataIndex.ensureIndexed(entry) : null;
+      },
+      rootOf: (runtime) => this.#rootOf(runtime),
+      containerOf: (runtime) => this.#containerOf(runtime),
+    };
   }
 
   #wrapOrNull(leaf: LeafRuntime | null): WorkspaceLeaf | null {

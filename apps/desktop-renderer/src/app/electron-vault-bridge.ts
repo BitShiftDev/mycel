@@ -1,9 +1,16 @@
-import { VAULT_CHANNELS, type VaultChange, type VaultInfo } from '@mycel/core';
+import {
+  VAULT_CHANNELS,
+  type CloseReport,
+  type RecentVault,
+  type VaultChange,
+  type VaultInfo,
+} from '@mycel/core';
 import type { VaultBridge } from '@mycel/ui';
 
 /** Der Teil von Electrons `ipcRenderer`, den die Brücke braucht. */
 interface IpcRendererLike {
   invoke(channel: string, ...args: unknown[]): Promise<unknown>;
+  send(channel: string, ...args: unknown[]): void;
   on(channel: string, listener: (event: unknown, ...args: unknown[]) => void): unknown;
   removeListener(channel: string, listener: (event: unknown, ...args: unknown[]) => void): unknown;
 }
@@ -25,6 +32,21 @@ export function createElectronVaultBridge(): VaultBridge | null {
       const handler = (_event: unknown, changes: unknown) => listener(changes as VaultChange[]);
       ipcRenderer.on(VAULT_CHANNELS.changed, handler);
       return () => ipcRenderer.removeListener(VAULT_CHANNELS.changed, handler);
+    },
+    recent: async () => (await ipcRenderer.invoke(VAULT_CHANNELS.recent)) as RecentVault[],
+    forgetRecent: async (path) =>
+      void (await ipcRenderer.invoke(VAULT_CHANNELS.forgetRecent, path)),
+    onCloseRequest(handler) {
+      const listener = () => {
+        // Auch ein Absturz im Handler muss das Fenster freigeben, sonst wartet der Main-Prozess.
+        handler()
+          .catch((error: unknown): CloseReport => ({
+            error: error instanceof Error ? error.message : String(error),
+          }))
+          .then((report) => ipcRenderer.send(VAULT_CHANNELS.closeReady, report));
+      };
+      ipcRenderer.on(VAULT_CHANNELS.closeRequest, listener);
+      return () => ipcRenderer.removeListener(VAULT_CHANNELS.closeRequest, listener);
     },
   };
 }

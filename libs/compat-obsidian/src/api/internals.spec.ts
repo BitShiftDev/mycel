@@ -181,6 +181,27 @@ describe('Interna für Plugins (Stufe 3)', () => {
     expect(app.statusBar.containerEl).toBe(workbench.statusBarContainerEl);
     const sync = app.internalPlugins.getPluginById('sync')?.instance;
     expect((sync as unknown as { syncStatus: string }).syncStatus).toBe('');
+    // Hover Editor holt sich die Klasse der Graph-Physik, um `onNodeHover` einzuwickeln.
+    const graph = app.internalPlugins.plugins['graph']!.views as unknown as {
+      localgraph(leaf: unknown): { engine: { constructor: { prototype: object } }; renderer: null };
+    };
+    const engine = graph.localgraph({}).engine;
+    expect(typeof (engine.constructor.prototype as { onNodeHover: unknown }).onNodeHover).toBe(
+      'function',
+    );
+    expect(graph.localgraph({}).renderer).toBeNull();
+    // Hover Editor wickelt außerdem den Schnellwechsler und die Seitenvorschau ein.
+    const switcher = app.internalPlugins.getPluginById('switcher')!.instance as unknown as {
+      QuickSwitcherModal: { prototype: { open: unknown } };
+    };
+    expect(typeof switcher.QuickSwitcherModal.prototype.open).toBe('function');
+    const preview = app.internalPlugins.getPluginById('page-preview')!.instance;
+    const previewProto = Object.getPrototypeOf(preview) as Record<string, unknown>;
+    expect(typeof previewProto['onHoverLink']).toBe('function');
+    expect(typeof previewProto['onLinkHover']).toBe('function');
+    // make.md fragt `internalPlugins.config.sync`; die Tabelle deckt jede bekannte ID ab.
+    expect(app.internalPlugins.config['sync']).toBe(false);
+    expect(app.internalPlugins.config['bookmarks']).toBe(true);
     plugin.unload();
     expect(workbench.settingTabs.list()).toEqual([]);
   });
@@ -238,6 +259,8 @@ describe('Interna für Plugins (Stufe 3)', () => {
     expect(() => app.metadataCache.resolveLinks('Notiz.md')).not.toThrow();
     const child = plugin.addChild(new Component());
     expect(plugin._children).toContain(child);
+    expect(child._loaded).toBe(plugin._loaded);
+    expect(app.getAccentColor()).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it('meldet am MetadataCache, dass der Index vollständig ist', async () => {

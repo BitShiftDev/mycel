@@ -226,6 +226,12 @@ export class Bookmarks {
     return (found as FileBookmark | undefined) ?? null;
   }
 
+  /** Das erste Lesezeichen auf einen Ordner. */
+  findFolder(path: string): FolderBookmark | null {
+    const found = this.getBookmarks().find((item) => isFolderBookmark(item) && item.path === path);
+    return (found as FolderBookmark | undefined) ?? null;
+  }
+
   /** Wo ein Eintrag steht; `null`, wenn er nicht (mehr) in der Liste ist. */
   placeOf(item: BookmarkItem): BookmarkPlace | null {
     const search = (items: BookmarkItem[], group: GroupBookmark | null): BookmarkPlace | null => {

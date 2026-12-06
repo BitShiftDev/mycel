@@ -15,6 +15,7 @@ import {
   type WindowBounds,
   WorkspaceLayout,
 } from '@mycel/core';
+import type { IconRegistry } from '../icons/icon-registry';
 import { EmptyView, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
@@ -44,6 +45,8 @@ export interface WorkspaceOptions {
   readonly document: Document;
   readonly layout: WorkspaceLayout;
   readonly views: ViewRegistry;
+  /** Icons der Tab-Köpfe; ohne sie bleiben die Köpfe ohne Bild. */
+  readonly icons?: IconRegistry;
   /** Fehler beim Öffnen und Schließen von Views; Standard ist `console.error`. */
   readonly onError?: (error: unknown) => void;
 }
@@ -68,7 +71,10 @@ export class Workspace {
   readonly layout: WorkspaceLayout;
   private readonly document: Document;
   private readonly views: ViewRegistry;
+  private readonly icons: IconRegistry | null;
   private readonly leaves = new Map<LayoutLeaf, WorkspaceLeaf>();
+  /** Tabs außerhalb des Layouts, siehe {@link createLooseLeaf}. */
+  private readonly looseLeaves = new Set<WorkspaceLeaf>();
   private readonly events: Emitter<WorkspaceEvent>;
   private readonly onError: (error: unknown) => void;
   private readonly subscriptions: Unsubscribe[];
@@ -80,6 +86,7 @@ export class Workspace {
     this.layout = options.layout;
     this.document = options.document;
     this.views = options.views;
+    this.icons = options.icons ?? null;
     this.onError = options.onError ?? ((error) => console.error('Fehler in einer View:', error));
     this.events = new Emitter(this.onError);
 
@@ -116,7 +123,7 @@ export class Workspace {
 
   /** Erfüllt sich, wenn alle angefangenen View-Wechsel abgeschlossen sind. */
   async whenIdle(): Promise<void> {
-    await Promise.all([...this.leaves.values()].map((leaf) => leaf.whenIdle()));
+    await Promise.all(this.openLeaves().map((leaf) => leaf.whenIdle()));
   }
 
   get activeLeaf(): WorkspaceLeaf | null {
@@ -148,6 +155,9 @@ export class Workspace {
 
   /** Der zuletzt aktive Tab für Inhalte, im Hauptbereich oder in einem eigenen Fenster. */
   getMostRecentContentLeaf(): WorkspaceLeaf | null {
+    // Beim Beenden schließt `dispose()` die Views, während Zuhörer noch auf Ereignisse reagieren
+    // und nach dem aktiven Tab fragen; danach gibt es keinen mehr.
+    if (this.disposed) return null;
     const model = this.layout.getMostRecentContentLeaf();
     return model ? this.leafOf(model) : null;
   }
@@ -158,12 +168,36 @@ export class Workspace {
     return typeof file === 'string' ? file : null;
   }
 
+  /**
+   * Ein freier Tab, den der Aufrufer selbst in sein DOM hängt; Plugins bauen damit eingebettete
+   * Ansichten (Excalidraw, Bauplan 6.2, Stufe 3). Er gehört nicht zum Layout: Er wird nicht
+   * gespeichert, ist nie aktiv, steht in keiner Tab-Liste und meldet keine Ereignisse.
+   */
+  createLooseLeaf(): WorkspaceLeaf {
+    const model = this.layout.createLooseLeaf();
+    const leaf = this.createRuntimeLeaf(model);
+    this.looseLeaves.add(leaf);
+    void this.mount(leaf, model.view).catch(this.onError);
+    return leaf;
+  }
+
+  /** Ob der Tab noch offen ist, im Layout oder frei. */
+  isOpen(leaf: WorkspaceLeaf): boolean {
+    return this.leaves.get(leaf.model) === leaf || this.looseLeaves.has(leaf);
+  }
+
+  private openLeaves(): WorkspaceLeaf[] {
+    return [...this.leaves.values(), ...this.looseLeaves];
+  }
+
   setActiveLeaf(leaf: WorkspaceLeaf): void {
+    if (this.looseLeaves.has(leaf)) return;
     this.layout.setActiveLeaf(leaf.model);
   }
 
   /** Macht einen Tab sichtbar und klappt seine Seitenleiste auf, ohne ihn zu aktivieren. */
   revealLeaf(leaf: WorkspaceLeaf): void {
+    if (this.looseLeaves.has(leaf)) return;
     const side = this.layout.sideOf(leaf.model);
     if (side === 'left' || side === 'right') this.layout.setDockCollapsed(side, false);
     const tabs = leaf.model.parent;
@@ -176,12 +210,20 @@ export class Workspace {
   }
 
   async setViewState(leaf: WorkspaceLeaf, state: ViewState): Promise<void> {
+    if (this.looseLeaves.has(leaf)) {
+      leaf.model.view = state;
+      return this.mount(leaf, state);
+    }
     const pinned = state.pinned ?? leaf.model.view.pinned;
     this.layout.setViewState(leaf.model, { ...state, ...(pinned ? { pinned } : {}) });
     await leaf.whenIdle();
   }
 
   detachLeaf(leaf: WorkspaceLeaf): void {
+    if (this.looseLeaves.delete(leaf)) {
+      this.discard(leaf);
+      return;
+    }
     this.layout.detachLeaf(leaf.model);
   }
 
@@ -287,9 +329,10 @@ export class Workspace {
     return result;
   }
 
-  /** Titel und Icons haben sich geändert; die Shell zeichnet die Tab-Leisten neu. */
+  /** Titel oder Icon haben sich geändert: Tab-Kopf neu zeichnen und die Shell benachrichtigen. */
   notifyHeaderChange(leaf: WorkspaceLeaf): void {
     if (this.leaves.get(leaf.model) !== leaf) return;
+    this.updateHeader(leaf, true);
     this.events.emit({ type: 'header-change', leaf });
   }
 
@@ -307,8 +350,7 @@ export class Workspace {
       const runtime = this.leafOf(model);
       return {
         id: model.id,
-        title: runtime.getDisplayText(),
-        icon: runtime.view?.getIcon() ?? 'file',
+        ...this.titleAndIcon(runtime, runtime.view),
         viewType: model.view.type,
         pinned: model.view.pinned === true,
         active: model === active,
@@ -357,8 +399,9 @@ export class Workspace {
     if (this.disposed) return;
     this.disposed = true;
     for (const unsubscribe of this.subscriptions) unsubscribe();
-    const leaves = [...this.leaves.values()];
+    const leaves = this.openLeaves();
     this.leaves.clear();
+    this.looseLeaves.clear();
     await Promise.all(leaves.map((leaf) => this.closeView(leaf)));
   }
 
@@ -375,7 +418,7 @@ export class Workspace {
   }
 
   private addLeaf(model: LayoutLeaf): void {
-    const leaf = new WorkspaceLeaf(this, model, this.document);
+    const leaf = this.createRuntimeLeaf(model);
     leaf.containerEl.addEventListener('pointerdown', () => {
       if (this.leaves.get(model) === leaf && this.layout.activeLeaf !== model) {
         this.layout.setActiveLeaf(model);
@@ -385,18 +428,27 @@ export class Workspace {
     void this.mount(leaf, model.view).catch(this.onError);
   }
 
+  private createRuntimeLeaf(model: LayoutLeaf): WorkspaceLeaf {
+    return new WorkspaceLeaf(this, model, this.document, this.icons);
+  }
+
   private removeLeaf(model: LayoutLeaf): void {
     const leaf = this.leaves.get(model);
     if (!leaf) return;
     this.leaves.delete(model);
+    this.discard(leaf);
+  }
+
+  private discard(leaf: WorkspaceLeaf): void {
     leaf.containerEl.remove();
+    leaf.tabHeader.el.remove();
     void this.closeView(leaf).catch(this.onError);
   }
 
   /** Zeigt einen View-Zustand an: gleicher Typ behält die View, anderer Typ ersetzt sie. */
   private mount(leaf: WorkspaceLeaf, state: ViewState, force = false): Promise<void> {
     return leaf.enqueue(async () => {
-      if (!this.leaves.has(leaf.model)) return;
+      if (!this.isOpen(leaf)) return;
       const current = leaf.view;
       const reusable =
         !force &&
@@ -412,6 +464,9 @@ export class Workspace {
         await view.open();
       }
       await leaf.view?.setState(state.state ?? {});
+      // Freie Tabs haben keinen Kopf, und niemand soll sie in Ereignissen als Tab vorfinden.
+      if (this.looseLeaves.has(leaf)) return;
+      this.updateHeader(leaf);
       this.events.emit({ type: 'view-change', leaf });
       this.events.emit({ type: 'layout-change' });
     });
@@ -438,7 +493,8 @@ export class Workspace {
 
   /** Ein View-Typ hat sich an- oder abgemeldet: betroffene Tabs neu öffnen, Zustand behalten. */
   private remountType(type: string): void {
-    for (const [model, leaf] of this.leaves) {
+    for (const leaf of this.openLeaves()) {
+      const { model } = leaf;
       if (model.view.type !== type) continue;
       model.view = leaf.getViewState();
       void this.mount(leaf, model.view, true).catch(this.onError);
@@ -450,6 +506,35 @@ export class Workspace {
     for (const [model, leaf] of this.leaves) {
       leaf.containerEl.classList.toggle('mod-active', model === active);
       leaf.containerEl.hidden = model.parent.currentLeaf !== model;
+      this.updateHeader(leaf);
+    }
+  }
+
+  private updateHeader(leaf: WorkspaceLeaf, redraw = false): void {
+    if (!this.leaves.has(leaf.model)) return;
+    const { model, view } = leaf;
+    leaf.tabHeader.update(
+      {
+        ...this.titleAndIcon(leaf, view),
+        viewType: model.view.type,
+        pinned: model.view.pinned === true,
+        current: model.parent.currentLeaf === model,
+        active: this.layout.activeLeaf === model,
+      },
+      redraw,
+    );
+  }
+
+  /** Titel und Icon fragen Views von Plugins selbst ab; wirft eine, bleibt der Kopf leer. */
+  private titleAndIcon(
+    leaf: WorkspaceLeaf,
+    view: WorkspaceView | null,
+  ): { title: string; icon: string } {
+    try {
+      return { title: leaf.getDisplayText(), icon: view?.getIcon() ?? 'file' };
+    } catch (error) {
+      this.onError(error);
+      return { title: '', icon: 'file' };
     }
   }
 }

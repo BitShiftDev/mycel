@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import {
   BaseView,
+  FILE_EXPLORER_VIEW_TYPE,
+  FileActions,
+  FileExplorerView as FileExplorerRuntime,
+  FileOperations,
   MemoryVaultAdapter,
   Workbench,
   Workspace as WorkspaceRuntime,
@@ -10,11 +14,22 @@ import { MetadataCache as MetadataIndex, Vault as VaultModel, WorkspaceLayout } 
 import { extractMetadata } from '@mycel/markdown';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
+import type { CanvasViews } from '../api/plugins';
+import { MarkdownRenderer } from '../api/markdown';
 import { Plugin } from '../api/plugin';
 import { TFile } from '../vault/files';
+import { Menu } from '../ui/menu';
+import type { createEmbeddedCanvas } from './embedded-canvas';
+import { FileExplorerView } from './file-explorer-view';
 import { InternalView } from './internal-view';
 import { FileView, ItemView, type ViewStateResult } from './view';
-import { WorkspaceItem, WorkspaceRoot, WorkspaceWindow } from './workspace-items';
+import {
+  WorkspaceItem,
+  WorkspaceRoot,
+  WorkspaceSplit,
+  WorkspaceTabs,
+  WorkspaceWindow,
+} from './workspace-items';
 import { WorkspaceLeaf } from './workspace-leaf';
 
 /** Eine eigene View von Mycel, wie der Editor: zeigt eine Datei aus dem Zustand. */
@@ -139,7 +154,16 @@ async function setup() {
   const app = new App(workbench, { vault: model, metadataCache: index, workspace: runtime });
   const plugin = new TestPlugin(app, MANIFEST);
   plugin.load();
-  return { app, plugin, runtime, workspace: app.workspace, vault: app.vault, workbench };
+  return {
+    app,
+    plugin,
+    runtime,
+    workspace: app.workspace,
+    vault: app.vault,
+    model,
+    index,
+    workbench,
+  };
 }
 
 describe('Workspace', () => {
@@ -155,6 +179,56 @@ describe('Workspace', () => {
     const late = vi.fn();
     workspace.onLayoutReady(late);
     expect(late).toHaveBeenCalledOnce();
+  });
+
+  it('builds loose splits with loose leaves for plugins that embed views', async () => {
+    const { app, plugin, workspace } = await setup();
+    plugin.registerView('counter', (leaf) => new CounterView(leaf));
+    const Split = WorkspaceSplit as unknown as new (
+      source: unknown,
+      direction: string,
+    ) => WorkspaceSplit;
+    const split = new Split(workspace, 'vertical');
+    const leaf = new WorkspaceLeaf(app);
+    split.insertChild(0, leaf);
+
+    await leaf.setViewState({ type: 'counter', state: { count: 3 }, active: true });
+
+    expect(split.containerEl.classList.contains('workspace-split')).toBe(true);
+    expect(split.containerEl.contains(leaf.containerEl)).toBe(true);
+    expect(leaf.view).toBeInstanceOf(CounterView);
+    expect(leaf.getRoot()).toBe(workspace.rootSplit);
+    expect(workspace.getLeavesOfType('counter')).toEqual([]);
+
+    leaf.detach();
+    expect(split.children).toEqual([]);
+  });
+
+  it('embeds files through the canvas internals', async () => {
+    const { app } = await setup();
+    const views = app.internalPlugins.plugins['canvas']!.views! as CanvasViews;
+    const { canvas } = views.canvas(new WorkspaceLeaf(app)) as ReturnType<
+      typeof createEmbeddedCanvas
+    >;
+    const node = canvas.createFileNode({
+      file: app.vault.getFileByPath('Zwei.md')!,
+      subpath: '#Zwei',
+    });
+    document.body.append(node.containerEl);
+    const render = vi.spyOn(MarkdownRenderer, 'render').mockResolvedValue();
+
+    node.render();
+    expect(render).toHaveBeenCalledWith(
+      app,
+      '![[Zwei.md#Zwei]]',
+      node.contentEl,
+      '',
+      expect.anything(),
+    );
+
+    canvas.removeNode(node);
+    expect(node.containerEl.isConnected).toBe(false);
+    render.mockRestore();
   });
 
   it('wraps every runtime leaf exactly once', async () => {
@@ -224,6 +298,49 @@ describe('Workspace', () => {
     expect(main.getRoot()).toBeInstanceOf(WorkspaceWindow);
     expect(workspace.floatingSplit.children).toEqual([main.getRoot()]);
     expect(main.getContainer()).toBe(main.getRoot());
+  });
+
+  it('exposes the layout as a tree with children and parents', async () => {
+    const { workspace, runtime } = await setup();
+    const main = workspace.getLeaf();
+    const left = workspace.getLeftLeaf(false);
+
+    // Seitenleisten bestehen aus Tab-Gruppen, jede mit ihren Tabs (make.md liest so den Dateibaum).
+    const tabs = left.parent;
+    expect(tabs).toBeInstanceOf(WorkspaceTabs);
+    expect(workspace.leftSplit.children).toContain(tabs);
+    expect(tabs.children).toContain(left);
+    expect(tabs.parent).toBe(workspace.leftSplit);
+    expect(workspace.leftSplit.parent).toBeNull();
+    expect(tabs.getRoot()).toBe(workspace.leftSplit);
+    expect(tabs.getContainer()).toBe(workspace.rootSplit);
+
+    // Der Hauptbereich, auch mit innerer Teilung.
+    const split = runtime.layout.splitLeaf(runtime.layout.getLeafById(main.id)!, 'horizontal');
+    const sibling = workspace.getLeafById(split.id)!;
+    expect(sibling.parent).not.toBe(main.parent);
+    const inner = main.parent.parent;
+    expect(inner).toBeInstanceOf(WorkspaceSplit);
+    expect(inner.children).toEqual([main.parent, sibling.parent]);
+    expect(main.parent.parent).toBe(sibling.parent.parent);
+    expect(inner.getRoot()).toBe(workspace.rootSplit);
+    expect(workspace.rootSplit.children.length).toBeGreaterThan(0);
+
+    // Dieselbe Hülle bei jedem Zugriff; eine Änderung am Layout zeigt sich sofort.
+    expect(main.parent).toBe(main.parent);
+    main.detach();
+    expect(runtime.layout.getLeafById(main.id)).toBeNull();
+  });
+
+  it('gives loose leaves no parent until a plugin puts them in a split', async () => {
+    const { app, workspace } = await setup();
+    const leaf = new WorkspaceLeaf(app);
+    expect(leaf.parent).toBeNull();
+    const split = new WorkspaceSplit(workspace, 'vertical');
+    split.insertChild(0, leaf);
+    expect(leaf.parent).toBe(split);
+    expect(split.children).toEqual([leaf]);
+    expect(() => workspace.createLeafInParent(workspace.leftSplit, 0)).toThrow();
   });
 
   it('does not fire layout-change when a plugin updates a header in its listener', async () => {
@@ -377,5 +494,54 @@ describe('Plugin views', () => {
     expect(workbench.hoverLinks.getSource('mein-plugin')?.defaultMod).toBe(true);
     plugin.unload();
     expect(workbench.hoverLinks.getSource('mein-plugin')).toBeNull();
+  });
+});
+
+describe('Interna von Tab-Köpfen und Dateibaum', () => {
+  it('exposes the tab header elements of a leaf', async () => {
+    const { workspace, vault, runtime } = await setup();
+    const leaf = workspace.getLeaf();
+    await leaf.openFile(vault.getFileByPath('Eins.md')!);
+    const header = runtime.getLeafById(leaf.id)!.tabHeader;
+    expect(leaf.tabHeaderEl).toBe(header.el);
+    expect(leaf.tabHeaderInnerIconEl).toBe(header.iconEl);
+    expect(leaf.tabHeaderInnerTitleEl.textContent).toBe('Eins.md');
+    expect(leaf.tabHeaderStatusContainerEl).toBe(header.statusEl);
+  });
+
+  it('offers fileItems and file-menu for the file explorer', async () => {
+    const { workspace, vault, model, index, runtime, workbench } = await setup();
+    const actions = new FileActions({
+      workbench,
+      vault: model,
+      operations: new FileOperations({ vault: model, workspace: runtime, metadataCache: index }),
+      offerUndo: () => undefined,
+      onError: console.error,
+    });
+    workbench.views.register(
+      FILE_EXPLORER_VIEW_TYPE,
+      (leaf) =>
+        new FileExplorerRuntime(leaf, { workbench, vault: model, actions, onError: console.error }),
+    );
+    await runtime.ensureDockLeaf('left', FILE_EXPLORER_VIEW_TYPE);
+    const view = workspace.getLeavesOfType('file-explorer')[0]!.view as FileExplorerView;
+    expect(view).toBeInstanceOf(FileExplorerView);
+    const file = vault.getFileByPath('Eins.md')!;
+    const item = view.fileItems['Eins.md']!;
+    expect(item).toBe(view.fileItems['Eins.md']);
+    expect(item.file).toBe(file);
+    expect(item.selfEl.classList.contains('nav-file-title')).toBe(true);
+    expect(view.fileItems['/']?.file).toBe(vault.getRoot());
+    expect(view.fileItems['Fehlt.md']).toBeUndefined();
+    expect(Object.keys(view.fileItems)).toContain('Zwei.md');
+    expect(Object.values(view.fileItems).map((entry) => entry.file)).toContain(file);
+
+    const handler = vi.fn((...[menu]: unknown[]) => {
+      (menu as Menu).addItem((entry) => entry.setTitle('Aus dem Plugin'));
+    });
+    workspace.on('file-menu', handler);
+    item.selfEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    expect(handler).toHaveBeenCalledWith(expect.any(Menu), file, 'file-explorer-context-menu');
+    expect(document.body.textContent).toContain('Aus dem Plugin');
   });
 });

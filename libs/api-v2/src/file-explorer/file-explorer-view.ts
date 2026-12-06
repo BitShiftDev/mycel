@@ -1,0 +1,681 @@
+import {
+  normalizePath,
+  VaultFile,
+  VaultFolder,
+  type Vault,
+  type VaultEntry,
+  type VaultEvent,
+} from '@mycel/core';
+import type { HoverParent } from '../hover/hover-links';
+import { Keymap } from '../keymap/keymap';
+import { toDisposable } from '../lifecycle/disposable';
+import { Menu } from '../menu/menu';
+import { BaseView } from '../views/view';
+import type { Workbench } from '../workbench/workbench';
+import { placeElements } from '../workbench/place-elements';
+import type { Workspace } from '../workspace/workspace';
+import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
+import type { FileActions } from './file-actions';
+import { ExplorerDrag } from './file-explorer-drag';
+import { FileExplorerItem, type FileExplorerItemOwner } from './file-explorer-item';
+import { startInlineRename } from './file-explorer-rename';
+import { topLevelEntries } from './file-operations';
+import { entryLabel, sortedChildren } from './sort-entries';
+
+/** View-Typ des Dateibaums; derselbe Name wie das Core-Plugin, das Plugins abfragen. */
+export const FILE_EXPLORER_VIEW_TYPE = 'file-explorer';
+
+/** Quelle der Hover-Links aus dem Dateibaum; die Vorschau erscheint dort nur mit Strg bzw. ⌘. */
+export const FILE_EXPLORER_HOVER_SOURCE = 'file-explorer';
+
+export interface FileExplorerOptions {
+  readonly workbench: Workbench;
+  readonly vault: Vault;
+  /** Löschen, Verschieben und Duplizieren samt Hinweis und Rückgängig. */
+  readonly actions: FileActions;
+  /** Fehler beim Öffnen und Anlegen. */
+  readonly onError: (error: unknown) => void;
+}
+
+/**
+ * Der Dateibaum (Bauplan 5, P1) als reines DOM, weil Plugins ihn ergänzen: Icons vor Namen,
+ * Zähler an Ordnern, eigene Klicks (Bauplan 4.1, Regel 3; Bauplan 6.2, Stufe 3).
+ *
+ * Anders als beim Vorbild ist der Baum ganz per Tastatur bedienbar: Pfeile wandern und klappen,
+ * Eingabe öffnet, die Menütaste zeigt das Kontextmenü.
+ */
+export class FileExplorerView extends BaseView implements FileExplorerItemOwner {
+  /** Alle Einträge des Vaults nach Pfad, der Stamm unter `/`; auch zugeklappte. */
+  readonly items: Record<string, FileExplorerItem> = Object.create(null) as Record<
+    string,
+    FileExplorerItem
+  >;
+  private readonly itemsByRow = new WeakMap<Element, FileExplorerItem>();
+  private readonly hoverParent: HoverParent = { hoverPopover: null };
+  private activePath: string | null = null;
+  private tabbable: FileExplorerItem | null = null;
+  /** Gewählte Zeilen; mit mehr als einer sind sie hervorgehoben. */
+  private selection = new Set<FileExplorerItem>();
+  /** Ausgangspunkt für Bereiche mit Umschalt. */
+  private anchor: FileExplorerItem | null = null;
+  private stopRename: (() => void) | null = null;
+  private renderQueued = false;
+  private closed = false;
+
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly options: FileExplorerOptions,
+  ) {
+    super(leaf);
+  }
+
+  getViewType(): string {
+    return FILE_EXPLORER_VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    return 'Dateien';
+  }
+
+  override getIcon(): string {
+    return 'folder';
+  }
+
+  get document(): Document {
+    return this.contentEl.ownerDocument;
+  }
+
+  isActive(entry: VaultEntry): boolean {
+    return entry.path === this.activePath;
+  }
+
+  bind(selfEl: HTMLElement, item: FileExplorerItem): void {
+    this.itemsByRow.set(selfEl, item);
+  }
+
+  foldingChanged(_item: FileExplorerItem): void {
+    this.render();
+  }
+
+  /** Klappt die Ordner über einem Eintrag auf und holt ihn ins Bild; `false`, wenn es ihn nicht gibt. */
+  reveal(path: string): boolean {
+    const item = this.items[normalizePath(path)];
+    if (!item) return false;
+    for (let folder = item.entry.parent; folder; folder = folder.parent) {
+      this.items[folder.path]?.setCollapsed(false);
+    }
+    this.render();
+    this.makeTabbable(item);
+    item.selfEl.scrollIntoView?.({ block: 'nearest' });
+    return true;
+  }
+
+  /** Klappt alle Ordner zu. */
+  collapseAll(): void {
+    for (const item of Object.values(this.items)) item.setCollapsed(true);
+  }
+
+  protected override async onOpen(): Promise<void> {
+    this.contentEl.classList.add('nav-files-container');
+    this.contentEl.setAttribute('role', 'tree');
+    this.contentEl.setAttribute('aria-label', 'Dateien');
+    const { vault } = this.options;
+    const items = this.items;
+    this.activePath = this.leaf.workspace.getActiveFile();
+    for (const entry of [vault.root, ...vault.allEntries()]) this.addItem(entry);
+    this.disposables.add(toDisposable(vault.on((event) => this.handleVault(event))));
+    this.disposables.add(toDisposable(this.leaf.workspace.on(() => this.followActiveFile())));
+    this.listen();
+    this.disposables.add(
+      toDisposable(
+        new ExplorerDrag({
+          contentEl: this.contentEl,
+          itemOfEvent: (event) => this.itemOfEvent(event),
+          itemOfPath: (path) => this.items[path],
+          get root() {
+            return items['/'];
+          },
+          entriesToDrag: (item) => this.entriesToDrag(item),
+          dropProblem: (entries, folder) => this.dropProblem(entries, folder),
+          drop: (entries, folder) => void this.options.actions.move(entries, folder),
+        }).attach(),
+      ),
+    );
+    const root = this.items['/'];
+    if (root) this.contentEl.append(root.el);
+    this.render();
+  }
+
+  protected override async onClose(): Promise<void> {
+    this.closed = true;
+    this.stopRename?.();
+    this.hoverParent.hoverPopover?.hide();
+  }
+
+  private addItem(entry: VaultEntry): void {
+    this.items[entry.path] ??= new FileExplorerItem(this, entry);
+  }
+
+  private markStale(path: string): void {
+    const item = this.items[path];
+    if (item) item.stale = true;
+  }
+
+  /** Der Baum folgt dem Vault; gezeichnet wird gesammelt nach dem laufenden Ablauf. */
+  private handleVault(event: VaultEvent): void {
+    const { entry } = event;
+    switch (event.type) {
+      case 'modify':
+        return;
+      case 'create':
+        this.addItem(entry);
+        break;
+      case 'delete': {
+        const item = this.items[entry.path];
+        if (item) {
+          this.selection.delete(item);
+          if (this.anchor === item) this.anchor = null;
+          item.remove();
+        }
+        delete this.items[entry.path];
+        break;
+      }
+      case 'rename': {
+        const item = this.items[event.oldPath];
+        if (item?.entry !== entry) return;
+        delete this.items[event.oldPath];
+        this.items[entry.path] = item;
+        item.refresh();
+        this.markStale(parentPath(event.oldPath));
+        break;
+      }
+    }
+    if (entry.parent) this.markStale(entry.parent.path);
+    this.queueRender();
+  }
+
+  private queueRender(): void {
+    if (this.renderQueued) return;
+    this.renderQueued = true;
+    queueMicrotask(() => {
+      this.renderQueued = false;
+      this.render();
+    });
+  }
+
+  /** Bringt das DOM aller aufgeklappten Ordner auf den Stand des Vaults. */
+  private render(): void {
+    if (this.closed) return;
+    const root = this.items['/'];
+    if (!root) return;
+    this.renderFolder(root, 0);
+    const visible = this.visibleItems();
+    if (!this.tabbable || !visible.includes(this.tabbable)) this.makeTabbable(visible[0] ?? null);
+  }
+
+  private renderFolder(folder: FileExplorerItem, depth: number): void {
+    const { entry, childrenEl } = folder;
+    if (!(entry instanceof VaultFolder) || !childrenEl || folder.collapsed) return;
+    if (folder.stale) {
+      folder.stale = false;
+      folder.children = sortedChildren(entry)
+        .map((child) => this.items[child.path])
+        .filter((item): item is FileExplorerItem => item !== undefined);
+      placeElements(
+        childrenEl,
+        folder.children.map((item) => item.el),
+        (el) => el.classList.contains('tree-item'),
+      );
+    }
+    for (const child of folder.children) {
+      child.depth = depth;
+      if (child.isFolder) this.renderFolder(child, depth + 1);
+    }
+  }
+
+  /** Die Zeilen, die man gerade sehen kann, von oben nach unten. */
+  private visibleItems(): FileExplorerItem[] {
+    const result: FileExplorerItem[] = [];
+    const walk = (folder: FileExplorerItem) => {
+      for (const child of folder.children) {
+        result.push(child);
+        if (child.isFolder && !child.collapsed) walk(child);
+      }
+    };
+    const root = this.items['/'];
+    if (root) walk(root);
+    return result;
+  }
+
+  private makeTabbable(item: FileExplorerItem | null): void {
+    this.tabbable?.setTabbable(false);
+    this.tabbable = item;
+    item?.setTabbable(true);
+  }
+
+  private followActiveFile(): void {
+    const path = this.leaf.workspace.getActiveFile();
+    if (path === this.activePath) return;
+    if (this.activePath !== null) this.items[this.activePath]?.setActive(false);
+    this.activePath = path;
+    if (path !== null) this.items[path]?.setActive(true);
+  }
+
+  /** Der Eintrag, zu dessen Zeile das Ziel eines Ereignisses gehört. */
+  private itemOfEvent(event: Event): FileExplorerItem | null {
+    const target = event.target as Node | null;
+    const el = target && 'closest' in target ? (target as Element) : target?.parentElement;
+    const row = el?.closest('.tree-item-self');
+    return row ? (this.itemsByRow.get(row) ?? null) : null;
+  }
+
+  private listen(): void {
+    const on = <K extends keyof HTMLElementEventMap>(
+      type: K,
+      listener: (event: HTMLElementEventMap[K]) => void,
+    ) => {
+      this.contentEl.addEventListener(type, listener);
+      this.disposables.add(toDisposable(() => this.contentEl.removeEventListener(type, listener)));
+    };
+    on('click', (event) => {
+      const item = this.itemOfEvent(event);
+      if (!item) {
+        // Ein Klick auf freie Fläche hebt die Auswahl auf.
+        if (event.target === this.contentEl) this.setSelection([]);
+        return;
+      }
+      this.makeTabbable(item);
+      if (event.shiftKey) {
+        // Umschalt wählt einen Bereich, Umschalt mit Strg bzw. ⌘ schaltet einen Eintrag um.
+        if (Keymap.isModEvent(event)) this.toggleSelection(item);
+        else this.selectRange(item);
+        return;
+      }
+      this.setSelection([item]);
+      this.anchor = item;
+      this.activate(item, event);
+    });
+    on('auxclick', (event) => {
+      const item = this.itemOfEvent(event);
+      if (event.button === 1 && item && !item.isFolder) this.activate(item, event);
+    });
+    on('focusin', (event) => {
+      const item = this.itemOfEvent(event);
+      if (item && event.target === item.selfEl) this.makeTabbable(item);
+    });
+    on('keydown', (event) => this.handleKey(event));
+    on('contextmenu', (event) => this.showMenu(event));
+    on('mouseover', (event) => this.preview(event));
+  }
+
+  /** Ordner klappen, Dateien öffnen; mit Strg bzw. ⌘ oder mittlerer Taste in einem neuen Tab. */
+  private activate(item: FileExplorerItem, event: MouseEvent | KeyboardEvent): void {
+    if (item.isFolder) item.setCollapsed(!item.collapsed);
+    else this.openPath(item.entry.path, Keymap.isModEvent(event));
+  }
+
+  private openPath(
+    path: string,
+    mode: Parameters<WorkspaceLeaf['workspace']['openFile']>[1],
+  ): void {
+    this.leaf.workspace.openFile(path, mode).catch(this.options.onError);
+  }
+
+  // --- Auswahl ---------------------------------------------------------------------------
+
+  private setSelection(items: Iterable<FileExplorerItem>): void {
+    const next = new Set(items);
+    for (const item of this.selection) if (!next.has(item)) item.setSelected(false);
+    this.selection = next;
+    // Eine einzelne Auswahl ist der Fokus selbst und braucht keine eigene Hervorhebung.
+    for (const item of next) item.setSelected(next.size > 1);
+  }
+
+  private toggleSelection(item: FileExplorerItem): void {
+    const next = new Set(this.selection);
+    if (!next.delete(item)) next.add(item);
+    this.setSelection(next);
+    this.anchor ??= item;
+  }
+
+  private selectRange(to: FileExplorerItem): void {
+    const visible = this.visibleItems();
+    const from = this.anchor && visible.includes(this.anchor) ? this.anchor : to;
+    const [start, end] = [visible.indexOf(from), visible.indexOf(to)].sort((a, b) => a - b);
+    this.anchor = from;
+    this.setSelection(visible.slice(start, (end ?? 0) + 1));
+  }
+
+  /** Die gewählten Einträge; ohne Auswahl der, auf dem der Fokus liegt. */
+  private selectedEntries(): VaultEntry[] {
+    const items =
+      this.selection.size > 0 ? [...this.selection] : this.tabbable ? [this.tabbable] : [];
+    return topLevelEntries(items.map((item) => item.entry));
+  }
+
+  /** Was beim Ziehen von `item` mitwandert: die Auswahl, wenn `item` dazugehört. */
+  private entriesToDrag(item: FileExplorerItem): VaultEntry[] {
+    if (!this.selection.has(item) || this.selection.size < 2) {
+      this.setSelection([item]);
+      return [item.entry];
+    }
+    return topLevelEntries([...this.selection].map((selected) => selected.entry));
+  }
+
+  private dropProblem(entries: readonly VaultEntry[], folder: VaultFolder): string | null {
+    for (const entry of entries) {
+      const problem = this.options.actions.operations.moveProblem(entry, folder);
+      if (problem) return problem;
+    }
+    return null;
+  }
+
+  // --- Tastatur --------------------------------------------------------------------------
+
+  private handleKey(event: KeyboardEvent): void {
+    const item = this.itemOfEvent(event);
+    // Nur die Zeile selbst: In Eingabefeldern, die Plugins hineinsetzen, gehören die Tasten dem Feld.
+    if (!item || event.altKey || event.target !== item.selfEl) return;
+    // Tasten gelten der Zeile mit dem Fokus, auch wenn die Auswahl woanders war.
+    if (!this.selection.has(item)) {
+      this.setSelection([item]);
+      this.anchor = item;
+    }
+    const visible = this.visibleItems();
+    const index = visible.indexOf(item);
+    let next: FileExplorerItem | undefined;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = visible[index + 1];
+        break;
+      case 'ArrowUp':
+        next = visible[index - 1];
+        break;
+      case 'Home':
+        next = visible[0];
+        break;
+      case 'End':
+        next = visible.at(-1);
+        break;
+      case 'ArrowRight':
+        if (item.collapsed) item.setCollapsed(false);
+        else if (item.isFolder) next = item.children[0];
+        break;
+      case 'ArrowLeft':
+        if (item.isFolder && !item.collapsed) item.setCollapsed(true);
+        else next = visible.find((other) => other.entry === item.entry.parent);
+        break;
+      case 'Enter':
+      case ' ':
+        this.activate(item, event);
+        break;
+      case 'F2':
+        this.rename(item);
+        break;
+      case 'Delete':
+        void this.deleteSelection();
+        break;
+      case 'Backspace':
+        // Auf dem Mac heißt Entfernen ⌘+Rücktaste.
+        if (!event.metaKey) return;
+        void this.deleteSelection();
+        break;
+      case 'Escape':
+        if (this.selection.size < 2) return;
+        this.setSelection([item]);
+        break;
+      case 'a':
+        if (!Keymap.isModEvent(event)) return;
+        this.setSelection(visible);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (!next) return;
+    if (event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      this.selectRange(next);
+    } else if (event.key !== 'Enter' && event.key !== ' ') {
+      this.setSelection([next]);
+      this.anchor = next;
+    }
+    this.makeTabbable(next);
+    next.selfEl.focus();
+  }
+
+  // --- Umbenennen, Anlegen, Löschen --------------------------------------------------------
+
+  /** Setzt die Zeile des Eintrags in den Umbenennen-Modus; `false`, wenn es ihn nicht gibt. */
+  renameEntry(path: string): boolean {
+    const item = this.items[normalizePath(path)];
+    if (!item || !this.reveal(path)) return false;
+    this.rename(item);
+    return true;
+  }
+
+  private rename(item: FileExplorerItem): void {
+    const { entry } = item;
+    if (entry.path === '/') return;
+    this.stopRename?.();
+    const { actions } = this.options;
+    const isNote = entry instanceof VaultFile && entry.extension === 'md';
+    const label = entryLabel(entry);
+    const extension = isNote ? '.md' : '';
+    // Bei Dateien mit Endung ist nur der Name davor vorab markiert; die Endung bleibt im Blick.
+    const selectLength =
+      entry instanceof VaultFile && !isNote && entry.extension !== ''
+        ? entry.basename.length
+        : label.length;
+    const fullName = (value: string) => `${value}${extension}`;
+    const finish = () => {
+      this.stopRename = null;
+      this.reveal(entry.path);
+      const active = this.document.activeElement;
+      if (!active || active === this.document.body || this.contentEl.contains(active)) {
+        this.makeTabbable(item);
+        item.selfEl.focus();
+      }
+    };
+    this.stopRename = startInlineRename(item, {
+      value: label,
+      selectLength,
+      problem: (value) => actions.operations.renameProblem(entry, fullName(value)),
+      commit: (value) => void actions.rename(entry, fullName(value)).then(finish),
+      cancel: (problem) => {
+        if (problem) this.options.onError(new Error(problem));
+        finish();
+      },
+    });
+  }
+
+  /** Löscht die Auswahl (oder den fokussierten Eintrag) und lässt den Fokus im Baum bleiben. */
+  private async deleteSelection(): Promise<void> {
+    const entries = this.selectedEntries();
+    if (entries.length === 0) return;
+    const visible = this.visibleItems();
+    const gone = new Set(entries);
+    const indices = entries.map((entry) => visible.findIndex((item) => item.entry === entry));
+    const after = visible.slice(Math.max(...indices) + 1).find((item) => !gone.has(item.entry));
+    const before = visible
+      .slice(0, Math.min(...indices))
+      .reverse()
+      .find((item) => !gone.has(item.entry));
+    const hadFocus = this.contentEl.contains(this.document.activeElement);
+    if (!(await this.options.actions.trash(entries))) return;
+    this.setSelection([]);
+    const neighbour = after ?? before;
+    if (hadFocus && neighbour && this.items[neighbour.entry.path] === neighbour) {
+      this.makeTabbable(neighbour);
+      neighbour.selfEl.focus();
+    }
+  }
+
+  private async createFolder(parent: VaultFolder): Promise<void> {
+    const folder = await this.options.actions.operations.createFolder(parent);
+    // Wie im Dateimanager: Der neue Ordner steht gleich im Umbenennen-Modus.
+    if (this.renameEntry(folder.path)) return;
+    this.reveal(folder.path);
+  }
+
+  // --- Kontextmenü ------------------------------------------------------------------------
+
+  /** Rechtsklick auf eine Zeile oder die freie Fläche (dann gilt der Stamm). */
+  private showMenu(event: MouseEvent): void {
+    const row = this.itemOfEvent(event);
+    const item = row ?? this.items['/'];
+    if (!item) return;
+    // Ein Rechtsklick außerhalb der Auswahl gilt nur dem Eintrag darunter.
+    if (row && !this.selection.has(row)) this.setSelection([row]);
+    const { entry } = item;
+    const { workbench, actions } = this.options;
+    const menu = new Menu(workbench.icons);
+    const many = row !== null && this.selection.size > 1 ? this.selectedEntries() : null;
+    if (many) {
+      menu
+        .addItem({ title: `${many.length} Einträge`, label: true, onClick: () => undefined })
+        .addItem({
+          title: 'Verschieben nach …',
+          icon: 'folder-open',
+          onClick: () => actions.chooseFolderAndMove(many),
+        })
+        .addSeparator()
+        .addItem({
+          title: 'In den Papierkorb',
+          icon: 'trash',
+          warning: true,
+          onClick: () => void this.deleteSelection(),
+        });
+      menu.showAtMouseEvent(event);
+      return;
+    }
+    if (entry instanceof VaultFile) {
+      menu
+        .addItem({
+          title: 'In neuem Tab öffnen',
+          icon: 'plus',
+          onClick: () => this.openPath(entry.path, 'tab'),
+        })
+        .addItem({
+          title: 'Rechts öffnen',
+          icon: 'columns-2',
+          onClick: () => this.openPath(entry.path, 'split'),
+        })
+        .addSeparator();
+    } else if (entry instanceof VaultFolder) {
+      menu
+        .addItem({
+          title: 'Neue Notiz',
+          icon: 'file-plus',
+          onClick: () => void this.createNote(entry).catch(this.options.onError),
+        })
+        .addItem({
+          title: 'Neuer Ordner',
+          icon: 'folder-plus',
+          onClick: () => void this.createFolder(entry).catch(this.options.onError),
+        })
+        .addItem({
+          title: 'Alle Ordner zuklappen',
+          icon: 'chevrons-down-up',
+          onClick: () => this.collapseAll(),
+        });
+      if (entry.path !== '/') menu.addSeparator();
+    }
+    if (entry.path !== '/') {
+      menu
+        .addItem({ title: 'Umbenennen', icon: 'pencil', onClick: () => this.rename(item) })
+        .addItem({
+          title: 'Verschieben nach …',
+          icon: 'folder-open',
+          onClick: () => actions.chooseFolderAndMove([entry]),
+        });
+      if (entry instanceof VaultFile) {
+        menu.addItem({
+          title: 'Duplizieren',
+          icon: 'copy',
+          onClick: () => void this.duplicate(entry),
+        });
+      }
+      menu.addSeparator();
+      if (entry instanceof VaultFile) {
+        menu.addItem({
+          title: 'Wiki-Link kopieren',
+          icon: 'link',
+          onClick: () => this.copyText(wikiLink(entry)),
+        });
+      }
+      menu.addItem({
+        title: 'Pfad kopieren',
+        icon: 'link',
+        onClick: () => this.copyText(entry.path),
+      });
+      // Der Stamm ist keine Datei, zu der Plugins etwas beitragen könnten.
+      workbench.fileMenus.contribute(menu, { entry, source: 'file-explorer-context-menu' });
+      menu.addSeparator().addItem({
+        title: 'In den Papierkorb',
+        icon: 'trash',
+        warning: true,
+        onClick: () => void this.deleteSelection(),
+      });
+    }
+    menu.showAtMouseEvent(event);
+  }
+
+  private copyText(text: string): void {
+    this.document.defaultView?.navigator.clipboard.writeText(text).catch(this.options.onError);
+  }
+
+  private async duplicate(file: VaultFile): Promise<void> {
+    const copy = await this.options.actions.duplicate(file);
+    if (copy) this.reveal(copy.path);
+  }
+
+  private async createNote(folder: VaultFolder): Promise<void> {
+    const file = await this.options.actions.operations.createNote(folder);
+    this.reveal(file.path);
+    await this.leaf.workspace.openFile(file.path);
+  }
+
+  /** Seitenvorschau der Datei, wenn Strg bzw. ⌘ gedrückt ist (Bauplan 5, P2). */
+  private preview(event: MouseEvent): void {
+    const item = this.itemOfEvent(event);
+    if (!item || item.isFolder) return;
+    this.options.workbench.hoverLinks.trigger({
+      event,
+      source: FILE_EXPLORER_HOVER_SOURCE,
+      hoverParent: this.hoverParent,
+      targetEl: item.selfEl,
+      linktext: item.entry.path,
+      sourcePath: '',
+    });
+  }
+}
+
+/**
+ * Zeigt einen Eintrag im Dateibaum: Seitenleiste aufklappen, Ordner öffnen, Zeile ins Bild holen.
+ * `false`, wenn es den Eintrag nicht gibt.
+ */
+export async function revealInFileExplorer(workspace: Workspace, path: string): Promise<boolean> {
+  const leaf = await workspace.ensureDockLeaf('left', FILE_EXPLORER_VIEW_TYPE);
+  await leaf.whenIdle();
+  workspace.revealLeaf(leaf);
+  return leaf.view instanceof FileExplorerView && leaf.view.reveal(path);
+}
+
+/** Link auf eine Datei, wie ihn der Editor einfügt; Anhänge als Einbettung. */
+function wikiLink(file: VaultFile): string {
+  const embed = file.extension === 'md' ? '' : '!';
+  return `${embed}[[${file.path.replace(/\.md$/i, '')}]]`;
+}
+
+/** Setzt einen Eintrag im Dateibaum in den Umbenennen-Modus (Seitenleiste auf, Zeile im Bild). */
+export async function renameInFileExplorer(workspace: Workspace, path: string): Promise<boolean> {
+  const leaf = await workspace.ensureDockLeaf('left', FILE_EXPLORER_VIEW_TYPE);
+  await leaf.whenIdle();
+  workspace.revealLeaf(leaf);
+  return leaf.view instanceof FileExplorerView && leaf.view.renameEntry(path);
+}
+
+function parentPath(path: string): string {
+  const index = path.lastIndexOf('/');
+  return index < 0 ? '/' : path.slice(0, index);
+}

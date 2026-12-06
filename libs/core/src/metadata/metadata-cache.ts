@@ -101,6 +101,8 @@ export class MetadataCache {
   /** Neu indizierte Notizen, die bei der nächsten vollständigen Auflösung `resolve` melden. */
   private readonly freshlyIndexed = new Set<string>();
   private running = 0;
+  /** Notizen, die gerade gelesen und geparst werden. */
+  private readonly inFlight = new Map<VaultFile, Promise<void>>();
   private needsFullResolve = false;
   private pendingResolved = false;
   private settleScheduled = false;
@@ -144,6 +146,16 @@ export class MetadataCache {
   whenIdle(): Promise<void> {
     if (this.isIdle() && !this.settleScheduled) return Promise.resolve();
     return new Promise((resolve) => this.idleWaiters.push(resolve));
+  }
+
+  /**
+   * Zieht eine Notiz ohne Metadaten vor: Wer eine eben angelegte Datei öffnet, soll nicht hinter
+   * der Warteschlange stehen. `null`, wenn es nichts abzuwarten gibt.
+   */
+  ensureIndexed(file: VaultFile): Promise<void> | null {
+    if (this.disposed || this.caches.has(file.path)) return null;
+    if (this.waiting.delete(file)) return this.start(file);
+    return this.inFlight.get(file) ?? null;
   }
 
   getFileCache(file: VaultFile): CachedMetadata | null {
@@ -308,15 +320,22 @@ export class MetadataCache {
     while (!this.disposed && this.running < this.concurrency && this.waiting.size > 0) {
       const file = this.waiting.values().next().value as VaultFile;
       this.waiting.delete(file);
-      this.running++;
-      void this.index(file)
-        .catch((error: unknown) => this.onError(error))
-        .finally(() => {
-          this.running--;
-          this.pump();
-          this.scheduleSettle();
-        });
+      void this.start(file);
     }
+  }
+
+  private start(file: VaultFile): Promise<void> {
+    this.running++;
+    const task: Promise<void> = this.index(file)
+      .catch((error: unknown) => this.onError(error))
+      .finally(() => {
+        this.running--;
+        if (this.inFlight.get(file) === task) this.inFlight.delete(file);
+        this.pump();
+        this.scheduleSettle();
+      });
+    this.inFlight.set(file, task);
+    return task;
   }
 
   private async index(file: VaultFile): Promise<void> {

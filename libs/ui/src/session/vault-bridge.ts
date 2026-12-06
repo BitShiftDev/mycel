@@ -1,5 +1,12 @@
 import { InjectionToken } from '@angular/core';
-import type { IpcInvoke, Unsubscribe, VaultChange, VaultInfo } from '@mycel/core';
+import type {
+  CloseReport,
+  IpcInvoke,
+  RecentVault,
+  Unsubscribe,
+  VaultChange,
+  VaultInfo,
+} from '@mycel/core';
 
 /**
  * Verbindung zum Main-Prozess für den Vault-Zugriff (Bauplan 4.1, Regel 6). Die Renderer-App
@@ -10,6 +17,15 @@ export interface VaultBridge {
   open(path?: string): Promise<VaultInfo | null>;
   readonly invoke: IpcInvoke;
   onChanged(listener: (changes: VaultChange[]) => void): Unsubscribe;
+  /** Die zuletzt geöffneten Vaults, neueste zuerst. */
+  recent(): Promise<readonly RecentVault[]>;
+  /** Nimmt einen Vault aus der Liste der zuletzt geöffneten. */
+  forgetRecent(path: string): Promise<void>;
+  /**
+   * Das Fenster soll schließen: Der Handler sichert alles und meldet, ob das gelang. Erst danach
+   * schließt der Main-Prozess das Fenster (Bauplan 9.1, Punkt 8).
+   */
+  onCloseRequest(handler: () => Promise<CloseReport>): Unsubscribe;
 }
 
 /** `null`, wenn die App nicht in Electron läuft, etwa im Browser oder in Unit-Tests. */

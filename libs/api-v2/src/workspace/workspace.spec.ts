@@ -85,6 +85,34 @@ describe('Workspace', () => {
     await expect(workspace.openFile('bild.png')).rejects.toThrow(/png/);
   });
 
+  it('hosts a view in a loose leaf without adding it to the layout', async () => {
+    const { workspace, layout } = setup();
+    const active = workspace.activeLeaf;
+    const leaf = workspace.createLooseLeaf();
+
+    await leaf.setViewState({ type: 'note', state: { file: 'frei.md' } });
+    workspace.setActiveLeaf(leaf);
+
+    expect(leaf.containerEl.querySelector('.view-content')?.textContent).toBe('Inhalt von frei.md');
+    expect(workspace.getLeavesOfType('note')).toEqual([]);
+    expect(layout.leaves()).not.toContain(leaf.model);
+    expect(workspace.activeLeaf).toBe(active);
+
+    leaf.detach();
+    await leaf.whenIdle();
+    expect(workspace.isOpen(leaf)).toBe(false);
+    expect(FileView.log.at(-1)).toBe('close');
+  });
+
+  it('ignores detaching a leaf a second time', async () => {
+    const { workspace } = setup();
+    const leaf = await workspace.openFile('a.md');
+
+    leaf.detach();
+
+    expect(() => leaf.detach()).not.toThrow();
+  });
+
   it('closes the view when a leaf is detached', async () => {
     const { workspace } = setup();
     const leaf = await workspace.openFile('a.md');
@@ -239,6 +267,29 @@ describe('Workspace', () => {
 
     expect(FileView.log.filter((entry) => entry === 'close')).toHaveLength(2);
   });
+
+  it('answers listeners that ask for the active tab while it disposes', async () => {
+    const { workspace } = setup();
+    await workspace.openFile('a.md');
+    await workspace.openFile('b.md', 'split');
+    const errors: unknown[] = [];
+    let asked = 0;
+    workspace.on(() => {
+      asked++;
+      try {
+        expect(workspace.getMostRecentContentLeaf()).toBeNull();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+    const before = asked;
+
+    await workspace.dispose();
+
+    expect(errors).toEqual([]);
+    expect(workspace.getActiveFile()).toBeNull();
+    expect(asked).toBeGreaterThanOrEqual(before);
+  });
 });
 
 describe('Workspace.replaceLayout', () => {
@@ -265,5 +316,30 @@ describe('Workspace.replaceLayout', () => {
     await expect(workspace.replaceLayout({})).rejects.toThrow(/ungültig/);
     expect(leaf.view).toBeInstanceOf(FileView);
     await workspace.dispose();
+  });
+});
+
+describe('Tab-Köpfe', () => {
+  it('shows title and state and keeps changes by plugins until the view asks anew', async () => {
+    const { workspace } = setup();
+    const first = await workspace.openFile('a.md');
+    const second = await workspace.openFile('b.md', 'tab');
+    const header = first.tabHeader;
+    expect(header.el.className).toBe('workspace-tab-header');
+    expect(header.titleEl.textContent).toBe('a');
+    expect(second.tabHeader.el.classList.contains('is-active')).toBe(true);
+    expect(second.tabHeader.el.classList.contains('mod-active')).toBe(true);
+
+    header.titleEl.textContent = 'Vom Plugin';
+    workspace.setActiveLeaf(first);
+    first.setPinned(true);
+    expect(header.titleEl.textContent).toBe('Vom Plugin');
+    expect(header.el.classList.contains('mod-pinned')).toBe(true);
+    expect(header.statusEl.querySelector('[aria-label="Angeheftet"]')).not.toBeNull();
+
+    first.updateHeader();
+    expect(header.titleEl.textContent).toBe('a');
+    await first.setViewState({ type: 'note', state: { file: 'c.md' } });
+    expect(header.titleEl.textContent).toBe('c');
   });
 });

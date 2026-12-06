@@ -254,6 +254,8 @@ export {
   isVaultMethod,
   VAULT_CHANNELS,
   VAULT_METHODS,
+  type CloseReport,
+  type RecentVault,
   type VaultChange,
   type VaultInfo,
   type VaultMethod,

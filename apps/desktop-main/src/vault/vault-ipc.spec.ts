@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RecentVaults } from './recent-vaults';
 import { registerVaultIpc, type VaultIpcMain, type VaultIpcSender } from './vault-ipc';
 import type { WatchVaultOptions } from './vault-watcher';
 
@@ -42,11 +43,12 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function setup(chosen: string | null = root) {
+function setup(chosen: string | null = root, recent?: RecentVaults) {
   const electron = fakeElectron();
   const watchers: { options: WatchVaultOptions; close: ReturnType<typeof vi.fn> }[] = [];
   const bridge = registerVaultIpc({
     ipcMain: electron.ipcMain,
+    recent,
     chooseFolder: vi.fn(async () => chosen),
     trash: vi.fn(async () => {}),
     watch: async (_root, options) => {
@@ -73,6 +75,29 @@ describe('registerVaultIpc', () => {
       files: ['Neu.md', 'Notiz.md'],
       folders: [],
     });
+  });
+
+  it('remembers opened vaults and can forget them again', async () => {
+    const recent = new RecentVaults(path.join(root, '..', `${path.basename(root)}-vaults.json`));
+    const { invoke } = setup(root, recent);
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
+
+    await invoke(VAULT_CHANNELS.open);
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([
+      { path: root, name: path.basename(root), openedAt: expect.any(Number) },
+    ]);
+
+    await invoke(VAULT_CHANNELS.forgetRecent, root);
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
+  });
+
+  it('does not remember a folder that could not be opened', async () => {
+    const recent = new RecentVaults(path.join(root, '..', `${path.basename(root)}-vaults.json`));
+    const { invoke } = setup(root, recent);
+
+    await expect(invoke(VAULT_CHANNELS.open, path.join(root, 'fehlt'))).rejects.toThrow();
+
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
   });
 
   it('returns null when the dialog is cancelled', async () => {

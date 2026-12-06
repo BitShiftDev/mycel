@@ -30,8 +30,23 @@ test('Dateibaum öffnet Notizen in Tabs und folgt der Festplatte', async ({
     const explorer = window.locator('.mod-left-split .nav-files-container');
     await expect(explorer.locator('.tree-item-self')).toHaveText(['Projekte', 'Start']);
 
-    await explorer.getByRole('button', { name: 'Projekte' }).click();
+    await explorer.getByRole('treeitem', { name: 'Projekte' }).click();
     await explorer.locator('[data-path="Projekte/Plan.md"]').click();
+
+    // Das Kontextmenü bringt auch die Einträge interner Plugins mit (Bauplan 6.2, Stufe 3).
+    await explorer.getByRole('treeitem', { name: 'Projekte' }).click({ button: 'right' });
+    await expect(window.locator('.menu .menu-item-title')).toHaveText([
+      'Neue Notiz',
+      'Neuer Ordner',
+      'Alle Ordner zuklappen',
+      'Umbenennen',
+      'Verschieben nach …',
+      'Pfad kopieren',
+      'Im Ordner suchen',
+      'Lesezeichen setzen',
+      'In den Papierkorb',
+    ]);
+    await window.keyboard.press('Escape');
 
     const main = window.locator('.workspace-split.mod-root');
     const editor = main.locator('.workspace-leaf:not([hidden]) .markdown-source-view .cm-content');

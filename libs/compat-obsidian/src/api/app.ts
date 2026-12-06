@@ -1,5 +1,6 @@
 import {
   Properties,
+  revealInFileExplorer,
   type Keymap,
   type MetadataCache as MetadataIndex,
   type Scope,
@@ -8,6 +9,8 @@ import {
   type Workspace as WorkspaceRuntime,
 } from '@mycel/api-v2';
 import { connectMarkdownEditors } from '../editor/editor-integration';
+import { createEmbeddedCanvas } from '../workspace/embedded-canvas';
+import { createGraphViews } from '../workspace/graph-internals';
 import { FileManager } from '../vault/file-manager';
 import { MetadataCache } from '../vault/metadata-cache';
 import { Vault } from '../vault/vault';
@@ -188,6 +191,13 @@ export class App {
       const workbench = workbenchOf(this);
       internalPlugins = new InternalPlugins((id) => workbench.config.pluginOptions(id), {
         bookmarks: () => workbench.bookmarks,
+        canvasViews: { canvas: () => createEmbeddedCanvas(this, document) },
+        graphViews: createGraphViews(),
+        revealFile: (path) => {
+          const runtime = services.get(this)?.workspace;
+          if (!runtime) return;
+          revealInFileExplorer(runtime, path).catch((error: unknown) => console.error(error));
+        },
       });
       internalPluginsByApp.set(this, internalPlugins);
     }
@@ -218,6 +228,11 @@ export class App {
   /** Inoffiziell: `obsidian` für das dunkle, `moonstone` für das helle Farbschema (Bauplan 7). */
   getTheme(): 'obsidian' | 'moonstone' {
     return this.isDarkMode() ? 'obsidian' : 'moonstone';
+  }
+
+  /** Inoffiziell: der geltende Akzent als `#rrggbb`. */
+  getAccentColor(): string {
+    return workbenchOf(this).appearance.accentColor();
   }
 
   /** Dunkles Theme aktiv? Themes schalten über die Klasse `theme-dark` am `body` (Bauplan 7). */

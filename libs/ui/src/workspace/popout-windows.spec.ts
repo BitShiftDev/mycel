@@ -33,6 +33,9 @@ function memoryBridge(files: Record<string, string>): VaultBridge {
       return fn.apply(adapter, args as unknown[]);
     },
     onChanged: () => () => undefined,
+    recent: async () => [],
+    forgetRecent: async () => undefined,
+    onCloseRequest: () => () => undefined,
   };
 }
 

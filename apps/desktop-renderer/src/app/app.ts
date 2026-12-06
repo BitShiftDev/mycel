@@ -1,4 +1,12 @@
-import { Component, ElementRef, inject, viewChild, ViewEncapsulation } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+  ViewEncapsulation,
+} from '@angular/core';
 import { PopoutWindows, Sidedock, SplitPane, VaultSession } from '@mycel/ui';
 
 /**
@@ -25,10 +33,40 @@ export class App {
 
   protected readonly appName = 'Mycel';
 
+  /**
+   * Solange der letzte Vault noch aufgeht, zeigt die Startseite nichts an; sonst blitzt sie beim
+   * Start kurz auf, obwohl gleich der Vault erscheint (Bauplan 9.1, Punkt 8).
+   */
+  protected readonly starting = signal(this.session.canOpen);
+
+  constructor() {
+    afterNextRender(() => void this.openLastVault());
+  }
+
   protected openVault(): void {
-    void this.session.open({
+    void this.session.open(this.shell());
+  }
+
+  protected openRecent(path: string): void {
+    void this.session.open(this.shell(), path);
+  }
+
+  protected forgetRecent(path: string): void {
+    void this.session.forgetRecent(path);
+  }
+
+  private async openLastVault(): Promise<void> {
+    try {
+      await this.session.openLast(this.shell());
+    } finally {
+      this.starting.set(false);
+    }
+  }
+
+  private shell() {
+    return {
       ribbonEl: this.ribbon().nativeElement,
       statusBarEl: this.statusBar().nativeElement,
-    });
+    };
   }
 }

@@ -1,15 +1,20 @@
 import type { LayoutLeaf, ViewState } from '@mycel/core';
+import type { IconRegistry } from '../icons/icon-registry';
 import type { WorkspaceView } from '../views/view';
+import { TabHeader } from './tab-header';
 import type { Workspace } from './workspace';
 
 /**
  * Ein Tab zur Laufzeit: verbindet den Knoten im Layout-Modell mit seiner View und seinem DOM.
  *
  * {@link containerEl} (`.workspace-leaf`) ist reines DOM. Die Angular-Shell hängt es nur in ihre
- * Tab-Gruppe, rendert aber nie hinein (Bauplan 4.1, Regel 3).
+ * Tab-Gruppe, rendert aber nie hinein (Bauplan 4.1, Regel 3). Dasselbe gilt für den
+ * {@link tabHeader}.
  */
 export class WorkspaceLeaf {
   readonly containerEl: HTMLElement;
+  /** Kopf des Tabs in der Tab-Leiste; der Workspace hält ihn aktuell. */
+  readonly tabHeader: TabHeader;
   private currentView: WorkspaceView | null = null;
   /** Kette der View-Wechsel dieses Tabs; es läuft nie mehr als einer gleichzeitig. */
   private queue: Promise<void> = Promise.resolve();
@@ -20,7 +25,9 @@ export class WorkspaceLeaf {
     readonly workspace: Workspace,
     readonly model: LayoutLeaf,
     document: Document,
+    icons: IconRegistry | null = null,
   ) {
+    this.tabHeader = new TabHeader(document, model.id, icons);
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'workspace-leaf';
     this.containerEl.dataset['leafId'] = model.id;
@@ -64,8 +71,12 @@ export class WorkspaceLeaf {
     return this.currentView?.getDisplayText() ?? '';
   }
 
-  /** Schließt den Tab. */
+  /**
+   * Schließt den Tab. Bei einem schon geschlossenen passiert nichts: Views und Plugins halten Tabs
+   * fest und räumen oft doppelt auf.
+   */
   detach(): void {
+    if (!this.workspace.isOpen(this)) return;
     this.workspace.detachLeaf(this);
   }
 

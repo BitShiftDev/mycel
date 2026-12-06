@@ -1,39 +1,80 @@
-import type { EnvironmentInjector } from '@angular/core';
-import type { WorkspaceLeaf } from '@mycel/api-v2';
+import {
+  FILE_EXPLORER_HOVER_SOURCE,
+  FILE_EXPLORER_VIEW_TYPE,
+  FileActions,
+  FileExplorerView,
+  FileOperations,
+  renameInFileExplorer,
+  revealInFileExplorer,
+  type Workspace,
+} from '@mycel/api-v2';
+import { VaultFolder } from '@mycel/core';
+import { GlobalSearch } from '../search/global-search';
 import type { CorePlugin } from '../session/core-plugin';
-import { AngularView } from '../workspace/angular-view';
-import { FILE_EXPLORER_HOVER_SOURCE, FileExplorer } from './file-explorer';
+import { VaultSession } from '../session/vault-session';
+import { offerUndo, showError } from '../workspace/offer-undo';
 
-/** View-Typ des Dateibaums; derselbe Name wie das Core-Plugin, das Plugins abfragen. */
-export const FILE_EXPLORER_VIEW_TYPE = 'file-explorer';
+export { FILE_EXPLORER_VIEW_TYPE };
 
-class FileExplorerView extends AngularView<FileExplorer> {
-  constructor(leaf: WorkspaceLeaf, injector: EnvironmentInjector) {
-    super(leaf, FileExplorer, injector);
-  }
+let workspace: Workspace | null = null;
 
-  getViewType(): string {
-    return FILE_EXPLORER_VIEW_TYPE;
-  }
-
-  getDisplayText(): string {
-    return 'Dateien';
-  }
-
-  override getIcon(): string {
-    return 'folder';
-  }
-}
-
-/** Dateibaum als internes Plugin (Bauplan 5, P1), standardmäßig in der linken Seitenleiste. */
+/**
+ * Dateibaum als internes Plugin (Bauplan 5, P1), standardmäßig in der linken Seitenleiste. Die View
+ * selbst ist reines DOM aus API v2, weil Plugins sie ergänzen.
+ *
+ * Löschen, Verschieben, Umbenennen und Duplizieren (Bauplan 9.1, Punkt 6) gibt es im Baum und als
+ * Befehle für die aktive Datei, damit sie auch ohne Maus und ohne offenen Baum erreichbar sind.
+ */
 export const fileExplorerPlugin: CorePlugin = {
   id: 'file-explorer',
-  load({ workbench, injector, disposables }) {
+  load({ workbench, vault, metadataCache, injector, disposables }) {
+    workspace = null;
+    let actions: FileActions | null = null;
+    disposables.add(() => {
+      workspace = null;
+      actions = null;
+    });
+    const onError = (error: unknown) =>
+      injector.get(VaultSession).error.set(error instanceof Error ? error.message : String(error));
+    /** Der Workspace steht erst beim Öffnen einer View fest, deshalb entstehen die Aktionen spät. */
+    const actionsFor = (current: Workspace): FileActions => {
+      actions ??= new FileActions({
+        workbench,
+        vault,
+        operations: new FileOperations({
+          vault,
+          workspace: current,
+          metadataCache,
+          // Wie in Obsidian `alwaysUpdateLinks`; Mycel zieht Links ohne Rückfrage nach, solange
+          // die Einstellung nicht ausdrücklich `false` ist (Rückgängig nimmt es zurück).
+          updateLinks: () => workbench.config.get('alwaysUpdateLinks') !== false,
+        }),
+        offerUndo,
+        onError: (what, error) => showError(workbench.document, what, error),
+      });
+      return actions;
+    };
     disposables.add(
       workbench.views.register(
         FILE_EXPLORER_VIEW_TYPE,
-        (leaf) => new FileExplorerView(leaf, injector),
+        (leaf) =>
+          new FileExplorerView(leaf, {
+            workbench,
+            vault,
+            actions: actionsFor(leaf.workspace),
+            onError,
+          }),
       ),
+    );
+    disposables.add(
+      workbench.fileMenus.add((menu, { entry, source }) => {
+        if (source !== 'file-explorer-context-menu' || !(entry instanceof VaultFolder)) return;
+        menu.addItem({
+          title: 'Im Ordner suchen',
+          icon: 'search',
+          onClick: () => void injector.get(GlobalSearch).open(`path:"${entry.path}/"`),
+        });
+      }),
     );
     disposables.add(
       workbench.hoverLinks.registerSource(FILE_EXPLORER_HOVER_SOURCE, {
@@ -41,8 +82,77 @@ export const fileExplorerPlugin: CorePlugin = {
         defaultMod: true,
       }),
     );
+
+    const activeFile = () => {
+      const path = workspace?.getActiveFile();
+      return path ? vault.getFile(path) : null;
+    };
+    const hasActiveFile = () => activeFile() !== null;
+    const command = (
+      id: string,
+      name: string,
+      icon: string,
+      run: (current: Workspace) => void | Promise<unknown>,
+      enabled: () => boolean = hasActiveFile,
+    ) =>
+      disposables.add(
+        workbench.commands.register({
+          id,
+          name,
+          icon,
+          isEnabled: () => workspace !== null && enabled(),
+          run: () => {
+            if (workspace) void Promise.resolve(run(workspace)).catch(onError);
+          },
+        }),
+      );
+
+    command(
+      'file-explorer:reveal-active-file',
+      'Aktive Datei im Dateibaum zeigen',
+      'folder-open',
+      (current) => {
+        const path = current.getActiveFile();
+        if (path) return revealInFileExplorer(current, path);
+        return undefined;
+      },
+    );
+    command(
+      'file-explorer:new-folder',
+      'Neuer Ordner',
+      'folder-plus',
+      async (current) => {
+        const parent = activeFile()?.parent ?? vault.root;
+        const folder = await actionsFor(current).operations.createFolder(parent);
+        await renameInFileExplorer(current, folder.path);
+      },
+      () => true,
+    );
+    command('file-explorer:rename-file', 'Aktive Datei umbenennen', 'pencil', (current) => {
+      const file = activeFile();
+      return file ? renameInFileExplorer(current, file.path) : undefined;
+    });
+    command(
+      'file-explorer:move-file',
+      'Aktive Datei verschieben nach …',
+      'folder-open',
+      (current) => {
+        const file = activeFile();
+        if (file) actionsFor(current).chooseFolderAndMove([file]);
+      },
+    );
+    command('file-explorer:duplicate-file', 'Aktive Datei duplizieren', 'copy', async (current) => {
+      const file = activeFile();
+      const copy = file ? await actionsFor(current).duplicate(file) : null;
+      if (copy) await current.openFile(copy.path);
+    });
+    command('app:delete-file', 'Aktive Datei löschen', 'trash', (current) => {
+      const file = activeFile();
+      return file ? actionsFor(current).trash([file]) : undefined;
+    });
   },
-  async onLayoutReady(workspace) {
-    await workspace.ensureDockLeaf('left', FILE_EXPLORER_VIEW_TYPE);
+  async onLayoutReady(current) {
+    workspace = current;
+    await current.ensureDockLeaf('left', FILE_EXPLORER_VIEW_TYPE);
   },
 };

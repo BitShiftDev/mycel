@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import type { Workspace } from '@mycel/api-v2';
+import type { MarkdownView, Workspace } from '@mycel/api-v2';
 import {
   MemoryVaultAdapter,
+  type CloseReport,
   type MetadataParser,
+  type RecentVault,
   VAULT_CHANNELS,
   type VaultAdapter,
   type VaultChange,
@@ -29,10 +31,26 @@ const linkParser: MetadataParser = {
 };
 
 /** Brücke wie im Renderer, aber über einem Speicher-Adapter statt IPC. */
-function fakeBridge(adapter: MemoryVaultAdapter) {
+function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
   const listeners: ((changes: VaultChange[]) => void)[] = [];
+  const closeHandlers: (() => Promise<CloseReport>)[] = [];
+  const opened: (string | undefined)[] = [];
   const bridge: VaultBridge = {
-    open: async () => ({ root: '/vaults/Test', name: 'Test' }),
+    open: async (path) => {
+      opened.push(path);
+      return { root: path ?? '/vaults/Test', name: 'Test' };
+    },
+    recent: async () => recent,
+    forgetRecent: async (path) => {
+      recent.splice(
+        recent.findIndex((entry) => entry.path === path),
+        1,
+      );
+    },
+    onCloseRequest: (handler) => {
+      closeHandlers.push(handler);
+      return () => closeHandlers.splice(closeHandlers.indexOf(handler), 1);
+    },
     invoke: async (channel, method, args) => {
       if (channel !== VAULT_CHANNELS.call) throw new Error(`Kanal ${channel}`);
       const fn = adapter[method as VaultMethod] as (...params: unknown[]) => Promise<unknown>;
@@ -43,12 +61,18 @@ function fakeBridge(adapter: MemoryVaultAdapter) {
       return () => listeners.splice(listeners.indexOf(listener), 1);
     },
   };
-  return { bridge, emit: (changes: VaultChange[]) => listeners.forEach((l) => l(changes)) };
+  return {
+    bridge,
+    opened,
+    /** Wie `closeRequest` vom Main-Prozess: Antwort des Renderers. */
+    requestClose: () => closeHandlers[0]!(),
+    emit: (changes: VaultChange[]) => listeners.forEach((l) => l(changes)),
+  };
 }
 
-function setup(files: Record<string, string>) {
+function setup(files: Record<string, string>, recent: RecentVault[] = []) {
   const adapter = new MemoryVaultAdapter(files);
-  const { bridge, emit } = fakeBridge(adapter);
+  const { bridge, emit, opened, requestClose } = fakeBridge(adapter, recent);
   TestBed.configureTestingModule({
     providers: [
       { provide: VAULT_BRIDGE, useValue: bridge },
@@ -61,7 +85,7 @@ function setup(files: Record<string, string>) {
     ribbonEl: document.createElement('div'),
     statusBarEl: document.createElement('div'),
   };
-  return { adapter, session, shell, emit };
+  return { adapter, session, shell, emit, opened, requestClose };
 }
 
 describe('VaultSession', () => {
@@ -181,5 +205,80 @@ describe('VaultSession', () => {
 
     expect(session.error()).toBeNull();
     expect(session.layout()?.main.children).toHaveLength(1);
+  });
+  describe('last vault', () => {
+    const entry = (path: string, openedAt: number): RecentVault => ({
+      path,
+      name: path,
+      openedAt,
+    });
+
+    it('opens the most recently used vault on start', async () => {
+      const { session, shell, opened } = setup({ 'a.md': 'A' }, [
+        entry('/vaults/neu', 2),
+        entry('/vaults/alt', 1),
+      ]);
+
+      await session.openLast(shell);
+
+      expect(opened).toEqual(['/vaults/neu']);
+      expect(session.info()?.root).toBe('/vaults/neu');
+    });
+
+    it('stays on the start page when no vault was used before', async () => {
+      const { session, shell, opened } = setup({});
+
+      await session.openLast(shell);
+
+      expect(opened).toEqual([]);
+      expect(session.info()).toBeNull();
+    });
+
+    it('lists the recent vaults and lets the user drop one', async () => {
+      const { session } = setup({}, [entry('/vaults/a', 2), entry('/vaults/b', 1)]);
+      await session.openLast({
+        ribbonEl: document.createElement('div'),
+        statusBarEl: document.createElement('div'),
+      });
+      expect(session.recent().map((vault) => vault.path)).toEqual(['/vaults/a', '/vaults/b']);
+
+      await session.forgetRecent('/vaults/b');
+
+      expect(session.recent().map((vault) => vault.path)).toEqual(['/vaults/a']);
+    });
+  });
+
+  describe('closing the window', () => {
+    it('saves the layout and unsaved text before it reports ready', async () => {
+      const { session, shell, adapter, requestClose } = setup({ 'a.md': 'alt' });
+      await session.open(shell);
+      const leaf = await session.workspace()!.openFile('a.md');
+      // Direkt nach der Eingabe: weder der 2-s-Takt des Editors noch die Layout-Verzögerung sind um.
+      (leaf.view as unknown as MarkdownView).setViewData('neu');
+
+      await expect(requestClose()).resolves.toEqual({});
+
+      expect(await adapter.read('a.md')).toBe('neu');
+      expect(await adapter.read(LAYOUT_FILE)).toContain('"file": "a.md"');
+      expect(session.info()).toBeNull();
+    });
+
+    it('keeps the vault open and reports the error when the layout cannot be saved', async () => {
+      const { session, shell, adapter, requestClose } = setup({ 'a.md': 'A' });
+      await session.open(shell);
+      await session.workspace()!.openFile('a.md');
+      vi.spyOn(adapter, 'write').mockRejectedValue(new Error('Platte voll'));
+
+      const report = await requestClose();
+
+      expect(report.error).toContain('Platte voll');
+      expect(session.info()).not.toBeNull();
+    });
+
+    it('reports ready even when no vault is open', async () => {
+      const { requestClose } = setup({});
+
+      await expect(requestClose()).resolves.toEqual({});
+    });
   });
 });

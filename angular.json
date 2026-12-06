@@ -105,6 +105,7 @@
               "apps/desktop-renderer/src/markdown-reading.css",
               "apps/desktop-renderer/src/rich-content.css",
               "apps/desktop-renderer/src/menu.css",
+              "apps/desktop-renderer/src/file-explorer.css",
               "apps/desktop-renderer/src/modal.css",
               "apps/desktop-renderer/src/settings.css",
               "apps/desktop-renderer/src/properties.css",

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -10,18 +11,19 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import type { LeafSnapshot, TabsSnapshot } from '@mycel/api-v2';
-import { Icon } from '../icons/icon';
+import type { TabsSnapshot, WorkspaceLeaf } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
 import { createLeafMenu } from './leaf-actions';
 import { leafMenuItems } from './leaf-menu-items';
 import { LeafSlot } from './leaf-slot';
+import { TabHeaderSlot } from './tab-header-slot';
 import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from './tab-drag';
 
 /**
  * Eine Tab-Gruppe: Tab-Leiste und darunter die Tabs als reines DOM. Strukturklassen wie in der
  * Theme-Doku (`workspace-tabs`, `workspace-tab-header`, `workspace-tab-container`), damit Themes
- * greifen (Bauplan 6.3); deshalb ohne View-Kapselung (Bauplan 4.1, Regel 5).
+ * greifen (Bauplan 6.3); deshalb ohne View-Kapselung (Bauplan 4.1, Regel 5). Die Tab-Köpfe selbst
+ * sind reines DOM aus API v2, weil Plugins sie verändern; die Gruppe hört nur auf ihre Ereignisse.
  *
  * Tabs lassen sich ziehen (Bauplan 5, P1): in der Leiste umsortieren, in eine andere Gruppe legen,
  * an den Rand eines Bereichs zum Teilen und aus dem Fenster heraus in ein eigenes Fenster. Das
@@ -30,7 +32,7 @@ import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from 
  */
 @Component({
   selector: 'my-tab-group',
-  imports: [Icon, LeafSlot],
+  imports: [LeafSlot, TabHeaderSlot],
   templateUrl: './tab-group.html',
   styleUrl: './tab-group.css',
   encapsulation: ViewEncapsulation.None,
@@ -61,52 +63,78 @@ export class TabGroup {
   );
 
   constructor() {
+    // Die Einfügemarke sitzt an den Köpfen, die Angular nicht selbst zeichnet.
+    effect(() => this.markDropPosition(this.dropIndex(), this.leafIds()));
     // Im Capture-Schritt, damit Views wie der Editor einen gezogenen Tab nicht als Text ablegen.
     afterNextRender(() => this.listenForContentDrops());
   }
 
-  protected activateLeaf(leaf: LeafSnapshot): void {
-    const workspace = this.session.workspace();
-    const target = workspace?.getLeafById(leaf.id);
-    if (workspace && target) workspace.setActiveLeaf(target);
+  /** Ein Klick irgendwo auf den Kopf zeigt den Tab, der Schließen-Knopf schließt ihn. */
+  protected clickHeader(event: MouseEvent): void {
+    const leaf = this.leafOfEvent(event);
+    if (!leaf) return;
+    if (leaf.tabHeader.closeEl.contains(event.target as Node)) leaf.detach();
+    else leaf.workspace.setActiveLeaf(leaf);
   }
 
-  protected closeLeaf(leaf: LeafSnapshot): void {
-    this.session.workspace()?.getLeafById(leaf.id)?.detach();
+  /** Die mittlere Maustaste schließt. */
+  protected auxClickHeader(event: MouseEvent): void {
+    if (event.button === 1) this.leafOfEvent(event)?.detach();
   }
 
-  protected openLeafMenu(event: MouseEvent, leaf: LeafSnapshot): void {
-    const workspace = this.session.workspace();
+  protected openLeafMenu(event: MouseEvent): void {
     const workbench = this.session.workbench();
-    const target = workspace?.getLeafById(leaf.id);
-    if (!workspace || !workbench || !target) return;
+    const leaf = this.leafOfEvent(event);
+    if (!workbench || !leaf) return;
     const report = (error: unknown) => this.session.error.set(String(error));
-    createLeafMenu(
-      workspace,
-      target,
+    const menu = createLeafMenu(
+      leaf.workspace,
+      leaf,
       workbench.icons,
       report,
       workbench.bookmarks,
-      leafMenuItems(workbench, target),
-    ).showAtMouseEvent(event);
+      leafMenuItems(workbench, leaf),
+    );
+    const path = leaf.getViewState().state?.['file'];
+    const file = typeof path === 'string' ? this.session.vault()?.getFile(path) : null;
+    if (file) workbench.fileMenus.contribute(menu, { entry: file, source: 'tab-header', leaf });
+    menu.showAtMouseEvent(event);
   }
 
-  protected startDrag(event: DragEvent, leaf: LeafSnapshot): void {
-    this.drag.start(event, leaf.id);
+  protected startDrag(event: DragEvent): void {
+    const leaf = this.leafOfEvent(event);
+    if (leaf) this.drag.start(event, leaf.id);
   }
 
   /** Außerhalb jedes Fensters losgelassen: Der Tab bekommt ein eigenes Fenster. */
-  protected endDrag(event: DragEvent, leaf: LeafSnapshot): void {
+  protected endDrag(event: DragEvent): void {
     this.drag.end();
     const view = (event.target as Node | null)?.ownerDocument?.defaultView;
-    const workspace = this.session.workspace();
-    const target = workspace?.getLeafById(leaf.id);
-    if (!view || !workspace || !target || !droppedOutside(event, view)) return;
-    workspace.moveLeafToWindow(target, {
+    const leaf = this.leafOfEvent(event);
+    if (!view || !leaf || !droppedOutside(event, view)) return;
+    leaf.workspace.moveLeafToWindow(leaf, {
       x: event.screenX,
       y: event.screenY,
       width: Math.max(400, Math.round(view.innerWidth * 0.6)),
       height: Math.max(300, Math.round(view.innerHeight * 0.6)),
+    });
+  }
+
+  /** Der Tab, zu dessen Kopf das Ziel eines Ereignisses gehört. */
+  private leafOfEvent(event: Event): WorkspaceLeaf | null {
+    // Ohne `instanceof`: Popouts haben eigene Konstruktoren, und Textknoten haben kein `closest`.
+    const target = event.target as Node | null;
+    const el = target && 'closest' in target ? (target as Element) : target?.parentElement;
+    const id = el?.closest<HTMLElement>('.workspace-tab-header')?.dataset['leafId'];
+    return id ? (this.session.workspace()?.getLeafById(id) ?? null) : null;
+  }
+
+  private markDropPosition(index: number | null, ids: readonly string[]): void {
+    const workspace = this.session.workspace();
+    ids.forEach((id, position) => {
+      const classes = workspace?.getLeafById(id)?.tabHeader.el.classList;
+      classes?.toggle('is-drop-before', index === position);
+      classes?.toggle('is-drop-after', position === ids.length - 1 && index === ids.length);
     });
   }
 

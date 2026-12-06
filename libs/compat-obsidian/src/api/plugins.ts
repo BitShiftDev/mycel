@@ -9,6 +9,7 @@ import type { App } from './app';
 import { BookmarksInstance, type BookmarksSource } from './bookmarks-instance';
 import { Events } from './events';
 import type { Plugin, PluginManifest } from './plugin';
+import type { GraphViews } from '../workspace/graph-internals';
 
 /**
  * Was `app.plugins` über die Community-Plugins wissen muss. `CommunityPlugins` meldet sich damit
@@ -165,6 +166,13 @@ export interface InternalPluginWrapper {
   enable(): Promise<void>;
   disable(): Promise<void>;
   load(): Promise<void>;
+  /** Nur bei Canvas und Graph, siehe `createEmbeddedCanvas` und `createGraphViews`. */
+  readonly views?: Partial<CanvasViews & GraphViews>;
+}
+
+/** Die Fabriken der Ansichten, die das Canvas bei Obsidian anmeldet. */
+export interface CanvasViews {
+  canvas(leaf: unknown): unknown;
 }
 
 /**
@@ -244,9 +252,56 @@ class BasesInstance extends CorePluginInstance {
   };
 }
 
+/**
+ * Der Schnellwechsler mit der Klasse seines Dialogs. Hover Editor wickelt `open` ein, um dem
+ * Dialog einen zweiten Weg (Popover) zu geben. Mycels Schnellwechsler ist ein eigener Dialog
+ * (`switcherPlugin`) und nutzt diese Klasse nicht; Eingriffe bleiben ohne Wirkung.
+ */
+class QuickSwitcherModal {
+  instructionsEl: HTMLElement | null = null;
+  chooser = { values: [] as unknown[], selectedItem: 0 };
+
+  open(): void {}
+
+  close(): void {}
+
+  setInstructions(_instructions: readonly unknown[]): void {}
+}
+
+class SwitcherInstance extends CorePluginInstance {
+  readonly QuickSwitcherModal = QuickSwitcherModal;
+}
+
+/**
+ * Die Seitenvorschau mit den beiden Methoden, die Hover Editor an der Klasse einwickelt. Mycels
+ * Vorschau hängt an `workbench.hoverLinks`; die Methoden hier tun nichts.
+ */
+class PagePreviewInstance extends CorePluginInstance {
+  onHoverLink(_event: unknown, ..._rest: unknown[]): void {}
+
+  onLinkHover(..._args: unknown[]): void {}
+}
+
+/** Der Dateibaum zeigt Einträge, etwa auf Wunsch eines Plugins. */
+class FileExplorerInstance extends CorePluginInstance {
+  readonly #reveal: (path: string) => unknown;
+
+  constructor(name: string, reveal: (path: string) => unknown) {
+    super('file-explorer', name, () => ({}));
+    this.#reveal = reveal;
+  }
+
+  revealInFolder(file: { readonly path: string }): void {
+    this.#reveal(file.path);
+  }
+}
+
 /** Weitere Quellen für Kern-Plugins mit eigener Instanz. */
 export interface InternalPluginSources {
   readonly bookmarks?: BookmarksSource;
+  readonly revealFile?: (path: string) => unknown;
+  readonly canvasViews?: CanvasViews;
+  readonly graphViews?: GraphViews;
 }
 
 function createInstance(
@@ -256,8 +311,18 @@ function createInstance(
   sources: InternalPluginSources,
 ): InternalPluginInstance {
   if (id === 'bookmarks') return new BookmarksInstance(name, sources.bookmarks ?? (() => null));
+  if (id === 'file-explorer') {
+    return new FileExplorerInstance(name, sources.revealFile ?? (() => undefined));
+  }
   const parse = OPTION_PARSERS[id];
-  const Instance = id === 'bases' ? BasesInstance : CorePluginInstance;
+  const Instance =
+    id === 'bases'
+      ? BasesInstance
+      : id === 'switcher'
+        ? SwitcherInstance
+        : id === 'page-preview'
+          ? PagePreviewInstance
+          : CorePluginInstance;
   return new Instance(id, name, () => (parse ? { ...parse(source(id)) } : {}));
 }
 
@@ -268,16 +333,22 @@ const ignore = (): Promise<void> => Promise.resolve();
  * damit vor allem, ob ein Kern-Plugin aktiv ist und welche Einstellungen es hat. Kern-Plugins ohne
  * Gegenstück in Mycel sind aus; unbekannte IDs liefern `null`. Die Instanzen tragen `id`,
  * `name` und `options` (für `daily-notes` und `templates` aus deren Einstellungsdateien); die
- * Lesezeichen zusätzlich ihre Einträge ({@link BookmarksInstance}). Methoden der übrigen
- * Kern-Plugins fehlen noch.
+ * Lesezeichen zusätzlich ihre Einträge ({@link BookmarksInstance}), der Dateibaum
+ * `revealInFolder`. Methoden der übrigen Kern-Plugins fehlen noch.
  */
 export class InternalPlugins {
   readonly plugins: Record<string, InternalPluginWrapper>;
+  /**
+   * Inoffiziell (Stufe 3): welche Kern-Plugins an sind, wie `core-plugins.json` (make.md fragt so
+   * nach `sync`). Mycel schreibt die Datei nicht; die Tabelle gibt den festen Stand wieder.
+   */
+  readonly config: Record<string, boolean>;
 
   constructor(
     options: InternalPluginOptionsSource = () => ({}),
     sources: InternalPluginSources = {},
   ) {
+    this.config = Object.fromEntries(INTERNAL_PLUGINS.map(([id, , enabled]) => [id, enabled]));
     this.plugins = Object.fromEntries(
       INTERNAL_PLUGINS.map(([id, name, enabled]) => [
         id,
@@ -288,6 +359,8 @@ export class InternalPlugins {
           enable: ignore,
           disable: ignore,
           load: ignore,
+          ...(id === 'canvas' && sources.canvasViews ? { views: sources.canvasViews } : {}),
+          ...(id === 'graph' && sources.graphViews ? { views: sources.graphViews } : {}),
         },
       ]),
     );

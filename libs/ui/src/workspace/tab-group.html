@@ -4,57 +4,16 @@
   (dragleave)="leaveHeaders($event)"
   (drop)="dropOnHeaders($event)"
 >
-  <div #headerList class="workspace-tab-header-container-inner">
-    @for (leaf of group().leaves; track leaf.id; let index = $index, last = $last) {
-      <div
-        class="workspace-tab-header"
-        draggable="true"
-        [class.is-active]="leaf.id === group().current"
-        [class.mod-active]="leaf.active"
-        [class.mod-pinned]="leaf.pinned"
-        [class.is-drop-before]="dropIndex() === index"
-        [class.is-drop-after]="last && dropIndex() === index + 1"
-        [attr.data-type]="leaf.viewType"
-        [attr.data-leaf-id]="leaf.id"
-        (dragstart)="startDrag($event, leaf)"
-        (dragend)="endDrag($event, leaf)"
-        (contextmenu)="openLeafMenu($event, leaf)"
-        (auxclick)="$event.button === 1 && closeLeaf(leaf)"
-      >
-        <div class="workspace-tab-header-inner">
-          <div
-            class="workspace-tab-header-inner-icon"
-            aria-hidden="true"
-            [myIcon]="leaf.icon"
-          ></div>
-          <button
-            type="button"
-            class="workspace-tab-header-inner-title"
-            [attr.title]="leaf.title"
-            [attr.aria-current]="leaf.id === group().current ? 'page' : null"
-            (click)="activateLeaf(leaf)"
-          >
-            {{ leaf.title }}
-          </button>
-          @if (leaf.pinned) {
-            <div
-              class="workspace-tab-header-status-icon"
-              aria-label="Angeheftet"
-              [myIcon]="'pin'"
-            ></div>
-          }
-          <button
-            type="button"
-            class="workspace-tab-header-inner-close-button"
-            [attr.aria-label]="'Tab „' + leaf.title + '“ schließen'"
-            (click)="closeLeaf(leaf)"
-          >
-            <span aria-hidden="true" [myIcon]="'x'"></span>
-          </button>
-        </div>
-      </div>
-    }
-  </div>
+  <div
+    #headerList
+    class="workspace-tab-header-container-inner"
+    [myTabHeaderSlot]="leafIds()"
+    (click)="clickHeader($event)"
+    (auxclick)="auxClickHeader($event)"
+    (contextmenu)="openLeafMenu($event)"
+    (dragstart)="startDrag($event)"
+    (dragend)="endDrag($event)"
+  ></div>
 </div>
 <div class="workspace-tab-content">
   <div #content class="workspace-tab-container" [myLeafSlot]="leafIds()"></div>

@@ -1,5 +1,13 @@
-import type { LayoutWindow, WorkspaceLayout } from '@mycel/api-v2';
+import type {
+  LayoutLeaf,
+  LayoutSplit,
+  LayoutTabs,
+  LayoutWindow,
+  SplitDirection,
+  WorkspaceLayout,
+} from '@mycel/api-v2';
 import { Events } from '../api/events';
+import { notSupported } from '../api/not-supported';
 
 /**
  * Knoten des Workspace-Baums, wie `obsidian.d.ts` sie deklariert (Bauplan 6.2, Stufe 2). Plugins
@@ -7,8 +15,11 @@ import { Events } from '../api/events';
  * (`leaf.getRoot() === workspace.leftSplit`)? In welchem Fenster liegt er
  * (`leaf.getContainer().doc`)? Dazu Ein- und Ausklappen der Seitenleisten.
  *
- * Mycel bildet nur die Wurzeln ab: Hauptbereich, beide Seitenleisten, eigene Fenster. Innere
- * Teilungen und Tab-Gruppen als eigene Objekte fehlen noch.
+ * Der Baum ist eine Sicht auf das Layout-Modell: `children` und `parent` lesen bei jedem Zugriff
+ * den aktuellen Stand, die Hüllen je Knoten bleiben dieselben. Umbauen lässt sich das Layout
+ * darüber nicht (`insertChild` und Verwandte gelten nur für freie Teilungen); das Elements
+ * innerer Teilungen hängt nirgends, die Oberfläche zeichnet Angular (Bauplan 4.1). Dazu kommen
+ * freie Teilungen, die Plugins selbst erzeugen und in ihr DOM hängen.
  */
 export abstract class WorkspaceItem extends Events {
   /** Die Wurzel, in der der Knoten hängt: Hauptbereich, Seitenleiste oder eigenes Fenster. */
@@ -16,31 +27,166 @@ export abstract class WorkspaceItem extends Events {
 
   /** Der Bereich mit Fenster und Dokument, in dem der Knoten hängt. */
   abstract getContainer(): WorkspaceContainer;
+
+  /**
+   * Der direkte Elternknoten; die Wurzeln (Hauptbereich, Seitenleisten, Fenster) haben keinen.
+   * Zuweisen merkt sich den Wert nur für diese Hülle, das Layout bleibt unberührt.
+   */
+  get parent(): WorkspaceParent {
+    if (overriddenParents.has(this)) return overriddenParents.get(this)!;
+    const loose = parents.get(this);
+    if (loose) return loose;
+    const binding = bindings.get(this);
+    return (binding?.tree.parentOf(binding.node) ?? null) as WorkspaceParent;
+  }
+
+  set parent(value: WorkspaceParent) {
+    overriddenParents.set(this, value);
+  }
 }
 
-export abstract class WorkspaceParent extends WorkspaceItem {}
+export abstract class WorkspaceParent extends WorkspaceItem {
+  /** Die Kinder: Tabs bei Tab-Gruppen, Teilungen und Tab-Gruppen sonst, Fenster beim Floating. */
+  abstract get children(): WorkspaceItem[];
+}
 
+/** Was der Workspace dem Baum aus dem Layout-Modell beisteuert. */
+export interface LayoutTree {
+  /** Die Hüllen der Kinder: Tabs bei Tab-Gruppen, Teilungen und Tab-Gruppen sonst. */
+  childrenOf(node: LayoutSplit | LayoutTabs): WorkspaceItem[];
+  /** Die Hülle des Elternknotens; `null` bei Wurzeln und Tabs, die nicht im Layout hängen. */
+  parentOf(node: LayoutSplit | LayoutTabs | LayoutLeaf): WorkspaceParent | null;
+}
+
+interface Binding {
+  readonly node: LayoutSplit | LayoutTabs | LayoutLeaf;
+  readonly tree: LayoutTree;
+}
+
+/** Welcher Knoten des Layout-Modells hinter einer Hülle steckt. */
+const bindings = new WeakMap<WorkspaceItem, Binding>();
+const overriddenParents = new WeakMap<WorkspaceItem, WorkspaceParent>();
+
+/** Verbindet eine Hülle mit ihrem Knoten im Layout-Modell. */
+export function bindToLayout(
+  item: WorkspaceItem,
+  node: LayoutSplit | LayoutTabs | LayoutLeaf,
+  tree: LayoutTree,
+): void {
+  bindings.set(item, { node, tree });
+}
+
+/** Was eine freie Teilung vom Workspace braucht. */
+export interface SplitHost {
+  createSplitElement(direction: SplitDirection): HTMLElement;
+}
+
+/** In welcher freien Teilung ein Knoten hängt. */
+const parents = new WeakMap<WorkspaceItem, WorkspaceSplit>();
+
+const looseChildrenOf = new WeakMap<WorkspaceSplit, WorkspaceItem[] | null>();
+
+/** Ob die Teilung ein Plugin selbst erzeugt hat und es nicht die des Layouts ist. */
+export function isLooseSplit(split: WorkspaceSplit): boolean {
+  return looseChildrenOf.get(split) != null;
+}
+
+/** Löst einen Knoten aus der freien Teilung, in der er hängt, falls er in einer hängt. */
+export function removeFromLooseSplit(item: WorkspaceItem): void {
+  parents.get(item)?.removeChild(item);
+}
+
+/**
+ * Eine Teilung. Die des Layouts sind nur Hüllen. Inoffiziell (Bauplan 6.2, Stufe 3) erzeugen
+ * Plugins mit `new WorkspaceSplit(app.workspace, 'vertical')` freie Teilungen, füllen sie mit
+ * freien Tabs und hängen `containerEl` selbst ein (Excalidraw).
+ */
 export class WorkspaceSplit extends WorkspaceParent {
-  constructor(readonly containerEl: HTMLElement) {
+  readonly containerEl: HTMLElement;
+  /** Nur bei freien Teilungen; die des Layouts folgen dem Modell. */
+  readonly #loose: WorkspaceItem[] | null;
+
+  constructor(source: HTMLElement | SplitHost, direction: SplitDirection = 'vertical') {
     super();
+    if ('createSplitElement' in source) {
+      this.containerEl = source.createSplitElement(direction);
+      this.#loose = [];
+    } else {
+      this.containerEl = source;
+      this.#loose = null;
+    }
+    looseChildrenOf.set(this, this.#loose);
+  }
+
+  /** Bei freien Teilungen die eingehängten Knoten, sonst die Kinder im Layout. */
+  get children(): WorkspaceItem[] {
+    if (this.#loose) return this.#loose;
+    const binding = bindings.get(this);
+    return binding && binding.node.type !== 'leaf' ? binding.tree.childrenOf(binding.node) : [];
+  }
+
+  insertChild(index: number, child: WorkspaceItem): void {
+    const children = this.#looseChildren('insertChild');
+    removeFromLooseSplit(child);
+    const at = index < 0 ? children.length : Math.min(index, children.length);
+    const element = (child as { readonly containerEl?: HTMLElement }).containerEl;
+    if (element) this.containerEl.insertBefore(element, this.containerEl.children[at] ?? null);
+    children.splice(at, 0, child);
+    parents.set(child, this);
+  }
+
+  removeChild(child: WorkspaceItem): void {
+    const children = this.#looseChildren('removeChild');
+    const index = children.indexOf(child);
+    if (index < 0) return;
+    children.splice(index, 1);
+    parents.delete(child);
+    (child as { readonly containerEl?: HTMLElement }).containerEl?.remove();
+  }
+
+  replaceChild(index: number, child: WorkspaceItem): void {
+    const previous = this.#looseChildren('replaceChild')[index];
+    if (previous) this.removeChild(previous);
+    this.insertChild(index, child);
+  }
+
+  #looseChildren(method: string): WorkspaceItem[] {
+    return this.#loose ?? notSupported(`WorkspaceSplit.${method} in den Teilungen des Layouts`);
   }
 
   getRoot(): WorkspaceItem {
-    return this;
+    return this.parent?.getRoot() ?? this;
   }
 
   getContainer(): WorkspaceContainer {
-    throw new Error('Diese Teilung gehört zu keinem Fenster.');
+    const root = this.getRoot();
+    if (root === this) throw new Error('Diese Teilung gehört zu keinem Fenster.');
+    return root.getContainer();
   }
 }
 
+/** Eine Tab-Gruppe im Layout; Plugins sehen sie über `leaf.parent`. */
 export class WorkspaceTabs extends WorkspaceParent {
+  /** Die Tabs der Gruppe in Reihenfolge der Tab-Köpfe. */
+  get children(): WorkspaceItem[] {
+    const binding = bindings.get(this);
+    return binding?.node.type === 'tabs' ? binding.tree.childrenOf(binding.node) : [];
+  }
+
+  /** Inoffiziell (Stufe 3): Index des gezeigten Tabs. */
+  get currentTab(): number {
+    const binding = bindings.get(this);
+    return binding?.node.type === 'tabs' ? binding.node.current : 0;
+  }
+
   getRoot(): WorkspaceItem {
-    return this;
+    return this.parent?.getRoot() ?? this;
   }
 
   getContainer(): WorkspaceContainer {
-    throw new Error('Diese Tab-Gruppe gehört zu keinem Fenster.');
+    const root = this.getRoot();
+    if (root === this) throw new Error('Diese Tab-Gruppe gehört zu keinem Fenster.');
+    return root.getContainer();
   }
 }
 

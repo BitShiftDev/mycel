@@ -62,7 +62,10 @@ export {
   type ThemeInfo,
   type ThemeManifest,
   type ThemeMode,
+  type LayoutLeaf,
   type LayoutRootSide,
+  type LayoutSplit,
+  type LayoutTabs,
   type LayoutWindow,
   type LeafMode,
   type LinkCounts,
@@ -283,6 +286,23 @@ export { EmptyView, MissingView } from './views/builtin-views';
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
 export { ViewRegistry } from './views/view-registry';
 export { Workspace, type WorkspaceEvent, type WorkspaceOptions } from './workspace/workspace';
+export { FileExplorerItem } from './file-explorer/file-explorer-item';
+export {
+  FILE_EXPLORER_HOVER_SOURCE,
+  FILE_EXPLORER_VIEW_TYPE,
+  FileExplorerView,
+  renameInFileExplorer,
+  revealInFileExplorer,
+  type FileExplorerOptions,
+} from './file-explorer/file-explorer-view';
+export {
+  FileMenus,
+  type FileMenuContext,
+  type FileMenuContributor,
+  type FileMenuSource,
+} from './menu/file-menus';
+export { placeElements } from './workbench/place-elements';
+export { TabHeader, type TabHeaderState } from './workspace/tab-header';
 export { WorkspaceLeaf } from './workspace/workspace-leaf';
 export type {
   DockSnapshot,
@@ -349,11 +369,31 @@ export {
 } from './libraries/external-libraries';
 export type { ScriptLoader, ScriptOptions } from './libraries/script-loader';
 export {
+  entrySize,
   markdownViewsOf,
   readCurrent,
   saveOpenEditors,
+  UNDO_SNAPSHOT_LIMIT,
   VaultChanges,
 } from './editor/vault-changes';
+export { confirmDialog, type ConfirmDialogOptions } from './modal/confirm-dialog';
+export { FileActions, type FileActionsOptions } from './file-explorer/file-actions';
+export {
+  availableChildPath,
+  childPath,
+  entryNameProblem,
+  isLinkable,
+  nameProblemIn,
+} from './file-explorer/entry-names';
+export {
+  FileOperations,
+  isInside,
+  topLevelEntries,
+  type FileOperationsHost,
+  type OperationResult,
+  type TrashResult,
+} from './file-explorer/file-operations';
+export { MoveTargetModal, rankFolders } from './file-explorer/move-target-modal';
 export {
   collapseDiff,
   DEFAULT_FILE_RECOVERY_SETTINGS,

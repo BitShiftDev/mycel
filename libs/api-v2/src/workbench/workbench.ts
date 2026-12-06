@@ -10,6 +10,7 @@ import { IconRegistry } from '../icons/icon-registry';
 import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
+import { FileMenus } from '../menu/file-menus';
 import { PostProcessorRegistry } from '../markdown/post-processors';
 import type { Properties } from '../properties/properties';
 import { ViewRegistry } from '../views/view-registry';
@@ -76,6 +77,8 @@ export class Workbench {
   readonly settingTabs = new ContributionList<SettingTabContribution>();
   /** View-Typen und Dateiendungen, die der Workspace öffnen kann. */
   readonly views = new ViewRegistry();
+  /** Beiträge zu den Kontextmenüs von Dateien und Ordnern. */
+  readonly fileMenus = new FileMenus();
   readonly icons: IconRegistry;
   /** Post-Processor-Kette der Leseansicht, für eigene Funktionen und Plugins. */
   readonly postProcessors = new PostProcessorRegistry();

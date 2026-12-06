@@ -11,7 +11,31 @@ export const VAULT_CHANNELS = {
   call: 'mycel:vault:call',
   /** Main → Renderer: Änderungen auf der Festplatte, gesammelt als {@link VaultChange}[]. */
   changed: 'mycel:vault:changed',
+  /** Renderer → Main: die zuletzt geöffneten Vaults, neueste zuerst ({@link RecentVault}[]). */
+  recent: 'mycel:vault:recent',
+  /** Renderer → Main: einen Vault aus der Liste der zuletzt geöffneten entfernen (Pfad). */
+  forgetRecent: 'mycel:vault:forget-recent',
+  /** Main → Renderer: Das Fenster soll schließen; erst sichern, dann {@link closeReady} melden. */
+  closeRequest: 'mycel:window:close-request',
+  /** Renderer → Main: Alles ist gesichert, das Fenster darf schließen ({@link CloseReport}). */
+  closeReady: 'mycel:window:close-ready',
 } as const;
+
+/** Ein Eintrag der Liste zuletzt geöffneter Vaults (Bauplan 9.1, Punkt 8). */
+export interface RecentVault {
+  /** Absoluter Pfad des Vault-Ordners. */
+  readonly path: string;
+  /** Ordnername, wie er angezeigt wird. */
+  readonly name: string;
+  /** Zeitpunkt des letzten Öffnens, Millisekunden seit 1970. */
+  readonly openedAt: number;
+}
+
+/** Antwort des Renderers auf {@link VAULT_CHANNELS.closeRequest}. */
+export interface CloseReport {
+  /** Klartext, wenn das Sichern scheiterte; der Main-Prozess fragt dann nach. */
+  readonly error?: string;
+}
 
 /** Methoden des {@link VaultAdapter}, die über IPC erreichbar sind. */
 export const VAULT_METHODS = [

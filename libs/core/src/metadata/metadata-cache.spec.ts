@@ -89,6 +89,20 @@ describe('MetadataCache', () => {
     expect(events.at(-1)).toBe('resolved');
   });
 
+  it('zieht eine eben angelegte Notiz auf Wunsch vor und meldet sie nur einmal', async () => {
+    const { vault, cache, events } = await setup({});
+    await cache.initialize();
+    events.length = 0;
+
+    const file = await vault.create('neu.md', '[[a]]');
+    await cache.ensureIndexed(file);
+
+    expect(cache.getCache('neu.md')?.links).toHaveLength(1);
+    expect(cache.ensureIndexed(file)).toBeNull();
+    await cache.whenIdle();
+    expect(events.filter((event) => event === 'changed neu.md')).toHaveLength(1);
+  });
+
   it('übernimmt Änderungen einer Notiz', async () => {
     const { vault, cache, events } = await setup({ 'a.md': '[[b]]', 'b.md': '' });
     await cache.initialize();

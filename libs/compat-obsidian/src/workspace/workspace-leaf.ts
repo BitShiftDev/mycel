@@ -5,7 +5,7 @@ import type { TFile } from '../vault/files';
 import { internalViewOf } from './internal-view';
 import { setLeafApp } from './leaf-context';
 import type { View } from './view';
-import { WorkspaceItem, type WorkspaceContainer } from './workspace-items';
+import { removeFromLooseSplit, WorkspaceItem, type WorkspaceContainer } from './workspace-items';
 import { hostOf, pluginViewOf } from './view-host';
 
 /** Zustand eines Tabs, wie `ViewState` in `obsidian.d.ts`. */
@@ -30,6 +30,8 @@ export interface LeafOwner {
   readonly app: App;
   setActiveLeaf(leaf: WorkspaceLeaf): void;
   viewTypeForExtension(extension: string): string | null;
+  /** Wartet auf die Metadaten einer Notiz, falls sie noch fehlen; sonst `null`. */
+  pendingMetadata(file: TFile): Promise<void> | null;
   /** Wurzel des Tabs im Workspace-Baum: Hauptbereich, Seitenleiste oder eigenes Fenster. */
   rootOf(leaf: LeafRuntime): WorkspaceItem;
   containerOf(leaf: LeafRuntime): WorkspaceContainer;
@@ -61,11 +63,18 @@ export class WorkspaceLeaf extends WorkspaceItem {
   readonly #owner: LeafOwner;
   #pending: WorkspaceView | null = null;
 
-  constructor(leaf: LeafRuntime, owner: LeafOwner) {
+  /**
+   * Der Workspace hüllt seine Tabs mit `(tab, owner)` ein. Plugins erzeugen inoffiziell (Stufe 3)
+   * mit `new WorkspaceLeaf(app)` einen freien Tab außerhalb des Layouts.
+   */
+  constructor(source: LeafRuntime | App, owner?: LeafOwner) {
     super();
-    this.#leaf = leaf;
-    this.#owner = owner;
-    setLeafApp(this, owner.app);
+    const bound = owner
+      ? { runtime: source as LeafRuntime, owner }
+      : (source as App).workspace.adoptLooseLeaf(this);
+    this.#leaf = bound.runtime;
+    this.#owner = bound.owner;
+    setLeafApp(this, this.#owner.app);
   }
 
   getRoot(): WorkspaceItem {
@@ -95,6 +104,26 @@ export class WorkspaceLeaf extends WorkspaceItem {
     return pluginViewOf(view) ?? internalViewOf(this, view);
   }
 
+  /** Inoffiziell (Stufe 3): `.workspace-tab-header` des Tabs. */
+  get tabHeaderEl(): HTMLElement {
+    return this.#leaf.tabHeader.el;
+  }
+
+  /** Inoffiziell (Stufe 3): das Icon im Tab-Kopf. */
+  get tabHeaderInnerIconEl(): HTMLElement {
+    return this.#leaf.tabHeader.iconEl;
+  }
+
+  /** Inoffiziell (Stufe 3): der Titel im Tab-Kopf. */
+  get tabHeaderInnerTitleEl(): HTMLElement {
+    return this.#leaf.tabHeader.titleEl;
+  }
+
+  /** Inoffiziell (Stufe 3): Zeichen hinter dem Titel, etwa „angeheftet“. */
+  get tabHeaderStatusContainerEl(): HTMLElement {
+    return this.#leaf.tabHeader.statusEl;
+  }
+
   getViewState(): ViewState {
     const { type, state, pinned } = this.#leaf.getViewState();
     return {
@@ -107,13 +136,16 @@ export class WorkspaceLeaf extends WorkspaceItem {
   async setViewState(viewState: ViewState, _eState?: unknown): Promise<void> {
     // Plugins halten Tabs über das Schließen hinaus fest (Markmind setzt beim Entladen noch den
     // Zustand); ein geschlossener Tab nimmt nichts mehr an, statt zu werfen.
-    if (this.#leaf.workspace.getLeafById(this.#leaf.id) !== this.#leaf) return;
+    if (!this.#leaf.workspace.isOpen(this.#leaf)) return;
     await this.#leaf.setViewState({
       type: viewState.type,
       ...(viewState.state ? { state: viewState.state } : {}),
       ...(viewState.pinned === undefined ? {} : { pinned: viewState.pinned }),
     });
-    if (viewState.active) this.#owner.setActiveLeaf(this);
+    // Manche Views schließen ihren Tab schon beim Setzen des Zustands wieder (Copilot).
+    if (viewState.active && this.#leaf.workspace.isOpen(this.#leaf)) {
+      this.#owner.setActiveLeaf(this);
+    }
   }
 
   /** Öffnet eine Datei in diesem Tab mit der View, die für ihre Endung registriert ist. */
@@ -122,6 +154,10 @@ export class WorkspaceLeaf extends WorkspaceItem {
     if (!type) {
       throw new Error(`Für Dateien mit der Endung „${file.extension}“ gibt es keine Ansicht.`);
     }
+    // Plugins entscheiden beim Öffnen am Frontmatter, welche View sie zeigen (Excalidraw); eine
+    // eben angelegte Notiz muss dafür schon im Index stehen.
+    const pending = this.#owner.pendingMetadata(file);
+    if (pending) await pending;
     await this.setViewState({
       type,
       state: { ...openState.state, file: file.path },
@@ -161,6 +197,7 @@ export class WorkspaceLeaf extends WorkspaceItem {
   }
 
   detach(): void {
+    removeFromLooseSplit(this);
     this.#leaf.detach();
   }
 

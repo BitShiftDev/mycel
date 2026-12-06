@@ -50,6 +50,83 @@
   background: var(--interactive-accent-hover);
 }
 
+/* Zuletzt geöffnete Vaults: ganze Zeile ist Trefferfläche, Entfernen steht daneben (Bauplan 9.1). */
+.mycel-recent {
+  margin-top: 24px;
+  min-width: 320px;
+  max-width: 480px;
+  text-align: left;
+}
+
+.mycel-recent h2 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.mycel-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mycel-recent li {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.mycel-recent button {
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-recent button:hover:not(:disabled),
+.mycel-recent button:focus-visible {
+  background: var(--background-modifier-hover);
+}
+
+.mycel-recent button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.mycel-recent button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mycel-recent-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.mycel-recent-name {
+  font-weight: 600;
+}
+
+.mycel-recent-path {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mycel-recent-forget {
+  flex: 0 0 36px;
+  color: var(--text-muted);
+  font-size: 1.25rem;
+}
+
 .mycel-error-banner {
   padding: 6px 12px;
   background: var(--background-modifier-error);

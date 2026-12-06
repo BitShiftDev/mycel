@@ -52,3 +52,10 @@ export function toggleFileBookmark(
   if (existing) removeBookmark(bookmarks, document, existing);
   else addBookmark(bookmarks, document, { type: 'file', path, ...(subpath ? { subpath } : {}) });
 }
+
+/** Wie {@link toggleFileBookmark}, für einen Ordner. */
+export function toggleFolderBookmark(bookmarks: Bookmarks, document: Document, path: string): void {
+  const existing = bookmarks.findFolder(path);
+  if (existing) removeBookmark(bookmarks, document, existing);
+  else addBookmark(bookmarks, document, { type: 'folder', path });
+}

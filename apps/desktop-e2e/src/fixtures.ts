@@ -23,20 +23,28 @@ interface AppFixtures {
   consoleErrors: string[];
 }
 
+/**
+ * Startet die App mit dem Profil in `userDataDir`. Tests, die einen Neustart brauchen, rufen das
+ * mehrmals mit demselben Ordner auf; sonst startet die Fixture `app` je Test ein frisches Profil.
+ */
+export async function launchMycel(userDataDir: string): Promise<ElectronApplication> {
+  if (!existsSync(packagedApp ?? mainEntry)) {
+    throw new Error(`${packagedApp ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
+  }
+  return electron.launch({
+    ...(packagedApp
+      ? { executablePath: path.resolve(root, packagedApp), args: [] }
+      : { args: [root] }),
+    cwd: root,
+    env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: userDataDir },
+  });
+}
+
 export const test = base.extend<AppFixtures>({
   app: async ({}, use) => {
-    if (!existsSync(packagedApp ?? mainEntry)) {
-      throw new Error(`${packagedApp ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
-    }
     // Frisches Profil je Test: unabhängig von einer offenen Mycel-Instanz und vom echten Profil.
     const userDataDir = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-profile-'));
-    const app = await electron.launch({
-      ...(packagedApp
-        ? { executablePath: path.resolve(root, packagedApp), args: [] }
-        : { args: [root] }),
-      cwd: root,
-      env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: userDataDir },
-    });
+    const app = await launchMycel(userDataDir);
     try {
       await use(app);
     } finally {
