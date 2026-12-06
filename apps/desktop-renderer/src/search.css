@@ -3,15 +3,11 @@
  * link-panes.css; hier nur Suchfeld, Werkzeugleiste und Hilfe. Klassen wie in der Theme-Doku
  * (`search-input-container`, `search-results-info` …), Farben nur über Rollen (Bauplan 7).
  */
-.workspace-leaf-content[data-type='search'] > .view-content {
-  padding: 4px 0;
-}
-
 .search-row {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px 6px;
+  padding: 0 0 6px;
 }
 
 .search-input-container {
@@ -23,9 +19,9 @@
 .search-input-container input {
   box-sizing: border-box;
   width: 100%;
-  padding: 4px 28px 4px 8px;
+  padding: 5px 28px 5px 10px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
+  border-radius: var(--radius-m);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;
@@ -58,7 +54,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px 4px 12px;
+  padding: 2px 8px 4px;
   color: var(--text-muted);
   font-size: 0.75rem;
 }
@@ -89,8 +85,9 @@
 }
 
 .search-help-item {
-  padding: 3px 12px;
+  padding: 4px 8px;
   border: none;
+  border-radius: var(--radius-m);
   background: none;
   color: var(--text-muted);
   font: inherit;
@@ -108,7 +105,7 @@
 }
 
 .search-help-note {
-  padding: 8px 12px 0;
+  padding: 8px 8px 0;
   color: var(--text-faint);
   line-height: 1.45;
 }

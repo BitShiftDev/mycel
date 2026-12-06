@@ -8,7 +8,7 @@ import {
   revealInFileExplorer,
   type Workspace,
 } from '@mycel/api-v2';
-import { VaultFolder } from '@mycel/core';
+import { describeError, VaultFolder } from '@mycel/core';
 import { GlobalSearch } from '../search/global-search';
 import type { CorePlugin } from '../session/core-plugin';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
@@ -35,8 +35,7 @@ export const fileExplorerPlugin: CorePlugin = {
       workspace = null;
       actions = null;
     });
-    const onError = (error: unknown) =>
-      injector.get(VaultSession).error.set(error instanceof Error ? error.message : String(error));
+    const onError = (error: unknown) => injector.get(VaultSession).error.set(describeError(error));
     /** Der Workspace steht erst beim Öffnen einer View fest, deshalb entstehen die Aktionen spät. */
     const actionsFor = (current: Workspace): FileActions => {
       actions ??= new FileActions({

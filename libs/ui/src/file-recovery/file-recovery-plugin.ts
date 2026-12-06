@@ -164,6 +164,7 @@ export function createFileRecoveryPlugin(options: FileRecoveryPluginOptions = {}
         addRibbonAction(workbench, {
           icon: 'history',
           label: 'Frühere Versionen',
+          commandId: OPEN_FILE_RECOVERY_COMMAND,
           run: () => open(activePath()),
         }),
       );

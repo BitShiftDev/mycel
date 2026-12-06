@@ -91,7 +91,7 @@
   height: 100%;
   overflow: hidden;
   border: 2px solid var(--background-modifier-border-hover);
-  border-radius: 8px;
+  border-radius: var(--radius-l);
   background: var(--background-primary);
   box-shadow: 0 2px 8px color-mix(in oklab, var(--text-normal) 10%, transparent);
 }
@@ -192,7 +192,7 @@
 .canvas-group-label {
   margin-bottom: 4px;
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--background-secondary);
   font-size: 16px;
   font-weight: 600;
@@ -444,7 +444,7 @@
 .canvas-path-label {
   padding: 2px 8px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--background-primary);
   font-size: 13px;
   white-space: nowrap;
@@ -472,7 +472,7 @@
   width: 220px;
   padding: 4px 8px;
   border: 2px solid var(--interactive-accent);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--background-primary);
   color: var(--text-normal);
   font: inherit;
@@ -509,7 +509,7 @@
 .canvas-card-menu,
 .canvas-menu {
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--radius-l);
   background: var(--background-primary);
   box-shadow: 0 4px 14px color-mix(in oklab, var(--text-normal) 14%, transparent);
 }
@@ -530,7 +530,7 @@
   min-height: 34px;
   padding: 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -662,7 +662,7 @@
   max-width: min(520px, 90%);
   padding: 16px 20px;
   border: 1px solid var(--background-modifier-error);
-  border-radius: 8px;
+  border-radius: var(--radius-l);
   background: var(--background-primary);
   color: var(--text-error);
   user-select: text;
@@ -683,7 +683,7 @@
   width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--background-modifier-border-hover);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;

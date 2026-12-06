@@ -111,7 +111,12 @@ export const graphPlugin: CorePlugin = (() => {
         }),
       );
       disposables.add(
-        addRibbonAction(workbench, { icon: 'graph', label: 'Graph öffnen', run: open }),
+        addRibbonAction(workbench, {
+          icon: 'graph',
+          label: 'Graph öffnen',
+          commandId: OPEN_GRAPH_COMMAND,
+          run: open,
+        }),
       );
       disposables.add(
         workbench.hoverLinks.registerSource(GRAPH_HOVER_SOURCE, {

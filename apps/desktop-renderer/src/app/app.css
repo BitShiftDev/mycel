@@ -12,12 +12,27 @@
 .workspace {
   display: flex;
   height: 100%;
+  /* Der Rahmen, auf dem die Flächen mit Abstand stehen (tab-group.css). */
+  background: var(--background-secondary);
 }
 
 .workspace-ribbon {
+  display: flex;
   flex: 0 0 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 2px 6px 6px;
   background: var(--background-secondary);
-  border-right: 1px solid var(--background-modifier-border);
+}
+
+/* Knöpfe der Ribbon-Leiste: runde Trefferfläche, die ganze Breite der Leiste. */
+.workspace-ribbon .side-dock-ribbon-action {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
 }
 
 .workspace-split.mycel-welcome {
@@ -39,7 +54,7 @@
 .mycel-empty-state button.mod-cta {
   padding: 8px 16px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--interactive-accent);
   color: var(--text-on-accent);
   font: inherit;
@@ -79,7 +94,7 @@
 
 .mycel-recent button {
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: transparent;
   color: var(--text-normal);
   font: inherit;
@@ -141,7 +156,6 @@
   height: 24px;
   padding-inline: 8px;
   background: var(--background-secondary);
-  border-top: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
   font-size: 0.75rem;
 }
@@ -163,7 +177,7 @@
 button.status-bar-item.mod-clickable {
   height: 20px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: none;
   color: inherit;
   font: inherit;

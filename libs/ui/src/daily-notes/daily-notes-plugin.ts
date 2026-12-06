@@ -114,6 +114,7 @@ export const dailyNotesPlugin: CorePlugin = (() => {
         addRibbonAction(workbench, {
           icon: 'calendar',
           label: 'Heutige Notiz öffnen',
+          commandId: OPEN_TODAY_COMMAND,
           run: (event) => void openToday(Keymap.isModEvent(event)),
         }),
       );

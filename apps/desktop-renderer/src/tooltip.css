@@ -1,0 +1,75 @@
+/*
+ * Tooltips (`.tooltip`, Dienst `Tooltips` in API v2; Bauplan 9.1, Punkt 7). Sie hängen am `body`
+ * des Dokuments, also auch in Popouts, und nehmen nie Mausereignisse an. Farben nur über Rollen:
+ * dunkle Fläche im hellen Modus und umgekehrt, Text aus der Rolle für Schrift auf Akzentflächen,
+ * die zum Hintergrund hin gedreht ist.
+ */
+.tooltip {
+  position: fixed;
+  z-index: var(--layer-tooltip, 80);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-message);
+  color: var(--text-on-accent);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--text-normal) 20%, transparent);
+  animation: mycel-tooltip-in 90ms ease-out;
+}
+
+.tooltip-text {
+  min-width: 0;
+}
+
+/* Tastenkürzel hinter dem Text, etwas zurückgenommen. */
+.tooltip-hotkey {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.tooltip-arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 1px;
+}
+
+.tooltip.mod-bottom .tooltip-arrow {
+  top: 0;
+}
+
+.tooltip.mod-top .tooltip-arrow {
+  top: 100%;
+}
+
+.tooltip.mod-left .tooltip-arrow {
+  left: 100%;
+}
+
+.tooltip.mod-right .tooltip-arrow {
+  left: 0;
+}
+
+@keyframes mycel-tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    animation: none;
+  }
+}

@@ -88,7 +88,7 @@
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--background-primary);
 }
 
@@ -165,7 +165,7 @@
   width: 100%;
   padding: 6px 4px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: none;
   color: var(--text-normal);
   font: inherit;
@@ -258,7 +258,7 @@
   height: 28px;
   padding: 0;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: none;
   cursor: pointer;
 }
@@ -276,7 +276,7 @@
   width: 100%;
   padding: 3px 6px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;
@@ -291,7 +291,7 @@
   align-self: flex-start;
   padding: 4px 10px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;

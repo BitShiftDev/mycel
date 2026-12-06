@@ -6,7 +6,13 @@ import type { Disposable, Workbench } from '@mycel/api-v2';
  */
 export function addRibbonAction(
   workbench: Workbench,
-  options: { icon: string; label: string; run: (event: MouseEvent | KeyboardEvent) => void },
+  options: {
+    icon: string;
+    label: string;
+    /** Befehl, dessen Standardkürzel der Tooltip nennt (`data-tooltip-command`). */
+    commandId?: string;
+    run: (event: MouseEvent | KeyboardEvent) => void;
+  },
 ): Disposable {
   const el = workbench.document.createElement('div');
   el.className = 'side-dock-ribbon-action clickable-icon';
@@ -14,6 +20,7 @@ export function addRibbonAction(
   el.setAttribute('tabindex', '0');
   el.setAttribute('aria-label', options.label);
   el.setAttribute('data-tooltip-position', 'right');
+  if (options.commandId) el.setAttribute('data-tooltip-command', options.commandId);
   const icon = workbench.icons.createElement(workbench.document, options.icon);
   if (icon) el.append(icon);
   el.addEventListener('click', (event) => options.run(event));

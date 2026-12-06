@@ -1,3 +1,4 @@
+import { describeError } from '@mycel/core';
 import {
   addButton,
   createSettingRow,
@@ -182,7 +183,7 @@ export class WorkspacesModal {
           return;
         }
       } catch (error) {
-        this.statusEl.textContent = error instanceof Error ? error.message : String(error);
+        this.statusEl.textContent = describeError(error);
         return;
       }
       this.render();

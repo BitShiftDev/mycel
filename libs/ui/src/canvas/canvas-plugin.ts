@@ -1,3 +1,4 @@
+import { describeError } from '@mycel/core';
 import {
   CANVAS_EXTENSION,
   CANVAS_VIEW_TYPE,
@@ -65,8 +66,7 @@ export const canvasPlugin: CorePlugin = (() => {
           await current.openFile(file.path, 'tab');
         } catch (error) {
           console.error('Canvas ließ sich nicht anlegen:', error);
-          const detail = error instanceof Error ? error.message : String(error);
-          showNotice(workbench.document, `Canvas ließ sich nicht anlegen: ${detail}`);
+          showNotice(workbench.document, `Canvas ließ sich nicht anlegen: ${describeError(error)}`);
         }
       };
       disposables.add(
@@ -82,6 +82,7 @@ export const canvasPlugin: CorePlugin = (() => {
         addRibbonAction(workbench, {
           icon: 'layout-dashboard',
           label: 'Neues Canvas anlegen',
+          commandId: NEW_CANVAS_COMMAND,
           run: () => void create(),
         }),
       );

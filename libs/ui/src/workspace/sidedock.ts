@@ -47,14 +47,6 @@ import { TabGroup } from './tab-group';
       display: none;
     }
 
-    .workspace-split.mod-left-split {
-      border-right: 1px solid var(--background-modifier-border);
-    }
-
-    .workspace-split.mod-right-split {
-      border-left: 1px solid var(--background-modifier-border);
-    }
-
     /* Griff an der Innenkante für die Breite; die Griffe zwischen Gruppen kommen aus SplitPane. */
     .workspace-split.mod-sidedock > .workspace-leaf-resize-handle.mod-dock-edge {
       position: absolute;

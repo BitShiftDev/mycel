@@ -106,6 +106,7 @@ export {
   type ThemeMode,
   type VaultConfigOptions,
 } from './config/vault-config';
+export { describeError } from './errors/describe-error';
 export { Emitter, type Unsubscribe } from './events/emitter';
 export {
   buildGraph,

@@ -1,3 +1,4 @@
+import { describeError } from '@mycel/core';
 import {
   BASE_EXTENSION,
   BASES_VIEW_TYPE,
@@ -67,8 +68,7 @@ export const basesPlugin: CorePlugin = (() => {
           await current.openFile(file.path, 'tab');
         } catch (error) {
           console.error('Base ließ sich nicht anlegen:', error);
-          const detail = error instanceof Error ? error.message : String(error);
-          showNotice(workbench.document, `Base ließ sich nicht anlegen: ${detail}`);
+          showNotice(workbench.document, `Base ließ sich nicht anlegen: ${describeError(error)}`);
         }
       };
       disposables.add(
@@ -84,6 +84,7 @@ export const basesPlugin: CorePlugin = (() => {
         addRibbonAction(workbench, {
           icon: 'table',
           label: 'Neue Base anlegen',
+          commandId: NEW_BASE_COMMAND,
           run: () => void create(),
         }),
       );

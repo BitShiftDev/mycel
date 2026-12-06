@@ -133,3 +133,46 @@ test('Im Dateimanager zeigen und Umbenennen nur der Schreibweise', async ({ app,
     await rm(vault, { recursive: true, force: true });
   }
 });
+
+/**
+ * Leitlinie „Rückmeldung“: Lehnt der Papierkorb des Systems ab (Netzlaufwerk, Linux ohne
+ * Papierkorb), steht in der Meldung ein deutscher Satz mit dem nächsten Schritt, nicht die
+ * Electron-Zeile „Error invoking remote method …“. Die Datei bleibt, wo sie ist.
+ */
+test('Papierkorb nimmt nicht an: Fehler in Klartext, Datei bleibt', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const vault = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-files-trash-'));
+  try {
+    await writeFile(path.join(vault, 'Bleibt.md'), 'Inhalt');
+    await app.evaluate(({ dialog, shell }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+      shell.trashItem = async () => {
+        throw new Error('Failed to move item to trash');
+      };
+    }, vault);
+
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    const explorer = window.locator('.mod-left-split .nav-files-container');
+    const row = explorer.locator('[data-path="Bleibt.md"]');
+    await row.click();
+    await row.press('Delete');
+
+    const notice = window.locator('.notice-container .notice');
+    await expect(notice).toContainText('Löschen ist gescheitert');
+    await expect(notice).toContainText('Papierkorb des Systems');
+    await expect(notice).toContainText('bleibt unverändert');
+    await expect(notice).not.toContainText('Error invoking');
+    await expect(row).toBeVisible();
+    expect(await readFile(path.join(vault, 'Bleibt.md'), 'utf8')).toBe('Inhalt');
+    // Der Stacktrace bleibt in der Konsole; das ist hier gewollt und kein Fehler der App.
+    expect(consoleErrors.filter((line) => !/Löschen ist gescheitert/.test(line))).toEqual([]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});

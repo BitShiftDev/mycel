@@ -1,3 +1,4 @@
+import { describeError } from '@mycel/core';
 import { inject, Service } from '@angular/core';
 import { createLinkOpener, Keymap, MarkdownView, type HoverParent } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
@@ -66,6 +67,6 @@ export class LinkNavigation {
   }
 
   private report(error: unknown): void {
-    this.session.error.set(error instanceof Error ? error.message : String(error));
+    this.session.error.set(describeError(error));
   }
 }

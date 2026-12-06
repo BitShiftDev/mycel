@@ -37,7 +37,7 @@
 /* Live Preview: ersetzte Blöcke lassen sich anklicken, um den Quelltext zu bearbeiten. */
 .markdown-source-view .cm-embed-block {
   padding: 8px 0;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   cursor: text;
 }
 

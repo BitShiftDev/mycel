@@ -29,7 +29,7 @@
 .mycel-recovery :is(.mycel-recovery-actions button, .mycel-recovery-capture, input) {
   padding: 6px 12px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;
@@ -78,7 +78,7 @@
   height: auto;
   padding: 6px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: none;
   box-shadow: none;
   color: var(--text-normal);
@@ -139,7 +139,7 @@
   padding: 8px 0;
   overflow: auto;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   font-family: var(--font-monospace);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -203,6 +203,14 @@ export {
   type Modifier,
 } from './keymap/hotkey';
 export { Keymap, type KeymapOptions } from './keymap/keymap';
+export {
+  Tooltips,
+  TOOLTIP_DELAY,
+  TOOLTIP_FOCUS_DELAY,
+  TOOLTIP_GRACE,
+  type TooltipPlacement,
+  type TooltipsOptions,
+} from './tooltip/tooltips';
 export { Scope, type KeyHandler, type KeyListener } from './keymap/scope';
 export { ModalFrame, type ModalFrameOptions } from './modal/modal-frame';
 export { PromptModal, type PromptModalHost } from './suggest/prompt-modal';

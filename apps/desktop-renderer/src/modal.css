@@ -28,7 +28,7 @@
   flex-direction: column;
   max-width: calc(100vw - 32px);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   background: var(--background-primary);
   color: var(--text-normal);
   box-shadow: 0 12px 40px color-mix(in oklab, var(--text-normal) 22%, transparent);
@@ -48,7 +48,7 @@
   right: 12px;
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   color: var(--text-muted);
   cursor: pointer;
 }
@@ -104,7 +104,7 @@
   box-sizing: border-box;
   padding: 8px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: transparent;
   color: var(--text-normal);
   font: inherit;
@@ -149,7 +149,7 @@
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   color: var(--text-normal);
   cursor: pointer;
 }
@@ -186,7 +186,7 @@
 .suggestion-hotkey {
   padding: 1px 6px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--background-secondary);
   color: var(--text-muted);
   font-family: inherit;
@@ -226,7 +226,7 @@
   padding: 4px;
   overflow: hidden;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--radius-l);
   background: var(--background-primary);
   box-shadow: 0 6px 20px color-mix(in oklab, var(--text-normal) 18%, transparent);
   font-size: 14px;
@@ -268,7 +268,7 @@
   min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;

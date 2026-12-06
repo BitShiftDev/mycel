@@ -41,6 +41,16 @@ test('Themes und CSS-Snippets aus dem Vault greifen', async ({ app, window, cons
     await expect(body).toHaveClass(/theme-dark/);
     await expect.poll(() => variable('--probe-theme')).toBe('1px');
 
+    // Bauplan 9.1, Punkt 1: Systemleisten und Formularelemente folgen dem Modus, die Rollrandleiste
+    // ist schmal und kommt aus den Rollen, nicht vom System.
+    const colorSchemes = () =>
+      window.evaluate(() => [
+        getComputedStyle(document.documentElement).colorScheme,
+        getComputedStyle(document.body).colorScheme,
+        getComputedStyle(document.body, '::-webkit-scrollbar').width,
+      ]);
+    expect(await colorSchemes()).toEqual(['dark', 'dark', '14px']);
+
     // Snippet in den Einstellungen einschalten.
     await window.keyboard.press('Control+Comma');
     const settings = window.locator('.modal.mod-settings');
@@ -51,6 +61,7 @@ test('Themes und CSS-Snippets aus dem Vault greifen', async ({ app, window, cons
     // Farbschema über die Einstellungen wechseln.
     await settings.getByLabel('Farbschema').selectOption('light');
     await expect(body).toHaveClass(/theme-light/);
+    await expect.poll(colorSchemes).toEqual(['light', 'light', '14px']);
 
     // Ein geändertes Theme auf der Festplatte wird neu geladen.
     await writeFile(

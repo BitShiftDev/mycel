@@ -74,7 +74,8 @@ export class TabHeader {
     if (redraw || state.title !== this.drawnTitle) {
       this.drawnTitle = state.title;
       this.titleEl.textContent = state.title;
-      this.titleEl.title = state.title;
+      // Der Tooltip-Dienst zeigt den ganzen Titel; ein natives `title` gäbe zwei Tooltips.
+      this.titleEl.setAttribute('aria-label', state.title);
       this.closeEl.setAttribute('aria-label', `Tab „${state.title}“ schließen`);
     }
     // Der Quelltext zählt mit: `addIcon()` kann denselben Namen später neu belegen.

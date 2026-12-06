@@ -9,6 +9,9 @@
  * `--mono-0` zum Hintergrund hin, `--mono-100` davon weg.
  */
 body.theme-light {
+  /* Systemelemente (Formularfelder, Auswahllisten, Leisten am Rand) folgen dem Modus. */
+  color-scheme: light;
+
   --color-base-00: #fbfaf7;
   --color-base-05: #f6f4ef;
   --color-base-10: #f1efe9;
@@ -41,6 +44,8 @@ body.theme-light {
 }
 
 body.theme-dark {
+  color-scheme: dark;
+
   --color-base-00: #1c1b19;
   --color-base-05: #201f1c;
   --color-base-10: #242320;
@@ -86,4 +91,13 @@ body {
   --color-blue: rgb(var(--color-blue-rgb));
   --color-purple: rgb(var(--color-purple-rgb));
   --color-pink: rgb(var(--color-pink-rgb));
+}
+
+/* Auch die Wurzel folgt dem Modus, sonst bliebe die Leiste des Fensters hell (Bauplan 9.1, Punkt 1). */
+html:has(> body.theme-light) {
+  color-scheme: light;
+}
+
+html:has(> body.theme-dark) {
+  color-scheme: dark;
 }

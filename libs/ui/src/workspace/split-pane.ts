@@ -40,12 +40,15 @@ import { TabGroup } from './tab-group';
       flex-direction: column;
     }
 
-    /* Trenngriff: 1 px sichtbar, beim Zeigen 7 px greifbar. */
+    /*
+     * Trenngriff: 1 px breit, beim Zeigen 7 px greifbar. Zwischen den Flächen liegt schon der
+     * Abstand, deshalb zeigt er sich erst beim Überfahren und Ziehen (Bauplan 9.1, Punkt 2).
+     */
     .workspace-split > .workspace-leaf-resize-handle {
       position: relative;
       z-index: 1;
       flex: 0 0 1px;
-      background: var(--background-modifier-border);
+      background: transparent;
     }
 
     .workspace-split > .workspace-leaf-resize-handle::after {

@@ -11,24 +11,38 @@
   display: flex;
   flex: 0 0 auto;
   height: 36px;
+  box-sizing: border-box;
+  /* Tabs sind Pillen mit Luft darüber und darunter (Bauplan 9.1, Punkt 2). */
+  padding-block: 4px;
   /* Platz für die Fensterknöpfe, wenn die Leiste am Fensterrand liegt (`WindowControlsInset`). */
   padding-inline: var(--window-controls-start, 0) var(--window-controls-end, 0);
   background: var(--background-secondary);
-  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .workspace-tab-header-container-inner {
   display: flex;
+  gap: 2px;
   min-width: 0;
+  padding-inline: 6px;
   overflow-x: auto;
+}
+
+/* Die Leiste scrollt, zeigt aber keinen Balken; er würde die Pillen nach oben drücken. */
+.workspace-tab-header-container-inner::-webkit-scrollbar {
+  height: 0;
 }
 
 .workspace-tab-header {
   display: flex;
   min-width: 0;
   max-width: 220px;
-  border-right: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
   color: var(--text-muted);
+}
+
+.workspace-tab-header:not(.is-active):hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
 }
 
 /* Einfügemarke beim Ziehen eines Tabs. */
@@ -45,8 +59,13 @@
   color: var(--text-normal);
 }
 
+/* Die Gruppe mit dem Fokus hebt ihren aktiven Tab mit einem Ring ab. */
 .workspace-tabs.mod-active .workspace-tab-header.mod-active {
-  box-shadow: inset 0 -2px 0 var(--interactive-accent);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border-focus);
+}
+
+.mod-sidedock .workspace-tab-header.is-active {
+  background: var(--background-primary-alt);
 }
 
 .workspace-tab-header-inner {
@@ -95,8 +114,8 @@
 .workspace-tab-header-inner-close-button {
   display: flex;
   margin-right: 6px;
-  padding: 2px;
-  border-radius: 4px;
+  padding: 3px;
+  border-radius: var(--radius-s);
   color: var(--text-faint);
 }
 
@@ -112,11 +131,26 @@
   min-height: 0;
 }
 
+/*
+ * Die Fläche, auf der der Inhalt steht: abgerundet, mit Abstand zu Nachbarn und Fensterrand
+ * (Bauplan 9.1, Punkt 2). Oben schließt sie an die Tab-Leiste an, die selbst auf dem Rahmen liegt.
+ * `overflow: hidden` schneidet die Ecken, Popover und Menüs hängen am `body` und bleiben frei.
+ */
 .workspace-tab-container {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+  margin: 0 calc(var(--mycel-pane-gap) / 2) calc(var(--mycel-pane-gap) / 2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  overflow: hidden;
+}
+
+/* Seitenleisten liegen eine Stufe neben dem Hauptbereich, damit beide als Flächen lesbar bleiben. */
+.mod-sidedock .workspace-tab-container {
+  background: var(--background-primary-alt);
 }
 
 /* Vorschau, wo ein gezogener Tab landet: ganze Fläche oder die Hälfte am Rand. */
@@ -124,7 +158,7 @@
   position: absolute;
   inset: 0;
   z-index: 10;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: color-mix(in oklab, var(--interactive-accent) 20%, transparent);
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
@@ -221,11 +255,7 @@
 :is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner-title:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
-  border-radius: 4px;
-}
-
-:is(.mod-left-split, .mod-right-split) .workspace-tab-header:not(.is-active):hover {
-  color: var(--text-normal);
+  border-radius: var(--radius-m);
 }
 
 :is(.mod-left-split, .mod-right-split) .workspace-tab-header-inner-close-button,

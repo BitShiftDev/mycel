@@ -9,7 +9,7 @@
   max-height: min(380px, calc(100vh - 16px));
   overflow: hidden;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--radius-l);
   background: var(--background-primary);
   box-shadow: 0 8px 28px color-mix(in oklab, var(--text-normal) 20%, transparent);
   color: var(--text-normal);

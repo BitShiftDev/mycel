@@ -100,6 +100,7 @@
             "styles": [
               "apps/desktop-renderer/src/theme/palette.css",
               "apps/desktop-renderer/src/theme/roles.css",
+              "apps/desktop-renderer/src/scrollbars.css",
               "apps/desktop-renderer/src/styles.css",
               "apps/desktop-renderer/src/markdown-editor.css",
               "apps/desktop-renderer/src/markdown-reading.css",
@@ -117,6 +118,7 @@
               "apps/desktop-renderer/src/search.css",
               "apps/desktop-renderer/src/hover-popover.css",
               "apps/desktop-renderer/src/notice.css",
+              "apps/desktop-renderer/src/tooltip.css",
               "apps/desktop-renderer/src/window-chrome.css"
             ],
             "outputPath": "dist/desktop-renderer"

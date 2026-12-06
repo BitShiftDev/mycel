@@ -1,3 +1,4 @@
+import { describeError } from '@mycel/core';
 import { showNotice, type VaultChanges } from '@mycel/api-v2';
 
 /** Etwas länger als üblich: Wer zurücknehmen will, muss das Ergebnis erst ansehen. */
@@ -28,6 +29,5 @@ export function offerUndo(document: Document, message: string, changes: VaultCha
 /** Fehler in Klartext; der Stacktrace bleibt in der Konsole. */
 export function showError(document: Document, what: string, error: unknown): void {
   console.error(`${what}:`, error);
-  const message = error instanceof Error ? error.message : String(error);
-  showNotice(document, `${what}: ${message}`, { duration: UNDO_DURATION_MS });
+  showNotice(document, `${what}: ${describeError(error)}`, { duration: UNDO_DURATION_MS });
 }

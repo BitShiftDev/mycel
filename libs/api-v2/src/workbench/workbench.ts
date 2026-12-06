@@ -13,6 +13,7 @@ import type { MarkdownRenderService } from '../markdown/markdown-render-service'
 import { FileMenus } from '../menu/file-menus';
 import { PostProcessorRegistry } from '../markdown/post-processors';
 import type { Properties } from '../properties/properties';
+import { Tooltips } from '../tooltip/tooltips';
 import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
 
@@ -74,6 +75,8 @@ export class Workbench {
   readonly commands = new CommandRegistry();
   /** Tastendrücke für Modals, Vorschlagslisten und die Kürzel der Befehle. */
   readonly keymap: Keymap;
+  /** Tooltips für jedes Element mit `aria-label`, auch in Popouts (Bauplan 9.1, Punkt 7). */
+  readonly tooltips: Tooltips;
   readonly settingTabs = new ContributionList<SettingTabContribution>();
   /** View-Typen und Dateiendungen, die der Workspace öffnen kann. */
   readonly views = new ViewRegistry();
@@ -117,6 +120,11 @@ export class Workbench {
     this.statusBarEl = options.statusBarEl;
     this.icons = options.icons ?? new IconRegistry();
     this.keymap = new Keymap(
+      options.isMac === undefined
+        ? { commands: this.commands }
+        : { commands: this.commands, isMac: options.isMac },
+    );
+    this.tooltips = new Tooltips(
       options.isMac === undefined
         ? { commands: this.commands }
         : { commands: this.commands, isMac: options.isMac },

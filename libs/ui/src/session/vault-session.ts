@@ -7,17 +7,18 @@ import {
   type WorkspaceSnapshot,
 } from '@mycel/api-v2';
 import {
+  describeError,
   IpcVaultAdapter,
   LayoutParseError,
   MetadataCache,
-  Vault,
-  VaultConfig,
-  VaultSearch,
-  WorkspaceLayout,
   type CloseReport,
   type RecentVault,
   type VaultAdapter,
   type VaultInfo,
+  Vault,
+  VaultConfig,
+  VaultSearch,
+  WorkspaceLayout,
 } from '@mycel/core';
 import { mycelIconEntries } from '@mycel/icons';
 import { CORE_PLUGINS } from './core-plugin';
@@ -50,7 +51,7 @@ function serializeLayout(workspace: Workspace): string {
 }
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return describeError(error);
 }
 
 /**
@@ -245,6 +246,7 @@ export class VaultSession {
     );
     // Tastenkürzel der Befehle und die Bereiche offener Dialoge (Bauplan 5, P2).
     disposables.add(workbench.keymap.attach(this.document));
+    disposables.add(workbench.tooltips.attach(this.document));
     const context = {
       info,
       workbench,

@@ -6,6 +6,22 @@
  * ist für hell und dunkel dieselbe. Rollennamen aus der Entwicklerdoku, Zuordnung eigene.
  */
 body {
+  /*
+   * Radien in vier Stufen; Namen wie in der Entwicklerdoku, Werte eigene (Bauplan 9.1, Punkt 2).
+   * Kleine Bedienelemente und Zeilen: s; Eingabefelder, Knöpfe, Tabs: m; Karten, Menüs, Popover: l;
+   * Dialoge und große Flächen: xl. Feste Pixelwerte stehen sonst nirgends (`npm run check:radii`).
+   */
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: 10px;
+  --radius-xl: 14px;
+
+  /*
+   * Abstand zwischen den Flächen der Arbeitsfläche (Seitenleisten, Tab-Inhalte); jede Fläche
+   * rückt die Hälfte vom Nachbarn und vom Fensterrand ab (Bauplan 9.1, Punkt 2).
+   */
+  --mycel-pane-gap: 8px;
+
   /* Flächen */
   --background-primary: var(--color-base-00);
   --background-primary-alt: var(--color-base-05);
@@ -82,7 +98,7 @@ body {
   /* Bases: Variablennamen wie in der Entwicklerdoku, damit Themes sie treffen. */
   --bases-header-height: 44px;
   --bases-embed-border-color: var(--embed-border-color);
-  --bases-embed-border-radius: 8px;
+  --bases-embed-border-radius: var(--radius-l);
   --bases-table-border-color: var(--table-border-color);
   --bases-table-header-background: var(--table-header-background);
   --bases-table-header-background-hover: var(--background-modifier-hover);
@@ -141,6 +157,14 @@ body {
   --pdf-shadow: 0 1px 4px var(--background-modifier-border-hover);
 
   /*
+   * Rollrandleisten: Namen wie in der Entwicklerdoku, damit Themes und Snippets sie treffen
+   * (scrollbars.css zeichnet sie). Der Griff ist halbtransparent, damit er auf jeder Fläche passt.
+   */
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb-bg: color-mix(in oklab, var(--color-base-100) 14%, transparent);
+  --scrollbar-active-thumb-bg: color-mix(in oklab, var(--color-base-100) 30%, transparent);
+
+  /*
    * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
    * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.
    */
@@ -148,4 +172,7 @@ body {
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);
   --mycel-canvas-edge: var(--text-faint);
+  /* Trefferfläche der Rollrandleiste; sichtbar ist nur der Griff darin (scrollbars.css). */
+  --mycel-scrollbar-size: 14px;
+  --mycel-scrollbar-inset: 4px;
 }

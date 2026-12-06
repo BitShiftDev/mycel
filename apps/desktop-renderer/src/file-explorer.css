@@ -1,6 +1,7 @@
 /* Dateibaum (reines DOM aus API v2). Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
 .workspace-leaf-content[data-type='file-explorer'] > .view-content {
-  padding: 4px 0;
+  /* Luft an den Rändern, damit die Rundung der Zeilen zu sehen ist. */
+  padding: 6px;
   font-size: 0.875rem;
 }
 
@@ -8,10 +9,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
+  min-height: 28px;
   padding-block: 2px;
   padding-inline: calc(8px + var(--mycel-nav-depth, 0) * 16px) 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-m);
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
@@ -61,7 +62,7 @@
 .nav-file-tag {
   margin-inline-start: auto;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--background-modifier-hover);
   color: var(--text-faint);
   font-size: 0.7rem;
@@ -103,7 +104,7 @@
   height: 22px;
   padding: 0 4px;
   border: 1px solid var(--background-modifier-border-focus);
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;

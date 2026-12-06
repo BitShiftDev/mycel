@@ -181,6 +181,7 @@ export const workspacesPlugin: CorePlugin = (() => {
         addRibbonAction(workbench, {
           icon: 'columns-2',
           label: 'Arbeitsbereiche',
+          commandId: MANAGE_WORKSPACES_COMMAND,
           run: manage,
         }),
       );
