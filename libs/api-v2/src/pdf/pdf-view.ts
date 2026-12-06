@@ -53,6 +53,10 @@ export class PdfView extends BaseView {
     return this.currentFile?.basename ?? 'PDF';
   }
 
+  protected override getHeaderPath(): string | null {
+    return this.currentFile?.path ?? null;
+  }
+
   override getIcon(): string {
     return 'file-pdf';
   }

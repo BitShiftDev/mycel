@@ -52,6 +52,10 @@ export class BaseFileView extends BaseView implements HoverParent {
     return this.currentFile?.basename ?? 'Base';
   }
 
+  protected override getHeaderPath(): string | null {
+    return this.currentFile?.path ?? null;
+  }
+
   override getIcon(): string {
     return 'table';
   }

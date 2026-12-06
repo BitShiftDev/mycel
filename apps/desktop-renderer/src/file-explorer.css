@@ -5,6 +5,23 @@
   font-size: 0.875rem;
 }
 
+/* Knopfleiste über dem Baum; bleibt beim Scrollen stehen (Bauplan 9.1, Punkt 3, Befund 2). */
+.workspace-leaf-content[data-type='file-explorer'] > .nav-header {
+  flex: 0 0 auto;
+  padding: 6px 6px 0;
+}
+
+.nav-buttons-container {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nav-buttons-container .nav-action-button {
+  width: 32px;
+  height: 28px;
+}
+
 .nav-files-container .tree-item-self {
   display: flex;
   align-items: center;

@@ -62,7 +62,17 @@
     </div>
   </div>
   @if (session.error(); as error) {
-    <div class="mycel-error-banner" role="alert">{{ error }}</div>
+    <div class="mycel-error-banner" role="alert">
+      <span class="mycel-error-text">{{ error }}</span>
+      <button
+        type="button"
+        class="mycel-error-dismiss"
+        aria-label="Meldung schließen"
+        (click)="dismissError()"
+      >
+        ×
+      </button>
+    </div>
   }
   <div #statusBar class="status-bar"></div>
 </div>

@@ -34,6 +34,47 @@ body {
   --icon-stroke: 2px;
 }
 
+/*
+ * Sichtbarer Fokus für alles, was man per Tastatur erreicht (Bauplan 9.1, Punkt 3; WCAG 2.4.7).
+ * Die Regel hat Spezifität 0, damit jede Regel einer Komponente, eines Themes oder eines Plugins
+ * sie überschreibt, ohne `!important`. Der Editor (`contenteditable`) und Container mit
+ * `tabindex="-1"`, die nur per Skript Fokus bekommen, zeigen keinen Ring; der Editor hat seinen
+ * Cursor.
+ */
+:where(
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    summary,
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='menuitem'],
+    [role='treeitem'],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
+  outline-offset: var(--mycel-focus-ring-offset);
+}
+
+/*
+ * Bewegung nur, wo das System sie nicht abgewählt hat (Bauplan 9.1, Punkt 3). Statt jede
+ * Komponente einzeln auszunehmen, gilt der Rückfall für alles, auch für Themes und Plugins; die
+ * Dauer bleibt knapp über null, damit `transitionend` und `animationend` weiter feuern.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Icons färben über `currentColor` (Bauplan 8.1); Größe und Strich kommen aus Variablen. */
 .svg-icon {
   width: var(--icon-size);

@@ -162,6 +162,28 @@ describe('MarkdownView', () => {
     expect(await adapter.read('Notiz.md')).toBe('AB');
   });
 
+  it('zeigt den Ordnerpfad als Brotkrumen vor dem unveränderten Titel', async () => {
+    const { vault, open } = await setup({ 'Projekte/Alt/Plan.md': 'Text', 'Stamm.md': 'Text' });
+    const view = await open('Projekte/Alt/Plan.md');
+    const crumbs = view.headerEl.querySelector<HTMLElement>('.view-header-breadcrumbs')!;
+
+    expect(crumbs.hidden).toBe(false);
+    expect([...crumbs.querySelectorAll('.view-header-crumb')].map((c) => c.textContent)).toEqual([
+      'Projekte',
+      'Alt',
+    ]);
+    expect(view.titleEl.textContent).toBe('Plan');
+
+    await vault.rename(vault.getFile('Projekte/Alt/Plan.md')!, 'Projekte/Neu/Plan.md');
+    expect([...crumbs.querySelectorAll('.view-header-crumb')].map((c) => c.textContent)).toEqual([
+      'Projekte',
+      'Neu',
+    ]);
+
+    const root = await open('Stamm.md');
+    expect(root.headerEl.querySelector<HTMLElement>('.view-header-breadcrumbs')!.hidden).toBe(true);
+  });
+
   it('folgt dem Umbenennen und schließt den Tab, wenn die Datei gelöscht wird', async () => {
     const { vault, workspace, open } = await setup({ 'Alt.md': 'Text' });
     const view = await open('Alt.md');

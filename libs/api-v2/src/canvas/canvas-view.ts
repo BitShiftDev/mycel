@@ -56,6 +56,10 @@ export class CanvasView extends BaseView implements HoverParent {
     return this.currentFile?.basename ?? 'Canvas';
   }
 
+  protected override getHeaderPath(): string | null {
+    return this.currentFile?.path ?? null;
+  }
+
   override getIcon(): string {
     return 'layout-dashboard';
   }

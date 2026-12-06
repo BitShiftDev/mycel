@@ -40,6 +40,12 @@ export abstract class BaseView implements WorkspaceView {
   readonly containerEl: HTMLElement;
   readonly headerEl: HTMLElement;
   readonly titleEl: HTMLElement;
+  /**
+   * Ordnerpfad der Datei vor dem Titel (`.view-header-breadcrumbs`), damit die Kopfzeile etwas
+   * sagt, was Tab und Überschrift nicht schon sagen (Bauplan 9.1, Punkt 3, Befund 1). Der Titel
+   * bleibt unverändert in {@link titleEl}, Plugins lesen ihn dort.
+   */
+  protected readonly crumbsEl: HTMLElement;
   readonly contentEl: HTMLElement;
   /** Wird in {@link close} freigegeben; für Listener, Abos und Timer der View. */
   protected readonly disposables = new DisposableGroup();
@@ -52,6 +58,10 @@ export abstract class BaseView implements WorkspaceView {
     this.headerEl.className = 'view-header';
     const titleContainerEl = document.createElement('div');
     titleContainerEl.className = 'view-header-title-container';
+    this.crumbsEl = document.createElement('span');
+    this.crumbsEl.className = 'view-header-breadcrumbs';
+    this.crumbsEl.hidden = true;
+    titleContainerEl.append(this.crumbsEl);
     this.titleEl = document.createElement('div');
     this.titleEl.className = 'view-header-title';
     titleContainerEl.append(this.titleEl);
@@ -125,10 +135,37 @@ export abstract class BaseView implements WorkspaceView {
     return button;
   }
 
+  /**
+   * Vault-relativer Pfad der Datei, die die View zeigt, für die Brotkrumen in der Kopfzeile;
+   * `null` bei Views ohne Datei.
+   */
+  protected getHeaderPath(): string | null {
+    return null;
+  }
+
   /** Nach jeder Änderung von Titel oder Icon aufrufen; aktualisiert Kopfzeile und Tab. */
   protected updateHeader(): void {
     this.titleEl.textContent = this.getDisplayText();
+    this.updateBreadcrumbs();
     this.leaf.updateHeader();
+  }
+
+  private updateBreadcrumbs(): void {
+    const folders = (this.getHeaderPath() ?? '').split('/').slice(0, -1).filter(Boolean);
+    this.crumbsEl.hidden = folders.length === 0;
+    const document = this.crumbsEl.ownerDocument;
+    this.crumbsEl.replaceChildren(
+      ...folders.flatMap((name) => {
+        const crumb = document.createElement('span');
+        crumb.className = 'view-header-crumb';
+        crumb.textContent = name;
+        const separator = document.createElement('span');
+        separator.className = 'view-header-crumb-separator';
+        separator.setAttribute('aria-hidden', 'true');
+        separator.textContent = '/';
+        return [crumb, separator];
+      }),
+    );
   }
 
   protected async onOpen(): Promise<void> {

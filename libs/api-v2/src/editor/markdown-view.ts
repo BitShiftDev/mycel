@@ -188,6 +188,10 @@ export class MarkdownView extends BaseView implements HoverParent {
     return this.currentFile?.basename ?? 'Keine Datei';
   }
 
+  protected override getHeaderPath(): string | null {
+    return this.currentFile?.path ?? null;
+  }
+
   override getIcon(): string {
     return 'file-text';
   }

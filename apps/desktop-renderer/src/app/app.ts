@@ -57,6 +57,10 @@ export class App {
     void this.session.forgetRecent(path);
   }
 
+  protected dismissError(): void {
+    this.session.error.set(null);
+  }
+
   private async openLastVault(): Promise<void> {
     try {
       await this.session.openLast(this.shell());

@@ -119,6 +119,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     this.contentEl.classList.add('nav-files-container');
     this.contentEl.setAttribute('role', 'tree');
     this.contentEl.setAttribute('aria-label', 'Dateien');
+    this.addNavHeader();
     const { vault } = this.options;
     const items = this.items;
     this.activePath = this.leaf.workspace.getActiveFile();
@@ -508,6 +509,52 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
       this.makeTabbable(neighbour);
       neighbour.selfEl.focus();
     }
+  }
+
+  /**
+   * Knopfleiste über dem Baum (`.nav-header > .nav-buttons-container`): Neue Notiz, Neuer Ordner
+   * und Alle zuklappen sind sonst nur im Rechtsklickmenü zu finden (Bauplan 9.1, Punkt 3,
+   * Befund 2). Sie liegt außerhalb von `.view-content`, bleibt also beim Scrollen stehen.
+   */
+  private addNavHeader(): void {
+    const { workbench } = this.options;
+    const document = this.document;
+    const headerEl = document.createElement('div');
+    headerEl.className = 'nav-header';
+    const buttonsEl = document.createElement('div');
+    buttonsEl.className = 'nav-buttons-container';
+    const actions: [string, string, () => void][] = [
+      [
+        'Neue Notiz',
+        'file-plus',
+        () => void this.createNote(this.targetFolder()).catch(this.options.onError),
+      ],
+      [
+        'Neuer Ordner',
+        'folder-plus',
+        () => void this.createFolder(this.targetFolder()).catch(this.options.onError),
+      ],
+      ['Alle Ordner zuklappen', 'chevrons-down-up', () => this.collapseAll()],
+    ];
+    for (const [label, icon, run] of actions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'clickable-icon nav-action-button';
+      button.setAttribute('aria-label', label);
+      const svg = workbench.icons.createElement(document, icon);
+      if (svg) button.append(svg);
+      button.addEventListener('click', run);
+      buttonsEl.append(button);
+    }
+    headerEl.append(buttonsEl);
+    this.containerEl.insertBefore(headerEl, this.contentEl);
+  }
+
+  /** Ordner für neue Einträge aus der Knopfleiste: der gewählte Ordner, sonst dessen Ordner. */
+  private targetFolder(): VaultFolder {
+    const [entry] = this.selectedEntries();
+    if (entry instanceof VaultFolder) return entry;
+    return entry?.parent ?? this.options.vault.root;
   }
 
   private async createFolder(parent: VaultFolder): Promise<void> {

@@ -350,6 +350,51 @@ describe('FileExplorerView', () => {
       );
     });
 
+    describe('Knopfleiste', () => {
+      const button = (view: FileExplorerView, label: string) =>
+        view.containerEl.querySelector<HTMLButtonElement>(`.nav-header [aria-label="${label}"]`)!;
+
+      it('steht über dem Baum, nicht darin, und hat beschriftete Knöpfe', async () => {
+        const { view } = await setup();
+        const header = view.containerEl.querySelector('.nav-header')!;
+        expect(header.nextElementSibling).toBe(view.contentEl);
+        expect(view.contentEl.contains(header)).toBe(false);
+        expect(
+          [...header.querySelectorAll('.nav-action-button')].map((el) =>
+            el.getAttribute('aria-label'),
+          ),
+        ).toEqual(['Neue Notiz', 'Neuer Ordner', 'Alle Ordner zuklappen']);
+      });
+
+      it('legt die Notiz im gewählten Ordner an, sonst im Ordner der gewählten Datei', async () => {
+        const { vault, view, row } = await setup();
+        row('archiv').click();
+        button(view, 'Neue Notiz').click();
+        await vi.waitFor(() => expect(vault.getFile('archiv/Unbenannt.md')).not.toBeNull());
+
+        row('notiz 2.md').click();
+        button(view, 'Neue Notiz').click();
+        await vi.waitFor(() => expect(vault.getFile('Unbenannt.md')).not.toBeNull());
+      });
+
+      it('legt einen Ordner an und klappt alles wieder zu', async () => {
+        const { view, rows, row } = await setup();
+        row('Zettel').click();
+        await vi.waitFor(() => expect(rows()).toContain('Zettel/Tief'));
+        button(view, 'Neuer Ordner').click();
+        await vi.waitFor(() =>
+          expect(view.contentEl.querySelector('.nav-rename-input')).not.toBeNull(),
+        );
+        (view.contentEl.querySelector('.nav-rename-input') as HTMLInputElement).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        button(view, 'Alle Ordner zuklappen').click();
+        await vi.waitFor(() =>
+          expect(rows()).toEqual(['archiv', 'Zettel', 'Bild.png', 'notiz 2.md', 'Notiz 10.md']),
+        );
+      });
+    });
+
     describe('Ziehen', () => {
       function dragEvent(type: string, data: Map<string, string>): Event {
         const event = new Event(type, { bubbles: true, cancelable: true });

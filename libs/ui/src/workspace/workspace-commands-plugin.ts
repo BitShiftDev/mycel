@@ -1,6 +1,7 @@
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 import { isAloneInWindow } from './leaf-actions';
+import { addSidebarToggles, type SidebarToggles } from './sidebar-toggles';
 
 /**
  * Befehle für Tabs, Teilungen und Seitenleisten (Bauplan 5, P1): dieselben Aktionen wie im
@@ -10,6 +11,7 @@ import { isAloneInWindow } from './leaf-actions';
  */
 export const workspaceCommandsPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
+  let sidebarToggles: SidebarToggles | null = null;
   const active = (): WorkspaceLeaf | null => workspace?.activeLeaf ?? null;
   const report = (error: unknown) => console.error('Befehl fehlgeschlagen:', error);
 
@@ -93,10 +95,15 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           }),
         );
       }
+      // Beide Seitenleisten sind auch ohne Befehl erreichbar; die rechte ist anfangs zu und wäre
+      // sonst unauffindbar (Bauplan 9.1, Punkt 3, Befund 2).
+      sidebarToggles = addSidebarToggles(workbench);
+      disposables.add(sidebarToggles);
       disposables.add({ dispose: () => (workspace = null) });
     },
     onLayoutReady(current) {
       workspace = current;
+      sidebarToggles?.follow(current);
     },
   };
 })();

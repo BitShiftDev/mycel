@@ -143,9 +143,39 @@
 }
 
 .mycel-error-banner {
-  padding: 6px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 4px 6px 12px;
   background: var(--background-modifier-error);
   color: var(--text-on-accent);
+}
+
+.mycel-error-text {
+  flex: 1;
+  min-width: 0;
+  padding-block: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* Großzügige Trefferfläche: ein Fehler darf nie festsitzen (Bauplan 1, Grundsatz 5). */
+.mycel-error-dismiss {
+  flex: 0 0 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mycel-error-dismiss:hover,
+.mycel-error-dismiss:focus-visible {
+  background: color-mix(in srgb, currentColor 20%, transparent);
 }
 
 .status-bar {
@@ -182,6 +212,29 @@ button.status-bar-item.mod-clickable {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/*
+ * Knöpfe für die Seitenleisten (Bauplan 9.1, Punkt 3, Befund 2): links und rechts außen, die
+ * Zähler und Plugins dazwischen. Der Knopf ist breiter als das Icon, damit er sich leicht trifft.
+ */
+.mycel-sidebar-toggle {
+  justify-content: center;
+  min-width: 28px;
+  height: 22px;
+}
+
+.mycel-sidebar-toggle.mod-left {
+  order: -1;
+  margin-inline-end: auto;
+}
+
+.mycel-sidebar-toggle.mod-right {
+  order: 999;
+}
+
+.mycel-sidebar-toggle[aria-pressed='true'] {
+  color: var(--text-normal);
 }
 
 button.status-bar-item.mod-clickable:hover {

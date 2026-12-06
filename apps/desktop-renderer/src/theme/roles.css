@@ -22,6 +22,19 @@ body {
    */
   --mycel-pane-gap: 8px;
 
+  /*
+   * Flächen der Arbeitsfläche (Bauplan 9.1, Punkt 3, Befund 3). Hauptbereich und Seitenleisten
+   * stehen auf derselben Stufe (`--background-primary`), der Rahmen dahinter (`--background-secondary`)
+   * trägt die Trennung; so ist der Helligkeitsunterschied zum Rahmen so groß, wie die Palette
+   * hergibt, und Text bleibt in allen Flächen über WCAG AA (Stufen der Seitenleiste in
+   * `--background-primary-alt` lagen nur vier Stufen neben dem Hauptbereich). Der Rand ist
+   * durchsichtig, belegt aber weiter 1 px, damit Themes ihn ohne Versatz einschalten können.
+   */
+  --mycel-pane-border-color: transparent;
+  --mycel-sidebar-background: var(--background-primary);
+  /* Ring um den aktiven Tab der Gruppe mit dem Fokus; ohne Farbe trägt die Textfarbe den Hinweis. */
+  --mycel-active-tab-ring-color: transparent;
+
   /* Flächen */
   --background-primary: var(--color-base-00);
   --background-primary-alt: var(--color-base-05);
@@ -172,6 +185,14 @@ body {
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);
   --mycel-canvas-edge: var(--text-faint);
+  /*
+   * Fokusring für alles, was per Tastatur erreichbar ist (styles.css). Eine Rolle statt vieler
+   * einzelner Regeln, damit Themes den Ring an einer Stelle ändern und er überall gleich aussieht
+   * (Bauplan 9.1, Punkt 3). Komponenten mit dichten Zeilen setzen nur den Abstand nach innen.
+   */
+  --mycel-focus-ring-color: var(--interactive-accent);
+  --mycel-focus-ring-width: 2px;
+  --mycel-focus-ring-offset: 2px;
   /* Trefferfläche der Rollrandleiste; sichtbar ist nur der Griff darin (scrollbars.css). */
   --mycel-scrollbar-size: 14px;
   --mycel-scrollbar-inset: 4px;

@@ -35,7 +35,12 @@
 .workspace-tab-header {
   display: flex;
   min-width: 0;
-  max-width: 220px;
+  /*
+   * Bei 220 px blieben vom Titel neben Icon und Schließen-Knopf rund 140 px, „Betriebliche
+   * Inform…“ wurde in einer fast leeren Leiste gekürzt (Bauplan 9.1, Beobachtung am AppImage).
+   * Kürzer wird der Tab erst, wenn die Leiste voll ist; dann schrumpfen alle gleichmäßig.
+   */
+  max-width: 280px;
   border-radius: var(--radius-m);
   color: var(--text-muted);
 }
@@ -59,13 +64,21 @@
   color: var(--text-normal);
 }
 
-/* Die Gruppe mit dem Fokus hebt ihren aktiven Tab mit einem Ring ab. */
+/*
+ * Die Gruppe mit dem Fokus hebt ihren aktiven Tab ab: der Titel ist dort kräftig, in den anderen
+ * Gruppen gedämpft. Ein Ring (Rolle `--mycel-active-tab-ring-color`) ist für Themes vorbereitet,
+ * aber aus, weil Rand, Rundung und Ring zusammen die Fläche überladen (Befund 3).
+ */
+.workspace-tabs:not(.mod-active) .workspace-tab-header.is-active {
+  color: var(--text-muted);
+}
+
 .workspace-tabs.mod-active .workspace-tab-header.mod-active {
-  box-shadow: inset 0 0 0 1px var(--background-modifier-border-focus);
+  box-shadow: inset 0 0 0 1px var(--mycel-active-tab-ring-color);
 }
 
 .mod-sidedock .workspace-tab-header.is-active {
-  background: var(--background-primary-alt);
+  background: var(--mycel-sidebar-background);
 }
 
 .workspace-tab-header-inner {
@@ -142,15 +155,15 @@
   min-width: 0;
   min-height: 0;
   margin: 0 calc(var(--mycel-pane-gap) / 2) calc(var(--mycel-pane-gap) / 2);
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--mycel-pane-border-color);
   border-radius: var(--radius-l);
   background: var(--background-primary);
   overflow: hidden;
 }
 
-/* Seitenleisten liegen eine Stufe neben dem Hauptbereich, damit beide als Flächen lesbar bleiben. */
+/* Seitenleisten haben eine eigene Rolle, damit Themes sie absetzen können (roles.css). */
 .mod-sidedock .workspace-tab-container {
-  background: var(--background-primary-alt);
+  background: var(--mycel-sidebar-background);
 }
 
 /* Vorschau, wo ein gezogener Tab landet: ganze Fläche oder die Hälfte am Rand. */
@@ -210,6 +223,46 @@
 
 .mod-sidedock .view-header {
   display: none;
+}
+
+/*
+ * Brotkrumen statt dritter Wiederholung des Namens (Bauplan 9.1, Punkt 3, Befund 1): Tab und
+ * Überschrift nennen die Notiz schon, die Kopfzeile sagt, wo sie liegt. Der Titel bleibt als
+ * letztes Glied stehen; er und die Klassen sind der Vertrag mit Themes und Plugins.
+ */
+.view-header-title-container {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.view-header-breadcrumbs {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+.view-header-breadcrumbs[hidden] {
+  display: none;
+}
+
+.view-header-crumb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-header-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-normal);
 }
 
 .view-content {

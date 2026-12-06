@@ -104,6 +104,28 @@ describe('App', () => {
     await vi.waitFor(() => expect(names()).toEqual(['B']));
   });
 
+  it('lets the user dismiss an error banner', async () => {
+    const bridge: VaultBridge = {
+      ...memoryBridge({}),
+      open: async () => {
+        throw new Error('Ordner existiert nicht.');
+      },
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: VAULT_BRIDGE, useValue: bridge }] });
+    const fixture = TestBed.createComponent(App);
+    const root = fixture.nativeElement as HTMLElement;
+    const banner = () => root.querySelector('.mycel-error-banner');
+    await fixture.whenStable();
+
+    await vi.waitFor(() => expect(root.querySelector('.mycel-empty-state button')).not.toBeNull());
+    root.querySelector<HTMLButtonElement>('.mycel-empty-state button.mod-cta')!.click();
+    await vi.waitFor(() => expect(banner()).not.toBeNull());
+
+    root.querySelector<HTMLButtonElement>('.mycel-error-dismiss')!.click();
+
+    await vi.waitFor(() => expect(banner()).toBeNull());
+  });
+
   it('opens a vault, shows the file tree and opens notes in tabs', async () => {
     TestBed.configureTestingModule({
       providers: [

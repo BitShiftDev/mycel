@@ -120,6 +120,27 @@ describe('VaultSession', () => {
     expect(session.layout()).toBeNull();
   });
 
+  it('clears the open error once the next note opens, but keeps other errors', async () => {
+    const { session, shell, adapter } = setup({ 'a.md': 'A', 'kaputt.md': 'X' });
+    await session.open(shell);
+    const read = adapter.read.bind(adapter);
+    vi.spyOn(adapter, 'read').mockImplementation(async (path) => {
+      if (path === 'kaputt.md') throw new Error('Lesefehler');
+      return read(path);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await session.workspace()!.openFile('kaputt.md').catch(() => undefined);
+    expect(session.error()).toContain('Lesefehler');
+
+    await session.workspace()!.openFile('a.md');
+    expect(session.error()).toBeNull();
+
+    session.error.set('Layout konnte nicht gespeichert werden: voll');
+    await session.workspace()!.openFile('a.md');
+    expect(session.error()).toContain('Layout konnte nicht gespeichert werden');
+  });
+
   it('restores the saved layout on the next start', async () => {
     const first = setup({ 'a.md': 'A' });
     await first.session.open(first.shell);

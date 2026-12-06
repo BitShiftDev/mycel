@@ -197,6 +197,8 @@ export class VaultSession {
     const disposables = new DisposableGroup();
     // Das Banner zeigt nur die Meldung; die Konsole behält den Stacktrace für Fehlerberichte und
     // den Smoke-Test (Bauplan 10, Schritt 2; Bauplan 11).
+    /** Text der letzten Meldung, die ein Tab beim Öffnen ausgelöst hat. */
+    let viewFailure: string | null = null;
     const report = (error: unknown) => {
       console.error(error);
       this.error.set(messageOf(error));
@@ -264,10 +266,19 @@ export class VaultSession {
       layout,
       views: workbench.views,
       icons: workbench.icons,
-      onError: report,
+      onError: (error) => {
+        report(error);
+        viewFailure = this.error();
+      },
     });
     disposables.add(
       workspace.on((event) => {
+        // Öffnet danach ein Tab fehlerfrei, ist die Meldung zum fehlgeschlagenen Öffnen überholt
+        // und verschwindet von selbst; andere Fehler (etwa beim Speichern) bleiben stehen.
+        if (event.type === 'view-change' && viewFailure !== null) {
+          if (this.error() === viewFailure) this.error.set(null);
+          viewFailure = null;
+        }
         if (event.type === 'active-leaf-change') return;
         this.updateLayout();
         this.scheduleSave();
