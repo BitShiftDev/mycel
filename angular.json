@@ -21,6 +21,11 @@
             "allowedCommonJsDependencies": ["moment"],
             "assets": [
               {
+                "glob": "icon.svg",
+                "input": "build",
+                "output": "."
+              },
+              {
                 "glob": "tex-chtml-full.js",
                 "input": "node_modules/mathjax/es5",
                 "output": "vendor/mathjax"

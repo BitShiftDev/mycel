@@ -260,6 +260,7 @@ export {
   type VaultChange,
   type VaultInfo,
   type VaultMethod,
+  type VaultOpenMode,
 } from './vault/vault-ipc';
 export { LayoutParseError, type LayoutJson, type WindowJson } from './workspace/layout-json';
 export {

@@ -5,7 +5,10 @@ import type { VaultAdapter } from './vault-adapter';
  * Beide Seiten importieren diese Namen, damit sich Kanäle und Methoden nicht auseinanderleben.
  */
 export const VAULT_CHANNELS = {
-  /** Renderer → Main: Vault öffnen; ohne Pfad zeigt der Main-Prozess einen Ordnerdialog. */
+  /**
+   * Renderer → Main: Vault öffnen; ohne Pfad zeigt der Main-Prozess einen Ordnerdialog. Das zweite
+   * Argument ({@link VaultOpenMode}) bestimmt, wie der Dialog sich erklärt.
+   */
   open: 'mycel:vault:open',
   /** Renderer → Main: eine Methode des {@link VaultAdapter} aufrufen. */
   call: 'mycel:vault:call',
@@ -26,6 +29,13 @@ export const VAULT_CHANNELS = {
   /** Renderer → Main: Alles ist gesichert, das Fenster darf schließen ({@link CloseReport}). */
   closeReady: 'mycel:window:close-ready',
 } as const;
+
+/**
+ * Wie der Ordnerdialog beim Öffnen auftritt: `open` für einen vorhandenen Vault, `create` für
+ * einen neuen. Ein Vault ist ein gewöhnlicher Ordner; `create` bietet das Anlegen eines Ordners an
+ * und sagt es im Dialog (Bauplan 9.1, Punkt 3, Befund 6).
+ */
+export type VaultOpenMode = 'open' | 'create';
 
 /** Ein Eintrag der Liste zuletzt geöffneter Vaults (Bauplan 9.1, Punkt 8). */
 export interface RecentVault {

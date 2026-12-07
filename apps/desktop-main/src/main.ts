@@ -252,12 +252,18 @@ function start(): void {
     recent: new RecentVaults(path.join(app.getPath('userData'), 'vaults.json')),
     trash: (absolutePath) => shell.trashItem(absolutePath),
     reveal: (absolutePath) => shell.showItemInFolder(absolutePath),
-    chooseFolder: async (sender) => {
+    chooseFolder: async (sender, mode) => {
       const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === sender.id);
-      const options: Electron.OpenDialogOptions = {
-        title: 'Vault öffnen',
-        properties: ['openDirectory', 'createDirectory'],
-      };
+      // Ein Vault ist ein Ordner: Beim Anlegen sagt der Dialog, dass man einen neuen Ordner
+      // anlegen oder einen leeren wählen kann (macOS zeigt den Knopf nur mit `createDirectory`).
+      const options: Electron.OpenDialogOptions =
+        mode === 'create'
+          ? {
+              title: 'Ordner für den neuen Vault wählen oder anlegen',
+              buttonLabel: 'Als Vault verwenden',
+              properties: ['openDirectory', 'createDirectory'],
+            }
+          : { title: 'Vault öffnen', properties: ['openDirectory', 'createDirectory'] };
       const result = window
         ? await dialog.showOpenDialog(window, options)
         : await dialog.showOpenDialog(options);

@@ -49,6 +49,10 @@ export class App {
     void this.session.open(this.shell());
   }
 
+  protected createVault(): void {
+    void this.session.create(this.shell());
+  }
+
   protected openRecent(path: string): void {
     void this.session.open(this.shell(), path);
   }

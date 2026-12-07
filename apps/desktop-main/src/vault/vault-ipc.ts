@@ -4,6 +4,7 @@ import {
   VAULT_CHANNELS,
   type VaultChange,
   type VaultInfo,
+  type VaultOpenMode,
 } from '@mycel/core';
 import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
@@ -32,7 +33,7 @@ export interface VaultIpcMain {
 export interface VaultIpcOptions {
   readonly ipcMain: VaultIpcMain;
   /** Lässt den Nutzer einen Vault-Ordner wählen; `null`, wenn er abbricht. */
-  readonly chooseFolder: (sender: VaultIpcSender) => Promise<string | null>;
+  readonly chooseFolder: (sender: VaultIpcSender, mode: VaultOpenMode) => Promise<string | null>;
   /** Papierkorb des Systems, in Electron `shell.trashItem`. */
   readonly trash: (absolutePath: string) => Promise<void>;
   /** Zeigt eine Datei im Dateimanager des Systems, in Electron `shell.showItemInFolder`. */
@@ -75,8 +76,15 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     await session?.watch.close();
   }
 
-  async function open(sender: VaultIpcSender, requested: unknown): Promise<VaultInfo | null> {
-    const folder = typeof requested === 'string' ? requested : await options.chooseFolder(sender);
+  async function open(
+    sender: VaultIpcSender,
+    requested: unknown,
+    mode: unknown,
+  ): Promise<VaultInfo | null> {
+    const folder =
+      typeof requested === 'string'
+        ? requested
+        : await options.chooseFolder(sender, mode === 'create' ? 'create' : 'open');
     if (folder === null) return null;
 
     const root = path.resolve(folder);
@@ -131,7 +139,9 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     options.reveal(session.adapter.resolve(vaultPath));
   }
 
-  ipcMain.handle(VAULT_CHANNELS.open, (event, requested) => open(event.sender, requested));
+  ipcMain.handle(VAULT_CHANNELS.open, (event, requested, mode) =>
+    open(event.sender, requested, mode),
+  );
   ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
   ipcMain.handle(VAULT_CHANNELS.reveal, (event, vaultPath) => reveal(event.sender, vaultPath));
   ipcMain.handle(VAULT_CHANNELS.recent, async () => [...((await options.recent?.list()) ?? [])]);

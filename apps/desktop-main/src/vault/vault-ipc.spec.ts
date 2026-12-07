@@ -1,4 +1,10 @@
-import { parseResourceUrl, VAULT_CHANNELS, type VaultChange, type VaultInfo } from '@mycel/core';
+import {
+  parseResourceUrl,
+  VAULT_CHANNELS,
+  type VaultChange,
+  type VaultInfo,
+  type VaultOpenMode,
+} from '@mycel/core';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -47,10 +53,11 @@ function setup(chosen: string | null = root, recent?: RecentVaults) {
   const electron = fakeElectron();
   const watchers: { options: WatchVaultOptions; close: ReturnType<typeof vi.fn> }[] = [];
   const reveal = vi.fn();
+  const chooseFolder = vi.fn(async (_sender: VaultIpcSender, _mode: VaultOpenMode) => chosen);
   const bridge = registerVaultIpc({
     ipcMain: electron.ipcMain,
     recent,
-    chooseFolder: vi.fn(async () => chosen),
+    chooseFolder,
     trash: vi.fn(async () => {}),
     reveal,
     watch: async (_root, options) => {
@@ -59,7 +66,7 @@ function setup(chosen: string | null = root, recent?: RecentVaults) {
       return { close };
     },
   });
-  return { ...electron, bridge, watchers, reveal };
+  return { ...electron, bridge, watchers, reveal, chooseFolder };
 }
 
 describe('registerVaultIpc', () => {
@@ -116,6 +123,18 @@ describe('registerVaultIpc', () => {
     await expect(invoke(VAULT_CHANNELS.open, path.join(root, 'fehlt'))).rejects.toThrow();
 
     await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
+  });
+
+  it('tells the folder dialog whether a vault is opened or created, and asks only without a path', async () => {
+    const { invoke, chooseFolder } = setup();
+
+    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, undefined, 'create');
+    // Alles außer `create` gilt als gewöhnliches Öffnen.
+    await invoke(VAULT_CHANNELS.open, undefined, 'irgendwas');
+    await invoke(VAULT_CHANNELS.open, root, 'create');
+
+    expect(chooseFolder.mock.calls.map(([, mode]) => mode)).toEqual(['open', 'create', 'open']);
   });
 
   it('returns null when the dialog is cancelled', async () => {

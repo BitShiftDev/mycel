@@ -35,9 +35,11 @@ function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
   const listeners: ((changes: VaultChange[]) => void)[] = [];
   const closeHandlers: (() => Promise<CloseReport>)[] = [];
   const opened: (string | undefined)[] = [];
+  const modes: (string | undefined)[] = [];
   const bridge: VaultBridge = {
-    open: async (path) => {
+    open: async (path, mode) => {
       opened.push(path);
+      modes.push(mode);
       return { root: path ?? '/vaults/Test', name: 'Test' };
     },
     recent: async () => recent,
@@ -64,6 +66,7 @@ function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
   return {
     bridge,
     opened,
+    modes,
     /** Wie `closeRequest` vom Main-Prozess: Antwort des Renderers. */
     requestClose: () => closeHandlers[0]!(),
     emit: (changes: VaultChange[]) => listeners.forEach((l) => l(changes)),
@@ -72,7 +75,7 @@ function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
 
 function setup(files: Record<string, string>, recent: RecentVault[] = []) {
   const adapter = new MemoryVaultAdapter(files);
-  const { bridge, emit, opened, requestClose } = fakeBridge(adapter, recent);
+  const { bridge, emit, opened, modes, requestClose } = fakeBridge(adapter, recent);
   TestBed.configureTestingModule({
     providers: [
       { provide: VAULT_BRIDGE, useValue: bridge },
@@ -85,10 +88,21 @@ function setup(files: Record<string, string>, recent: RecentVault[] = []) {
     ribbonEl: document.createElement('div'),
     statusBarEl: document.createElement('div'),
   };
-  return { adapter, session, shell, emit, opened, requestClose };
+  return { adapter, session, shell, emit, opened, modes, requestClose };
 }
 
 describe('VaultSession', () => {
+  it('creates a vault through the same dialog, asking for the create mode', async () => {
+    const { session, shell, modes } = setup({ 'a.md': '# A' });
+
+    await session.open(shell);
+    await session.create(shell);
+
+    expect(modes).toEqual(['open', 'create']);
+    expect(session.error()).toBeNull();
+    expect(session.info()?.name).toBe('Test');
+  });
+
   it('opens a vault with the file explorer in the left sidebar', async () => {
     const { session, shell } = setup({ 'a.md': '# A' });
 

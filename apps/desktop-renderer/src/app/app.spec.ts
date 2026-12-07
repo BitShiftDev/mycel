@@ -104,6 +104,35 @@ describe('App', () => {
     await vi.waitFor(() => expect(names()).toEqual(['B']));
   });
 
+  it('offers to open or to create a vault, and explains it without a vault list', async () => {
+    const modes: (string | undefined)[] = [];
+    const bridge: VaultBridge = {
+      ...memoryBridge({}),
+      open: async (_path, mode) => {
+        modes.push(mode);
+        return null;
+      },
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: VAULT_BRIDGE, useValue: bridge }] });
+    const fixture = TestBed.createComponent(App);
+    const root = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+
+    await vi.waitFor(() => expect(root.querySelector('.mycel-welcome-actions')).not.toBeNull());
+    const labels = [...root.querySelectorAll('.mycel-welcome-actions button')].map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Vault öffnen …', 'Neuen Vault anlegen …']);
+    expect(root.querySelector('.mycel-welcome-icon')?.getAttribute('alt')).toBe('');
+    // Ohne frühere Vaults erklärt die Seite, was ein Vault ist.
+    expect(root.querySelector('.mycel-welcome-hint')?.textContent).toContain('leerer Ordner');
+
+    root.querySelector<HTMLButtonElement>('.mycel-welcome-actions button.mod-cta')!.click();
+    await vi.waitFor(() => expect(modes).toEqual(['open']));
+    root.querySelectorAll<HTMLButtonElement>('.mycel-welcome-actions button')[1]!.click();
+    await vi.waitFor(() => expect(modes).toEqual(['open', 'create']));
+  });
+
   it('lets the user dismiss an error banner', async () => {
     const bridge: VaultBridge = {
       ...memoryBridge({}),

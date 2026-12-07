@@ -6,6 +6,7 @@ import type {
   Unsubscribe,
   VaultChange,
   VaultInfo,
+  VaultOpenMode,
 } from '@mycel/core';
 
 /**
@@ -13,8 +14,11 @@ import type {
  * stellt sie aus `ipcRenderer` bereit; `libs/ui` kennt `electron` nicht (Schichtgrenzen).
  */
 export interface VaultBridge {
-  /** Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner. `null` bei Abbruch. */
-  open(path?: string): Promise<VaultInfo | null>;
+  /**
+   * Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner, `mode` bestimmt, wie der Dialog
+   * sich erklärt. `null` bei Abbruch.
+   */
+  open(path?: string, mode?: VaultOpenMode): Promise<VaultInfo | null>;
   readonly invoke: IpcInvoke;
   onChanged(listener: (changes: VaultChange[]) => void): Unsubscribe;
   /** Die zuletzt geöffneten Vaults, neueste zuerst. */

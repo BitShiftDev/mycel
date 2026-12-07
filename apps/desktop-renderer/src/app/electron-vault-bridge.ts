@@ -4,6 +4,7 @@ import {
   type RecentVault,
   type VaultChange,
   type VaultInfo,
+  type VaultOpenMode,
 } from '@mycel/core';
 import type { VaultBridge } from '@mycel/ui';
 
@@ -25,8 +26,8 @@ export function createElectronVaultBridge(): VaultBridge | null {
   const { ipcRenderer } = nodeRequire('electron') as { ipcRenderer: IpcRendererLike };
 
   return {
-    open: async (path?: string) =>
-      (await ipcRenderer.invoke(VAULT_CHANNELS.open, path)) as VaultInfo | null,
+    open: async (path?: string, mode?: VaultOpenMode) =>
+      (await ipcRenderer.invoke(VAULT_CHANNELS.open, path, mode)) as VaultInfo | null,
     invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
     onChanged(listener) {
       const handler = (_event: unknown, changes: unknown) => listener(changes as VaultChange[]);

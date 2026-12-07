@@ -48,20 +48,61 @@
 }
 
 .mycel-empty-state h1 {
+  margin: 8px 0 4px;
   color: var(--text-normal);
 }
 
-.mycel-empty-state button.mod-cta {
+/* Das App-Icon ist ein Bild mit eigener Fläche (build/icon.svg), kein Teil der Rollen. */
+.mycel-welcome-icon {
+  display: block;
+  margin: 0 auto;
+}
+
+.mycel-welcome-tagline {
+  margin: 0 0 20px;
+}
+
+.mycel-welcome-hint {
+  max-width: 360px;
+  margin: 20px auto 0;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+}
+
+/* Zwei gleichwertige Einstiege; der erste ist der häufigere und hebt sich ab. */
+.mycel-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mycel-welcome-actions button {
   padding: 8px 16px;
-  border: none;
+  border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
   font: inherit;
   cursor: pointer;
 }
 
-.mycel-empty-state button.mod-cta:hover {
+.mycel-welcome-actions button:hover:not(:disabled) {
+  background: var(--interactive-hover);
+}
+
+.mycel-welcome-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mycel-welcome-actions button.mod-cta {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.mycel-welcome-actions button.mod-cta:hover:not(:disabled) {
   background: var(--interactive-accent-hover);
 }
 

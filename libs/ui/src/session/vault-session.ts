@@ -15,6 +15,7 @@ import {
   type RecentVault,
   type VaultAdapter,
   type VaultInfo,
+  type VaultOpenMode,
   Vault,
   VaultConfig,
   VaultSearch,
@@ -114,6 +115,19 @@ export class VaultSession {
 
   /** Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner. Ein offener Vault wird ersetzt. */
   async open(shell: ShellElements, path?: string): Promise<void> {
+    await this.openVault(shell, path, 'open');
+  }
+
+  /** Wie {@link open}, aber der Dialog erklärt, dass sich ein neuer Ordner anlegen lässt. */
+  async create(shell: ShellElements): Promise<void> {
+    await this.openVault(shell, undefined, 'create');
+  }
+
+  private async openVault(
+    shell: ShellElements,
+    path: string | undefined,
+    mode: VaultOpenMode,
+  ): Promise<void> {
     const bridge = this.bridge;
     if (!bridge) {
       this.error.set('Vaults lassen sich nur in der Desktop-App öffnen.');
@@ -124,7 +138,7 @@ export class VaultSession {
     try {
       // Zuerst speichern: Nach `bridge.open` gehört der Adapter im Main-Prozess schon dem neuen Vault.
       await this.flushSave();
-      const info = await bridge.open(path);
+      const info = await bridge.open(path, mode);
       if (!info) return;
       await this.disposeCurrent();
       this.current.set(await this.load(bridge, info, shell));
