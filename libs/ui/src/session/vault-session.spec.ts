@@ -120,6 +120,19 @@ describe('VaultSession', () => {
     expect(session.layout()).toBeNull();
   });
 
+  it('remembers the last active note until the vault closes', async () => {
+    const { session, shell } = setup({ 'a.md': 'A', 'b.md': 'B' });
+    await session.open(shell);
+    expect(session.lastActiveFile()).toBeNull();
+
+    await session.workspace()!.openFile('a.md');
+    await session.workspace()!.openFile('b.md');
+    expect(session.lastActiveFile()).toBe('b.md');
+
+    await session.close();
+    expect(session.lastActiveFile()).toBeNull();
+  });
+
   it('clears the open error once the next note opens, but keeps other errors', async () => {
     const { session, shell, adapter } = setup({ 'a.md': 'A', 'kaputt.md': 'X' });
     await session.open(shell);
@@ -130,7 +143,10 @@ describe('VaultSession', () => {
     });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await session.workspace()!.openFile('kaputt.md').catch(() => undefined);
+    await session
+      .workspace()!
+      .openFile('kaputt.md')
+      .catch(() => undefined);
     expect(session.error()).toContain('Lesefehler');
 
     await session.workspace()!.openFile('a.md');

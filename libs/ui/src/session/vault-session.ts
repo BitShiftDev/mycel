@@ -79,6 +79,11 @@ export class VaultSession {
   readonly workbench = computed(() => this.current()?.workbench ?? null);
   /** Layout für die Shell; neu bei jeder Änderung von Struktur, Titeln oder aktivem Tab. */
   readonly layout = signal<WorkspaceSnapshot | null>(null);
+  /**
+   * Pfad der Notiz, die zuletzt in einem Tab aktiv war. Bleibt stehen, wenn ein Tab ohne Datei
+   * (der Graph) aktiv wird; dann braucht dieser Tab noch einen Bezug (Bauplan 9.1, Befund 7).
+   */
+  readonly lastActiveFile = signal<string | null>(null);
   /** Zählt Änderungen an der Dateistruktur (anlegen, löschen, umbenennen). */
   readonly treeVersion = signal(0);
   /** Zählt Änderungen im Index: Metadaten einer Notiz oder aufgelöste Links. */
@@ -320,7 +325,9 @@ export class VaultSession {
   }
 
   private updateLayout(): void {
-    this.layout.set(this.current()?.workspace.snapshot() ?? null);
+    const snapshot = this.current()?.workspace.snapshot() ?? null;
+    this.layout.set(snapshot);
+    if (snapshot?.activeFile) this.lastActiveFile.set(snapshot.activeFile);
   }
 
   private scheduleSave(): void {
@@ -348,6 +355,7 @@ export class VaultSession {
     if (!open) return;
     this.current.set(null);
     this.layout.set(null);
+    this.lastActiveFile.set(null);
     this.indexing.set(false);
     for (const plugin of [...this.corePlugins].reverse()) {
       try {

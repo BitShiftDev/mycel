@@ -20,8 +20,8 @@ body.theme-light {
   --color-base-30: #cfcabe;
   --color-base-35: #bdb7aa;
   --color-base-40: #a39d90;
-  --color-base-50: #858074;
-  --color-base-60: #6d685c;
+  --color-base-50: #6f6a5f;
+  --color-base-60: #5f5a4f;
   --color-base-70: #4d4941;
   --color-base-100: #26241f;
 
@@ -54,8 +54,8 @@ body.theme-dark {
   --color-base-30: #3f3c35;
   --color-base-35: #48453d;
   --color-base-40: #585449;
-  --color-base-50: #77726a;
-  --color-base-60: #9c968a;
+  --color-base-50: #948e82;
+  --color-base-60: #a39d90;
   --color-base-70: #bdb7ab;
   --color-base-100: #e6e2d8;
 

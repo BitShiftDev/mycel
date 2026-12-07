@@ -11,8 +11,8 @@ import {
  * Start nichts aufblitzt. Das Theme ist maßgeblich; diese Werte gelten nur für den ersten Frame.
  */
 export const FALLBACK_TITLE_BAR_COLORS: Readonly<Record<'light' | 'dark', TitleBarColors>> = {
-  light: { color: '#f1efe9', symbolColor: '#6d685c' },
-  dark: { color: '#242320', symbolColor: '#9c968a' },
+  light: { color: '#f1efe9', symbolColor: '#5f5a4f' },
+  dark: { color: '#242320', symbolColor: '#a39d90' },
 };
 
 /** Rahmenoptionen eines Fensters; ein Ausschnitt von Electrons `BrowserWindowConstructorOptions`. */

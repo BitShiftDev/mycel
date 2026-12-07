@@ -154,6 +154,8 @@ describe('mitgelieferte Themes', () => {
     ...[
       '--text-normal',
       '--text-muted',
+      // Platzhalter und Hilfstexte sind Text, kein Schmuck: ebenfalls AA (Bauplan 9.1, Befund 8).
+      '--text-faint',
       '--text-accent',
       '--text-error',
       '--text-success',

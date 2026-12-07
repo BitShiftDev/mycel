@@ -151,6 +151,21 @@
   color: var(--text-faint);
 }
 
+/*
+ * Das Kalender-Icon des Browsers folgt `color-scheme` und wäre in Dunkel hellweiß, heller als jedes
+ * andere Icon der Zeile. Gedämpft wie die übrigen, beim Überfahren und Fokussieren voll
+ * (Bauplan 9.1, Punkt 3, Befund 5). Die Stärke ist eine Rolle, damit Themes sie ändern können.
+ */
+.metadata-input::-webkit-calendar-picker-indicator {
+  opacity: var(--mycel-picker-icon-opacity);
+  cursor: pointer;
+}
+
+.metadata-input:hover::-webkit-calendar-picker-indicator,
+.metadata-input:focus::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
 .metadata-input-checkbox {
   width: 16px;
   height: 16px;

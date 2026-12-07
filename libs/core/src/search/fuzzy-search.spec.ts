@@ -46,6 +46,27 @@ describe('prepareFuzzySearch', () => {
     expect(search('MarkdownView')!.score).toBeGreaterThan(search('Markdownview')!.score);
   });
 
+  it('hebt keine Einzelbuchstaben mitten im Wort hervor', () => {
+    const result = prepareFuzzySearch('dtim')('Aktive Datei im Dateimanager zeigen')!;
+    for (const [start, end] of result.matches) {
+      const text = 'Aktive Datei im Dateimanager zeigen';
+      const atWordStart = start === 0 || text[start - 1] === ' ';
+      expect(end - start > 1 || atWordStart).toBe(true);
+    }
+    // Ohne Rest bleibt alles stehen: kein Treffer ohne Hervorhebung.
+    expect(prepareFuzzySearch('xz')('axbz')!.matches.length).toBeGreaterThan(0);
+  });
+
+  it('bevorzugt Wortanfänge vor verstreuten Zeichen mitten im Wort', () => {
+    const search = prepareFuzzySearch('nn');
+    // Wortanfänge (Neue Notiz) statt zweier n mitten in einem Wort.
+    expect(search('Neue Notiz')!.score).toBeGreaterThan(search('Wandern')!.score);
+    expect(search('Neue Notiz')!.matches).toEqual([
+      [0, 1],
+      [5, 6],
+    ]);
+  });
+
   it('liefert für eine leere Anfrage jeden Text ohne Treffer', () => {
     expect(prepareFuzzySearch('  ')('egal')).toEqual({ score: 0, matches: [] });
   });

@@ -185,6 +185,8 @@ body {
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);
   --mycel-canvas-edge: var(--text-faint);
+  /* Stärke der Browser-Icons in Eingabefeldern (Datumsauswahl), gedämpft wie die übrigen Icons. */
+  --mycel-picker-icon-opacity: 0.6;
   /*
    * Fokusring für alles, was per Tastatur erreichbar ist (styles.css). Eine Rolle statt vieler
    * einzelner Regeln, damit Themes den Ring an einer Stelle ändern und er überall gleich aussieht

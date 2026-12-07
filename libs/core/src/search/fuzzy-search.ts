@@ -33,6 +33,12 @@ const CAMEL_BONUS = 0.6;
 const GAP_PENALTY = 0.05;
 /** Abzug je Zeichen vor dem ersten Treffer. */
 const LEADING_PENALTY = 0.02;
+/**
+ * Abzug für ein Zeichen, das mitten im Wort eine neue Lücke aufreißt (weder Wortanfang noch
+ * Anschluss an den vorigen Treffer). So gewinnen Zuordnungen, die in Wortanfängen und
+ * zusammenhängenden Stücken landen, statt verstreute Einzelbuchstaben zu sammeln.
+ */
+const SCATTER_PENALTY = 0.7;
 /** Abzug je Zeichen Textlänge: Bei sonst gleicher Güte gewinnt der kürzere Text. */
 const LENGTH_PENALTY = 0.005;
 
@@ -60,6 +66,16 @@ function toRanges(positions: readonly number[]): SearchMatches {
     else ranges.push([position, position + 1]);
   }
   return ranges;
+}
+
+/**
+ * Lässt Einzelbuchstaben mitten im Wort aus den Treffern weg: Sie färben in der Liste verstreute
+ * Zeichen ein („Dateimanager“: n, e, n …) und helfen beim Lesen nicht. Wortanfänge und Stücke ab
+ * zwei Zeichen bleiben. Bliebe nichts übrig, gelten alle Treffer (Bauplan 9.1, Punkt 3, Befund 4).
+ */
+function calmRanges(text: string, ranges: SearchMatches): SearchMatches {
+  const calm = ranges.filter(([start, end]) => end - start > 1 || positionBonus(text, start) > 0);
+  return calm.length > 0 ? calm : ranges;
 }
 
 /**
@@ -114,7 +130,8 @@ export function prepareFuzzySearch(query: string): SearchFunction {
         if (haystack[j] !== needle[i]) continue;
         const own = CHAR_SCORE + positionBonus(text, j);
         const adjacent = (best[previousRow + j - 1] ?? 0) + CONSECUTIVE_BONUS;
-        const withGap = gapBest - GAP_PENALTY * (j - 1);
+        const scatter = positionBonus(text, j) === 0 ? SCATTER_PENALTY : 0;
+        const withGap = gapBest - GAP_PENALTY * (j - 1) - scatter;
         if (adjacent >= withGap && adjacent > Number.NEGATIVE_INFINITY) {
           best[row + j] = adjacent + own;
           from[row + j] = j - 1;
@@ -143,7 +160,7 @@ export function prepareFuzzySearch(query: string): SearchFunction {
       j = from[i * n + j] ?? -1;
     }
     positions.reverse();
-    return { score: score - LENGTH_PENALTY * n, matches: toRanges(positions) };
+    return { score: score - LENGTH_PENALTY * n, matches: calmRanges(text, toRanges(positions)) };
   };
 }
 

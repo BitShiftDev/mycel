@@ -179,10 +179,14 @@ export class GraphPane implements OnDestroy {
   private readonly hoverParent: HoverParent = { hoverPopover: null };
   private readonly cleanup: (() => void)[] = [];
 
-  /** Pfad der Notiz im aktiven Inhalts-Tab. */
+  /**
+   * Pfad der Notiz im aktiven Inhalts-Tab. Ist der Graph selbst der aktive Tab, hat dieser keine
+   * Notiz; dann gilt die zuletzt aktive, solange es sie gibt, damit der Fokusknoten sich auch im
+   * Graph-Tab abhebt (Bauplan 9.1, Punkt 3, Befund 7).
+   */
   private readonly activePath = computed(() => {
     this.session.treeVersion();
-    const path = this.session.layout()?.activeFile;
+    const path = this.session.layout()?.activeFile ?? this.session.lastActiveFile();
     return (path && this.session.vault()?.getFile(path)?.path) || null;
   });
 

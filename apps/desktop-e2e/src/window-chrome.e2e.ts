@@ -108,9 +108,9 @@ test('Kopfzeile: kein Menü, Tab-Leiste als Ziehfläche, Platz für die Fensterk
     const lastColors = () =>
       app.evaluate(() => (globalThis as { __titleBarColors?: unknown[] }).__titleBarColors?.at(-1));
     await runCommand('theme:use-dark');
-    await expect.poll(lastColors).toEqual({ color: '#242320', symbolColor: '#9c968a' });
+    await expect.poll(lastColors).toEqual({ color: '#242320', symbolColor: '#a39d90' });
     await runCommand('theme:use-light');
-    await expect.poll(lastColors).toEqual({ color: '#f1efe9', symbolColor: '#6d685c' });
+    await expect.poll(lastColors).toEqual({ color: '#f1efe9', symbolColor: '#5f5a4f' });
 
     // Zoom ohne Menü: Strg+Plus vergrößert, Strg+0 stellt zurück. `sendInputEvent` läuft wie echte
     // Tastendrücke durch `before-input-event`; `keyboard.press` von Playwright umgeht das.
