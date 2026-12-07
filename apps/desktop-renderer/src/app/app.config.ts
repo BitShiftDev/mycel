@@ -8,6 +8,7 @@ import type { ModuleRequire } from '@mycel/compat-obsidian';
 import {
   allPropertiesPlugin,
   appearancePlugin,
+  colorRolesPlugin,
   backlinkPlugin,
   basesPlugin,
   bookmarksPlugin,
@@ -99,6 +100,7 @@ export const appConfig: ApplicationConfig = {
         slashCommandsPlugin,
         settingsPlugin,
         appearancePlugin,
+        colorRolesPlugin,
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.
         dailyNotesPlugin,
         templatesPlugin,

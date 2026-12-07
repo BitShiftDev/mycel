@@ -167,7 +167,7 @@ button.search-result-file-match:hover {
 
 /* Sichtbarer Fokus für alle Zeilenknöpfe, auch ohne Maus erreichbar. */
 .link-pane button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: -2px;
   border-radius: var(--radius-m);
 }
@@ -252,7 +252,7 @@ button.search-result-file-match:hover {
 }
 
 .bookmarks .bookmark-rename:focus {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: -1px;
 }
 

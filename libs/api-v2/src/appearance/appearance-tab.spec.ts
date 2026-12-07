@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Appearance } from './appearance';
 import { AppearanceSettingTab } from './appearance-tab';
 
-async function setup() {
+async function setup(showColorRoles: (() => void) | null = null) {
   const adapter = new MemoryVaultAdapter({
     '.obsidian/themes/Mond/theme.css': '',
     '.obsidian/snippets/breit.css': '.markdown-preview-view { max-width: none; }',
@@ -14,7 +14,7 @@ async function setup() {
   await config.load();
   const appearance = new Appearance({ document, adapter, config });
   await appearance.start();
-  const tab = new AppearanceSettingTab(document, appearance);
+  const tab = new AppearanceSettingTab(document, appearance, showColorRoles);
   document.body.append(tab.containerEl);
   tab.display();
   return { adapter, appearance, tab };
@@ -81,5 +81,22 @@ describe('AppearanceSettingTab', () => {
     await appearance.whenIdle();
 
     expect(tab.containerEl.childElementCount).toBe(0);
+  });
+
+  it('opens the colour role preview from its own row, and has no row without a handler', async () => {
+    let opened = 0;
+    const { appearance, tab } = await setup(() => (opened += 1));
+    cleanup = () => appearance.dispose();
+
+    const button = [...tab.containerEl.querySelectorAll('button')].find(
+      (el) => el.textContent === 'Anzeigen',
+    );
+    button?.click();
+    expect(opened).toBe(1);
+
+    tab.hide();
+    const plain = new AppearanceSettingTab(document, appearance);
+    plain.display();
+    expect(plain.containerEl.textContent).not.toContain('Farbrollen');
   });
 });

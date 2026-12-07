@@ -1,0 +1,108 @@
+/* Vorschauseite der Farbrollen (Bauplan 9.1, Punkt 3); färbt nur über Rollen. */
+.mycel-color-roles {
+  display: block;
+  height: 100%;
+  overflow: auto;
+  padding: 16px 24px 32px;
+  color: var(--text-normal);
+}
+
+.mycel-color-roles-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.mycel-color-roles-hint {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.mycel-color-roles-filter {
+  flex: 0 1 280px;
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.mycel-color-roles-count {
+  color: var(--text-muted);
+}
+
+.mycel-color-roles-group > h2 {
+  margin: 20px 0 8px;
+  font-size: var(--font-ui-medium, 15px);
+  color: var(--text-muted);
+}
+
+.mycel-color-roles-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.mycel-color-roles-sample {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+
+.mycel-color-roles-sample code {
+  flex: 1 0 100%;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.mycel-color-roles-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mycel-color-roles-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+}
+
+.mycel-color-roles-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+/* Die Fläche zeigt die Rolle mit ihrer Deckkraft; der Rand macht auch durchsichtige sichtbar. */
+.mycel-color-roles-swatch {
+  flex: none;
+  width: 28px;
+  height: 20px;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-s);
+}
+
+.mycel-color-roles-name {
+  flex: none;
+  font-size: 12px;
+}
+
+.mycel-color-roles-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

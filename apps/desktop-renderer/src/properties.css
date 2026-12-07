@@ -30,7 +30,7 @@
 }
 
 .metadata-properties-heading:focus-visible {
-  outline: 2px solid var(--background-modifier-border-focus);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: 2px;
   border-radius: var(--radius-s);
 }
@@ -200,7 +200,7 @@
 }
 
 .multi-select-pill:focus-visible {
-  outline: 2px solid var(--background-modifier-border-focus);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
 }
 
 .multi-select-pill-content {

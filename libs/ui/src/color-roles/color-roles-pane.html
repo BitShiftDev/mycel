@@ -1,0 +1,46 @@
+<div class="mycel-color-roles-header">
+  <p class="mycel-color-roles-hint">
+    Alle Rollen, die Themes und Snippets überschreiben können, mit dem Wert, den sie gerade haben.
+    Wechsle zwischen hell und dunkel oder lade ein Theme, die Seite folgt sofort.
+  </p>
+  <input
+    type="search"
+    class="mycel-color-roles-filter"
+    placeholder="Rolle oder Wert filtern"
+    aria-label="Rollen filtern"
+    [value]="filter()"
+    (input)="setFilter($event)"
+  />
+  <span class="mycel-color-roles-count" aria-live="polite">{{ total() }} Rollen</span>
+</div>
+
+<section class="mycel-color-roles-group" aria-label="Lesbarkeit">
+  <h2>Text auf den Hauptflächen</h2>
+  <div class="mycel-color-roles-samples">
+    @for (surface of surfaces; track surface) {
+      <div class="mycel-color-roles-sample" [style.background]="swatch(surface)">
+        @for (text of textRoles; track text) {
+          <span [style.color]="swatch(text)">{{ text.slice(2) }}</span>
+        }
+        <code>auf {{ surface.slice(2) }}</code>
+      </div>
+    }
+  </div>
+</section>
+
+@for (section of visible(); track section.id) {
+  <section class="mycel-color-roles-group" [attr.aria-label]="section.title">
+    <h2>{{ section.title }}</h2>
+    <ul class="mycel-color-roles-list">
+      @for (role of section.roles; track role.name) {
+        <li class="mycel-color-roles-item" [attr.title]="role.name + ': ' + role.value">
+          <span class="mycel-color-roles-swatch" [style.background]="swatch(role.name)"></span>
+          <code class="mycel-color-roles-name">{{ role.name }}</code>
+          <span class="mycel-color-roles-value">{{ role.value }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+} @empty {
+  <p class="mycel-color-roles-hint">Keine Rolle passt zu „{{ filter() }}“.</p>
+}

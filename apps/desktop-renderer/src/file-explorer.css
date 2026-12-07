@@ -51,7 +51,7 @@
 }
 
 .nav-files-container .tree-item-self:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: -2px;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .nav-rename-input:focus {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: 0;
 }
 

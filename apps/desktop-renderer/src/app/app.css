@@ -107,7 +107,7 @@
 }
 
 .mycel-recent button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
 }
 
 .mycel-recent button:disabled {

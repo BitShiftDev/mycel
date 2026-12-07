@@ -1,4 +1,5 @@
 import { AppearanceSettingTab } from '@mycel/api-v2';
+import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
 import type { CorePlugin } from '../session/core-plugin';
 
 /** IDs wie die gleichnamigen Befehle, die Plugins per `executeCommandById` aufrufen. */
@@ -22,7 +23,13 @@ export const appearancePlugin: CorePlugin = {
   load({ workbench, disposables }) {
     const { appearance } = workbench;
     disposables.add(
-      workbench.settingTabs.add(new AppearanceSettingTab(workbench.document, appearance)),
+      workbench.settingTabs.add(
+        new AppearanceSettingTab(workbench.document, appearance, () => {
+          // Der Dialog sperrt die Arbeitsfläche, die Vorschau öffnet dahinter.
+          workbench.settingsDialog?.close();
+          workbench.commands.execute(SHOW_COLOR_ROLES_COMMAND);
+        }),
+      ),
     );
     disposables.add(
       workbench.commands.register({

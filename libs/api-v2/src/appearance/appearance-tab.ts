@@ -45,6 +45,8 @@ export class AppearanceSettingTab implements SettingTabContribution {
   constructor(
     document: Document,
     private readonly appearance: Appearance,
+    /** Öffnet die Vorschauseite der Farbrollen; ohne sie fehlt die Zeile im Tab. */
+    private readonly showColorRoles: (() => void) | null = null,
   ) {
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'vertical-tab-content mycel-appearance-settings';
@@ -160,6 +162,19 @@ export class AppearanceSettingTab implements SettingTabContribution {
       label: 'Themes und Snippets neu einlesen',
       onClick: () => report(appearance.reload()),
     });
+
+    if (this.showColorRoles) {
+      const show = this.showColorRoles;
+      const roles = createSettingRow(containerEl, {
+        name: 'Farbrollen',
+        desc: 'Alle Farben, die Themes und Snippets setzen können, mit ihrem aktuellen Wert.',
+      });
+      addButton(roles.controlEl, {
+        text: 'Anzeigen',
+        label: 'Vorschauseite der Farbrollen öffnen',
+        onClick: show,
+      });
+    }
 
     const snippets = appearance.snippets();
     createSettingRow(containerEl, {

@@ -107,7 +107,7 @@
 .bases-toolbar button:focus-visible,
 .bases-table button:focus-visible,
 .bases-more:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: -2px;
 }
 

@@ -26,6 +26,8 @@ export {
   OPEN_TODAY_COMMAND,
   PREVIOUS_DAILY_NOTE_COMMAND,
 } from './daily-notes/daily-notes-plugin';
+export { COLOR_ROLES_VIEW_TYPE, SHOW_COLOR_ROLES_COMMAND } from './color-roles/color-roles-ids';
+export { colorRolesPlugin } from './color-roles/color-roles-plugin';
 export {
   createFileRecoveryPlugin,
   FILE_RECOVERY_ID,

@@ -59,7 +59,7 @@
 }
 
 .vertical-tab-nav-item:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: -2px;
 }
 
@@ -183,7 +183,7 @@
 }
 
 .checkbox-container:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -207,7 +207,7 @@
 
 .modal button:focus-visible,
 .setting-item-control button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: 1px;
 }
 
