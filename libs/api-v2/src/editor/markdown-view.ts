@@ -48,8 +48,11 @@ export const DEFAULT_SAVE_DELAY_MS = 2000;
 export interface MarkdownViewOptions {
   /** Millisekunden nach der letzten Eingabe bis zum Speichern; Standard 2 s. */
   readonly saveDelay?: number;
-  /** Fehler beim Speichern; Standard ist `console.error`. */
-  readonly onSaveError?: (error: unknown, file: VaultFile) => void;
+  /**
+   * Fehler beim Speichern; Standard ist `console.error`. Die View versucht es beim nächsten
+   * Anlass erneut; bis dahin meldet {@link MarkdownView.hasUnsavedChanges} den Text als offen.
+   */
+  readonly onSaveError?: (error: unknown, file: VaultFile, view: MarkdownView) => void;
   /** Für die Leseansicht; ohne ihn gibt es nur den Editor. */
   readonly renderer?: MarkdownRenderService;
   /** Erweiterungen von eigenen Funktionen und Plugins (`registerEditorExtension`). */
@@ -103,7 +106,9 @@ export class MarkdownView extends BaseView implements HoverParent {
   /** Eigene Schreibvorgänge, die gerade laufen; deren `modify` ist kein Fremdzugriff. */
   private writesInFlight = 0;
   private readonly saveDelay: number;
-  private readonly onSaveError: (error: unknown, file: VaultFile) => void;
+  private readonly onSaveError: (error: unknown, file: VaultFile, view: MarkdownView) => void;
+  /** Fehler des letzten Speicherns; `null`, sobald es wieder geklappt hat. */
+  private saveError: unknown = null;
   private readonly renderer: MarkdownRenderService | null;
   private readonly extensionRegistry: EditorExtensionRegistry | null;
   private readonly suggestRegistry: EditorSuggestRegistry | null;
@@ -317,6 +322,16 @@ export class MarkdownView extends BaseView implements HoverParent {
     if (this.getViewData() !== this.savedText) this.scheduleSave();
   }
 
+  /** Ob der Editor Text enthält, der noch nicht auf der Festplatte steht. */
+  hasUnsavedChanges(): boolean {
+    return this.currentFile !== null && this.getViewData() !== this.savedText;
+  }
+
+  /** Fehler des letzten Speicherns, solange es nicht wieder geklappt hat; sonst `null`. */
+  get lastSaveError(): unknown {
+    return this.saveError;
+  }
+
   /** Speichert sofort, falls der Editor etwas Ungespeichertes enthält. */
   async save(): Promise<void> {
     this.cancelScheduledSave();
@@ -328,10 +343,12 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.writesInFlight++;
     try {
       await this.vault.modify(file, text);
+      this.saveError = null;
     } catch (error) {
       // Beim nächsten Anlass erneut versuchen, statt den Text als gespeichert zu führen.
       if (this.savedText === text) this.savedText = previous;
-      this.onSaveError(error, file);
+      this.saveError = error;
+      this.onSaveError(error, file, this);
     } finally {
       this.writesInFlight--;
     }
@@ -631,6 +648,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     const text = file ? await this.vault.read(file) : '';
     if (this.currentFile !== file) return;
     this.savedText = text;
+    this.saveError = null;
     // Neuer Zustand je Datei, damit Rückgängig nicht in die vorige Datei springt.
     this.resetState(text);
     await this.renderPreview();

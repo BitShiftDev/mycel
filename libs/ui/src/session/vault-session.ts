@@ -2,6 +2,8 @@ import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from
 import {
   DisposableGroup,
   IconRegistry,
+  MARKDOWN_VIEW_TYPE,
+  MarkdownView,
   Workbench,
   Workspace,
   type WorkspaceSnapshot,
@@ -159,6 +161,11 @@ export class VaultSession {
     await this.flushSave();
     // Layout nicht gespeichert: im alten Vault bleiben, die Meldung steht im Banner.
     if (this.error()) return;
+    const unsaved = await this.saveEditors();
+    if (unsaved) {
+      this.error.set(`${unsaved} Der Vault bleibt geöffnet.`);
+      return;
+    }
     await this.disposeCurrent();
     let next: OpenVault;
     try {
@@ -208,21 +215,43 @@ export class VaultSession {
   }
 
   /**
-   * Sichert für das Beenden der App: Layout zuerst (mit allen offenen Tabs), dann schließt das
-   * Entladen die Editoren, und jeder speichert seinen Text. Scheitert das Layout, bleibt der Vault
-   * offen, damit der Nutzer im Fenster bleiben kann.
+   * Sichert für das Beenden der App: Layout zuerst (mit allen offenen Tabs), dann jeder Editor,
+   * dann schließt das Entladen den Vault. Scheitert eins davon, bleibt der Vault offen, und der
+   * Main-Prozess fragt, ob der Nutzer zurück ins Fenster will (Bauplan 9.1, Punkt 8).
    */
   private async saveForQuit(): Promise<CloseReport> {
     this.error.set(null);
     try {
       await this.flushSave();
-      const failure = this.error();
+      const failure = this.error() ?? (await this.saveEditors());
       if (failure) return { error: failure };
       await this.disposeCurrent();
       return {};
     } catch (error) {
       return { error: messageOf(error) };
     }
+  }
+
+  /**
+   * Speichert alle offenen Editoren und beschreibt, was dabei scheiterte; `null`, wenn alles
+   * gesichert ist. Das Entladen speichert zwar auch, aber ein Fehler dort ginge nur in die
+   * Konsole, und der Text wäre mit dem Fenster weg.
+   */
+  private async saveEditors(): Promise<string | null> {
+    const workspace = this.current()?.workspace;
+    if (!workspace) return null;
+    const failed: string[] = [];
+    for (const leaf of workspace.getLeavesOfType(MARKDOWN_VIEW_TYPE)) {
+      const view = leaf.view;
+      if (!(view instanceof MarkdownView)) continue;
+      await view.save();
+      if (!view.hasUnsavedChanges()) continue;
+      failed.push(`„${view.file?.path ?? ''}“ (${messageOf(view.lastSaveError)})`);
+    }
+    if (failed.length === 0) return null;
+    return failed.length === 1
+      ? `Nicht gespeichert: ${failed[0]}.`
+      : `${failed.length} Notizen nicht gespeichert: ${failed.join('; ')}.`;
   }
 
   /** Speichert das Layout und schließt den Vault. */

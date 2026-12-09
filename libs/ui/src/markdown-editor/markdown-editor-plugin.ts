@@ -8,6 +8,7 @@ import {
 } from '@mycel/api-v2';
 import { resourceUrl, type MetadataCache, type Vault, type VaultFile } from '@mycel/core';
 import type { CorePlugin } from '../session/core-plugin';
+import { saveErrorNotices } from './save-error-notices';
 
 /**
  * Öffnet `.md`-Dateien im Editor mit Live Preview (Bauplan 5, P1) und in der Leseansicht
@@ -75,6 +76,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       });
       disposables.add(() => properties.dispose());
       disposables.add(workbench.provideProperties(properties));
+      const onSaveError = saveErrorNotices();
       disposables.add(
         workbench.views.register(
           MARKDOWN_VIEW_TYPE,
@@ -84,6 +86,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
               extensions: workbench.editorExtensions,
               suggests: workbench.editorSuggests,
               properties,
+              onSaveError,
             }),
         ),
       );

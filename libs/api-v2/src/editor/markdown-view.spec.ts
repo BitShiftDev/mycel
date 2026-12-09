@@ -203,12 +203,18 @@ describe('MarkdownView', () => {
     const view = await open('Notiz.md');
     const write = vi.spyOn(adapter, 'write').mockRejectedValueOnce(new Error('voll'));
 
+    expect(view.hasUnsavedChanges()).toBe(false);
     type(view, 'B');
+    expect(view.hasUnsavedChanges()).toBe(true);
     await view.save();
     expect(saveErrors).toHaveLength(1);
+    expect(view.hasUnsavedChanges()).toBe(true);
+    expect(view.lastSaveError).toEqual(new Error('voll'));
     await view.save();
     expect(write).toHaveBeenCalledTimes(2);
     expect(await adapter.read('Notiz.md')).toBe('AB');
+    expect(view.hasUnsavedChanges()).toBe(false);
+    expect(view.lastSaveError).toBeNull();
   });
 
   it('ist ohne Datei nicht bearbeitbar', async () => {

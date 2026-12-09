@@ -131,6 +131,23 @@ describe('VaultSession', () => {
     expect(session.info()?.name).toBe('Neu');
   });
 
+  it('stays in the old vault when a note cannot be saved before switching', async () => {
+    const { session, shell, adapter } = setup({ 'a.md': 'A' });
+    await session.open(shell, '/vaults/Alt');
+    const leaf = await session.workspace()!.openFile('a.md');
+    (leaf.view as unknown as MarkdownView).setViewData('neu');
+    const write = adapter.write.bind(adapter);
+    vi.spyOn(adapter, 'write').mockImplementation(async (path, data) => {
+      if (path === 'a.md') throw new Error('Platte voll');
+      return write(path, data);
+    });
+
+    await session.open(shell, '/vaults/Neu');
+
+    expect(session.info()?.name).toBe('Alt');
+    expect(session.error()).toContain('Der Vault bleibt geöffnet.');
+  });
+
   it('returns to the old vault when the next one cannot be opened', async () => {
     const { session, shell } = setup({ 'a.md': 'A' });
     await session.open(shell, '/vaults/Alt');
@@ -373,6 +390,26 @@ describe('VaultSession', () => {
 
       expect(report.error).toContain('Platte voll');
       expect(session.info()).not.toBeNull();
+    });
+
+    it('keeps the vault open when a note cannot be saved and names it', async () => {
+      const { session, shell, adapter, requestClose } = setup({ 'a.md': 'alt' });
+      await session.open(shell);
+      const leaf = await session.workspace()!.openFile('a.md');
+      // Scheitern soll nur die Notiz, nicht das Layout.
+      (leaf.view as unknown as MarkdownView).setViewData('neu');
+      const write = adapter.write.bind(adapter);
+      vi.spyOn(adapter, 'write').mockImplementation(async (path, data) => {
+        if (path === 'a.md') throw new Error('Platte voll');
+        return write(path, data);
+      });
+
+      const report = await requestClose();
+
+      expect(report.error).toContain('„a.md“');
+      expect(report.error).toContain('Platte voll');
+      expect(session.info()).not.toBeNull();
+      expect((leaf.view as unknown as MarkdownView).getViewData()).toBe('neu');
     });
 
     it('reports ready even when no vault is open', async () => {

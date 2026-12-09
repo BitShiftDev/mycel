@@ -94,3 +94,40 @@ test('fehlt der Ordner des letzten Vaults, bleibt die Startseite mit Hinweis und
     await rm(profile, { recursive: true, force: true });
   }
 });
+
+/**
+ * Bauplan 9.1, Punkt 8: Beenden von außen (Abmelden, `kill`) sichert wie das Schließen des
+ * Fensters. Electron behandelt SIGTERM selbst als geordnetes Beenden; der Test hält fest, dass es
+ * durch den Schließ-Wächter läuft und nicht sofort endet.
+ */
+test('SIGTERM sichert ungespeicherten Text vor dem Beenden', async () => {
+  test.skip(process.platform === 'win32', 'Windows kennt kein SIGTERM für fremde Prozesse.');
+  const vault = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-sigterm-vault-'));
+  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-sigterm-profile-'));
+  try {
+    await writeFile(path.join(vault, 'Notiz.md'), 'Text');
+    const app = await launchMycel(profile);
+    const window = await app.firstWindow();
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, vault);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Notiz.md"]').click();
+    const editor = window.locator('.mod-root .workspace-leaf:not([hidden]) .cm-content');
+    await editor.click();
+    await window.keyboard.press('Control+End');
+    await window.keyboard.type(' getippt');
+
+    const exited = new Promise<void>((resolve) => app.process().once('exit', () => resolve()));
+    app.process().kill('SIGTERM');
+    await exited;
+
+    expect(await readFile(path.join(vault, 'Notiz.md'), 'utf8')).toBe('Text getippt');
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true });
+  }
+});
