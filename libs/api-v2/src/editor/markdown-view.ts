@@ -28,6 +28,7 @@ import type { Properties } from '../properties/properties';
 import { PropertiesEditor, type FrontmatterUpdate } from '../properties/properties-editor';
 import { lazyTableEditor, loadTableEditor } from '../table/lazy-table-editor';
 import { BaseView } from '../views/view';
+import { calloutPreview } from './callout-preview';
 import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorSuggestRegistry } from './editor-suggest';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
@@ -550,6 +551,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       livePreview(),
       lazyTableEditor(),
       this.richExtensions(),
+      this.calloutExtensions(),
       this.propertiesExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
@@ -577,6 +579,17 @@ export class MarkdownView extends BaseView implements HoverParent {
     return richPreview(libraries, (redraw) => {
       const registration = libraries.onRedraw(redraw);
       return () => registration.dispose();
+    });
+  }
+
+  /** Callouts wie in der Leseansicht; ohne Renderer bleibt der Quelltext stehen. */
+  private calloutExtensions(): Extension {
+    const renderer = this.renderer;
+    if (!renderer) return [];
+    return calloutPreview({
+      renderer,
+      sourcePath: () => this.currentFile?.path ?? '',
+      hoverParent: this,
     });
   }
 

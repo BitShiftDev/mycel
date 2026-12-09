@@ -45,6 +45,11 @@
   background: var(--background-modifier-hover);
 }
 
+/* Callouts: Der Block hat schon Abstand, der Rand des Callouts aus der Leseansicht entfällt. */
+.markdown-source-view .cm-callout > .callout {
+  margin: 0;
+}
+
 .markdown-source-view .cm-math {
   color: var(--code-value);
   font-family: var(--font-monospace);

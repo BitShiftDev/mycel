@@ -43,7 +43,10 @@ function widgets(state: EditorState): string[] {
   const result: string[] = [];
   buildLivePreview(state).between(0, state.doc.length, (from, to, decoration) => {
     const widget = decoration.spec.widget as { checked?: boolean } | undefined;
-    if (widget) result.push(`${state.doc.sliceString(from, to)}=${String(widget.checked)}`);
+    if (widget) {
+      const value = widget.checked === undefined ? 'punkt' : String(widget.checked);
+      result.push(`${state.doc.sliceString(from, to)}=${value}`);
+    }
   });
   return result;
 }
@@ -80,6 +83,10 @@ describe('Live Preview', () => {
     expect(hiddenText(stateOf('[[No|tiz]]'))).toEqual([]);
   });
 
+  it('lässt Klammern ohne Linkziel stehen, etwa im Kopf eines Callouts', () => {
+    expect(hiddenText(stateOf('|\n> [!tip] Titel\n\n[nur Text]'))).toEqual([]);
+  });
+
   it('lässt Einbettungen bis zur Leseansicht unverändert', () => {
     expect(hiddenText(stateOf('|\n![[Bild.png]]'))).toEqual([]);
   });
@@ -88,6 +95,28 @@ describe('Live Preview', () => {
     const state = stateOf('- [ ] offen\n- [x] erledigt\n|');
     expect(widgets(state)).toEqual(['[ ]=false', '[x]=true']);
     expect(widgets(stateOf('- [|x] erledigt'))).toEqual([]);
+  });
+
+  it('blendet das Listenzeichen vor Aufgaben aus', () => {
+    expect(hiddenText(stateOf('- [ ] offen\n* [x] erledigt\n|'))).toEqual(['- ', '* ']);
+    // Eingerückt und nummeriert gilt dasselbe.
+    expect(hiddenText(stateOf('- a\n  - [ ] b\n1. [ ] c\n|'))).toEqual(['- ', '1. ']);
+    // Berührt der Cursor Zeichen oder Checkbox, steht die Zeile als Text da.
+    expect(hiddenText(stateOf('-| [ ] offen'))).toEqual([]);
+    expect(hiddenText(stateOf('- [ ]| offen'))).toEqual([]);
+    expect(hiddenText(stateOf('- [ ] of|fen'))).toEqual(['- ']);
+  });
+
+  it('zeigt Punkte statt der Zeichen einer Aufzählung', () => {
+    expect(widgets(stateOf('- eins\n* zwei\n+ drei\n|'))).toEqual([
+      '-=punkt',
+      '*=punkt',
+      '+=punkt',
+    ]);
+    expect(widgets(stateOf('-| eins'))).toEqual([]);
+    expect(widgets(stateOf('- ei|ns'))).toEqual(['-=punkt']);
+    // Nummerierte Listen behalten ihre Zahlen.
+    expect(widgets(stateOf('1. eins\n|'))).toEqual([]);
   });
 
   it('markiert Zeilen von Codeblöcken, Zitaten und Frontmatter', () => {

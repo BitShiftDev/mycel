@@ -63,6 +63,22 @@ class TaskCheckbox extends WidgetType {
   }
 }
 
+/** Punkt anstelle von `-`, `*` oder `+` einer Aufzählung; Klasse wie in Themes üblich. */
+class ListBullet extends WidgetType {
+  override eq(): boolean {
+    return true;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const bullet = view.dom.ownerDocument.createElement('span');
+    bullet.className = 'list-bullet';
+    bullet.setAttribute('aria-hidden', 'true');
+    return bullet;
+  }
+}
+
+const listBullet = Decoration.replace({ widget: new ListBullet() });
+
 function touchesSelection(state: EditorState, from: number, to: number): boolean {
   return state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 }
@@ -102,7 +118,9 @@ function decorateHeading(
 
 function decorateLink(decorations: Range<Decoration>[], node: SyntaxNode): void {
   const [open, close] = node.getChildren('LinkMark');
-  if (!open || !close) return;
+  // Nur mit Ziel: `[text]` allein ist meist kein Link, sondern etwa der Kopf eines Callouts
+  // (`> [!tip]`); die Leseansicht zeigt solche Klammern auch.
+  if (!open || !close || !node.getChild('URL')) return;
   // `[Text](Ziel)`: sichtbar bleibt nur der Text; das Ziel steht beim Bearbeiten wieder da.
   hide(decorations, open.from, open.to);
   hide(decorations, close.from, node.to);
@@ -130,9 +148,34 @@ function decorateTask(
 }
 
 /**
+ * Listenzeichen: Vor einer Aufgabe verschwindet `- ` ganz, die Checkbox ersetzt es; in einer
+ * Aufzählung steht ein Punkt statt des Zeichens. Berührt die Auswahl das Zeichen (bei Aufgaben
+ * auch die Checkbox), bleibt der Text stehen, damit man ihn bearbeiten kann.
+ */
+function decorateListMark(
+  state: EditorState,
+  decorations: Range<Decoration>[],
+  mark: SyntaxNode,
+): void {
+  const item = mark.parent;
+  if (item?.name !== 'ListItem') return;
+  const taskMarker = item.getChild('Task')?.getChild('TaskMarker');
+  const sameLine = taskMarker && state.doc.lineAt(taskMarker.from).from <= mark.from;
+  if (taskMarker && sameLine) {
+    if (!touchesSelection(state, mark.from, taskMarker.to)) {
+      hide(decorations, mark.from, taskMarker.from);
+    }
+    return;
+  }
+  if (item.parent?.name !== 'BulletList') return;
+  if (touchesSelection(state, mark.from, mark.to)) return;
+  decorations.push(listBullet.range(mark.from, mark.to));
+}
+
+/**
  * Berechnet die Dekorationen der Live Preview (Bauplan 5, P1): Zeilenklassen für Überschriften,
- * Codeblöcke, Zitate und Frontmatter, dazu ausgeblendete Markierungszeichen und Checkboxen für
- * Aufgaben. Wo die Auswahl ein Element berührt, bleibt sein Markdown sichtbar und bearbeitbar.
+ * Codeblöcke, Zitate und Frontmatter, dazu ausgeblendete Markierungszeichen, Punkte für
+ * Aufzählungen und Checkboxen für Aufgaben. Wo die Auswahl ein Element berührt, bleibt sein Markdown sichtbar und bearbeitbar.
  *
  * Reine Funktion des Editorzustands, damit sie ohne DOM testbar ist.
  */
@@ -166,6 +209,9 @@ export function buildLivePreview(
             return false;
           case 'TaskMarker':
             decorateTask(state, decorations, node);
+            return;
+          case 'ListMark':
+            decorateListMark(state, decorations, node);
             return;
         }
         if (touchesSelection(state, node.from, node.to)) return;

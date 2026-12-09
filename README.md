@@ -32,8 +32,9 @@ Notizen.
 
 ### Schreiben
 
-Der Editor zeigt Markdown in einer Live Preview: Überschriften, Links, Tags, Aufgaben, Formeln und
-Diagramme erscheinen formatiert, der Quelltext kommt zurück, sobald der Cursor darin steht.
+Der Editor zeigt Markdown in einer Live Preview: Überschriften, Links, Tags, Listen, Aufgaben,
+Callouts, Formeln und Diagramme erscheinen formatiert, der Quelltext kommt zurück, sobald der
+Cursor darin steht.
 Tabellen lassen sich direkt in den Zellen bearbeiten, mit sichtbaren Griffen für Zeilen und Spalten.
 Eigenschaften aus dem Frontmatter stehen als Formular über der Notiz. Gespeichert wird automatisch.
 

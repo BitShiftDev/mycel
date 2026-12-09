@@ -151,6 +151,23 @@
   color: var(--text-muted);
 }
 
+/* Punkt einer Aufzählung anstelle von `-`; so breit wie das Zeichen, damit nichts springt. */
+.markdown-source-view .list-bullet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.6em;
+  vertical-align: middle;
+}
+
+.markdown-source-view .list-bullet::after {
+  content: '';
+  width: 0.36em;
+  height: 0.36em;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
 .markdown-source-view .task-list-item-checkbox {
   margin: 0 0.3em 0 0;
   vertical-align: middle;
