@@ -186,6 +186,11 @@ Icons und App-Icon sind eigene Zeichnungen ([Icon-Set](libs/icons/README.md),
 
 ## Mitmachen
 
+Die Kompatibilitätsschicht ist eine eigene Implementierung. Grundlage sind nur öffentliche Quellen:
+die MIT-lizenzierten Typdefinitionen `obsidian.d.ts`, die öffentliche Entwicklerdokumentation,
+offene Quelltexte von Community-Plugins im Rahmen ihrer Lizenz und Verhalten, das sich über die
+öffentliche Plugin-API beobachten lässt.
+
 Beiträge sind willkommen. Bitte vorher [CONTRIBUTING.md](CONTRIBUTING.md) lesen: Mycel folgt einer
 strengen Clean-Room-Regel und enthält keinen Code aus Obsidian.
 
