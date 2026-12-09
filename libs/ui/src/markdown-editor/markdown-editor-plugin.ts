@@ -103,6 +103,21 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       );
       disposables.add(
         workbench.commands.register({
+          id: 'editor:insert-table',
+          name: 'Tabelle einfügen',
+          icon: 'table',
+          isEnabled: () => {
+            const view = activeFileView();
+            return view !== null && view.getMode() === 'source';
+          },
+          run: () =>
+            void activeFileView()
+              ?.insertTable()
+              .catch((error: unknown) => console.error('Tabelle einfügen fehlgeschlagen:', error)),
+        }),
+      );
+      disposables.add(
+        workbench.commands.register({
           id: 'markdown:add-property',
           name: 'Eigenschaft hinzufügen',
           icon: 'plus',

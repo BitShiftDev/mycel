@@ -1,0 +1,291 @@
+/*
+ * Tabellen-Editor der Live Preview (Bauplan 5, P4). Strukturklassen wie in den Themes üblich;
+ * Farben nur über Rollen. Die Griffe (`.table-col-handle`, `.table-row-handle`) liegen im Rand
+ * der Tabelle, damit sie auch bei breiten Tabellen mitscrollen.
+ */
+.markdown-source-view .cm-table-widget {
+  --mycel-table-handle-size: 16px;
+  --mycel-table-add-size: 18px;
+  padding: 0;
+  cursor: default;
+}
+
+.markdown-source-view .cm-table-widget:hover {
+  background: none;
+}
+
+.cm-table-widget:focus {
+  outline: none;
+}
+
+.cm-table-widget .table-wrapper {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Rand für Griffe oben und links und für das Plus an der rechten und unteren Kante. */
+  padding: var(--mycel-table-handle-size) calc(var(--mycel-table-add-size) / 2)
+    calc(var(--mycel-table-add-size) / 2) var(--mycel-table-handle-size);
+  margin: 0 calc(var(--mycel-table-add-size) / -2) 0 calc(var(--mycel-table-handle-size) * -1);
+}
+
+.cm-table-widget .table-editor {
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.cm-table-widget .table-cell {
+  position: relative;
+  min-width: 5em;
+  padding: 0;
+  vertical-align: top;
+  border: 1px solid var(--table-border-color);
+  background: transparent;
+  text-align: left;
+}
+
+.cm-table-widget th.table-cell {
+  font-weight: 600;
+  background: var(--table-header-background);
+}
+
+.cm-table-widget .table-cell.is-selected {
+  background: var(--background-modifier-active-hover);
+}
+
+.cm-table-widget .table-cell:focus-within {
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
+  outline-offset: -2px;
+}
+
+.cm-table-widget .table-cell-display,
+.cm-table-widget .table-cell-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2em;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  text-align: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cm-table-widget .table-cell-input {
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  field-sizing: content;
+}
+
+.cm-table-widget .table-cell-input[hidden],
+.cm-table-widget .table-cell.is-editing .table-cell-display {
+  display: none;
+}
+
+.cm-table-widget .table-cell-display {
+  cursor: text;
+}
+
+/* Griffe: ganze Spalten und Zeilen markieren. */
+.cm-table-widget .table-col-handle,
+.cm-table-widget .table-row-handle,
+.cm-table-widget .table-corner-handle {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: var(--background-modifier-hover);
+  cursor: pointer;
+}
+
+.cm-table-widget .table-col-handle {
+  top: calc(var(--mycel-table-handle-size) * -1);
+  right: 1px;
+  left: 1px;
+  height: calc(var(--mycel-table-handle-size) - 2px);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+
+.cm-table-widget .table-row-handle {
+  top: 1px;
+  bottom: 1px;
+  left: calc(var(--mycel-table-handle-size) * -1);
+  width: calc(var(--mycel-table-handle-size) - 2px);
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+}
+
+.cm-table-widget .table-corner-handle {
+  top: calc(var(--mycel-table-handle-size) * -1);
+  left: calc(var(--mycel-table-handle-size) * -1);
+  width: calc(var(--mycel-table-handle-size) - 2px);
+  height: calc(var(--mycel-table-handle-size) - 2px);
+  border-radius: var(--radius-s);
+}
+
+.cm-table-widget :is(.table-col-handle, .table-row-handle, .table-corner-handle):hover {
+  background: var(--background-modifier-border-hover);
+}
+
+.cm-table-widget :is(.table-col-handle, .table-row-handle).is-selected {
+  background: var(--interactive-accent);
+}
+
+/* Plus-Knöpfe: erscheinen am Rand der überfahrenen Zelle, am Tabellenende immer. */
+.cm-table-widget :is(.table-col-btn, .table-row-btn) {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--mycel-table-add-size);
+  height: var(--mycel-table-add-size);
+  padding: 0;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: 50%;
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.cm-table-widget .table-col-btn {
+  top: calc(var(--mycel-table-handle-size) * -1 - 1px);
+  right: calc(var(--mycel-table-add-size) / -2);
+}
+
+.cm-table-widget .table-col-btn.mod-before {
+  right: auto;
+  left: calc(var(--mycel-table-add-size) / -2);
+}
+
+.cm-table-widget .table-row-btn {
+  bottom: calc(var(--mycel-table-add-size) / -2);
+  left: calc(var(--mycel-table-handle-size) * -1 - 1px);
+}
+
+.cm-table-widget .table-row-btn.mod-before {
+  top: calc(var(--mycel-table-add-size) / -2);
+  bottom: auto;
+}
+
+/* Größere Trefferfläche als das sichtbare Plus. */
+.cm-table-widget :is(.table-col-btn, .table-row-btn)::before {
+  position: absolute;
+  inset: -4px;
+  content: '';
+}
+
+.cm-table-widget .table-cell:hover > :is(.table-col-btn, .table-row-btn),
+.cm-table-widget :is(.table-col-btn, .table-row-btn):focus-visible,
+.cm-table-widget th:last-child > .table-col-btn:not(.mod-before),
+.cm-table-widget tr:last-child > td:first-child > .table-row-btn:not(.mod-before) {
+  opacity: 1;
+}
+
+.cm-table-widget :is(.table-col-btn, .table-row-btn):hover {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* Wechsel in den Quelltext der Tabelle. */
+.cm-table-widget .table-source-btn {
+  position: absolute;
+  top: 0;
+  right: calc(var(--mycel-table-add-size) / 2);
+  height: calc(var(--mycel-table-handle-size) - 2px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75em;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.cm-table-widget .table-wrapper:is(:hover, :focus-within) .table-source-btn {
+  opacity: 1;
+}
+
+.cm-table-widget .table-source-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Leiste unter der Tabelle: erscheint, wenn etwas markiert ist oder etwas gelöscht wurde. */
+.cm-table-widget .table-toolbar {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.cm-table-widget .table-toolbar[hidden] {
+  display: none;
+}
+
+.cm-table-widget .table-toolbar-label {
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.cm-table-widget .table-toolbar-button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.cm-table-widget .table-toolbar-button:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+
+.cm-table-widget .table-toolbar-button[aria-pressed='true'] {
+  background: var(--background-modifier-active-hover);
+}
+
+.cm-table-widget .table-toolbar-button.mod-warning {
+  color: var(--text-error);
+}
+
+.cm-table-widget .table-toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Ohne Schreibrecht gibt es nichts zu ergänzen oder zu löschen. */
+.cm-table-widget.is-readonly
+  :is(
+    .table-col-handle,
+    .table-row-handle,
+    .table-corner-handle,
+    .table-col-btn,
+    .table-row-btn,
+    .table-source-btn,
+    .table-toolbar
+  ) {
+  display: none;
+}

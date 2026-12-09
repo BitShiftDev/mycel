@@ -110,6 +110,7 @@
               "apps/desktop-renderer/src/markdown-editor.css",
               "apps/desktop-renderer/src/markdown-reading.css",
               "apps/desktop-renderer/src/rich-content.css",
+              "apps/desktop-renderer/src/table-editor.css",
               "apps/desktop-renderer/src/menu.css",
               "apps/desktop-renderer/src/file-explorer.css",
               "apps/desktop-renderer/src/modal.css",
@@ -134,7 +135,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1.5MB"
+                  "maximumError": "1.55MB"
                 },
                 {
                   "type": "anyComponentStyle",

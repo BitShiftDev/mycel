@@ -25,6 +25,7 @@ import { taskToggle } from '../markdown/toggle-task';
 import { frontmatterProperties, propertiesDisplay } from '../properties/frontmatter-block';
 import type { Properties } from '../properties/properties';
 import { PropertiesEditor, type FrontmatterUpdate } from '../properties/properties-editor';
+import { lazyTableEditor, loadTableEditor } from '../table/lazy-table-editor';
 import { BaseView } from '../views/view';
 import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorSuggestRegistry } from './editor-suggest';
@@ -364,6 +365,13 @@ export class MarkdownView extends BaseView implements HoverParent {
    * den Fokus in eine neue Zeile. Liefert `false`, wenn Eigenschaften hier nicht als Editor
    * erscheinen (ohne Datei, mit `hidden`/`source` oder bei ungültigem YAML).
    */
+  /** Setzt eine leere Tabelle an den Cursor (nur im Editor); der Cursor landet in ihrer ersten Zelle. */
+  async insertTable(columns = 3, rows = 2): Promise<void> {
+    if (this.mode !== 'source' || !this.currentFile) return;
+    const { insertTable } = await loadTableEditor();
+    insertTable(this.editorView, columns, rows);
+  }
+
   addProperty(): boolean {
     const parts = this.propertiesParts;
     if (!parts || !this.currentFile || parts.properties.documentDisplay !== 'visible') return false;
@@ -532,6 +540,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       mycelMarkdownLanguage(),
       mycelSyntaxHighlighting(),
       livePreview(),
+      lazyTableEditor(),
       this.richExtensions(),
       this.propertiesExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
