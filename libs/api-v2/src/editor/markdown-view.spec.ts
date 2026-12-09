@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { undoDepth } from '@codemirror/commands';
-import { StateField } from '@codemirror/state';
+import { ensureSyntaxTree, language, StreamLanguage } from '@codemirror/language';
+import { Prec, StateField } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { MemoryVaultAdapter, MetadataCache, Vault, WorkspaceLayout } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
@@ -343,6 +344,21 @@ describe('MarkdownView mit Editor-Erweiterungen', () => {
     expect(view.editorView.state.field(later, false)).toBeUndefined();
     extensions.refresh();
     expect(view.editorView.state.field(later, false)).toBe('später');
+  });
+
+  it('behält die Markdown-Sprache, wenn ein Plugin eine eigene mit Vorrang anmeldet', async () => {
+    const { extensions, open } = await setup({ 'a.md': '# Titel\n\n**fett**' });
+    // So meldet Templater seine Hervorhebung an: ein Modus im Stil von CodeMirror 5 mit
+    // `Prec.high`, der im Vorbild auf dem Markdown-Modus aufsetzt.
+    const pluginLanguage = StreamLanguage.define({ token: (stream) => (stream.skipToEnd(), null) });
+    extensions.register(Prec.high(pluginLanguage));
+    const view = await open('a.md');
+    const state = view.editorView.state;
+
+    expect(state.facet(language)).not.toBe(pluginLanguage);
+    const tree = ensureSyntaxTree(state, state.doc.length, 1000);
+    expect(tree?.topNode.firstChild?.name).toBe('ATXHeading1');
+    expect(view.editorView.dom.querySelector('.HyperMD-header-1')).not.toBeNull();
   });
 
   it('startet ohne eine Erweiterung, die den Zustand nicht bauen lässt', async () => {

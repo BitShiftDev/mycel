@@ -4,6 +4,7 @@ import {
   Annotation,
   Compartment,
   EditorState,
+  Prec,
   Transaction,
   type Extension,
 } from '@codemirror/state';
@@ -520,7 +521,14 @@ export class MarkdownView extends BaseView implements HoverParent {
   }
 
   private extensions(): Extension[] {
+    const markdown = mycelMarkdownLanguage();
     return [
+      // Die Sprache eines Editors ist die erste im Facet `language`. Plugins wie Templater melden
+      // mit `Prec.high` eine eigene an, die im Vorbild auf dessen Markdown-Modus aufsetzt; in
+      // Mycel gibt es den nur als leere Hülle, der Editor verlöre jede Formatierung und die Live
+      // Preview. Nur die Sprache steht deshalb ganz vorn, ihre Tastenbelegung nicht, damit
+      // Kürzel von Plugins weiter vor Enter und Rücktaste der Listen greifen (Bauplan 6.2).
+      Prec.highest(markdown.language),
       history(),
       drawSelection(),
       dropCursor(),
@@ -537,7 +545,7 @@ export class MarkdownView extends BaseView implements HoverParent {
         ...searchKeymap,
         indentWithTab,
       ]),
-      mycelMarkdownLanguage(),
+      markdown,
       mycelSyntaxHighlighting(),
       livePreview(),
       lazyTableEditor(),
