@@ -1,19 +1,62 @@
-# AppImage auf Anfrage bauen (`npm run package`, nur Linux; Abschnitt „Pakete“ der Entwicklernotizen).
-# Das Paket landet nur als Artefakt am Durchgang: Es gibt noch keinen Veröffentlichungsweg
-# (`publish: null` in electron-builder.yml), keine Signatur und keine Updates.
+# Pakete der Desktop-App bauen (`npm run package`; Abschnitt „Pakete“ der Entwicklernotizen):
+# AppImage für Linux, Installer (.exe) für Windows, DMG und ZIP für macOS.
+#
+# Von Hand (workflow_dispatch) landen die Pakete nur als Artefakte am Durchgang. Ein Tag `v*`
+# (etwa `v0.1.0`) baut dieselben Pakete und legt daraus einen **Entwurf** eines GitHub-Release an;
+# veröffentlicht wird er erst von Hand. Der Tag muss zur Version in package.json passen.
+#
+# Jedes System baut auf einem eigenen Rechner seiner Architektur, weil electron-builder das Electron
+# aus node_modules nimmt (`electronDist`) und `@parcel/watcher` nur das Binary des Rechners
+# installiert. Signiert wird nur macOS und nur, wenn die Secrets dafür gesetzt sind (siehe Job
+# `package`); ohne sie sind die Pakete unsigniert bzw. ad hoc signiert.
 name: Paket
 
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
 
+# Zwei Läufe für denselben Tag oder Branch würden sich beim Release in die Quere kommen; der zweite
+# wartet, statt den ersten abzubrechen.
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '26'
+
 jobs:
-  appimage:
-    name: AppImage (Linux x64)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      # Ein scheiterndes System soll die anderen nicht abbrechen; ein Release entsteht trotzdem nur,
+      # wenn alle bestehen (`needs` im Job `release`).
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 (AppImage)
+            os: ubuntu-24.04
+            artifact: linux-x64
+          - name: Linux arm64 (AppImage)
+            os: ubuntu-24.04-arm
+            artifact: linux-arm64
+          - name: Windows x64 (Installer)
+            os: windows-2025
+            artifact: windows-x64
+          - name: macOS arm64 (DMG)
+            os: macos-26
+            artifact: macos-arm64
+          - name: macOS x64 (DMG)
+            os: macos-26-intel
+            artifact: macos-x64
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -21,24 +64,133 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
-      # Electron für `electronDist` und die AppImage-Werkzeuge von electron-builder.
+      # Gleiche Cache-Ordner auf allen Systemen (sonst je System ein anderer Standardpfad):
+      # Electron lädt sein Binary bei `npm ci`, electron-builder AppImage-, NSIS- und DMG-Werkzeuge.
+      - name: Cache-Ordner festlegen
+        run: |
+          echo "ELECTRON_CACHE=${{ runner.temp }}/electron-cache" >> "$GITHUB_ENV"
+          echo "ELECTRON_BUILDER_CACHE=${{ runner.temp }}/electron-builder-cache" >> "$GITHUB_ENV"
+
       - uses: actions/cache@v6
         with:
           path: |
-            ~/.cache/electron
-            ~/.cache/electron-builder
-          key: package-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+            ${{ runner.temp }}/electron-cache
+            ${{ runner.temp }}/electron-builder-cache
+          key: package-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+
+      # Dateinamen und Release tragen die Version aus package.json; ein Tag, der nicht dazu passt,
+      # gäbe ein Release mit falsch benannten Paketen.
+      - name: Tag gegen package.json prüfen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG passt nicht zur Version $version in package.json."
+            exit 1
+          fi
 
       - run: npm ci
 
-      - run: npm run package
+      # macOS: Mit dem Secret MAC_CSC_LINK (Developer-ID-Zertifikat als Base64-.p12) und
+      # MAC_CSC_KEY_PASSWORD signiert electron-builder richtig; mit APPLE_API_KEY (Inhalt der
+      # .p8-Datei), APPLE_API_KEY_ID und APPLE_API_ISSUER notarisiert er auch. Ohne Zertifikat wird
+      # ad hoc signiert, sonst startet die App auf Apple Silicon gar nicht; Gatekeeper warnt dann
+      # beim ersten Öffnen. Die Variablen landen nur gesetzt in der Umgebung, weil electron-builder
+      # einen leeren `CSC_LINK` nicht als „fehlt“ liest.
+      - name: macOS-Signatur vorbereiten
+        id: mac-signing
+        if: runner.os == 'macOS'
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -z "$MAC_CSC_LINK" ]; then
+            echo "::notice::Kein Secret MAC_CSC_LINK: macOS-Paket wird nur ad hoc signiert und nicht notarisiert."
+            echo "builder-args=-c.mac.identity=-" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "CSC_LINK<<CSC_EOF"
+            echo "$MAC_CSC_LINK"
+            echo "CSC_EOF"
+            echo "CSC_KEY_PASSWORD<<CSC_EOF"
+            echo "$MAC_CSC_KEY_PASSWORD"
+            echo "CSC_EOF"
+          } >> "$GITHUB_ENV"
+          if [ -n "$APPLE_API_KEY_CONTENT" ]; then
+            key_file="$RUNNER_TEMP/apple-api-key.p8"
+            printf '%s\n' "$APPLE_API_KEY_CONTENT" > "$key_file"
+            {
+              echo "APPLE_API_KEY=$key_file"
+              echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID"
+              echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::notice::Kein Secret APPLE_API_KEY: macOS-Paket wird signiert, aber nicht notarisiert."
+          fi
 
+      # `--publish never` steht im Skript: electron-builder lädt nie selbst hoch, auch nicht bei
+      # einem Tag. BUILDER_ARGS ist absichtlich ohne Anführungszeichen (leer = kein Argument).
+      - name: Paket bauen
+        env:
+          BUILDER_ARGS: ${{ steps.mac-signing.outputs.builder-args }}
+        run: npm run package -- $BUILDER_ARGS
+
+      # Nur die Pakete selbst: electron-builder legt daneben entpackte Ordner, Blockmaps und unter
+      # Windows den Deinstaller als eigene .exe ab.
       - uses: actions/upload-artifact@v7
         with:
-          name: mycel-appimage
-          path: release/*.AppImage
+          name: mycel-${{ matrix.artifact }}
+          path: |
+            release/Mycel-*.AppImage
+            release/Mycel-*.exe
+            release/Mycel-*.dmg
+            release/Mycel-*.zip
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Release-Entwurf
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mycel-*
+          merge-multiple: true
+          path: release
+
+      - name: Prüfsummen schreiben
+        working-directory: release
+        run: sha256sum Mycel-* > SHA256SUMS.txt
+
+      # Entwurf, damit niemand ein ungeprüftes Paket bekommt; Versionen mit Bindestrich
+      # (`0.2.0-beta.1`) werden als Vorabversion markiert.
+      - name: Release-Entwurf anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=()
+          if [[ "$TAG" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$TAG" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --verify-tag \
+            --title "Mycel ${TAG#v}" \
+            --generate-notes \
+            "${prerelease[@]}"

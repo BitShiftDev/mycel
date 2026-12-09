@@ -27,7 +27,8 @@ const options = {
  * Entwicklungsmodus unter demselben Pfad steht (`iconPath` in `main.ts`).
  */
 function copyWindowIcon() {
-  mkdirSync(new URL('dist/desktop-main/', `file://${root}`), { recursive: true });
+  // Pfad statt `file://`-URL: Unter Windows beginnt `root` mit einem Laufwerksbuchstaben.
+  mkdirSync(`${root}dist/desktop-main`, { recursive: true });
   copyFileSync(`${root}build/icon.png`, `${root}dist/desktop-main/icon.png`);
 }
 

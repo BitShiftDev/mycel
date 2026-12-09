@@ -18,7 +18,7 @@
     "build:renderer": "ng build",
     "build:main": "node tools/build-main.mjs",
     "electron": "electron .",
-    "package": "npm run build && electron-builder --linux --publish never",
+    "package": "npm run build && electron-builder --publish never",
     "test": "npm run test:libs && npm run test:renderer",
     "test:libs": "vitest run",
     "test:renderer": "ng test --watch=false",

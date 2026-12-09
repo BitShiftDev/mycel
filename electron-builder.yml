@@ -27,11 +27,35 @@ files:
   - node_modules/picomatch/**/*
 
 # App-Icon (Bauplan 9.1, Punkt 5); erzeugt von `npm run icons:app` aus build/icon.svg.
+# Gebaut wird jedes System auf seinem eigenen Rechner (GitHub Actions: .github/workflows/package.yml),
+# weil `electronDist` das Electron aus node_modules nimmt und das nur für System und Architektur
+# des Rechners passt, auf dem `npm ci` lief.
 mac:
   icon: build/icon.icns
+  category: public.app-category.productivity
+  target: [dmg, zip]
+  # Ohne eigene `entitlements` gilt die Vorlage von electron-builder: JIT für V8 und
+  # `disable-library-validation`, das die Ad-hoc-Signatur ohne Zertifikat braucht und Plugins mit
+  # eigenen nativen Modulen auch. Signatur und Notarisierung kommen über Umgebungsvariablen
+  # (`CSC_LINK`, `APPLE_API_KEY` …), siehe package.yml.
+  hardenedRuntime: true
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}
 
 win:
   icon: build/icon.ico
+  target: nsis
+  artifactName: ${productName}-Setup-${version}-${arch}.${ext}
+
+# Installation je Nutzer ohne Administratorrechte, aber mit Wahl des Ordners statt des stillen
+# Ein-Klick-Installers: Wer eine App ausprobiert, will sehen, wohin sie geht.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
 
 linux:
   icon: build/icon.png
