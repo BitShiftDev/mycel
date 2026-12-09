@@ -14,11 +14,10 @@ import type {
  * stellt sie aus `ipcRenderer` bereit; `libs/ui` kennt `electron` nicht (Schichtgrenzen).
  */
 export interface VaultBridge {
-  /**
-   * Öffnet einen Vault; ohne Pfad wählt der Nutzer den Ordner, `mode` bestimmt, wie der Dialog
-   * sich erklärt. `null` bei Abbruch.
-   */
-  open(path?: string, mode?: VaultOpenMode): Promise<VaultInfo | null>;
+  /** Lässt den Nutzer einen Ordner wählen, ohne ihn zu öffnen; `null` bei Abbruch. */
+  choose(mode: VaultOpenMode): Promise<string | null>;
+  /** Öffnet den Vault unter diesem Pfad; er ersetzt den bisher offenen. */
+  open(path: string): Promise<VaultInfo>;
   readonly invoke: IpcInvoke;
   onChanged(listener: (changes: VaultChange[]) => void): Unsubscribe;
   /** Die zuletzt geöffneten Vaults, neueste zuerst. */

@@ -70,8 +70,13 @@ async function setup(files: Record<string, string>) {
 const button = (label: string) =>
   document.querySelector<HTMLButtonElement>(`.mycel-workspaces [aria-label="${label}"]`)!;
 
-function saveAs(name: string) {
-  const input = document.querySelector<HTMLInputElement>('.mycel-workspaces-new input')!;
+/** Wartet auf den Dialog, der beim ersten Aufruf erst lädt. */
+async function saveAs(name: string) {
+  const input = await vi.waitFor(() => {
+    const el = document.querySelector<HTMLInputElement>('.mycel-workspaces-new input');
+    expect(el).not.toBeNull();
+    return el!;
+  });
   input.value = name;
   input.form!.requestSubmit();
 }
@@ -86,7 +91,7 @@ describe('workspacesPlugin', () => {
     expect(workbench.commands.get(LOAD_WORKSPACE_COMMAND)?.isEnabled?.()).toBe(false);
     // Ohne aktiven Arbeitsbereich fragt „Speichern“ im Dialog nach dem Namen.
     expect(workbench.commands.execute(SAVE_WORKSPACE_COMMAND)).toBe(true);
-    saveAs('Schreiben');
+    await saveAs('Schreiben');
     expect(status().textContent).toBe('Schreiben');
     await vi.waitFor(async () =>
       expect(await adapter.read('.mycel/workspaces.json')).toContain('"Schreiben"'),
@@ -106,7 +111,7 @@ describe('workspacesPlugin', () => {
   it('benennt um und löscht mit Rückgängig', async () => {
     const { workbench, workspace, disposables, status } = await setup({});
     workbench.commands.execute(MANAGE_WORKSPACES_COMMAND);
-    saveAs('Eins');
+    await saveAs('Eins');
     button('Umbenennen: Eins').click();
     const input = document.querySelector<HTMLInputElement>('[aria-label="Neuer Name für Eins"]')!;
     input.value = 'Zwei';

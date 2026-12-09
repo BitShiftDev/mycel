@@ -74,7 +74,7 @@ describe('registerVaultIpc', () => {
     const { invoke, reveal } = setup();
     await expect(invoke(VAULT_CHANNELS.reveal, 'Notiz.md')).rejects.toThrow(/Kein Vault/);
 
-    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
     await invoke(VAULT_CHANNELS.reveal, 'Notiz.md');
     expect(reveal).toHaveBeenCalledWith(path.join(root, 'Notiz.md'));
     await invoke(VAULT_CHANNELS.reveal, '/');
@@ -89,7 +89,7 @@ describe('registerVaultIpc', () => {
   it('opens the chosen folder and serves adapter calls', async () => {
     const { invoke } = setup();
 
-    await expect(invoke(VAULT_CHANNELS.open)).resolves.toEqual({
+    await expect(invoke(VAULT_CHANNELS.open, root)).resolves.toEqual({
       root,
       name: path.basename(root),
       resourceBase: expect.stringMatching(/^mycel-file:\/\/[0-9a-f-]{36}\/$/),
@@ -107,7 +107,7 @@ describe('registerVaultIpc', () => {
     const { invoke } = setup(root, recent);
     await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
 
-    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
     await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([
       { path: root, name: path.basename(root), openedAt: expect.any(Number) },
     ]);
@@ -125,24 +125,24 @@ describe('registerVaultIpc', () => {
     await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
   });
 
-  it('tells the folder dialog whether a vault is opened or created, and asks only without a path', async () => {
+  it('tells the folder dialog whether a vault is opened or created, and opens nothing', async () => {
     const { invoke, chooseFolder } = setup();
 
-    await invoke(VAULT_CHANNELS.open);
-    await invoke(VAULT_CHANNELS.open, undefined, 'create');
+    await expect(invoke(VAULT_CHANNELS.choose, 'open')).resolves.toBe(root);
+    await invoke(VAULT_CHANNELS.choose, 'create');
     // Alles außer `create` gilt als gewöhnliches Öffnen.
-    await invoke(VAULT_CHANNELS.open, undefined, 'irgendwas');
-    await invoke(VAULT_CHANNELS.open, root, 'create');
+    await invoke(VAULT_CHANNELS.choose, 'irgendwas');
 
     expect(chooseFolder.mock.calls.map(([, mode]) => mode)).toEqual(['open', 'create', 'open']);
-  });
-
-  it('returns null when the dialog is cancelled', async () => {
-    const { invoke } = setup(null);
-    await expect(invoke(VAULT_CHANNELS.open)).resolves.toBeNull();
     await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).rejects.toThrow(
       'Kein Vault geöffnet.',
     );
+  });
+
+  it('returns null when the dialog is cancelled and refuses to open without a path', async () => {
+    const { invoke } = setup(null);
+    await expect(invoke(VAULT_CHANNELS.choose, 'open')).resolves.toBeNull();
+    await expect(invoke(VAULT_CHANNELS.open)).rejects.toThrow(/Pfad/);
   });
 
   it('refuses folders that do not exist', async () => {
@@ -154,7 +154,7 @@ describe('registerVaultIpc', () => {
 
   it('accepts only adapter methods with argument lists', async () => {
     const { invoke } = setup();
-    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
     await expect(invoke(VAULT_CHANNELS.call, 'resolve', ['..'])).rejects.toThrow(
       /Unbekannte Vault-Methode/,
     );
@@ -163,7 +163,7 @@ describe('registerVaultIpc', () => {
 
   it('forwards disk changes to the window that opened the vault', async () => {
     const { invoke, sender, watchers } = setup();
-    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
     const changes: VaultChange[] = [{ type: 'create', path: 'x.md' }];
 
     watchers[0]?.options.onChanges(changes);
@@ -173,7 +173,7 @@ describe('registerVaultIpc', () => {
 
   it('stops watching when another vault opens or the window closes', async () => {
     const { invoke, watchers, destroy } = setup();
-    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
     await invoke(VAULT_CHANNELS.open, root);
     expect(watchers[0]?.close).toHaveBeenCalledOnce();
 
@@ -204,7 +204,7 @@ describe('registerVaultIpc', () => {
 
   it('removes its handlers and watchers on close', async () => {
     const { invoke, handlers, watchers, bridge } = setup();
-    await invoke(VAULT_CHANNELS.open);
+    await invoke(VAULT_CHANNELS.open, root);
     await bridge.close();
     expect(handlers.size).toBe(0);
     expect(watchers[0]?.close).toHaveBeenCalledOnce();

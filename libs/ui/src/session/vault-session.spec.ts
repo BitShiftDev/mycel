@@ -34,13 +34,19 @@ const linkParser: MetadataParser = {
 function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
   const listeners: ((changes: VaultChange[]) => void)[] = [];
   const closeHandlers: (() => Promise<CloseReport>)[] = [];
-  const opened: (string | undefined)[] = [];
-  const modes: (string | undefined)[] = [];
+  const opened: string[] = [];
+  const modes: string[] = [];
+  /** Was der Ordnerdialog nacheinander liefert; danach der Test-Vault. */
+  const picks: string[] = [];
   const bridge: VaultBridge = {
-    open: async (path, mode) => {
-      opened.push(path);
+    choose: async (mode) => {
       modes.push(mode);
-      return { root: path ?? '/vaults/Test', name: 'Test' };
+      return picks.shift() ?? '/vaults/Test';
+    },
+    open: async (path) => {
+      opened.push(path);
+      if (path === '/vaults/fehlt') throw new Error('Ordner existiert nicht.');
+      return { root: path, name: path.split('/').at(-1)! };
     },
     recent: async () => recent,
     forgetRecent: async (path) => {
@@ -67,6 +73,7 @@ function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
     bridge,
     opened,
     modes,
+    picks,
     /** Wie `closeRequest` vom Main-Prozess: Antwort des Renderers. */
     requestClose: () => closeHandlers[0]!(),
     emit: (changes: VaultChange[]) => listeners.forEach((l) => l(changes)),
@@ -75,7 +82,7 @@ function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
 
 function setup(files: Record<string, string>, recent: RecentVault[] = []) {
   const adapter = new MemoryVaultAdapter(files);
-  const { bridge, emit, opened, modes, requestClose } = fakeBridge(adapter, recent);
+  const { bridge, emit, opened, modes, picks, requestClose } = fakeBridge(adapter, recent);
   TestBed.configureTestingModule({
     providers: [
       { provide: VAULT_BRIDGE, useValue: bridge },
@@ -88,12 +95,13 @@ function setup(files: Record<string, string>, recent: RecentVault[] = []) {
     ribbonEl: document.createElement('div'),
     statusBarEl: document.createElement('div'),
   };
-  return { adapter, session, shell, emit, opened, modes, requestClose };
+  return { adapter, session, shell, emit, opened, modes, picks, requestClose, bridge };
 }
 
 describe('VaultSession', () => {
   it('creates a vault through the same dialog, asking for the create mode', async () => {
-    const { session, shell, modes } = setup({ 'a.md': '# A' });
+    const { session, shell, modes, picks } = setup({ 'a.md': '# A' });
+    picks.push('/vaults/Alt', '/vaults/Test');
 
     await session.open(shell);
     await session.create(shell);
@@ -101,6 +109,47 @@ describe('VaultSession', () => {
     expect(modes).toEqual(['open', 'create']);
     expect(session.error()).toBeNull();
     expect(session.info()?.name).toBe('Test');
+  });
+
+  it('saves the open note into the old vault before the next one opens', async () => {
+    const { session, shell, adapter, bridge } = setup({ 'a.md': 'A' });
+    await session.open(shell, '/vaults/Alt');
+    const leaf = await session.workspace()!.openFile('a.md');
+    (leaf.view as unknown as MarkdownView).editorView.dispatch({
+      changes: { from: 1, insert: ' neu' },
+    });
+    const open = bridge.open;
+    let savedBeforeSwitch = '';
+    vi.spyOn(bridge, 'open').mockImplementation(async (path) => {
+      savedBeforeSwitch = await adapter.read('a.md');
+      return open(path);
+    });
+
+    await session.open(shell, '/vaults/Neu');
+
+    expect(savedBeforeSwitch).toBe('A neu');
+    expect(session.info()?.name).toBe('Neu');
+  });
+
+  it('returns to the old vault when the next one cannot be opened', async () => {
+    const { session, shell } = setup({ 'a.md': 'A' });
+    await session.open(shell, '/vaults/Alt');
+
+    await session.open(shell, '/vaults/fehlt');
+
+    expect(session.info()?.name).toBe('Alt');
+    expect(session.error()).toContain('Ordner existiert nicht.');
+  });
+
+  it('leaves the vault alone when its own folder is chosen again', async () => {
+    const { session, shell, opened } = setup({});
+    await session.open(shell);
+    const workspace = session.workspace();
+
+    await session.open(shell);
+
+    expect(opened).toEqual(['/vaults/Test']);
+    expect(session.workspace()).toBe(workspace);
   });
 
   it('opens a vault with the file explorer in the left sidebar', async () => {

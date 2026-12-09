@@ -31,6 +31,7 @@ const tagParser: MetadataParser = {
 
 function bridgeFor(adapter: MemoryVaultAdapter): VaultBridge {
   return {
+    choose: async () => '/vaults/Test',
     open: async () => ({ root: '/vaults/Test', name: 'Test' }),
     invoke: async (channel, method, args) => {
       if (channel !== VAULT_CHANNELS.call) throw new Error(`Kanal ${channel}`);

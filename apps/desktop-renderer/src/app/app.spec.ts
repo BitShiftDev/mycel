@@ -5,7 +5,9 @@ import {
   fileExplorerPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
+  settingsPlugin,
   VAULT_BRIDGE,
+  vaultSwitcherPlugin,
   workspaceCommandsPlugin,
   type VaultBridge,
 } from '@mycel/ui';
@@ -16,6 +18,7 @@ import { App } from './app';
 function memoryBridge(files: Record<string, string>): VaultBridge {
   const adapter = new MemoryVaultAdapter(files);
   return {
+    choose: async () => '/vaults/Test',
     open: async () => ({ root: '/vaults/Test', name: 'Test' }),
     invoke: async (channel, method, args) => {
       if (channel !== VAULT_CHANNELS.call) throw new Error(`Kanal ${channel}`);
@@ -108,7 +111,7 @@ describe('App', () => {
     const modes: (string | undefined)[] = [];
     const bridge: VaultBridge = {
       ...memoryBridge({}),
-      open: async (_path, mode) => {
+      choose: async (mode) => {
         modes.push(mode);
         return null;
       },
@@ -209,6 +212,58 @@ describe('App', () => {
     await settle(fixture);
     expect(main.querySelectorAll('.workspace-tab-header')).toHaveLength(1);
     expect(main.querySelectorAll('.workspace-tab-container > .workspace-leaf')).toHaveLength(1);
+  });
+
+  it('offers settings and the vault switcher below the left sidebar', async () => {
+    const opened: string[] = [];
+    const memory = memoryBridge({ 'a.md': 'A' });
+    const bridge: VaultBridge = {
+      ...memory,
+      recent: async () => [
+        { path: '/vaults/Test', name: 'Test', openedAt: 2 },
+        { path: '/vaults/Anderer', name: 'Anderer', openedAt: 1 },
+      ],
+      open: async (path) => {
+        opened.push(path);
+        return { root: path, name: path.split('/').at(-1)! };
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VAULT_BRIDGE, useValue: bridge },
+        {
+          provide: CORE_PLUGINS,
+          useValue: [fileExplorerPlugin, markdownEditorPlugin, settingsPlugin, vaultSwitcherPlugin],
+        },
+        { provide: METADATA_PARSER, useValue: inlineMetadataParser },
+      ],
+    });
+    const fixture = TestBed.createComponent(App);
+    const root = fixture.nativeElement as HTMLElement;
+    const name = () => root.querySelector('.workspace-drawer-vault-name')?.textContent;
+    await vi.waitFor(() => expect(name()).toBe('Test'));
+    expect(root.querySelectorAll('.workspace-ribbon .mycel-ribbon-footer')).toHaveLength(2);
+
+    root.querySelector<HTMLButtonElement>('.mycel-open-settings')!.click();
+    expect(document.querySelector('.modal.mod-settings')).not.toBeNull();
+    document.querySelector<HTMLElement>('.modal-close-button')!.click();
+
+    root.querySelector<HTMLButtonElement>('.workspace-drawer-vault-switcher')!.click();
+    const items = [...document.querySelectorAll<HTMLElement>('.menu .menu-item')];
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Vault wechseln',
+      'Test/vaults/Test',
+      'Anderer/vaults/Anderer',
+      'Anderen Ordner öffnen …',
+      'Neuen Vault anlegen …',
+    ]);
+    expect(items[1]!.getAttribute('aria-checked')).toBe('true');
+
+    items[2]!.click();
+    await vi.waitFor(() => expect(name()).toBe('Anderer'));
+    expect(opened).toEqual(['/vaults/Test', '/vaults/Anderer']);
+    // Der alte Vault hat seine Knöpfe mitgenommen.
+    expect(root.querySelectorAll('.workspace-ribbon .mycel-ribbon-footer')).toHaveLength(2);
   });
 
   it('splits a tab from its context menu and shows the icons of the tabs', async () => {

@@ -76,17 +76,8 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     await session?.watch.close();
   }
 
-  async function open(
-    sender: VaultIpcSender,
-    requested: unknown,
-    mode: unknown,
-  ): Promise<VaultInfo | null> {
-    const folder =
-      typeof requested === 'string'
-        ? requested
-        : await options.chooseFolder(sender, mode === 'create' ? 'create' : 'open');
-    if (folder === null) return null;
-
+  async function open(sender: VaultIpcSender, folder: unknown): Promise<VaultInfo> {
+    if (typeof folder !== 'string') throw new Error('Der Pfad muss ein Text sein.');
     const root = path.resolve(folder);
     const entry = await stat(root).catch(() => null);
     if (!entry?.isDirectory()) throw new Error(`Ordner "${root}" existiert nicht.`);
@@ -139,9 +130,10 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     options.reveal(session.adapter.resolve(vaultPath));
   }
 
-  ipcMain.handle(VAULT_CHANNELS.open, (event, requested, mode) =>
-    open(event.sender, requested, mode),
+  ipcMain.handle(VAULT_CHANNELS.choose, (event, mode) =>
+    options.chooseFolder(event.sender, mode === 'create' ? 'create' : 'open'),
   );
+  ipcMain.handle(VAULT_CHANNELS.open, (event, folder) => open(event.sender, folder));
   ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
   ipcMain.handle(VAULT_CHANNELS.reveal, (event, vaultPath) => reveal(event.sender, vaultPath));
   ipcMain.handle(VAULT_CHANNELS.recent, async () => [...((await options.recent?.list()) ?? [])]);
@@ -157,6 +149,7 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       return null;
     },
     async close() {
+      ipcMain.removeHandler(VAULT_CHANNELS.choose);
       ipcMain.removeHandler(VAULT_CHANNELS.open);
       ipcMain.removeHandler(VAULT_CHANNELS.call);
       ipcMain.removeHandler(VAULT_CHANNELS.reveal);

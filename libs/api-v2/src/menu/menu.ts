@@ -59,8 +59,14 @@ export class Menu {
     return this.dom !== null;
   }
 
-  /** Zeigt das Menü an einer Stelle des Dokuments; es bleibt ganz im sichtbaren Bereich. */
-  showAtPosition(position: { readonly x: number; readonly y: number }, document: Document): void {
+  /**
+   * Zeigt das Menü an einer Stelle des Dokuments; es bleibt ganz im sichtbaren Bereich. Mit
+   * `above` liegt seine Unterkante an der Stelle, etwa über einem Knopf am Fensterrand.
+   */
+  showAtPosition(
+    position: { readonly x: number; readonly y: number; readonly above?: boolean },
+    document: Document,
+  ): void {
     this.hide();
     const view = document.defaultView;
     if (!view) return;
@@ -77,7 +83,8 @@ export class Menu {
     const { innerWidth, innerHeight } = view;
     const { width, height } = menuEl.getBoundingClientRect();
     const left = Math.max(EDGE_GAP, Math.min(position.x, innerWidth - width - EDGE_GAP));
-    const top = Math.max(EDGE_GAP, Math.min(position.y, innerHeight - height - EDGE_GAP));
+    const wanted = position.above ? position.y - height : position.y;
+    const top = Math.max(EDGE_GAP, Math.min(wanted, innerHeight - height - EDGE_GAP));
     menuEl.style.left = `${left}px`;
     menuEl.style.top = `${top}px`;
 

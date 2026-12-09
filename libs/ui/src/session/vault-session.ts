@@ -133,26 +133,51 @@ export class VaultSession {
       this.error.set('Vaults lassen sich nur in der Desktop-App öffnen.');
       return;
     }
+    if (this.opening()) return;
     this.opening.set(true);
     this.error.set(null);
     try {
-      // Zuerst speichern: Nach `bridge.open` gehört der Adapter im Main-Prozess schon dem neuen Vault.
-      await this.flushSave();
-      const info = await bridge.open(path, mode);
-      if (!info) return;
-      await this.disposeCurrent();
-      this.current.set(await this.load(bridge, info, shell));
-      this.startIndexing(this.requireOpen().metadataCache);
-      this.updateLayout();
-      for (const plugin of this.corePlugins)
-        await plugin.onLayoutReady?.(this.requireOpen().workspace);
-      await this.requireOpen().workspace.whenIdle();
+      const target = path ?? (await bridge.choose(mode));
+      if (target === null || target === this.info()?.root) return;
+      await this.switchTo(bridge, target, shell);
     } catch (error) {
       this.error.set(`Vault konnte nicht geöffnet werden: ${messageOf(error)}`);
     } finally {
       this.opening.set(false);
       await this.refreshRecent();
     }
+  }
+
+  /**
+   * Ersetzt den offenen Vault. Der alte wird zuerst vollständig gesichert und geschlossen: Nach
+   * `bridge.open` gehört der Dateizugriff im Main-Prozess dem neuen Vault, und ein Editor, der
+   * dann erst speichert, schriebe seinen Text in den falschen Ordner. Lässt sich der neue nicht
+   * öffnen, kommt der alte zurück.
+   */
+  private async switchTo(bridge: VaultBridge, path: string, shell: ShellElements): Promise<void> {
+    const previous = this.info();
+    await this.flushSave();
+    // Layout nicht gespeichert: im alten Vault bleiben, die Meldung steht im Banner.
+    if (this.error()) return;
+    await this.disposeCurrent();
+    let next: OpenVault;
+    try {
+      next = await this.load(bridge, await bridge.open(path), shell);
+    } catch (error) {
+      if (previous) {
+        await this.show(await this.load(bridge, await bridge.open(previous.root), shell));
+      }
+      throw error;
+    }
+    await this.show(next);
+  }
+
+  private async show(open: OpenVault): Promise<void> {
+    this.current.set(open);
+    this.startIndexing(open.metadataCache);
+    this.updateLayout();
+    for (const plugin of this.corePlugins) await plugin.onLayoutReady?.(open.workspace);
+    await open.workspace.whenIdle();
   }
 
   /**

@@ -6,9 +6,12 @@ import type { VaultAdapter } from './vault-adapter';
  */
 export const VAULT_CHANNELS = {
   /**
-   * Renderer → Main: Vault öffnen; ohne Pfad zeigt der Main-Prozess einen Ordnerdialog. Das zweite
-   * Argument ({@link VaultOpenMode}) bestimmt, wie der Dialog sich erklärt.
+   * Renderer → Main: Ordnerdialog für einen Vault; das Argument ({@link VaultOpenMode}) bestimmt,
+   * wie er sich erklärt. Liefert den Pfad oder `null` bei Abbruch und öffnet noch nichts, damit
+   * der Renderer vorher den offenen Vault sichern kann.
    */
+  choose: 'mycel:vault:choose',
+  /** Renderer → Main: den Vault unter einem Pfad öffnen; er ersetzt den offenen des Fensters. */
   open: 'mycel:vault:open',
   /** Renderer → Main: eine Methode des {@link VaultAdapter} aufrufen. */
   call: 'mycel:vault:call',

@@ -26,8 +26,9 @@ export function createElectronVaultBridge(): VaultBridge | null {
   const { ipcRenderer } = nodeRequire('electron') as { ipcRenderer: IpcRendererLike };
 
   return {
-    open: async (path?: string, mode?: VaultOpenMode) =>
-      (await ipcRenderer.invoke(VAULT_CHANNELS.open, path, mode)) as VaultInfo | null,
+    choose: async (mode: VaultOpenMode) =>
+      (await ipcRenderer.invoke(VAULT_CHANNELS.choose, mode)) as string | null,
+    open: async (path) => (await ipcRenderer.invoke(VAULT_CHANNELS.open, path)) as VaultInfo,
     invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
     onChanged(listener) {
       const handler = (_event: unknown, changes: unknown) => listener(changes as VaultChange[]);

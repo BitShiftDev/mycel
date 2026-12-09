@@ -35,6 +35,23 @@
   border-radius: var(--radius-m);
 }
 
+/*
+ * Vault-Wechsler und Einstellungen am Fuß der Leiste. Sie vertreten die Zeile in der linken
+ * Seitenleiste (`.workspace-sidedock-vault-profile`) und erscheinen nur, wenn diese zu ist.
+ * `order` hält sie unten, auch wenn Plugins später Knöpfe anhängen.
+ */
+.workspace-ribbon .mycel-ribbon-footer {
+  order: 999;
+}
+
+.workspace-ribbon .mycel-ribbon-footer.mod-vault {
+  margin-top: auto;
+}
+
+.workspace:has(.mod-left-split:not(.is-sidedock-collapsed)) .mycel-ribbon-footer {
+  display: none;
+}
+
 .workspace-split.mycel-welcome {
   flex: 1;
   display: flex;

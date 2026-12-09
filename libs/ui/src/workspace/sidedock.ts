@@ -4,6 +4,7 @@ import { VaultSession } from '../session/vault-session';
 import { SplitPane } from './split-pane';
 import { startSplitResize } from './split-resize';
 import { TabGroup } from './tab-group';
+import { VaultProfile } from '../vault-switcher/vault-profile';
 
 /**
  * Eine Seitenleiste: Tab-Gruppen übereinander, Breite per Ziehgriff an der Innenkante. Klassen
@@ -11,7 +12,7 @@ import { TabGroup } from './tab-group';
  */
 @Component({
   selector: 'my-sidedock',
-  imports: [TabGroup, SplitPane],
+  imports: [TabGroup, SplitPane, VaultProfile],
   template: `
     @for (child of dock().children; track child.id; let index = $index, last = $last) {
       @if (child.kind === 'tabs') {
@@ -26,6 +27,9 @@ import { TabGroup } from './tab-group';
           (pointerdown)="startGroupResize($event, index)"
         ></div>
       }
+    }
+    @if (dock().side === 'left') {
+      <my-vault-profile />
     }
     <div
       class="workspace-leaf-resize-handle mod-dock-edge"

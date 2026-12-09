@@ -55,6 +55,26 @@
   color: inherit;
 }
 
+/* Vault-Wechsler: Name und darunter der Ordner, damit gleichnamige Vaults unterscheidbar sind. */
+.mycel-vault-entry {
+  display: flex;
+  flex-direction: column;
+  max-width: 320px;
+}
+
+.mycel-vault-entry-path {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-item-title:has(> .mycel-vault-entry) {
+  flex: 1;
+  min-width: 0;
+}
+
 .menu-separator {
   height: 1px;
   margin: 4px 0;

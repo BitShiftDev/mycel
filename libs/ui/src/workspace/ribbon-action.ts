@@ -11,11 +11,14 @@ export function addRibbonAction(
     label: string;
     /** Befehl, dessen Standardkürzel der Tooltip nennt (`data-tooltip-command`). */
     commandId?: string;
+    /** Zusätzliche Klassen (durch Leerzeichen getrennt), etwa für Knöpfe am unteren Ende der Leiste. */
+    className?: string;
     run: (event: MouseEvent | KeyboardEvent) => void;
   },
 ): Disposable {
   const el = workbench.document.createElement('div');
   el.className = 'side-dock-ribbon-action clickable-icon';
+  if (options.className) el.classList.add(...options.className.split(' '));
   el.setAttribute('role', 'button');
   el.setAttribute('tabindex', '0');
   el.setAttribute('aria-label', options.label);

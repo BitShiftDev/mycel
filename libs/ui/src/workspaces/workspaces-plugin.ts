@@ -14,7 +14,7 @@ import type { CorePlugin } from '../session/core-plugin';
 import { showError } from '../workspace/offer-undo';
 import { addRibbonAction } from '../workspace/ribbon-action';
 import { addStatusBarButton } from '../workspace/status-bar-button';
-import { WorkspacesModal, type WorkspaceActions } from './workspaces-modal';
+import type { WorkspaceActions, WorkspacesModal } from './workspaces-modal';
 
 /** ID wie beim Kern-Plugin. */
 export const WORKSPACES_ID = 'workspaces';
@@ -143,10 +143,19 @@ export const workspacesPlugin: CorePlugin = (() => {
       };
 
       const actions: WorkspaceActions = { save, load, remove };
-      const modal = new WorkspacesModal(workbench, saved, actions);
-      disposables.add(() => modal.close());
+      // Der Dialog lädt erst beim ersten Aufruf; er zählt nicht zum Startbundle.
+      let modal: Promise<WorkspacesModal> | null = null;
+      disposables.add(() => void modal?.then((dialog) => dialog.close()));
       const manage = () => {
-        if (workspace) modal.open();
+        if (!workspace) return;
+        modal ??= import('./workspaces-modal').then(
+          (module) => new module.WorkspacesModal(workbench, saved, actions),
+        );
+        void modal.then(
+          // Inzwischen kann der Vault gewechselt haben.
+          (dialog) => workspace && dialog.open(),
+          (error: unknown) => showError(document, 'Der Dialog ließ sich nicht laden', error),
+        );
       };
 
       disposables.add(

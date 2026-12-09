@@ -38,6 +38,7 @@ import {
   tagPanePlugin,
   templatesPlugin,
   VAULT_BRIDGE,
+  vaultSwitcherPlugin,
   wordCountPlugin,
   workspaceCommandsPlugin,
   workspacesPlugin,
@@ -99,6 +100,7 @@ export const appConfig: ApplicationConfig = {
         // Vor den Community-Plugins: Bei gleichem Auslöser gewinnt die zuerst angemeldete Liste.
         slashCommandsPlugin,
         settingsPlugin,
+        vaultSwitcherPlugin,
         appearancePlugin,
         colorRolesPlugin,
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.

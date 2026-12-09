@@ -92,6 +92,8 @@ export {
   TEMPLATES_ID,
   templatesPlugin,
 } from './templates/templates-plugin';
+export { SWITCH_VAULT_COMMAND } from './vault-switcher/vault-switcher';
+export { vaultSwitcherPlugin } from './vault-switcher/vault-switcher-plugin';
 export { wordCountPlugin } from './word-count/word-count-plugin';
 export {
   LOAD_WORKSPACE_COMMAND,
