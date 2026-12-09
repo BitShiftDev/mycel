@@ -34,6 +34,7 @@
     "icons:sheet": "python3 -B tools/icons/render_icons.py",
     "corpus": "node tools/corpus/run.mjs",
     "smoke": "npm run build && node tools/smoke/run.mjs",
+    "screenshots": "npm run build && node tools/screenshots/run.mjs",
     "ng": "ng"
   },
   "dependencies": {

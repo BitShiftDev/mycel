@@ -1,0 +1,9 @@
+{
+  "id": "erntekalender",
+  "name": "Erntekalender",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Beispiel-Plugin für die Bilder der Mycel-Doku: zeigt die letzte Ernte aus dem Tagebuch.",
+  "author": "Mycel",
+  "isDesktopOnly": false
+}

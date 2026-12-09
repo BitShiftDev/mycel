@@ -1,0 +1,9 @@
+{
+  "colorGroups": [
+    { "query": "path:Arten", "color": { "a": 1, "rgb": 13140022 } },
+    { "query": "path:Wissen", "color": { "a": 1, "rgb": 6531940 } },
+    { "query": "path:Tagebuch", "color": { "a": 1, "rgb": 6719669 } }
+  ],
+  "showArrow": false,
+  "nodeSizeMultiplier": 1.2
+}

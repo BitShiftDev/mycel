@@ -1,0 +1,45 @@
+# Alle Arten im Vault, nach Erntezeit sortiert
+filters: file.inFolder("Arten")
+formulas:
+  wochen: '"etwa " + (ernte_tage / 7).round() + " Wochen"'
+properties:
+  art:
+    displayName: Wissenschaftlicher Name
+  ernte_tage:
+    displayName: Ernte nach (Tagen)
+  formula.wochen:
+    displayName: Ungefähr
+  substrat:
+    displayName: Substrat
+  temperatur:
+    displayName: Temperatur
+  schwierigkeit:
+    displayName: Anbau
+  essbar:
+    displayName: Essbar
+views:
+  - type: table
+    name: Alle Arten
+    order:
+      - file.name
+      - art
+      - substrat
+      - temperatur
+      - ernte_tage
+      - formula.wochen
+      - schwierigkeit
+      - essbar
+    sort:
+      - property: ernte_tage
+        direction: ASC
+    summaries:
+      ernte_tage: Average
+  - type: table
+    name: Nach Substrat
+    order:
+      - file.name
+      - temperatur
+      - ernte_tage
+    groupBy:
+      property: substrat
+      direction: ASC

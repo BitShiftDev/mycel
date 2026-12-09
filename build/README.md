@@ -5,7 +5,7 @@
 eingecheckt. electron-builder liest sie aus `electron-builder.yml`, das Fenster nimmt `icon.png`
 (`iconPath` in `apps/desktop-main/src/main.ts`; `tools/build-main.mjs` kopiert es neben `main.cjs`).
 
-## Gestaltungsentscheidungen (Bauplan 8.1, „Rechte“)
+## Gestaltungsentscheidungen
 
 Rein KI-gezeichnete Bilder sind vermutlich nicht urheberrechtlich geschützt; für das Zeichen der
 Marke zählen deshalb die dokumentierten Entscheidungen. Claude hat das Motiv gewählt und
@@ -26,5 +26,5 @@ gezeichnet; die Abnahme durch Timo Mielek steht noch aus (Stand 2026-12-06).
 - **Größen:** zehn Stufen von 16 bis 1024 px. Bei 16 px bleiben Zentrum und die fünf Hauptäste
   lesbar; die feinen Verzweigungen sind dort nur Rauschen und fallen nicht auf. Die dünnen Fäden
   sind absichtlich nicht für kleine Größen gedacht.
-- **Noch offen:** Markenrecherche (Bauplan 12, Klasse 9) und die Anmeldung der Marke; ein
+- **Noch offen:** Markenrecherche (Nizza-Klasse 9) und die Anmeldung der Marke; ein
   eigenes Logo mit Schriftzug, falls es einen braucht.

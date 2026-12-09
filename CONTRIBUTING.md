@@ -33,6 +33,66 @@ Plugins und Themes sie als Schnittstelle nutzen. Die Implementierung dahinter is
 „Obsidian“ nur beschreibend verwenden: „kompatibel mit Obsidian-Plugins“. Kein Obsidian-Logo, keine
 Formulierung, die eine Verbindung zu Obsidian nahelegt.
 
+## Aufbau
+
+```text
+apps/
+  desktop-main/       Electron-Main-Prozess, gebündelt mit esbuild
+  desktop-renderer/   Angular-App (zoneless): Shell, Standard-Theme, Web Worker
+  desktop-e2e/        End-to-End-Tests mit Playwright (Electron)
+libs/
+  core/               Vault, Metadaten-Index, Workspace-Modell, Suche, Graph-Daten, Bases
+  markdown/           Lezer-Grammatik, Live Preview, Renderer der Leseansicht
+  api-v2/             eigene Plugin-API: Views, Editor, Dateibaum, Canvas, PDF, Dialoge
+  compat-obsidian/    Kompatibilitätsschicht und Plugin-Loader (Modul `obsidian`)
+  worker/             Index, Volltextsuche und Graph-Layout im Worker
+  ui/                 Angular-Komponenten und interne Plugins
+  icons/              eigenes Icon-Set
+tools/                Build-, Prüf- und Messskripte (Korpus, Smoke-Test, Icons, Bilder)
+```
+
+Jede eigene Funktion ist ein internes Plugin auf der eigenen API (API v2); Community-Plugins sehen
+nur die Kompatibilitätsschicht darüber. Bibliotheken werden über `@mycel/<name>` importiert, und
+`npm run check:boundaries` prüft, wer was importieren darf:
+
+| Projekt | darf importieren | Angular | electron | Node |
+| --- | --- | --- | --- | --- |
+| `core` | – | nein | nein | nein |
+| `markdown` | core | nein | nein | nein |
+| `api-v2` | core, markdown | nein | nein | nein |
+| `compat-obsidian` | api-v2 | nein | nein | nein |
+| `worker` | core, markdown | nein | nein | ja |
+| `icons` | – | nein | nein | nein |
+| `ui` | core, api-v2, icons | ja | nein | nein |
+| `desktop-main` | core | nein | ja | ja |
+
+Kommentare verweisen in der Form `(Bauplan 6.1, Schritt 3)` auf den internen Projektplan, der
+nicht im Repository liegt. Der Verweis nennt nur, aus welcher Überlegung eine Entscheidung stammt;
+das Warum steht im Kommentar selbst.
+
+Zwei Regeln, die leicht übersehen werden:
+
+- **Angular rendert nie in DOM, das ein Plugin bekommt** (`containerEl`, Modal, Menü, Einstellungen
+  …). Dort bleibt es reines DOM mit den Klassen, die Themes und Plugins erwarten.
+- **Farben nur über Rollenvariablen** (`--background-primary`, `--text-muted` …), Ecken nur über
+  `--radius-*`. Feste Werte stehen allein in der Palette; `npm run check` scheitert sonst.
+
+## Befehle
+
+Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketmanager ist npm.
+
+| Befehl | Wirkung |
+| --- | --- |
+| `npm run dev` | Renderer und Main-Prozess im Watch-Modus, dann Electron |
+| `npm run build` | Renderer nach `dist/desktop-renderer`, Main-Prozess nach `dist/desktop-main` |
+| `npm run package` | App bauen, dann Paket des laufenden Systems nach `release/` |
+| `npm test` | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer |
+| `npm run test:e2e` | App bauen, dann Playwright-Tests gegen Electron |
+| `npm run check` | Schichtgrenzen, Farbrollen, Radien, Icons, Typprüfung und alle Unit-Tests |
+| `npm run corpus` | die 100 meistgeladenen Community-Plugins laden und auswerten |
+| `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
+| `npm run screenshots` | App bauen, dann die Bilder für README und Doku neu aufnehmen |
+
 ## Tests
 
 **Vitest** ist das Standardwerkzeug für Unit-Tests. Neue Logik bekommt Tests neben der Quelldatei
@@ -67,12 +127,30 @@ npm run smoke
 Der Bericht landet in `.cache/smoke/report.md`. Dabei läuft fremder Plugin-Code mit vollem
 Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner.
 
+## Bilder für README und Doku
+
+Die Bilder in `docs/images/` entstehen mit einem Skript, nicht von Hand:
+
+```bash
+npm run screenshots
+```
+
+Es baut die App, startet sie mit einem Wegwerf-Profil, öffnet eine Kopie des Beispiel-Vaults aus
+`tools/screenshots/vault/` (samt kleinem Beispiel-Plugin) und nimmt jede Ansicht hell und dunkel auf.
+Das Fenster erscheint dabei kurz auf dem Bildschirm. Wer eine neue Ansicht zeigen will, ergänzt den
+Vault und `tools/screenshots/run.mjs`. Nach einem Build nimmt
+`node tools/screenshots/run.mjs --only editor-hell,graph-dunkel` einzelne Bilder neu auf.
+
 ## Vor jedem Pull Request
 
 ```bash
 npm run check
 ```
 
-Das prüft Schichtgrenzen, Farbrollen, Icons, Typen und alle Unit-Tests; für die Icon-Prüfung
-braucht es Python 3. Wer an Main-Prozess oder App-Start arbeitet, lässt zusätzlich
-`npm run test:e2e` laufen.
+Das prüft Schichtgrenzen, Farbrollen, Radien, Icons, Typen und alle Unit-Tests; für die
+Icon-Prüfung braucht es Python 3. Wer an Main-Prozess oder App-Start arbeitet, lässt zusätzlich
+`npm run test:e2e` laufen. Wer die Oberfläche sichtbar ändert, nimmt die Bilder neu auf.
+
+Kommentare, Fehlermeldungen, Commit-Nachrichten und Doku sind auf Deutsch, Bezeichner im Code auf Englisch.
+Commit-Betreffzeilen enden mit dem Infinitiv („Tabellen im Editor ergänzen“), darunter ein kurzer
+Absatz zum Warum.

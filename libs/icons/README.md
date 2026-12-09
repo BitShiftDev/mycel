@@ -1,6 +1,6 @@
 # Icons
 
-Eigenes Icon-Set, von Claude gezeichnet (Bauplan 8.1). Lucide wird nicht ausgeliefert; Dateinamen
+Eigenes Icon-Set, von Claude gezeichnet. Lucide wird nicht ausgeliefert; Dateinamen
 sind Lucide-kompatible Namen, damit `setIcon()` und `addRibbonIcon()` von Plugins sie finden.
 
 Ein SVG pro Icon in `svg/<name>.svg`. Stilregeln, verbindlich:
@@ -27,7 +27,7 @@ Genauer gefasst, so wie die Skripte prüfen:
 
 ## Manifest
 
-`icons.json` führt jedes Icon mit Welle, Gruppe, Bedeutung und Bildidee (Ablauf Schritt 1) und
+`icons.json` führt jedes Icon mit Welle, Gruppe, Bedeutung und Bildidee und
 optional `aliases`: weitere Namen, unter denen Plugins dasselbe Icon anfragen, etwa ältere Namen
 (`cross`, `checkmark`, `gear`) oder umbenannte Lucide-Namen (`help-circle` → `circle-help`). Das
 Präfix `lucide-` löst die Registry selbst auf und steht deshalb nicht im Manifest.
@@ -35,7 +35,7 @@ Präfix `lucide-` löst die Registry selbst auf und steht deshalb nicht im Manif
 ## Registry
 
 `npm run icons:build` schreibt aus `svg/` und `icons.json` das Modul
-`src/icon-set.generated.ts` (Ablauf Schritt 5); `@mycel/icons` liefert daraus mit
+`src/icon-set.generated.ts`; `@mycel/icons` liefert daraus mit
 `mycelIconEntries()` alle Icons samt Aliasen für die `IconRegistry` aus API v2. Die Datei ist
 eingecheckt und wird nicht von Hand bearbeitet; `npm run check:icons` scheitert, wenn sie nicht zu
 den SVGs passt. Nach jedem neuen oder geänderten Icon also `npm run icons:build`.

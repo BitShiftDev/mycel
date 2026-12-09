@@ -52,3 +52,4 @@ __pycache__/
 
 # Lokale Notizen
 *.local.md
+/Bauplan *.md
