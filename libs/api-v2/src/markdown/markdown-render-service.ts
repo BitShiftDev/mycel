@@ -10,6 +10,7 @@ import { MarkdownDocument } from '@mycel/markdown';
 import type { ExternalLibraries } from '../libraries/external-libraries';
 import { watchInternalLinkHover, type HoverLinks, type HoverParent } from '../hover/hover-links';
 import type { IconRegistry } from '../icons/icon-registry';
+import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES } from './media-types';
 import type { PostProcessorRegistry, RenderChild, SectionInfo } from './post-processors';
 
 /** Öffnet einen Link aus der Leseansicht; `mode` wie bei `Workspace.getLeaf`. */
@@ -77,32 +78,6 @@ export interface SectionContext {
 
 /** Tiefer verschachtelte Einbettungen zeigen nur noch einen Link, wie gegen Schleifen üblich. */
 const MAX_EMBED_DEPTH = 5;
-
-const IMAGE_TYPES: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  bmp: 'image/bmp',
-  svg: 'image/svg+xml',
-  webp: 'image/webp',
-  avif: 'image/avif',
-};
-const AUDIO_TYPES: Readonly<Record<string, string>> = {
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  m4a: 'audio/mp4',
-  ogg: 'audio/ogg',
-  flac: 'audio/flac',
-  webm: 'audio/webm',
-};
-const VIDEO_TYPES: Readonly<Record<string, string>> = {
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  ogv: 'video/ogg',
-  mov: 'video/quicktime',
-  mkv: 'video/x-matroska',
-};
 
 /**
  * Icons der Callout-Typen. Themes setzen `--callout-icon` je Typ; das hat Vorrang. Die Namen sind

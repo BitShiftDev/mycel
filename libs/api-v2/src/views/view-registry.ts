@@ -10,6 +10,7 @@ export class ViewRegistry {
   private readonly factories = new Map<string, ViewFactory>();
   private readonly extensions = new Map<string, string>();
   private readonly changes = new Emitter<string>();
+  private readonly extensionChanges = new Emitter<void>();
 
   /** Meldet einen View-Typ an; `dispose()` meldet ihn ab. */
   register(type: string, factory: ViewFactory): Disposable {
@@ -43,19 +44,38 @@ export class ViewRegistry {
     if (taken.length > 0) throw new Error(`Endung(en) ${taken.join(', ')} sind bereits vergeben.`);
     const keys = extensions.map((extension) => extension.toLowerCase());
     for (const key of keys) this.extensions.set(key, type);
+    this.extensionChanges.emit();
     return toDisposable(() => {
-      for (const key of keys) if (this.extensions.get(key) === type) this.extensions.delete(key);
+      let changed = false;
+      for (const key of keys) {
+        if (this.extensions.get(key) !== type) continue;
+        this.extensions.delete(key);
+        changed = true;
+      }
+      if (changed) this.extensionChanges.emit();
     });
   }
 
   /** Löst Endungen von ihrem View-Typ, etwa damit ein Plugin sie übernehmen kann. */
   unregisterExtensions(extensions: readonly string[]): void {
-    for (const extension of extensions) this.extensions.delete(extension.toLowerCase());
+    let changed = false;
+    for (const extension of extensions) {
+      if (this.extensions.delete(extension.toLowerCase())) changed = true;
+    }
+    if (changed) this.extensionChanges.emit();
   }
 
   /** View-Typ für eine Endung, ohne Rücksicht auf Groß- und Kleinschreibung. */
   typeForExtension(extension: string): string | null {
     return this.extensions.get(extension.toLowerCase()) ?? null;
+  }
+
+  /**
+   * Meldet, dass Endungen hinzugekommen oder weggefallen sind, etwa weil ein Plugin geladen
+   * wurde; der Dateibaum zeigt dann andere Dateien.
+   */
+  onExtensionsChange(listener: () => void): Unsubscribe {
+    return this.extensionChanges.on(listener);
   }
 
   /** Meldet den Typ, der hinzugekommen oder weggefallen ist. */

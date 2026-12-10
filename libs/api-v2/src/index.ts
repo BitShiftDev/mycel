@@ -389,6 +389,21 @@ export {
 export { confirmDialog, type ConfirmDialogOptions } from './modal/confirm-dialog';
 export { FileActions, type FileActionsOptions } from './file-explorer/file-actions';
 export {
+  DEFAULT_FILE_VISIBILITY,
+  FILE_EXPLORER_CONFIG_ID,
+  FileVisibility,
+  fileVisibilityFromJson,
+  normalizeExtension,
+  type FileVisibilityOptions,
+  type FileVisibilitySettings,
+  type VaultExtension,
+} from './file-explorer/file-visibility';
+export {
+  FILE_VISIBILITY_TAB_ID,
+  FileVisibilitySettingTab,
+} from './file-explorer/file-visibility-tab';
+export { isMediaExtension } from './markdown/media-types';
+export {
   availableChildPath,
   childPath,
   entryNameProblem,

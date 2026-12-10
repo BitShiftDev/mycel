@@ -142,6 +142,10 @@ describe('Community-Plugins in der App', () => {
       new KeyboardEvent('keydown', { key: ',', code: 'Comma', ctrlKey: true, bubbles: true }),
     );
     const settings = document.querySelector('.modal.mod-settings');
+    const tab = [...(settings?.querySelectorAll<HTMLElement>('.vertical-tab-nav-item') ?? [])].find(
+      (item) => item.textContent === 'Community-Plugins',
+    );
+    tab?.click();
     expect(settings?.querySelector('.vertical-tab-nav-item.is-active')?.textContent).toBe(
       'Community-Plugins',
     );

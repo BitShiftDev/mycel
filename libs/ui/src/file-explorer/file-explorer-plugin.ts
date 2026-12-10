@@ -4,6 +4,7 @@ import {
   FileActions,
   FileExplorerView,
   FileOperations,
+  FileVisibilitySettingTab,
   renameInFileExplorer,
   revealInFileExplorer,
   type Workspace,
@@ -64,6 +65,12 @@ export const fileExplorerPlugin: CorePlugin = {
             actions: actionsFor(leaf.workspace),
             onError,
           }),
+      ),
+    );
+    // Welche Dateiformate der Baum außer den unterstützten zeigt (Bauplan 1, Grundsatz 5).
+    disposables.add(
+      workbench.settingTabs.add(
+        new FileVisibilitySettingTab(workbench.document, workbench.fileVisibility, vault),
       ),
     );
     disposables.add(

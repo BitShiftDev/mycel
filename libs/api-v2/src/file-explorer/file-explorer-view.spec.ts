@@ -156,6 +156,48 @@ describe('FileExplorerView', () => {
     expect(Object.keys(view.items)).not.toContain('archiv/b.md');
   });
 
+  it('hides formats without support until a plugin or the settings allow them', async () => {
+    const { vault, workbench, view, rows, row } = await setup();
+    await vault.create('Bericht.docx', '');
+    await vault.create('Daten.csv', '');
+    await vault.create('archiv/Tabelle.CSV', '');
+    const visible = ['archiv', 'Zettel', 'Bild.png', 'notiz 2.md', 'Notiz 10.md'];
+    expect(rows()).toEqual(visible);
+    expect(view.reveal('Bericht.docx')).toBe(false);
+    expect(view.items['Bericht.docx']).toBeDefined();
+
+    await workbench.fileVisibility.setExtensionShown('.CSV', true);
+    await Promise.resolve();
+    expect(rows()).toEqual([
+      'archiv',
+      'Zettel',
+      'Bild.png',
+      'Daten.csv',
+      'notiz 2.md',
+      'Notiz 10.md',
+    ]);
+    expect(view.reveal('archiv/Tabelle.CSV')).toBe(true);
+    expect(rows()).toContain('archiv/Tabelle.CSV');
+
+    // Ein Plugin meldet eine Ansicht für die Endung an: Die Dateien erscheinen ohne Einstellung.
+    const registration = workbench.views.registerExtensions(['docx'], 'note');
+    await Promise.resolve();
+    expect(rows()).toContain('Bericht.docx');
+    row('Bericht.docx').click();
+    registration.dispose();
+    await Promise.resolve();
+    expect(rows()).not.toContain('Bericht.docx');
+
+    await workbench.fileVisibility.setShowAllFiles(true);
+    await Promise.resolve();
+    expect(rows()).toContain('Bericht.docx');
+    await workbench.fileVisibility.setShowAllFiles(false);
+    await workbench.fileVisibility.setExtensionShown('csv', false);
+    await Promise.resolve();
+    // `archiv` ist seit `reveal` aufgeklappt; die CSV-Datei darin ist wieder verborgen.
+    expect(rows()).toEqual(['archiv', 'archiv/b.md', ...visible.slice(1)]);
+  });
+
   it('opens files on click and marks the active one', async () => {
     const { workspace, row } = await setup();
     row('notiz 2.md').click();

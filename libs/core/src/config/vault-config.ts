@@ -96,6 +96,7 @@ const EMPTY_FILES: ConfigFiles = {
  */
 export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = [
   'daily-notes',
+  'file-explorer',
   'file-recovery',
   'graph',
   'note-composer',

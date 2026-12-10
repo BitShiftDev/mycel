@@ -97,10 +97,13 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     this.render();
   }
 
-  /** Klappt die Ordner über einem Eintrag auf und holt ihn ins Bild; `false`, wenn es ihn nicht gibt. */
+  /**
+   * Klappt die Ordner über einem Eintrag auf und holt ihn ins Bild; `false`, wenn es ihn nicht
+   * gibt oder der Baum ihn verbirgt (Dateiformat ohne Unterstützung, siehe `FileVisibility`).
+   */
   reveal(path: string): boolean {
     const item = this.items[normalizePath(path)];
-    if (!item) return false;
+    if (!item || !this.isShown(item.entry)) return false;
     for (let folder = item.entry.parent; folder; folder = folder.parent) {
       this.items[folder.path]?.setCollapsed(false);
     }
@@ -126,6 +129,9 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     for (const entry of [vault.root, ...vault.allEntries()]) this.addItem(entry);
     this.disposables.add(toDisposable(vault.on((event) => this.handleVault(event))));
     this.disposables.add(toDisposable(this.leaf.workspace.on(() => this.followActiveFile())));
+    this.disposables.add(
+      toDisposable(this.options.workbench.fileVisibility.onChange(() => this.visibilityChanged())),
+    );
     this.listen();
     this.disposables.add(
       toDisposable(
@@ -195,6 +201,22 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     this.queueRender();
   }
 
+  /** Andere Dateiformate sichtbar: Jeder Ordner sortiert seine Kinder neu. */
+  private visibilityChanged(): void {
+    for (const item of Object.values(this.items)) if (item.isFolder) item.stale = true;
+    const shown = this.options.workbench.fileVisibility.filter();
+    const isHidden = (item: FileExplorerItem) =>
+      item.entry instanceof VaultFile && !shown(item.entry);
+    // Verborgene Zeilen fallen aus der Auswahl, sonst löschte Entf etwas, das man nicht sieht.
+    this.setSelection([...this.selection].filter((item) => !isHidden(item)));
+    if (this.anchor && isHidden(this.anchor)) this.anchor = null;
+    this.queueRender();
+  }
+
+  private isShown(entry: VaultEntry): boolean {
+    return !(entry instanceof VaultFile) || this.options.workbench.fileVisibility.isShown(entry);
+  }
+
   private queueRender(): void {
     if (this.renderQueued) return;
     this.renderQueued = true;
@@ -209,17 +231,23 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     if (this.closed) return;
     const root = this.items['/'];
     if (!root) return;
-    this.renderFolder(root, 0);
+    this.renderFolder(root, 0, this.options.workbench.fileVisibility.filter());
     const visible = this.visibleItems();
     if (!this.tabbable || !visible.includes(this.tabbable)) this.makeTabbable(visible[0] ?? null);
   }
 
-  private renderFolder(folder: FileExplorerItem, depth: number): void {
+  /** `shown` sagt, welche Dateien der Baum zeigt; Ordner stehen immer da. */
+  private renderFolder(
+    folder: FileExplorerItem,
+    depth: number,
+    shown: (file: VaultFile) => boolean,
+  ): void {
     const { entry, childrenEl } = folder;
     if (!(entry instanceof VaultFolder) || !childrenEl || folder.collapsed) return;
     if (folder.stale) {
       folder.stale = false;
       folder.children = sortedChildren(entry)
+        .filter((child) => !(child instanceof VaultFile) || shown(child))
         .map((child) => this.items[child.path])
         .filter((item): item is FileExplorerItem => item !== undefined);
       placeElements(
@@ -230,7 +258,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     }
     for (const child of folder.children) {
       child.depth = depth;
-      if (child.isFolder) this.renderFolder(child, depth + 1);
+      if (child.isFolder) this.renderFolder(child, depth + 1, shown);
     }
   }
 

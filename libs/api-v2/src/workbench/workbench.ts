@@ -4,6 +4,7 @@ import { CommandRegistry } from '../commands/command-registry';
 import { ActiveEditor } from '../editor/active-editor';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { EditorSuggestRegistry } from '../editor/editor-suggest';
+import { FileVisibility } from '../file-explorer/file-visibility';
 import { HoverLinks } from '../hover/hover-links';
 import { ExternalLibraries } from '../libraries/external-libraries';
 import { IconRegistry } from '../icons/icon-registry';
@@ -98,6 +99,8 @@ export class Workbench {
   readonly config: VaultConfig;
   /** Farbschema, Theme und Snippets; meldet `css-change` (Bauplan 5, P3). */
   readonly appearance: Appearance;
+  /** Welche Dateien der Dateibaum zeigt: unterstützte und in den Einstellungen zugelassene. */
+  readonly fileVisibility: FileVisibility;
   /** MathJax, Mermaid und Prism, geladen bei Bedarf (Bauplan 5, P4). */
   readonly libraries: ExternalLibraries;
   /**
@@ -137,6 +140,7 @@ export class Workbench {
       adapter: this.vault,
       config: this.config,
     });
+    this.fileVisibility = new FileVisibility({ views: this.views, config: this.config });
     this.libraries = new ExternalLibraries({ document: this.document });
     // Diagramme tragen ihre Farben fest im SVG.
     this.appearance.onCssChange(() => {
