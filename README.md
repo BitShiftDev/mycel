@@ -24,9 +24,8 @@ Der Name kommt vom Myzel, dem Pilzgeflecht, das unter der Erde alles verbindet, 
 Notizen.
 
 > [!WARNING]
-> Mycel ist noch nicht fertig und hat noch keine veröffentlichte Version. Wer es ausprobieren will,
-> baut es [aus dem Quelltext](#aus-dem-quelltext-starten). Vor der öffentlichen Beta steht das
-> Gate „alltagstauglich“ (siehe [Stand](#stand)).
+> Mycel hat noch keine veröffentlichte Version; als Nächstes folgt die öffentliche Beta. Wer es
+> vorher ausprobieren will, baut es [aus dem Quelltext](#aus-dem-quelltext-starten).
 
 ## Was Mycel heute kann
 
@@ -148,12 +147,12 @@ wieder entladen. Stand Dezember 2026 bestehen **91 von 100**, von den 20 wichtig
 | P2 | Wiki-Links, Metadaten-Index, Backlinks, Volltextsuche, Befehlspalette, Leseansicht | fertig |
 | P3 | Öffentliche Plugin-API, Einstellungen, Themes und CSS-Snippets | fertig |
 | P4 | Eigenschaften, tägliche Notizen, Vorlagen, Graph, Canvas, PDF, Mathe, Diagramme | fertig |
-| Gate | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff | läuft |
+| Gate | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff | fertig |
 | P5 | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20 | läuft |
 | P6 | Sync, Veröffentlichen, CLI, Mobile | später |
 
-Nach dem Gate „alltagstauglich“ folgt die öffentliche Beta. Version 1.0 ist erreicht, wenn 85 % der
-100 meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind.
+Als Nächstes folgt die öffentliche Beta. Version 1.0 ist erreicht, wenn 85 % der 100
+meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind.
 
 ## Aus dem Quelltext starten
 

@@ -1,7 +1,7 @@
 # Icons
 
-Eigenes Icon-Set, von Claude gezeichnet. Lucide wird nicht ausgeliefert; Dateinamen
-sind Lucide-kompatible Namen, damit `setIcon()` und `addRibbonIcon()` von Plugins sie finden.
+Eigenes Icon-Set. Lucide wird nicht ausgeliefert; Dateinamen sind Lucide-kompatible Namen, damit
+`setIcon()` und `addRibbonIcon()` von Plugins sie finden.
 
 Ein SVG pro Icon in `svg/<name>.svg`. Stilregeln, verbindlich:
 
@@ -11,7 +11,7 @@ Ein SVG pro Icon in `svg/<name>.svg`. Stilregeln, verbindlich:
 - Erkennbar bei 16 px; geprüft bei 16, 20 und 24 px
 - Neu gezeichnet, nie aus Lucide-Pfaden abgeleitet
 
-Genauer gefasst, so wie die Skripte prüfen:
+Im Einzelnen, so wie die Skripte prüfen:
 
 - Das `<svg>` trägt genau `xmlns`, `width="24"`, `height="24"`, `viewBox="0 0 24 24"`,
   `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, `stroke-linecap="round"` und
@@ -38,7 +38,7 @@ Präfix `lucide-` löst die Registry selbst auf und steht deshalb nicht im Manif
 `src/icon-set.generated.ts`; `@mycel/icons` liefert daraus mit
 `mycelIconEntries()` alle Icons samt Aliasen für die `IconRegistry` aus API v2. Die Datei ist
 eingecheckt und wird nicht von Hand bearbeitet; `npm run check:icons` scheitert, wenn sie nicht zu
-den SVGs passt. Nach jedem neuen oder geänderten Icon also `npm run icons:build`.
+den SVGs passt. Nach jedem neuen oder geänderten Icon läuft deshalb `npm run icons:build`.
 
 ## Prüfen und Kontaktbogen
 
