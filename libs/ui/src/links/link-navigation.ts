@@ -17,10 +17,11 @@ export class LinkNavigation {
    * (`#^id`).
    */
   openFile(path: string, event: MouseEvent | KeyboardEvent, subpath?: string): void {
-    const opened = this.session.workspace()?.openFile(path, Keymap.isModEvent(event));
+    // Anhänge ohne Ansicht (aus Graph, Suche, Lesezeichen …) öffnet das Standardprogramm.
+    const opened = this.session.workspace()?.openFileOrSystem(path, Keymap.isModEvent(event));
     void opened
       ?.then((leaf) => {
-        if (subpath && leaf.view instanceof MarkdownView) leaf.view.revealSubpath(subpath);
+        if (subpath && leaf?.view instanceof MarkdownView) leaf.view.revealSubpath(subpath);
       })
       .catch((error: unknown) => this.report(error));
   }

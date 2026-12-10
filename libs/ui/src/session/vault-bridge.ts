@@ -30,6 +30,12 @@ export interface VaultBridge {
    */
   reveal?(path: string): Promise<void>;
   /**
+   * Öffnet eine Datei des Vaults (vault-relativer Pfad) mit dem Standardprogramm des Systems;
+   * Programme und Skripte lehnt der Main-Prozess ab. Fehlt die Methode, enden Klicks auf Formate
+   * ohne Ansicht mit einer Meldung, und den Menüpunkt gibt es nicht.
+   */
+  openInSystem?(path: string): Promise<void>;
+  /**
    * Das Fenster soll schließen: Der Handler sichert alles und meldet, ob das gelang. Erst danach
    * schließt der Main-Prozess das Fenster (Bauplan 9.1, Punkt 8).
    */

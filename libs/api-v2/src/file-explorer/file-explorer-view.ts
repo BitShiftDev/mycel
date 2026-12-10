@@ -347,7 +347,8 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     path: string,
     mode: Parameters<WorkspaceLeaf['workspace']['openFile']>[1],
   ): void {
-    this.leaf.workspace.openFile(path, mode).catch(this.options.onError);
+    // Formate ohne Ansicht, die die Einstellungen einblenden, öffnet das Standardprogramm.
+    this.leaf.workspace.openFileOrSystem(path, mode).catch(this.options.onError);
   }
 
   // --- Auswahl ---------------------------------------------------------------------------

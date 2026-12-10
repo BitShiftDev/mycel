@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { MemoryVaultAdapter, MetadataCache, Vault, WorkspaceLayout } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BaseView } from '../views/view';
 import { ViewRegistry } from '../views/view-registry';
 import { Workspace } from '../workspace/workspace';
@@ -28,7 +28,10 @@ class NoteView extends BaseView {
   }
 }
 
-async function setup(files: Record<string, string>) {
+async function setup(
+  files: Record<string, string>,
+  openInSystem?: (path: string) => Promise<void>,
+) {
   const adapter = new MemoryVaultAdapter(files);
   const vault = new Vault(adapter);
   await vault.load();
@@ -39,7 +42,12 @@ async function setup(files: Record<string, string>) {
   const views = new ViewRegistry();
   views.register('note', (leaf) => new NoteView(leaf));
   views.registerExtensions(['md'], 'note');
-  const workspace = new Workspace({ document, layout: WorkspaceLayout.create(), views });
+  const workspace = new Workspace({
+    document,
+    layout: WorkspaceLayout.create(),
+    views,
+    ...(openInSystem ? { openInSystem } : {}),
+  });
   document.body.append(workspace.getLeaf().containerEl);
   const open = createLinkOpener({ workspace, vault, metadataCache });
   const activeView = () => workspace.activeLeaf?.view as NoteView;
@@ -54,6 +62,17 @@ describe('createLinkOpener', () => {
     await open('Ziel#Teil', 'Quelle.md', false);
     expect(activeView().file).toBe('Ordner/Ziel.md');
     expect(activeView().revealed).toEqual(['#Teil']);
+  });
+
+  it('öffnet Anhänge ohne Ansicht mit dem Standardprogramm', async () => {
+    const openInSystem = vi.fn(async (_path: string) => {});
+    const { open, activeView } = await setup(
+      { 'Quelle.md': '', 'Anhänge/Bericht.docx': '' },
+      openInSystem,
+    );
+    await open('Bericht.docx', 'Quelle.md', false);
+    expect(openInSystem).toHaveBeenCalledWith('Anhänge/Bericht.docx');
+    expect(activeView()).not.toBeInstanceOf(NoteView);
   });
 
   it('legt fehlende Notizen an, auch mit Punkt im Namen', async () => {

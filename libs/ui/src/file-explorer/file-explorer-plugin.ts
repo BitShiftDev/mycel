@@ -9,7 +9,7 @@ import {
   revealInFileExplorer,
   type Workspace,
 } from '@mycel/api-v2';
-import { describeError, VaultFolder } from '@mycel/core';
+import { describeError, isExecutableFile, VaultFile, VaultFolder } from '@mycel/core';
 import { GlobalSearch } from '../search/global-search';
 import type { CorePlugin } from '../session/core-plugin';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
@@ -104,6 +104,35 @@ export const fileExplorerPlugin: CorePlugin = {
         }),
       );
     }
+    // Jede Datei, nicht nur Formate ohne Ansicht: Auch eine Notiz oder ein PDF will man mal im
+    // eigenen Programm bearbeiten. Programme und Skripte bekommen den Eintrag nicht, der
+    // Main-Prozess lehnt sie ohnehin ab.
+    const openInSystem = bridge?.openInSystem
+      ? (path: string) =>
+          void bridge
+            .openInSystem?.(path)
+            .catch((error: unknown) =>
+              showError(
+                workbench.document,
+                'Öffnen mit dem Standardprogramm ist gescheitert',
+                error,
+              ),
+            )
+      : null;
+    const canOpenInSystem = (entry: unknown): entry is VaultFile =>
+      entry instanceof VaultFile && !isExecutableFile(entry.path);
+    if (openInSystem) {
+      disposables.add(
+        workbench.fileMenus.add((menu, { entry }) => {
+          if (!canOpenInSystem(entry)) return;
+          menu.addItem({
+            title: 'Mit Standardprogramm öffnen',
+            icon: 'external-link',
+            onClick: () => openInSystem(entry.path),
+          });
+        }),
+      );
+    }
     disposables.add(
       workbench.hoverLinks.registerSource(FILE_EXPLORER_HOVER_SOURCE, {
         display: 'Dateien',
@@ -154,6 +183,18 @@ export const fileExplorerPlugin: CorePlugin = {
           const file = activeFile();
           if (file) showInSystem(file.path);
         },
+      );
+    }
+    if (openInSystem) {
+      command(
+        'file-explorer:open-with-default-app',
+        'Aktive Datei mit Standardprogramm öffnen',
+        'external-link',
+        () => {
+          const file = activeFile();
+          if (canOpenInSystem(file)) openInSystem(file.path);
+        },
+        () => canOpenInSystem(activeFile()),
       );
     }
     command(

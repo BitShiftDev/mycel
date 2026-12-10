@@ -248,6 +248,7 @@ export { VaultSearch } from './search/vault-search';
 export { IpcVaultAdapter, type IpcInvoke } from './vault/ipc-vault-adapter';
 export { MemoryVaultAdapter } from './vault/memory-vault-adapter';
 export { normalizePath } from './vault/normalize-path';
+export { isExecutableFile } from './vault/system-open';
 export { isHiddenPath, Vault, type VaultEvent, type VaultOptions } from './vault/vault';
 export type { VaultAdapter, VaultEntryStat } from './vault/vault-adapter';
 export { VaultFile, VaultFolder, type VaultEntry, type VaultFileStat } from './vault/vault-entry';

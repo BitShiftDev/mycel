@@ -334,11 +334,14 @@ export class VaultSession {
     for (const plugin of this.corePlugins) plugin.load(context);
 
     const layout = await this.loadLayout(adapter);
+    const openInSystem = bridge.openInSystem?.bind(bridge);
     const workspace = new Workspace({
       document: this.document,
       layout,
       views: workbench.views,
       icons: workbench.icons,
+      // Formate ohne Ansicht öffnet das System (Bauplan 1, Grundsatz 5), Fehler kommen als Text.
+      ...(openInSystem ? { openInSystem } : {}),
       onError: (error) => {
         report(error);
         viewFailure = this.error();

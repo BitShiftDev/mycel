@@ -1,4 +1,5 @@
 import {
+  isExecutableFile,
   isVaultMethod,
   resourceBaseUrl,
   VAULT_CHANNELS,
@@ -7,9 +8,10 @@ import {
   type VaultOpenMode,
 } from '@mycel/core';
 import { randomUUID } from 'node:crypto';
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { FsVaultAdapter } from './fs-vault-adapter';
+import { isInside } from './is-inside';
 import type { RecentVaults } from './recent-vaults';
 import { watchVault, type VaultWatch, type WatchVaultOptions } from './vault-watcher';
 
@@ -38,6 +40,11 @@ export interface VaultIpcOptions {
   readonly trash: (absolutePath: string) => Promise<void>;
   /** Zeigt eine Datei im Dateimanager des Systems, in Electron `shell.showItemInFolder`. */
   readonly reveal: (absolutePath: string) => void;
+  /**
+   * Öffnet eine Datei mit dem Standardprogramm des Systems, in Electron `shell.openPath`: leerer
+   * Text bei Erfolg, sonst der Grund.
+   */
+  readonly openInSystem: (absolutePath: string) => Promise<string>;
   /** Austauschbar für Tests; Standard ist `@parcel/watcher`. */
   readonly watch?: (root: string, options: WatchVaultOptions) => Promise<VaultWatch>;
   readonly onWatchError?: (error: Error) => void;
@@ -130,12 +137,68 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     options.reveal(session.adapter.resolve(vaultPath));
   }
 
+  /**
+   * Öffnet eine Datei des offenen Vaults mit dem Standardprogramm. Der Pfad kommt vom Renderer und
+   * damit potenziell aus fremdem Plugin-Code: `resolve` lehnt alles außerhalb des Vaults ab,
+   * Ordner gehören zu {@link reveal}, und Programme oder Skripte startet ein Klick nie.
+   */
+  async function openInSystem(sender: VaultIpcSender, vaultPath: unknown): Promise<void> {
+    const session = sessions.get(sender.id);
+    if (!session) throw new Error('Kein Vault geöffnet.');
+    if (typeof vaultPath !== 'string') throw new Error('Der Pfad muss ein Text sein.');
+    const { adapter } = session;
+    const entry = await adapter.stat(vaultPath);
+    if (!entry) throw new Error(`"${vaultPath}" fehlt.`);
+    if (entry.type !== 'file') {
+      throw new Error(`"${vaultPath}" ist ein Ordner; „Im Dateimanager zeigen“ öffnet ihn.`);
+    }
+    // Wie beim eigenen Protokoll: Ein Link darf nicht aus dem Vault hinaus zeigen, und auch sein
+    // Ziel darf kein Programm sein (`Bericht.docx` → `setup.exe`).
+    const [root, target] = await Promise.all([
+      realpath(adapter.root),
+      realpath(adapter.resolve(vaultPath)),
+    ]);
+    if (!isInside(root, target)) throw new Error(`"${vaultPath}" führt aus dem Vault heraus.`);
+    if (
+      isExecutableFile(adapter.toVaultPath(adapter.resolve(vaultPath))) ||
+      isExecutableFile(target.split(path.sep).join('/'))
+    ) {
+      throw new Error(
+        `"${vaultPath}" ist ein Programm oder Skript. Mycel startet so etwas nicht per Klick; ` +
+          'über „Im Dateimanager zeigen“ lässt es sich bewusst starten.',
+      );
+    }
+    // Ohne Endung ordnen macOS und manche Linux-Desktops ausführbare Dateien dem Terminal zu und
+    // starten sie (`notiz` mit Ausführungsrecht). Unter Windows entscheidet nur die Endung.
+    const name = path.basename(target);
+    if (
+      process.platform !== 'win32' &&
+      name.lastIndexOf('.') <= 0 &&
+      ((await stat(target)).mode & 0o111) !== 0
+    ) {
+      throw new Error(
+        `"${vaultPath}" ist ausführbar und hat keine Endung. Mycel startet so etwas nicht per ` +
+          'Klick; über „Im Dateimanager zeigen“ lässt es sich bewusst öffnen.',
+      );
+    }
+    const failure = await options.openInSystem(target);
+    if (failure) {
+      throw new Error(
+        `"${vaultPath}" ließ sich nicht mit dem Standardprogramm öffnen (${failure}). ` +
+          'Ist für dieses Format ein Programm im System eingerichtet?',
+      );
+    }
+  }
+
   ipcMain.handle(VAULT_CHANNELS.choose, (event, mode) =>
     options.chooseFolder(event.sender, mode === 'create' ? 'create' : 'open'),
   );
   ipcMain.handle(VAULT_CHANNELS.open, (event, folder) => open(event.sender, folder));
   ipcMain.handle(VAULT_CHANNELS.call, (event, method, args) => call(event.sender, method, args));
   ipcMain.handle(VAULT_CHANNELS.reveal, (event, vaultPath) => reveal(event.sender, vaultPath));
+  ipcMain.handle(VAULT_CHANNELS.openInSystem, (event, vaultPath) =>
+    openInSystem(event.sender, vaultPath),
+  );
   ipcMain.handle(VAULT_CHANNELS.recent, async () => [...((await options.recent?.list()) ?? [])]);
   ipcMain.handle(VAULT_CHANNELS.forgetRecent, async (_event, vaultPath) => {
     if (typeof vaultPath === 'string') await options.recent?.forget(vaultPath);
@@ -153,6 +216,7 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       ipcMain.removeHandler(VAULT_CHANNELS.open);
       ipcMain.removeHandler(VAULT_CHANNELS.call);
       ipcMain.removeHandler(VAULT_CHANNELS.reveal);
+      ipcMain.removeHandler(VAULT_CHANNELS.openInSystem);
       ipcMain.removeHandler(VAULT_CHANNELS.recent);
       ipcMain.removeHandler(VAULT_CHANNELS.forgetRecent);
       await Promise.all([...sessions.keys()].map(closeSession));

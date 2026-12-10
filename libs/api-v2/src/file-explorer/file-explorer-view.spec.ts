@@ -40,7 +40,7 @@ const FILES = {
   'archiv/b.md': '',
 };
 
-async function setup() {
+async function setup(openInSystem?: (path: string) => Promise<void>) {
   const adapter = new MemoryVaultAdapter(FILES);
   const vault = new Vault(adapter);
   await vault.load();
@@ -62,6 +62,7 @@ async function setup() {
     document,
     layout: WorkspaceLayout.create(),
     views: workbench.views,
+    ...(openInSystem ? { openInSystem } : {}),
   });
   const operations = new FileOperations({ vault, workspace, metadataCache });
   const actions = new FileActions({
@@ -204,6 +205,24 @@ describe('FileExplorerView', () => {
     await workspace.whenIdle();
     expect(workspace.getActiveFile()).toBe('notiz 2.md');
     expect(row('notiz 2.md').classList.contains('is-active')).toBe(true);
+  });
+
+  it('hands shown files without a view to the default app', async () => {
+    const openInSystem = vi.fn(async (_path: string) => {});
+    const { vault, workspace, workbench, row, onError } = await setup(openInSystem);
+    await vault.create('Bericht.docx', '');
+    await vault.create('Daten.csv', '');
+    await workbench.fileVisibility.setShowAllFiles(true);
+    await Promise.resolve();
+
+    row('Bericht.docx').click();
+    await workspace.whenIdle();
+    expect(openInSystem).toHaveBeenCalledWith('Bericht.docx');
+    expect(workspace.getActiveFile()).toBeNull();
+
+    openInSystem.mockRejectedValueOnce(new Error('Kein Programm'));
+    row('Daten.csv').click();
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(new Error('Kein Programm')));
   });
 
   it('can be used with the keyboard', async () => {

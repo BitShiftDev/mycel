@@ -5,7 +5,7 @@ import {
   type VaultInfo,
   type VaultOpenMode,
 } from '@mycel/core';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,6 +53,7 @@ function setup(chosen: string | null = root, recent?: RecentVaults) {
   const electron = fakeElectron();
   const watchers: { options: WatchVaultOptions; close: ReturnType<typeof vi.fn> }[] = [];
   const reveal = vi.fn();
+  const openInSystem = vi.fn(async (_absolutePath: string) => '');
   const chooseFolder = vi.fn(async (_sender: VaultIpcSender, _mode: VaultOpenMode) => chosen);
   const bridge = registerVaultIpc({
     ipcMain: electron.ipcMain,
@@ -60,13 +61,14 @@ function setup(chosen: string | null = root, recent?: RecentVaults) {
     chooseFolder,
     trash: vi.fn(async () => {}),
     reveal,
+    openInSystem,
     watch: async (_root, options) => {
       const close = vi.fn(async () => {});
       watchers.push({ options, close });
       return { close };
     },
   });
-  return { ...electron, bridge, watchers, reveal, chooseFolder };
+  return { ...electron, bridge, watchers, reveal, openInSystem, chooseFolder };
 }
 
 describe('registerVaultIpc', () => {
@@ -84,6 +86,75 @@ describe('registerVaultIpc', () => {
     await expect(invoke(VAULT_CHANNELS.reveal, '../draussen')).rejects.toThrow();
     await expect(invoke(VAULT_CHANNELS.reveal, 42)).rejects.toThrow(/Text/);
     expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens files with the default app, but only plain files inside the open vault', async () => {
+    const { invoke, openInSystem } = setup();
+    await writeFile(path.join(root, 'Bericht.docx'), 'docx');
+    await writeFile(path.join(root, 'setup.EXE'), 'exe');
+    await mkdir(path.join(root, 'Ordner'));
+    await expect(invoke(VAULT_CHANNELS.openInSystem, 'Bericht.docx')).rejects.toThrow(/Kein Vault/);
+
+    await invoke(VAULT_CHANNELS.open, root);
+    await invoke(VAULT_CHANNELS.openInSystem, 'Bericht.docx');
+    expect(openInSystem).toHaveBeenCalledWith(await realpath(path.join(root, 'Bericht.docx')));
+
+    await expect(invoke(VAULT_CHANNELS.openInSystem, 'fehlt.pdf')).rejects.toThrow(/fehlt/);
+    await expect(invoke(VAULT_CHANNELS.openInSystem, 'Ordner')).rejects.toThrow(/Ordner/);
+    await expect(invoke(VAULT_CHANNELS.openInSystem, 'setup.EXE')).rejects.toThrow(/Programm/);
+    await expect(invoke(VAULT_CHANNELS.openInSystem, '../draussen.docx')).rejects.toThrow();
+    await expect(invoke(VAULT_CHANNELS.openInSystem, ['a'])).rejects.toThrow(/Text/);
+    expect(openInSystem).toHaveBeenCalledTimes(1);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'follows no link out of the vault or onto a program when opening with the default app',
+    async () => {
+      const { invoke, openInSystem } = setup();
+      const outside = await mkdtemp(path.join(tmpdir(), 'mycel-ipc-outside-'));
+      try {
+        await writeFile(path.join(outside, 'Geheim.docx'), 'docx');
+        await writeFile(path.join(root, 'setup.exe'), 'exe');
+        await symlink(path.join(outside, 'Geheim.docx'), path.join(root, 'Link.docx'));
+        await symlink(path.join(root, 'setup.exe'), path.join(root, 'Tarnung.docx'));
+        await invoke(VAULT_CHANNELS.open, root);
+
+        await expect(invoke(VAULT_CHANNELS.openInSystem, 'Link.docx')).rejects.toThrow(/heraus/);
+        await expect(invoke(VAULT_CHANNELS.openInSystem, 'Tarnung.docx')).rejects.toThrow(
+          /Programm/,
+        );
+        expect(openInSystem).not.toHaveBeenCalled();
+      } finally {
+        await rm(outside, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'starts no executable file without extension when opening with the default app',
+    async () => {
+      const { invoke, openInSystem } = setup();
+      await writeFile(path.join(root, 'starte-mich'), '#!/bin/sh\n', { mode: 0o755 });
+      await writeFile(path.join(root, 'LIESMICH'), 'Text', { mode: 0o644 });
+      await invoke(VAULT_CHANNELS.open, root);
+
+      await expect(invoke(VAULT_CHANNELS.openInSystem, 'starte-mich')).rejects.toThrow(
+        /ausführbar/,
+      );
+      await invoke(VAULT_CHANNELS.openInSystem, 'LIESMICH');
+      expect(openInSystem).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('reports in plain text when the system cannot open a file', async () => {
+    const { invoke, openInSystem } = setup();
+    await writeFile(path.join(root, 'Daten.xyz'), '');
+    openInSystem.mockResolvedValueOnce('No application is associated');
+    await invoke(VAULT_CHANNELS.open, root);
+
+    await expect(invoke(VAULT_CHANNELS.openInSystem, 'Daten.xyz')).rejects.toThrow(
+      /Standardprogramm.*No application is associated/,
+    );
   });
 
   it('opens the chosen folder and serves adapter calls', async () => {

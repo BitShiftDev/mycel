@@ -38,8 +38,9 @@ export function createLinkOpener(options: LinkOpenerOptions): LinkOpener {
         ? vault.getFile(sourcePath)
         : (metadataCache.getFirstLinkpathDest(path, sourcePath) ?? (await createNote(vault, path)));
     if (!file) return;
-    const leaf = await workspace.openFile(file.path, path === '' ? false : mode);
-    if (subpath && isSubpathTarget(leaf.view)) leaf.view.revealSubpath(subpath);
+    // `[[Bericht.docx]]` öffnet das Standardprogramm des Systems, wenn Mycel keine Ansicht hat.
+    const leaf = await workspace.openFileOrSystem(file.path, path === '' ? false : mode);
+    if (subpath && isSubpathTarget(leaf?.view)) leaf.view.revealSubpath(subpath);
   };
 }
 

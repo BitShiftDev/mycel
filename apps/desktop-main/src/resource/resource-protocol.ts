@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import type { FsVaultAdapter } from '../vault/fs-vault-adapter';
+import { isInside } from '../vault/is-inside';
 
 /** Der offene Vault zu einer Kennung aus der URL; `null`, wenn keiner (mehr) offen ist. */
 export type VaultLookup = (vaultId: string) => Pick<FsVaultAdapter, 'root' | 'resolve'> | null;
@@ -139,17 +140,6 @@ function fileStream(file: string, start: number, length: number): ReadableStream
       },
     },
     { highWaterMark: 0 },
-  );
-}
-
-/** Ob `target` unterhalb von `folder` liegt; beide absolut und ohne symbolische Links. */
-function isInside(folder: string, target: string): boolean {
-  const relative = path.relative(folder, target);
-  return (
-    relative !== '' &&
-    relative !== '..' &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
   );
 }
 

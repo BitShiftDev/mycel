@@ -27,6 +27,13 @@ export const VAULT_CHANNELS = {
    * Main-Prozess löst ihn im Vault auf und lehnt alles ab, was hinausführt.
    */
   reveal: 'mycel:vault:reveal',
+  /**
+   * Renderer → Main: eine Datei des Vaults mit dem Standardprogramm des Systems öffnen
+   * (vault-relativer Pfad), etwa ein Format ohne Ansicht in Mycel. Wie bei {@link reveal} löst der
+   * Main-Prozess den Pfad selbst im Vault auf; Ordner und ausführbare Dateien
+   * (`isExecutableFile`) lehnt er ab. Scheitert das System, kommt sein Grund als Fehler.
+   */
+  openInSystem: 'mycel:vault:open-in-system',
   /** Main → Renderer: Das Fenster soll schließen; erst sichern, dann {@link closeReady} melden. */
   closeRequest: 'mycel:window:close-request',
   /** Renderer → Main: Alles ist gesichert, das Fenster darf schließen ({@link CloseReport}). */

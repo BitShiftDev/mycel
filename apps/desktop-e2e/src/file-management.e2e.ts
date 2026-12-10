@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from './fixtures';
@@ -172,6 +172,82 @@ test('Papierkorb nimmt nicht an: Fehler in Klartext, Datei bleibt', async ({
     expect(await readFile(path.join(vault, 'Bleibt.md'), 'utf8')).toBe('Inhalt');
     // Der Stacktrace bleibt in der Konsole; das ist hier gewollt und kein Fehler der App.
     expect(consoleErrors.filter((line) => !/Löschen ist gescheitert/.test(line))).toEqual([]);
+  } finally {
+    await rm(vault, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Formate ohne Ansicht öffnet das Standardprogramm des Systems: aus dem Dateibaum, über einen
+ * Link in einer Notiz und über das Kontextmenü. Programme und Skripte startet ein Klick nie.
+ */
+test('Dateien ohne Ansicht mit dem Standardprogramm öffnen', async ({ app, window }) => {
+  const vault = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-files-system-'));
+  try {
+    await writeFile(path.join(vault, 'Notiz.md'), 'Siehe [[Bericht.docx]].');
+    await writeFile(path.join(vault, 'Bericht.docx'), 'docx');
+    await writeFile(path.join(vault, 'setup.exe'), 'exe');
+    // Alle Formate im Dateibaum, damit `.docx` und `.exe` zu sehen sind.
+    await mkdir(path.join(vault, '.mycel'));
+    await writeFile(
+      path.join(vault, '.mycel', 'file-explorer.json'),
+      JSON.stringify({ showAllFiles: true }),
+    );
+
+    await app.evaluate(({ dialog, shell }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+      // Der Test startet kein Programm, sondern merkt sich, was geöffnet werden sollte.
+      const opened: string[] = [];
+      (globalThis as { __opened?: string[] }).__opened = opened;
+      shell.openPath = async (target: string) => {
+        opened.push(target);
+        return '';
+      };
+    }, vault);
+    const opened = () =>
+      app.evaluate(() => (globalThis as { __opened?: string[] }).__opened?.slice() ?? []);
+    const docx = await realpath(path.join(vault, 'Bericht.docx'));
+
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    const explorer = window.locator('.mod-left-split .nav-files-container');
+    const row = (relative: string) => explorer.locator(`[data-path="${relative}"]`);
+
+    // Klick im Dateibaum.
+    await row('Bericht.docx').click();
+    await expect.poll(opened).toEqual([docx]);
+    await expect(window.locator('.mycel-error-banner')).toHaveCount(0);
+
+    // Kontextmenü: für Dokumente ja, für Programme nicht.
+    await row('Bericht.docx').click({ button: 'right' });
+    await window.locator('.menu-item', { hasText: 'Mit Standardprogramm öffnen' }).click();
+    await expect.poll(opened).toEqual([docx, docx]);
+    await row('setup.exe').click({ button: 'right' });
+    await expect(window.locator('.menu-item', { hasText: 'Im Dateimanager zeigen' })).toBeVisible();
+    await expect(
+      window.locator('.menu-item', { hasText: 'Mit Standardprogramm öffnen' }),
+    ).toHaveCount(0);
+    await window.keyboard.press('Escape');
+
+    // Ein Klick auf das Programm startet nichts und sagt, warum.
+    await row('setup.exe').click();
+    await expect(window.locator('.mycel-error-banner')).toContainText('Programm oder Skript');
+    await expect(window.locator('.mycel-error-banner')).not.toContainText('Error invoking');
+    await window.getByRole('button', { name: 'Meldung schließen' }).click();
+
+    // Link in der Leseansicht einer Notiz.
+    await row('Notiz.md').click();
+    await window
+      .locator('.mod-root .view-action[aria-label="Leseansicht (Strg+E)"]:visible')
+      .click();
+    await window
+      .locator('.mod-root .markdown-reading-view:visible a.internal-link', {
+        hasText: 'Bericht.docx',
+      })
+      .click();
+    await expect.poll(opened).toEqual([docx, docx, docx]);
   } finally {
     await rm(vault, { recursive: true, force: true });
   }

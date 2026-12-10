@@ -49,6 +49,12 @@ export interface WorkspaceOptions {
   readonly icons?: IconRegistry;
   /** Fehler beim Öffnen und Schließen von Views; Standard ist `console.error`. */
   readonly onError?: (error: unknown) => void;
+  /**
+   * Öffnet eine Datei des Vaults (vault-relativer Pfad) mit dem Standardprogramm des Systems;
+   * Ziel von {@link Workspace.openFileOrSystem} für Formate ohne Ansicht. Ohne sie (Browser,
+   * Tests) bleibt es beim Fehler von {@link Workspace.openFile}.
+   */
+  readonly openInSystem?: (path: string) => Promise<void>;
 }
 
 /** Endung eines Pfads ohne Punkt; leer, wenn es keine gibt. */
@@ -77,6 +83,7 @@ export class Workspace {
   private readonly looseLeaves = new Set<WorkspaceLeaf>();
   private readonly events: Emitter<WorkspaceEvent>;
   private readonly onError: (error: unknown) => void;
+  private readonly openInSystem: ((path: string) => Promise<void>) | null;
   private readonly subscriptions: Unsubscribe[];
   private disposed = false;
   /** Läuft, solange {@link replaceLayout} arbeitet; weitere Aufrufe warten. */
@@ -88,6 +95,7 @@ export class Workspace {
     this.views = options.views;
     this.icons = options.icons ?? null;
     this.onError = options.onError ?? ((error) => console.error('Fehler in einer View:', error));
+    this.openInSystem = options.openInSystem ?? null;
     this.events = new Emitter(this.onError);
 
     for (const model of this.layout.leaves()) this.addLeaf(model);
@@ -282,7 +290,7 @@ export class Workspace {
 
   /**
    * Öffnet eine Datei mit der View, die für ihre Endung registriert ist. Wirft, wenn es keine
-   * gibt; Dateien ohne passende View öffnet später das System.
+   * gibt; wer auch solche Dateien öffnen will, nimmt {@link openFileOrSystem}.
    */
   async openFile(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf> {
     const extension = extensionOf(path);
@@ -294,6 +302,21 @@ export class Workspace {
     await leaf.setViewState({ type, state: { file: path } });
     this.setActiveLeaf(leaf);
     return leaf;
+  }
+
+  /**
+   * Öffnet eine Datei wie {@link openFile}; gibt es für ihre Endung keine Ansicht, übernimmt das
+   * Standardprogramm des Systems (Option `openInSystem`), und das Ergebnis ist `null`. Das ist der
+   * Weg für Klicks auf Dateien im Dateibaum und auf Links: Ein `.docx` im Vault soll sich öffnen
+   * lassen, statt mit „keine Ansicht“ zu enden. Ob Mycel eine Ansicht hat, prüft der Workspace bei
+   * jedem Aufruf neu, damit Endungen, die ein Plugin später anmeldet, in Mycel bleiben.
+   */
+  async openFileOrSystem(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf | null> {
+    if (this.views.typeForExtension(extensionOf(path)) || !this.openInSystem) {
+      return this.openFile(path, mode);
+    }
+    await this.openInSystem(path);
+    return null;
   }
 
   /**

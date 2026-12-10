@@ -252,6 +252,7 @@ function start(): void {
     recent: new RecentVaults(path.join(app.getPath('userData'), 'vaults.json')),
     trash: (absolutePath) => shell.trashItem(absolutePath),
     reveal: (absolutePath) => shell.showItemInFolder(absolutePath),
+    openInSystem: (absolutePath) => shell.openPath(absolutePath),
     chooseFolder: async (sender, mode) => {
       const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === sender.id);
       // Ein Vault ist ein Ordner: Beim Anlegen sagt der Dialog, dass man einen neuen Ordner

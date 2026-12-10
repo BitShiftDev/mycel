@@ -40,12 +40,17 @@ class FileView extends BaseView {
   }
 }
 
-function setup(layout = WorkspaceLayout.create()) {
+function setup(layout = WorkspaceLayout.create(), openInSystem?: (path: string) => Promise<void>) {
   FileView.log = [];
   const views = new ViewRegistry();
   views.register('note', (leaf: WorkspaceLeaf) => new FileView(leaf));
   views.registerExtensions(['md'], 'note');
-  const workspace = new Workspace({ document, layout, views });
+  const workspace = new Workspace({
+    document,
+    layout,
+    views,
+    ...(openInSystem ? { openInSystem } : {}),
+  });
   return { workspace, views, layout };
 }
 
@@ -83,6 +88,33 @@ describe('Workspace', () => {
   it('refuses files without a registered view', async () => {
     const { workspace } = setup();
     await expect(workspace.openFile('bild.png')).rejects.toThrow(/png/);
+  });
+
+  it('hands files without a view to the default app and keeps the rest in Mycel', async () => {
+    const openInSystem = vi.fn(async (_path: string) => {});
+    const { workspace, views } = setup(undefined, openInSystem);
+
+    await expect(workspace.openFileOrSystem('Ordner/Bericht.docx', 'tab')).resolves.toBeNull();
+    expect(openInSystem).toHaveBeenCalledWith('Ordner/Bericht.docx');
+    expect(workspace.getActiveFile()).toBeNull();
+
+    const leaf = await workspace.openFileOrSystem('a.md');
+    expect(leaf?.view).toBeInstanceOf(FileView);
+    // Meldet ein Plugin die Endung später an, bleibt die Datei in Mycel.
+    views.registerExtensions(['docx'], 'note');
+    await workspace.openFileOrSystem('Bericht.docx');
+    expect(workspace.getActiveFile()).toBe('Bericht.docx');
+    expect(openInSystem).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes errors of the default app on and falls back to openFile without it', async () => {
+    const failing = setup(undefined, async () => {
+      throw new Error('Kein Programm');
+    });
+    await expect(failing.workspace.openFileOrSystem('x.docx')).rejects.toThrow('Kein Programm');
+
+    const { workspace } = setup();
+    await expect(workspace.openFileOrSystem('bild.png')).rejects.toThrow(/keine Ansicht/);
   });
 
   it('hosts a view in a loose leaf without adding it to the layout', async () => {

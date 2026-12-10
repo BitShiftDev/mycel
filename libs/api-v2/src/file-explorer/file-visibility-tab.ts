@@ -89,7 +89,10 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
 
     const all = createSettingRow(containerEl, {
       name: 'Alle Dateien anzeigen',
-      desc: 'Zeigt jede Datei im Vault, auch Formate, die weder Mycel noch ein geladenes Plugin öffnen kann.',
+      desc:
+        'Zeigt jede Datei im Vault, auch Formate ohne Ansicht in Mycel oder einem geladenen Plugin. ' +
+        'Ein Klick öffnet sie mit dem Standardprogramm des Systems; Programme und Skripte startet ' +
+        'Mycel nie.',
     });
     addToggle(all.controlEl, {
       value: settings.showAllFiles,
@@ -132,13 +135,13 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
   ): string {
     if (others.length === 0) return 'Im Vault liegen nur Dateien, die Mycel öffnen kann.';
     if (showAllFiles) {
-      return 'Formate im Vault, die Mycel nicht öffnen kann. Solange „Alle Dateien anzeigen“ an ist, stehen sie alle im Dateibaum.';
+      return 'Formate im Vault ohne Ansicht in Mycel; ein Klick öffnet sie mit dem Standardprogramm. Solange „Alle Dateien anzeigen“ an ist, stehen sie alle im Dateibaum.';
     }
     const hidden =
       hiddenCount === 0
         ? 'Keine Datei ist ausgeblendet.'
         : `${fileCount(hiddenCount)} ausgeblendet.`;
-    return `Formate im Vault, die Mycel nicht öffnen kann. Eingeschaltete stehen im Dateibaum. ${hidden}`;
+    return `Formate im Vault ohne Ansicht in Mycel; ein Klick öffnet sie mit dem Standardprogramm. Eingeschaltete stehen im Dateibaum. ${hidden}`;
   }
 
   private extensionDescription(item: VaultExtension): string {
