@@ -168,7 +168,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "include": ["**/*.spec.ts", "../../../libs/ui/src/**/*.spec.ts"]
+            "include": ["**/*.spec.ts", "../../../libs/ui/src/**/*.spec.ts"],
+            "isolate": true
           }
         }
       }
