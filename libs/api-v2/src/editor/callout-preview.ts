@@ -1,76 +1,13 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import type { HoverParent } from '../hover/hover-links';
-import type { MarkdownRenderService } from '../markdown/markdown-render-service';
-import type { RenderChild } from '../markdown/post-processors';
+import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { RenderedBlockWidget, touchesSelection, type RenderedBlockContext } from './rendered-block';
 
 /** Erste Zeile eines Callouts: `> [!note]`, auch mit Metadaten, Faltzeichen und Titel. */
 const CALLOUT_HEADER = /^ {0,3}>[ \t]?\[![^\]\s|]+/;
 
 /** Was die Darstellung eines Callouts im Editor von der View braucht. */
-export interface CalloutPreviewContext {
-  readonly renderer: MarkdownRenderService;
-  /** Pfad der Notiz im Editor; Links im Callout gelten relativ dazu. */
-  readonly sourcePath: () => string;
-  /** Besitzer der Seitenvorschau von Links im Callout. */
-  readonly hoverParent: HoverParent;
-}
-
-/** Kinder, die Post-Processor an ein gerendertes Callout hängen; sie gehen mit seinem DOM. */
-const childrenOf = new WeakMap<HTMLElement, RenderChild[]>();
-
-/**
- * Gerendertes Callout anstelle seines Quelltexts. Es nutzt denselben Dienst wie die Leseansicht,
- * damit Icons, Links, Einbettungen und Post-Processor von Plugins gleich aussehen.
- */
-class CalloutWidget extends WidgetType {
-  constructor(
-    readonly source: string,
-    readonly sourcePath: string,
-    private readonly context: CalloutPreviewContext,
-  ) {
-    super();
-  }
-
-  override eq(other: CalloutWidget): boolean {
-    return other.source === this.source && other.sourcePath === this.sourcePath;
-  }
-
-  toDOM(view: EditorView): HTMLElement {
-    const wrapper = view.dom.ownerDocument.createElement('div');
-    // `markdown-rendered`, damit Inhalt im Callout aussieht wie in der Leseansicht.
-    wrapper.className = 'cm-embed-block cm-callout markdown-rendered';
-    const children: RenderChild[] = [];
-    childrenOf.set(wrapper, children);
-    const owner = {
-      addChild(child: RenderChild) {
-        children.push(child);
-        child.load();
-      },
-    };
-    void this.context.renderer
-      .render(this.source, wrapper, this.sourcePath, owner, {
-        hoverParent: this.context.hoverParent,
-      })
-      .catch((error: unknown) => console.error('Callout nicht darstellbar:', error))
-      // Die Höhe steht erst nach dem Rendern fest; ohne neue Messung stimmen Klickpositionen
-      // unterhalb des Callouts nicht.
-      .finally(() => view.requestMeasure());
-    wrapper.addEventListener('mousedown', (event) => revealSource(event, view, wrapper));
-    return wrapper;
-  }
-
-  override destroy(dom: HTMLElement): void {
-    for (const child of (childrenOf.get(dom) ?? []).splice(0).reverse()) {
-      try {
-        child.unload();
-      } catch (error) {
-        console.error('Entladen im Callout fehlgeschlagen:', error);
-      }
-    }
-  }
-}
+export type CalloutPreviewContext = RenderedBlockContext;
 
 /**
  * Klick in ein Callout setzt den Cursor ans Ende seiner ersten Zeile; dann steht der Quelltext
@@ -84,10 +21,6 @@ function revealSource(event: MouseEvent, view: EditorView, wrapper: HTMLElement)
   const line = view.state.doc.lineAt(view.posAtDOM(wrapper));
   view.dispatch({ selection: { anchor: line.to } });
   view.focus();
-}
-
-function touchesSelection(state: EditorState, from: number, to: number): boolean {
-  return state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 }
 
 /**
@@ -107,7 +40,14 @@ export function buildCalloutPreviews(
     if (!CALLOUT_HEADER.test(first.text)) continue;
     const to = state.doc.lineAt(node.to).to;
     if (touchesSelection(state, first.from, to)) continue;
-    const widget = new CalloutWidget(state.sliceDoc(first.from, to), sourcePath, context);
+    const widget = new RenderedBlockWidget(
+      state.sliceDoc(first.from, to),
+      sourcePath,
+      context,
+      'cm-callout',
+      0,
+      revealSource,
+    );
     decorations.push(Decoration.replace({ widget, block: true }).range(first.from, to));
   }
   return Decoration.set(decorations);

@@ -50,6 +50,11 @@
   margin: 0;
 }
 
+/* Einbettungen: Abstand gibt der Block, nicht der Absatz der Leseansicht darin. */
+.markdown-source-view .cm-preview-embed p {
+  margin: 0;
+}
+
 .markdown-source-view .cm-math {
   color: var(--code-value);
   font-family: var(--font-monospace);

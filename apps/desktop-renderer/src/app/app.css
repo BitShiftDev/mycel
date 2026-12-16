@@ -231,6 +231,20 @@
   cursor: pointer;
 }
 
+.mycel-error-report {
+  flex: 0 0 auto;
+  height: 28px;
+  padding-inline: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-error-report:hover,
+.mycel-error-report:focus-visible,
 .mycel-error-dismiss:hover,
 .mycel-error-dismiss:focus-visible {
   background: color-mix(in srgb, currentColor 20%, transparent);

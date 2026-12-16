@@ -239,7 +239,8 @@
 .setting-item-control input[type='password'],
 .setting-item-control input:not([type]),
 .setting-item-control textarea,
-.setting-item-control select {
+.setting-item-control select,
+.mycel-issue-report-kind select {
   min-width: 180px;
   padding: 5px 8px;
   border: 1px solid var(--background-modifier-border);
@@ -252,7 +253,9 @@
 
 .setting-item-control input:focus,
 .setting-item-control textarea:focus,
-.setting-item-control select:focus {
+.setting-item-control select:focus,
+.mycel-issue-report-kind select:focus,
+.mycel-issue-report-text:focus {
   border-color: var(--interactive-accent);
   outline: none;
 }
@@ -334,11 +337,55 @@
   font-size: 13px;
 }
 
-.mycel-trust-prompt p.mod-warning {
+.mycel-trust-prompt p.mod-warning,
+.mycel-install-prompt p.mod-warning {
   padding: 10px 12px;
   border-left: 3px solid var(--background-modifier-error);
   border-radius: var(--radius-s);
   background: color-mix(in oklab, var(--background-modifier-error) 10%, transparent);
+}
+
+/* Plugins aus Releases auf GitHub (Bauplan 9.2, Zeile 4): Feld, Herkunft, Updates, Dialog. */
+.mycel-plugin-install .setting-item-control input[type='text'] {
+  min-width: 220px;
+}
+
+.mycel-plugin-source {
+  padding-top: 2px;
+  color: var(--text-muted);
+}
+
+.mycel-plugin-update {
+  padding-top: 2px;
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.mycel-plugin-status.mod-warning {
+  color: var(--text-warning);
+}
+
+.mycel-install-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.mycel-install-facts dt {
+  color: var(--text-muted);
+}
+
+.mycel-install-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mycel-install-enable {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
 }
 
 /* Schieberegler und Farbwähler, etwa im Tab „Darstellung“; Akzent über `accent-color`. */
@@ -355,4 +402,53 @@
   border-radius: var(--radius-m);
   background: var(--background-modifier-form-field);
   cursor: pointer;
+}
+
+/* „Fehler melden“ (Bauplan 9.2, Zeile 5): Bericht breit genug für Tabellen und Stacktraces. */
+.modal.mycel-issue-report {
+  width: min(760px, calc(100vw - 48px));
+}
+
+.mycel-issue-report-intro {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+}
+
+.mycel-issue-report-kind {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.mycel-issue-report-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 260px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mycel-issue-report-status {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  color: var(--text-muted);
+}
+
+.mycel-issue-report-status.mod-warning {
+  color: var(--text-error);
+}
+
+/* „Über Mycel“: Werte lassen sich markieren und kopieren. */
+.mycel-about-value {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  user-select: text;
 }

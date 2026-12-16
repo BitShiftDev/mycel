@@ -15,6 +15,7 @@ export {
   type CommunityPluginsOptions,
   LOAD_WAIT_MS,
   type PluginTrust,
+  type PluginUninstallResult,
   type SlowLoadEvent,
 } from './community/community-plugins';
 export { COMMUNITY_PLUGINS_TAB_ID, CommunityPluginsTab } from './community/community-plugins-tab';
@@ -24,6 +25,18 @@ export {
   type PluginCapability,
 } from './community/plugin-analysis';
 export { confirmCommunityPlugins, type TrustPromptPlugin } from './community/trust-prompt';
+export { confirmPluginInstall, type InstallPromptAnswer } from './community/install-prompt';
+export {
+  checkPluginUpdate,
+  preparePluginInstall,
+  type InstalledPluginState,
+  type PluginInstallPlan,
+  type PluginReleaseSource,
+  type PluginUpdate,
+  type PluginUpdateCheck,
+  type PreparedInstall,
+} from './community/plugin-install';
+export { PLUGIN_SOURCES_FILE, PluginSources, type PluginSource } from './community/plugin-sources';
 export { Component } from './api/component';
 export { Events, type EventRef } from './api/events';
 export {

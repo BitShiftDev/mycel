@@ -15,9 +15,15 @@ import {
   type CommunityPluginsDiagnostics,
   type HttpTransport,
   type ModuleRequire,
+  type PluginReleaseSource,
   type SlowLoadEvent,
 } from '@mycel/compat-obsidian';
-import { HTTP_CHANNELS } from '@mycel/core';
+import {
+  HTTP_CHANNELS,
+  PLUGIN_RELEASE_CHANNELS,
+  type PluginReleaseRequest,
+  type PluginReleaseResult,
+} from '@mycel/core';
 import type { CorePluginContext } from '@mycel/ui';
 import { StoredPluginTrust } from './plugin-trust';
 import { IpcSecretBackend } from './secret-backend';
@@ -63,6 +69,31 @@ function ipcHttpTransport(nativeRequire: ModuleRequire): HttpTransport | null {
       >;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Releases auf GitHub über den Main-Prozess (Bauplan 9.2, Zeile 4): Er lädt nur von GitHub, der
+ * Renderer nennt nur `owner/repo`. `undefined` ohne `electron`, etwa in Unit-Tests; dann fehlt
+ * das Feld zum Installieren.
+ */
+function ipcReleaseSource(nativeRequire: ModuleRequire): PluginReleaseSource | undefined {
+  try {
+    const { ipcRenderer } = nativeRequire('electron') as {
+      ipcRenderer?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
+    };
+    if (!ipcRenderer) return undefined;
+    return {
+      fetch: async (repo, withCode) => {
+        const request: PluginReleaseRequest = { repo, withCode };
+        return (await ipcRenderer.invoke(
+          PLUGIN_RELEASE_CHANNELS.fetch,
+          request,
+        )) as PluginReleaseResult;
+      },
+    };
+  } catch {
+    return undefined;
   }
 }
 
@@ -160,17 +191,23 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
     secrets,
   });
   const trust = new StoredPluginTrust(options.storage, info.root);
+  const releases = ipcReleaseSource(options.nativeRequire);
   const plugins = new CommunityPlugins({
     app,
     trust,
     nativeRequire: options.nativeRequire,
     sharedModules: SHARED_EDITOR_MODULES,
     onSlowLoad: reportSlowLoad,
+    ...(releases ? { releases } : {}),
   });
   disposables.add(
     workbench.settingTabs.add(
       new CommunityPluginsTab(workbench, plugins, () => confirmTrust(workbench, plugins)),
     ),
+  );
+  // Plugins, Versionen und fehlende Symbole für „Fehler melden“ (Bauplan 9.2, Zeile 5).
+  disposables.add(
+    workbench.issueReports.add({ id: 'community-plugins', collect: () => plugins.issueReport() }),
   );
   setHttpTransport(ipcHttpTransport(options.nativeRequire));
   let ready = false;

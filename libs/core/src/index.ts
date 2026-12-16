@@ -315,6 +315,26 @@ export {
   type RemoteTarget,
 } from './remote/remote-ipc';
 export {
+  describePluginReleaseError,
+  formatGitHubRepo,
+  GITHUB_HOSTS,
+  isGitHubHostUrl,
+  isReleaseAssetUrl,
+  parseGitHubRepo,
+  parsePluginReleaseRequest,
+  parseReleaseInfo,
+  PLUGIN_ASSET_LIMITS,
+  PLUGIN_RELEASE_CHANNELS,
+  repoOfReleasePage,
+  type GitHubRepo,
+  type PluginAssetName,
+  type PluginRelease,
+  type PluginReleaseError,
+  type PluginReleaseRequest,
+  type PluginReleaseResult,
+  type ReleaseInfo,
+} from './plugin-release/plugin-release';
+export {
   parseResourceUrl,
   RESOURCE_SCHEME,
   resourceBaseUrl,
@@ -352,3 +372,29 @@ export {
   WINDOW_CHANNELS,
   type TitleBarColors,
 } from './window/window-chrome';
+export {
+  APP_CHANNELS,
+  describeSystem,
+  parseAppInfo,
+  PROJECT_REPOSITORY,
+  PROJECT_URL,
+  type AppInfo,
+} from './app-info/app-info';
+export {
+  ErrorLog,
+  formatLogArguments,
+  type ErrorLogEntry,
+  type ErrorLogOptions,
+} from './issue-report/error-log';
+export {
+  buildIssueReport,
+  ISSUE_KINDS,
+  issueKindInfo,
+  issueUrl,
+  type IssueKind,
+  type IssueKindInfo,
+  type IssueReportData,
+  type IssueReportPlugin,
+  type IssueReportSection,
+} from './issue-report/issue-report';
+export { redactPrivate, type RedactedFolder, type RedactOptions } from './issue-report/redact';

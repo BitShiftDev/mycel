@@ -1,12 +1,28 @@
-import { toDisposable, type Disposable } from '@mycel/api-v2';
+import {
+  toDisposable,
+  UNDO_SNAPSHOT_LIMIT,
+  type Disposable,
+  type IssueReportSection,
+} from '@mycel/api-v2';
 import { workbenchOf } from '../api/app-context';
 import { attachCommunityPlugins } from '../api/plugins';
 import type { App } from '../api/app';
 import { pluginRegistrations, type Plugin, type PluginManifest } from '../api/plugin';
+import { COMPAT_API_VERSION } from '../api/version';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from '../loader/manifest';
 import { PluginLoader, PluginLoadCancelledError, PluginLoadError } from '../loader/plugin-loader';
 import type { ModuleRequire } from '../loader/plugin-require';
 import { analyzePluginSource, type PluginCapability } from './plugin-analysis';
+import {
+  checkPluginUpdate,
+  preparePluginInstall,
+  type InstalledPluginState,
+  type PluginInstallPlan,
+  type PluginReleaseSource,
+  type PluginUpdateCheck,
+  type PreparedInstall,
+} from './plugin-install';
+import { PluginSources, type PluginSource } from './plugin-sources';
 
 /**
  * Ob der Nutzer Community-Plugins für den geöffneten Vault erlaubt hat (Bauplan 6.4). Die Antwort
@@ -30,6 +46,8 @@ export interface CommunityPluginsOptions {
   readonly loadWaitMs?: number;
   /** Für Hinweise an den Nutzer, wenn ein Plugin länger braucht als {@link loadWaitMs}. */
   readonly onSlowLoad?: (event: SlowLoadEvent) => void;
+  /** Releases auf GitHub; ohne sie lässt sich nichts installieren (Bauplan 9.2, Zeile 4). */
+  readonly releases?: PluginReleaseSource;
 }
 
 /**
@@ -61,7 +79,20 @@ export interface CommunityPluginInfo {
   /** `onload()` läuft noch. */
   readonly loading: boolean;
   readonly error: string | null;
+  /** Herkunft, wenn Mycel das Plugin aus einem Release installiert hat. */
+  readonly source: PluginSource | null;
+  /** Ergebnis der letzten Suche nach Updates, `null` ohne Suche. */
+  readonly update: PluginUpdateCheck | null;
 }
+
+/**
+ * Ausgang von {@link CommunityPlugins.uninstall}. `restore` nimmt es zurück; `null`, wenn der Ordner
+ * für eine Kopie im Speicher zu groß war.
+ */
+export type PluginUninstallResult =
+  | { readonly state: 'removed'; readonly restore: (() => Promise<void>) | null }
+  | { readonly state: 'needs-confirmation'; readonly size: number }
+  | { readonly state: 'missing' };
 
 /**
  * Zustand eines Plugins für Smoke-Test und Fehlerbericht (Bauplan 10, Schritt 2; Bauplan 11):
@@ -115,8 +146,10 @@ async function outlasts(task: Promise<unknown>, milliseconds: number): Promise<b
  *
  * Standard ist der eingeschränkte Modus (Bauplan 6.4): Solange {@link PluginTrust} den Vault nicht
  * freigibt, lädt nichts. Aktivieren und Deaktivieren schreibt `community-plugins.json`, damit der
- * Vault in beiden Apps dieselben Plugins nutzt; sonst schreibt die Verwaltung nichts in
- * `.obsidian/` (Bauplan 7).
+ * Vault in beiden Apps dieselben Plugins nutzt. Sonst schreibt die Verwaltung in `.obsidian/` nur
+ * Plugins, die der Nutzer aus einem Release installiert, aktualisiert oder entfernt, also dasselbe
+ * wie Obsidian an dieser Stelle; die Herkunft steht in `.mycel/` (Bauplan 7; Bauplan 9.2,
+ * Zeile 4).
  *
  * Alle Änderungen laufen nacheinander, damit schnelles Umschalten keine halb geladenen Plugins
  * hinterlässt. Auf ein `onload()` wartet die Verwaltung aber nur eine begrenzte Zeit: Sonst hielte
@@ -132,6 +165,9 @@ export class CommunityPlugins {
   private readonly errors = new Map<string, string>();
   private readonly capabilityCache = new Map<string, Promise<PluginCapability[]>>();
   private readonly listeners = new Set<() => void>();
+  private readonly sources: PluginSources;
+  private readonly updates = new Map<string, PluginUpdateCheck>();
+  private checking = false;
   private queue: Promise<unknown> = Promise.resolve();
   private disposed = false;
 
@@ -139,6 +175,7 @@ export class CommunityPlugins {
     // Im Getter des Objektliterals unten wäre `this` das Literal, nicht die Verwaltung.
     const manager = this;
     this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
+    this.sources = new PluginSources(workbenchOf(options.app).vault);
     this.loader = new PluginLoader({
       app: options.app,
       configDir: this.configDir,
@@ -178,6 +215,8 @@ export class CommunityPlugins {
         loaded: this.loader.getPlugin(id) !== undefined,
         loading: this.loader.loadingIds().includes(id),
         error: entry.manifestError ?? this.errors.get(id) ?? null,
+        source: this.sources.get(id),
+        update: this.updates.get(id) ?? null,
       }))
       .sort((a, b) => (a.manifest?.name ?? a.id).localeCompare(b.manifest?.name ?? b.id));
   }
@@ -216,6 +255,29 @@ export class CommunityPlugins {
           ...(plugin ? pluginRegistrations(plugin) : { commands: [], viewTypes: [] }),
         };
       }),
+      missingSymbols: this.missingSymbols(),
+    };
+  }
+
+  /**
+   * Beitrag zum Fehlerbericht (Bauplan 9.2, Zeile 5; Bauplan 11): Version der Plugin-API, Modus,
+   * die aktivierten Plugins mit Version und Ladezustand und die fehlenden Symbole. Installierte,
+   * aber nicht aktivierte Plugins bleiben draußen; sie können nichts verursacht haben.
+   */
+  issueReport(): IssueReportSection {
+    return {
+      compatVersion: COMPAT_API_VERSION,
+      pluginsRestricted: this.restricted,
+      plugins: this.plugins()
+        .filter((info) => info.enabled)
+        .map((info) => ({
+          id: info.id,
+          name: info.manifest?.name ?? info.id,
+          version: info.manifest?.version ?? 'unbekannt',
+          loaded: info.loaded,
+          loading: info.loading,
+          error: info.error,
+        })),
       missingSymbols: this.missingSymbols(),
     };
   }
@@ -296,6 +358,161 @@ export class CommunityPlugins {
     });
   }
 
+  /** Ob sich Plugins aus Releases installieren lassen (in Mycel immer, in Tests nach Wahl). */
+  get canInstall(): boolean {
+    return this.options.releases !== undefined;
+  }
+
+  /** Läuft gerade eine Suche nach Updates? */
+  get checkingUpdates(): boolean {
+    return this.checking;
+  }
+
+  /**
+   * Lädt den neuesten Release eines Repos und prüft ihn; geschrieben wird erst mit
+   * {@link install}, nachdem der Nutzer zugestimmt hat (Bauplan 6.4).
+   */
+  prepareInstall(input: string): Promise<PreparedInstall> {
+    const { releases } = this.options;
+    if (!releases) {
+      return Promise.resolve({ ok: false, message: 'Mycel kann hier keine Plugins installieren.' });
+    }
+    return preparePluginInstall(releases, input, (id) => this.installedState(id));
+  }
+
+  /** Wie {@link prepareInstall} für das Repo, aus dem ein Plugin stammt. */
+  prepareUpdate(id: string): Promise<PreparedInstall> {
+    const source = this.sources.get(id);
+    if (!source) {
+      return Promise.resolve({
+        ok: false,
+        message: 'Mycel weiß nicht, woher dieses Plugin stammt, und kann es nicht aktualisieren.',
+      });
+    }
+    return this.prepareInstall(source.repo);
+  }
+
+  /**
+   * Schreibt `manifest.json`, `main.js` und `styles.css` nach `.obsidian/plugins/<id>/`, wie
+   * Obsidian an derselben Stelle (Bauplan 9.2, Zeile 4); `data.json` und andere Dateien des Plugins
+   * bleiben. Ein laufendes Plugin wird vorher entladen und danach mit dem neuen Code geladen.
+   * Mit `enable` landet es in `community-plugins.json`; geladen wird es nur außerhalb des
+   * eingeschränkten Modus.
+   */
+  install(plan: PluginInstallPlan, options: { readonly enable?: boolean } = {}): Promise<void> {
+    return this.enqueue(async () => {
+      const { vault } = workbenchOf(this.options.app);
+      const { id } = plan.manifest;
+      const dir = this.pluginDir(this.installed.get(id)?.folder ?? id);
+      this.unloadOne(id);
+      // Code vor dem Manifest: Bricht das Schreiben ab, passt das alte Manifest eher zum Rest.
+      await vault.write(`${dir}/main.js`, plan.files.main);
+      if (plan.files.styles !== null) {
+        await vault.write(`${dir}/styles.css`, plan.files.styles);
+      } else if (await vault.stat(`${dir}/styles.css`)) {
+        await vault.trash(`${dir}/styles.css`);
+      }
+      await vault.write(`${dir}/manifest.json`, plan.files.manifest);
+      await this.sources.set(id, {
+        repo: plan.repo,
+        version: plan.manifest.version,
+        tag: plan.tag,
+        installedAt: new Date().toISOString(),
+      });
+      this.updates.delete(id);
+      this.errors.delete(id);
+      await this.scan();
+      if (options.enable && !this.enabled.includes(id)) {
+        this.enabled = [...this.enabled, id];
+        await this.writeEnabled();
+      }
+      if (this.enabled.includes(id) && !this.restricted) await this.loadOne(id);
+    });
+  }
+
+  /**
+   * Entlädt und deaktiviert ein Plugin und legt seinen Ordner in den Papierkorb. Rückgängig geht
+   * über eine Kopie im Speicher (Leitlinie „Rückgängig statt Rückfrage“); ist der Ordner dafür zu
+   * groß, passiert nichts, bis `withoutUndo` gesetzt ist.
+   */
+  uninstall(
+    id: string,
+    options: { readonly withoutUndo?: boolean } = {},
+  ): Promise<PluginUninstallResult> {
+    return this.enqueue<PluginUninstallResult>(async () => {
+      const entry = this.installed.get(id);
+      if (!entry) return { state: 'missing' };
+      const { vault } = workbenchOf(this.options.app);
+      const dir = this.pluginDir(entry.folder);
+      const files = await this.collectFiles(dir);
+      const size = files.reduce((sum, file) => sum + file.size, 0);
+      if (size > UNDO_SNAPSHOT_LIMIT && !options.withoutUndo) {
+        return { state: 'needs-confirmation', size };
+      }
+      const snapshot =
+        size > UNDO_SNAPSHOT_LIMIT
+          ? null
+          : await Promise.all(
+              files.map(async (file) => ({
+                path: file.path,
+                data: await vault.readBinary(file.path),
+              })),
+            );
+      const wasEnabled = this.enabled.includes(id);
+      const source = this.sources.get(id);
+
+      this.unloadOne(id);
+      await vault.trash(dir);
+      if (wasEnabled) {
+        this.enabled = this.enabled.filter((item) => item !== id);
+        await this.writeEnabled();
+      }
+      await this.sources.delete(id);
+      this.errors.delete(id);
+      this.updates.delete(id);
+      await this.scan();
+
+      const restore = snapshot
+        ? () =>
+            this.enqueue(async () => {
+              for (const file of snapshot) await vault.writeBinary(file.path, file.data);
+              if (source) await this.sources.set(id, source);
+              await this.scan();
+              if (wasEnabled && !this.enabled.includes(id)) {
+                this.enabled = [...this.enabled, id];
+                await this.writeEnabled();
+                if (!this.restricted) await this.loadOne(id);
+              }
+            })
+        : null;
+      return { state: 'removed', restore };
+    }).then((result) => result ?? { state: 'missing' });
+  }
+
+  /**
+   * Sucht für jedes Plugin mit bekannter Herkunft nach einer neueren Version, eins nach dem
+   * anderen. Erreicht die Suche die Grenze der GitHub-API, bricht sie ab.
+   */
+  async checkForUpdates(): Promise<void> {
+    const { releases } = this.options;
+    if (!releases || this.checking || this.disposed) return;
+    this.checking = true;
+    this.notify();
+    try {
+      for (const [id, entry] of [...this.installed]) {
+        const source = this.sources.get(id);
+        if (!source || !entry.manifest || this.disposed) continue;
+        const result = await checkPluginUpdate(releases, source.repo, entry.manifest.version);
+        this.updates.set(id, result);
+        this.notify();
+        if (result.state === 'failed' && result.code === 'rate-limited') break;
+      }
+    } finally {
+      this.checking = false;
+      if (!this.disposed) this.notify();
+    }
+  }
+
   /** Entlädt alle Plugins; danach nimmt die Verwaltung keine Aufträge mehr an. */
   dispose(): void {
     if (this.disposed) return;
@@ -304,11 +521,11 @@ export class CommunityPlugins {
     this.listeners.clear();
   }
 
-  private enqueue(task: () => Promise<void>): Promise<void> {
+  private enqueue<T = void>(task: () => Promise<T>): Promise<T | undefined> {
     const run = async () => {
-      if (this.disposed) return;
+      if (this.disposed) return undefined;
       try {
-        await task();
+        return await task();
       } finally {
         if (!this.disposed) this.notify();
       }
@@ -332,8 +549,26 @@ export class CommunityPlugins {
     return `${this.configDir}/plugins/${folder}`;
   }
 
+  private installedState(id: string): InstalledPluginState | null {
+    const entry = this.installed.get(id);
+    if (!entry) return null;
+    return { version: entry.manifest?.version ?? '', repo: this.sources.get(id)?.repo ?? null };
+  }
+
+  /** Alle Dateien unter einem Ordner mit Größe, für die Kopie beim Deinstallieren. */
+  private async collectFiles(dir: string): Promise<{ path: string; size: number }[]> {
+    const { vault } = workbenchOf(this.options.app);
+    const { files, folders } = await vault.list(dir);
+    const own = await Promise.all(
+      files.map(async (path) => ({ path, size: (await vault.stat(path))?.size ?? 0 })),
+    );
+    const nested = await Promise.all(folders.map((folder) => this.collectFiles(folder)));
+    return [...own, ...nested.flat()];
+  }
+
   private async scan(): Promise<void> {
     const { vault } = workbenchOf(this.options.app);
+    await this.sources.load();
     const enabledPath = `${this.configDir}/community-plugins.json`;
     this.enabled = (await vault.stat(enabledPath))
       ? parseEnabledPlugins(await vault.read(enabledPath), enabledPath).filter(isSafePluginId)

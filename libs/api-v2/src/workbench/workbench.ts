@@ -8,6 +8,7 @@ import { FileVisibility } from '../file-explorer/file-visibility';
 import { HoverLinks } from '../hover/hover-links';
 import { ExternalLibraries } from '../libraries/external-libraries';
 import { IconRegistry } from '../icons/icon-registry';
+import type { IssueReporter, IssueReportSource } from '../issue-report/issue-reporter';
 import { Keymap } from '../keymap/keymap';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
@@ -79,6 +80,8 @@ export class Workbench {
   /** Tooltips für jedes Element mit `aria-label`, auch in Popouts (Bauplan 9.1, Punkt 7). */
   readonly tooltips: Tooltips;
   readonly settingTabs = new ContributionList<SettingTabContribution>();
+  /** Beiträge zum Fehlerbericht (Bauplan 9.2, Zeile 5), etwa die Community-Plugins. */
+  readonly issueReports = new ContributionList<IssueReportSource>();
   /** View-Typen und Dateiendungen, die der Workspace öffnen kann. */
   readonly views = new ViewRegistry();
   /** Beiträge zu den Kontextmenüs von Dateien und Ordnern. */
@@ -113,6 +116,7 @@ export class Workbench {
   private propertiesService: Properties | null = null;
   private bookmarksStore: Bookmarks | null = null;
   private settings: SettingsDialog | null = null;
+  private reporter: IssueReporter | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
 
@@ -211,6 +215,19 @@ export class Workbench {
     this.settings = dialog;
     return toDisposable(() => {
       if (this.settings === dialog) this.settings = null;
+    });
+  }
+
+  /** „Fehler melden“, sobald die App es bereitstellt; etwa für die Fehlerzeile eines Plugins. */
+  get issueReporter(): IssueReporter | null {
+    return this.reporter;
+  }
+
+  /** Stellt „Fehler melden“ bereit; `dispose()` nimmt es zurück. */
+  provideIssueReporter(reporter: IssueReporter): Disposable {
+    this.reporter = reporter;
+    return toDisposable(() => {
+      if (this.reporter === reporter) this.reporter = null;
     });
   }
 

@@ -29,6 +29,7 @@ import { PropertiesEditor, type FrontmatterUpdate } from '../properties/properti
 import { lazyTableEditor, loadTableEditor } from '../table/lazy-table-editor';
 import { BaseView } from '../views/view';
 import { calloutPreview } from './callout-preview';
+import { embedPreview, refreshEmbedPreviews } from './embed-preview';
 import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorSuggestRegistry } from './editor-suggest';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
@@ -174,8 +175,10 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.disposables.add(
       toDisposable(
         renderer.metadataCache.on((event) => {
-          // Neue oder gelöschte Notizen ändern, welche Links ein Ziel haben.
-          if (event.type === 'resolved' && this.mode === 'preview') this.preview?.refreshLinks();
+          // Neue oder gelöschte Dateien ändern, welche Links und Einbettungen ein Ziel haben.
+          if (event.type !== 'resolved') return;
+          if (this.mode === 'preview') this.preview?.refreshLinks();
+          else refreshEmbedPreviews(this.editorView);
         }),
       ),
     );
@@ -569,6 +572,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       lazyTableEditor(),
       this.richExtensions(),
       this.calloutExtensions(),
+      this.embedExtensions(),
       this.propertiesExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
@@ -604,6 +608,17 @@ export class MarkdownView extends BaseView implements HoverParent {
     const renderer = this.renderer;
     if (!renderer) return [];
     return calloutPreview({
+      renderer,
+      sourcePath: () => this.currentFile?.path ?? '',
+      hoverParent: this,
+    });
+  }
+
+  /** Bilder und andere Einbettungen wie in der Leseansicht; ohne Renderer bleibt der Quelltext. */
+  private embedExtensions(): Extension {
+    const renderer = this.renderer;
+    if (!renderer) return [];
+    return embedPreview({
       renderer,
       sourcePath: () => this.currentFile?.path ?? '',
       hoverParent: this,

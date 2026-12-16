@@ -16,12 +16,14 @@ import {
   commandPalettePlugin,
   CORE_PLUGINS,
   dailyNotesPlugin,
+  ERROR_LOG,
   fileExplorerPlugin,
   filePropertiesPlugin,
   fileRecoveryPlugin,
   footnotesPlugin,
   GRAPH_LAYOUT_FACTORY,
   graphPlugin,
+  issueReportPlugin,
   localGraphPlugin,
   markdownEditorPlugin,
   METADATA_PARSER,
@@ -47,6 +49,7 @@ import { createCommunityPluginsPlugin } from './community-plugins-plugin';
 import { createElectronVaultBridge } from './electron-vault-bridge';
 import { createGraphLayout } from './graph-worker';
 import { createMetadataParser, createSearchBackend } from './index-worker';
+import { sessionErrors } from './session-errors';
 
 /**
  * Electrons natives `require`, am Angular-Bundler vorbei (Bauplan 4.1, Regel 6); im Browser und in
@@ -62,6 +65,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     { provide: VAULT_BRIDGE, useFactory: createElectronVaultBridge },
+    { provide: ERROR_LOG, useValue: sessionErrors },
     { provide: METADATA_PARSER, useFactory: createMetadataParser },
     { provide: SEARCH_BACKEND, useFactory: createSearchBackend },
     { provide: GRAPH_LAYOUT_FACTORY, useValue: createGraphLayout },
@@ -112,6 +116,8 @@ export const appConfig: ApplicationConfig = {
         // Vor den Community-Plugins, damit die eigenen Einträge in der Statusleiste vorn stehen.
         wordCountPlugin,
         workspacesPlugin,
+        // „Über Mycel“ als letzter eigener Tab vor den Community-Plugins.
+        issueReportPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,

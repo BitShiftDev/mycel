@@ -92,6 +92,18 @@ export {
   type WorkspaceLayout,
 } from '@mycel/core';
 export { isSecretId } from '@mycel/core';
+// Plugins aus Releases auf GitHub (Bauplan 9.2, Zeile 4); die Kompatibilitätsschicht sieht core
+// nur über API v2.
+export {
+  describeError,
+  describePluginReleaseError,
+  formatGitHubRepo,
+  parseGitHubRepo,
+  type GitHubRepo,
+  type PluginRelease,
+  type PluginReleaseError,
+  type PluginReleaseResult,
+} from '@mycel/core';
 export {
   extractMetadata,
   getFrontMatterInfo,
@@ -455,3 +467,15 @@ export {
   type NoteComposerSettings,
   type ReplacementText,
 } from './composer/note-composer-settings';
+export { captureErrors, type ErrorSourceWindow } from './issue-report/capture-errors';
+export {
+  openIssueReportDialog,
+  type IssueReportDialog,
+  type IssueReportDialogOptions,
+} from './issue-report/issue-report-dialog';
+export type {
+  IssueReporter,
+  IssueReportRequest,
+  IssueReportSource,
+} from './issue-report/issue-reporter';
+export type { IssueReportPlugin, IssueReportSection } from '@mycel/core';

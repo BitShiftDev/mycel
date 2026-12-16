@@ -7,7 +7,14 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { PopoutWindows, Sidedock, SplitPane, VaultSession, WindowChrome } from '@mycel/ui';
+import {
+  IssueReporting,
+  PopoutWindows,
+  Sidedock,
+  SplitPane,
+  VaultSession,
+  WindowChrome,
+} from '@mycel/ui';
 
 /**
  * App-Shell: Ribbon, Seitenleisten, Hauptbereich, Statusleiste.
@@ -29,6 +36,8 @@ export class App {
   private readonly popouts = inject(PopoutWindows);
   /** Fensterknöpfe, Plattformklassen und Farben der Kopfzeile (Bauplan 9.1, Punkt 4). */
   private readonly chrome = inject(WindowChrome);
+  /** „Fehler melden“ direkt an der Meldung (Bauplan 9.2, Zeile 5). */
+  private readonly issues = inject(IssueReporting);
 
   private readonly ribbon = viewChild.required<ElementRef<HTMLElement>>('ribbon');
   private readonly statusBar = viewChild.required<ElementRef<HTMLElement>>('statusBar');
@@ -59,6 +68,10 @@ export class App {
 
   protected forgetRecent(path: string): void {
     void this.session.forgetRecent(path);
+  }
+
+  protected reportError(message: string): void {
+    void this.issues.open({ message });
   }
 
   protected dismissError(): void {

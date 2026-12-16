@@ -220,6 +220,34 @@ describe('CommunityPlugins', () => {
     });
   });
 
+  it('contributes enabled plugins, versions and missing symbols to the issue report', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { manager } = setup(
+      {
+        '.obsidian/community-plugins.json': '["broken"]',
+        ...brokenPlugin('broken', 'require("obsidian").fehlt; throw new Error("kaputt")'),
+        ...brokenPlugin('idle', 'module.exports = class {}'),
+      },
+      true,
+    );
+    await manager.start();
+
+    const report = manager.issueReport();
+    expect(report.compatVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(report.pluginsRestricted).toBe(false);
+    expect(report.missingSymbols).toEqual(['fehlt']);
+    expect(report.plugins).toEqual([
+      {
+        id: 'broken',
+        name: 'Kaputt broken',
+        version: '0.1.0',
+        loaded: false,
+        loading: false,
+        error: expect.stringContaining('kaputt') as string,
+      },
+    ]);
+  });
+
   it('lets plugins find each other through app.plugins', async () => {
     const { manager, workbench } = setup(
       {

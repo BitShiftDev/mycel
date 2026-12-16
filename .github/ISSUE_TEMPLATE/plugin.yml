@@ -1,0 +1,38 @@
+name: Ein Community-Plugin läuft nicht
+description: Ein Plugin, das für Obsidian geschrieben wurde, startet nicht oder verhält sich in Mycel anders.
+labels: [bug, plugin]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mycel ist kompatibel mit Obsidian-Plugins, aber noch nicht mit allen. Den Bericht erzeugt die App: **Einstellungen → Community-Plugins**, beim Plugin mit dem Fehler auf **Fehler melden …** klicken. Er nennt das Plugin, seine Version, den Fehler und die Teile der Plugin-API, die Mycel noch fehlen.
+
+        Bitte melde Probleme in Mycel hier und nicht beim Autor des Plugins: Läuft es in Obsidian, liegt der Fehler meist bei uns.
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+      description: Name und Repository, etwa „Kanban (mgmeyers/obsidian-kanban)“.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Was funktioniert nicht?
+      description: Startet es nicht, fehlt eine Ansicht, oder verhält sich eine Funktion anders als in Obsidian?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Bericht aus Mycel
+      description: Hier den Bericht aus „Fehler melden …“ einfügen.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Datenschutz
+      options:
+        - label: Ich habe den Bericht durchgesehen; er enthält nichts, was ich nicht öffentlich teilen möchte.
+          required: true

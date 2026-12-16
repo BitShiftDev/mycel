@@ -114,6 +114,11 @@ wenn du ihm vertraust; die Entscheidung liegt außerhalb des Vaults, damit sich 
 nicht selbst freigibt. Vorher zeigt Mycel, worauf ein Plugin zugreift (Dateisystem, Netzwerk,
 Prozesse, dynamischer Code).
 
+Neue Plugins installierst du unter Einstellungen → Community-Plugins aus dem neuesten Release
+eines GitHub-Repos: `owner/repo` oder die Adresse eingeben, prüfen, installieren. Dafür und für
+„Nach Updates suchen“ fragt Mycel die öffentliche API von GitHub an, ohne Anmeldung und nur auf
+deinen Klick. Ein kuratiertes Verzeichnis gibt es noch nicht; Plugins prüft niemand für Mycel.
+
 Themes und CSS-Snippets aus `.obsidian/themes/` und `.obsidian/snippets/` wirken wie gewohnt.
 Alle Farben der Oberfläche laufen über dieselben CSS-Variablen; eine Vorschauseite zeigt jede
 Farbrolle mit ihrem aktuellen Wert.

@@ -11,10 +11,13 @@ import {
   safeStorage,
   shell,
 } from 'electron';
+import os from 'node:os';
 import path from 'node:path';
+import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
+import { registerPluginReleaseIpc } from './plugin-release/plugin-release-ipc';
 import { registerRemoteIpc } from './remote/remote-ipc';
 import { createResourceHandler } from './resource/resource-protocol';
 import { SecretStore, type SecretCipher } from './secrets/secret-store';
@@ -276,6 +279,24 @@ function start(): void {
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
   // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.
   registerHttpIpc({ ipcMain, fetch: (url, init) => net.fetch(url, init as RequestInit) });
+
+  // Plugins aus dem Release eines GitHub-Repos installieren (Bauplan 9.2, Zeile 4). `net.fetch` erst
+  // beim Aufruf lesen: Der E2E-Test ersetzt es, statt GitHub anzufragen.
+  registerPluginReleaseIpc({ ipcMain, fetch: (url, init) => net.fetch(url, init) });
+
+  // Version und System für „Über Mycel“ und Fehlerberichte (Bauplan 9.2, Zeilen 2 und 5).
+  registerAppInfoIpc({
+    ipcMain,
+    info: appInfoFrom({
+      name: app.getName(),
+      version: app.getVersion(),
+      versions: process.versions,
+      platform: process.platform,
+      arch: process.arch,
+      systemVersion: process.getSystemVersion(),
+      homeDir: os.homedir(),
+    }),
+  });
 
   // `window.electron.remote` der Plugins, auf eine feste Liste von Aufrufen beschränkt.
   registerRemoteIpc({ ipcMain, resolve: remoteTarget });

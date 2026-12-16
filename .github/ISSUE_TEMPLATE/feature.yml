@@ -1,0 +1,20 @@
+name: Wunsch oder Vorschlag
+description: Eine neue Funktion oder eine Idee, wie etwas besser gehen könnte.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was stört dich, oder was fehlt?
+      description: Beschreibe die Situation, nicht nur die Lösung; so finden wir vielleicht einen besseren Weg.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Wie sollte es gehen?
+  - type: textarea
+    id: report
+    attributes:
+      label: Version
+      description: Aus „Fehler melden …“ mit der Art „Wunsch oder Vorschlag“, oder von Hand aus Einstellungen → Über Mycel.

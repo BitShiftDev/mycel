@@ -1,0 +1,39 @@
+name: Fehler in Mycel
+description: Etwas funktioniert nicht oder anders als erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Am schnellsten geht es aus der App: **Einstellungen → Über Mycel → Fehler melden …** (oder Befehlspalette „Fehler melden …“). Mycel stellt dann einen Bericht mit Versionen, aktivierten Plugins und den letzten Fehlern zusammen, ohne Vault-Pfad und Notiznamen, und legt ihn in die Zwischenablage.
+
+        Sicherheitslücken bitte **nicht** hier melden, sondern privat, wie in [SECURITY.md](https://github.com/BitShiftDev/mycel/blob/main/SECURITY.md) beschrieben.
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was ist passiert, und was hättest du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      description: Wenn möglich, Schritt für Schritt ab dem Start der App.
+      placeholder: |
+        1. Vault öffnen
+        2. …
+  - type: textarea
+    id: report
+    attributes:
+      label: Bericht aus Mycel
+      description: Hier den Bericht aus „Fehler melden …“ einfügen. Ohne Bericht bitte mindestens Version und System nennen.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Datenschutz
+      options:
+        - label: Ich habe den Bericht durchgesehen; er enthält nichts, was ich nicht öffentlich teilen möchte.
+          required: true
