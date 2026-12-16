@@ -12,7 +12,12 @@ import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { activeEditingView } from '../editor/editor-integration';
 import { createElement } from '../dom/create-element';
 import type { EditorSuggest } from '../ui/editor-suggest';
-import type { PluginSettingTab } from '../ui/setting-tab';
+import {
+  hideSettingTab,
+  loadDefinitions,
+  type PluginSettingTab,
+  showSettingTab,
+} from '../ui/setting-tab';
 import { PluginViewHost, type ViewCreator } from '../workspace/view-host';
 import { workbenchOf } from './app-context';
 import type { App } from './app';
@@ -171,10 +176,17 @@ export abstract class Plugin extends Component {
       name,
       group: 'plugins',
       containerEl: settingTab.containerEl,
-      display: () => settingTab.display(),
-      hide: () => settingTab.hide(),
+      display: () => showSettingTab(settingTab),
+      hide: () => hideSettingTab(settingTab),
     });
     registerDisposable(this, registration);
+    // `addSettingTab()` füllt `settingItems` (`obsidian.d.ts`); ein Fehler darin darf `onload()`
+    // nicht abbrechen, der Dialog meldet ihn beim Öffnen.
+    try {
+      loadDefinitions(settingTab);
+    } catch (error) {
+      console.error(`Einstellungen von "${this.manifest.id}" ließen sich nicht lesen:`, error);
+    }
   }
 
   /** Liest `data.json` im Plugin-Ordner; `null`, wenn es die Datei nicht gibt (Bauplan 6.1, Schritt 5). */

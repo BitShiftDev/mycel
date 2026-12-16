@@ -205,7 +205,9 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): die Zeilen der Eigenschaften dieser Notiz. */
   get metadataEditor(): MetadataEditorView {
-    this.#metadataEditor ??= new MetadataEditorView(this);
+    this.#metadataEditor ??= new MetadataEditorView(this, (update) =>
+      runtimeOf(this).applyFrontmatter(update),
+    );
     return this.#metadataEditor;
   }
 

@@ -1,4 +1,8 @@
+import { Notice } from '../ui/notice';
 import type { MarkdownView } from './markdown-view';
+
+/** Ändert die Frontmatter im Editor; `false`, wenn das nicht geht (ungültiges YAML). */
+type ApplyFrontmatter = (update: (frontmatter: Record<string, unknown>) => void) => boolean;
 
 /** Eine Zeile im Eigenschaften-Editor, wie Plugins sie inoffiziell durchgehen. */
 export interface RenderedProperty {
@@ -16,7 +20,29 @@ export interface RenderedProperty {
 export class MetadataEditorView {
   readonly #rows = new WeakMap<HTMLElement, RenderedProperty>();
 
-  constructor(readonly owner: MarkdownView) {}
+  constructor(
+    readonly owner: MarkdownView,
+    private readonly apply: ApplyFrontmatter,
+  ) {}
+
+  /**
+   * Führt `properties` in die Frontmatter der Notiz ein, als Editor-Änderung mit Rückgängig.
+   * Templater gibt hierüber die Eigenschaften einer eingefügten Vorlage weiter: Listen werden
+   * vereinigt, ein gefüllter Wert der Vorlage gilt, ein leerer lässt den vorhandenen stehen.
+   */
+  insertProperties(properties: Record<string, unknown>): void {
+    if (Object.keys(properties).length === 0) return;
+    const applied = this.apply((frontmatter) => {
+      for (const [key, value] of Object.entries(properties)) {
+        frontmatter[key] = merged(frontmatter[key], value);
+      }
+    });
+    if (!applied) {
+      new Notice(
+        'Die Eigenschaften ließen sich nicht einfügen. Bitte die Frontmatter der Notiz prüfen.',
+      );
+    }
+  }
 
   get containerEl(): HTMLElement | null {
     const view = this.owner;
@@ -65,4 +91,17 @@ export class MetadataEditorView {
     }
     return row;
   }
+}
+
+function merged(current: unknown, added: unknown): unknown {
+  if (current === undefined) return added;
+  if (added === undefined || added === null || added === '') return current;
+  if (!Array.isArray(current) && !Array.isArray(added)) return added;
+  const list = [current].flat().filter((item) => item !== null && item !== '');
+  for (const item of [added].flat()) {
+    if (!list.some((existing) => JSON.stringify(existing) === JSON.stringify(item))) {
+      list.push(item);
+    }
+  }
+  return list;
 }

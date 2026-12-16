@@ -54,8 +54,8 @@ export class SettingGroup {
 
 /**
  * Basisklasse für Unterseiten eines Einstellungs-Tabs (seit API 1.13). Plugins leiten davon ab
- * und füllen `containerEl` in `display()`. Die deklarativen Einstellungsseiten, die solche Seiten
- * öffnen, fehlen in Mycel noch; Plugins laden aber, wenn sie die Klasse nur definieren.
+ * und füllen `containerEl` in `display()`; geöffnet wird die Seite über eine Definition mit
+ * `page` (`declarative-settings.ts`).
  */
 export abstract class SettingPage {
   rootEl: HTMLElement;

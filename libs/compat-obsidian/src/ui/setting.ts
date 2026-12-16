@@ -1,9 +1,9 @@
-import { notSupported } from '../api/not-supported';
 import { createChild, setContent } from '../dom/create-element';
 import {
   type BaseComponent,
   ButtonComponent,
   ColorComponent,
+  DisplayValueComponent,
   DropdownComponent,
   ExtraButtonComponent,
   MomentFormatComponent,
@@ -130,8 +130,9 @@ export class Setting {
     return addTo(this, new ProgressBarComponent(this.controlEl), cb);
   }
 
-  addDisplayValue(): never {
-    return notSupported('Setting.addDisplayValue');
+  addDisplayValue(cb: (component: DisplayValueComponent) => unknown): this {
+    cb(new DisplayValueComponent(this.controlEl));
+    return this;
   }
 
   then(cb: (setting: this) => unknown): this {

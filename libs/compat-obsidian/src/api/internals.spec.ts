@@ -22,7 +22,7 @@ class TestPlugin extends Plugin {}
 
 class TestTab extends PluginSettingTab {
   shown = 0;
-  display(): void {
+  override display(): void {
     this.shown++;
   }
 }

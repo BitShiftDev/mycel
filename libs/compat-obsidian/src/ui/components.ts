@@ -534,6 +534,32 @@ export class MomentFormatComponent extends TextComponent {
   }
 }
 
+/** Nur lesbarer Wert einer Zeile mit Warnzeichen (seit API 1.13.1). */
+export class DisplayValueComponent {
+  valueEl: HTMLElement;
+  #warningEl: HTMLElement;
+
+  constructor(containerEl: HTMLElement) {
+    this.valueEl = createChild(containerEl, 'span', 'mycel-setting-value');
+    this.#warningEl = createChild(containerEl, 'span', {
+      cls: 'mycel-setting-warning',
+      attr: { role: 'img', 'aria-label': 'Braucht Aufmerksamkeit' },
+    });
+    setIcon(this.#warningEl, 'triangle-alert');
+    this.#warningEl.hidden = true;
+  }
+
+  setValue(value: string | null): this {
+    this.valueEl.textContent = value ?? '';
+    return this;
+  }
+
+  setStatus(status: 'warning' | null): this {
+    this.#warningEl.hidden = status !== 'warning';
+    return this;
+  }
+}
+
 /** Fortschrittsbalken 0–100 in `.setting-progress-bar`. */
 export class ProgressBarComponent extends ValueComponent<number> {
   progressBar: HTMLElement;

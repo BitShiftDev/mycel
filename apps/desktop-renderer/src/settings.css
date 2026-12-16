@@ -138,6 +138,103 @@
   opacity: 0.6;
 }
 
+/* `hidden` schlägt das `display: flex` der Zeilen, für `visible` und die Suche in Gruppen. */
+.setting-item[hidden],
+.setting-group[hidden] {
+  display: none;
+}
+
+/*
+ * Deklarative Einstellungen (seit API 1.13): anklickbare Zeilen, Unterseiten und Listen.
+ */
+.setting-item.mod-clickable {
+  cursor: pointer;
+}
+
+.setting-item.mod-clickable:hover {
+  background: var(--background-modifier-hover);
+}
+
+.setting-item-info[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.mycel-setting-value,
+.mycel-slider-value,
+.mycel-setting-chevron {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mycel-setting-chevron,
+.mycel-setting-warning,
+.mycel-setting-back span:first-child,
+.mycel-setting-add button span:first-child {
+  display: flex;
+}
+
+.mycel-setting-warning {
+  color: var(--text-warning);
+}
+
+.mycel-setting-warning[hidden],
+.mycel-slider-value[hidden] {
+  display: none;
+}
+
+.mycel-setting-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mycel-setting-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.setting-page-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mycel-setting-add {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0;
+}
+
+.mycel-setting-add button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mycel-setting-empty {
+  padding: 12px 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mycel-setting-handle {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 8px 4px;
+  cursor: grab;
+}
+
+/* Ablagelinie beim Umsortieren. */
+.setting-item.mycel-drop-before {
+  box-shadow: 0 -2px 0 var(--interactive-accent);
+}
+
+.setting-item.mycel-drop-after {
+  box-shadow: 0 2px 0 var(--interactive-accent);
+}
+
 /* Schalter (`ToggleComponent`): `.checkbox-container`, an mit `.is-enabled`. */
 .checkbox-container {
   position: relative;
@@ -237,6 +334,7 @@
 
 .setting-item-control input[type='text'],
 .setting-item-control input[type='password'],
+.setting-item-control input[type='number'],
 .setting-item-control input:not([type]),
 .setting-item-control textarea,
 .setting-item-control select,
@@ -258,6 +356,21 @@
 .mycel-issue-report-text:focus {
   border-color: var(--interactive-accent);
   outline: none;
+}
+
+/* Gesperrt sieht man, sonst klickt man ins Leere (etwa vor dem Häkchen einer Bestätigung). */
+.modal button:disabled,
+.setting-item-control button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Häkchen in der Knopfzeile eines `ConfirmationModal`: links, die Knöpfe bleiben rechts. */
+.modal-button-container .mod-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
 }
 
 /* Geheimnis wählen oder neu anlegen (`SecretComponent`). */

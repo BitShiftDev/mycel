@@ -35,6 +35,8 @@ const APP_CONFIG_DEFAULTS: Readonly<Record<string, unknown>> = {
   attachmentFolderPath: '/',
   readableLineLength: true,
   vimMode: false,
+  // Mycel hat keine mobile Werkzeugleiste; Commander liest die Liste ungeprüft.
+  mobileToolbarCommands: [],
 };
 
 function concat(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {

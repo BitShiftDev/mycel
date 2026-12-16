@@ -17,7 +17,7 @@ import {
   VaultConfig,
   WorkspaceLayout,
 } from '@mycel/core';
-import { extractMetadata } from '@mycel/markdown';
+import { extractMetadata, getFrontMatterInfo, parseYaml } from '@mycel/markdown';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
 import { Component } from '../api/component';
@@ -136,6 +136,21 @@ describe('MarkdownView', () => {
     expect(view.metadataEditor.rendered[0]).toBe(row);
     expect(view.metadataEditor.contentEl?.classList.contains('metadata-content')).toBe(true);
     expect(view.metadataEditor.addPropertyButtonEl).not.toBeNull();
+  });
+
+  it('führt Eigenschaften aus metadataEditor.insertProperties in die Notiz ein', async () => {
+    const { adapter, open } = await setup();
+    await adapter.write('Drei.md', '---\ntags: [a]\nstand: alt\nleer: x\n---\nText');
+    const { view } = await open('Notiz.md');
+
+    view.metadataEditor.insertProperties({ modul: '[[Modul A]]' });
+    expect(view.getViewData()).toContain('modul: "[[Modul A]]"');
+    expect(view.getViewData().endsWith('Hallo Welt')).toBe(true);
+
+    view.setViewData(await adapter.read('Drei.md'), true);
+    view.metadataEditor.insertProperties({ tags: ['a', 'b'], stand: 'neu', leer: null });
+    const frontmatter = parseYaml(getFrontMatterInfo(view.getViewData()).frontmatter);
+    expect(frontmatter).toEqual({ tags: ['a', 'b'], stand: 'neu', leer: 'x' });
   });
 
   it('is what plugins find for notes: leaf.view, getActiveViewOfType and activeEditor', async () => {
