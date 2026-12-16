@@ -1,5 +1,14 @@
-import { addButton, createSettingRow, type SettingTabContribution } from '@mycel/api-v2';
-import { describeSystem, PROJECT_URL, type AppInfo } from '@mycel/core';
+import { addButton, addToggle, createSettingRow, type SettingTabContribution } from '@mycel/api-v2';
+import { describeSystem, PROJECT_URL, type AppInfo, type UpdateState } from '@mycel/core';
+import { describeUpdateState } from '../app-update/app-updates';
+
+/** Der Teil von `AppUpdates`, den der Tab braucht. */
+export interface AboutTabUpdates {
+  status(): Promise<UpdateState | null>;
+  checkNow(): Promise<UpdateState | null>;
+  setEnabled(enabled: boolean): Promise<UpdateState | null>;
+  openRelease(url: string): void;
+}
 
 export const ABOUT_TAB_ID = 'about';
 
@@ -9,12 +18,15 @@ export interface AboutTabOptions {
   readonly compatVersion: () => string | undefined;
   readonly reportIssue: () => void;
   readonly openUrl: (url: string) => void;
+  /** Suche nach neuen Versionen; ohne sie fehlt der Abschnitt. */
+  readonly updates?: AboutTabUpdates;
 }
 
 /**
  * Tab „Über Mycel“ (Bauplan 9.2, Zeilen 2 und 5): Version, Electron, System und die Version der
- * Plugin-API, mit der Mycel kompatibel ist, dazu „Fehler melden“ und die Projektseite. Reines DOM
- * mit den Strukturklassen der Einstellungen wie die übrigen Tabs.
+ * Plugin-API, mit der Mycel kompatibel ist, dazu die Suche nach neuen Versionen (Zeile 6),
+ * „Fehler melden“ und die Projektseite. Reines DOM mit den Strukturklassen der Einstellungen wie
+ * die übrigen Tabs.
  */
 export class AboutSettingTab implements SettingTabContribution {
   readonly id = ABOUT_TAB_ID;
@@ -53,6 +65,8 @@ export class AboutSettingTab implements SettingTabContribution {
       system.textContent = info ? describeSystem(info) : 'unbekannt';
     });
 
+    if (this.options.updates) this.displayUpdates(this.options.updates, shown);
+
     const report = createSettingRow(this.containerEl, {
       name: 'Fehler melden',
       desc: 'Stellt einen Bericht mit Versionen, Plugins und den letzten Fehlern zusammen. Du siehst ihn vor dem Teilen; Mycel sendet nichts selbst.',
@@ -68,6 +82,59 @@ export class AboutSettingTab implements SettingTabContribution {
     addButton(project.controlEl, {
       text: 'Auf GitHub öffnen',
       onClick: () => this.options.openUrl(PROJECT_URL),
+    });
+  }
+
+  /**
+   * Schalter und Stand der Suche nach neuen Versionen. Der Schalter steht sichtbar hier, weil
+   * Mycel sonst nur beim Installieren und Aktualisieren von Plugins einen fremden Server anfragt
+   * (Bauplan 9.2, Zeile 6).
+   */
+  private displayUpdates(updates: AboutTabUpdates, shown: number): void {
+    const toggle = createSettingRow(this.containerEl, {
+      name: 'Beim Start nach neuen Versionen suchen',
+      desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Mycel lädt dabei nichts herunter und sendet nichts über dich oder deinen Vault; eine neue Version zeigt ein Hinweis mit Link zur Seite des Release.',
+    });
+    const status = createSettingRow(this.containerEl, {
+      name: 'Neue Versionen',
+      desc: 'Wird gelesen …',
+    });
+    let current: UpdateState | null = null;
+    const release = addButton(status.controlEl, {
+      text: 'Release ansehen',
+      onClick: () => {
+        if (current?.available) updates.openRelease(current.available.url);
+      },
+    });
+    release.hidden = true;
+    const check = addButton(status.controlEl, {
+      text: 'Jetzt suchen',
+      onClick: () => {
+        check.disabled = true;
+        check.textContent = 'Sucht …';
+        void updates.checkNow().then(show);
+      },
+    });
+    const show = (state: UpdateState | null) => {
+      if (shown !== this.shown) return;
+      current = state;
+      status.descEl.textContent = state
+        ? describeUpdateState(state)
+        : 'Nur in der Desktop-App verfügbar.';
+      release.hidden = !state?.available;
+      check.disabled = !state;
+      check.textContent = 'Jetzt suchen';
+    };
+
+    void updates.status().then((state) => {
+      if (shown !== this.shown) return;
+      show(state);
+      if (!state) return;
+      addToggle(toggle.controlEl, {
+        value: state.enabled,
+        label: 'Beim Start nach neuen Versionen suchen',
+        onChange: (enabled) => void updates.setEnabled(enabled).then(show),
+      });
     });
   }
 

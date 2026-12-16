@@ -8,6 +8,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import {
+  AppUpdates,
   IssueReporting,
   PopoutWindows,
   Sidedock,
@@ -38,6 +39,8 @@ export class App {
   private readonly chrome = inject(WindowChrome);
   /** „Fehler melden“ direkt an der Meldung (Bauplan 9.2, Zeile 5). */
   private readonly issues = inject(IssueReporting);
+  /** Hinweis auf neue Versionen (Bauplan 9.2, Zeile 6). */
+  private readonly updates = inject(AppUpdates);
 
   private readonly ribbon = viewChild.required<ElementRef<HTMLElement>>('ribbon');
   private readonly statusBar = viewChild.required<ElementRef<HTMLElement>>('statusBar');
@@ -83,6 +86,8 @@ export class App {
       await this.session.openLast(this.shell());
     } finally {
       this.starting.set(false);
+      // Erst nach dem Öffnen: Der Hinweis soll nicht über einer halb aufgebauten Oberfläche stehen.
+      void this.updates.checkOnStart();
     }
   }
 

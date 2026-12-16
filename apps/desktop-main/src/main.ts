@@ -14,6 +14,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
+import { UpdateChecker } from './app-update/update-checker';
+import { registerUpdateIpc } from './app-update/update-ipc';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
@@ -40,6 +42,13 @@ const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
  * statt am Single-Instance-Lock zu scheitern, und lassen das echte Profil unberührt.
  */
 const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
+
+/**
+ * Voreinstellung der Suche nach neuen Versionen (`on` oder `off`), solange im Profil nichts
+ * anderes steht. Die E2E-Tests schalten sie damit auch im Paket aus, damit sie GitHub nicht
+ * anfragen.
+ */
+const updateCheckDefault = process.env['MYCEL_UPDATE_CHECK'];
 
 /** Name, unter dem der Renderer Popout-Fenster öffnet (`POPOUT_NAME_PREFIX` in @mycel/ui). */
 const POPOUT_NAME_PREFIX = 'mycel-popout-';
@@ -295,6 +304,19 @@ function start(): void {
       arch: process.arch,
       systemVersion: process.getSystemVersion(),
       homeDir: os.homedir(),
+    }),
+  });
+
+  // Hinweis auf neue Versionen (Bauplan 9.2, Zeile 6): höchstens einmal am Tag die öffentliche
+  // Release-Liste, ohne Download. Ohne Angabe nur in Paketen an, nicht in `npm run dev` und Tests.
+  registerUpdateIpc({
+    ipcMain,
+    checker: new UpdateChecker({
+      filePath: path.join(app.getPath('userData'), 'update-check.json'),
+      fetch: (url, init) => net.fetch(url, init),
+      currentVersion: app.getVersion(),
+      enabledByDefault:
+        updateCheckDefault === 'on' || (updateCheckDefault !== 'off' && app.isPackaged),
     }),
   });
 

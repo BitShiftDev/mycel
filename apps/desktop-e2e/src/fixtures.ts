@@ -27,7 +27,10 @@ interface AppFixtures {
  * Startet die App mit dem Profil in `userDataDir`. Tests, die einen Neustart brauchen, rufen das
  * mehrmals mit demselben Ordner auf; sonst startet die Fixture `app` je Test ein frisches Profil.
  */
-export async function launchMycel(userDataDir: string): Promise<ElectronApplication> {
+export async function launchMycel(
+  userDataDir: string,
+  env: Record<string, string> = {},
+): Promise<ElectronApplication> {
   if (!existsSync(packagedApp ?? mainEntry)) {
     throw new Error(`${packagedApp ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
   }
@@ -36,7 +39,14 @@ export async function launchMycel(userDataDir: string): Promise<ElectronApplicat
       ? { executablePath: path.resolve(root, packagedApp), args: [] }
       : { args: [root] }),
     cwd: root,
-    env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: userDataDir },
+    // Ohne Suche nach neuen Versionen, auch im Paket: Tests fragen GitHub nicht an.
+    env: {
+      ...process.env,
+      MYCEL_DEV_SERVER_URL: '',
+      MYCEL_USER_DATA_DIR: userDataDir,
+      MYCEL_UPDATE_CHECK: 'off',
+      ...env,
+    },
   });
 }
 

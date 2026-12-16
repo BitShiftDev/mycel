@@ -1,4 +1,5 @@
 import { AboutSettingTab } from '../about/about-tab';
+import { AppUpdates } from '../app-update/app-updates';
 import type { CorePlugin } from '../session/core-plugin';
 import { collectIssueReportSections, IssueReporting } from './issue-reporting';
 
@@ -34,6 +35,7 @@ export const issueReportPlugin: CorePlugin = {
           compatVersion: () => collectIssueReportSections(workbench).compatVersion,
           reportIssue: () => open(),
           openUrl: (url) => void workbench.document.defaultView?.open(url, '_blank'),
+          updates: injector.get(AppUpdates),
         }),
       ),
     );

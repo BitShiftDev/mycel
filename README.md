@@ -119,6 +119,12 @@ eines GitHub-Repos: `owner/repo` oder die Adresse eingeben, prüfen, installiere
 „Nach Updates suchen“ fragt Mycel die öffentliche API von GitHub an, ohne Anmeldung und nur auf
 deinen Klick. Ein kuratiertes Verzeichnis gibt es noch nicht; Plugins prüft niemand für Mycel.
 
+Von sich aus fragt Mycel nur einen fremden Server an: Beim Start sieht es höchstens einmal am Tag
+in der öffentlichen Liste der Releases auf GitHub nach, ob es eine neue Version gibt, ohne
+Anmeldung und ohne Angaben über dich oder deinen Vault. Gibt es eine, erscheint ein Hinweis mit
+Link zur Seite des Release; heruntergeladen wird nichts. Abschalten lässt sich das unter
+Einstellungen → Über Mycel.
+
 Themes und CSS-Snippets aus `.obsidian/themes/` und `.obsidian/snippets/` wirken wie gewohnt.
 Alle Farben der Oberfläche laufen über dieselben CSS-Variablen; eine Vorschauseite zeigt jede
 Farbrolle mit ihrem aktuellen Wert.

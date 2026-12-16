@@ -381,6 +381,26 @@ export {
   type AppInfo,
 } from './app-info/app-info';
 export {
+  compareVersions,
+  describeUpdateCheckError,
+  isPrereleaseVersion,
+  isProjectReleasePage,
+  isUpdateCheckDue,
+  parseReleaseList,
+  parseUpdateState,
+  parseVersion,
+  pickAvailableUpdate,
+  PROJECT_RELEASES_API,
+  shouldNotifyUpdate,
+  UPDATE_CHANNELS,
+  UPDATE_CHECK_INTERVAL_MS,
+  type AvailableUpdate,
+  type ReleaseListEntry,
+  type UpdateCheckError,
+  type UpdateCheckRequest,
+  type UpdateState,
+} from './app-update/app-update';
+export {
   ErrorLog,
   formatLogArguments,
   type ErrorLogEntry,
