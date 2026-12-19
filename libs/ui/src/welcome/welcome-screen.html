@@ -1,0 +1,154 @@
+<div class="mycel-empty-state" [class.has-recent]="listLayout()">
+  <!-- Die Region steht immer da: Nur dann sagen Screenreader eine spätere Änderung an. -->
+  <p class="mycel-visually-hidden" role="status">{{ status() }}</p>
+  <header class="mycel-welcome-hero">
+    <img class="mycel-welcome-icon" src="icon.svg" alt="" width="96" height="96" />
+    <h1>{{ appName }}</h1>
+    <!-- Beim Start unsichtbar, aber da, damit der Kopf beim Wechsel nicht springt. -->
+    <p class="mycel-welcome-tagline" [class.is-quiet]="starting()">
+      @if (hasRecent() || starting()) {
+        Willkommen zurück.
+      } @else {
+        Deine Notizen bleiben Markdown-Dateien in einem Ordner, dem Vault.
+      }
+    </p>
+  </header>
+  @if (listLayout()) {
+    <section
+      class="mycel-recent"
+      [class.is-waiting]="waiting()"
+      aria-labelledby="mycel-recent-title"
+    >
+      <h2 id="mycel-recent-title">Zuletzt geöffnet</h2>
+      <ul>
+        @if (waiting()) {
+          <li class="mycel-recent-item is-latest is-placeholder" aria-hidden="true">
+            <span class="mycel-recent-open">
+              <span class="mycel-vault-avatar"></span>
+              <span class="mycel-recent-text">
+                <span class="mycel-recent-name"></span>
+                <span class="mycel-recent-path"></span>
+              </span>
+            </span>
+          </li>
+        }
+        @for (vault of vaults(); track vault.path; let index = $index, first = $first) {
+          <li
+            class="mycel-recent-item"
+            [class.is-latest]="first"
+            [class.is-missing]="vault.missing"
+            [class.is-opening]="vault.path === openingPath()"
+            (focusin)="activeRow.set(index)"
+            (keydown)="navigate($event, index)"
+          >
+            <button
+              type="button"
+              class="mycel-recent-open"
+              [attr.tabindex]="index === activeIndex() ? 0 : -1"
+              [attr.data-path]="vault.path"
+              [attr.title]="vault.path"
+              [attr.aria-disabled]="vault.missing ? 'true' : null"
+              [attr.aria-describedby]="vault.missing ? 'mycel-missing-' + index : null"
+              [attr.aria-busy]="vault.path === openingPath() ? 'true' : null"
+              [disabled]="opening()"
+              (click)="launch(vault)"
+            >
+              <span
+                class="mycel-vault-avatar"
+                aria-hidden="true"
+                [style.--mycel-avatar-tint]="'var(--mycel-vault-tint-' + vault.tint + ')'"
+                >{{ vault.initial }}</span
+              >
+              <span class="mycel-recent-text">
+                <span class="mycel-recent-name">{{ vault.name }}</span>
+                <span class="mycel-recent-path">{{ vault.shortPath }}</span>
+                @if (vault.missing) {
+                  <span class="mycel-recent-problem" [id]="'mycel-missing-' + index">{{
+                    missingMessage
+                  }}</span>
+                }
+              </span>
+              <span class="mycel-recent-side">
+                @if (vault.path === openingPath()) {
+                  <!-- Gesagt wird es von der Region oben; hier nur zum Sehen. -->
+                  <span class="mycel-recent-opening" aria-hidden="true"
+                    ><span class="mycel-recent-spinner"></span>Wird geöffnet …</span
+                  >
+                } @else {
+                  <span class="mycel-recent-time" [attr.title]="vault.openedExact">{{
+                    vault.opened
+                  }}</span>
+                  @if (first && !vault.missing) {
+                    <span class="mycel-recent-cta"
+                      >Öffnen <span class="mycel-recent-cta-icon" myIcon="arrow-right"></span
+                    ></span>
+                  }
+                }
+              </span>
+            </button>
+            <button
+              type="button"
+              class="mycel-recent-forget"
+              [attr.tabindex]="index === activeIndex() ? 0 : -1"
+              [attr.aria-label]="'„' + vault.name + '“ aus der Liste entfernen'"
+              [attr.title]="'Aus der Liste entfernen (der Ordner bleibt)'"
+              [disabled]="opening()"
+              (click)="drop(index)"
+            >
+              <span class="mycel-recent-forget-icon" myIcon="x"></span>
+              @if (vault.missing) {
+                <span class="mycel-recent-forget-label">Entfernen</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  @if (!starting()) {
+    @if (canOpen()) {
+      @if (hasRecent()) {
+        <div class="mycel-welcome-actions">
+          <button type="button" [disabled]="opening()" (click)="open.emit()">Vault öffnen …</button>
+          <button type="button" [disabled]="opening()" (click)="create.emit()">
+            Neuen Vault anlegen …
+          </button>
+        </div>
+      } @else {
+        <div class="mycel-welcome-actions is-cards">
+          <button
+            type="button"
+            class="mycel-welcome-card mod-cta"
+            [disabled]="opening()"
+            (click)="open.emit()"
+          >
+            <span class="mycel-welcome-card-icon" myIcon="folder-open"></span>
+            <span class="mycel-welcome-card-title">Vault öffnen …</span>
+            <span class="mycel-welcome-card-text">
+              Ein Ordner mit Markdown-Dateien, auch ein bestehender Vault.
+            </span>
+          </button>
+          <button
+            type="button"
+            class="mycel-welcome-card"
+            [disabled]="opening()"
+            (click)="create.emit()"
+          >
+            <span class="mycel-welcome-card-icon" myIcon="folder-plus"></span>
+            <span class="mycel-welcome-card-title">Neuen Vault anlegen …</span>
+            <span class="mycel-welcome-card-text">Legt einen leeren Ordner an.</span>
+          </button>
+        </div>
+      }
+    } @else {
+      <p class="mycel-welcome-hint">Vaults lassen sich nur in der Desktop-App öffnen.</p>
+    }
+    @if (!hasRecent()) {
+      <ul class="mycel-welcome-facts">
+        @for (fact of facts; track fact.icon) {
+          <li><span class="mycel-welcome-fact-icon" [myIcon]="fact.icon"></span>{{ fact.text }}</li>
+        }
+      </ul>
+    }
+  }
+</div>

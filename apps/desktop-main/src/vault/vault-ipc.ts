@@ -12,7 +12,8 @@ import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { FsVaultAdapter } from './fs-vault-adapter';
 import { isInside } from './is-inside';
-import type { RecentVaults } from './recent-vaults';
+import { withFolderState } from './recent-folders';
+import { isRecentVault, type RecentVaults } from './recent-vaults';
 import { watchVault, type VaultWatch, type WatchVaultOptions } from './vault-watcher';
 
 /** Der Teil von `WebContents`, den die Vault-Brücke braucht. */
@@ -199,9 +200,22 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
   ipcMain.handle(VAULT_CHANNELS.openInSystem, (event, vaultPath) =>
     openInSystem(event.sender, vaultPath),
   );
-  ipcMain.handle(VAULT_CHANNELS.recent, async () => [...((await options.recent?.list()) ?? [])]);
+  // `exists` kommt nur hier dazu und wird nie gespeichert (siehe `RecentVault.exists`).
+  ipcMain.handle(VAULT_CHANNELS.recent, async () =>
+    withFolderState((await options.recent?.list()) ?? []),
+  );
   ipcMain.handle(VAULT_CHANNELS.forgetRecent, async (_event, vaultPath) => {
     if (typeof vaultPath === 'string') await options.recent?.forget(vaultPath);
+  });
+  ipcMain.handle(VAULT_CHANNELS.restoreRecent, async (_event, entry) => {
+    // Vom Renderer kommt nur Text; was keinem Eintrag gleicht, wird übergangen.
+    if (isRecentVault(entry)) {
+      await options.recent?.restore({
+        path: entry.path,
+        name: entry.name,
+        openedAt: entry.openedAt,
+      });
+    }
   });
 
   return {
@@ -219,6 +233,7 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       ipcMain.removeHandler(VAULT_CHANNELS.openInSystem);
       ipcMain.removeHandler(VAULT_CHANNELS.recent);
       ipcMain.removeHandler(VAULT_CHANNELS.forgetRecent);
+      ipcMain.removeHandler(VAULT_CHANNELS.restoreRecent);
       await Promise.all([...sessions.keys()].map(closeSession));
     },
   };

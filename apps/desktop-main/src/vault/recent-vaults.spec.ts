@@ -61,6 +61,51 @@ describe('RecentVaults', () => {
     expect((await create().list()).map((entry) => entry.path)).toEqual(['/vaults/a']);
   });
 
+  it('puts a restored vault back where its time says, so the start vault stays the same', async () => {
+    const recent = create();
+    await recent.add('/vaults/a', 'a');
+    await recent.add('/vaults/b', 'b');
+    await recent.add('/vaults/c', 'c');
+    const [c, b] = await recent.list();
+    await recent.forget('/vaults/b');
+
+    await recent.restore(b!);
+
+    expect((await create().list()).map((entry) => entry.path)).toEqual([
+      c!.path,
+      '/vaults/b',
+      '/vaults/a',
+    ]);
+  });
+
+  it('does not duplicate a restored vault that was opened again in the meantime', async () => {
+    const recent = create();
+    await recent.add('/vaults/a', 'a');
+    const [old] = await recent.list();
+    await recent.forget('/vaults/a');
+    await recent.add('/vaults/a', 'a');
+
+    await recent.restore(old!);
+
+    const list = await create().list();
+    expect(list).toHaveLength(1);
+    expect(list[0]!.openedAt).toBeGreaterThan(old!.openedAt);
+  });
+
+  it('keeps the limit when it restores into a full list', async () => {
+    const recent = create();
+    await recent.add('/vaults/alt', 'alt');
+    const [alt] = await recent.list();
+    await recent.forget('/vaults/alt');
+    for (let i = 0; i < 10; i++) await recent.add(`/vaults/${i}`, String(i));
+
+    await recent.restore(alt!);
+
+    const list = await create().list();
+    expect(list).toHaveLength(10);
+    expect(list.map((entry) => entry.path)).not.toContain('/vaults/alt');
+  });
+
   it('treats an unreadable file as an empty list and rewrites it', async () => {
     const recent = create();
     await recent.add('/vaults/a', 'a');

@@ -10,7 +10,7 @@ interface RecentFile {
   readonly vaults: readonly RecentVault[];
 }
 
-function isRecentVault(value: unknown): value is RecentVault {
+export function isRecentVault(value: unknown): value is RecentVault {
   if (typeof value !== 'object' || value === null) return false;
   const entry = value as Record<string, unknown>;
   return (
@@ -49,6 +49,22 @@ export class RecentVaults {
     const entry: RecentVault = { path: vaultPath, name, openedAt: this.now() };
     const others = (this.cache ?? []).filter((other) => other.path !== vaultPath);
     this.cache = [entry, ...others].slice(0, MAX_RECENT);
+    await this.persist();
+  }
+
+  /**
+   * Setzt einen entfernten Eintrag wieder ein, mit seinem alten Zeitpunkt: Die Reihenfolge bleibt,
+   * wie sie war, und der Vault, der beim Start aufgeht, bleibt derselbe. Ein Eintrag, der schon
+   * wieder da ist (der Vault wurde inzwischen geöffnet), wird nicht verdoppelt, sondern behält
+   * den jüngeren Zeitpunkt.
+   */
+  async restore(entry: RecentVault): Promise<void> {
+    await this.load();
+    const current = this.cache ?? [];
+    const existing = current.find((other) => other.path === entry.path);
+    if (existing && existing.openedAt >= entry.openedAt) return;
+    const others = current.filter((other) => other.path !== entry.path);
+    this.cache = [...others, entry].sort((a, b) => b.openedAt - a.openedAt).slice(0, MAX_RECENT);
     await this.persist();
   }
 

@@ -16,6 +16,7 @@ import {
   VaultSession,
   WindowChrome,
 } from '@mycel/ui';
+import { WelcomeScreen } from '@mycel/ui/welcome';
 
 /**
  * App-Shell: Ribbon, Seitenleisten, Hauptbereich, Statusleiste.
@@ -26,7 +27,7 @@ import {
  */
 @Component({
   selector: 'my-root',
-  imports: [Sidedock, SplitPane],
+  imports: [Sidedock, SplitPane, WelcomeScreen],
   templateUrl: './app.html',
   styleUrl: './app.css',
   encapsulation: ViewEncapsulation.None,
@@ -45,16 +46,18 @@ export class App {
   private readonly ribbon = viewChild.required<ElementRef<HTMLElement>>('ribbon');
   private readonly statusBar = viewChild.required<ElementRef<HTMLElement>>('statusBar');
 
-  protected readonly appName = 'Mycel';
-
   /**
-   * Solange der letzte Vault noch aufgeht, zeigt die Startseite nichts an; sonst blitzt sie beim
-   * Start kurz auf, obwohl gleich der Vault erscheint (Bauplan 9.1, Punkt 8).
+   * Solange der letzte Vault noch aufgeht, zeigt die Startseite nur Titel und die Karte dieses
+   * Vaults („Wird geöffnet …“); sonst blitzt die ganze Seite beim Start kurz auf, obwohl gleich
+   * der Vault erscheint (Bauplan 9.1, Punkt 8).
    */
   protected readonly starting = signal(this.session.canOpen);
+  /** Heimatordner für die Pfade der Startseite („~/Notizen“); leer, bis der Main-Prozess ihn nennt. */
+  protected readonly homeDir = signal('');
 
   constructor() {
     afterNextRender(() => void this.openLastVault());
+    void this.issues.appInfo().then((info) => this.homeDir.set(info?.homeDir ?? ''));
   }
 
   protected openVault(): void {
@@ -71,6 +74,10 @@ export class App {
 
   protected forgetRecent(path: string): void {
     void this.session.forgetRecent(path);
+  }
+
+  protected refreshRecent(): void {
+    void this.session.refreshRecent();
   }
 
   protected reportError(message: string): void {

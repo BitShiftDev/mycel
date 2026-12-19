@@ -55,6 +55,10 @@ function fakeBridge(adapter: MemoryVaultAdapter, recent: RecentVault[] = []) {
         1,
       );
     },
+    restoreRecent: async (vault) => {
+      recent.push(vault);
+      recent.sort((a, b) => b.openedAt - a.openedAt);
+    },
     onCloseRequest: (handler) => {
       closeHandlers.push(handler);
       return () => closeHandlers.splice(closeHandlers.indexOf(handler), 1);
@@ -324,6 +328,9 @@ describe('VaultSession', () => {
     expect(session.layout()?.main.children).toHaveLength(1);
   });
   describe('last vault', () => {
+    // Entfernen zeigt einen Hinweis; er soll nicht in den nächsten Test hinüberreichen.
+    afterEach(() => document.querySelector('.notice-container')?.remove());
+
     const entry = (path: string, openedAt: number): RecentVault => ({
       path,
       name: path,
@@ -340,6 +347,72 @@ describe('VaultSession', () => {
 
       expect(opened).toEqual(['/vaults/neu']);
       expect(session.info()?.root).toBe('/vaults/neu');
+    });
+
+    it('skips an entry whose folder is gone and opens the next one', async () => {
+      const { session, shell, opened } = setup({ 'a.md': 'A' }, [
+        { ...entry('/vaults/weg', 3), exists: false },
+        { ...entry('/vaults/da', 2), exists: true },
+        entry('/vaults/alt', 1),
+      ]);
+
+      await session.openLast(shell);
+
+      expect(opened).toEqual(['/vaults/da']);
+      expect(session.error()).toBeNull();
+    });
+
+    it('stays on the start page without a banner when every folder is gone', async () => {
+      const { session, shell, opened } = setup({}, [
+        { ...entry('/vaults/a', 2), exists: false },
+        { ...entry('/vaults/b', 1), exists: false },
+      ]);
+
+      await session.openLast(shell);
+
+      // Die Karten sagen selbst „Ordner nicht gefunden“; ein Banner wäre dieselbe Meldung doppelt.
+      expect(opened).toEqual([]);
+      expect(session.error()).toBeNull();
+      expect(session.info()).toBeNull();
+    });
+
+    it('treats an entry without a verdict as present', async () => {
+      const { session, shell, opened } = setup({}, [entry('/vaults/netz', 1)]);
+
+      await session.openLast(shell);
+
+      expect(opened).toEqual(['/vaults/netz']);
+    });
+
+    it('names the folder that is opening while it opens, and reads the list again after', async () => {
+      const { session, shell, bridge } = setup({ 'a.md': 'A' }, [entry('/vaults/a', 1)]);
+      let reads = 0;
+      const recent = bridge.recent.bind(bridge);
+      bridge.recent = async () => (reads++, recent());
+      const seen: (string | null)[] = [];
+      const open = bridge.open.bind(bridge);
+      bridge.open = async (path) => {
+        seen.push(session.openingPath());
+        return open(path);
+      };
+
+      await session.open(shell, '/vaults/a');
+
+      expect(seen).toEqual(['/vaults/a']);
+      expect(session.openingPath()).toBeNull();
+      expect(session.opening()).toBe(false);
+      expect(reads).toBe(1);
+    });
+
+    it('reads the list again after a failed open, so a vanished folder shows up', async () => {
+      const { session, shell, bridge } = setup({}, [entry('/vaults/fehlt', 1)]);
+      bridge.recent = async () => [{ ...entry('/vaults/fehlt', 1), exists: false }];
+
+      await session.open(shell, '/vaults/fehlt');
+
+      expect(session.error()).toContain('existiert nicht');
+      expect(session.openingPath()).toBeNull();
+      expect(session.recent()[0]?.exists).toBe(false);
     });
 
     it('stays on the start page when no vault was used before', async () => {
@@ -362,6 +435,27 @@ describe('VaultSession', () => {
       await session.forgetRecent('/vaults/b');
 
       expect(session.recent().map((vault) => vault.path)).toEqual(['/vaults/a']);
+    });
+
+    it('offers to undo dropping a vault and puts it back where it was', async () => {
+      const { session } = setup({}, [entry('/vaults/a', 2), entry('/vaults/b', 1)]);
+      await session.openLast({
+        ribbonEl: document.createElement('div'),
+        statusBarEl: document.createElement('div'),
+      });
+
+      await session.forgetRecent('/vaults/a');
+      const notice = [...document.querySelectorAll<HTMLElement>('.notice')].find((el) =>
+        el.textContent?.includes('aus der Liste entfernt'),
+      );
+      expect(notice?.textContent).toContain('„/vaults/a“ aus der Liste entfernt');
+      expect(session.recent().map((vault) => vault.path)).toEqual(['/vaults/b']);
+
+      notice!.querySelector<HTMLButtonElement>('button')!.click();
+
+      await vi.waitFor(() =>
+        expect(session.recent().map((vault) => vault.path)).toEqual(['/vaults/a', '/vaults/b']),
+      );
     });
   });
 

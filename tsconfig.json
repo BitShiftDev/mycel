@@ -21,6 +21,7 @@
       "@mycel/compat-obsidian": ["./libs/compat-obsidian/src/index.ts"],
       "@mycel/worker": ["./libs/worker/src/index.ts"],
       "@mycel/ui": ["./libs/ui/src/index.ts"],
+      "@mycel/ui/welcome": ["./libs/ui/src/welcome/index.ts"],
       "@mycel/icons": ["./libs/icons/src/index.ts"]
     }
   },

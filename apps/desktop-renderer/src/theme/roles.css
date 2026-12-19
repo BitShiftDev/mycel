@@ -185,6 +185,16 @@ body {
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);
   --mycel-canvas-edge: var(--text-faint);
+  /*
+   * Töne der Vault-Avatare auf der Startseite (Bauplan 9.1, Punkt 8): Der Name eines Vaults wählt
+   * einen der sechs, damit man ihn in der Liste wiedererkennt. Standard sind Farben der Palette.
+   */
+  --mycel-vault-tint-1: var(--color-green);
+  --mycel-vault-tint-2: var(--color-blue);
+  --mycel-vault-tint-3: var(--color-purple);
+  --mycel-vault-tint-4: var(--color-orange);
+  --mycel-vault-tint-5: var(--color-cyan);
+  --mycel-vault-tint-6: var(--color-pink);
   /* Stärke der Browser-Icons in Eingabefeldern (Datumsauswahl), gedämpft wie die übrigen Icons. */
   --mycel-picker-icon-opacity: 0.6;
   /*

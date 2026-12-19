@@ -1,0 +1,267 @@
+/*
+ * Startseite ohne Vault (Bauplan 9.1, Punkt 8). Farben und Ecken nur über Rollen; der Avatar-Ton
+ * kommt als `--mycel-avatar-tint` aus den Rollen `--mycel-vault-tint-1…6`.
+ */
+.workspace-split.mycel-welcome {
+  position: relative;
+  flex: 1;
+  display: flex;
+  overflow: auto;
+  /* Ein zarter Verlauf statt einer flachen Fläche (Bauplan 9.1, Punkt 8). */
+  background: linear-gradient(
+    180deg,
+    var(--background-primary),
+    color-mix(in oklab, var(--background-primary) 55%, var(--background-secondary))
+  );
+}
+
+/*
+ * Pilzgeflecht als Stimmung: eigene Zeichnung nach dem Motiv des App-Icons, nur zwei Ecken, matt,
+ * ohne Klicks. Es ist eine Maske (nur die Deckkraft zählt, die Farbe der Zeichnung nicht) über der
+ * Akzentrolle und folgt so Themes und dem Dunkelmodus. Als Maske statt als Element im Template,
+ * damit es das Startbundle kaum vergrößert und nicht im DOM steht (Bauplan 9.1, Punkt 8).
+ */
+.workspace-split.mycel-welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--text-accent);
+  opacity: 0.1;
+  pointer-events: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'%3E%3Cg fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M60 540C100 490 150 465 215 455M215 455C250 450 270 420 280 380M215 455C235 480 250 520 300 545M60 540C40 480 50 420 15 370M130 500C150 530 140 570 165 600'/%3E%3Cpath d='M745 65C705 105 665 125 610 135M610 135C575 142 555 170 550 210M610 135C595 108 600 70 570 35M745 65C770 110 762 160 800 190M680 115C700 150 722 158 745 195'/%3E%3C/g%3E%3Cg fill='currentColor'%3E%3Ccircle cx='60' cy='540' r='8'/%3E%3Ccircle cx='215' cy='455' r='6'/%3E%3Ccircle cx='280' cy='380' r='4'/%3E%3Ccircle cx='300' cy='545' r='4'/%3E%3Ccircle cx='15' cy='370' r='4'/%3E%3Ccircle cx='745' cy='65' r='8'/%3E%3Ccircle cx='610' cy='135' r='6'/%3E%3Ccircle cx='550' cy='210' r='4'/%3E%3Ccircle cx='570' cy='35' r='4'/%3E%3Ccircle cx='745' cy='195' r='4'/%3E%3C/g%3E%3C/svg%3E")
+    center / cover no-repeat;
+}
+
+/*
+ * `margin: auto` zentriert, ohne oben abzuschneiden, wenn das Fenster niedriger ist als der Inhalt.
+ * Das Polster unten schiebt den Inhalt leicht über die Mitte (der Blick liegt oben).
+ */
+.mycel-empty-state {
+  position: relative;
+  margin: auto;
+  padding: 32px 24px calc(32px + 10vh);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.mycel-empty-state h1 {
+  margin: 8px 0 4px;
+  color: var(--text-normal);
+}
+
+/* Das App-Icon ist ein Bild mit eigener Fläche (build/icon.svg), kein Teil der Rollen. */
+.mycel-welcome-icon {
+  display: block;
+  margin: 0 auto;
+}
+
+.mycel-welcome-tagline {
+  margin: 0;
+}
+
+.mycel-welcome-hint {
+  max-width: 360px;
+  margin: 20px auto 0;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+}
+
+/* Die Teile kommen nacheinander herein; `prefers-reduced-motion` kürzt das global auf null. */
+@keyframes mycel-welcome-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.mycel-welcome-hero,
+.mycel-recent,
+.mycel-welcome-actions,
+.mycel-welcome-facts {
+  animation: mycel-welcome-rise 360ms ease-out backwards;
+}
+
+.mycel-recent,
+.mycel-welcome-actions {
+  animation-delay: 90ms;
+}
+
+.mycel-welcome-facts {
+  animation-delay: 180ms;
+}
+
+/*
+ * Mit Vaults zeigt ein breites Fenster Kopf und Liste nebeneinander, ein schmales stapelt sie:
+ * Kopf, Liste, dann die kleinen Einstiege (Bauplan 9.1, Punkt 8).
+ */
+@media (min-width: 900px) {
+  .mycel-empty-state.has-recent {
+    display: grid;
+    grid-template-areas:
+      'hero recent'
+      'actions recent';
+    grid-template-columns: 280px minmax(0, 520px);
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 64px;
+    text-align: left;
+  }
+
+  .has-recent .mycel-welcome-hero {
+    grid-area: hero;
+    align-self: end;
+  }
+
+  .has-recent .mycel-welcome-icon {
+    margin: 0;
+  }
+
+  .has-recent .mycel-recent {
+    grid-area: recent;
+    align-self: center;
+    margin-top: 0;
+  }
+
+  .has-recent .mycel-welcome-actions {
+    grid-area: actions;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: start;
+  }
+}
+
+/* Zwei kleine Einstiege neben der Liste; ohne frühere Vaults werden daraus große Karten. */
+.mycel-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.mycel-welcome-actions:not(.is-cards) button {
+  padding: 8px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-welcome-actions:not(.is-cards) button:hover:not(:disabled) {
+  background: var(--interactive-hover);
+}
+
+.mycel-welcome-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Erststart: Was ein Klick tut, steht in der Karte; der erste Einstieg trägt den Akzent. */
+.mycel-welcome-actions.is-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(560px, 100%);
+  margin: 28px auto 0;
+  text-align: left;
+}
+
+@media (max-width: 520px) {
+  .mycel-welcome-actions.is-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mycel-welcome-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.mycel-welcome-card.mod-cta {
+  border-color: color-mix(
+    in oklab,
+    var(--interactive-accent) 45%,
+    var(--background-modifier-border)
+  );
+}
+
+.mycel-welcome-card:hover:not(:disabled),
+.mycel-welcome-card:focus-visible {
+  border-color: var(--interactive-accent);
+  background: var(--background-secondary-alt);
+}
+
+.mycel-welcome-card:focus-visible {
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
+  outline-offset: var(--mycel-focus-ring-offset);
+}
+
+.mycel-welcome-card-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-m);
+  background: color-mix(in oklab, var(--interactive-accent) 14%, var(--background-secondary));
+  color: var(--text-accent);
+}
+
+.mycel-welcome-card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mycel-welcome-card-title {
+  font-weight: 600;
+}
+
+.mycel-welcome-card-text {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Vier Argumente in einer Leiste; sie brechen um, statt zu schrumpfen. */
+.mycel-welcome-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  max-width: 640px;
+  margin: 28px auto 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  list-style: none;
+}
+
+.mycel-welcome-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mycel-welcome-fact-icon {
+  display: inline-grid;
+  color: var(--text-faint);
+}
+
+.mycel-welcome-fact-icon svg {
+  width: 16px;
+  height: 16px;
+}

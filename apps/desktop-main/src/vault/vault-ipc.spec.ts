@@ -5,7 +5,7 @@ import {
   type VaultInfo,
   type VaultOpenMode,
 } from '@mycel/core';
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -180,11 +180,42 @@ describe('registerVaultIpc', () => {
 
     await invoke(VAULT_CHANNELS.open, root);
     await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([
-      { path: root, name: path.basename(root), openedAt: expect.any(Number) },
+      { path: root, name: path.basename(root), openedAt: expect.any(Number), exists: true },
     ]);
 
     await invoke(VAULT_CHANNELS.forgetRecent, root);
     await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
+  });
+
+  it('reports whether the folder of a recent vault still exists, without storing it', async () => {
+    const file = path.join(root, '..', `${path.basename(root)}-vaults.json`);
+    const gone = path.join(root, 'verschwunden');
+    await mkdir(gone);
+    const recent = new RecentVaults(file);
+    const { invoke } = setup(gone, recent);
+    await invoke(VAULT_CHANNELS.open, gone);
+    await rm(gone, { recursive: true });
+
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([
+      { path: gone, name: 'verschwunden', openedAt: expect.any(Number), exists: false },
+    ]);
+    // Der Zustand ist nur für die Anzeige: Die Datei im Profil bleibt davon unberührt.
+    expect(await readFile(file, 'utf8')).not.toContain('exists');
+  });
+
+  it('restores a forgotten vault and ignores entries that are no vaults', async () => {
+    const recent = new RecentVaults(path.join(root, '..', `${path.basename(root)}-vaults.json`));
+    const { invoke } = setup(root, recent);
+    await invoke(VAULT_CHANNELS.open, root);
+    const [entry] = (await invoke(VAULT_CHANNELS.recent)) as { path: string }[];
+    await invoke(VAULT_CHANNELS.forgetRecent, root);
+
+    await invoke(VAULT_CHANNELS.restoreRecent, { path: 5 });
+    await invoke(VAULT_CHANNELS.restoreRecent, null);
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([]);
+
+    await invoke(VAULT_CHANNELS.restoreRecent, entry);
+    await expect(invoke(VAULT_CHANNELS.recent)).resolves.toEqual([entry]);
   });
 
   it('does not remember a folder that could not be opened', async () => {

@@ -61,7 +61,42 @@ test('der letzte Vault öffnet beim Start, Schließen sichert Layout und Text', 
   }
 });
 
-test('fehlt der Ordner des letzten Vaults, bleibt die Startseite mit Hinweis und Liste', async () => {
+/**
+ * Bauplan 9.1, Punkt 8: Fehlt der Ordner des jüngsten Vaults, geht der nächste auf, statt am
+ * fehlenden zu scheitern. Früher blieb die Startseite mit einem Banner „existiert nicht“.
+ */
+test('fehlt der Ordner des jüngsten Vaults, öffnet der nächste vorhandene', async () => {
+  const gone = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-gone-vault-'));
+  const there = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-there-vault-'));
+  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-gone-profile-'));
+  try {
+    await writeFile(path.join(there, 'Hier.md'), 'Hier');
+    await rm(gone, { recursive: true, force: true });
+    const day = 24 * 60 * 60 * 1000;
+    await writeFile(
+      path.join(profile, 'vaults.json'),
+      JSON.stringify({
+        version: 1,
+        vaults: [
+          { path: gone, name: path.basename(gone), openedAt: Date.now() - day },
+          { path: there, name: path.basename(there), openedAt: Date.now() - 2 * day },
+        ],
+      }),
+    );
+
+    const app = await launchMycel(profile);
+    const window = await app.firstWindow();
+    await expect(window.locator('.mod-left-split [data-path="Hier.md"]')).toBeVisible();
+    await expect(window.locator('.mycel-empty-state')).toHaveCount(0);
+    await expect(window.getByRole('alert')).toHaveCount(0);
+    await closeWindow(app);
+  } finally {
+    await rm(there, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+test('fehlen alle Ordner, bleibt die Startseite, ohne Banner, und die Karte sagt warum', async () => {
   const vault = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-gone-vault-'));
   const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-gone-profile-'));
   try {
@@ -82,9 +117,11 @@ test('fehlt der Ordner des letzten Vaults, bleibt die Startseite mit Hinweis und
 
     app = await launchMycel(profile);
     window = await app.firstWindow();
-    await expect(window.getByRole('alert')).toContainText('existiert nicht');
     const name = path.basename(vault);
     await expect(window.locator('.mycel-recent-name')).toHaveText([name]);
+    // Die Karte nennt Befund und nächsten Schritt; ein Banner dazu wäre dieselbe Meldung doppelt.
+    await expect(window.locator('.mycel-recent-problem')).toContainText('Ordner nicht gefunden');
+    await expect(window.getByRole('alert')).toHaveCount(0);
 
     await window.getByRole('button', { name: `„${name}“ aus der Liste entfernen` }).click();
     await expect(window.locator('.mycel-recent')).toHaveCount(0);

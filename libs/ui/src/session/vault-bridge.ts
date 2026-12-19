@@ -25,6 +25,11 @@ export interface VaultBridge {
   /** Nimmt einen Vault aus der Liste der zuletzt geöffneten. */
   forgetRecent(path: string): Promise<void>;
   /**
+   * Setzt einen entfernten Eintrag wieder in die Liste (Rückgängig). Fehlt die Methode, bietet die
+   * Startseite beim Entfernen kein Rückgängig an.
+   */
+  restoreRecent?(vault: RecentVault): Promise<void>;
+  /**
    * Zeigt einen Eintrag des Vaults (vault-relativer Pfad, `/` für den Ordner selbst) im
    * Dateimanager des Systems. Fehlt die Methode, gibt es den Menüpunkt nicht.
    */

@@ -8,71 +8,22 @@
         <my-split-pane class="mod-root" [split]="layout.main" />
         <my-sidedock [dock]="layout.right" />
       } @else {
-        <div class="workspace-split mod-vertical mod-root mycel-welcome">
-          <div class="mycel-empty-state">
-            <img class="mycel-welcome-icon" src="icon.svg" alt="" width="96" height="96" />
-            <h1>{{ appName }}</h1>
-            @if (!starting()) {
-              <p class="mycel-welcome-tagline">
-                Deine Notizen bleiben Markdown-Dateien in einem Ordner, dem Vault.
-              </p>
-              @if (session.opening()) {
-                <p role="status">Vault wird geöffnet …</p>
-              }
-              @if (session.canOpen) {
-                <div class="mycel-welcome-actions">
-                  <button
-                    type="button"
-                    class="mod-cta"
-                    [disabled]="session.opening()"
-                    (click)="openVault()"
-                  >
-                    Vault öffnen …
-                  </button>
-                  <button type="button" [disabled]="session.opening()" (click)="createVault()">
-                    Neuen Vault anlegen …
-                  </button>
-                </div>
-              } @else {
-                <p class="mycel-welcome-hint">Vaults lassen sich nur in der Desktop-App öffnen.</p>
-              }
-              @if (session.recent().length > 0) {
-                <section class="mycel-recent" aria-labelledby="mycel-recent-title">
-                  <h2 id="mycel-recent-title">Zuletzt geöffnet</h2>
-                  <ul>
-                    @for (vault of session.recent(); track vault.path) {
-                      <li>
-                        <button
-                          type="button"
-                          class="mycel-recent-open"
-                          [disabled]="session.opening()"
-                          (click)="openRecent(vault.path)"
-                        >
-                          <span class="mycel-recent-name">{{ vault.name }}</span>
-                          <span class="mycel-recent-path">{{ vault.path }}</span>
-                        </button>
-                        <button
-                          type="button"
-                          class="mycel-recent-forget"
-                          [attr.aria-label]="'„' + vault.name + '“ aus der Liste entfernen'"
-                          [attr.title]="'Aus der Liste entfernen (der Ordner bleibt)'"
-                          (click)="forgetRecent(vault.path)"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    }
-                  </ul>
-                </section>
-              } @else if (session.canOpen) {
-                <p class="mycel-welcome-hint">
-                  Ein neuer Vault ist ein leerer Ordner; ein vorhandener Ordner mit Markdown-Dateien
-                  lässt sich direkt öffnen.
-                </p>
-              }
-            }
-          </div>
-        </div>
+        <!-- Eigener Einstieg und @defer: Die Startseite lädt als Chunk nach, nicht im Startbundle. -->
+        @defer (on immediate) {
+          <my-welcome-screen
+            [recent]="session.recent()"
+            [opening]="session.opening()"
+            [openingPath]="session.openingPath()"
+            [starting]="starting()"
+            [canOpen]="session.canOpen"
+            [homeDir]="homeDir()"
+            (open)="openVault()"
+            (create)="createVault()"
+            (openRecent)="openRecent($event)"
+            (forget)="forgetRecent($event)"
+            (refresh)="refreshRecent()"
+          />
+        }
       }
     </div>
   </div>

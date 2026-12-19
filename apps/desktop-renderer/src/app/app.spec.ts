@@ -122,13 +122,15 @@ describe('App', () => {
     await fixture.whenStable();
 
     await vi.waitFor(() => expect(root.querySelector('.mycel-welcome-actions')).not.toBeNull());
-    const labels = [...root.querySelectorAll('.mycel-welcome-actions button')].map((button) =>
-      button.textContent?.trim(),
+    const labels = [...root.querySelectorAll('.mycel-welcome-card-title')].map((title) =>
+      title.textContent?.trim(),
     );
     expect(labels).toEqual(['Vault öffnen …', 'Neuen Vault anlegen …']);
     expect(root.querySelector('.mycel-welcome-icon')?.getAttribute('alt')).toBe('');
-    // Ohne frühere Vaults erklärt die Seite, was ein Vault ist.
-    expect(root.querySelector('.mycel-welcome-hint')?.textContent).toContain('leerer Ordner');
+    // Ohne frühere Vaults erklärt jede Karte, was der Klick tut.
+    expect(root.querySelector('.mycel-welcome-card-text')?.textContent).toContain(
+      'Markdown-Dateien',
+    );
 
     root.querySelector<HTMLButtonElement>('.mycel-welcome-actions button.mod-cta')!.click();
     await vi.waitFor(() => expect(modes).toEqual(['open']));

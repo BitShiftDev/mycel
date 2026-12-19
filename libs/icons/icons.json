@@ -657,5 +657,11 @@
     "group": "Bases",
     "meaning": "Tabelle, Base",
     "idea": "Querformat mit abgesetzter Kopfzeile und einer Spaltenlinie darunter"
+  },
+  "hard-drive": {
+    "wave": 3,
+    "group": "Dateien",
+    "meaning": "Lokaler Datenträger, läuft ohne Netz",
+    "idea": "flaches Laufwerk mit Anzeigepunkt und Schlitz in der Front"
   }
 }

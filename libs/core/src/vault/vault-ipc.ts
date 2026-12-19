@@ -22,6 +22,11 @@ export const VAULT_CHANNELS = {
   /** Renderer → Main: einen Vault aus der Liste der zuletzt geöffneten entfernen (Pfad). */
   forgetRecent: 'mycel:vault:forget-recent',
   /**
+   * Renderer → Main: einen eben entfernten Eintrag ({@link RecentVault}) wieder einsetzen, an die
+   * Stelle, die sein Zeitpunkt vorgibt (Rückgängig beim Entfernen, Bauplan 9.1, Punkt 8).
+   */
+  restoreRecent: 'mycel:vault:restore-recent',
+  /**
    * Renderer → Main: einen Eintrag des Vaults im Dateimanager des Systems zeigen (vault-relativer
    * Pfad; `/` öffnet den Vault-Ordner). Der Renderer nennt nie einen absoluten Pfad: Der
    * Main-Prozess löst ihn im Vault auf und lehnt alles ab, was hinausführt.
@@ -55,6 +60,13 @@ export interface RecentVault {
   readonly name: string;
   /** Zeitpunkt des letzten Öffnens, Millisekunden seit 1970. */
   readonly openedAt: number;
+  /**
+   * Ob der Ordner beim Abruf noch ein Verzeichnis war. Nur der Kanal {@link VAULT_CHANNELS.recent}
+   * setzt es, und nur für die Anzeige: `vaults.json` im Profil speichert es nie (es wäre beim
+   * nächsten Start veraltet). Fehlt es, gilt der Eintrag als vorhanden; ein Ordner, der nicht
+   * rechtzeitig antwortet (Netzlaufwerk), ebenso (Bauplan 9.1, Punkt 8).
+   */
+  readonly exists?: boolean;
 }
 
 /** Antwort des Renderers auf {@link VAULT_CHANNELS.closeRequest}. */

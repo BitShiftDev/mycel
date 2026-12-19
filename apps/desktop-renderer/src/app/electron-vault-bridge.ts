@@ -38,6 +38,8 @@ export function createElectronVaultBridge(): VaultBridge | null {
     recent: async () => (await ipcRenderer.invoke(VAULT_CHANNELS.recent)) as RecentVault[],
     forgetRecent: async (path) =>
       void (await ipcRenderer.invoke(VAULT_CHANNELS.forgetRecent, path)),
+    restoreRecent: async (vault) =>
+      void (await ipcRenderer.invoke(VAULT_CHANNELS.restoreRecent, vault)),
     reveal: async (path) => void (await ipcRenderer.invoke(VAULT_CHANNELS.reveal, path)),
     openInSystem: async (path) =>
       void (await ipcRenderer.invoke(VAULT_CHANNELS.openInSystem, path)),

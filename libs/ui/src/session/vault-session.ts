@@ -4,6 +4,7 @@ import {
   IconRegistry,
   MARKDOWN_VIEW_TYPE,
   MarkdownView,
+  showNotice,
   Workbench,
   Workspace,
   type WorkspaceSnapshot,
@@ -100,6 +101,12 @@ export class VaultSession {
   readonly selectionVersion = signal(0);
   readonly error = signal<string | null>(null);
   readonly opening = signal(false);
+  /**
+   * Ordner des Vaults, der gerade aufgeht; `null`, solange nichts aufgeht oder der Nutzer den
+   * Ordner im Dialog noch wählt. Die Startseite zeigt daran, welche Karte „Wird geöffnet …“ trägt
+   * (Bauplan 9.1, Punkt 8).
+   */
+  readonly openingPath = signal<string | null>(null);
   /** Solange der erste Durchlauf des Index läuft; der Vault ist währenddessen schon nutzbar. */
   readonly indexing = signal(false);
   /** Ob Vaults geöffnet werden können; nur in Electron. */
@@ -141,11 +148,14 @@ export class VaultSession {
     try {
       const target = path ?? (await bridge.choose(mode));
       if (target === null || target === this.info()?.root) return;
+      this.openingPath.set(target);
       await this.switchTo(bridge, target, shell);
     } catch (error) {
       this.error.set(`Vault konnte nicht geöffnet werden: ${messageOf(error)}`);
     } finally {
       this.opening.set(false);
+      this.openingPath.set(null);
+      // Nach jedem Versuch neu lesen: Ein Ordner, der eben noch da war, kann inzwischen fehlen.
       await this.refreshRecent();
     }
   }
@@ -188,25 +198,62 @@ export class VaultSession {
   }
 
   /**
-   * Öffnet beim Start den Vault, der zuletzt offen war. Fehlt sein Ordner, steht die Meldung im
-   * Banner, und die Startseite bietet die übrigen Vaults und das Entfernen an.
+   * Öffnet beim Start den zuletzt benutzten Vault, dessen Ordner noch da ist. Fehlt der jüngste,
+   * geht der nächste auf, statt am fehlenden zu scheitern; fehlen alle, bleibt die Startseite, und
+   * jede Karte sagt selbst „Ordner nicht gefunden“ (ein Banner dazu wäre dieselbe Meldung noch
+   * einmal). Ein Eintrag ohne `exists` (die Prüfung kam nicht rechtzeitig) gilt als vorhanden
+   * (Bauplan 9.1, Punkt 8).
    */
   async openLast(shell: ShellElements): Promise<void> {
     await this.refreshRecent();
-    const last = this.recent()[0];
+    const last = this.recent().find((vault) => vault.exists !== false);
     if (last) await this.open(shell, last.path);
   }
 
-  /** Nimmt einen Vault aus der Liste der zuletzt geöffneten, etwa weil sein Ordner fehlt. */
+  /**
+   * Nimmt einen Vault aus der Liste der zuletzt geöffneten, etwa weil sein Ordner fehlt. Das
+   * geschieht sofort; ein Hinweis bietet „Rückgängig“ an, statt vorher zu fragen (Bauplan 9.1,
+   * Punkt 8). Der Ordner selbst bleibt unberührt.
+   */
   async forgetRecent(path: string): Promise<void> {
+    const entry = this.recent().find((vault) => vault.path === path);
     try {
       await this.bridge?.forgetRecent(path);
     } finally {
       await this.refreshRecent();
     }
+    if (entry) this.offerRestore(entry);
   }
 
-  private async refreshRecent(): Promise<void> {
+  /** Setzt einen entfernten Eintrag mit seinem alten Platz wieder in die Liste. */
+  async restoreRecent(entry: RecentVault): Promise<void> {
+    try {
+      await this.bridge?.restoreRecent?.(entry);
+    } finally {
+      await this.refreshRecent();
+    }
+  }
+
+  private offerRestore(entry: RecentVault): void {
+    if (!this.bridge?.restoreRecent) return;
+    showNotice(this.document, `„${entry.name}“ aus der Liste entfernt.`, {
+      duration: 12_000,
+      action: {
+        label: 'Rückgängig',
+        run: () =>
+          void this.restoreRecent(entry).catch((error: unknown) =>
+            this.error.set(`Eintrag nicht wiederhergestellt: ${messageOf(error)}`),
+          ),
+      },
+    });
+  }
+
+  /**
+   * Liest die Liste samt `exists` neu. Die Startseite ruft es, wenn das Fenster den Fokus
+   * bekommt, denn ein Ordner kann zwischendurch verschwinden oder wieder auftauchen (Laufwerk
+   * eingehängt); ein Dauerabruf wäre dafür zu viel.
+   */
+  async refreshRecent(): Promise<void> {
     try {
       this.recent.set((await this.bridge?.recent()) ?? []);
     } catch (error) {

@@ -1,0 +1,298 @@
+/*
+ * Liste „Zuletzt geöffnet“ der Startseite (Bauplan 9.1, Punkt 8), getrennt vom Rahmen in
+ * `welcome-screen.css`, damit jede Datei unter dem Budget für Komponentenstile bleibt.
+ */
+/*
+ * Zuletzt geöffnete Vaults: ganze Zeile ist Trefferfläche, Entfernen steht daneben und zeigt sich
+ * beim Überfahren und Fokussieren. Rechts bleibt dafür immer Platz, damit nichts springt. Der
+ * jüngste Vault ist eine große Karte (`is-latest`).
+ */
+.mycel-recent {
+  width: min(520px, 100%);
+  margin: 20px auto 0;
+  text-align: left;
+}
+
+.mycel-recent h2 {
+  margin: 0 0 8px 4px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.mycel-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mycel-recent-item {
+  position: relative;
+  display: flex;
+}
+
+.mycel-recent-item.is-latest {
+  margin-bottom: 8px;
+}
+
+.mycel-recent button {
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-recent button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mycel-recent-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 44px 8px 12px;
+  border-radius: var(--radius-m);
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.mycel-recent-open:hover:not(:disabled, [aria-disabled='true']),
+.mycel-recent-open:focus-visible {
+  background: var(--background-modifier-hover);
+}
+
+.is-latest .mycel-recent-open {
+  gap: 16px;
+  padding: 16px 48px 16px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-secondary);
+}
+
+.is-latest .mycel-recent-open:hover:not(:disabled, [aria-disabled='true']),
+.is-latest .mycel-recent-open:focus-visible {
+  border-color: var(--interactive-accent);
+  background: var(--background-secondary-alt);
+}
+
+.mycel-recent button:focus-visible {
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
+  outline-offset: calc(-1 * var(--mycel-focus-ring-width));
+}
+
+.mycel-vault-avatar {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--radius-m);
+  background: color-mix(in oklab, var(--mycel-avatar-tint) 18%, var(--background-secondary));
+  color: color-mix(in oklab, var(--mycel-avatar-tint) 80%, var(--text-normal));
+  font-weight: 700;
+}
+
+.is-latest .mycel-vault-avatar {
+  flex-basis: 48px;
+  height: 48px;
+  border-radius: var(--radius-l);
+  font-size: 1.375rem;
+}
+
+.mycel-recent-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mycel-recent-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-latest .mycel-recent-name {
+  font-size: 1.125rem;
+}
+
+.mycel-recent-path {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mycel-recent-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.mycel-recent-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.mycel-recent-forget {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.mycel-recent-item:hover .mycel-recent-forget,
+.mycel-recent-item:focus-within .mycel-recent-forget {
+  opacity: 1;
+}
+
+.mycel-recent-forget:hover,
+.mycel-recent-forget:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/*
+ * Beim Öffnen und Warten (Bauplan 9.1, Punkt 8): Die Karte des Vaults, der aufgeht, zeigt den
+ * Zustand statt der Zeit und bleibt voll lesbar, die übrigen sind gesperrt und blasser. Der
+ * Platzhalter beim Start hat die Größe der echten Karte und blendet erst nach einer Viertelsekunde
+ * ein, damit ein schneller Start gar nichts zeigt.
+ */
+.mycel-recent.is-waiting {
+  animation-delay: 250ms;
+}
+
+.is-placeholder .mycel-vault-avatar {
+  background: var(--background-modifier-border);
+}
+
+.is-placeholder .mycel-recent-name,
+.is-placeholder .mycel-recent-path {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+}
+
+.is-placeholder .mycel-recent-name {
+  width: 55%;
+}
+
+.is-placeholder .mycel-recent-path {
+  width: 80%;
+  margin-top: 6px;
+}
+
+.mycel-recent-item.is-opening .mycel-recent-open:disabled {
+  opacity: 1;
+}
+
+.mycel-recent-item.is-latest.is-opening .mycel-recent-open {
+  border-color: var(--interactive-accent);
+}
+
+.is-opening .mycel-recent-forget {
+  display: none;
+}
+
+.mycel-recent-opening {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+@keyframes mycel-welcome-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mycel-recent-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--background-modifier-border);
+  border-top-color: var(--interactive-accent);
+  border-radius: 50%;
+  animation: mycel-welcome-spin 800ms linear infinite;
+}
+
+.mycel-welcome-tagline.is-quiet {
+  visibility: hidden;
+}
+
+.mycel-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Ordner nicht gefunden: Die Karte ist ausgegraut und öffnet nichts, sagt in Klartext warum und
+ * was zu tun ist, und „Entfernen“ steht mit Beschriftung gut sichtbar daneben. Ausgegraut sind
+ * nur Avatar und Name; die Texte bleiben über dem Kontrast von WCAG AA (`--text-error` ist
+ * geprüft, hell wie dunkel).
+ */
+.is-missing .mycel-recent-open {
+  padding-right: 120px;
+  cursor: default;
+}
+
+.is-missing .mycel-vault-avatar {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+
+.is-missing .mycel-recent-name {
+  color: var(--text-muted);
+}
+
+.mycel-recent-problem {
+  margin-top: 2px;
+  color: var(--text-error);
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
+.is-missing .mycel-recent-forget {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font-size: 0.8125rem;
+  opacity: 1;
+}
+
+.is-missing .mycel-recent-forget:hover,
+.is-missing .mycel-recent-forget:focus-visible {
+  background: var(--interactive-hover);
+}
