@@ -10,7 +10,7 @@
 import { _electron as electron } from '@playwright/test';
 import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -38,6 +38,21 @@ const vault = path.join(work, 'Pilzgarten');
 const profile = path.join(work, 'profil');
 await cp(vaultSource, vault, { recursive: true });
 await mkdir(outDir, { recursive: true });
+
+// Der Tab „Rechtschreibung“ zeigt den Zustand des Wörterbuchs. Mit leerem Profil lädt Chromium es
+// beim Start vom Server von Google; das Bild hinge dann vom Netz ab. Deshalb kommt ein vorhandenes
+// Wörterbuch aus dem Profil des Nutzers (Linux: `~/.config/Mycel/Dictionaries`, anderswo
+// `MYCEL_SCREENSHOT_DICTIONARIES`) in das Wegwerf-Profil; ohne eines zeigt das Bild, was Chromium
+// gerade meldet.
+const dictionarySource =
+  process.env.MYCEL_SCREENSHOT_DICTIONARIES ?? path.join(homedir(), '.config/Mycel/Dictionaries');
+if (existsSync(dictionarySource)) {
+  await cp(dictionarySource, path.join(profile, 'Dictionaries'), { recursive: true });
+} else {
+  console.warn(
+    'Kein Wörterbuch zum Vorbelegen gefunden; der Tab „Rechtschreibung“ zeigt den Netzstand.',
+  );
+}
 
 const app = await electron.launch({
   args: [
@@ -182,16 +197,26 @@ try {
     await page.keyboard.press('Escape');
   }
 
-  // Einstellungen: Darstellung und Community-Plugins.
+  // Einstellungen: Darstellung, Community-Plugins und Rechtschreibung.
   for (const [tab, name] of [
     ['Darstellung', 'einstellungen'],
     ['Community-Plugins', 'plugins-einstellungen'],
+    ['Rechtschreibung', 'rechtschreibung'],
   ]) {
     for (const mode of ['dunkel', 'hell']) {
       await theme(mode);
       await run('app:open-settings');
       await page.locator('.mod-settings').waitFor();
       await page.locator('.vertical-tab-nav-item', { hasText: tab }).click();
+      if (tab === 'Rechtschreibung') {
+        // Nicht ewig auf ein Wörterbuch warten, das nicht kommt.
+        await page
+          .locator('.mod-settings')
+          .getByText('Bereit')
+          .first()
+          .waitFor({ timeout: 5000 })
+          .catch(() => console.warn('Das Wörterbuch meldet nicht „Bereit“.'));
+      }
       await shot(`${name}-${mode}`);
       await page.keyboard.press('Escape');
       await page.locator('.mod-settings').waitFor({ state: 'detached' });
