@@ -2,6 +2,7 @@ import type { Unsubscribe, Vault } from '@mycel/core';
 import { addToggle, createSettingRow } from '../settings/setting-row';
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { FileVisibility, VaultExtension } from './file-visibility';
+import type { HeadingRenameSettings } from './heading-rename';
 
 export const FILE_VISIBILITY_TAB_ID = 'file-explorer';
 
@@ -37,6 +38,7 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
     document: Document,
     private readonly visibility: FileVisibility,
     private readonly vault: Vault,
+    private readonly headings?: HeadingRenameSettings,
   ) {
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'vertical-tab-content mycel-file-explorer-settings';
@@ -75,6 +77,23 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
     for (const extension of settings.shownExtensions) {
       if (present.has(extension) || visibility.isSupported(extension)) continue;
       others.push({ extension, count: 0, supported: false, shown: true });
+    }
+
+    const { headings } = this;
+    if (headings) {
+      const rename = createSettingRow(containerEl, {
+        name: 'Dateiname folgt der ersten Überschrift',
+        desc:
+          'Ändert man die erste Zeile einer Notiz (`# Titel`), heißt die Datei nach kurzer Ruhe ' +
+          'genauso, und Links in anderen Notizen ziehen mit. Umgekehrt ändert das Umbenennen im ' +
+          'Dateibaum die erste Überschrift, wenn sie dem alten Namen entsprach. Öffnen und Laden ' +
+          'benennen nie um; ist der Name vergeben, bleibt er, und ein Hinweis sagt warum.',
+      });
+      addToggle(rename.controlEl, {
+        value: headings.enabled,
+        label: 'Dateiname folgt der ersten Überschrift',
+        onChange: (on) => report(headings.setEnabled(on)),
+      }).setAttribute('data-setting', 'rename-from-heading');
     }
 
     createSettingRow(containerEl, {

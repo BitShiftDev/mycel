@@ -414,6 +414,12 @@ export {
   FILE_VISIBILITY_TAB_ID,
   FileVisibilitySettingTab,
 } from './file-explorer/file-visibility-tab';
+export {
+  HeadingRename,
+  HeadingRenameSettings,
+  type HeadingRenameOptions,
+} from './file-explorer/heading-rename';
+export { fileNameForTitle, firstHeadingText, headingFileName } from './file-explorer/heading-title';
 export { isMediaExtension } from './markdown/media-types';
 export {
   availableChildPath,

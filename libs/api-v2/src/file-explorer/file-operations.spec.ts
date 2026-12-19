@@ -17,7 +17,7 @@ beforeAll(() => {
 
 afterEach(() => document.body.replaceChildren());
 
-async function setup(files: Record<string, string>, updateLinks?: boolean) {
+async function setup(files: Record<string, string>, updateLinks?: boolean, syncHeadings = false) {
   const adapter = new MemoryVaultAdapter(files);
   const vault = new Vault(adapter);
   await vault.load();
@@ -35,6 +35,7 @@ async function setup(files: Record<string, string>, updateLinks?: boolean) {
     workspace,
     metadataCache,
     updateLinks: updateLinks === undefined ? undefined : () => updateLinks,
+    syncHeadings: () => syncHeadings,
   });
   const entry = (path: string) => {
     const found = vault.getEntry(path);
@@ -83,6 +84,64 @@ describe('Namen', () => {
     expect(nameProblemIn(folder('/'), 'NOTIZ.md', true)).toMatch(/schon eine Datei „Notiz.md“/);
     expect(nameProblemIn(folder('/'), 'Notiz.md', true, entry('Notiz.md'))).toBeNull();
     expect(nameProblemIn(folder('/'), 'a', true)).toMatch(/schon einen Ordner/);
+  });
+});
+
+describe('Überschrift beim Umbenennen', () => {
+  it('setzt die erste Überschrift auf den neuen Namen, Rückgängig nimmt es zurück', async () => {
+    const { operations, entry, contents } = await setup(
+      { 'Alt.md': '---\ntags: [a]\n---\n\n# Alt\n\nText\n' },
+      undefined,
+      true,
+    );
+    const { retitled, changes } = await operations.rename(entry('Alt.md'), 'Neu.md');
+    expect(retitled).toBe(1);
+    expect(await contents()).toEqual({ 'Neu.md': '---\ntags: [a]\n---\n\n# Neu\n\nText\n' });
+    await changes.undo();
+    expect(await contents()).toEqual({ 'Alt.md': '---\ntags: [a]\n---\n\n# Alt\n\nText\n' });
+  });
+
+  it('lässt abweichende, fehlende und tiefere Überschriften in Ruhe', async () => {
+    const { operations, entry, contents } = await setup(
+      { 'A.md': '# Anderer Titel\n', 'B.md': 'Text\n# B\n', 'C.md': '## C\n' },
+      undefined,
+      true,
+    );
+    for (const name of ['A', 'B', 'C']) {
+      const { retitled } = await operations.rename(entry(`${name}.md`), `${name}${name}.md`);
+      expect(retitled).toBe(0);
+    }
+    expect(await contents()).toEqual({
+      'AA.md': '# Anderer Titel\n',
+      'BB.md': 'Text\n# B\n',
+      'CC.md': '## C\n',
+    });
+  });
+
+  it('folgt der Überschrift auch bei Namen mit Trennern und Windows-Zeilenenden', async () => {
+    const { operations, entry, contents } = await setup(
+      { 'Plan - A.md': '# Plan: A\r\nText\r\n' },
+      undefined,
+      true,
+    );
+    await operations.rename(entry('Plan - A.md'), 'Plan - B.md');
+    expect(await contents()).toEqual({ 'Plan - B.md': '# Plan - B\r\nText\r\n' });
+  });
+
+  it('ändert nichts beim Verschieben oder mit ausgeschalteter Einstellung', async () => {
+    const off = await setup({ 'Alt.md': '# Alt\n' });
+    expect((await off.operations.rename(off.entry('Alt.md'), 'Neu.md')).retitled).toBe(0);
+    expect(await off.contents()).toEqual({ 'Neu.md': '# Alt\n' });
+
+    const on = await setup({ 'Alt.md': '# Alt\n', 'ziel/x.md': '' }, undefined, true);
+    expect((await on.operations.move([on.entry('Alt.md')], on.folder('ziel'))).retitled).toBe(0);
+    expect(await on.contents()).toEqual({ 'ziel/Alt.md': '# Alt\n', 'ziel/x.md': '' });
+  });
+
+  it('übergeht Dateien, die keine Notizen sind', async () => {
+    const { operations, entry, contents } = await setup({ 'a.txt': '# a\n' }, undefined, true);
+    expect((await operations.rename(entry('a.txt'), 'b.txt')).retitled).toBe(0);
+    expect(await contents()).toEqual({ 'b.txt': '# a\n' });
   });
 });
 

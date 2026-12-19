@@ -16,6 +16,7 @@ import {
 } from '../editor/vault-changes';
 import type { Workspace } from '../workspace/workspace';
 import { availableChildPath, childPath, nameProblemIn, isLinkable } from './entry-names';
+import { headingFileName, replaceFirstHeading } from './heading-title';
 
 export interface FileOperationsHost {
   readonly vault: Vault;
@@ -27,6 +28,11 @@ export interface FileOperationsHost {
    * Notiz, und Rückgängig es zurücknimmt.
    */
   readonly updateLinks?: () => boolean;
+  /**
+   * Ob beim Umbenennen einer Notiz auch ihre erste Überschrift den neuen Namen bekommt (die
+   * Einstellung „Dateiname folgt der ersten Überschrift“). Ohne Angabe: nein.
+   */
+  readonly syncHeadings?: () => boolean;
 }
 
 /** Ergebnis einer Änderung: was sich zurücknehmen lässt und wie viele Notizen anders wurden. */
@@ -34,6 +40,8 @@ export interface OperationResult {
   readonly changes: VaultChanges;
   /** Notizen, in denen Links nachgezogen wurden. */
   readonly relinked: number;
+  /** Notizen, deren erste Überschrift dem neuen Namen folgt. */
+  readonly retitled: number;
 }
 
 export interface TrashResult {
@@ -191,11 +199,15 @@ export class FileOperations {
       file.extension === 'md'
         ? await changes.create(path, await readCurrent(vault, workspace, file))
         : await changes.createBinary(path, await vault.readBinary(file));
-    return { changes, relinked: 0, file: copy };
+    return { changes, relinked: 0, retitled: 0, file: copy };
   }
 
   private nothing(): OperationResult {
-    return { changes: new VaultChanges(this.host.vault, this.host.workspace), relinked: 0 };
+    return {
+      changes: new VaultChanges(this.host.vault, this.host.workspace),
+      relinked: 0,
+      retitled: 0,
+    };
   }
 
   /**
@@ -212,13 +224,41 @@ export class FileOperations {
     const changes = new VaultChanges(vault, workspace);
     try {
       const plan = this.host.updateLinks?.() === false ? new Map() : await this.planLinks(moves);
+      const oldNames = new Map(moves.map(({ entry }) => [entry, entry.name]));
       for (const { entry, path } of moves) await changes.rename(entry, path);
       const relinked = await this.applyLinks(changes, plan);
-      return { changes, relinked };
+      const retitled = await this.applyHeadings(changes, oldNames);
+      return { changes, relinked, retitled };
     } catch (error) {
       await changes.undo();
       throw error;
     }
+  }
+
+  /**
+   * Die erste Überschrift einer umbenannten Notiz folgt dem neuen Namen, aber nur, wenn sie ihn
+   * vorher schon vorgab: Wer Name und Überschrift bewusst verschieden hält, behält das. Hat die
+   * Notiz keine Überschrift, entsteht keine.
+   */
+  private async applyHeadings(
+    changes: VaultChanges,
+    oldNames: ReadonlyMap<VaultEntry, string>,
+  ): Promise<number> {
+    if (this.host.syncHeadings?.() !== true) return 0;
+    const { vault, workspace } = this.host;
+    let retitled = 0;
+    for (const [entry, oldName] of oldNames) {
+      if (!(entry instanceof VaultFile) || entry.extension !== 'md') continue;
+      const oldBase = oldName.replace(/\.md$/i, '');
+      if (oldBase === entry.basename) continue;
+      const text = await readCurrent(vault, workspace, entry);
+      if (headingFileName(text) !== oldBase) continue;
+      const next = replaceFirstHeading(text, entry.basename);
+      if (next === null || next === text) continue;
+      await changes.modify(entry, next);
+      retitled++;
+    }
+    return retitled;
   }
 
   /**

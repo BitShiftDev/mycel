@@ -34,6 +34,10 @@ function linksNote(relinked: number): string {
     : ` Links in ${relinked} Notizen angepasst.`;
 }
 
+function headingNote(retitled: number): string {
+  return retitled === 0 ? '' : ' Überschrift angepasst.';
+}
+
 /**
  * Was der Nutzer mit Dateien und Ordnern tut, samt Rückmeldung (Bauplan 9.1, Punkt 6): Löschen
  * und Verschieben laufen sofort, ein Hinweis bietet Rückgängig an; Fehler stehen in Klartext.
@@ -94,8 +98,10 @@ export class FileActions {
       this.options.operations.rename(entry, name),
     );
     if (!result) return false;
-    // Ein schlichtes Umbenennen sieht man sofort; ein Hinweis kommt nur, wenn Links mitzogen.
-    if (result.relinked > 0) this.report(`${before} in ${titleOf(entry)} umbenannt.`, result);
+    // Ein schlichtes Umbenennen sieht man sofort; ein Hinweis kommt nur, wenn Links oder die
+    // Überschrift mitzogen.
+    if (result.relinked > 0 || result.retitled > 0)
+      this.report(`${before} in ${titleOf(entry)} umbenannt.`, result);
     return true;
   }
 
@@ -134,7 +140,7 @@ export class FileActions {
   private report(message: string, result: OperationResult): void {
     this.options.offerUndo(
       this.document,
-      `${message}${linksNote(result.relinked)}`,
+      `${message}${linksNote(result.relinked)}${headingNote(result.retitled)}`,
       result.changes,
     );
   }

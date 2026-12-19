@@ -5,7 +5,10 @@ import {
   FileExplorerView,
   FileOperations,
   FileVisibilitySettingTab,
+  HeadingRename,
+  HeadingRenameSettings,
   renameInFileExplorer,
+  showNotice,
   revealInFileExplorer,
   type Workspace,
 } from '@mycel/api-v2';
@@ -36,6 +39,7 @@ export const fileExplorerPlugin: CorePlugin = {
       workspace = null;
       actions = null;
     });
+    const headingSettings = new HeadingRenameSettings(workbench.config);
     const onError = (error: unknown) => injector.get(VaultSession).error.set(describeError(error));
     /** Der Workspace steht erst beim Öffnen einer View fest, deshalb entstehen die Aktionen spät. */
     const actionsFor = (current: Workspace): FileActions => {
@@ -49,6 +53,7 @@ export const fileExplorerPlugin: CorePlugin = {
           // Wie in Obsidian `alwaysUpdateLinks`; Mycel zieht Links ohne Rückfrage nach, solange
           // die Einstellung nicht ausdrücklich `false` ist (Rückgängig nimmt es zurück).
           updateLinks: () => workbench.config.get('alwaysUpdateLinks') !== false,
+          syncHeadings: () => headingSettings.enabled,
         }),
         offerUndo,
         onError: (what, error) => showError(workbench.document, what, error),
@@ -70,9 +75,23 @@ export const fileExplorerPlugin: CorePlugin = {
     // Welche Dateiformate der Baum außer den unterstützten zeigt (Bauplan 1, Grundsatz 5).
     disposables.add(
       workbench.settingTabs.add(
-        new FileVisibilitySettingTab(workbench.document, workbench.fileVisibility, vault),
+        new FileVisibilitySettingTab(
+          workbench.document,
+          workbench.fileVisibility,
+          vault,
+          headingSettings,
+        ),
       ),
     );
+    // Der Dateiname folgt der ersten Überschrift, wenn man es einschaltet.
+    const headingRename = new HeadingRename({
+      activeEditor: workbench.activeEditor,
+      settings: headingSettings,
+      problem: (current, file, name) => actionsFor(current).operations.renameProblem(file, name),
+      rename: (current, file, name) => actionsFor(current).rename(file, name),
+      notify: (message) => showNotice(workbench.document, message, { duration: 8000 }),
+    });
+    disposables.add(() => headingRename.dispose());
     disposables.add(
       workbench.fileMenus.add((menu, { entry, source }) => {
         if (source !== 'file-explorer-context-menu' || !(entry instanceof VaultFolder)) return;
