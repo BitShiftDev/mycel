@@ -18,6 +18,22 @@ export function isAloneInWindow(workspace: Workspace, leaf: WorkspaceLeaf): bool
 }
 
 /**
+ * Der Tab neben dem gegebenen in derselben Tab-Gruppe, am Ende der Leiste von vorn bzw. hinten
+ * beginnend (`step` 1 = nächster, -1 = voriger). Ohne zweiten Tab gibt es keinen.
+ */
+export function neighbourLeaf(
+  workspace: Workspace,
+  leaf: WorkspaceLeaf,
+  step: 1 | -1,
+): WorkspaceLeaf | null {
+  const tabs = leaf.model.parent.children;
+  const index = tabs.indexOf(leaf.model);
+  if (index < 0 || tabs.length < 2) return null;
+  const target = tabs[(index + step + tabs.length) % tabs.length];
+  return target ? workspace.getLeafById(target.id) : null;
+}
+
+/**
  * Das Kontextmenü eines Tabs: teilen, in ein eigenes Fenster verschieben, anheften, schließen,
  * bei Dateien auch das Lesezeichen und Einträge anderer interner Plugins (`extra`). Dieselben Aktionen gibt es als Befehle
  * (`workspaceCommandsPlugin`, `bookmarks:bookmark-current-view`), damit nichts nur per Ziehen

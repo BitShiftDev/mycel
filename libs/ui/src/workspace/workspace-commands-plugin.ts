@@ -1,6 +1,6 @@
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
-import { isAloneInWindow } from './leaf-actions';
+import { isAloneInWindow, neighbourLeaf } from './leaf-actions';
 import { addSidebarToggles, type SidebarToggles } from './sidebar-toggles';
 
 /**
@@ -80,6 +80,32 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           run: () => active()?.detach(),
         }),
       );
+      // Strg+Tab und Strg+Umschalt+Tab wie in Browsern und Editoren. Die Tab-Taste allein bleibt
+      // dem Editor (Einrücken); `Ctrl` wird unter macOS nicht zu ⌘, dort gilt ⌃+Tab wie üblich.
+      for (const [id, name, step, shift] of [
+        ['workspace:next-tab', 'Nächster Tab', 1, false],
+        ['workspace:previous-tab', 'Voriger Tab', -1, true],
+      ] as const) {
+        disposables.add(
+          commands.register({
+            id,
+            name,
+            icon: step === 1 ? 'arrow-right' : 'arrow-left',
+            hotkeys: [{ modifiers: shift ? ['Ctrl', 'Shift'] : ['Ctrl'], key: 'Tab' }],
+            isEnabled: () => {
+              const leaf = active();
+              return (
+                workspace !== null && leaf !== null && neighbourLeaf(workspace, leaf, step) !== null
+              );
+            },
+            run: () => {
+              const leaf = active();
+              const target = workspace && leaf ? neighbourLeaf(workspace, leaf, step) : null;
+              if (target) workspace?.setActiveLeaf(target);
+            },
+          }),
+        );
+      }
       for (const side of ['left', 'right'] as const) {
         disposables.add(
           commands.register({
