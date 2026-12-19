@@ -31,6 +31,10 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
   README unter „Bekannte Einschränkungen“.
 - Mycel fragt beim Start höchstens einmal am Tag die öffentliche Release-Liste auf GitHub ab
   (abschaltbar unter Einstellungen → Über Mycel) und lädt nichts selbst herunter.
+- Die Rechtschreibprüfung ist die von Chromium. Unter Windows und Linux lädt es das Wörterbuch
+  einer Sprache einmalig vom Server von Google (beim ersten Start die Systemsprache), danach prüft
+  es offline; Mycel sendet keinen Text. Unter macOS prüft das System. Ausprobiert ist sie bisher nur
+  unter Linux.
 - Fehler meldest du über den Befehl „Fehler melden …“ in der App.
 
 Alles Weitere: [README](https://github.com/BitShiftDev/mycel#installieren) und

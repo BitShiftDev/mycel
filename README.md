@@ -39,6 +39,9 @@ Callouts, Formeln und Diagramme erscheinen formatiert, der Quelltext kommt zurü
 Cursor darin steht.
 Tabellen lassen sich direkt in den Zellen bearbeiten, mit sichtbaren Griffen für Zeilen und Spalten.
 Eigenschaften aus dem Frontmatter stehen als Formular über der Notiz. Gespeichert wird automatisch.
+Die Rechtschreibprüfung markiert Fehler im Text, schlägt im Kontextmenü Korrekturen vor und
+übergeht Code, Links, Formeln und Frontmatter; Sprachen und eigene Wörter stehen unter
+Einstellungen → Rechtschreibung.
 
 Dazu kommen Tabs und Teilungen, eigene Fenster, Dateibaum mit Umbenennen und Verschieben per
 Ziehen (Links ziehen mit), Volltextsuche, Backlinks, Gliederung, Tags, Lesezeichen, tägliche
@@ -122,11 +125,19 @@ eines GitHub-Repos: `owner/repo` oder die Adresse eingeben, prüfen, installiere
 „Nach Updates suchen“ fragt Mycel die öffentliche API von GitHub an, ohne Anmeldung und nur auf
 deinen Klick. Ein kuratiertes Verzeichnis gibt es noch nicht; Plugins prüft niemand für Mycel.
 
-Von sich aus fragt Mycel nur einen fremden Server an: Beim Start sieht es höchstens einmal am Tag
-in der öffentlichen Liste der Releases auf GitHub nach, ob es eine neue Version gibt, ohne
-Anmeldung und ohne Angaben über dich oder deinen Vault. Gibt es eine, erscheint ein Hinweis mit
-Link zur Seite des Release; heruntergeladen wird nichts. Abschalten lässt sich das unter
-Einstellungen → Über Mycel.
+Von sich aus verbindet sich Mycel nur in zwei Fällen mit einem fremden Server:
+
+- **Neue Versionen:** Beim Start sieht es höchstens einmal am Tag in der öffentlichen Liste der
+  Releases auf GitHub nach, ob es eine neue Version gibt, ohne Anmeldung und ohne Angaben über dich
+  oder deinen Vault. Gibt es eine, erscheint ein Hinweis mit Link zur Seite des Release;
+  heruntergeladen wird nichts. Abschalten lässt sich das unter Einstellungen → Über Mycel.
+- **Wörterbuch der Rechtschreibprüfung (Windows und Linux):** Die Prüfung nutzt die von Chromium.
+  Chromium lädt das Wörterbuch einer Sprache einmalig vom Server von Google, beim ersten Start für
+  die Sprache des Systems, danach für jede Sprache, die du einschaltest; danach prüft es offline.
+  Mycel selbst sendet keinen Text, und die Wörter, die du dem eigenen Wörterbuch hinzufügst,
+  bleiben im Profil der App. Der erste Download geschieht schon beim ersten Start, bevor du etwas
+  einstellen kannst; die Prüfung lässt sich unter Einstellungen → Rechtschreibung ausschalten.
+  Unter macOS prüft das System, dort lädt Mycel nichts.
 
 Themes und CSS-Snippets aus `.obsidian/themes/` und `.obsidian/snippets/` wirken wie gewohnt.
 Alle Farben der Oberfläche laufen über dieselben CSS-Variablen; eine Vorschauseite zeigt jede
@@ -214,6 +225,9 @@ beim Start den zuletzt benutzten Vault.
   der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst.
   Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen.
 - **Snapshots der Dateiwiederherstellung** liegen nicht im Vault, sondern im Profil der App.
+- **Rechtschreibprüfung:** Schalter und Sprachen stehen in `spellcheck.json` im Profil, nicht im
+  Vault und nicht in `.mycel/`; sie gelten für jeden Vault auf diesem Rechner. Chromium legt dort
+  auch die Wörterbücher und dein eigenes Wörterbuch ab.
 
 **Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
 Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt, und in
@@ -231,6 +245,13 @@ vorher, ob du einem Vault traust.
   Funktionen eines Plugins in den Bericht auf.
 - **Bases:** `.base`-Dateien lassen sich lesen, filtern und als Tabelle ansehen. Zellen bearbeiten,
   Karten- und Listenansicht und die Plugin-Schnittstelle für Bases fehlen.
+- **Rechtschreibprüfung:** Sie prüft nur die Schreibweise, keine Grammatik. Chromium markiert
+  Fehler im Absatz, in dem der Cursor steht, und in jedem weiteren, den du betrittst, nicht sofort
+  im ganzen Dokument. „Für diese Sitzung ignorieren“ gibt es nicht, nur „Zum Wörterbuch
+  hinzufügen“ (mit „Rückgängig“). Das Kontextmenü mit Vorschlägen gibt es im Editor der Notizen,
+  noch nicht in Canvas-Karten, Tabellenzellen, Eigenschaften-Feldern und der Leseansicht. Block-IDs
+  (`^abc123`) und der Typ im Kopf eines Callouts (`[!tip]`) werden mitgeprüft. Unter Windows und
+  macOS ist die Funktion noch nicht ausprobiert.
 - **Sehr große Vaults** (mehrere tausend Notizen) sind noch nicht ausgemessen. Meldet, wo es hakt.
 - **Kein Sync, keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht.
 - **Keine automatischen Updates.** Mycel weist auf neue Versionen hin, lädt aber nichts selbst.

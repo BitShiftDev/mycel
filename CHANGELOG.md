@@ -17,6 +17,11 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
   Diagramme; Leseansicht mit Fußnoten, Mermaid, MathJax, farbigem Code und Einbettungen.
 - Tabellen lassen sich direkt in den Zellen bearbeiten, mit sichtbaren Griffen für Zeilen und
   Spalten.
+- Rechtschreibprüfung (Chromium): Fehler werden im Editor markiert, das Kontextmenü bietet
+  Vorschläge und „Zum Wörterbuch hinzufügen“. Code, Links, Formeln und Frontmatter bleiben
+  ungeprüft. Schalter, Sprachen und eigene Wörter stehen unter Einstellungen → Rechtschreibung,
+  dazu der Befehl „Rechtschreibprüfung umschalten“. Unter Windows und Linux lädt Chromium das
+  Wörterbuch einer Sprache einmalig vom Server von Google.
 - Eigenschaften aus dem Frontmatter als Formular über der Notiz.
 - Tabs, Teilungen und eigene Fenster; Layout und letzter Vault bleiben beim Beenden erhalten.
 - Tägliche Notizen, Vorlagen, Dateiwiederherstellung, Arbeitsbereiche und Note Composer.
@@ -56,7 +61,8 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
 
 Die Einschränkungen stehen in der [README](README.md#bekannte-einschränkungen): nur deutsche
 Oberfläche, neun der 100 getesteten Plugins bestehen den Test nicht, Bases ohne Bearbeiten und ohne
-Plugin-Schnittstelle, sehr große Vaults nicht ausgemessen.
+Plugin-Schnittstelle, Rechtschreibprüfung nur im Editor der Notizen und nur unter Linux
+ausprobiert, sehr große Vaults nicht ausgemessen.
 
 [Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.1...HEAD
 [0.1.0-beta.1]: https://github.com/BitShiftDev/mycel/releases/tag/v0.1.0-beta.1
