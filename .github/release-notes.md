@@ -24,6 +24,9 @@ Prüfsummen stehen in `SHA256SUMS.txt`:
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
+Herkunftsnachweis prüfen (GitHub CLI): `gh attestation verify <Datei> --repo BitShiftDev/mycel`.
+Die mitgelieferten npm-Pakete stehen in `Mycel-<Version>-sbom.cdx.json` (CycloneDX).
+
 ## Gut zu wissen
 
 - Nur deutsche Oberfläche.

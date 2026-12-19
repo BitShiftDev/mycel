@@ -1,4 +1,5 @@
-# Hält die Actions in .github/workflows aktuell. npm-Abhängigkeiten bleiben bewusst draußen: Einige
+# Hält die Actions in .github/workflows aktuell, auch die auf Commit-SHAs gepinnten (Dependabot
+# schreibt SHA und Versionskommentar neu). npm-Abhängigkeiten bleiben bewusst draußen: Einige
 # sind exakt gepinnt, weil Plugins dieselben Versionen erwarten (@codemirror/state, @codemirror/view,
 # moment; siehe Entwicklernotizen, Abschnitt Editor).
 version: 2
@@ -7,5 +8,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    # Neue Versionen erst nach einer Woche übernehmen: Gekaperte Releases fallen meist in den
+    # ersten Tagen auf.
+    cooldown:
+      default-days: 7
+    # Ein Pull Request für alle Actions statt einem je Action.
+    groups:
+      actions:
+        patterns: ['*']
     commit-message:
       prefix: CI

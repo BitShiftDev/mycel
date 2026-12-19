@@ -209,6 +209,16 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 Unter macOS heißt der Befehl `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`, unter Windows
 gibt `Get-FileHash <Datei>` in PowerShell die Summe zum Vergleichen aus.
 
+Dass eine Datei wirklich aus dem Build dieses Repositorys stammt, belegt ein signierter
+Herkunftsnachweis. Mit der [GitHub CLI](https://cli.github.com/) prüfst du ihn so:
+
+```bash
+gh attestation verify <Datei> --repo BitShiftDev/mycel
+```
+
+Neben den Paketen liegt eine Liste aller mitgelieferten npm-Pakete im Format CycloneDX
+(`Mycel-<Version>-sbom.cdx.json`).
+
 Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an.
 
 <table>

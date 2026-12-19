@@ -1,0 +1,91 @@
+# Bekannte Schwachstellen, Lizenzen neuer Abhängigkeiten und versehentlich eingecheckte Secrets.
+# Läuft bei jeder Änderung und wöchentlich, damit neu bekannt gewordene Lücken auch ohne Commit
+# auffallen. Die SBOM entsteht beim Release (`package.yml`), nicht hier.
+name: Sicherheit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '26'
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  npm:
+    name: npm audit (ausgelieferte Pakete)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Prüft package-lock.json gegen die GitHub Advisory Database, ohne zu installieren. Nur die
+      # Laufzeit-Abhängigkeiten (`--omit dev`): Sie stecken im Paket und laufen mit Vaults und
+      # Plugins. Die Build-Werkzeuge (electron-builder, node-gyp, tar …) melden Lücken ohne Fix, die
+      # nur beim Bauen auf eigenen Rechnern greifen; mit ihnen wäre der Job dauerhaft rot. Bekannt
+      # und unter der Schwelle: KaTeX in Mermaid (niedrig, siehe Entwicklernotizen, Mathe).
+      - run: npm audit --omit dev --audit-level=moderate
+
+  secrets:
+    name: gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Ganze Historie, nicht nur der letzte Commit.
+          fetch-depth: 0
+
+      # Binary statt gitleaks-action: Die Action verlangt für Organisationen eine Lizenz. Die
+      # Prüfsumme steht fest, damit ein ausgetauschtes Release-Asset auffällt.
+      - name: gitleaks installieren
+        shell: bash
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$file" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$file"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$file" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Historie prüfen
+        run: '"$RUNNER_TEMP/gitleaks" git . --no-banner --redact --verbose'
+
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Prüft nur, was der Pull Request an Abhängigkeiten ändert. Schwachstellen zählen wie bei
+      # npm audit nur für Laufzeit-Abhängigkeiten (Voreinstellung `fail-on-scopes: runtime`).
+      # Lizenzen nach Bauplan 8: frei und mit MPL-2.0 vereinbar, nichts unter GPL/AGPL. Die Liste
+      # deckt ab, was heute in package-lock.json steht; eine neue Lizenz ist eine Rückfrage wert.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          allow-licenses: >-
+            0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause, BSL-1.0, CC0-1.0,
+            CC-BY-4.0, ISC, MIT, MIT-0, MPL-2.0, Python-2.0, Unicode-3.0, Unlicense, WTFPL, Zlib
