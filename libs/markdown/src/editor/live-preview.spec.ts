@@ -21,7 +21,8 @@ function stateOf(textWithCursor: string): EditorState {
 function hiddenText(state: EditorState): string[] {
   const result: string[] = [];
   buildLivePreview(state).between(0, state.doc.length, (from, to, decoration) => {
-    if (decoration.spec.widget === undefined && to > from) {
+    // Markierungen (`Decoration.mark`, mit Klasse) blenden nichts aus.
+    if (decoration.spec.widget === undefined && decoration.spec.class === undefined && to > from) {
       result.push(state.doc.sliceString(from, to));
     }
   });
@@ -98,25 +99,102 @@ describe('Live Preview', () => {
   });
 
   it('blendet das Listenzeichen vor Aufgaben aus', () => {
-    expect(hiddenText(stateOf('- [ ] offen\n* [x] erledigt\n|'))).toEqual(['- ', '* ']);
-    // Eingerückt und nummeriert gilt dasselbe.
-    expect(hiddenText(stateOf('- a\n  - [ ] b\n1. [ ] c\n|'))).toEqual(['- ', '1. ']);
+    expect(hiddenText(stateOf('- [ ] offen\n* [x] erledigt\n|'))).toEqual([
+      '- ',
+      ' ',
+      '* ',
+      ' ',
+    ]);
+    // Eingerückt und nummeriert gilt dasselbe; der Einzug selbst verschwindet auch.
+    expect(hiddenText(stateOf('- a\n  - [ ] b\n1. [ ] c\n|'))).toEqual([
+      '  ',
+      '- ',
+      ' ',
+      '1. ',
+      ' ',
+    ]);
     // Berührt der Cursor Zeichen oder Checkbox, steht die Zeile als Text da.
     expect(hiddenText(stateOf('-| [ ] offen'))).toEqual([]);
     expect(hiddenText(stateOf('- [ ]| offen'))).toEqual([]);
-    expect(hiddenText(stateOf('- [ ] of|fen'))).toEqual(['- ']);
+    expect(hiddenText(stateOf('- [ ] of|fen'))).toEqual(['- ', ' ']);
   });
 
   it('zeigt Punkte statt der Zeichen einer Aufzählung', () => {
     expect(widgets(stateOf('- eins\n* zwei\n+ drei\n|'))).toEqual([
-      '-=punkt',
-      '*=punkt',
-      '+=punkt',
+      '- =punkt',
+      '* =punkt',
+      '+ =punkt',
     ]);
     expect(widgets(stateOf('-| eins'))).toEqual([]);
-    expect(widgets(stateOf('- ei|ns'))).toEqual(['-=punkt']);
+    expect(widgets(stateOf('- ei|ns'))).toEqual(['- =punkt']);
     // Nummerierte Listen behalten ihre Zahlen.
     expect(widgets(stateOf('1. eins\n|'))).toEqual([]);
+  });
+
+  describe('hängender Einzug von Listen', () => {
+    /** Zeilennummer → Klassen und Stil der Listenzeilen. */
+    function listLines(state: EditorState): Record<number, string> {
+      const result: Record<number, string> = {};
+      buildLivePreview(state).between(0, state.doc.length, (from, to, decoration) => {
+        const cls = decoration.spec.class as string | undefined;
+        if (from === to && cls?.includes('HyperMD-list-line')) {
+          const style = decoration.spec.attributes?.style as string;
+          result[state.doc.lineAt(from).number] = `${cls} | ${style}`;
+        }
+      });
+      return result;
+    }
+
+    it('richtet Einträge nach der Verschachtelungstiefe aus, nicht nach dem Leerraum', () => {
+      // Ob Tab oder Leerzeichen einrücken, zählt nur die Ebene.
+      const state = stateOf('- a\n\t- b\n      - c\n|');
+      const lines = listLines(state);
+      expect(lines[1]).toContain('HyperMD-list-line-1 HyperMD-list-line-first');
+      expect(lines[1]).toContain('--mycel-list-depth:1');
+      expect(lines[2]).toContain('HyperMD-list-line-2 HyperMD-list-line-first');
+      expect(lines[2]).toContain('--mycel-list-depth:2');
+      expect(lines[3]).toContain('--mycel-list-depth:3');
+      // Der Leerraum am Zeilenanfang ist ausgeblendet; die Zeilenklasse trägt den Einzug.
+      expect(hiddenText(state)).toEqual(['\t', '      ']);
+    });
+
+    it('rückt Folgezeilen eines Absatzes ein, ohne die erste Zeile zurückzuziehen', () => {
+      const state = stateOf('- erste Zeile\n  zweite Zeile\n  dritte\n|');
+      const lines = listLines(state);
+      expect(lines[1]).toContain('HyperMD-list-line-first');
+      expect(lines[2]).toContain('HyperMD-list-line-1 |');
+      expect(lines[2]).not.toContain('first');
+      expect(lines[3]).not.toContain('first');
+      expect(hiddenText(state)).toEqual(['  ', '  ']);
+    });
+
+    it('rückt Aufgaben ein und behält die Breite längerer Nummern', () => {
+      const lines = listLines(stateOf('- [ ] Aufgabe\n  weiter\n\n10. zehn\n|'));
+      expect(lines[1]).toContain('--mycel-list-ch:2');
+      expect(lines[2]).toContain('--mycel-list-ch:2');
+      // `10. ` sind vier Zeichen samt Leerzeichen.
+      expect(lines[4]).toContain('--mycel-list-ch:4');
+    });
+
+    it('lässt Listen in Zitaten unverändert', () => {
+      expect(listLines(stateOf('> - a\n>   b\n|'))).toEqual({});
+    });
+
+    it('hält die Breite des Zeichens, auch wenn der Cursor darin steht', () => {
+      const raw = (text: string): string[] => {
+        const result: string[] = [];
+        const state = stateOf(text);
+        buildLivePreview(state).between(0, state.doc.length, (from, to, decoration) => {
+          if (decoration.spec.class === 'list-marker-raw') {
+            result.push(state.doc.sliceString(from, to));
+          }
+        });
+        return result;
+      };
+      expect(raw('1. eins\n|')).toEqual(['1. ']);
+      expect(raw('-| eins')).toEqual(['- ']);
+      expect(raw('- ei|ns')).toEqual([]);
+    });
   });
 
   it('markiert Zeilen von Codeblöcken, Zitaten und Frontmatter', () => {

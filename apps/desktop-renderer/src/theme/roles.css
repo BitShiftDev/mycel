@@ -17,6 +17,14 @@ body {
   --radius-xl: 14px;
 
   /*
+   * Listen im Editor: `--list-indent` (Name wie in der Entwicklerdoku, Themes setzen ihn) ist der
+   * Einzug je Ebene, `--mycel-list-marker` die Breite von Punkt oder Checkbox samt Abstand zum Text.
+   * Folgezeilen eines Eintrags rücken auf den Text ein (hängender Einzug, siehe `live-preview.ts`).
+   */
+  --list-indent: 2em;
+  --mycel-list-marker: 1.4em;
+
+  /*
    * Abstand zwischen den Flächen der Arbeitsfläche (Seitenleisten, Tab-Inhalte); jede Fläche
    * rückt die Hälfte vom Nachbarn und vom Fensterrand ab (Bauplan 9.1, Punkt 2).
    */

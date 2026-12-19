@@ -151,21 +151,54 @@
   color: var(--text-muted);
 }
 
-/* Punkt einer Aufzählung anstelle von `-`; so breit wie das Zeichen, damit nichts springt. */
+/*
+ * Hängender Einzug der Listen (`decorateListItem` in libs/markdown): Die Zeilenklasse trägt Tiefe
+ * und Breite des Zeichens als Variablen. Der Text beginnt in jeder Zeile eines Eintrags bei
+ * `--mycel-list-start`; die erste Zeile zieht um die Breite des Zeichens (`--mycel-list-w`)
+ * zurück, wo Punkt, Nummer oder Checkbox stehen. 6px sind der Standardrand einer `.cm-line`.
+ */
+.markdown-source-view .cm-line.HyperMD-list-line {
+  --mycel-list-w: max(var(--mycel-list-marker), calc(var(--mycel-list-ch) * 1ch));
+  --mycel-list-start: calc((var(--mycel-list-depth) - 1) * var(--list-indent) + var(--mycel-list-w));
+  padding-inline-start: calc(6px + var(--mycel-list-start));
+}
+
+.markdown-source-view .HyperMD-list-line-first {
+  text-indent: calc(-1 * var(--mycel-list-w));
+}
+
+/* `text-indent` erbt in Inline-Blöcke und würde dort die erste Zeile zurückziehen. */
+.markdown-source-view .list-marker-raw {
+  display: inline-block;
+  min-width: var(--mycel-list-w);
+  text-indent: 0;
+}
+
+/* Punkt einer Aufzählung anstelle von `-`; so breit wie das Zeichen samt Abstand zum Text. */
 .markdown-source-view .list-bullet {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 0.6em;
+  justify-content: flex-start;
+  width: var(--mycel-list-w, var(--mycel-list-marker));
   vertical-align: middle;
+  text-indent: 0;
 }
 
 .markdown-source-view .list-bullet::after {
   content: '';
+  margin-inline-start: 0.2em;
   width: 0.36em;
   height: 0.36em;
   border-radius: 50%;
   background: var(--text-muted);
+}
+
+/* Checkbox einer Aufgabe: 1em plus Rest bis zur Breite des Zeichens, damit der Text einrückt. */
+.markdown-source-view .HyperMD-list-line .task-list-item-checkbox {
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin: 0 calc(var(--mycel-list-w) - 1em) 0 0;
 }
 
 .markdown-source-view .task-list-item-checkbox {

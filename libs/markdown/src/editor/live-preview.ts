@@ -78,6 +78,8 @@ class ListBullet extends WidgetType {
 }
 
 const listBullet = Decoration.replace({ widget: new ListBullet() });
+/** Sichtbares Listenzeichen (Zahl, oder `-` beim Bearbeiten), so breit wie der Punkt. */
+const rawListMarker = Decoration.mark({ class: 'list-marker-raw' });
 
 function touchesSelection(state: EditorState, from: number, to: number): boolean {
   return state.selection.ranges.some((range) => range.from <= to && range.to >= from);
@@ -147,6 +149,73 @@ function decorateTask(
   );
 }
 
+/** Ende des Listenzeichens samt dem einen Leerzeichen dahinter. */
+function markerEnd(state: EditorState, mark: SyntaxNode): number {
+  return state.doc.sliceString(mark.to, mark.to + 1) === ' ' ? mark.to + 1 : mark.to;
+}
+
+/** Nur Leerraum zwischen `from` und `to`? (Nicht der Fall in Zitaten: `> - Punkt`.) */
+function isBlank(state: EditorState, from: number, to: number): boolean {
+  return /^[ \t]*$/.test(state.doc.sliceString(from, to));
+}
+
+function listDepth(item: SyntaxNode): number {
+  let depth = 0;
+  for (let node = item.parent; node; node = node.parent) {
+    if (node.name === 'BulletList' || node.name === 'OrderedList') depth++;
+  }
+  return depth;
+}
+
+/**
+ * Hängender Einzug der Listen: Der Quelltext rückt mit Leerzeichen oder Tabs ein, deren Breite in
+ * einer Proportionalschrift klein und vom Zeichen abhängig ist (ein Tab war kaum eine Zeichenbreite
+ * tief), und umbrochene Zeilen begannen am linken Rand statt unter dem Text. Deshalb verschwindet
+ * der führende Leerraum, und eine Zeilenklasse setzt den Einzug aus der Verschachtelungstiefe
+ * (`--list-indent` je Ebene); die erste Zeile zieht um die Breite des Zeichens zurück, so beginnen
+ * alle Zeilen eines Eintrags bei demselben Text. Folgezeilen desselben Absatzes bekommen den Einzug
+ * ohne Rückzug. Einträge in Zitaten bleiben unberührt, dort bestimmt der Zitatrand die Zeile.
+ */
+function decorateListItem(
+  state: EditorState,
+  decorations: Range<Decoration>[],
+  item: SyntaxNode,
+): void {
+  const mark = item.getChild('ListMark');
+  if (!mark) return;
+  const first = state.doc.lineAt(mark.from);
+  if (!isBlank(state, first.from, mark.from)) return;
+  const depth = listDepth(item);
+  const task = item.getChild('Task')?.getChild('TaskMarker');
+  // Breite des Zeichens in Zeichenbreiten: Punkt und Checkbox nehmen `--mycel-list-marker`,
+  // längere nummerierte Zeichen (`10.`) mehr.
+  const columns =
+    task && state.doc.lineAt(task.from).number === first.number
+      ? 2
+      : markerEnd(state, mark) - mark.from;
+  const style = `--mycel-list-depth:${depth};--mycel-list-ch:${Math.max(columns, 2)}`;
+  const classes = `HyperMD-list-line HyperMD-list-line-${depth}`;
+  decorations.push(
+    Decoration.line({ class: `${classes} HyperMD-list-line-first`, attributes: { style } }).range(
+      first.from,
+    ),
+  );
+  hide(decorations, first.from, mark.from);
+
+  const body = item.getChild('Task') ?? item.getChild('Paragraph');
+  if (!body) return;
+  const last = state.doc.lineAt(body.to).number;
+  for (let number = first.number + 1; number <= last; number++) {
+    const line = state.doc.line(number);
+    const text = line.text;
+    const indent = text.length - text.trimStart().length;
+    // Nur echte Folgezeilen des Absatzes; Zitatzeichen oder Zeichen davor bleiben, wie sie sind.
+    if (!isBlank(state, line.from, line.from + indent)) continue;
+    decorations.push(Decoration.line({ class: classes, attributes: { style } }).range(line.from));
+    hide(decorations, line.from, line.from + indent);
+  }
+}
+
 /**
  * Listenzeichen: Vor einer Aufgabe verschwindet `- ` ganz, die Checkbox ersetzt es; in einer
  * Aufzählung steht ein Punkt statt des Zeichens. Berührt die Auswahl das Zeichen (bei Aufgaben
@@ -164,12 +233,27 @@ function decorateListMark(
   if (taskMarker && sameLine) {
     if (!touchesSelection(state, mark.from, taskMarker.to)) {
       hide(decorations, mark.from, taskMarker.from);
+      // Den Abstand zum Text gibt die Breite der Checkbox vor (`--mycel-list-marker`), damit der
+      // Text der ersten Zeile genau dort beginnt, wo die Folgezeilen einrücken.
+      if (state.doc.sliceString(taskMarker.to, taskMarker.to + 1) === ' ') {
+        hide(decorations, taskMarker.to, taskMarker.to + 1);
+      }
     }
     return;
   }
-  if (item.parent?.name !== 'BulletList') return;
-  if (touchesSelection(state, mark.from, mark.to)) return;
-  decorations.push(listBullet.range(mark.from, mark.to));
+  const end = markerEnd(state, mark);
+  if (item.parent?.name !== 'BulletList') {
+    // Nummern bleiben sichtbar, brauchen aber mindestens die Breite des Punkts.
+    decorations.push(rawListMarker.range(mark.from, end));
+    return;
+  }
+  if (touchesSelection(state, mark.from, mark.to)) {
+    // Beim Bearbeiten steht `-` da; die Breite bleibt, damit der Text nicht springt.
+    decorations.push(rawListMarker.range(mark.from, end));
+    return;
+  }
+  // Das Leerzeichen gehört zum Punkt: seine Breite (`--mycel-list-marker`) ersetzt beide.
+  decorations.push(listBullet.range(mark.from, end));
 }
 
 /**
@@ -185,6 +269,8 @@ export function buildLivePreview(
 ): DecorationSet {
   const decorations: Range<Decoration>[] = [];
   const tree = syntaxTree(state);
+  // Sichtbare Bereiche können denselben Eintrag treffen; seine Zeilen bekommen nur einmal Klassen.
+  const items = new Set<number>();
   for (const { from, to } of ranges) {
     tree.iterate({
       from,
@@ -209,6 +295,12 @@ export function buildLivePreview(
             return false;
           case 'TaskMarker':
             decorateTask(state, decorations, node);
+            return;
+          case 'ListItem':
+            if (!items.has(node.from)) {
+              items.add(node.from);
+              decorateListItem(state, decorations, node);
+            }
             return;
           case 'ListMark':
             decorateListMark(state, decorations, node);
