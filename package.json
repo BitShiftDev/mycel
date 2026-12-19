@@ -5,10 +5,7 @@
   "description": "Wissens-App für Markdown-Vaults, kompatibel mit Obsidian-Plugins",
   "private": true,
   "license": "MPL-2.0",
-  "author": {
-    "name": "BitShiftDev",
-    "url": "https://github.com/BitShiftDev"
-  },
+  "author": "Timo Mielek",
   "homepage": "https://github.com/BitShiftDev/mycel#readme",
   "repository": {
     "type": "git",
