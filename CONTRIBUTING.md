@@ -91,6 +91,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run check` | Schichtgrenzen, Farbrollen, Radien, Icons, Typprüfung und alle Unit-Tests |
 | `npm run corpus` | die 100 meistgeladenen Community-Plugins laden und auswerten |
 | `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
+| `npm run load` | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
 | `npm run screenshots` | App bauen, dann die Bilder für README und Doku neu aufnehmen |
 
 ## Tests
@@ -126,6 +127,19 @@ npm run smoke
 
 Der Bericht landet in `.cache/smoke/report.md`. Dabei läuft fremder Plugin-Code mit vollem
 Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner.
+
+Der **Lasttest** misst gegen die Budgets aus dem Projektplan (Vault in unter 3 s nutzbar, Tippen
+unter 16 ms je Taste, Suche unter 100 ms), wie sich die App mit einem großen Vault verhält:
+
+```bash
+npm run load -- --notes 10000
+```
+
+Er erzeugt einen Vault mit erfundenem Text im Temp-Ordner (gleicher Startwert, gleiche Dateien),
+startet die gebaute App mit eigenem Profil und schreibt Bericht und Rohdaten nach `.cache/load/`.
+`--strict` beendet den Lauf mit Fehlercode, wenn ein Budget reißt. Zeiten hängen am Rechner; Läufe
+sind nur auf demselben Rechner vergleichbar. `node tools/load/run.mjs --generate <leerer Ordner>`
+schreibt nur den Vault, etwa zum Ausprobieren von Hand.
 
 ## Bilder für README und Doku
 
