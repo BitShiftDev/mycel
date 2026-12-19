@@ -141,6 +141,78 @@ describe('Suchansicht', () => {
     expect(pane.querySelector('.search-error')?.textContent).toContain('Ungültiger regulärer');
   });
 
+  describe('bei sehr vielen Treffern', () => {
+    const many = () =>
+      Object.fromEntries(
+        Array.from({ length: 300 }, (_, i) => [`n${String(i).padStart(3, '0')}.md`, `Mehl ${i}`]),
+      );
+    const drawnPaths = (pane: HTMLElement) =>
+      [...pane.querySelectorAll('.search-result-file-title .tree-item-inner')].map((el) =>
+        el.getAttribute('data-path')!,
+      );
+
+    it('zeichnet nur ein Fenster, zählt aber alle und hält die Höhe', async () => {
+      const session = await openVault(many());
+      await TestBed.inject(GlobalSearch).open('mehl');
+      await settle();
+
+      const pane = paneOf(session);
+      expect(pane.querySelector('.search-results-result-count')?.textContent).toContain(
+        '300 Treffer in 300 Dateien',
+      );
+      const paths = drawnPaths(pane);
+      expect(paths.length).toBeGreaterThanOrEqual(40);
+      expect(paths.length).toBeLessThan(150);
+      expect(paths[0]).toBe('n000.md');
+      const container = pane.querySelector<HTMLElement>('.search-result-container')!;
+      expect(parseFloat(container.style.paddingTop)).toBe(0);
+      expect(parseFloat(container.style.paddingBottom)).toBeGreaterThan(1000);
+    });
+
+    it('zeichnet beim Scrollen die Dateien im Sichtbereich', async () => {
+      const session = await openVault(many());
+      await TestBed.inject(GlobalSearch).open('mehl');
+      await settle();
+
+      const pane = paneOf(session);
+      const host = pane.querySelector<HTMLElement>('.search-pane')!;
+      // jsdom scrollt nicht und hat kein Layout: Wert und Lage der Liste stellt der Test, wie ein
+      // Browser sie nach dem Scrollen melden würde (die Liste liegt dann 8000 px über dem Rand).
+      const container = pane.querySelector<HTMLElement>('.search-result-container')!;
+      container.getBoundingClientRect = () => ({ top: -8000 }) as DOMRect;
+      Object.defineProperty(host, 'scrollTop', { value: 8000, configurable: true });
+      host.dispatchEvent(new Event('scroll'));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      const paths = drawnPaths(pane);
+      expect(paths[0]).not.toBe('n000.md');
+      const first = Number(/n(\d+)/.exec(paths[0]!)![1]);
+      expect(first).toBeGreaterThan(40);
+      expect(paths.length).toBeLessThan(150);
+      expect(parseFloat(container.style.paddingTop)).toBeGreaterThan(1000);
+    });
+
+    it('holt weitere Dateien dazu, wenn der Tastaturfokus das Ende erreicht', async () => {
+      const session = await openVault(many());
+      await TestBed.inject(GlobalSearch).open('mehl');
+      await settle();
+
+      const pane = paneOf(session);
+      const before = drawnPaths(pane).length;
+      const last = [...pane.querySelectorAll<HTMLElement>('.search-result')].at(-1)!;
+      last.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(drawnPaths(pane).length).toBeGreaterThan(before);
+    });
+
+    it('zeichnet kleine Listen vollständig', async () => {
+      const session = await openVault({ 'a.md': 'Mehl', 'b.md': 'Mehl', 'c.md': 'Mehl' });
+      await TestBed.inject(GlobalSearch).open('mehl');
+      await settle();
+      expect(drawnPaths(paneOf(session))).toEqual(['a.md', 'b.md', 'c.md']);
+    });
+  });
+
   it('zeigt bei leerer Abfrage die Operatoren', async () => {
     const session = await openVault({ 'a.md': 'x' });
     await TestBed.inject(GlobalSearch).open('');

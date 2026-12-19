@@ -79,8 +79,15 @@
       ></button>
     </span>
   </div>
-  <div class="search-result-container" [class.is-loading]="searching()">
-    @for (item of results(); track item.path) {
+  <div
+    #resultsEl
+    class="search-result-container"
+    [class.is-loading]="searching()"
+    [style.padding-top.px]="resultWindow().before"
+    [style.padding-bottom.px]="resultWindow().after"
+    (focusin)="onFocusIn($event)"
+  >
+    @for (item of visibleResults(); track item.path) {
       <div class="tree-item search-result" [class.is-collapsed]="isCollapsed(item)">
         <div class="tree-item-self search-result-file-title">
           <button
