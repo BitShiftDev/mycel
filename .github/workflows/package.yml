@@ -166,6 +166,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Nur der Text des Release; gebaut wird hier nichts.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v8
         with:
           pattern: mycel-*
@@ -192,5 +199,6 @@ jobs:
             --draft \
             --verify-tag \
             --title "Mycel ${TAG#v}" \
+            --notes-file .github/release-notes.md \
             --generate-notes \
             "${prerelease[@]}"

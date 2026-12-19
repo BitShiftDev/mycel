@@ -1,0 +1,62 @@
+# Änderungen
+
+Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst. Das Format folgt
+[Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen
+[Semantic Versioning](https://semver.org/lang/de/).
+
+## [Unveröffentlicht]
+
+## [0.1.0-beta.1] – noch nicht veröffentlicht
+
+Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Windows und macOS
+übergehst, steht in der [README](README.md#installieren).
+
+### Schreiben und Lesen
+
+- Editor mit Live Preview für Überschriften, Links, Tags, Listen, Aufgaben, Callouts, Formeln und
+  Diagramme; Leseansicht mit Fußnoten, Mermaid, MathJax, farbigem Code und Einbettungen.
+- Tabellen lassen sich direkt in den Zellen bearbeiten, mit sichtbaren Griffen für Zeilen und
+  Spalten.
+- Eigenschaften aus dem Frontmatter als Formular über der Notiz.
+- Tabs, Teilungen und eigene Fenster; Layout und letzter Vault bleiben beim Beenden erhalten.
+- Tägliche Notizen, Vorlagen, Dateiwiederherstellung, Arbeitsbereiche und Note Composer.
+
+### Verknüpfen und ordnen
+
+- Wiki-Links, Backlinks, ausgehende Links, Tags, Gliederung, Fußnoten, Wortzähler und Lesezeichen.
+- Volltextsuche mit Operatoren, Befehlspalette (auch mit `/` im Editor) und Quick Switcher.
+- Graph und lokaler Graph (WebGL), Canvas (JSON Canvas), PDF-Ansicht und Bases-Tabellen
+  (`.base`-Dateien).
+- Dateibaum mit Umbenennen, Verschieben und Löschen, jeweils mit „Rückgängig“; Links ziehen mit.
+  Dateiformate ohne Ansicht öffnet das Standardprogramm des Systems.
+
+### Plugins und Themes
+
+- Community-Plugins aus `.obsidian/plugins/` laufen über eine eigene Kompatibilitätsschicht
+  (API 1.16.0), standardmäßig im eingeschränkten Modus. Vorher zeigt Mycel, worauf ein Plugin
+  zugreift.
+- Plugins installieren und aktualisieren aus dem neuesten Release eines GitHub-Repos
+  (Einstellungen → Community-Plugins), Deinstallieren mit „Rückgängig“.
+- Themes und CSS-Snippets aus `.obsidian/` wirken wie gewohnt. Alle Farben laufen über Rollen, eine
+  Vorschauseite zeigt sie.
+- Im Smoke-Test über die 100 meistgeladenen Plugins bestehen 91, von den 20 wichtigsten 18.
+
+### App
+
+- Fensterrahmen ohne Systemleiste, eigenes App-Icon, Hell und Dunkel, sichtbarer Fokus und
+  Rücksicht auf reduzierte Bewegung.
+- „Fehler melden“ stellt einen Bericht zusammen, den du vorher siehst und bearbeitest; Mycel sendet
+  nichts selbst.
+- Hinweis auf neue Versionen: beim Start höchstens einmal am Tag eine Abfrage der öffentlichen
+  Release-Liste auf GitHub, abschaltbar unter Einstellungen → Über Mycel. Mycel lädt nichts selbst
+  herunter.
+- Pakete: AppImage (Linux x64, arm64), Installer (Windows x64), DMG (macOS arm64, x64).
+
+### Bekannt
+
+Die Einschränkungen stehen in der [README](README.md#bekannte-einschränkungen): nur deutsche
+Oberfläche, neun der 100 getesteten Plugins bestehen den Test nicht, Bases ohne Bearbeiten und ohne
+Plugin-Schnittstelle, sehr große Vaults nicht ausgemessen.
+
+[Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.1...HEAD
+[0.1.0-beta.1]: https://github.com/BitShiftDev/mycel/releases/tag/v0.1.0-beta.1

@@ -24,8 +24,11 @@ Der Name kommt vom Myzel, dem Pilzgeflecht, das unter der Erde alles verbindet, 
 Notizen.
 
 > [!WARNING]
-> Mycel hat noch keine veröffentlichte Version; als Nächstes folgt die öffentliche Beta. Wer es
-> vorher ausprobieren will, baut es [aus dem Quelltext](#aus-dem-quelltext-starten).
+> Mycel ist in der **Beta** (Version 0.1.0-beta.1). Es schreibt in deine Notizen und benennt
+> Dateien um, auch wenn Links mitziehen. Mach vor dem ersten Öffnen eines Vaults ein Backup, siehe
+> [Installieren](#installieren) und [Was Mycel in deinem Vault schreibt](#was-mycel-in-deinem-vault-schreibt).
+> Solange es noch keinen veröffentlichten Release gibt, baust du es
+> [aus dem Quelltext](#aus-dem-quelltext-starten).
 
 ## Was Mycel heute kann
 
@@ -162,8 +165,85 @@ wieder entladen. Stand Dezember 2026 bestehen **91 von 100**, von den 20 wichtig
 | P5 | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20 | läuft |
 | P6 | Sync, Veröffentlichen, CLI, Mobile | später |
 
-Als Nächstes folgt die öffentliche Beta. Version 1.0 ist erreicht, wenn 85 % der 100
+Die Beta ist die erste Version zum Herunterladen. Version 1.0 ist erreicht, wenn 85 % der 100
 meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind.
+
+## Installieren
+
+Die Pakete stehen auf der [Seite der Releases](https://github.com/BitShiftDev/mycel/releases).
+Nimm die Datei für dein System:
+
+| System | Datei | Hinweis |
+| --- | --- | --- |
+| Windows (x64) | `Mycel-Setup-<Version>-x64.exe` | Installation je Nutzer, ohne Administratorrechte; den Ordner wählst du selbst. |
+| macOS (Apple Silicon, Intel) | `Mycel-<Version>-arm64.dmg`, `Mycel-<Version>-x64.dmg` | Die App aus dem Image nach „Programme“ ziehen. |
+| Linux (x64, arm64) | `Mycel-<Version>-x86_64.AppImage`, `Mycel-<Version>-arm64.AppImage` | Ausführbar machen (`chmod +x`) und starten. Fehlt `libfuse2`, installiere es oder starte mit `--appimage-extract-and-run`. |
+
+Die Pakete sind in der Beta **nicht signiert** und daher beim ersten Start mit einer Warnung
+versehen:
+
+- **Windows:** SmartScreen meldet „Der PC wurde durch Windows geschützt“. Klicke auf „Weitere
+  Informationen“ und dann auf „Trotzdem ausführen“.
+- **macOS:** Gatekeeper lehnt das erste Öffnen ab. Öffne Systemeinstellungen → Datenschutz &
+  Sicherheit und wähle bei Mycel „Dennoch öffnen“.
+- **Linux:** Es gibt keine Warnung.
+
+Wer der Datei nicht blind traut, vergleicht die Prüfsumme mit `SHA256SUMS.txt` aus demselben
+Release:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS.txt
+```
+
+Unter macOS heißt der Befehl `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`, unter Windows
+gibt `Get-FileHash <Datei>` in PowerShell die Summe zum Vergleichen aus.
+
+Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an. Danach öffnet Mycel
+beim Start den zuletzt benutzten Vault.
+
+### Was Mycel in deinem Vault schreibt
+
+- **Notizen und Dateien:** Mycel speichert Änderungen im Editor automatisch (2 Sekunden nach der
+  letzten Eingabe) und beim Schließen. Benennst du Dateien um oder verschiebst sie, passt Mycel die
+  Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist.
+  Gelöscht wird in den Papierkorb des Systems.
+- **`.mycel/`:** Alle eigenen Einstellungen und Zustände von Mycel (Darstellung, Layout,
+  Lesezeichen, Arbeitsbereiche, Herkunft installierter Plugins). Der Ordner lässt sich löschen,
+  ohne dass Notizen verloren gehen.
+- **`.obsidian/`:** Mycel liest ihn, schreibt aber nur `community-plugins.json`, die `data.json`
+  der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst.
+  Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen.
+- **Snapshots der Dateiwiederherstellung** liegen nicht im Vault, sondern im Profil der App.
+
+**Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
+Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt, und in
+einer Beta besonders. Plugins laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb
+vorher, ob du einem Vault traust.
+
+### Bekannte Einschränkungen
+
+- **Nur deutsche Oberfläche.** Weitere Sprachen gibt es noch nicht.
+- **Nicht alle Plugins laufen.** Im Test mit den 100 meistgeladenen Community-Plugins bestehen
+  91. Nicht bestanden haben Copilot, Git, TagFolder, Terminal, make.md, Hover Editor, Nutstore
+  Sync, Agent Client und Media Extended: Bei den ersten vier öffnen einzelne Ansichten nicht, wenn
+  der Test sie ohne den Zustand startet, den das Plugin selbst mitgibt (ob sie im Alltag laufen, ist
+  noch nicht von Hand geprüft); bei den übrigen fehlt Mycel etwas, das sie voraussetzen. „Fehler melden“ nimmt fehlende
+  Funktionen eines Plugins in den Bericht auf.
+- **Bases:** `.base`-Dateien lassen sich lesen, filtern und als Tabelle ansehen. Zellen bearbeiten,
+  Karten- und Listenansicht und die Plugin-Schnittstelle für Bases fehlen.
+- **Sehr große Vaults** (mehrere tausend Notizen) sind noch nicht ausgemessen. Meldet, wo es hakt.
+- **Kein Sync, keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht.
+- **Keine automatischen Updates.** Mycel weist auf neue Versionen hin, lädt aber nichts selbst.
+- **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
+  GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
+- **`obsidian://`-Links** öffnen Mycel nicht. Datums- und Wochentagsnamen erscheinen
+  englisch, solange die Sprachdateien von Moment fehlen.
+- **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins (`safeStorage`
+  braucht dort einen Schlüsselbunddienst) und sagt es einmal.
+
+Fehler und Wünsche meldest du in der App (Befehl „Fehler melden …“, auch unter Einstellungen →
+Über Mycel). Der Bericht entsteht lokal, du siehst ihn vorher und bearbeitest ihn; Mycel sendet
+nichts selbst.
 
 ## Aus dem Quelltext starten
 
