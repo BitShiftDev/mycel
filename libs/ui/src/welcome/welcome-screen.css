@@ -49,8 +49,12 @@
   color: var(--text-normal);
 }
 
-/* Das App-Icon ist ein Bild mit eigener Fläche (build/icon.svg), kein Teil der Rollen. */
-.mycel-welcome-icon {
+/*
+ * Myko ist ein Bild mit festen Farben (build/mascot/), kein Teil der Rollen; seine Kontur trägt
+ * auf hellem und dunklem Grund. 88 × 92 px ist das Vierfache seines Rasters, die Pixel bleiben
+ * damit gleich groß.
+ */
+.mycel-welcome-mascot {
   display: block;
   margin: 0 auto;
 }
@@ -112,7 +116,7 @@
     align-self: end;
   }
 
-  .has-recent .mycel-welcome-icon {
+  .has-recent .mycel-welcome-mascot {
     margin: 0;
   }
 

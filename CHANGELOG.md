@@ -55,6 +55,9 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
   Karte ausgegraut mit „Ordner nicht gefunden“ da. Beim Start öffnet Mycel den jüngsten Vault, dessen
   Ordner noch da ist, statt mit einer Fehlermeldung zu scheitern; während es öffnet, zeigt die Seite
   „Wird geöffnet …“.
+- Myko, ein kleiner Pilz in Pixelkunst, ist das Maskottchen: Auf der Startseite winkt er beim
+  ersten Start, blinzelt neben der Liste und denkt, solange ein Vault aufgeht. Bei reduzierter
+  Bewegung steht er still.
 - Fensterrahmen ohne Systemleiste, eigenes App-Icon, Hell und Dunkel, sichtbarer Fokus und
   Rücksicht auf reduzierte Bewegung.
 - „Fehler melden“ stellt einen Bericht zusammen, den du vorher siehst und bearbeitest; Mycel sendet

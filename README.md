@@ -216,15 +216,15 @@ Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an.
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-erststart-dunkel.png">
-        <img src="docs/images/startseite-erststart-hell.png" alt="Startseite beim ersten Start: zwei große Karten „Vault öffnen …“ und „Neuen Vault anlegen …“, darunter vier Stichpunkte, was Mycel ausmacht.">
+        <img src="docs/images/startseite-erststart-hell.png" alt="Startseite beim ersten Start: Myko, ein kleiner Pixel-Pilz, winkt über dem Namen; darunter zwei große Karten „Vault öffnen …“ und „Neuen Vault anlegen …“, darunter vier Stichpunkte, was Mycel ausmacht.">
       </picture>
-      <p><b>Erster Start.</b> Zwei Karten sagen, was der Klick tut; darunter steht in einer Leiste,
-      was Mycel ausmacht.</p>
+      <p><b>Erster Start.</b> Myko, das Maskottchen, winkt. Zwei Karten sagen, was der Klick tut;
+      darunter steht in einer Leiste, was Mycel ausmacht.</p>
     </td>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-vaults-dunkel.png">
-        <img src="docs/images/startseite-vaults-hell.png" alt="Startseite mit der Liste „Zuletzt geöffnet“: der jüngste Vault als große Karte, darunter drei weitere; bei einem steht, dass der Ordner nicht gefunden wurde, mit dem Knopf „Entfernen“.">
+        <img src="docs/images/startseite-vaults-hell.png" alt="Startseite mit Myko neben der Liste „Zuletzt geöffnet“: der jüngste Vault als große Karte, darunter drei weitere; bei einem steht, dass der Ordner nicht gefunden wurde, mit dem Knopf „Entfernen“.">
       </picture>
       <p><b>Zuletzt geöffnet.</b> Jeder Vault zeigt Pfad und die Zeit des letzten Öffnens. Ein
       fehlender Ordner steht ausgegraut mit Hinweis und „Entfernen“ da.</p>

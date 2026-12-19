@@ -2,7 +2,15 @@
   <!-- Die Region steht immer da: Nur dann sagen Screenreader eine spätere Änderung an. -->
   <p class="mycel-visually-hidden" role="status">{{ status() }}</p>
   <header class="mycel-welcome-hero">
-    <img class="mycel-welcome-icon" src="icon.svg" alt="" width="96" height="96" />
+    <!-- Myko ist Schmuck: Was er zeigt, sagen Text und Statusregion schon. -->
+    <img
+      class="mycel-welcome-mascot"
+      [src]="mascotSrc()"
+      [attr.data-mood]="mascot()"
+      alt=""
+      width="88"
+      height="92"
+    />
     <h1>{{ appName }}</h1>
     <!-- Beim Start unsichtbar, aber da, damit der Kopf beim Wechsel nicht springt. -->
     <p class="mycel-welcome-tagline" [class.is-quiet]="starting()">

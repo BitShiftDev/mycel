@@ -126,7 +126,7 @@ describe('App', () => {
       title.textContent?.trim(),
     );
     expect(labels).toEqual(['Vault öffnen …', 'Neuen Vault anlegen …']);
-    expect(root.querySelector('.mycel-welcome-icon')?.getAttribute('alt')).toBe('');
+    expect(root.querySelector('.mycel-welcome-mascot')?.getAttribute('alt')).toBe('');
     // Ohne frühere Vaults erklärt jede Karte, was der Klick tut.
     expect(root.querySelector('.mycel-welcome-card-text')?.textContent).toContain(
       'Markdown-Dateien',

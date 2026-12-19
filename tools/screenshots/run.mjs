@@ -159,6 +159,9 @@ async function shootWelcome(state, modes) {
     }
     // Keine Maus über einer Karte und kein Ring von der Tastatur, der nur vom Start stammt.
     await win.mouse.move(WIDTH - 2, HEIGHT - 2);
+    // Myko bewegt sich; mit reduzierter Bewegung steht er auf dem ersten Bild seiner Schleife,
+    // das Bild ist also bei jedem Lauf dasselbe.
+    await win.emulateMedia({ reducedMotion: 'reduce' });
 
     for (const mode of modes) {
       // Ohne Vault gibt es nur das helle Schema; das dunkle setzt dieselbe Klasse wie die

@@ -26,6 +26,11 @@
                 "output": "."
               },
               {
+                "glob": "myko-*.svg",
+                "input": "build/mascot",
+                "output": "mascot"
+              },
+              {
                 "glob": "tex-chtml-full.js",
                 "input": "node_modules/mathjax/es5",
                 "output": "vendor/mathjax"

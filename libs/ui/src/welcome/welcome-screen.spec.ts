@@ -62,6 +62,55 @@ describe('WelcomeScreen', () => {
     destroy();
   });
 
+  it('shows Myko waving at first, calm next to the list and thinking while a vault opens', async () => {
+    const { root, recent, starting, opening, fixture, destroy } = await setup([], {
+      starting: true,
+    });
+    const mascot = () => root.querySelector<HTMLImageElement>('.mycel-welcome-mascot')!;
+    expect(mascot().getAttribute('alt')).toBe('');
+    expect(mascot().getAttribute('src')).toBe('mascot/myko-denkt-animiert.svg');
+
+    starting.set(false);
+    await fixture.whenStable();
+    expect(mascot().dataset['mood']).toBe('winkt');
+    expect(mascot().getAttribute('src')).toBe('mascot/myko-winkt-animiert.svg');
+
+    recent.set([vault('Pilzzucht', 1)]);
+    await fixture.whenStable();
+    expect(mascot().dataset['mood']).toBe('ruhig');
+
+    opening.set(true);
+    await fixture.whenStable();
+    expect(mascot().dataset['mood']).toBe('denkt');
+    destroy();
+  });
+
+  it('shows Myko standing still when the system asks for reduced motion', async () => {
+    const listeners: ((event: MediaQueryListEvent) => void)[] = [];
+    const query = {
+      matches: true,
+      addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) =>
+        listeners.push(listener),
+      removeEventListener: () => undefined,
+    };
+    vi.stubGlobal('matchMedia', (media: string) =>
+      media === '(prefers-reduced-motion: reduce)' ? query : { ...query, matches: false },
+    );
+    try {
+      const { root, fixture, destroy } = await setup();
+      const mascot = () => root.querySelector<HTMLImageElement>('.mycel-welcome-mascot')!;
+      expect(mascot().getAttribute('src')).toBe('mascot/myko-winkt.svg');
+
+      // Die Einstellung lässt sich ändern, während die Seite steht.
+      listeners.forEach((listener) => listener({ matches: false } as MediaQueryListEvent));
+      await fixture.whenStable();
+      expect(mascot().getAttribute('src')).toBe('mascot/myko-winkt-animiert.svg');
+      destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('explains both entries as cards when there are no recent vaults', async () => {
     const { root, events, destroy } = await setup();
 
