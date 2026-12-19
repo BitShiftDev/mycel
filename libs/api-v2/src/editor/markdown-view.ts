@@ -16,6 +16,7 @@ import {
   mycelMarkdownLanguage,
   mycelSyntaxHighlighting,
   richPreview,
+  spellcheck,
   updateFrontMatter,
 } from '@mycel/markdown';
 import type { HoverParent, PopoverHandle } from '../hover/hover-links';
@@ -31,6 +32,7 @@ import { BaseView } from '../views/view';
 import { calloutPreview } from './callout-preview';
 import { embedPreview, refreshEmbedPreviews } from './embed-preview';
 import type { EditorExtensionRegistry } from './editor-extensions';
+import type { EditorContextMenu } from './editor-context-menu';
 import type { EditorSuggestRegistry } from './editor-suggest';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
@@ -60,6 +62,8 @@ export interface MarkdownViewOptions {
   readonly extensions?: EditorExtensionRegistry;
   /** Schwebende Vorschläge beim Tippen, etwa Slash-Befehle (`registerEditorSuggest`). */
   readonly suggests?: EditorSuggestRegistry;
+  /** Kontextmenü des Editors (Rechtschreibung, Zwischenablage); ohne es gibt es keins. */
+  readonly contextMenu?: EditorContextMenu;
   /** Eigenschaften als Editor über dem Text; ohne sie bleibt die Frontmatter YAML. */
   readonly properties?: Properties;
 }
@@ -113,6 +117,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   private readonly renderer: MarkdownRenderService | null;
   private readonly extensionRegistry: EditorExtensionRegistry | null;
   private readonly suggestRegistry: EditorSuggestRegistry | null;
+  private readonly contextMenu: EditorContextMenu | null;
   /** Hält die Erweiterungen aus der Registry, damit sie sich ohne neuen Zustand tauschen lassen. */
   private readonly registered = new Compartment();
   private readonly propertiesParts: PropertiesParts | null;
@@ -131,6 +136,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.renderer = options.renderer ?? null;
     this.extensionRegistry = options.extensions ?? null;
     this.suggestRegistry = options.suggests ?? null;
+    this.contextMenu = options.contextMenu ?? null;
 
     const document = this.contentEl.ownerDocument;
     this.propertiesParts = options.properties
@@ -569,12 +575,14 @@ export class MarkdownView extends BaseView implements HoverParent {
       markdown,
       mycelSyntaxHighlighting(),
       livePreview(),
+      spellcheck(),
       lazyTableEditor(),
       this.richExtensions(),
       this.calloutExtensions(),
       this.embedExtensions(),
       this.propertiesExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
+      this.contextMenu?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
         mouseover: (event, view) => this.triggerEditorHover(event, view),
       }),

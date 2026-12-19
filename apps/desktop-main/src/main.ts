@@ -1,4 +1,4 @@
-import { RESOURCE_SCHEME } from '@mycel/core';
+import { RESOURCE_SCHEME, SPELLCHECK_CHANNELS } from '@mycel/core';
 import {
   app,
   BrowserWindow,
@@ -9,6 +9,7 @@ import {
   net,
   protocol,
   safeStorage,
+  session,
   shell,
 } from 'electron';
 import os from 'node:os';
@@ -24,6 +25,10 @@ import { registerRemoteIpc } from './remote/remote-ipc';
 import { createResourceHandler } from './resource/resource-protocol';
 import { SecretStore, type SecretCipher } from './secrets/secret-store';
 import { registerSecretsIpc } from './secrets/secrets-ipc';
+import { electronSpellcheckSession } from './spellcheck/electron-session';
+import { forwardContextMenu } from './spellcheck/spellcheck-context-menu';
+import { registerSpellcheckIpc } from './spellcheck/spellcheck-ipc';
+import { SpellcheckSettings } from './spellcheck/spellcheck-settings';
 import { RecentVaults } from './vault/recent-vaults';
 import { registerVaultIpc } from './vault/vault-ipc';
 import { guardWindowClose } from './window-close';
@@ -78,6 +83,13 @@ function iconPath(): string {
 /** Wurde das Beenden der App angefordert (statt nur ein Fenster zu schließen)? */
 let quitRequested = false;
 
+/**
+ * Das Hauptfenster: In seinem JavaScript-Kontext läuft die App. Popouts öffnet der Renderer mit
+ * `window.open` und steuert sie von dort aus; Nachrichten an ihr `webContents` kämen im Kontext
+ * des Popouts an, wo niemand zuhört (Bauplan 5, P1).
+ */
+let mainWindow: BrowserWindow | null = null;
+
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -96,6 +108,7 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
+  mainWindow = window;
   window.once('ready-to-show', () => window.show());
 
   // Erst sichern lassen, dann schließen (Bauplan 9.1, Punkt 8). Popouts laufen im Kontext des
@@ -119,6 +132,7 @@ function createMainWindow(): BrowserWindow {
   // Cmd+Q und Beenden über das Menü brechen ab, wenn ein Fenster das Schließen anhält; nach dem
   // Sichern führt dieser Haken das Beenden zu Ende.
   window.on('closed', () => {
+    if (mainWindow === window) mainWindow = null;
     if (quitRequested) app.quit();
   });
 
@@ -347,7 +361,7 @@ function start(): void {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     // Menü und Fensterknöpfe (Bauplan 9.1, Punkt 4): Unter Windows und Linux fällt das Menü ganz
     // weg, macOS bekommt ein deutsches. Muss vor dem ersten Fenster stehen, sonst blitzt es auf.
     const template = applicationMenuTemplate(process.platform, 'Mycel');
@@ -361,6 +375,30 @@ function start(): void {
       RESOURCE_SCHEME,
       createResourceHandler((id) => vaults.vaultFor(id)),
     );
+    // Rechtschreibprüfung (Bauplan 9.1): Schalter, Sprachen und eigene Wörter. Muss vor dem ersten
+    // Fenster eingestellt sein, sonst startet Chromium erst mit der Sprache des Systems.
+    const spellcheck = new SpellcheckSettings({
+      filePath: path.join(app.getPath('userData'), 'spellcheck.json'),
+      session: electronSpellcheckSession(session.defaultSession),
+      platform: process.platform,
+      onChange: (state) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          window.webContents.send(SPELLCHECK_CHANNELS.changed, state);
+        }
+      },
+    });
+    registerSpellcheckIpc({ ipcMain, settings: spellcheck });
+    // Rechtsklick auf Fehler und in Eingabefelder, auch in Popouts (Bauplan 9.1, Schritt 3). Steht
+    // vor dem ersten Fenster, damit keines fehlt.
+    app.on('web-contents-created', (_event, contents) =>
+      forwardContextMenu(contents, {
+        isSpellcheckEnabled: () => spellcheck.isEnabled(),
+        host: () => mainWindow?.webContents ?? null,
+      }),
+    );
+    await spellcheck
+      .apply()
+      .catch((error: unknown) => console.error('Rechtschreibprüfung nicht eingestellt:', error));
     createMainWindow();
   });
 }

@@ -85,6 +85,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
               renderer: service,
               extensions: workbench.editorExtensions,
               suggests: workbench.editorSuggests,
+              contextMenu: workbench.editorContextMenu,
               properties,
               onSaveError,
             }),

@@ -85,6 +85,12 @@ export {
 export { AppUpdates, describeUpdateState } from './app-update/app-updates';
 export { issueReportPlugin, REPORT_ISSUE_COMMAND } from './issue-report/issue-report-plugin';
 export {
+  SPELLCHECK_BRIDGE,
+  type SpellcheckBridge,
+  type SpellcheckControl,
+} from './spellcheck/spellcheck-bridge';
+export { spellcheckPlugin } from './spellcheck/spellcheck-plugin';
+export {
   collectIssueReportSections,
   ERROR_LOG,
   IssueReporting,

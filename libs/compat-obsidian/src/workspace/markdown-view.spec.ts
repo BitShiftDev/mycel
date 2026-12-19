@@ -31,6 +31,7 @@ import {
   editorViewField,
   type MarkdownFileInfo,
 } from '../editor/editor-fields';
+import { Menu } from '../ui/menu';
 import { MarkdownPreviewView, MarkdownView } from './markdown-view';
 import { TextFileView } from './text-file-view';
 import { FileView } from './view';
@@ -88,6 +89,7 @@ async function setup() {
       new MarkdownRuntime(leaf, model, {
         renderer,
         extensions: workbench.editorExtensions,
+        contextMenu: workbench.editorContextMenu,
         saveDelay: SAVE_DELAY,
       }),
   );
@@ -352,5 +354,33 @@ describe('editor commands', () => {
     expect(view.getViewData()).toBe('geprüft');
     expect(workbench.commands.get('test:check')?.isEnabled?.()).toBe(false);
     expect(other).not.toHaveBeenCalled();
+  });
+
+  it('meldet das Kontextmenü des Editors als Ereignis editor-menu', async () => {
+    const { app, workbench, open } = await setup();
+    const { view } = await open();
+    const handler = vi.fn((...[menu]: unknown[]) => {
+      (menu as Menu).addItem((entry) => entry.setTitle('Aus dem Plugin'));
+    });
+    app.workspace.on('editor-menu', handler);
+    // Rechtsklick im Editor, dann die Meldung des Main-Prozesses (ohne Layout kennt jsdom keine Stelle).
+    const { cm } = view.editor as CodeMirrorEditor;
+    cm.posAtCoords = (() => 3) as typeof cm.posAtCoords;
+    cm.contentDOM.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }),
+    );
+    expect(
+      await workbench.editorContextMenu.request({
+        misspelledWord: '',
+        suggestions: [],
+        editable: true,
+        spellcheckEnabled: true,
+      }),
+    ).toBe(true);
+
+    expect(handler).toHaveBeenCalledWith(expect.any(Menu), view.editor, view);
+    const titles = [...document.querySelectorAll('.menu .menu-item')].map((el) => el.textContent);
+    expect(titles.at(-1)).toBe('Aus dem Plugin');
+    expect(titles).toContain('Einsetzen');
   });
 });

@@ -109,6 +109,7 @@ export {
   getFrontMatterInfo,
   parseYaml,
   sanitizeToFragment,
+  setSpellcheckEverywhere,
   stringifyYaml,
   updateFrontMatter,
   type FrontMatterInfo,
@@ -134,6 +135,12 @@ export {
   type EditorRange,
 } from './editor/active-editor';
 export { markdownEditingExtensions } from './editor/editing-extensions';
+export {
+  EditorContextMenu,
+  type EditorMenuContext,
+  type EditorMenuContributor,
+  type SpellMenuActions,
+} from './editor/editor-context-menu';
 export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
   anchorAt,

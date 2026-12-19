@@ -9,6 +9,13 @@
 export { buildLivePreview, livePreview, type DocRange } from './editor/live-preview';
 export { extractMetadata } from './metadata/extract-metadata';
 export { mycelHighlightStyle, mycelSyntaxHighlighting } from './editor/markdown-highlight';
+export {
+  buildSpellcheckExclusions,
+  isSpellcheckEnabled,
+  setSpellcheck,
+  setSpellcheckEverywhere,
+  spellcheck,
+} from './editor/spellcheck';
 export { internalLinkAt } from './editor/internal-link-at';
 export { mycelMarkdownLanguage } from './editor/markdown-language';
 export { tokenClassNodeProp } from './editor/token-class';

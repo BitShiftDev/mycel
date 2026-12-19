@@ -2,6 +2,7 @@ import { VaultConfig, type Bookmarks, type VaultAdapter } from '@mycel/core';
 import { Appearance } from '../appearance/appearance';
 import { CommandRegistry } from '../commands/command-registry';
 import { ActiveEditor } from '../editor/active-editor';
+import { EditorContextMenu } from '../editor/editor-context-menu';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { EditorSuggestRegistry } from '../editor/editor-suggest';
 import { FileVisibility } from '../file-explorer/file-visibility';
@@ -93,6 +94,11 @@ export class Workbench {
   readonly editorExtensions = new EditorExtensionRegistry();
   /** Schwebende Vorschläge beim Tippen im Editor, für eigene Funktionen und Plugins. */
   readonly editorSuggests: EditorSuggestRegistry;
+  /**
+   * Kontextmenü des Markdown-Editors: Rechtschreibvorschläge, Zwischenablage und Beiträge von
+   * Plugins (`editor-menu`). Die App meldet Rechtsklicks, die der Main-Prozess weiterreicht.
+   */
+  readonly editorContextMenu: EditorContextMenu;
   /** Hover-Links für die Seitenvorschau: Quellen melden, die Vorschau hört zu. */
   readonly hoverLinks = new HoverLinks();
   /**
@@ -137,6 +143,7 @@ export class Workbench {
         : { commands: this.commands, isMac: options.isMac },
     );
     this.editorSuggests = new EditorSuggestRegistry(this.keymap);
+    this.editorContextMenu = new EditorContextMenu({ icons: this.icons });
     this.activeEditor = new ActiveEditor(this.editorExtensions);
     this.config = options.config ?? new VaultConfig(this.vault);
     this.appearance = new Appearance({

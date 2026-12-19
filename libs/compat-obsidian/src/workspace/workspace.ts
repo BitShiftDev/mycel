@@ -30,7 +30,7 @@ import { appendMenuEntries, Menu } from '../ui/menu';
 import { entryOf, wrapEntry, type TFile } from '../vault/files';
 import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
-import { InternalView } from './internal-view';
+import { InternalView, markdownViewOf } from './internal-view';
 import { FileView, type View } from './view';
 import {
   bindToLayout,
@@ -134,6 +134,15 @@ export class Workspace extends Events {
       const menu = new Menu();
       const files = entries.map((entry) => wrapEntry(entry, options.vault));
       this.trigger('files-menu', menu, files, source, ...(leaf ? [this.#wrap(leaf)] : []));
+      view.addSeparator();
+      appendMenuEntries(menu, view);
+    });
+    // Das Kontextmenü des Editors (Rechtsklick, Menütaste): Plugins hängen Einträge an das Menü
+    // aus dem Ereignis `editor-menu` (Bauplan 6.2, Stufe 1).
+    workbenchOf(options.app).editorContextMenu.add((view, { view: runtime }) => {
+      const menu = new Menu();
+      const info = markdownViewOf(this.#wrap(runtime.leaf), runtime);
+      this.trigger('editor-menu', menu, info.editor, info);
       view.addSeparator();
       appendMenuEntries(menu, view);
     });

@@ -3,7 +3,7 @@ import { history, undo } from '@codemirror/commands';
 import { forceParsing } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { mycelMarkdownLanguage } from '@mycel/markdown';
+import { mycelMarkdownLanguage, setSpellcheck, spellcheck } from '@mycel/markdown';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { insertTable, tableEditor } from './table-editor';
 
@@ -329,5 +329,28 @@ describe('Nur Lesen', () => {
     type(input(view, 1, 0), 'Bob');
     click(widget(view).querySelector('.table-row-btn'));
     expect(view.state.doc.toString()).toBe(DOC);
+  });
+});
+
+describe('Rechtschreibung in den Zellen', () => {
+  it('folgt dem Schalter des Editors, auch bei offenen Zellen', () => {
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc: DOC,
+        extensions: [mycelMarkdownLanguage(), spellcheck(true), tableEditor()],
+      }),
+    });
+    views.push(view);
+    forceParsing(view, view.state.doc.length, 1000);
+    view.dispatch({});
+    expect(input(view, 1, 0).spellcheck).toBe(true);
+
+    setSpellcheck(view, false);
+    expect(input(view, 1, 0).spellcheck).toBe(false);
+    expect(input(view, 0, 1).spellcheck).toBe(false);
+
+    setSpellcheck(view, true);
+    expect(input(view, 1, 0).spellcheck).toBe(true);
   });
 });

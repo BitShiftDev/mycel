@@ -1,7 +1,12 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import type { Extension } from '@codemirror/state';
 import { drawSelection, EditorView, keymap } from '@codemirror/view';
-import { livePreview, mycelMarkdownLanguage, mycelSyntaxHighlighting } from '@mycel/markdown';
+import {
+  livePreview,
+  mycelMarkdownLanguage,
+  mycelSyntaxHighlighting,
+  spellcheck,
+} from '@mycel/markdown';
 import { lazyTableEditor } from '../table/lazy-table-editor';
 
 /**
@@ -18,6 +23,7 @@ export function markdownEditingExtensions(): Extension[] {
     mycelMarkdownLanguage(),
     mycelSyntaxHighlighting(),
     livePreview(),
+    spellcheck(),
     lazyTableEditor(),
   ];
 }

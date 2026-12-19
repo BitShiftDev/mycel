@@ -1,6 +1,15 @@
 import { syntaxTree } from '@codemirror/language';
 import { Prec, StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
-import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view';
+import {
+  Decoration,
+  EditorView,
+  keymap,
+  ViewPlugin,
+  WidgetType,
+  type DecorationSet,
+  type ViewUpdate,
+} from '@codemirror/view';
+import { isSpellcheckEnabled } from '@mycel/markdown';
 import { TableController } from './table-controller';
 import { emptyTable, parseTable, serializeTable } from './table-model';
 
@@ -153,12 +162,29 @@ function enterTable(view: EditorView, direction: 'up' | 'down' | 'left' | 'right
 }
 
 /**
+ * Zellen prüfen die Rechtschreibung wie der Editor; wechselt dessen Schalter, ziehen die offenen
+ * Zellen nach, statt erst beim nächsten Neuaufbau (Bauplan 9.1, Schritt 4).
+ */
+const spellcheckSync = ViewPlugin.fromClass(
+  class {
+    update(update: ViewUpdate): void {
+      const enabled = isSpellcheckEnabled(update.state);
+      if (enabled === isSpellcheckEnabled(update.startState)) return;
+      for (const dom of update.view.dom.querySelectorAll<HTMLElement>('.cm-table-widget')) {
+        controllers.get(dom)?.setSpellcheck(enabled);
+      }
+    }
+  },
+);
+
+/**
  * Tabellen-Editor der Live Preview (Bauplan 5, P4): Zellen bearbeiten, ganze Zeilen und Spalten
  * markieren, löschen und per Klick ergänzen. Siehe `TableController`.
  */
 export function tableEditor(): Extension {
   return [
     tableField,
+    spellcheckSync,
     Prec.high(
       keymap.of([
         { key: 'ArrowDown', run: (view) => enterTable(view, 'down') },

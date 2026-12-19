@@ -33,9 +33,11 @@ import {
   pagePreviewPlugin,
   pdfPlugin,
   SEARCH_BACKEND,
+  SPELLCHECK_BRIDGE,
   searchPlugin,
   settingsPlugin,
   slashCommandsPlugin,
+  spellcheckPlugin,
   switcherPlugin,
   tagPanePlugin,
   templatesPlugin,
@@ -46,6 +48,7 @@ import {
   workspacesPlugin,
 } from '@mycel/ui';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
+import { createElectronSpellcheckBridge } from './electron-spellcheck-bridge';
 import { createElectronVaultBridge } from './electron-vault-bridge';
 import { createGraphLayout } from './graph-worker';
 import { createMetadataParser, createSearchBackend } from './index-worker';
@@ -65,6 +68,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     { provide: VAULT_BRIDGE, useFactory: createElectronVaultBridge },
+    { provide: SPELLCHECK_BRIDGE, useFactory: createElectronSpellcheckBridge },
     { provide: ERROR_LOG, useValue: sessionErrors },
     { provide: METADATA_PARSER, useFactory: createMetadataParser },
     { provide: SEARCH_BACKEND, useFactory: createSearchBackend },
@@ -79,6 +83,8 @@ export const appConfig: ApplicationConfig = {
         searchPlugin,
         bookmarksPlugin,
         markdownEditorPlugin,
+        // Rechtsklick im Editor: Rechtschreibvorschläge und Zwischenablage.
+        spellcheckPlugin,
         allPropertiesPlugin,
         pagePreviewPlugin,
         // Rechte Seitenleiste in dieser Reihenfolge; der erste Tab bleibt sichtbar.

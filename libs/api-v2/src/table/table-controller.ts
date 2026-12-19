@@ -1,7 +1,7 @@
 import { redo, undo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
-import { MarkdownDocument } from '@mycel/markdown';
+import { isSpellcheckEnabled, MarkdownDocument } from '@mycel/markdown';
 import {
   columnCount,
   deleteColumns,
@@ -118,6 +118,13 @@ export class TableController {
 
   // --- Verbindung zum Editor ---
 
+  /** Legt die Rechtschreibprüfung der Zellen um, wenn der Schalter des Editors wechselt. */
+  setSpellcheck(enabled: boolean): void {
+    for (const input of this.dom.querySelectorAll<HTMLTextAreaElement>('.table-cell-input')) {
+      input.spellcheck = enabled;
+    }
+  }
+
   /** Neuer Stand des Textes: Zellen angleichen, bei geänderter Form neu aufbauen. */
   update(source: string, view: EditorView): void {
     this.view = view;
@@ -222,7 +229,8 @@ export class TableController {
     input.hidden = true;
     input.value = text;
     input.readOnly = !this.editable;
-    input.spellcheck = false;
+    // Zellen sind Prosa, wie der Editor; Quelltext-Ansicht und Namensfelder prüfen nichts.
+    input.spellcheck = isSpellcheckEnabled(this.view.state);
     input.setAttribute(
       'aria-label',
       row === 0 ? `Kopf ${column + 1}` : `Zeile ${row}, Spalte ${column + 1}`,

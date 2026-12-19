@@ -401,6 +401,21 @@ export {
   type UpdateState,
 } from './app-update/app-update';
 export {
+  contextMenuRequest,
+  isLanguageCode,
+  MAX_SPELL_SUGGESTIONS,
+  MAX_SPELLCHECK_WORD_LENGTH,
+  normalizeSpellWord,
+  parseSpellcheckSettings,
+  SPELLCHECK_CHANNELS,
+  usableLanguages,
+  type ContextMenuParamsLike,
+  type DictionaryStatus,
+  type SpellContextMenuRequest,
+  type SpellcheckSettingsJson,
+  type SpellcheckState,
+} from './spellcheck/spellcheck';
+export {
   ErrorLog,
   formatLogArguments,
   type ErrorLogEntry,
