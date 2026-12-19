@@ -209,8 +209,35 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 Unter macOS heißt der Befehl `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`, unter Windows
 gibt `Get-FileHash <Datei>` in PowerShell die Summe zum Vergleichen aus.
 
-Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an. Danach öffnet Mycel
-beim Start den zuletzt benutzten Vault.
+Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-erststart-dunkel.png">
+        <img src="docs/images/startseite-erststart-hell.png" alt="Startseite beim ersten Start: zwei große Karten „Vault öffnen …“ und „Neuen Vault anlegen …“, darunter vier Stichpunkte, was Mycel ausmacht.">
+      </picture>
+      <p><b>Erster Start.</b> Zwei Karten sagen, was der Klick tut; darunter steht in einer Leiste,
+      was Mycel ausmacht.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-vaults-dunkel.png">
+        <img src="docs/images/startseite-vaults-hell.png" alt="Startseite mit der Liste „Zuletzt geöffnet“: der jüngste Vault als große Karte, darunter drei weitere; bei einem steht, dass der Ordner nicht gefunden wurde, mit dem Knopf „Entfernen“.">
+      </picture>
+      <p><b>Zuletzt geöffnet.</b> Jeder Vault zeigt Pfad und die Zeit des letzten Öffnens. Ein
+      fehlender Ordner steht ausgegraut mit Hinweis und „Entfernen“ da.</p>
+    </td>
+  </tr>
+</table>
+
+Danach öffnet Mycel beim Start den zuletzt benutzten Vault, dessen Ordner noch da ist. Fehlt der
+jüngste, geht der nächste aus der Liste auf, statt mit einer Fehlermeldung zu scheitern. Sind alle
+Ordner weg (etwa weil ein Laufwerk nicht eingehängt ist), bleibt die Startseite stehen, und jede
+Karte sagt „Ordner nicht gefunden“; kommt der Ordner wieder, zeigt die Liste es, sobald das Fenster
+den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</kbd>) aus der Liste,
+„Rückgängig“ setzt sie an ihren Platz zurück; die Ordner selbst bleiben unberührt.
 
 ### Was Mycel in deinem Vault schreibt
 

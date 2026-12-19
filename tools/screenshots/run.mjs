@@ -1,6 +1,7 @@
 // Nimmt die Bilder für README und Doku auf: startet den letzten Build mit einem Wegwerf-Profil,
 // öffnet eine Kopie des Beispiel-Vaults aus `tools/screenshots/vault/` und fotografiert die
-// wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`.
+// wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`. Die Startseite (`startseite-…`)
+// bekommt je Bild ein eigenes Wegwerf-Profil, damit Liste und Zustand genau stimmen.
 //
 // Aufruf nach `npm run build`:  node tools/screenshots/run.mjs [--only name,name] [--headless]
 //
@@ -8,7 +9,7 @@
 // (`--ozone-platform=headless`, wie der Smoke-Test); auf manchen Linux-Desktops stürzt Electron
 // damit außerhalb eines Käfigs ab. Braucht `socket()`, läuft also nicht in der Sandbox.
 import { _electron as electron } from '@playwright/test';
-import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -27,6 +28,7 @@ const { values } = parseArgs({
   },
 });
 const only = values.only ? new Set(values.only.split(',')) : null;
+const wanted = (name) => !only || only.has(name);
 
 if (!existsSync(path.join(root, 'dist/desktop-main/main.cjs'))) {
   console.error('dist/desktop-main/main.cjs fehlt. Vorher `npm run build` ausführen.');
@@ -54,27 +56,30 @@ if (existsSync(dictionarySource)) {
   );
 }
 
-const app = await electron.launch({
-  args: [
-    ...(values.headless
-      ? ['--ozone-platform=headless', `--ozone-override-screen-size=${WIDTH},${HEIGHT}`]
-      : []),
-    root,
-  ],
-  cwd: root,
-  env: {
-    ...process.env,
-    MYCEL_DEV_SERVER_URL: '',
-    MYCEL_USER_DATA_DIR: profile,
-    LANG: 'de_DE.UTF-8',
-  },
-});
+/** Startet den letzten Build mit eigenem Profil; `env` ergänzt oder ersetzt Umgebungsvariablen. */
+const launch = (profileDir, env = {}) =>
+  electron.launch({
+    args: [
+      ...(values.headless
+        ? ['--ozone-platform=headless', `--ozone-override-screen-size=${WIDTH},${HEIGHT}`]
+        : []),
+      root,
+    ],
+    cwd: root,
+    env: {
+      ...process.env,
+      MYCEL_DEV_SERVER_URL: '',
+      MYCEL_USER_DATA_DIR: profileDir,
+      // Auch Läufe gegen ein Paket sollen GitHub nicht fragen.
+      MYCEL_UPDATE_CHECK: 'off',
+      LANG: 'de_DE.UTF-8',
+      ...env,
+    },
+  });
 
-try {
-  const page = await app.firstWindow();
-  page.on('pageerror', (error) => console.warn('Fehler im Renderer:', error.message));
-  await page.waitForLoadState('domcontentloaded');
-  await app.evaluate(
+/** Setzt das Fenster auf die Größe der Bilder. */
+const resizeWindow = (app) =>
+  app.evaluate(
     ({ BrowserWindow }, [width, height]) => {
       const win = BrowserWindow.getAllWindows()[0];
       win.unmaximize();
@@ -82,6 +87,114 @@ try {
     },
     [WIDTH, HEIGHT],
   );
+
+/**
+ * Nimmt die Bilder der Startseite auf (Bauplan 9.1, Punkt 8). Jede Aufnahme bekommt ein eigenes
+ * Wegwerf-Profil, damit sich Zustände nicht mischen.
+ *
+ * - `erststart`: kein Vault in der Liste, zwei große Karten und die Leiste mit Argumenten.
+ * - `vaults`: vier zuletzt geöffnete Vaults, einer davon mit fehlendem Ordner („Ordner nicht
+ *   gefunden“).
+ *
+ * Stabil gehalten: Der Heimatordner des Prozesses ist ein leerer Wegwerfordner (`HOME`), damit die
+ * Pfade als `~/Notizen/Pilzzucht` erscheinen statt mit echtem Nutzer- oder Temp-Namen. Die
+ * Zeitangaben stammen aus `openedAt` relativ zur Uhr beim Start, plus sechs Stunden Luft, damit
+ * „gestern“ und „vor 4 Tagen“ auch dann stimmen, wenn der Lauf einige Stunden dauert. Der
+ * Zeitpunkt ist sonst nie fest: Die App rechnet immer gegen die echte Uhr.
+ */
+async function shootWelcome(state, modes) {
+  const profileDir = await mkdtemp(path.join(work, `profil-${state}-`));
+  const home = path.join(work, 'home');
+  await mkdir(home, { recursive: true });
+
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+  const now = Date.now();
+  const opened = (days) => now - days * DAY - 6 * HOUR;
+  // Ordner, die erst nach dem Start entstehen: so bleibt die Startseite stehen (`openLast` öffnet
+  // sonst den jüngsten vorhandenen Vault), und die Karten zeigen trotzdem „vorhanden“.
+  const present = [
+    { path: path.join(home, 'Notizen', 'Pilzzucht'), name: 'Pilzzucht', openedAt: opened(1) },
+    { path: path.join(home, 'Dokumente', 'Studium'), name: 'Studium', openedAt: opened(4) },
+  ];
+  // Der Ordner fehlt und wird nie angelegt, wie ein Laufwerk, das nicht eingehängt ist.
+  const missing = { path: '/mnt/extern/Archiv', name: 'Archiv', openedAt: opened(21) };
+  const later = {
+    path: path.join(home, 'Notizen', 'Reisen'),
+    name: 'Reisen',
+    openedAt: opened(60),
+  };
+  const vaults = [present[0], present[1], missing, later];
+
+  if (state === 'vaults') {
+    await writeFile(
+      path.join(profileDir, 'vaults.json'),
+      JSON.stringify({ version: 1, vaults }),
+      'utf8',
+    );
+  }
+
+  const welcomeApp = await launch(profileDir, { HOME: home, USERPROFILE: home });
+  try {
+    const win = await welcomeApp.firstWindow();
+    win.on('pageerror', (error) => console.warn('Fehler im Renderer:', error.message));
+    await win.waitForLoadState('domcontentloaded');
+    await resizeWindow(welcomeApp);
+
+    if (state === 'erststart') {
+      await win.locator('.mycel-welcome-card').first().waitFor();
+    } else {
+      await win
+        .locator('.mycel-recent-item')
+        .nth(vaults.length - 1)
+        .waitFor();
+      // Jetzt die Ordner anlegen und der Seite sagen, dass das Fenster den Fokus bekommen hat:
+      // Sie liest die Liste neu (`refreshRecent`), und die Karten verlieren „fehlt“.
+      for (const vault of [...present, later]) await mkdir(vault.path, { recursive: true });
+      await win.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await win.locator('.mycel-recent-item.is-missing').nth(0).waitFor();
+      await win.waitForFunction(
+        () => document.querySelectorAll('.mycel-recent-item.is-missing').length === 1,
+      );
+    }
+    // Keine Maus über einer Karte und kein Ring von der Tastatur, der nur vom Start stammt.
+    await win.mouse.move(WIDTH - 2, HEIGHT - 2);
+
+    for (const mode of modes) {
+      // Ohne Vault gibt es nur das helle Schema; das dunkle setzt dieselbe Klasse wie die
+      // Darstellung nach dem Öffnen eines Vaults (`Appearance`).
+      await win.evaluate((dark) => {
+        document.body.classList.toggle('theme-dark', dark);
+        document.body.classList.toggle('theme-light', !dark);
+      }, mode === 'dunkel');
+      const name = `startseite-${state}-${mode}`;
+      await win.waitForTimeout(900);
+      await win.screenshot({ path: path.join(outDir, `${name}.png`) });
+      console.log(`docs/images/${name}.png`);
+    }
+  } finally {
+    await welcomeApp.close();
+  }
+}
+
+for (const state of ['erststart', 'vaults']) {
+  const modes = ['hell', 'dunkel'].filter((mode) => wanted(`startseite-${state}-${mode}`));
+  if (modes.length > 0) await shootWelcome(state, modes);
+}
+
+// Die übrigen Bilder brauchen den Beispiel-Vault; wer nur Startseiten wollte, ist hier fertig.
+if (only && [...only].every((name) => name.startsWith('startseite-'))) {
+  await rm(work, { recursive: true, force: true });
+  process.exit(0);
+}
+
+const app = await launch(profile);
+
+try {
+  const page = await app.firstWindow();
+  page.on('pageerror', (error) => console.warn('Fehler im Renderer:', error.message));
+  await page.waitForLoadState('domcontentloaded');
+  await resizeWindow(app);
 
   /** Kurze Ruhe, damit Übergänge, Fonts und nachgeladene Chunks fertig sind. */
   const settle = (ms = 600) => page.waitForTimeout(ms);
@@ -107,10 +220,8 @@ try {
     );
   const theme = (mode) => run(mode === 'dunkel' ? 'theme:use-dark' : 'theme:use-light');
 
-  // Startseite ohne Vault.
+  // Von der Startseite aus den Beispiel-Vault öffnen (die Bilder der Startseite entstehen oben).
   await page.getByRole('button', { name: 'Vault öffnen …' }).waitFor();
-  await shot('startseite');
-
   await app.evaluate(({ dialog }, vaultRoot) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [vaultRoot] });
   }, vault);

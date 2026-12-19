@@ -48,6 +48,13 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
 
 ### App
 
+- Startseite: Beim ersten Start zwei große Karten („Vault öffnen …“, „Neuen Vault anlegen …“) mit
+  einer Leiste, was Mycel ausmacht. Danach zeigt sie die zuletzt geöffneten Vaults als Karten mit
+  Pfad und der Zeit des letzten Öffnens; Entfernen aus der Liste geht sofort, „Rückgängig“ stellt den
+  Eintrag wieder her, und alles lässt sich per Tastatur bedienen. Fehlt ein Ordner, steht seine
+  Karte ausgegraut mit „Ordner nicht gefunden“ da. Beim Start öffnet Mycel den jüngsten Vault, dessen
+  Ordner noch da ist, statt mit einer Fehlermeldung zu scheitern; während es öffnet, zeigt die Seite
+  „Wird geöffnet …“.
 - Fensterrahmen ohne Systemleiste, eigenes App-Icon, Hell und Dunkel, sichtbarer Fokus und
   Rücksicht auf reduzierte Bewegung.
 - „Fehler melden“ stellt einen Bericht zusammen, den du vorher siehst und bearbeitest; Mycel sendet
