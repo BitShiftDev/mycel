@@ -1,8 +1,17 @@
-import type { MetadataCache, Vault, VaultFile } from '@mycel/core';
+import {
+  describeError,
+  parseLinktext,
+  type MetadataCache,
+  type Vault,
+  type VaultFile,
+} from '@mycel/core';
 import { updateFrontMatter } from '@mycel/markdown';
 import { MarkdownView, MARKDOWN_VIEW_TYPE } from '../editor/markdown-view';
 import type { IconRegistry } from '../icons/icon-registry';
+import { Keymap } from '../keymap/keymap';
 import { toDisposable } from '../lifecycle/disposable';
+import { createLinkOpener } from '../markdown/link-opener';
+import { showNotice } from '../notice/notice';
 import { BaseView } from '../views/view';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 import type { Properties } from './properties';
@@ -10,6 +19,7 @@ import {
   PropertiesEditor,
   type FrontmatterData,
   type FrontmatterUpdate,
+  type PropertyLinks,
 } from './properties-editor';
 
 /** View-Typ wie beim Kern-Plugin `properties`, damit `getLeavesOfType('file-properties')` greift. */
@@ -48,6 +58,7 @@ export class FilePropertiesView extends BaseView {
       document,
       properties: options.properties,
       icons: options.icons ?? null,
+      links: this.createLinks(leaf),
       onChange: (update) => void this.apply(update),
     });
     this.emptyEl = document.createElement('div');
@@ -67,6 +78,8 @@ export class FilePropertiesView extends BaseView {
       toDisposable(
         this.metadataCache.on((event) => {
           if (event.type === 'changed' && event.file === this.file) this.show(event.file);
+          // Ein neu angelegtes Ziel ist nicht mehr `is-unresolved`.
+          if (event.type === 'resolved') this.editor.refresh();
         }),
       ),
     );
@@ -98,6 +111,37 @@ export class FilePropertiesView extends BaseView {
   /** Neue Zeile anlegen und ihren Namen fokussieren. */
   addProperty(): void {
     if (this.file) this.editor.addProperty();
+  }
+
+  /**
+   * Links in Werten öffnen wie die übrigen Seitenleisten (Backlinks, Lesezeichen): fehlende
+   * Notizen entstehen, Strg bzw. ⌘ oder die mittlere Maustaste öffnet einen neuen Tab. Ohne Strg
+   * landet die Notiz im zuletzt aktiven Inhalts-Tab, nicht in der Seitenleiste.
+   */
+  private createLinks(leaf: WorkspaceLeaf): PropertyLinks {
+    const open = createLinkOpener({
+      workspace: leaf.workspace,
+      vault: this.vault,
+      metadataCache: this.metadataCache,
+    });
+    const sourcePath = () => this.file?.path ?? '';
+    return {
+      click: (event) => {
+        const target = event.target as Element | null;
+        const linktext = target?.closest<HTMLElement>('a.internal-link')?.dataset['href'];
+        if (!linktext) return;
+        void Promise.resolve(open(linktext, sourcePath(), Keymap.isModEvent(event))).catch(
+          (error: unknown) => {
+            console.error(`Link „${linktext}“ ließ sich nicht öffnen:`, error);
+            showNotice(this.contentEl.ownerDocument, describeError(error));
+          },
+        );
+      },
+      resolves: (linktext) => {
+        const { path } = parseLinktext(linktext);
+        return path === '' || this.metadataCache.getFirstLinkpathDest(path, sourcePath()) !== null;
+      },
+    };
   }
 
   /** Folgt dem zuletzt aktiven Inhalts-Tab, wenn er eine Notiz zeigt. */

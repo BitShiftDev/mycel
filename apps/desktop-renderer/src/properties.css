@@ -86,6 +86,15 @@
   color: var(--text-faint);
 }
 
+/*
+ * Das Polster von `.clickable-icon` machte das Icon 34 px hoch: Die Spalte mit dem Namen wurde
+ * höher als die mit dem Wert, und der Wert saß 2 px über dem Namen. Die doppelte Klasse gewinnt
+ * unabhängig von der Reihenfolge der Stylesheets.
+ */
+.metadata-property-key .metadata-property-icon {
+  padding: 0;
+}
+
 .metadata-property-icon[role='button'] {
   cursor: pointer;
 }
@@ -139,6 +148,59 @@
 
 .metadata-property-value .metadata-input {
   flex: 1;
+}
+
+/*
+ * Textwerte mit Wiki-Links: Die Anzeige liegt über dem Feld und zeigt die Links ohne Klammern; mit
+ * dem Fokus im Feld verschwindet sie, und der Quelltext steht da. Das Feld behält Rand und
+ * Fläche, nur sein Text ist ohne Fokus durchsichtig, damit nichts doppelt erscheint.
+ */
+.metadata-property-value.has-links {
+  position: relative;
+}
+
+.metadata-property-value.has-links:not(:has(> .metadata-input:focus)) > .metadata-input {
+  color: transparent;
+}
+
+.metadata-link-display {
+  /* Genau auf dem Feld: gleiche Höhe (26 px) und Mitte wie das Eingabefeld, Rand plus Polster. */
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 26px;
+  margin-top: -13px;
+  overflow: hidden;
+  padding: 0 7px;
+  line-height: 26px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.metadata-property-value.has-links:has(> .metadata-input:focus) > .metadata-link-display {
+  display: none;
+}
+
+.metadata-link-display a.internal-link,
+.multi-select-pill-content a.internal-link {
+  color: var(--link-color);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.metadata-link-display a.internal-link:hover,
+.multi-select-pill-content a.internal-link:hover {
+  color: var(--link-color-hover);
+}
+
+.metadata-link-display a.internal-link.is-unresolved,
+.multi-select-pill-content a.internal-link.is-unresolved {
+  color: var(--link-unresolved-color);
+  opacity: var(--link-unresolved-opacity);
+  text-decoration-style: dotted;
 }
 
 .metadata-property-value.is-invalid .metadata-input {

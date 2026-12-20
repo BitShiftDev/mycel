@@ -26,7 +26,11 @@ import type { MarkdownRenderService } from '../markdown/markdown-render-service'
 import { taskToggle } from '../markdown/toggle-task';
 import { frontmatterProperties, propertiesDisplay } from '../properties/frontmatter-block';
 import type { Properties } from '../properties/properties';
-import { PropertiesEditor, type FrontmatterUpdate } from '../properties/properties-editor';
+import {
+  PropertiesEditor,
+  type FrontmatterUpdate,
+  type PropertyLinks,
+} from '../properties/properties-editor';
 import { lazyTableEditor, loadTableEditor } from '../table/lazy-table-editor';
 import { BaseView } from '../views/view';
 import { calloutPreview } from './callout-preview';
@@ -470,9 +474,17 @@ export class MarkdownView extends BaseView implements HoverParent {
   private createPropertiesParts(properties: Properties, document: Document): PropertiesParts {
     const icons = this.renderer?.icons ?? null;
     const onChange = (update: FrontmatterUpdate) => void this.applyFrontmatter(update);
-    const source = new PropertiesEditor({ document, properties, icons, onChange });
-    const preview = this.renderer
-      ? new PropertiesEditor({ document, properties, icons, onChange })
+    const renderer = this.renderer;
+    // Links in Werten öffnen wie in der Leseansicht (Strg oder Mittelklick: neuer Tab).
+    const links: PropertyLinks | null = renderer
+      ? {
+          click: (event) => void renderer.handleClick(event, this.currentFile?.path ?? ''),
+          resolves: (linktext) => renderer.resolves(linktext, this.currentFile?.path ?? ''),
+        }
+      : null;
+    const source = new PropertiesEditor({ document, properties, icons, links, onChange });
+    const preview = renderer
+      ? new PropertiesEditor({ document, properties, icons, links, onChange })
       : null;
     const parts: PropertiesParts = {
       properties,

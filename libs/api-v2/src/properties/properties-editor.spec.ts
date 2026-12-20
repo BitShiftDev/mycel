@@ -3,9 +3,13 @@ import { MemoryVaultAdapter, MetadataCache, Vault, VaultConfig } from '@mycel/co
 import { extractMetadata, updateFrontMatter } from '@mycel/markdown';
 import { describe, expect, it } from 'vitest';
 import { Properties } from './properties';
-import { PropertiesEditor, type FrontmatterData } from './properties-editor';
+import { PropertiesEditor, type FrontmatterData, type PropertyLinks } from './properties-editor';
 
-async function setup(initial: FrontmatterData, files: Record<string, string> = {}) {
+async function setup(
+  initial: FrontmatterData,
+  files: Record<string, string> = {},
+  links: PropertyLinks | null = null,
+) {
   const adapter = new MemoryVaultAdapter(files);
   const vault = new Vault(adapter);
   await vault.load();
@@ -21,6 +25,7 @@ async function setup(initial: FrontmatterData, files: Record<string, string> = {
   const editor: PropertiesEditor = new PropertiesEditor({
     document,
     properties,
+    links,
     onChange: (update) => {
       text = updateFrontMatter(text, update);
       let data: FrontmatterData = {};
@@ -143,5 +148,81 @@ describe('PropertiesEditor', () => {
     expect(document.activeElement).toBe(input);
     editor.setProperties({ status: 'anders' });
     expect(document.activeElement).toBe(valueInput(editor, 'status'));
+  });
+
+  describe('Links in Werten', () => {
+    function recorder(existing: string[] = []) {
+      const opened: string[] = [];
+      const links: PropertyLinks = {
+        click: (event) => {
+          const target = event.target as HTMLElement;
+          opened.push(target.closest<HTMLElement>('a.internal-link')!.dataset['href']!);
+        },
+        resolves: (linktext) => existing.includes(linktext),
+      };
+      return { links, opened };
+    }
+
+    it('zeigt Wiki-Links in Textwerten ohne Klammern und lässt den Quelltext im Feld', async () => {
+      const { editor } = await setup({ modul: '[[Betriebliche Informationssysteme]]' });
+      const value = row(editor, 'modul').querySelector<HTMLElement>('.metadata-property-value')!;
+      expect(value.classList.contains('has-links')).toBe(true);
+      const display = value.querySelector<HTMLElement>('.metadata-link-display')!;
+      expect(display.textContent).toBe('Betriebliche Informationssysteme');
+      const link = display.querySelector<HTMLAnchorElement>('a.internal-link')!;
+      expect(link.dataset['href']).toBe('Betriebliche Informationssysteme');
+      expect(valueInput(editor, 'modul').value).toBe('[[Betriebliche Informationssysteme]]');
+    });
+
+    it('zeigt Alias, Abschnitt und Text um den Link herum', async () => {
+      const { editor } = await setup({ quelle: 'siehe [[Notiz#Teil]] und [[Ziel|hier]].' });
+      const display = row(editor, 'quelle').querySelector<HTMLElement>('.metadata-link-display')!;
+      expect(display.textContent).toBe('siehe Notiz > Teil und hier.');
+      const hrefs = [...display.querySelectorAll<HTMLElement>('a.internal-link')].map(
+        (link) => link.dataset['href'],
+      );
+      expect(hrefs).toEqual(['Notiz#Teil', 'Ziel']);
+    });
+
+    it('legt ohne Link keine Anzeige über das Feld', async () => {
+      const { editor } = await setup({ titel: 'Nur [Text] ohne Link' });
+      expect(row(editor, 'titel').querySelector('.metadata-link-display')).toBeNull();
+    });
+
+    it('öffnet einen Link per Klick und markiert fehlende Ziele', async () => {
+      const { links, opened } = recorder(['Da']);
+      const { editor } = await setup({ a: '[[Da]] [[Fehlt]]' }, {}, links);
+      const [present, missing] = row(editor, 'a').querySelectorAll<HTMLElement>('a.internal-link');
+      expect(present!.classList.contains('is-unresolved')).toBe(false);
+      expect(missing!.classList.contains('is-unresolved')).toBe(true);
+      const outside: Event[] = [];
+      editor.containerEl.addEventListener('click', (event) => outside.push(event));
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      present!.dispatchEvent(click);
+      expect(opened).toEqual(['Da']);
+      expect(click.defaultPrevented).toBe(true);
+      // Sonst öffnete die Leseansicht denselben Link ein zweites Mal.
+      expect(outside).toHaveLength(0);
+    });
+
+    it('setzt beim Klick neben den Link den Fokus ins Feld', async () => {
+      const { editor } = await setup({ a: 'vor [[Ziel]]' });
+      const display = row(editor, 'a').querySelector<HTMLElement>('.metadata-link-display')!;
+      display.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      expect(document.activeElement).toBe(valueInput(editor, 'a'));
+    });
+
+    it('zeigt Links in Listen als Link in der Pille', async () => {
+      const { links, opened } = recorder();
+      const { editor, text } = await setup({ related: ['[[Eins]]', 'zwei'] }, {}, links);
+      const pills = row(editor, 'related').querySelectorAll<HTMLElement>('.multi-select-pill');
+      expect([...pills].map((pill) => pill.textContent)).toEqual(['Eins', 'zwei']);
+      const link = pills[0]!.querySelector<HTMLElement>('a.internal-link')!;
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(opened).toEqual(['Eins']);
+      // Rücktaste auf dem Link entfernt nicht die Pille.
+      link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+      expect(text()).toContain('[[Eins]]');
+    });
   });
 });

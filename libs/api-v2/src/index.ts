@@ -276,6 +276,7 @@ export {
   type FrontmatterData,
   type FrontmatterUpdate,
   type PropertiesEditorOptions,
+  type PropertyLinks,
 } from './properties/properties-editor';
 export {
   DisposableGroup,

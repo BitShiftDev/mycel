@@ -2,6 +2,7 @@ import { convertPropertyValue, isListPropertyType, type PropertyType } from '@my
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { propertyTypeInfo, SELECTABLE_PROPERTY_TYPES, type Properties } from './properties';
+import { splitPropertyLinks } from './property-links';
 
 /** Frontmatter als Objekt, wie `processFrontMatter` es verändert. */
 export type FrontmatterData = Record<string, unknown>;
@@ -9,10 +10,20 @@ export type FrontmatterData = Record<string, unknown>;
 /** Ändert die Frontmatter einer Notiz; der Aufrufer schreibt das Ergebnis in den Text. */
 export type FrontmatterUpdate = (frontmatter: FrontmatterData) => void;
 
+/** Öffnet Links in Werten; der Editor kennt weder die Notiz noch den Workspace. */
+export interface PropertyLinks {
+  /** Klick oder Mittelklick auf ein `a.internal-link` mit `data-href`. */
+  click(event: MouseEvent): void;
+  /** Ob das Ziel existiert; sonst bekommt der Link `is-unresolved`. */
+  resolves(linktext: string): boolean;
+}
+
 export interface PropertiesEditorOptions {
   readonly document: Document;
   readonly properties: Properties;
   readonly icons?: IconRegistry | null;
+  /** Ohne bleiben Links Anzeige; Klicks wandern dann zum Elternelement (etwa der Leseansicht). */
+  readonly links?: PropertyLinks | null;
   /** Wendet eine Änderung an; ohne Aufruf bleibt die Anzeige, wie sie ist. */
   readonly onChange: (update: FrontmatterUpdate) => void;
 }
@@ -46,6 +57,12 @@ function fitsType(value: unknown, type: PropertyType): boolean {
     default:
       return typeof value !== 'object' || value === null;
   }
+}
+
+/** Typen, deren Wert ein schlichtes Textfeld bearbeitet. */
+function usesTextInput(type: PropertyType): boolean {
+  if (isListPropertyType(type)) return false;
+  return !['number', 'checkbox', 'date', 'datetime'].includes(type);
 }
 
 function textOf(value: unknown): string {
@@ -93,6 +110,7 @@ export class PropertiesEditor {
   private readonly document: Document;
   private readonly properties: Properties;
   private readonly icons: IconRegistry | null;
+  private readonly links: PropertyLinks | null;
   private readonly onChange: (update: FrontmatterUpdate) => void;
   private data: FrontmatterData = {};
   private rendered = '';
@@ -104,6 +122,7 @@ export class PropertiesEditor {
     this.document = options.document;
     this.properties = options.properties;
     this.icons = options.icons ?? null;
+    this.links = options.links ?? null;
     this.onChange = options.onChange;
 
     const doc = this.document;
@@ -262,6 +281,7 @@ export class PropertiesEditor {
     valueEl.className = 'metadata-property-value';
     if (fitsType(value, type)) {
       valueEl.append(this.renderWidget(key, value, type));
+      if (usesTextInput(type)) this.showLinks(valueEl, textOf(value));
     } else {
       // Ein Wert, der nicht zum Typ passt, bleibt lesbar und änderbar, statt verloren zu gehen.
       valueEl.classList.add('is-invalid');
@@ -414,7 +434,7 @@ export class PropertiesEditor {
       pill.tabIndex = 0;
       const content = doc.createElement('div');
       content.className = 'multi-select-pill-content';
-      content.textContent = item;
+      this.appendText(content, item);
       const remove = doc.createElement('div');
       remove.className = 'multi-select-pill-remove-button clickable-icon';
       remove.setAttribute('aria-label', `„${item}“ entfernen`);
@@ -425,6 +445,8 @@ export class PropertiesEditor {
         if (!this.readOnly) removeItem();
       });
       pill.addEventListener('keydown', (event) => {
+        // Rücktaste und Entf auf einem Link in der Pille entfernen nicht die ganze Pille.
+        if (event.target !== pill) return;
         if ((event.key === 'Backspace' || event.key === 'Delete') && !this.readOnly) {
           event.preventDefault();
           removeItem();
@@ -461,6 +483,67 @@ export class PropertiesEditor {
       if (event.target === container) input.focus();
     });
     return container;
+  }
+
+  /**
+   * Legt über ein Textfeld mit Wiki-Links eine Anzeige, die die Links ohne Klammern und
+   * anklickbar zeigt, wie die Leseansicht. Das Feld bleibt darunter und fokussierbar; mit dem
+   * Fokus darin steht der Quelltext da (CSS in `properties.css`). Ein Klick neben einen Link
+   * setzt den Fokus ins Feld, damit Bearbeiten so leicht bleibt wie ohne Links.
+   */
+  private showLinks(valueEl: HTMLElement, text: string): void {
+    if (!splitPropertyLinks(text)) return;
+    const input = valueEl.querySelector<HTMLInputElement>(':scope > input');
+    const display = this.document.createElement('div');
+    display.className = 'metadata-link-display';
+    this.appendText(display, text);
+    display.addEventListener('mousedown', (event) => {
+      const target = event.target as Element | null;
+      if (target?.closest('a.internal-link') || !input || input.disabled) return;
+      // Sonst nähme die Anzeige den Fokus, der gleich wieder verschwinden würde.
+      event.preventDefault();
+      input.focus();
+    });
+    valueEl.classList.add('has-links');
+    valueEl.append(display);
+  }
+
+  /** Text mit Wiki-Links als Textknoten und `a.internal-link`, sonst nur Text. */
+  private appendText(parent: HTMLElement, text: string): void {
+    const parts = splitPropertyLinks(text);
+    if (!parts) {
+      parent.textContent = text;
+      return;
+    }
+    for (const part of parts) {
+      parent.append(
+        part.kind === 'text'
+          ? this.document.createTextNode(part.text)
+          : this.createLink(part.linktext, part.display),
+      );
+    }
+  }
+
+  private createLink(linktext: string, display: string): HTMLAnchorElement {
+    const link = this.document.createElement('a');
+    link.className = 'internal-link';
+    link.dataset['href'] = linktext;
+    link.href = linktext;
+    link.textContent = display;
+    link.draggable = false;
+    if (this.links && !this.links.resolves(linktext)) link.classList.add('is-unresolved');
+    const open = (event: MouseEvent) => {
+      // Ohne Handler übernimmt das Elternelement (Leseansicht); navigieren darf das Fenster nie.
+      event.preventDefault();
+      if (!this.links) return;
+      event.stopPropagation();
+      this.links.click(event);
+    };
+    link.addEventListener('click', open);
+    link.addEventListener('auxclick', (event) => {
+      if (event.button === 1) open(event);
+    });
+    return link;
   }
 
   private input(
