@@ -79,7 +79,7 @@ jobs:
           cache: npm
 
       # Gleiche Cache-Ordner auf allen Systemen (sonst je System ein anderer Standardpfad):
-      # Electron lädt sein Binary bei `npm ci`, electron-builder AppImage-, NSIS- und DMG-Werkzeuge.
+      # Electron legt dort sein Binary ab, electron-builder AppImage-, NSIS- und DMG-Werkzeuge.
       - name: Cache-Ordner festlegen
         run: |
           echo "ELECTRON_CACHE=${{ runner.temp }}/electron-cache" >> "$GITHUB_ENV"
@@ -106,6 +106,13 @@ jobs:
           fi
 
       - run: npm ci
+
+      # `npm ci` lädt das Binary von Electron nicht (das Paket hat kein postinstall mehr), erst der
+      # erste Start holt es nach.
+      # electron-builder nimmt es aus node_modules/electron/dist (`electronDist`) und startet
+      # Electron nie; ohne diesen Schritt scheitert jedes Paket an dem fehlenden Ordner.
+      - name: Electron-Binary laden
+        run: npx --no install-electron
 
       # macOS: Mit dem Secret MAC_CSC_LINK (Developer-ID-Zertifikat als Base64-.p12) und
       # MAC_CSC_KEY_PASSWORD signiert electron-builder richtig; mit APPLE_API_KEY (Inhalt der
