@@ -3,7 +3,12 @@
 // wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`. Die Startseite (`startseite-…`)
 // bekommt je Bild ein eigenes Wegwerf-Profil, damit Liste und Zustand genau stimmen.
 //
-// Aufruf nach `npm run build`:  node tools/screenshots/run.mjs [--only name,name] [--headless]
+// Aufruf nach `npm run build`:
+//   node tools/screenshots/run.mjs [--only name,name] [--headless] [--scale 1.4]
+//
+// Gleiche Maße wie die eingecheckten Bilder (2016 × 1260) gibt es unter Linux verlässlich so:
+//   env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x24' \
+//     node tools/screenshots/run.mjs --scale 1.4
 //
 // Das Fenster erscheint kurz auf dem Bildschirm. `--headless` zeichnet ohne Bildschirm
 // (`--ozone-platform=headless`, wie der Smoke-Test); auf manchen Linux-Desktops stürzt Electron
@@ -25,6 +30,9 @@ const { values } = parseArgs({
   options: {
     only: { type: 'string' },
     headless: { type: 'boolean', default: false },
+    // Gerätepixel je CSS-Pixel. Die eingecheckten Bilder haben 1,4; ohne den Schalter gilt der
+    // Faktor des Bildschirms (unter `xvfb-run` immer 1).
+    scale: { type: 'string' },
   },
 });
 const only = values.only ? new Set(values.only.split(',')) : null;
@@ -63,6 +71,7 @@ const launch = (profileDir, env = {}) =>
       ...(values.headless
         ? ['--ozone-platform=headless', `--ozone-override-screen-size=${WIDTH},${HEIGHT}`]
         : []),
+      ...(values.scale ? [`--force-device-scale-factor=${values.scale}`] : []),
       root,
     ],
     cwd: root,
@@ -198,6 +207,8 @@ try {
   page.on('pageerror', (error) => console.warn('Fehler im Renderer:', error.message));
   await page.waitForLoadState('domcontentloaded');
   await resizeWindow(app);
+  // Myko im leeren Tab steht mit reduzierter Bewegung still, das Bild ist bei jedem Lauf gleich.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
 
   /** Kurze Ruhe, damit Übergänge, Fonts und nachgeladene Chunks fertig sind. */
   const settle = (ms = 600) => page.waitForTimeout(ms);
@@ -311,6 +322,30 @@ try {
     await page.keyboard.press('Escape');
   }
 
+  // Volltextsuche mit Operator in der linken Seitenleiste, daneben die Notiz.
+  await run('global-search:open');
+  const searchInput = page.locator('.mod-left-split').getByPlaceholder('Suchen …');
+  await searchInput.fill('Myzel path:Wissen');
+  await page.locator('.mod-left-split .search-result-file-matched-text').first().waitFor();
+  for (const mode of ['dunkel', 'hell']) {
+    await theme(mode);
+    await shot(`suche-${mode}`);
+  }
+  // Zurück zum Dateibaum, den die Suche in der Seitenleiste verdeckt.
+  await run('file-explorer:reveal-active-file');
+
+  // Leerer Tab mit Myko und den Wegen weiter.
+  await page.evaluate(() => {
+    const leaf = window.app.workspace.getLeaf('tab');
+    window.app.workspace.setActiveLeaf(leaf, { focus: true });
+  });
+  await page.locator('.mycel-new-tab:visible').first().waitFor();
+  for (const mode of ['dunkel', 'hell']) {
+    await theme(mode);
+    await shot(`neuer-tab-${mode}`);
+  }
+  await run('workspace:close');
+
   // Einstellungen: Darstellung, Community-Plugins und Rechtschreibung.
   for (const [tab, name] of [
     ['Darstellung', 'einstellungen'],
@@ -335,6 +370,30 @@ try {
       await page.keyboard.press('Escape');
       await page.locator('.mod-settings').waitFor({ state: 'detached' });
     }
+  }
+
+  // Umbenennen im Dateibaum: Links in anderen Notizen ziehen mit, der Hinweis bietet „Rückgängig“
+  // statt einer Rückfrage vorher. Zuletzt, weil es den Vault ändert; „Rückgängig“ stellt ihn für
+  // das zweite Bild wieder her.
+  await openFile('Projekte/Pilzzucht auf dem Balkon.md');
+  const notices = page.locator('.notice-container .notice');
+  for (const mode of ['dunkel', 'hell']) {
+    await theme(mode);
+    await page.locator('.mod-left-split .nav-file-title[data-path="Wissen/Myzel.md"]').click({
+      button: 'right',
+    });
+    await page.locator('.menu .menu-item', { hasText: 'Umbenennen' }).click();
+    await page.keyboard.type('Pilzgeflecht');
+    await page.keyboard.press('Enter');
+    const notice = notices.filter({ hasText: 'umbenannt' });
+    await notice.waitFor();
+    await page.locator('.cm-content:visible', { hasText: 'Pilzgeflecht' }).first().waitFor();
+    await page.mouse.move(WIDTH / 2, HEIGHT - 8);
+    await shot(`umbenennen-${mode}`);
+    await notice.getByRole('button', { name: 'Rückgängig' }).click();
+    await page.locator('.mod-left-split .nav-file-title[data-path="Wissen/Myzel.md"]').waitFor();
+    // Hinweise verschwinden erst nach Sekunden; für das nächste Bild weg damit.
+    await page.evaluate(() => document.querySelectorAll('.notice').forEach((el) => el.remove()));
   }
 } finally {
   await app.close();

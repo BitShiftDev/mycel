@@ -13,8 +13,9 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
 
 ### Schreiben und Lesen
 
-- Editor mit Live Preview für Überschriften, Links, Tags, Listen, Aufgaben, Callouts, Formeln und
-  Diagramme; Leseansicht mit Fußnoten, Mermaid, MathJax, farbigem Code und Einbettungen.
+- Editor mit Live Preview für Überschriften, Links, Tags, Listen, Aufgaben, Callouts, Formeln,
+  Diagramme und eingebettete Bilder, Notizen und PDFs; umbrochene Listenpunkte rücken hängend ein.
+  Leseansicht mit Fußnoten, Mermaid, MathJax, farbigem Code und Einbettungen.
 - Tabellen lassen sich direkt in den Zellen bearbeiten, mit sichtbaren Griffen für Zeilen und
   Spalten.
 - Rechtschreibprüfung (Chromium): Fehler werden im Editor markiert, das Kontextmenü bietet
@@ -22,18 +23,26 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
   ungeprüft. Schalter, Sprachen und eigene Wörter stehen unter Einstellungen → Rechtschreibung,
   dazu der Befehl „Rechtschreibprüfung umschalten“. Unter Windows und Linux lädt Chromium das
   Wörterbuch einer Sprache einmalig vom Server von Google.
-- Eigenschaften aus dem Frontmatter als Formular über der Notiz.
-- Tabs, Teilungen und eigene Fenster; Layout und letzter Vault bleiben beim Beenden erhalten.
+- Eigenschaften aus dem Frontmatter als Formular über der Notiz; Wiki-Links in Werten lassen sich
+  anklicken.
+- Automatisches Speichern; eine Notiz, die sich nicht speichern lässt, meldet sich mit „Erneut
+  versuchen“, und beim Beenden fragt Mycel nach, statt Änderungen zu verwerfen.
+- Tabs, Teilungen und eigene Fenster, Wechsel mit Strg+Tab und Strg+Umschalt+Tab; Layout und
+  letzter Vault bleiben beim Beenden erhalten.
 - Tägliche Notizen, Vorlagen, Dateiwiederherstellung, Arbeitsbereiche und Note Composer.
 
 ### Verknüpfen und ordnen
 
 - Wiki-Links, Backlinks, ausgehende Links, Tags, Gliederung, Fußnoten, Wortzähler und Lesezeichen.
-- Volltextsuche mit Operatoren, Befehlspalette (auch mit `/` im Editor) und Quick Switcher.
+- Volltextsuche mit Operatoren, auch bei Tausenden Treffern flüssig; Befehlspalette (auch mit `/`
+  im Editor) und Quick Switcher.
 - Graph und lokaler Graph (WebGL), Canvas (JSON Canvas), PDF-Ansicht und Bases-Tabellen
   (`.base`-Dateien).
 - Dateibaum mit Umbenennen, Verschieben und Löschen, jeweils mit „Rückgängig“; Links ziehen mit.
-  Dateiformate ohne Ansicht öffnet das Standardprogramm des Systems.
+  Er zeigt nur Formate, mit denen Mycel etwas anfangen kann; weitere blendest du je Format unter
+  Einstellungen → Dateibaum ein. Dateiformate ohne Ansicht öffnet das Standardprogramm des Systems.
+- Auf Wunsch folgt der Dateiname der ersten Überschrift einer Notiz und umgekehrt (Einstellungen →
+  Dateibaum).
 
 ### Plugins und Themes
 
@@ -42,6 +51,8 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
   zugreift.
 - Plugins installieren und aktualisieren aus dem neuesten Release eines GitHub-Repos
   (Einstellungen → Community-Plugins), Deinstallieren mit „Rückgängig“.
+- Einstellungsseiten von Plugins, die ihre Optionen beschreiben statt sie selbst zu zeichnen
+  (`getSettingDefinitions`), erscheinen samt Gruppen, Listen und Unterseiten.
 - Themes und CSS-Snippets aus `.obsidian/` wirken wie gewohnt. Alle Farben laufen über Rollen, eine
   Vorschauseite zeigt sie.
 - Im Smoke-Test über die 100 meistgeladenen Plugins bestehen 91, von den 20 wichtigsten 18.
@@ -56,8 +67,10 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
   Ordner noch da ist, statt mit einer Fehlermeldung zu scheitern; während es öffnet, zeigt die Seite
   „Wird geöffnet …“.
 - Myko, ein kleiner Pilz in Pixelkunst, ist das Maskottchen: Auf der Startseite winkt er beim
-  ersten Start, blinzelt neben der Liste und denkt, solange ein Vault aufgeht. Bei reduzierter
-  Bewegung steht er still.
+  ersten Start, blinzelt neben der Liste und denkt, solange ein Vault aufgeht. Leere Stellen
+  (neuer Tab, leerer Vault, Suche ohne Treffer, Lesezeichen, Graph) zeigen ihn mit dem nächsten
+  Schritt, Hinweise und Fehler mit passender Miene. Bei reduzierter Bewegung steht er still;
+  abschalten lässt er sich unter Einstellungen → Darstellung.
 - Fensterrahmen ohne Systemleiste, eigenes App-Icon, Hell und Dunkel, sichtbarer Fokus und
   Rücksicht auf reduzierte Bewegung.
 - „Fehler melden“ stellt einen Bericht zusammen, den du vorher siehst und bearbeitest; Mycel sendet
@@ -72,7 +85,7 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
 Die Einschränkungen stehen in der [README](README.md#bekannte-einschränkungen): nur deutsche
 Oberfläche, neun der 100 getesteten Plugins bestehen den Test nicht, Bases ohne Bearbeiten und ohne
 Plugin-Schnittstelle, Rechtschreibprüfung nur im Editor der Notizen und nur unter Linux
-ausprobiert, sehr große Vaults nicht ausgemessen.
+ausprobiert, Messungen mit 10.000 Notizen nur unter Linux.
 
 [Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.1...HEAD
 [0.1.0-beta.1]: https://github.com/BitShiftDev/mycel/releases/tag/v0.1.0-beta.1

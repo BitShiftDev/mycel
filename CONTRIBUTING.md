@@ -158,6 +158,14 @@ Das Fenster erscheint dabei kurz auf dem Bildschirm. Wer eine neue Ansicht zeige
 Vault und `tools/screenshots/run.mjs`. Nach einem Build nimmt
 `node tools/screenshots/run.mjs --only editor-hell,graph-dunkel` einzelne Bilder neu auf.
 
+Die eingecheckten Bilder haben 1440 × 900 Punkte bei Faktor 1,4 (2016 × 1260 Pixel). Unter Linux
+entstehen sie in dieser Größe verlässlich in einem X-Server ohne Bildschirm:
+
+```bash
+env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x24' \
+  node tools/screenshots/run.mjs --scale 1.4
+```
+
 ## Vor jedem Pull Request
 
 ```bash

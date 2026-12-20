@@ -107,3 +107,48 @@ test('Formeln, Diagramme und Syntaxfarben in Editor, Leseansicht und Plugin-API'
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/**
+ * Mit „Bewegung reduzieren“ verkürzte die Regel in `styles.css` jeden Übergang auf 0,01 ms, auch
+ * im Inneren von SVGs. Mermaid maß seine Beschriftungen dadurch im ersten Moment eines Übergangs,
+ * und der Ausschnitt (`viewBox`) schnitt das Diagramm rechts ab.
+ */
+test('Diagramm passt bei reduzierter Bewegung in seinen Ausschnitt', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-motion-'));
+  try {
+    await writeFile(
+      path.join(root, 'Diagramm.md'),
+      '```mermaid\nflowchart LR\n  Spore --> Keimung --> H[Hyphen]\n  H --> M[Myzel]\n' +
+        '  M --> F[Fruchtkörper]\n  F -- gibt ab --> Spore\n```\n',
+    );
+    await window.emulateMedia({ reducedMotion: 'reduce' });
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Diagramm.md"]').click();
+    await window.getByRole('button', { name: 'Leseansicht (Strg+E)' }).click();
+
+    const svg = window.locator('.markdown-reading-view .mermaid svg');
+    await expect(svg).toContainText('Fruchtkörper', { timeout: 15_000 });
+    const fit = await svg.evaluate((el: SVGSVGElement) => {
+      const box = el.getBBox();
+      const view = el.viewBox.baseVal;
+      return {
+        left: view.x <= box.x + 0.5,
+        right: view.x + view.width >= box.x + box.width - 0.5,
+      };
+    });
+    expect(fit).toEqual({ left: true, right: true });
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

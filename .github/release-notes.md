@@ -6,6 +6,25 @@
 > **Beta.** Mycel schreibt in deine Notizen und benennt Dateien um (Links ziehen mit). Mach vor dem
 > ersten Öffnen eines wichtigen Vaults ein Backup.
 
+Mycel ist eine freie Desktop-App für Notizen in Markdown, kompatibel mit Obsidian-Plugins. Das ist
+die erste öffentliche Beta.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/BitShiftDev/mycel/main/docs/images/editor-hell.png" alt="Mycel mit einer Notiz in der Live Preview: links der Dateibaum, in der Mitte Eigenschaften und eine bearbeitbare Tabelle, rechts die Gliederung." width="720">
+</p>
+
+## Das ist drin
+
+- **Schreiben:** Live Preview mit Tabellen, Callouts, Formeln, Diagrammen und Einbettungen,
+  Eigenschaften als Formular, Rechtschreibprüfung, tägliche Notizen und Vorlagen.
+- **Ordnen:** Volltextsuche, Backlinks, Graph, Canvas, Bases-Tabellen, PDF, Lesezeichen, Tabs und
+  eigene Fenster.
+- **Plugins und Themes:** Community-Plugins aus `.obsidian/` laufen über eine eigene
+  Kompatibilitätsschicht, erst wenn du dem Vault vertraust; neue installierst du aus
+  GitHub-Releases. Themes und CSS-Snippets wirken wie gewohnt.
+- **Bedienung:** Umbenennen, Verschieben und Löschen sofort mit „Rückgängig“, Links ziehen mit;
+  Fehler in Klartext, alles per Tastatur.
+
 ## Herunterladen
 
 | System | Datei |

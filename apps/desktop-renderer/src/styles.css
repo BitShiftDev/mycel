@@ -63,6 +63,10 @@ body {
  * Bewegung nur, wo das System sie nicht abgewählt hat (Bauplan 9.1, Punkt 3). Statt jede
  * Komponente einzeln auszunehmen, gilt der Rückfall für alles, auch für Themes und Plugins; die
  * Dauer bleibt knapp über null, damit `transitionend` und `animationend` weiter feuern.
+ *
+ * Die Übergangsdauer gilt nicht im Inneren von SVGs: Sie macht aus jeder Änderung einen Übergang,
+ * auch wo keiner gesetzt war, und wer gleich danach misst, bekommt den alten Wert. Mermaid maß so
+ * seine Beschriftungen falsch, und das Diagramm lief über den Rand hinaus.
  */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -70,8 +74,13 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  :not(svg *),
+  :not(svg *)::before,
+  :not(svg *)::after {
+    transition-duration: 0.01ms !important;
   }
 }
 
