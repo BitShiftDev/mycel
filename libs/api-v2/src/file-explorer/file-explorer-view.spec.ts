@@ -141,6 +141,51 @@ describe('FileExplorerView', () => {
     expect(emptyEl()).toBeNull();
   });
 
+  it('says how many files are hidden when only hidden formats lie in the vault', async () => {
+    const { vault, workbench, view, rows } = await setup(undefined, {
+      'Bericht.docx': '',
+      'Plan.docx': '',
+      'Daten.csv': '',
+    });
+    const open = vi.fn<(tabId?: string) => void>();
+    workbench.provideSettingsDialog({
+      isOpen: false,
+      activeTabId: null,
+      open,
+      openTab: vi.fn(),
+      close: vi.fn(),
+    });
+    const hintEl = () => view.containerEl.querySelector('.mycel-file-explorer-empty');
+    // Der Hinweis entstand beim Öffnen ohne Dialog; eine Änderung baut ihn mit Knopf neu.
+    await vault.create('Notiz.txt', '');
+    expect(rows()).toEqual([]);
+    expect(hintEl()?.classList.contains('mod-hidden-files')).toBe(true);
+    expect(view.contentEl.nextElementSibling).toBe(hintEl());
+    expect(hintEl()?.querySelector('img.mycel-mascot')?.getAttribute('data-pose')).toBe('staunt');
+    expect(hintEl()?.textContent).toContain('4 Dateien sind ausgeblendet.');
+    expect(hintEl()?.textContent).toContain('.docx, .csv und .txt');
+    hintEl()!.querySelector<HTMLButtonElement>('button')!.click();
+    expect(open).toHaveBeenCalledWith('file-explorer');
+
+    await workbench.fileVisibility.setExtensionShown('csv', true);
+    expect(rows()).toEqual(['Daten.csv']);
+    expect(hintEl()).toBeNull();
+    await workbench.fileVisibility.setExtensionShown('csv', false);
+    expect(hintEl()?.textContent).toContain('4 Dateien sind ausgeblendet.');
+    // Ordner stehen immer da: Mit einem zeigt der Baum etwas, der Hinweis entfällt.
+    await vault.createFolder('Ordner');
+    expect(hintEl()).toBeNull();
+  });
+
+  it('names a single hidden file and its format', async () => {
+    const { view } = await setup(undefined, { 'Bericht.docx': '' });
+    const hintEl = view.containerEl.querySelector('.mycel-file-explorer-empty.mod-hidden-files');
+    expect(hintEl?.textContent).toContain('Eine Datei ist ausgeblendet.');
+    expect(hintEl?.textContent).toContain('im Format .docx, das Mycel nicht selbst öffnet');
+    // Ohne Einstellungsdialog fehlt der Knopf, statt ins Leere zu führen.
+    expect(hintEl?.querySelector('button')).toBeNull();
+  });
+
   it('leaves the DOM of a vault with entries as it was', async () => {
     const { view } = await setup();
     expect(view.containerEl.querySelector('.mycel-file-explorer-empty')).toBeNull();

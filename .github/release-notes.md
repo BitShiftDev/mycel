@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/BitShiftDev/mycel/main/build/mascot/myko-gross-freude.svg" alt="Myko, das Maskottchen von Mycel, ein kleiner Pilz in Pixelgrafik, freut sich." width="96" height="92">
+</p>
+
 > [!WARNING]
 > **Beta.** Mycel schreibt in deine Notizen und benennt Dateien um (Links ziehen mit). Mach vor dem
 > ersten Öffnen eines wichtigen Vaults ein Backup.

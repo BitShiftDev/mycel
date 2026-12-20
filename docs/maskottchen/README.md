@@ -96,6 +96,7 @@ nach `mascot/` neben die Seite.
 | Lesezeichen ohne Einträge | `schaut`, 44 px | mit den Wegen zum ersten Lesezeichen |
 | Frühere Versionen ohne Snapshot | `schaut`, 44 px | mit dem Satz, wann Mycel sichert |
 | Dateibaum im ganz leeren Vault | `schlaeft`, 44 px, mit Knopf „Neue Notiz“ | nur solange der Vault keinen Eintrag hat; das Element hängt hinter `.nav-files-container`, sonst ist das DOM des Dateibaums unverändert |
+| Dateibaum, der nur ausgeblendete Formate enthält | `staunt`, 44 px, mit Zahl, Formaten und Knopf „Formate einblenden …“ (öffnet den Tab „Dateibaum“) | nur solange im Stamm ausschließlich Dateien liegen, die der Baum verbirgt; gleiche Stelle wie beim leeren Vault |
 | Fehlerbanner | `traurig`, 22 px, steht still | neben jedem Fehler in Klartext |
 | Hinweise (`showNotice` mit `mascot`) | 22 px, steht still: `freude` bei installiertem oder aktualisiertem Plugin, `schaut` bei neuer Version | nur Mycels eigene Hinweise, `Notice` der Plugins bleibt ohne |
 | Über Mycel | `ruhig`, 66 px; `schaut`, wenn eine neue Version gefunden ist | Kopf des Tabs |
@@ -120,10 +121,40 @@ Bewusst ohne Myko: Editor, Leseansicht und Canvas (mitten in der Arbeit), „Kei
 geöffnet“ in den Seitenleisten (stünde dreimal nebeneinander), Befehlspalette und Quick Switcher
 (das DOM teilen sie mit Plugins) und die Statusleiste.
 
+## README und Release-Seite
+
+Im Kopf der README steht `myko-gross-winkt.svg` (Begrüßung), im Release-Text
+(`.github/release-notes.md`) `myko-gross-freude.svg` (etwas ist geschafft), beide mit 96 × 92 px
+und stehend: GitHub spielt animierte SVGs ab, die Bewegung lenkt dort aber vom Text ab.
+
+- **SVG statt PNG:** dieselbe Datei wie in der App, kein zweites Bild, das veralten kann. Bei
+  Skalierung 1,25 (im Browser verglichen) bleibt das SVG scharf, die Pixel sind höchstens um einen
+  Bildpunkt ungleich breit; ein 4-fach gerendertes PNG wird beim Verkleinern weich. Bei Faktor 1
+  und 2 sind beide gleich.
+- **Kein `<picture>`:** Auf GitHub-Hell (`#ffffff`) und -Dunkel (`#0d1117`) trägt die Figur (in
+  `rsvg-convert` geprüft); auf Dunkel verschwindet nur die braune Kontur, Hut, Stiel und Fäden
+  bleiben klar.
+- **Adresse im Release-Text:** absolut auf `raw.githubusercontent.com/…/main/build/mascot/`, weil
+  Release-Texte keine relativen Pfade auflösen. Wer die Dateien umbenennt, bricht das Bild in alten
+  Releases. In Mails von GitHub zeigen viele Programme kein SVG; dann steht der Alt-Text da.
+
+## Keine gespiegelten Posen
+
+Geprüft am 2026-12-20, nicht gebaut: An allen Stellen steht Myko links vom Text (Hinweise,
+Fehlerbanner, Fehlerzeile eines Plugins, „Über Mycel“) oder darüber (leere Zustände, Startseite).
+`schaut` blickt nach rechts, also schon zum Text. Ein Spiegelbild hätte außerdem das Licht von
+rechts oben; wenn es einmal eine Stelle mit Text links von Myko gibt, gehört dafür ein eigenes
+Gesicht (`FACES`, Augen nach links) in `tools/mascot/draw.py`, kein gespiegeltes Bild.
+
+Alle Stellen neben Text sind hell und dunkel in der gebauten App angesehen (Hinweis auf eine neue
+Version, „Über Mycel“ mit `schaut`, Fehlerzeile eines Plugins, Fehlerbanner, Suche ohne Treffer,
+Lesezeichen, leerer Tab, leerer Dateibaum, ausgeblendete Dateien), ebenso Popout-Fenster mit
+leerem Tab und leerem Dateibaum: Die Bilder laden dort über die Adresse des Hauptfensters.
+
 ## Offen
 
-- Die große Fassung als eigenes Bild im Kopf der README und auf der Release-Seite; bisher steht
-  sie dort nur in den Bildern der Startseite.
-- Dateibaum, der nichts zeigt, weil alle Dateien ausgeblendete Formate sind: bisher kein Hinweis
-  (der Vault ist dann nicht leer).
-- Gespiegelte Posen (schaut nach links) und Myko neben Text in hellem und dunklem Theme prüfen.
+- Die Zeile zum laufenden Index in der Suche (`denkt`, 22 px) ist nur in Unit-Tests geprüft; in
+  einem kleinen Vault ist der Index fertig, bevor man sie sieht.
+- Bei Skalierungen wie 1,25 oder 1,4 sind Myko-Pixel in der App ungleich breit, weil ganze
+  Vielfache des Rasters nur bei Faktor 1 und 2 auf ganze Bildpunkte fallen. Sichtbar ist das erst
+  in der Vergrößerung.

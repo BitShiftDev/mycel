@@ -42,6 +42,11 @@ export function normalizeExtension(extension: string): string {
   return extension.trim().replace(/^\.+/, '').toLowerCase();
 }
 
+/** `.docx`, für Dateien ohne Endung ein Klartext; für Einstellungen und Hinweise. */
+export function extensionLabel(extension: string): string {
+  return extension === '' ? 'Ohne Endung' : `.${extension}`;
+}
+
 /** Eine Endung, die im Vault vorkommt, mit der Zahl ihrer Dateien. */
 export interface VaultExtension {
   /** Klein, ohne Punkt; leer für Dateien ohne Endung. */

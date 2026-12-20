@@ -1,7 +1,7 @@
 import type { Unsubscribe, Vault } from '@mycel/core';
 import { addToggle, createSettingRow } from '../settings/setting-row';
 import type { SettingTabContribution } from '../workbench/workbench';
-import type { FileVisibility, VaultExtension } from './file-visibility';
+import { extensionLabel, type FileVisibility, type VaultExtension } from './file-visibility';
 import type { HeadingRenameSettings } from './heading-rename';
 
 export const FILE_VISIBILITY_TAB_ID = 'file-explorer';
@@ -10,11 +10,6 @@ function report(action: Promise<void>): void {
   action.catch((error: unknown) =>
     console.error('Einstellungen des Dateibaums konnten nicht gespeichert werden:', error),
   );
-}
-
-/** `.docx`, für Dateien ohne Endung ein Klartext. */
-function extensionLabel(extension: string): string {
-  return extension === '' ? 'Ohne Endung' : `.${extension}`;
 }
 
 function fileCount(count: number): string {

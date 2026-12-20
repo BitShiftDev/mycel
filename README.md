@@ -21,7 +21,12 @@ Kompatibilitätsschicht aus. Notizen bleiben normale Markdown-Dateien in einem O
 kein Konto und keinen fremden Server.
 
 Der Name kommt vom Myzel, dem Pilzgeflecht, das unter der Erde alles verbindet, so wie Links die
-Notizen.
+Notizen. Myko, das Maskottchen, steht auf genau so einem Geflecht; in der App zeigt er sich, wo
+sonst eine leere Fläche wäre.
+
+<p align="center">
+  <img src="build/mascot/myko-gross-winkt.svg" alt="Myko, ein kleiner Pilz in Pixelgrafik, steht auf seinem Geflecht und winkt." width="96" height="92">
+</p>
 
 > [!WARNING]
 > Mycel ist in der **Beta** (Version 0.1.0-beta.1). Es schreibt in deine Notizen und benennt

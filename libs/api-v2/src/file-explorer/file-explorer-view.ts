@@ -9,7 +9,7 @@ import {
 import type { HoverParent } from '../hover/hover-links';
 import { Keymap } from '../keymap/keymap';
 import { toDisposable } from '../lifecycle/disposable';
-import { createMascot } from '../mascot/mascot';
+import { createMascot, type MascotPose } from '../mascot/mascot';
 import { Menu } from '../menu/menu';
 import { BaseView } from '../views/view';
 import type { Workbench } from '../workbench/workbench';
@@ -20,6 +20,8 @@ import type { FileActions } from './file-actions';
 import { ExplorerDrag } from './file-explorer-drag';
 import { FileExplorerItem, type FileExplorerItemOwner } from './file-explorer-item';
 import { startInlineRename } from './file-explorer-rename';
+import { extensionLabel } from './file-visibility';
+import { FILE_VISIBILITY_TAB_ID } from './file-visibility-tab';
 import { topLevelEntries } from './file-operations';
 import { entryLabel, sortedChildren } from './sort-entries';
 
@@ -62,8 +64,10 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   private stopRename: (() => void) | null = null;
   private renderQueued = false;
   private closed = false;
-  /** Hinweis im ganz leeren Vault, siehe {@link updateEmptyState}; sonst `null`. */
+  /** Hinweis, wenn der Baum nichts zeigt, siehe {@link updateEmptyState}; sonst `null`. */
   private emptyEl: HTMLElement | null = null;
+  /** Wofür {@link emptyEl} steht, damit es nur bei einer Änderung neu entsteht. */
+  private emptyKey: string | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -200,6 +204,8 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
         this.items[entry.path] = item;
         item.refresh();
         this.markStale(parentPath(event.oldPath));
+        // Eine neue Endung kann eine Datei ein- oder ausblenden.
+        this.updateEmptyState();
         break;
       }
     }
@@ -216,6 +222,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     // Verborgene Zeilen fallen aus der Auswahl, sonst löschte Entf etwas, das man nicht sieht.
     this.setSelection([...this.selection].filter((item) => !isHidden(item)));
     if (this.anchor && isHidden(this.anchor)) this.anchor = null;
+    this.updateEmptyState();
     this.queueRender();
   }
 
@@ -586,41 +593,101 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   }
 
   /**
-   * Hinweis im ganz leeren Vault (Bauplan 1, Grundsatz 5: Rückmeldung statt leerer Fläche): Myko
-   * schläft, darunter ein Satz und „Neue Notiz“ (`docs/maskottchen/README.md`). Das Element hängt
-   * als letztes Kind an `containerEl`, hinter `.nav-files-container`, und nur solange der Vault
-   * gar keine Einträge hat; mit dem ersten verschwindet es wieder. So bleiben `contentEl`,
+   * Hinweis, wenn der Baum nichts zeigt (Bauplan 1, Grundsatz 5: Rückmeldung statt leerer Fläche,
+   * `docs/maskottchen/README.md`). Zwei Fälle:
+   *
+   * - Der Vault hat gar keine Einträge: Myko schläft, darunter „Neue Notiz“.
+   * - Im Stamm liegen nur Dateien in ausgeblendeten Formaten (`FileVisibility`): Myko staunt, der
+   *   Satz nennt Zahl und Formate, der Knopf öffnet den Tab „Dateibaum“. Ohne ihn sähe der Vault
+   *   leer aus, obwohl er es nicht ist. Ordner stehen immer da, mit einem gibt es den Fall nicht.
+   *
+   * Das Element hängt als letztes Kind an `containerEl`, hinter `.nav-files-container`, und nur in
+   * diesen Fällen; sobald etwas zu sehen ist, verschwindet es wieder. So bleiben `contentEl`,
    * `fileItems` und die Reihenfolge der Kinder, die Plugins kennen, unberührt, und ein Vault mit
-   * Dateien hat genau das DOM wie zuvor. Unter die Knopfleiste rückt es per CSS
+   * sichtbaren Einträgen hat genau das DOM wie zuvor. Unter die Knopfleiste rückt es per CSS
    * (`file-explorer.css`); die freie Fläche darunter bleibt Ziel für Rechtsklick und Ablegen.
    */
   private updateEmptyState(): void {
-    const empty = this.options.vault.root.children.length === 0;
-    if (!empty) {
-      this.emptyEl?.remove();
-      this.emptyEl = null;
-      return;
-    }
-    if (this.emptyEl) return;
-    const document = this.document;
-    const emptyEl = document.createElement('div');
-    emptyEl.className = 'mycel-file-explorer-empty mycel-pane-empty';
-    const titleEl = document.createElement('p');
-    titleEl.className = 'mycel-pane-empty-title';
-    titleEl.textContent = 'Der Vault ist noch leer.';
-    const hintEl = document.createElement('p');
-    hintEl.textContent = 'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'mod-cta';
-    button.textContent = 'Neue Notiz';
-    button.addEventListener(
-      'click',
-      () => void this.createNote(this.options.vault.root).catch(this.options.onError),
-    );
-    emptyEl.append(createMascot(document, { pose: 'schlaeft' }), titleEl, hintEl, button);
+    const { children } = this.options.vault.root;
+    const shown = this.options.workbench.fileVisibility.filter();
+    const hidden =
+      children.length > 0 && children.every((entry) => entry instanceof VaultFile && !shown(entry))
+        ? (children as VaultFile[])
+        : null;
+    const key = children.length === 0 ? 'empty' : hidden ? hiddenFilesKey(hidden) : null;
+    if (key === this.emptyKey) return;
+    this.emptyEl?.remove();
+    this.emptyEl = null;
+    this.emptyKey = key;
+    if (key === null) return;
+    const emptyEl = hidden ? this.hiddenFilesHint(hidden) : this.emptyVaultHint();
     this.containerEl.append(emptyEl);
     this.emptyEl = emptyEl;
+  }
+
+  private emptyVaultHint(): HTMLElement {
+    const button = this.hintButton('Neue Notiz', () => {
+      void this.createNote(this.options.vault.root).catch(this.options.onError);
+    });
+    return this.hint(
+      'schlaeft',
+      'Der Vault ist noch leer.',
+      'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.',
+      button,
+    );
+  }
+
+  private hiddenFilesHint(files: readonly VaultFile[]): HTMLElement {
+    const extensions = new Set(files.map((file) => file.extension.toLowerCase()));
+    const formats = extensionSummary(files);
+    const title =
+      files.length === 1
+        ? 'Eine Datei ist ausgeblendet.'
+        : `${files.length} Dateien sind ausgeblendet.`;
+    // „Selbst“, weil „Mit Standardprogramm öffnen“ sie trotzdem öffnen kann, sobald sie sichtbar sind.
+    const text =
+      extensions.size > 1
+        ? `Im Vault liegen nur Formate, die Mycel nicht selbst öffnet: ${formats}.`
+        : `Im Vault liegen nur Dateien im Format ${formats}, das Mycel nicht selbst öffnet.`;
+    // Ohne Einstellungsdialog (Tests, eingebettete Nutzung) fehlt der Knopf statt ins Leere zu gehen.
+    const dialog = this.options.workbench.settingsDialog;
+    const button = dialog
+      ? this.hintButton('Formate einblenden …', () => {
+          if (dialog.isOpen) dialog.openTab(FILE_VISIBILITY_TAB_ID);
+          else dialog.open(FILE_VISIBILITY_TAB_ID);
+        })
+      : null;
+    const hintEl = this.hint('staunt', title, text, button);
+    hintEl.classList.add('mod-hidden-files');
+    return hintEl;
+  }
+
+  private hint(
+    pose: MascotPose,
+    title: string,
+    text: string,
+    button: HTMLButtonElement | null,
+  ): HTMLElement {
+    const document = this.document;
+    const hintEl = document.createElement('div');
+    hintEl.className = 'mycel-file-explorer-empty mycel-pane-empty';
+    const titleEl = document.createElement('p');
+    titleEl.className = 'mycel-pane-empty-title';
+    titleEl.textContent = title;
+    const textEl = document.createElement('p');
+    textEl.textContent = text;
+    hintEl.append(createMascot(document, { pose }), titleEl, textEl);
+    if (button) hintEl.append(button);
+    return hintEl;
+  }
+
+  private hintButton(label: string, run: () => void): HTMLButtonElement {
+    const button = this.document.createElement('button');
+    button.type = 'button';
+    button.className = 'mod-cta';
+    button.textContent = label;
+    button.addEventListener('click', run);
+    return button;
   }
 
   /** Ordner für neue Einträge aus der Knopfleiste: der gewählte Ordner, sonst dessen Ordner. */
@@ -803,4 +870,27 @@ export async function renameInFileExplorer(workspace: Workspace, path: string): 
 function parentPath(path: string): string {
   const index = path.lastIndexOf('/');
   return index < 0 ? '/' : path.slice(0, index);
+}
+
+/** Schlüssel des Hinweises auf ausgeblendete Dateien: ändert sich mit Zahl oder Formaten. */
+function hiddenFilesKey(files: readonly VaultFile[]): string {
+  return `hidden:${files.length}:${extensionSummary(files)}`;
+}
+
+/** Die häufigsten Formate als Text, höchstens drei: „.docx, .xlsx und 2 weitere“. */
+function extensionSummary(files: readonly VaultFile[]): string {
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    const key = file.extension.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const labels = [...counts]
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([extension]) => extensionLabel(extension));
+  if (labels.length <= 3) {
+    return labels.length === 1
+      ? labels[0]!
+      : `${labels.slice(0, -1).join(', ')} und ${labels.at(-1)}`;
+  }
+  return `${labels.slice(0, 3).join(', ')} und ${labels.length - 3} weitere`;
 }
