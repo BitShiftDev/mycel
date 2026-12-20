@@ -10,6 +10,7 @@ import {
 import {
   AppUpdates,
   IssueReporting,
+  MascotImage,
   PopoutWindows,
   Sidedock,
   SplitPane,
@@ -27,7 +28,7 @@ import { WelcomeScreen } from '@mycel/ui/welcome';
  */
 @Component({
   selector: 'my-root',
-  imports: [Sidedock, SplitPane, WelcomeScreen],
+  imports: [MascotImage, Sidedock, SplitPane, WelcomeScreen],
   templateUrl: './app.html',
   styleUrl: './app.css',
   encapsulation: ViewEncapsulation.None,

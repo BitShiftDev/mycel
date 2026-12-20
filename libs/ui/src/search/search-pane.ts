@@ -16,6 +16,7 @@ import {
 import { Menu, type HoverParent } from '@mycel/api-v2';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
+import { MascotImage } from '../mascot/mascot-image';
 import { VaultSession } from '../session/vault-session';
 import { LiveSearch } from './live-search';
 import {
@@ -59,7 +60,7 @@ const OPERATOR_HINTS: readonly { readonly operator: string; readonly description
 @Component({
   selector: 'my-search-pane',
   templateUrl: './search-pane.html',
-  imports: [Icon],
+  imports: [Icon, MascotImage],
   encapsulation: ViewEncapsulation.None,
   host: { class: 'search-pane link-pane', '(scroll)': 'onScroll()' },
 })
@@ -85,6 +86,11 @@ export class SearchPane implements OnDestroy {
   protected readonly available = computed(() => this.session.search() !== null);
   protected readonly searching = this.live.searching;
   protected readonly error = this.live.error;
+  /**
+   * Der Index läuft nach dem Öffnen im Hintergrund (bei 10.000 Notizen rund 18 s); bis dahin
+   * fehlen Treffer. Das steht über der Liste, statt dass die Suche still zu wenig findet.
+   */
+  protected readonly indexing = this.session.indexing;
 
   protected readonly results = computed<readonly SearchResultItem[]>(() => {
     this.session.treeVersion();

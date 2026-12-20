@@ -2,8 +2,6 @@ import {
   afterRenderEffect,
   Component,
   computed,
-  DestroyRef,
-  DOCUMENT,
   ElementRef,
   inject,
   input,
@@ -13,6 +11,7 @@ import {
 } from '@angular/core';
 import type { RecentVault } from '@mycel/core';
 import { Icon } from '../icons/icon';
+import { MascotImage } from '../mascot/mascot-image';
 import {
   describeRecentVault,
   MISSING_FOLDER_MESSAGE,
@@ -31,7 +30,7 @@ const FACTS = [
   { icon: 'hard-drive', text: 'Läuft lokal, auch ohne Netz' },
 ] as const;
 
-/** Posen von Myko auf der Startseite; jede ist eine Datei `mascot/myko-<pose>-animiert.svg`. */
+/** Posen von Myko auf der Startseite. */
 type MascotMood = 'winkt' | 'ruhig' | 'denkt';
 
 /**
@@ -47,7 +46,7 @@ type MascotMood = 'winkt' | 'ruhig' | 'denkt';
  */
 @Component({
   selector: 'my-welcome-screen',
-  imports: [Icon],
+  imports: [Icon, MascotImage],
   templateUrl: './welcome-screen.html',
   styleUrls: ['./welcome-screen.css', './welcome-recent.css'],
   encapsulation: ViewEncapsulation.None,
@@ -60,8 +59,6 @@ type MascotMood = 'winkt' | 'ruhig' | 'denkt';
 })
 export class WelcomeScreen {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly document = inject(DOCUMENT);
-  private readonly destroyRef = inject(DestroyRef);
 
   /** Die zuletzt geöffneten Vaults, neueste zuerst. */
   readonly recent = input.required<readonly RecentVault[]>();
@@ -122,23 +119,13 @@ export class WelcomeScreen {
    * Myko, das Maskottchen (`build/mascot/`, `docs/maskottchen/README.md`), steht im Kopf statt
    * des App-Icons, das Fenster und Taskleiste schon zeigen. Er winkt beim Erststart, blinzelt
    * neben der Liste und denkt, solange ein Vault aufgeht: Das zeigt, dass gerade etwas
-   * geschieht (Rückmeldung statt stiller Fläche).
+   * geschieht (Rückmeldung statt stiller Fläche). Bei reduzierter Bewegung steht er still
+   * (`MascotImage`).
    */
   protected readonly mascot = computed<MascotMood>(() => {
     if (this.starting() || this.opening()) return 'denkt';
     return this.hasRecent() ? 'ruhig' : 'winkt';
   });
-  /**
-   * Bei reduzierter Bewegung die stehende Pose. Das animierte SVG hält zwar selbst an, aber als
-   * `<img>` erreicht es die Einstellung nicht sicher (mit emulierter Einstellung in Electron lief
-   * es weiter); die Seite entscheidet deshalb selbst.
-   */
-  private readonly reducedMotion = this.watchReducedMotion();
-  protected readonly mascotSrc = computed(() =>
-    this.reducedMotion()
-      ? `mascot/myko-${this.mascot()}.svg`
-      : `mascot/myko-${this.mascot()}-animiert.svg`,
-  );
   /** Satz für Screenreader; die Region steht immer da, damit Änderungen angesagt werden. */
   protected readonly status = computed(() => {
     const path = this.openingPath();
@@ -236,17 +223,6 @@ export class WelcomeScreen {
         this.drop(index);
         return;
     }
-  }
-
-  private watchReducedMotion() {
-    const query = this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const reduced = signal(query?.matches ?? false);
-    if (query) {
-      const update = (event: MediaQueryListEvent): void => reduced.set(event.matches);
-      query.addEventListener('change', update);
-      this.destroyRef.onDestroy(() => query.removeEventListener('change', update));
-    }
-    return reduced.asReadonly();
   }
 
   private rows(): HTMLElement[] {

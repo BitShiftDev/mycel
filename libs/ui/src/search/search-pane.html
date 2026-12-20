@@ -79,6 +79,12 @@
       ></button>
     </span>
   </div>
+  @if (indexing()) {
+    <div class="search-index-note">
+      <img [myMascot]="'denkt'" [scale]="1" />
+      <span>Der Index wird noch aufgebaut, Treffer können fehlen.</span>
+    </div>
+  }
   <div
     #resultsEl
     class="search-result-container"
@@ -144,7 +150,23 @@
       </div>
     } @empty {
       @if (!searching()) {
-        <div class="search-empty-state">Keine Treffer.</div>
+        <!-- Myko staunt; der Satz darunter nennt den nächsten Schritt (Bauplan 1, Grundsatz 5). -->
+        <div class="search-empty-state mycel-search-nothing">
+          @if (!indexing()) {
+            <img [myMascot]="'staunt'" [scale]="2" />
+          }
+          <p class="mycel-search-nothing-title">Keine Treffer.</p>
+          @if (indexing()) {
+            <p>Vielleicht ist die Notiz noch nicht im Index; die Liste füllt sich von selbst.</p>
+          } @else if (matchCase()) {
+            <p>Groß- und Kleinschreibung wird beachtet.</p>
+            <button type="button" class="mycel-search-nothing-action" (click)="toggleMatchCase()">
+              Schreibweise nicht beachten
+            </button>
+          } @else {
+            <p>Eine andere Schreibweise, weniger Wörter oder ein Teilwort finden oft mehr.</p>
+          }
+        </div>
       }
     }
   </div>

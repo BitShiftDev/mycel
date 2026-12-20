@@ -1,9 +1,26 @@
 import { EMPTY_VIEW_TYPE } from '@mycel/core';
+import type { Disposable } from '../lifecycle/disposable';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 import { BaseView } from './view';
 
-/** Inhalt eines neuen, leeren Tabs. */
+/**
+ * Füllt einen leeren Tab (`.view-content` der {@link EmptyView}) und gibt frei, was es dabei
+ * anmeldet. Mycels eigener Inhalt kommt aus einem internen Plugin, weil der Workspace weder
+ * Befehle noch den Vault kennt (`Workspace.setEmptyViewContent`).
+ */
+export type EmptyViewContent = (contentEl: HTMLElement, leaf: WorkspaceLeaf) => Disposable | void;
+
+/** Inhalt eines neuen, leeren Tabs; ohne {@link EmptyViewContent} nur ein Satz. */
 export class EmptyView extends BaseView {
+  private filled: Disposable | null = null;
+
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly content: () => EmptyViewContent | null = () => null,
+  ) {
+    super(leaf);
+  }
+
   getViewType(): string {
     return EMPTY_VIEW_TYPE;
   }
@@ -12,11 +29,29 @@ export class EmptyView extends BaseView {
     return 'Neuer Tab';
   }
 
-  protected override async onOpen(): Promise<void> {
+  /** Zeichnet den Inhalt neu, etwa wenn sich {@link EmptyViewContent} geändert hat. */
+  render(): void {
+    this.filled?.dispose();
+    this.filled = null;
+    this.contentEl.replaceChildren();
+    const fill = this.content();
+    if (fill) {
+      this.filled = fill(this.contentEl, this.leaf) ?? null;
+      return;
+    }
     const messageEl = this.contentEl.ownerDocument.createElement('div');
     messageEl.className = 'empty-state';
     messageEl.textContent = 'Keine Datei geöffnet.';
     this.contentEl.append(messageEl);
+  }
+
+  protected override async onOpen(): Promise<void> {
+    this.render();
+  }
+
+  protected override async onClose(): Promise<void> {
+    this.filled?.dispose();
+    this.filled = null;
   }
 }
 

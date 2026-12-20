@@ -1,4 +1,4 @@
-import { AppearanceSettingTab } from '@mycel/api-v2';
+import { AppearanceSettingTab, MascotSetting } from '@mycel/api-v2';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
 import type { CorePlugin } from '../session/core-plugin';
 
@@ -24,11 +24,19 @@ export const appearancePlugin: CorePlugin = {
     const { appearance } = workbench;
     disposables.add(
       workbench.settingTabs.add(
-        new AppearanceSettingTab(workbench.document, appearance, () => {
-          // Der Dialog sperrt die Arbeitsfläche, die Vorschau öffnet dahinter.
-          workbench.settingsDialog?.close();
-          workbench.commands.execute(SHOW_COLOR_ROLES_COMMAND);
-        }),
+        new AppearanceSettingTab(
+          workbench.document,
+          appearance,
+          () => {
+            // Der Dialog sperrt die Arbeitsfläche, die Vorschau öffnet dahinter.
+            workbench.settingsDialog?.close();
+            workbench.commands.execute(SHOW_COLOR_ROLES_COMMAND);
+          },
+          new MascotSetting(
+            workbench.document,
+            workbench.document.defaultView?.localStorage ?? null,
+          ),
+        ),
       ),
     );
     disposables.add(

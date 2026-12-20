@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { MemoryVaultAdapter, VaultConfig } from '@mycel/core';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MASCOT_HIDDEN_CLASS, MascotSetting } from '../mascot/mascot';
 import { Appearance } from './appearance';
 import { AppearanceSettingTab } from './appearance-tab';
 
-async function setup(showColorRoles: (() => void) | null = null) {
+async function setup(
+  showColorRoles: (() => void) | null = null,
+  mascot: MascotSetting | null = null,
+) {
   const adapter = new MemoryVaultAdapter({
     '.obsidian/themes/Mond/theme.css': '',
     '.obsidian/snippets/breit.css': '.markdown-preview-view { max-width: none; }',
@@ -14,7 +18,7 @@ async function setup(showColorRoles: (() => void) | null = null) {
   await config.load();
   const appearance = new Appearance({ document, adapter, config });
   await appearance.start();
-  const tab = new AppearanceSettingTab(document, appearance, showColorRoles);
+  const tab = new AppearanceSettingTab(document, appearance, showColorRoles, mascot);
   document.body.append(tab.containerEl);
   tab.display();
   return { adapter, appearance, tab };
@@ -38,6 +42,30 @@ afterEach(() => {
 });
 
 describe('AppearanceSettingTab', () => {
+  it('switches Myko on and off at once and keeps the choice in the profile', async () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    };
+    const { appearance, tab } = await setup(null, new MascotSetting(document, storage));
+    cleanup = () => appearance.dispose();
+
+    expect(control(tab, 'mascot').getAttribute('aria-checked')).toBe('true');
+    control(tab, 'mascot').click();
+    expect(document.body.classList).toContain(MASCOT_HIDDEN_CLASS);
+    expect(values.get('mycel.mascot')).toBe('off');
+    control(tab, 'mascot').click();
+    expect(document.body.classList).not.toContain(MASCOT_HIDDEN_CLASS);
+  });
+
+  it('leaves out the Myko row without a setting', async () => {
+    const { appearance, tab } = await setup();
+    cleanup = () => appearance.dispose();
+    expect(tab.containerEl.querySelector('[data-setting="mascot"]')).toBeNull();
+  });
+
   it('shows themes, a missing chosen theme and the snippets', async () => {
     const { appearance, tab } = await setup();
     cleanup = () => appearance.dispose();

@@ -5,11 +5,9 @@
     <!-- Myko ist Schmuck: Was er zeigt, sagen Text und Statusregion schon. -->
     <img
       class="mycel-welcome-mascot"
-      [src]="mascotSrc()"
+      [myMascot]="mascot()"
+      [scale]="4"
       [attr.data-mood]="mascot()"
-      alt=""
-      width="88"
-      height="92"
     />
     <h1>{{ appName }}</h1>
     <!-- Beim Start unsichtbar, aber da, damit der Kopf beim Wechsel nicht springt. -->

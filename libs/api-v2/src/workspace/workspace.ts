@@ -16,7 +16,8 @@ import {
   WorkspaceLayout,
 } from '@mycel/core';
 import type { IconRegistry } from '../icons/icon-registry';
-import { EmptyView, MissingView } from '../views/builtin-views';
+import { type Disposable, toDisposable } from '../lifecycle/disposable';
+import { EmptyView, type EmptyViewContent, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
 import { WorkspaceLeaf } from './workspace-leaf';
@@ -88,6 +89,8 @@ export class Workspace {
   private disposed = false;
   /** Läuft, solange {@link replaceLayout} arbeitet; weitere Aufrufe warten. */
   private replacing: Promise<void> = Promise.resolve();
+  /** Inhalt leerer Tabs, siehe {@link setEmptyViewContent}. */
+  private emptyContent: EmptyViewContent | null = null;
 
   constructor(options: WorkspaceOptions) {
     this.layout = options.layout;
@@ -192,6 +195,26 @@ export class Workspace {
   /** Ob der Tab noch offen ist, im Layout oder frei. */
   isOpen(leaf: WorkspaceLeaf): boolean {
     return this.leaves.get(leaf.model) === leaf || this.looseLeaves.has(leaf);
+  }
+
+  /**
+   * Legt fest, was ein leerer Tab zeigt (Mycels Inhalt kommt vom `newTabPlugin` in `libs/ui`).
+   * Offene leere Tabs zeichnen sofort neu; nach dem Freigeben gilt wieder der schlichte Satz.
+   */
+  setEmptyViewContent(content: EmptyViewContent): Disposable {
+    this.emptyContent = content;
+    this.renderEmptyViews();
+    return toDisposable(() => {
+      if (this.emptyContent !== content) return;
+      this.emptyContent = null;
+      this.renderEmptyViews();
+    });
+  }
+
+  private renderEmptyViews(): void {
+    for (const leaf of this.openLeaves()) {
+      if (leaf.view instanceof EmptyView) leaf.view.render();
+    }
   }
 
   private openLeaves(): WorkspaceLeaf[] {
@@ -496,7 +519,7 @@ export class Workspace {
   }
 
   private createView(leaf: WorkspaceLeaf, type: string): WorkspaceView {
-    if (type === EMPTY_VIEW_TYPE) return new EmptyView(leaf);
+    if (type === EMPTY_VIEW_TYPE) return new EmptyView(leaf, () => this.emptyContent);
     const factory = this.views.get(type);
     if (!factory) return new MissingView(leaf, type);
     try {

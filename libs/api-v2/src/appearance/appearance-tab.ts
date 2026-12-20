@@ -1,5 +1,6 @@
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, type AppearanceSettings, type ThemeMode } from '@mycel/core';
 import type { Disposable } from '../lifecycle/disposable';
+import type { MascotSetting } from '../mascot/mascot';
 import {
   addButton,
   addDropdown,
@@ -47,6 +48,8 @@ export class AppearanceSettingTab implements SettingTabContribution {
     private readonly appearance: Appearance,
     /** Öffnet die Vorschauseite der Farbrollen; ohne sie fehlt die Zeile im Tab. */
     private readonly showColorRoles: (() => void) | null = null,
+    /** Schalter „Myko anzeigen“; ohne ihn fehlt die Zeile im Tab. */
+    private readonly mascot: MascotSetting | null = null,
   ) {
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'vertical-tab-content mycel-appearance-settings';
@@ -174,6 +177,19 @@ export class AppearanceSettingTab implements SettingTabContribution {
         label: 'Vorschauseite der Farbrollen öffnen',
         onClick: show,
       });
+    }
+
+    if (this.mascot) {
+      const mascot = this.mascot;
+      const row = createSettingRow(containerEl, {
+        name: 'Myko anzeigen',
+        desc: 'Das Maskottchen in leeren Tabs, bei leeren Suchergebnissen und neben Fehlern. Gilt für alle Vaults auf diesem Gerät.',
+      });
+      addToggle(row.controlEl, {
+        value: mascot.shown,
+        label: 'Myko anzeigen',
+        onChange: (on) => mascot.setShown(on),
+      }).setAttribute('data-setting', 'mascot');
     }
 
     const snippets = appearance.snippets();

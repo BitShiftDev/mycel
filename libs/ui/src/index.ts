@@ -72,6 +72,9 @@ export { SEARCH_COMMAND, SEARCH_VIEW_TYPE, searchPlugin } from './search/search-
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
 export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';
 export { Icon } from './icons/icon';
+export { MascotImage } from './mascot/mascot-image';
+export { newTabPlugin } from './new-tab/new-tab-plugin';
+export { ReducedMotion } from './mascot/reduced-motion';
 export { AngularView } from './workspace/angular-view';
 export { PopoutWindows } from './workspace/popout-windows';
 export { Sidedock } from './workspace/sidedock';

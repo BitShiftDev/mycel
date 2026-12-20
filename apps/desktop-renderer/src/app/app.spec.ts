@@ -154,6 +154,11 @@ describe('App', () => {
     await vi.waitFor(() => expect(root.querySelector('.mycel-empty-state button')).not.toBeNull());
     root.querySelector<HTMLButtonElement>('.mycel-empty-state button.mod-cta')!.click();
     await vi.waitFor(() => expect(banner()).not.toBeNull());
+    // Myko steht still daneben und ist Schmuck: Der Text sagt alles.
+    const mascot = banner()!.querySelector<HTMLImageElement>('.mycel-mascot')!;
+    expect(mascot.dataset['pose']).toBe('traurig');
+    expect(mascot.getAttribute('src')).toMatch(/\/mascot\/myko-traurig\.svg$/);
+    expect(mascot.getAttribute('alt')).toBe('');
 
     root.querySelector<HTMLButtonElement>('.mycel-error-dismiss')!.click();
 

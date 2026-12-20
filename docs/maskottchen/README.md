@@ -67,14 +67,37 @@ nach `mascot/` neben die Seite.
 
 ## In der App
 
-Die Startseite zeigt Myko im Kopf statt des App-Icons: `winkt` beim Erststart, `ruhig` neben der
-Liste, `denkt`, solange ein Vault aufgeht. Bei reduzierter Bewegung nimmt sie die stehende Pose
-(`myko-<pose>.svg`), weil ein SVG als `<img>` die Einstellung nicht sicher bekommt.
-Wird das zu groß, zeichnet ein späterer Schritt je Animation nur die geänderten Pixel.
+| Stelle | Pose, Größe | Wann |
+| --- | --- | --- |
+| Startseite | `winkt`, `ruhig`, `denkt`, 88 px | Erststart, neben der Liste, solange ein Vault aufgeht |
+| Neuer Tab | `ruhig`, 66 px; `schlaeft` im leeren Vault | ein Tab ohne Datei, mit den Wegen weiter |
+| Suche ohne Treffer | `staunt`, 44 px | mit einem Satz zum nächsten Schritt |
+| Suche, solange der Index läuft | `denkt`, 22 px | Zeile über der Trefferliste |
+| Fehlerbanner | `traurig`, 22 px, steht still | neben jedem Fehler in Klartext |
+
+Für reines DOM gibt es `createMascot` (API v2, `libs/api-v2/src/mascot/`), für Angular-Vorlagen
+die Direktive `img[myMascot]` (`libs/ui/src/mascot/`). Beide setzen die Klasse `mycel-mascot`,
+nur ganze Vielfache des Rasters (`scale` 1 bis 4) und `alt=""`. Die Adresse ist gegen das
+Hauptfenster aufgelöst, damit Myko auch in Popouts erscheint. Bei reduzierter Bewegung kommt die
+stehende Pose (ein SVG als `<img>` bekommt die Einstellung nicht sicher); die Direktive folgt
+einer Änderung sofort, `createMascot` beim nächsten Zeichnen. Banner und Hinweise stehen immer
+still, weil Bewegung am Rand von der Arbeit ablenkt.
+
+Abschalten: Einstellungen → Darstellung → „Myko anzeigen“. Der Wert liegt im `localStorage`
+des Profils (`mycel.mascot`), gilt also auch ohne Vault und für alle Vaults auf dem Gerät; er
+setzt `mycel-mascot-hidden` am `body`. Jede Stelle muss deshalb ohne Myko verständlich sein.
+
+Bewusst ohne Myko: Editor, Leseansicht und Canvas (mitten in der Arbeit), „Keine Notiz
+geöffnet“ in den Seitenleisten (stünde dreimal nebeneinander), Befehlspalette und Quick Switcher
+(das DOM teilen sie mit Plugins) und die Statusleiste.
 
 ## Offen
 
-- Weitere Einsätze: leere Zustände („Keine Treffer“), Fehlerbanner, Index im Hintergrund.
+- Weitere Einsätze: „Über Mycel“ (`ruhig`, bei neuer Version `schaut`), Hinweise mit Pose
+  (`freude` bei installiertem Plugin und neuem Vault, `schaut` bei neuer Version), Graph ohne
+  Knoten (`staunt`), Fehlerzeile eines Plugins (`traurig`), leerer Vault im Dateibaum
+  (`schlaeft`; berührt das DOM, das Plugins bekommen, also vorher klären), leere Lesezeichen und
+  frühere Versionen (`schaut`).
 - Eine große Fassung (etwa 48 Pixel breit) für Startseite, README und Release-Seite, mit mehr
   Lamellen und Geflecht; die kleine bleibt für Hinweise und leere Zustände.
 - Gespiegelte Posen (schaut nach links) und Myko neben Text in hellem und dunklem Theme prüfen.

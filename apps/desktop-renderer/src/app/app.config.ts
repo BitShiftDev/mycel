@@ -26,6 +26,7 @@ import {
   issueReportPlugin,
   localGraphPlugin,
   markdownEditorPlugin,
+  newTabPlugin,
   METADATA_PARSER,
   noteComposerPlugin,
   outgoingLinkPlugin,
@@ -107,6 +108,8 @@ export const appConfig: ApplicationConfig = {
         workspaceCommandsPlugin,
         commandPalettePlugin,
         switcherPlugin,
+        // Leere Tabs nennen Quick Switcher und Befehlspalette, also nach beiden.
+        newTabPlugin,
         // Vor den Community-Plugins: Bei gleichem Auslöser gewinnt die zuerst angemeldete Liste.
         slashCommandsPlugin,
         settingsPlugin,

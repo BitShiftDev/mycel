@@ -78,6 +78,49 @@
   color: var(--text-error);
 }
 
+/* Solange der Index läuft: eine ruhige Zeile mit Myko, der denkt (22 px, nur am Rand). */
+.search-index-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* „Keine Treffer.“ mit Myko und dem nächsten Schritt, mittig in der Seitenleiste. */
+.link-pane .mycel-search-nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.mycel-search-nothing p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.mycel-search-nothing .mycel-mascot {
+  margin-bottom: 8px;
+}
+
+.mycel-search-nothing-title {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.mycel-search-nothing-action {
+  margin-top: 8px;
+}
+
 .search-help {
   display: flex;
   flex-direction: column;

@@ -61,6 +61,11 @@
   color: var(--text-on-accent);
 }
 
+/* Myko sitzt auf Höhe der ersten Textzeile; ohne ihn (Schalter) rückt der Text nach links. */
+.mycel-error-mascot {
+  margin-top: 1px;
+}
+
 .mycel-error-text {
   flex: 1;
   min-width: 0;

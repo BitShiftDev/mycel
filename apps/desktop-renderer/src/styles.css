@@ -82,3 +82,18 @@ body {
   stroke-width: var(--icon-stroke);
   flex: 0 0 auto;
 }
+
+/*
+ * Myko (`createMascot`, `docs/maskottchen/README.md`): Pixelkunst in ganzen Vielfachen, nie
+ * weichgezeichnet. Der Schalter „Myko anzeigen“ setzt die Klasse am `body`; der Text daneben
+ * steht immer allein verständlich da.
+ */
+.mycel-mascot {
+  flex: none;
+  image-rendering: pixelated;
+  user-select: none;
+}
+
+body.mycel-mascot-hidden .mycel-mascot {
+  display: none;
+}

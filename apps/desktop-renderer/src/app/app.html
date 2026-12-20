@@ -29,6 +29,8 @@
   </div>
   @if (session.error(); as error) {
     <div class="mycel-error-banner" role="alert">
+      <!-- Traurig, nicht schuldbewusst: Der Fehler ist ein Zustand, kein Vorwurf. Steht still. -->
+      <img class="mycel-error-mascot" [myMascot]="'traurig'" [scale]="1" [animate]="false" />
       <span class="mycel-error-text">{{ error }}</span>
       <button type="button" class="mycel-error-report" (click)="reportError(error)">
         Fehler melden …

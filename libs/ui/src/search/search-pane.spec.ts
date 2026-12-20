@@ -219,4 +219,46 @@ describe('Suchansicht', () => {
     await settle();
     expect(paneOf(session).querySelectorAll('.search-help-item').length).toBeGreaterThan(3);
   });
+
+  it('zeigt ohne Treffer Myko und den nächsten Schritt, auch bei beachteter Schreibweise', async () => {
+    const session = await openVault({ 'a.md': 'Pilze' });
+    await TestBed.inject(GlobalSearch).open('Morchel');
+    await settle();
+
+    const pane = paneOf(session);
+    const nothing = () => pane.querySelector<HTMLElement>('.mycel-search-nothing')!;
+    expect(nothing().querySelector('.mycel-mascot')?.getAttribute('data-pose')).toBe('staunt');
+    expect(nothing().textContent).toContain('Keine Treffer.');
+    expect(nothing().textContent).toContain('andere Schreibweise');
+
+    pane
+      .querySelector<HTMLButtonElement>('[aria-label="Groß- und Kleinschreibung beachten"]')!
+      .click();
+    await settle();
+    const relax = nothing().querySelector<HTMLButtonElement>('.mycel-search-nothing-action')!;
+    expect(relax.textContent?.trim()).toBe('Schreibweise nicht beachten');
+    relax.click();
+    await settle();
+    expect(
+      pane
+        .querySelector('[aria-label="Groß- und Kleinschreibung beachten"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('sagt, solange der Index läuft, dass Treffer fehlen können', async () => {
+    const session = await openVault({ 'a.md': 'Pilze' });
+    session.indexing.set(true);
+    await TestBed.inject(GlobalSearch).open('Pilze');
+    await settle();
+
+    const pane = paneOf(session);
+    const note = pane.querySelector('.search-index-note');
+    expect(note?.textContent).toContain('Treffer können fehlen');
+    expect(note?.querySelector('.mycel-mascot')?.getAttribute('data-pose')).toBe('denkt');
+
+    session.indexing.set(false);
+    await settle();
+    expect(pane.querySelector('.search-index-note')).toBeNull();
+  });
 });

@@ -309,7 +309,29 @@ export {
   type WorkbenchOptions,
   type SettingsDialog,
 } from './workbench/workbench';
-export { EmptyView, MissingView } from './views/builtin-views';
+export {
+  createMascot,
+  MASCOT_CLASS,
+  MASCOT_HEIGHT,
+  MASCOT_HIDDEN_CLASS,
+  MASCOT_STORAGE_KEY,
+  MASCOT_WIDTH,
+  MascotSetting,
+  mascotFile,
+  mascotUrl,
+  prefersReducedMotion,
+  setMascotPose,
+  type MascotOptions,
+  type MascotPose,
+  type MascotScale,
+} from './mascot/mascot';
+export { EmptyView, MissingView, type EmptyViewContent } from './views/builtin-views';
+export {
+  createNewTabContent,
+  newTabText,
+  type NewTabCommand,
+  type NewTabOptions,
+} from './views/new-tab';
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
 export { ViewRegistry } from './views/view-registry';
 export { Workspace, type WorkspaceEvent, type WorkspaceOptions } from './workspace/workspace';

@@ -68,12 +68,12 @@ describe('WelcomeScreen', () => {
     });
     const mascot = () => root.querySelector<HTMLImageElement>('.mycel-welcome-mascot')!;
     expect(mascot().getAttribute('alt')).toBe('');
-    expect(mascot().getAttribute('src')).toBe('mascot/myko-denkt-animiert.svg');
+    expect(mascot().getAttribute('src')).toMatch(/\/mascot\/myko-denkt-animiert\.svg$/);
 
     starting.set(false);
     await fixture.whenStable();
     expect(mascot().dataset['mood']).toBe('winkt');
-    expect(mascot().getAttribute('src')).toBe('mascot/myko-winkt-animiert.svg');
+    expect(mascot().getAttribute('src')).toMatch(/\/mascot\/myko-winkt-animiert\.svg$/);
 
     recent.set([vault('Pilzzucht', 1)]);
     await fixture.whenStable();
@@ -99,12 +99,12 @@ describe('WelcomeScreen', () => {
     try {
       const { root, fixture, destroy } = await setup();
       const mascot = () => root.querySelector<HTMLImageElement>('.mycel-welcome-mascot')!;
-      expect(mascot().getAttribute('src')).toBe('mascot/myko-winkt.svg');
+      expect(mascot().getAttribute('src')).toMatch(/\/mascot\/myko-winkt\.svg$/);
 
       // Die Einstellung lässt sich ändern, während die Seite steht.
       listeners.forEach((listener) => listener({ matches: false } as MediaQueryListEvent));
       await fixture.whenStable();
-      expect(mascot().getAttribute('src')).toBe('mascot/myko-winkt-animiert.svg');
+      expect(mascot().getAttribute('src')).toMatch(/\/mascot\/myko-winkt-animiert\.svg$/);
       destroy();
     } finally {
       vi.unstubAllGlobals();
