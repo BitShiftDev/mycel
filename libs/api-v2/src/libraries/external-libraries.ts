@@ -2,6 +2,7 @@ import { sanitizeSvg, type CodeToken, type RichRenderer } from '@mycel/markdown'
 import { toDisposable, type Disposable } from '../lifecycle/disposable';
 import { codeTokens, type PrismToken } from './code-tokens';
 import { diagramThemeVariables } from './diagram-theme';
+import { fillMathJaxRangeGaps, type MathJaxRange } from './mathjax-ranges';
 import type { PdfJsApi, PdfLoadingTask } from './pdf-types';
 import { PRISM_LANGUAGES } from './prism-languages';
 import { domScriptLoader, type ScriptLoader } from './script-loader';
@@ -12,6 +13,12 @@ export interface MathJaxApi {
   tex2chtml(source: string, options: { display: boolean }): HTMLElement;
   chtmlStylesheet(): HTMLElement;
   texReset?(): void;
+  /** Module von MathJax; Mycel braucht nur die Unicode-Bereiche (siehe `fillMathJaxRangeGaps`). */
+  readonly _?: {
+    readonly core?: {
+      readonly MmlTree?: { readonly OperatorDictionary?: { readonly RANGES?: MathJaxRange[] } };
+    };
+  };
 }
 
 /** Der Teil von `window.mermaid`, den Mycel nutzt. */
@@ -112,6 +119,9 @@ export class ExternalLibraries implements RichRenderer {
     await this.loadScript(`${this.baseUrl}mathjax/tex-chtml-full.js`);
     const api = window.MathJax as MathJaxApi;
     await api.startup.promise;
+    // Fehler in MathJax 3.2.2: Zeichen wie `€` ließen die ganze Formel scheitern.
+    const ranges = api._?.core?.MmlTree?.OperatorDictionary?.RANGES;
+    if (ranges) fillMathJaxRangeGaps(ranges);
     this.mathApi = api;
     return api;
   }

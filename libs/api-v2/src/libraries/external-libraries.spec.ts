@@ -22,11 +22,16 @@ function setup(fail: (url: string) => boolean = () => false) {
   const configs: unknown[] = [];
   const rendered: string[] = [];
   let stylesheet: HTMLStyleElement | null = null;
+  const ranges: [number, number, number, string][] = [
+    [0x20, 0x7f, 3, 'mo'],
+    [0x2100, 0x214f, 0, 'mi'],
+  ];
   const loadScript = vi.fn(async (url: string) => {
     if (fail(url)) throw new Error('fehlt');
     loaded.push(url.replace('app:/vendor/', ''));
     if (url.endsWith('tex-chtml-full.js')) {
       view.MathJax = {
+        _: { core: { MmlTree: { OperatorDictionary: { RANGES: ranges } } } },
         startup: { promise: Promise.resolve() },
         tex2chtml: (source: string) => {
           rendered.push(source);
@@ -71,7 +76,7 @@ function setup(fail: (url: string) => boolean = () => false) {
     loadScript,
     onError: () => {},
   });
-  return { libraries, loaded, loadScript, highlighted, configs };
+  return { libraries, loaded, loadScript, highlighted, configs, ranges };
 }
 
 afterEach(() => {
@@ -114,6 +119,13 @@ describe('ExternalLibraries', () => {
     expect(text).toContain('line-height: 0');
     // Popouts spiegeln den Text; die Regel muss also dort stehen, nicht nur im CSSOM.
     expect(text).toContain('mjx-c[data-tex="b"]');
+  });
+
+  it('füllt beim Laden die Lücken der Unicode-Bereiche, damit `€` keine Formel sprengt', async () => {
+    const { libraries, ranges } = setup();
+    await libraries.loadMathJax();
+    const euro = '€'.codePointAt(0) ?? 0;
+    expect(ranges.some(([from, to]) => from <= euro && euro <= to)).toBe(true);
   });
 
   it('versucht es nach einem Ladefehler erneut und lässt den Quelltext stehen', async () => {
