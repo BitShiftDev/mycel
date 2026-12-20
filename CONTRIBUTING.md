@@ -87,7 +87,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run build` | Renderer nach `dist/desktop-renderer`, Main-Prozess nach `dist/desktop-main` |
 | `npm run package` | App bauen, dann Paket des laufenden Systems nach `release/` |
 | `npm test` | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer |
-| `npm run test:e2e` | App bauen, dann Playwright-Tests gegen Electron |
+| `npm run test:e2e` | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern) |
 | `npm run check` | Schichtgrenzen, Farbrollen, Radien, Icons, Typprüfung und alle Unit-Tests |
 | `npm run corpus` | die 100 meistgeladenen Community-Plugins laden und auswerten |
 | `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
@@ -113,12 +113,12 @@ npm run test:e2e
 ```
 
 Das baut die App und startet Playwright im Electron-Modus; einen Browser-Download per
-`npx playwright install` braucht es dafür nicht. Electron benötigt ein Display. Unter Linux laufen
-die Tests mit `npm run test:e2e:xvfb` in einem unsichtbaren X-Server (Paket `xvfb`, unter Arch
-`xorg-server-xvfb`), so wie in der CI. Es entfernt `WAYLAND_DISPLAY` und setzt
-`XDG_SESSION_TYPE=x11`, weil Electron in einer Wayland-Sitzung sonst Wayland wählt und ohne
-dessen Display nicht startet. Diese Tests laufen nicht in `npm test`, weil sie deutlich langsamer
-sind.
+`npx playwright install` braucht es dafür nicht. Unter Linux laufen die Tests standardmäßig
+unsichtbar in einem X-Server ohne Bildschirm (`xvfb-run`, Paket `xvfb`, unter Arch
+`xorg-server-xvfb`), so wie in der CI; ohne `xvfb-run` bricht der Lauf mit einem Hinweis ab.
+`npm run test:e2e:headed` zeigt die Fenster. Unter macOS und Windows erscheinen sie immer.
+Argumente gehen an Playwright weiter, etwa `npm run test:e2e -- welcome-screen`. Diese Tests
+laufen nicht in `npm test`, weil sie deutlich langsamer sind.
 
 Der **Smoke-Test** über die meistgeladenen Community-Plugins misst, wie viele davon in Mycel
 laufen. Er braucht vorher die Korpus-Analyse, die die Plugins herunterlädt:

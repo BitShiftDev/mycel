@@ -86,9 +86,9 @@ jobs:
       - name: Xvfb bereitstellen
         run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb)
 
-      # Baut die App und startet Playwright; mit `CI` gilt in playwright.config.ts ein Wiederholversuch
-      # und der HTML-Bericht.
-      - run: xvfb-run --auto-servernum -- npm run test:e2e
+      # Baut die App und startet Playwright unter Xvfb (`tools/e2e.mjs`); mit `CI` gilt in
+      # playwright.config.ts ein Wiederholversuch und der HTML-Bericht.
+      - run: npm run test:e2e
 
       - name: Bericht und Spuren hochladen
         if: failure()
