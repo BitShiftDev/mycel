@@ -35,6 +35,11 @@
   cursor: pointer;
 }
 
+/* Myko in Mycels eigenen Hinweisen (`showNotice` mit `mascot`), auf Höhe der ersten Zeile. */
+.notice > .mycel-mascot {
+  align-self: flex-start;
+}
+
 .notice-message {
   flex: 1 1 auto;
   min-width: 0;

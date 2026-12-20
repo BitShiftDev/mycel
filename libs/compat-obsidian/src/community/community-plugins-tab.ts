@@ -1,5 +1,6 @@
 import {
   confirmDialog,
+  createMascot,
   describeError,
   showNotice,
   type Disposable,
@@ -216,7 +217,8 @@ export class CommunityPluginsTab implements SettingTabContribution {
     showNotice(
       this.workbench.document,
       `„${plan.manifest.name}“ ${plan.manifest.version} ist ${updated ? 'aktualisiert' : 'installiert'}.`,
-      { duration: NOTICE_MS },
+      // Etwas ist geschafft: Myko freut sich (`docs/maskottchen/README.md`).
+      { duration: NOTICE_MS, mascot: 'freude' },
     );
     if (answer.enable && this.plugins.restricted && (await this.confirmTrust())) {
       await this.plugins.setRestricted(false);
@@ -331,6 +333,15 @@ export class CommunityPluginsTab implements SettingTabContribution {
       });
     }
     setting.setErrorMessage(plugin.error);
+    if (plugin.error) {
+      // Traurig, nicht schuldbewusst: Der Fehler ist ein Zustand (`docs/maskottchen/README.md`).
+      // Nur in Mycels eigenem Tab; `setErrorMessage` für Plugins bleibt unverändert.
+      const errorEl = setting.settingEl.querySelector<HTMLElement>('.setting-item-error');
+      errorEl?.classList.add('mycel-plugin-error');
+      errorEl?.prepend(
+        createMascot(errorEl.ownerDocument, { pose: 'traurig', scale: 1, animate: false }),
+      );
+    }
     const reporter = this.workbench.issueReporter;
     if (plugin.error && reporter) {
       // Der Weg vom Fehler zur Meldung ohne Umweg (Bauplan 9.2, Zeile 5).

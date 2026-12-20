@@ -21,32 +21,52 @@ export interface NewTabOptions {
   /** Einstiege nach „Neue Notiz“; Befehle, die es nicht gibt, fehlen. */
   readonly actions: readonly NewTabCommand[];
   readonly onError: (error: unknown) => void;
+  /**
+   * Der Vault ist eben angelegt worden. Solange er leer ist, freut sich Myko, statt zu schlafen;
+   * mit der ersten Datei ist das vorbei, auch wenn der Vault später wieder leer wird.
+   */
+  readonly freshVault?: boolean;
 }
 
-/** Text des leeren Tabs, je nachdem, ob der Vault schon Dateien hat. */
-export function newTabText(empty: boolean): { readonly title: string; readonly hint: string } {
-  return empty
-    ? {
+/** Was der leere Tab zeigt: frisch angelegter Vault, leerer Vault oder einer mit Dateien. */
+export type NewTabState = 'fresh' | 'empty' | 'files';
+
+const NEW_TAB_POSES = { fresh: 'freude', empty: 'schlaeft', files: 'ruhig' } as const;
+
+/** Text des leeren Tabs je nach {@link NewTabState}. */
+export function newTabText(state: NewTabState): { readonly title: string; readonly hint: string } {
+  switch (state) {
+    case 'fresh':
+      return {
+        title: 'Der Vault ist angelegt.',
+        hint: 'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.',
+      };
+    case 'empty':
+      return {
         title: 'Der Vault ist noch leer.',
         hint: 'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.',
-      }
-    : {
+      };
+    case 'files':
+      return {
         title: 'Keine Datei geöffnet.',
         hint: 'Leg eine Notiz an oder öffne eine vorhandene.',
       };
+  }
 }
 
 /**
  * Inhalt eines leeren Tabs (Bauplan 1, Grundsatz 5: sichtbar statt versteckt). Wo sonst nur
  * „Keine Datei geöffnet.“ stünde, stehen die Wege weiter als Knöpfe mit ihrem Kürzel, damit man
- * sie nicht kennen muss, und Myko: ruhig, oder schlafend, solange der Vault leer ist
- * (`docs/maskottchen/README.md`). „Neue Notiz“ legt die Notiz im Stamm an und öffnet sie in
+ * sie nicht kennen muss, und Myko: ruhig, schlafend, solange der Vault leer ist, und fröhlich,
+ * wenn er eben angelegt wurde (`docs/maskottchen/README.md`). „Neue Notiz“ legt die Notiz im Stamm an und öffnet sie in
  * genau diesem Tab, statt einen weiteren aufzumachen.
  *
  * Reines DOM. Die Klassen `empty-state-container`, `-title`, `-action-list` und `-action` sind
  * die, die Themes für leere Tabs gestalten.
  */
 export function createNewTabContent(options: NewTabOptions): EmptyViewContent {
+  // Gilt für alle leeren Tabs zusammen: Mit der ersten Datei ist der Vault nicht mehr neu.
+  let fresh = options.freshVault ?? false;
   return (contentEl, leaf) => {
     const document = contentEl.ownerDocument;
     const rootEl = document.createElement('div');
@@ -88,16 +108,18 @@ export function createNewTabContent(options: NewTabOptions): EmptyViewContent {
     rootEl.append(containerEl);
     contentEl.append(rootEl);
 
-    let shownEmpty: boolean | null = null;
+    let shown: NewTabState | null = null;
     const update = (): void => {
       const empty = options.vault.files().length === 0;
-      if (empty === shownEmpty) return;
-      shownEmpty = empty;
-      const text = newTabText(empty);
+      if (!empty) fresh = false;
+      const state: NewTabState = !empty ? 'files' : fresh ? 'fresh' : 'empty';
+      if (state === shown) return;
+      shown = state;
+      const text = newTabText(state);
       titleEl.textContent = text.title;
       hintEl.textContent = text.hint;
       setMascotPose(mascotEl, {
-        pose: empty ? 'schlaeft' : 'ruhig',
+        pose: NEW_TAB_POSES[state],
         scale: 3,
         animate: !prefersReducedMotion(document),
       });

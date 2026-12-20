@@ -16,6 +16,11 @@ export interface CorePluginContext {
   readonly injector: EnvironmentInjector;
   /** Wird freigegeben, wenn der Vault geschlossen wird. */
   readonly disposables: DisposableGroup;
+  /**
+   * Der Nutzer hat den Vault eben über „Neuen Vault anlegen …“ geöffnet. Dann freut sich Myko im
+   * leeren Tab, statt zu schlafen. Fehlt der Wert, gilt `false`.
+   */
+  readonly created?: boolean;
 }
 
 /**

@@ -24,7 +24,7 @@ class NoteView extends BaseView {
   }
 }
 
-async function setup(files: Record<string, string> = {}) {
+async function setup(files: Record<string, string> = {}, freshVault = false) {
   const vault = new Vault(new MemoryVaultAdapter(files));
   await vault.load();
   const views = new ViewRegistry();
@@ -46,6 +46,7 @@ async function setup(files: Record<string, string> = {}) {
       commands,
       isMac: false,
       onError,
+      freshVault,
       actions: [
         { commandId: 'switcher:open', label: 'Datei suchen …' },
         { commandId: 'fehlt:noch', label: 'Gibt es nicht' },
@@ -90,6 +91,19 @@ describe('createNewTabContent', () => {
     await vault.create('Erste.md', '');
     expect(mascot()?.dataset['pose']).toBe('ruhig');
     expect(leaf.containerEl.textContent).toContain('Keine Datei geöffnet.');
+  });
+
+  it('lets Myko rejoice in a freshly created vault until the first file, then never again', async () => {
+    const { vault, leaf } = await setup({}, true);
+    const mascot = () => leaf.containerEl.querySelector<HTMLImageElement>('.mycel-mascot');
+    expect(mascot()?.dataset['pose']).toBe('freude');
+    expect(leaf.containerEl.textContent).toContain('Der Vault ist angelegt.');
+
+    const file = await vault.create('Erste.md', '');
+    expect(mascot()?.dataset['pose']).toBe('ruhig');
+    await vault.trash(file);
+    // Wieder leer, aber nicht mehr neu: Myko schläft.
+    expect(mascot()?.dataset['pose']).toBe('schlaeft');
   });
 
   it('creates a note in this very tab', async () => {

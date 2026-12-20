@@ -189,6 +189,18 @@ describe('Graph-Ansicht', () => {
       expect(el.querySelector('.graph-status')?.textContent).toContain('2 Knoten · 1 Verbindung'),
     );
 
+    // Passt nichts, staunt Myko im großen Graphen.
+    input.value = 'kirsche';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() =>
+      expect(el.querySelector('.graph-empty-state')?.textContent).toContain(
+        'Keine Notiz passt zum Filter.',
+      ),
+    );
+    expect(el.querySelector('.graph-empty-state .mycel-mascot')?.getAttribute('data-pose')).toBe(
+      'staunt',
+    );
+
     input.value = '/[a/';
     input.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(el.querySelector('.graph-control-error')).not.toBeNull());
@@ -205,6 +217,8 @@ describe('Graph-Ansicht', () => {
         'Öffne eine Notiz',
       ),
     );
+    // In der Seitenleiste bleibt Myko weg.
+    expect(local.containerEl.querySelector('.graph-empty-state .mycel-mascot')).toBeNull();
 
     await workspace.openFile('b.md');
     await vi.waitFor(() =>

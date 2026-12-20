@@ -20,12 +20,13 @@ export const newTabPlugin: CorePlugin = (() => {
 
   return {
     id: 'new-tab',
-    load({ workbench, vault, disposables }) {
+    load({ workbench, vault, disposables, created }) {
       const content = createNewTabContent({
         vault,
         commands: workbench.commands,
         isMac: workbench.keymap.isMac,
         actions: NEW_TAB_ACTIONS,
+        freshVault: created ?? false,
         onError: (error) =>
           showError(workbench.document, 'Notiz konnte nicht angelegt werden', error),
       });

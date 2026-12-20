@@ -1,4 +1,12 @@
-import { addButton, addToggle, createSettingRow, type SettingTabContribution } from '@mycel/api-v2';
+import {
+  addButton,
+  addToggle,
+  createMascot,
+  createSettingRow,
+  prefersReducedMotion,
+  setMascotPose,
+  type SettingTabContribution,
+} from '@mycel/api-v2';
 import { describeSystem, PROJECT_URL, type AppInfo, type UpdateState } from '@mycel/core';
 import { describeUpdateState } from '../app-update/app-updates';
 
@@ -46,6 +54,7 @@ export class AboutSettingTab implements SettingTabContribution {
   display(): void {
     const shown = ++this.shown;
     this.containerEl.replaceChildren();
+    const mascot = this.hero();
     const version = this.row('Version', 'Wird gelesen …');
     const electron = this.row('Electron', 'Wird gelesen …');
     const system = this.row('System', 'Wird gelesen …');
@@ -65,7 +74,7 @@ export class AboutSettingTab implements SettingTabContribution {
       system.textContent = info ? describeSystem(info) : 'unbekannt';
     });
 
-    if (this.options.updates) this.displayUpdates(this.options.updates, shown);
+    if (this.options.updates) this.displayUpdates(this.options.updates, shown, mascot);
 
     const report = createSettingRow(this.containerEl, {
       name: 'Fehler melden',
@@ -90,7 +99,7 @@ export class AboutSettingTab implements SettingTabContribution {
    * Mycel sonst nur beim Installieren und Aktualisieren von Plugins einen fremden Server anfragt
    * (Bauplan 9.2, Zeile 6).
    */
-  private displayUpdates(updates: AboutTabUpdates, shown: number): void {
+  private displayUpdates(updates: AboutTabUpdates, shown: number, mascot: HTMLImageElement): void {
     const toggle = createSettingRow(this.containerEl, {
       name: 'Beim Start nach neuen Versionen suchen',
       desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Mycel lädt dabei nichts herunter und sendet nichts über dich oder deinen Vault; eine neue Version zeigt ein Hinweis mit Link zur Seite des Release.',
@@ -122,6 +131,12 @@ export class AboutSettingTab implements SettingTabContribution {
         ? describeUpdateState(state)
         : 'Nur in der Desktop-App verfügbar.';
       release.hidden = !state?.available;
+      // Myko schaut auf die neue Version, sonst blinzelt er ruhig.
+      setMascotPose(mascot, {
+        pose: state?.available ? 'schaut' : 'ruhig',
+        scale: 3,
+        animate: !prefersReducedMotion(mascot.ownerDocument),
+      });
       check.disabled = !state;
       check.textContent = 'Jetzt suchen';
     };
@@ -141,6 +156,29 @@ export class AboutSettingTab implements SettingTabContribution {
   hide(): void {
     this.shown++;
     this.containerEl.replaceChildren();
+  }
+
+  /**
+   * Kopf des Tabs mit Myko, Name und einem Satz (`docs/maskottchen/README.md`): Hier stellt sich
+   * die App vor, Myko gehört dazu. Gibt das Bild zurück, damit die Suche nach neuen Versionen
+   * seine Pose umstellen kann.
+   */
+  private hero(): HTMLImageElement {
+    const document = this.containerEl.ownerDocument;
+    const heroEl = document.createElement('div');
+    heroEl.className = 'mycel-about-hero';
+    const mascot = createMascot(document, { pose: 'ruhig', scale: 3 });
+    const textEl = document.createElement('div');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'mycel-about-name';
+    nameEl.textContent = 'Mycel';
+    const taglineEl = document.createElement('div');
+    taglineEl.className = 'mycel-about-tagline';
+    taglineEl.textContent = 'Notizen als Markdown-Dateien, kompatibel mit Obsidian-Plugins.';
+    textEl.append(nameEl, taglineEl);
+    heroEl.append(mascot, textEl);
+    this.containerEl.append(heroEl);
+    return mascot;
   }
 
   /** Zeile mit einem Wert, der sich markieren und kopieren lässt. */

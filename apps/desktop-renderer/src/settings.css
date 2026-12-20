@@ -117,6 +117,13 @@
   font-size: 13px;
 }
 
+/* Fehlerzeile eines Community-Plugins mit Myko vor dem Text. */
+.setting-item-error.mycel-plugin-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .setting-item-control {
   display: flex;
   flex: 0 0 auto;
@@ -564,4 +571,22 @@
   color: var(--text-muted);
   font-family: var(--font-monospace);
   user-select: text;
+}
+
+/* Kopf von „Über Mycel“ mit Myko (66 px), Name und einem Satz. */
+.mycel-about-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0 16px;
+}
+
+.mycel-about-name {
+  color: var(--text-normal);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.mycel-about-tagline {
+  color: var(--text-muted);
 }

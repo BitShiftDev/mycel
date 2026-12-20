@@ -83,6 +83,7 @@ export class AppUpdates {
       `Mycel ${available.version} ist erschienen. Du nutzt ${state.current}.`,
       {
         duration: 0,
+        mascot: 'schaut',
         action: { label: 'Release ansehen', run: () => this.openRelease(available.url) },
       },
     );

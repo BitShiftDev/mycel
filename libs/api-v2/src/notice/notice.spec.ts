@@ -50,4 +50,17 @@ describe('showNotice', () => {
     notice.containerEl.click();
     expect(notice.containerEl.isConnected).toBe(false);
   });
+
+  it('setzt Myko klein und still vor den Text, ohne Pose keinen', () => {
+    const plain = showNotice(document, 'Ohne');
+    expect(plain.containerEl.querySelector('.mycel-mascot')).toBeNull();
+
+    const notice = showNotice(document, 'Installiert', { mascot: 'freude' });
+    const mascot = notice.containerEl.firstElementChild as HTMLImageElement;
+    expect(mascot.classList).toContain('mycel-mascot');
+    expect(mascot.dataset['pose']).toBe('freude');
+    expect(mascot.width).toBe(22);
+    expect(mascot.src).toMatch(/mascot\/myko-freude\.svg$/);
+    expect(notice.messageEl.textContent).toBe('Installiert');
+  });
 });

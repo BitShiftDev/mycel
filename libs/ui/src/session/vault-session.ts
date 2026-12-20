@@ -149,7 +149,7 @@ export class VaultSession {
       const target = path ?? (await bridge.choose(mode));
       if (target === null || target === this.info()?.root) return;
       this.openingPath.set(target);
-      await this.switchTo(bridge, target, shell);
+      await this.switchTo(bridge, target, shell, mode === 'create');
     } catch (error) {
       this.error.set(`Vault konnte nicht geöffnet werden: ${messageOf(error)}`);
     } finally {
@@ -166,7 +166,12 @@ export class VaultSession {
    * dann erst speichert, schriebe seinen Text in den falschen Ordner. Lässt sich der neue nicht
    * öffnen, kommt der alte zurück.
    */
-  private async switchTo(bridge: VaultBridge, path: string, shell: ShellElements): Promise<void> {
+  private async switchTo(
+    bridge: VaultBridge,
+    path: string,
+    shell: ShellElements,
+    created = false,
+  ): Promise<void> {
     const previous = this.info();
     await this.flushSave();
     // Layout nicht gespeichert: im alten Vault bleiben, die Meldung steht im Banner.
@@ -179,7 +184,7 @@ export class VaultSession {
     await this.disposeCurrent();
     let next: OpenVault;
     try {
-      next = await this.load(bridge, await bridge.open(path), shell);
+      next = await this.load(bridge, await bridge.open(path), shell, created);
     } catch (error) {
       if (previous) {
         await this.show(await this.load(bridge, await bridge.open(previous.root), shell));
@@ -311,6 +316,7 @@ export class VaultSession {
     bridge: VaultBridge,
     info: VaultInfo,
     shell: ShellElements,
+    created = false,
   ): Promise<OpenVault> {
     const adapter = new IpcVaultAdapter(bridge.invoke);
     const vault = new Vault(adapter, { name: info.name });
@@ -377,6 +383,7 @@ export class VaultSession {
       search,
       injector: this.injector,
       disposables,
+      created,
     };
     for (const plugin of this.corePlugins) plugin.load(context);
 

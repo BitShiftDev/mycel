@@ -332,6 +332,7 @@ export {
   newTabText,
   type NewTabCommand,
   type NewTabOptions,
+  type NewTabState,
 } from './views/new-tab';
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
 export { ViewRegistry } from './views/view-registry';

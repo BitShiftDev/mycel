@@ -1,3 +1,5 @@
+import { createMascot, type MascotPose } from '../mascot/mascot';
+
 /** Anzeigedauer ohne Angabe, in Millisekunden. */
 export const DEFAULT_NOTICE_DURATION = 5000;
 
@@ -12,6 +14,12 @@ export interface NoticeOptions {
   readonly duration?: number;
   /** Knopf im Hinweis; ein Klick führt ihn aus und blendet den Hinweis aus. */
   readonly action?: NoticeAction;
+  /**
+   * Myko vor dem Text, klein und still (`docs/maskottchen/README.md`): `freude`, wenn etwas
+   * geschafft ist, `schaut` für einen Hinweis auf Neues. Nur für Mycels eigene Hinweise; `Notice`
+   * der Plugins bleibt ohne.
+   */
+  readonly mascot?: MascotPose;
 }
 
 export interface NoticeHandle {
@@ -44,6 +52,9 @@ export function showNotice(
   const containerEl = document.createElement('div');
   containerEl.className = 'notice';
   containerEl.setAttribute('role', 'status');
+  if (options.mascot) {
+    containerEl.append(createMascot(document, { pose: options.mascot, scale: 1, animate: false }));
+  }
   const messageEl = document.createElement('div');
   messageEl.className = 'notice-message';
   messageEl.append(message);

@@ -11,9 +11,19 @@
   @if (!available) {
     <div class="graph-empty-state">Der Graph steht erst in der Desktop-App zur Verfügung.</div>
   } @else if (renderError(); as message) {
-    <div class="graph-empty-state graph-error" role="alert">{{ message }}</div>
+    <div class="graph-empty-state graph-error" role="alert">
+      @if (errorPose(); as pose) {
+        <img [myMascot]="pose" [scale]="3" [animate]="false" />
+      }
+      <span>{{ message }}</span>
+    </div>
   } @else if (emptyMessage(); as message) {
-    <div class="graph-empty-state">{{ message }}</div>
+    <div class="graph-empty-state">
+      @if (emptyPose(); as pose) {
+        <img [myMascot]="pose" [scale]="3" />
+      }
+      <span>{{ message }}</span>
+    </div>
   }
 
   <div class="graph-toolbar" role="toolbar" aria-label="Graph">

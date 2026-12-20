@@ -53,6 +53,8 @@ describe('AppUpdates', () => {
       'Mycel 0.1.0-beta.2 ist erschienen. Du nutzt 0.1.0-beta.1.',
     );
     expect(main.state().notified).toBe('0.1.0-beta.2');
+    // Myko schaut: ein Hinweis auf Neues.
+    expect(notice?.querySelector('.mycel-mascot')?.getAttribute('data-pose')).toBe('schaut');
 
     notice?.querySelector<HTMLButtonElement>('.notice-action')?.click();
     expect(open).toHaveBeenCalledWith(URL, '_blank');
@@ -124,6 +126,9 @@ describe('Tab „Über Mycel“', () => {
     const el = tab(main);
     await settle();
     expect(el.textContent).toContain('Version 0.1.0-beta.2 ist erschienen');
+    expect(el.querySelector('.mycel-about-hero .mycel-mascot')?.getAttribute('data-pose')).toBe(
+      'schaut',
+    );
     const release = [...el.querySelectorAll('button')].find(
       (b) => b.textContent === 'Release ansehen',
     );
@@ -155,6 +160,9 @@ describe('Tab „Über Mycel“', () => {
     about.display();
     await settle();
     expect(about.containerEl.textContent).toContain('Nur in der Desktop-App verfügbar.');
+    expect(
+      about.containerEl.querySelector('.mycel-about-hero .mycel-mascot')?.getAttribute('data-pose'),
+    ).toBe('ruhig');
     expect(about.containerEl.querySelector('[role="switch"]')).toBeNull();
   });
 });

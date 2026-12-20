@@ -70,10 +70,14 @@ nach `mascot/` neben die Seite.
 | Stelle | Pose, Größe | Wann |
 | --- | --- | --- |
 | Startseite | `winkt`, `ruhig`, `denkt`, 88 px | Erststart, neben der Liste, solange ein Vault aufgeht |
-| Neuer Tab | `ruhig`, 66 px; `schlaeft` im leeren Vault | ein Tab ohne Datei, mit den Wegen weiter |
+| Neuer Tab | `ruhig`, 66 px; `schlaeft` im leeren Vault, `freude` im eben angelegten | ein Tab ohne Datei, mit den Wegen weiter |
 | Suche ohne Treffer | `staunt`, 44 px | mit einem Satz zum nächsten Schritt |
 | Suche, solange der Index läuft | `denkt`, 22 px | Zeile über der Trefferliste |
 | Fehlerbanner | `traurig`, 22 px, steht still | neben jedem Fehler in Klartext |
+| Hinweise (`showNotice` mit `mascot`) | 22 px, steht still: `freude` bei installiertem oder aktualisiertem Plugin, `schaut` bei neuer Version | nur Mycels eigene Hinweise, `Notice` der Plugins bleibt ohne |
+| Über Mycel | `ruhig`, 66 px; `schaut`, wenn eine neue Version gefunden ist | Kopf des Tabs |
+| Graph im Hauptbereich | 66 px: `staunt` bei leerem Filter, `schlaeft` ohne Notizen, `denkt` während des Index, `traurig` (still), wenn er nicht zeichnet | der lokale Graph in der Seitenleiste bleibt ohne |
+| Fehlerzeile eines Community-Plugins | `traurig`, 22 px, steht still | Einstellungen → Community-Plugins |
 
 Für reines DOM gibt es `createMascot` (API v2, `libs/api-v2/src/mascot/`), für Angular-Vorlagen
 die Direktive `img[myMascot]` (`libs/ui/src/mascot/`). Beide setzen die Klasse `mycel-mascot`,
@@ -93,11 +97,8 @@ geöffnet“ in den Seitenleisten (stünde dreimal nebeneinander), Befehlspalett
 
 ## Offen
 
-- Weitere Einsätze: „Über Mycel“ (`ruhig`, bei neuer Version `schaut`), Hinweise mit Pose
-  (`freude` bei installiertem Plugin und neuem Vault, `schaut` bei neuer Version), Graph ohne
-  Knoten (`staunt`), Fehlerzeile eines Plugins (`traurig`), leerer Vault im Dateibaum
-  (`schlaeft`; berührt das DOM, das Plugins bekommen, also vorher klären), leere Lesezeichen und
-  frühere Versionen (`schaut`).
+- Weitere Einsätze: leerer Vault im Dateibaum (`schlaeft`; berührt das DOM, das Plugins
+  bekommen, also vorher klären), leere Lesezeichen und frühere Versionen (`schaut`).
 - Eine große Fassung (etwa 48 Pixel breit) für Startseite, README und Release-Seite, mit mehr
   Lamellen und Geflecht; die kleine bleibt für Hinweise und leere Zustände.
 - Gespiegelte Posen (schaut nach links) und Myko neben Text in hellem und dunklem Theme prüfen.

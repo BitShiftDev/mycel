@@ -14,7 +14,7 @@ import {
   ViewEncapsulation,
   type OnDestroy,
 } from '@angular/core';
-import { showNotice, type HoverParent } from '@mycel/api-v2';
+import { showNotice, type HoverParent, type MascotPose } from '@mycel/api-v2';
 import {
   buildGraph,
   DEFAULT_GRAPH_OPTIONS,
@@ -35,6 +35,7 @@ import {
 } from '@mycel/core';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
+import { MascotImage } from '../mascot/mascot-image';
 import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
 import { GraphCanvas } from './graph-canvas';
@@ -128,7 +129,7 @@ function computeGraph(input: GraphInput): GraphData {
 @Component({
   selector: 'my-graph-pane',
   templateUrl: './graph-pane.html',
-  imports: [Icon, NgTemplateOutlet],
+  imports: [Icon, MascotImage, NgTemplateOutlet],
   encapsulation: ViewEncapsulation.None,
   host: { class: 'graph-pane', '[class.is-controls-open]': 'controlsOpen()' },
 })
@@ -234,17 +235,36 @@ export class GraphPane implements OnDestroy {
     }),
   );
 
-  protected readonly emptyMessage = computed<string | null>(() => {
-    if (!this.session.vault()) return 'Kein Vault geöffnet.';
+  protected readonly emptyMessage = computed<string | null>(
+    () => this.emptyState()?.message ?? null,
+  );
+
+  /**
+   * Myko zum leeren Bild, nur im großen Graphen im Hauptbereich (`docs/maskottchen/README.md`);
+   * der lokale Graph steht in der Seitenleiste, wo „keine Notiz“ oft gleichzeitig in mehreren
+   * Ansichten stünde.
+   */
+  protected readonly emptyPose = computed<MascotPose | null>(() =>
+    this.mode() === 'global' ? (this.emptyState()?.pose ?? null) : null,
+  );
+  protected readonly errorPose = computed<MascotPose | null>(() =>
+    this.mode() === 'global' ? 'traurig' : null,
+  );
+
+  private readonly emptyState = computed<{
+    readonly message: string;
+    readonly pose: MascotPose | null;
+  } | null>(() => {
+    if (!this.session.vault()) return { message: 'Kein Vault geöffnet.', pose: null };
     if (this.mode() === 'local' && !this.activePath()) {
-      return 'Öffne eine Notiz, um ihre Verbindungen zu sehen.';
+      return { message: 'Öffne eine Notiz, um ihre Verbindungen zu sehen.', pose: null };
     }
     if (this.graph().nodes.length > 0) return null;
-    if (this.session.indexing()) return 'Der Index wird aufgebaut …';
-    if (this.filterQuery()) return 'Keine Notiz passt zum Filter.';
+    if (this.session.indexing()) return { message: 'Der Index wird aufgebaut …', pose: 'denkt' };
+    if (this.filterQuery()) return { message: 'Keine Notiz passt zum Filter.', pose: 'staunt' };
     return this.mode() === 'local'
-      ? 'Die aktive Notiz passt nicht zum Filter.'
-      : 'Im Vault gibt es noch keine Notizen.';
+      ? { message: 'Die aktive Notiz passt nicht zum Filter.', pose: 'staunt' }
+      : { message: 'Im Vault gibt es noch keine Notizen.', pose: 'schlaeft' };
   });
 
   protected readonly summary = computed(() => {
