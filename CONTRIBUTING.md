@@ -113,8 +113,11 @@ npm run test:e2e
 ```
 
 Das baut die App und startet Playwright im Electron-Modus; einen Browser-Download per
-`npx playwright install` braucht es dafür nicht. Electron benötigt ein Display (unter Linux ohne
-Desktop etwa über `xvfb-run`). Diese Tests laufen nicht in `npm test`, weil sie deutlich langsamer
+`npx playwright install` braucht es dafür nicht. Electron benötigt ein Display. Unter Linux laufen
+die Tests mit `npm run test:e2e:xvfb` in einem unsichtbaren X-Server (Paket `xvfb`, unter Arch
+`xorg-server-xvfb`), so wie in der CI. Es entfernt `WAYLAND_DISPLAY` und setzt
+`XDG_SESSION_TYPE=x11`, weil Electron in einer Wayland-Sitzung sonst Wayland wählt und ohne
+dessen Display nicht startet. Diese Tests laufen nicht in `npm test`, weil sie deutlich langsamer
 sind.
 
 Der **Smoke-Test** über die meistgeladenen Community-Plugins misst, wie viele davon in Mycel

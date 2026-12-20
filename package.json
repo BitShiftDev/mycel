@@ -32,6 +32,7 @@
     "test:libs": "vitest run",
     "test:renderer": "ng test --watch=false",
     "test:e2e": "npm run build && playwright test",
+    "test:e2e:xvfb": "env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' -- npm run test:e2e",
     "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit && tsc -p tsconfig.libs.spec.json --noEmit && tsc -p apps/desktop-e2e/tsconfig.json",
     "check:boundaries": "node tools/check-boundaries.mjs",
     "check:colors": "node tools/check-colors.mjs",
