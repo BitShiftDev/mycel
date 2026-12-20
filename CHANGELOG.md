@@ -6,7 +6,7 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
-## [0.1.0-beta.1] – noch nicht veröffentlicht
+## [0.1.0-beta.1] – 2026-12-20
 
 Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Windows und macOS
 übergehst, steht in der [README](README.md#installieren).
