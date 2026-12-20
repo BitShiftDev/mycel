@@ -19,9 +19,19 @@ export type MascotPose =
  */
 export type MascotScale = 1 | 2 | 3 | 4;
 
+/**
+ * Fassung der Figur: `small` (22 × 23) für Hinweise und leere Zustände, `large` (48 × 46, mit
+ * Lamellen und mehr Geflecht) für große Flächen wie die Startseite. Die große ist ab Faktor 2
+ * gedacht; kleiner werden ihre Fäden zu fein.
+ */
+export type MascotVariant = 'small' | 'large';
+
 /** Breite und Höhe des Rasters in Pixeln, mit Kontur. */
 export const MASCOT_WIDTH = 22;
 export const MASCOT_HEIGHT = 23;
+/** Dasselbe für die große Fassung. */
+export const MASCOT_LARGE_WIDTH = 48;
+export const MASCOT_LARGE_HEIGHT = 46;
 
 /** Klasse jedes Myko-Bilds; Themes und Snippets können sie ansprechen. */
 export const MASCOT_CLASS = 'mycel-mascot';
@@ -40,12 +50,15 @@ const ANIMATED: ReadonlySet<MascotPose> = new Set([
 
 /**
  * Dateiname einer Pose relativ zur Seite. Animiert gibt es nur die Posen mit eigener Schleife;
- * die übrigen sind immer das stehende Bild.
+ * die übrigen sind immer das stehende Bild. Die große Fassung heißt `myko-gross-…`.
  */
-export function mascotFile(pose: MascotPose, animate: boolean): string {
-  return animate && ANIMATED.has(pose)
-    ? `mascot/myko-${pose}-animiert.svg`
-    : `mascot/myko-${pose}.svg`;
+export function mascotFile(
+  pose: MascotPose,
+  animate: boolean,
+  variant: MascotVariant = 'small',
+): string {
+  const name = `mascot/myko-${variant === 'large' ? 'gross-' : ''}${pose}`;
+  return animate && ANIMATED.has(pose) ? `${name}-animiert.svg` : `${name}.svg`;
 }
 
 /**
@@ -54,8 +67,12 @@ export function mascotFile(pose: MascotPose, animate: boolean): string {
  * Öffners übernimmt. Die App läuft im JavaScript-Kontext des Hauptfensters, `globalThis.document`
  * ist also immer dessen Dokument.
  */
-export function mascotUrl(pose: MascotPose, animate: boolean): string {
-  const file = mascotFile(pose, animate);
+export function mascotUrl(
+  pose: MascotPose,
+  animate: boolean,
+  variant: MascotVariant = 'small',
+): string {
+  const file = mascotFile(pose, animate, variant);
   const base = globalThis.document?.baseURI;
   return base ? new URL(file, base).href : file;
 }
@@ -67,8 +84,10 @@ export function prefersReducedMotion(document: Document): boolean {
 
 export interface MascotOptions {
   readonly pose: MascotPose;
-  /** Standard 2 (44 × 46 px). */
+  /** Standard 2 (44 × 46 px, groß 96 × 92 px). */
   readonly scale?: MascotScale;
+  /** Standard `small`. */
+  readonly variant?: MascotVariant;
   /**
    * Ob die Pose sich bewegen darf, sofern sie eine Animation hat. Standard `true`; für Banner und
    * Hinweise `false`, weil Bewegung am Rand von der Arbeit ablenkt.
@@ -100,10 +119,11 @@ export function createMascot(document: Document, options: MascotOptions): HTMLIm
  */
 export function setMascotPose(img: HTMLImageElement, options: MascotOptions): void {
   const scale = options.scale ?? 2;
+  const large = options.variant === 'large';
   img.dataset['pose'] = options.pose;
-  img.width = MASCOT_WIDTH * scale;
-  img.height = MASCOT_HEIGHT * scale;
-  img.src = mascotUrl(options.pose, options.animate ?? true);
+  img.width = (large ? MASCOT_LARGE_WIDTH : MASCOT_WIDTH) * scale;
+  img.height = (large ? MASCOT_LARGE_HEIGHT : MASCOT_HEIGHT) * scale;
+  img.src = mascotUrl(options.pose, options.animate ?? true, options.variant);
 }
 
 /**

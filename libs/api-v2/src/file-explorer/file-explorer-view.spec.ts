@@ -40,8 +40,11 @@ const FILES = {
   'archiv/b.md': '',
 };
 
-async function setup(openInSystem?: (path: string) => Promise<void>) {
-  const adapter = new MemoryVaultAdapter(FILES);
+async function setup(
+  openInSystem?: (path: string) => Promise<void>,
+  files: Record<string, string> = FILES,
+) {
+  const adapter = new MemoryVaultAdapter(files);
   const vault = new Vault(adapter);
   await vault.load();
   const workbench = new Workbench({
@@ -114,6 +117,34 @@ describe('FileExplorerView', () => {
     expect(row('archiv').className).toContain('nav-folder-title');
     expect(row('Bild.png').querySelector('.nav-file-tag')?.textContent).toBe('png');
     expect(row('notiz 2.md').querySelector('.nav-file-title-content')?.textContent).toBe('notiz 2');
+  });
+
+  it('shows Myko and „Neue Notiz“ only while the vault has no entries', async () => {
+    const { vault, view, workspace } = await setup(undefined, {});
+    const emptyEl = () => view.containerEl.querySelector('.mycel-file-explorer-empty');
+    // Hinter `.nav-files-container`, damit die Kinder, die Plugins kennen, an ihrem Platz bleiben.
+    expect(view.containerEl.lastElementChild).toBe(emptyEl());
+    expect(view.contentEl.nextElementSibling).toBe(emptyEl());
+    expect(emptyEl()?.querySelector('img.mycel-mascot')?.getAttribute('data-pose')).toBe(
+      'schlaeft',
+    );
+    expect(emptyEl()?.textContent).toContain('Der Vault ist noch leer.');
+
+    emptyEl()!.querySelector<HTMLButtonElement>('button')!.click();
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('Unbenannt.md'));
+    expect(vault.getFile('Unbenannt.md')).toBeTruthy();
+    expect(emptyEl()).toBeNull();
+
+    await vault.trash(vault.getFile('Unbenannt.md')!);
+    expect(emptyEl()).not.toBeNull();
+    await vault.createFolder('Ordner');
+    expect(emptyEl()).toBeNull();
+  });
+
+  it('leaves the DOM of a vault with entries as it was', async () => {
+    const { view } = await setup();
+    expect(view.containerEl.querySelector('.mycel-file-explorer-empty')).toBeNull();
+    expect(view.containerEl.lastElementChild).toBe(view.contentEl);
   });
 
   it('knows closed entries and keeps what plugins added to them', async () => {

@@ -9,6 +9,7 @@ import {
 import type { HoverParent } from '../hover/hover-links';
 import { Keymap } from '../keymap/keymap';
 import { toDisposable } from '../lifecycle/disposable';
+import { createMascot } from '../mascot/mascot';
 import { Menu } from '../menu/menu';
 import { BaseView } from '../views/view';
 import type { Workbench } from '../workbench/workbench';
@@ -61,6 +62,8 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   private stopRename: (() => void) | null = null;
   private renderQueued = false;
   private closed = false;
+  /** Hinweis im ganz leeren Vault, siehe {@link updateEmptyState}; sonst `null`. */
+  private emptyEl: HTMLElement | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -151,6 +154,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     const root = this.items['/'];
     if (root) this.contentEl.append(root.el);
     this.render();
+    this.updateEmptyState();
   }
 
   protected override async onClose(): Promise<void> {
@@ -176,6 +180,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
         return;
       case 'create':
         this.addItem(entry);
+        this.updateEmptyState();
         break;
       case 'delete': {
         const item = this.items[entry.path];
@@ -185,6 +190,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
           item.remove();
         }
         delete this.items[entry.path];
+        this.updateEmptyState();
         break;
       }
       case 'rename': {
@@ -577,6 +583,44 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     }
     headerEl.append(buttonsEl);
     this.containerEl.insertBefore(headerEl, this.contentEl);
+  }
+
+  /**
+   * Hinweis im ganz leeren Vault (Bauplan 1, Grundsatz 5: Rückmeldung statt leerer Fläche): Myko
+   * schläft, darunter ein Satz und „Neue Notiz“ (`docs/maskottchen/README.md`). Das Element hängt
+   * als letztes Kind an `containerEl`, hinter `.nav-files-container`, und nur solange der Vault
+   * gar keine Einträge hat; mit dem ersten verschwindet es wieder. So bleiben `contentEl`,
+   * `fileItems` und die Reihenfolge der Kinder, die Plugins kennen, unberührt, und ein Vault mit
+   * Dateien hat genau das DOM wie zuvor. Unter die Knopfleiste rückt es per CSS
+   * (`file-explorer.css`); die freie Fläche darunter bleibt Ziel für Rechtsklick und Ablegen.
+   */
+  private updateEmptyState(): void {
+    const empty = this.options.vault.root.children.length === 0;
+    if (!empty) {
+      this.emptyEl?.remove();
+      this.emptyEl = null;
+      return;
+    }
+    if (this.emptyEl) return;
+    const document = this.document;
+    const emptyEl = document.createElement('div');
+    emptyEl.className = 'mycel-file-explorer-empty mycel-pane-empty';
+    const titleEl = document.createElement('p');
+    titleEl.className = 'mycel-pane-empty-title';
+    titleEl.textContent = 'Der Vault ist noch leer.';
+    const hintEl = document.createElement('p');
+    hintEl.textContent = 'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mod-cta';
+    button.textContent = 'Neue Notiz';
+    button.addEventListener(
+      'click',
+      () => void this.createNote(this.options.vault.root).catch(this.options.onError),
+    );
+    emptyEl.append(createMascot(document, { pose: 'schlaeft' }), titleEl, hintEl, button);
+    this.containerEl.append(emptyEl);
+    this.emptyEl = emptyEl;
   }
 
   /** Ordner für neue Einträge aus der Knopfleiste: der gewählte Ordner, sonst dessen Ordner. */

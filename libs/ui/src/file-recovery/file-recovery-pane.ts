@@ -25,6 +25,7 @@ import {
   type Vault,
   type Workspace,
 } from '@mycel/api-v2';
+import { MascotImage } from '../mascot/mascot-image';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { fileName, folderName, snapshotTime, versionCount } from './snapshot-labels';
 
@@ -54,6 +55,7 @@ interface FileDetail {
  */
 @Component({
   selector: 'my-file-recovery-pane',
+  imports: [MascotImage],
   templateUrl: './file-recovery-pane.html',
   styleUrl: './file-recovery-pane.css',
   encapsulation: ViewEncapsulation.None,

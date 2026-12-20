@@ -24,6 +24,7 @@ import {
 } from '@mycel/api-v2';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
+import { MascotImage } from '../mascot/mascot-image';
 import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
 import { removeBookmark, toggleFileBookmark } from './bookmark-actions';
@@ -54,7 +55,7 @@ interface DropTarget {
  */
 @Component({
   selector: 'my-bookmarks-pane',
-  imports: [Icon],
+  imports: [Icon, MascotImage],
   templateUrl: './bookmarks-pane.html',
   encapsulation: ViewEncapsulation.None,
   host: { class: 'bookmarks link-pane' },

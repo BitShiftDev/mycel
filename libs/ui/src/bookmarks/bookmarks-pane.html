@@ -116,9 +116,14 @@
         </div>
       </div>
     } @empty {
-      <div class="search-empty-state">
-        Noch keine Lesezeichen. Der Knopf oben merkt sich die aktive Notiz; Überschriften lassen
-        sich über das Kontextmenü der Gliederung merken.
+      <!-- Myko schaut; der Satz darunter nennt die Wege zum ersten Lesezeichen. -->
+      <div class="search-empty-state mycel-pane-empty">
+        <img [myMascot]="'schaut'" [scale]="2" />
+        <p class="mycel-pane-empty-title">Noch keine Lesezeichen.</p>
+        <p>
+          Der Knopf oben merkt sich die aktive Notiz; Überschriften lassen sich über das Kontextmenü
+          der Gliederung merken.
+        </p>
       </div>
     }
     <div

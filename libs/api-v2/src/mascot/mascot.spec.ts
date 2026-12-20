@@ -36,6 +36,8 @@ describe('mascotFile', () => {
     expect(mascotFile('denkt', true)).toBe('mascot/myko-denkt-animiert.svg');
     expect(mascotFile('denkt', false)).toBe('mascot/myko-denkt.svg');
     expect(mascotFile('staunt', true)).toBe('mascot/myko-staunt.svg');
+    expect(mascotFile('winkt', true, 'large')).toBe('mascot/myko-gross-winkt-animiert.svg');
+    expect(mascotFile('staunt', true, 'large')).toBe('mascot/myko-gross-staunt.svg');
   });
 });
 
@@ -64,6 +66,14 @@ describe('createMascot', () => {
     const img = createMascot(document, { pose: 'winkt', animate: false });
     expect(img.width).toBe(44);
     expect(img.src).toMatch(/mascot\/myko-winkt\.svg$/);
+  });
+
+  it('draws the large variant in whole multiples of its own raster', () => {
+    stubReducedMotion(false);
+    const img = createMascot(document, { pose: 'ruhig', variant: 'large' });
+    expect(img.width).toBe(96);
+    expect(img.height).toBe(92);
+    expect(img.src).toMatch(/mascot\/myko-gross-ruhig-animiert\.svg$/);
   });
 
   it('stands still when the window asks for reduced motion', () => {

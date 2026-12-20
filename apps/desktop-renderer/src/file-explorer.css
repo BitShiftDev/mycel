@@ -11,6 +11,35 @@
   padding: 6px 6px 0;
 }
 
+/*
+ * Ganz leerer Vault (`FileExplorerView.updateEmptyState`): Der Hinweis hängt im DOM hinter
+ * `.nav-files-container`, damit sich an den Kindern, die Plugins kennen, nichts verschiebt, und
+ * rückt nur per `order` unter die Knopfleiste, solange es ihn gibt.
+ */
+.workspace-leaf-content[data-type='file-explorer']:has(> .mycel-file-explorer-empty)
+  > .view-content {
+  order: 1;
+}
+
+.mycel-file-explorer-empty {
+  flex: none;
+}
+
+.mycel-file-explorer-empty .mod-cta {
+  margin-top: 8px;
+  padding: 6px 16px;
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-file-explorer-empty .mod-cta:hover {
+  background: var(--interactive-accent-hover);
+}
+
 .nav-buttons-container {
   display: flex;
   align-items: center;

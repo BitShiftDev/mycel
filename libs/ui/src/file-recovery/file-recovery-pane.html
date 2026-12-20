@@ -1,8 +1,12 @@
 @if (files(); as all) {
   @if (all.length === 0 && !selectedPath()) {
-    <div class="mycel-recovery-empty">
-      Noch keine früheren Versionen. Mycel sichert Notizen und Canvas beim Öffnen und nach
-      Änderungen höchstens alle {{ intervalMinutes() }} Minuten.
+    <div class="mycel-recovery-empty mycel-pane-empty">
+      <img [myMascot]="'schaut'" [scale]="2" />
+      <p class="mycel-pane-empty-title">Noch keine früheren Versionen.</p>
+      <p>
+        Mycel sichert Notizen und Canvas beim Öffnen und nach Änderungen höchstens alle
+        {{ intervalMinutes() }} Minuten.
+      </p>
     </div>
   } @else {
     <nav class="mycel-recovery-column mycel-recovery-files" aria-label="Dateien mit Versionen">

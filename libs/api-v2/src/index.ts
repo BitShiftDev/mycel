@@ -315,6 +315,8 @@ export {
   MASCOT_CLASS,
   MASCOT_HEIGHT,
   MASCOT_HIDDEN_CLASS,
+  MASCOT_LARGE_HEIGHT,
+  MASCOT_LARGE_WIDTH,
   MASCOT_STORAGE_KEY,
   MASCOT_WIDTH,
   MascotSetting,
@@ -325,6 +327,7 @@ export {
   type MascotOptions,
   type MascotPose,
   type MascotScale,
+  type MascotVariant,
 } from './mascot/mascot';
 export { EmptyView, MissingView, type EmptyViewContent } from './views/builtin-views';
 export {

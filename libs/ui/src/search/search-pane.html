@@ -151,11 +151,11 @@
     } @empty {
       @if (!searching()) {
         <!-- Myko staunt; der Satz darunter nennt den nächsten Schritt (Bauplan 1, Grundsatz 5). -->
-        <div class="search-empty-state mycel-search-nothing">
+        <div class="search-empty-state mycel-pane-empty mycel-search-nothing">
           @if (!indexing()) {
             <img [myMascot]="'staunt'" [scale]="2" />
           }
-          <p class="mycel-search-nothing-title">Keine Treffer.</p>
+          <p class="mycel-pane-empty-title">Keine Treffer.</p>
           @if (indexing()) {
             <p>Vielleicht ist die Notiz noch nicht im Index; die Liste füllt sich von selbst.</p>
           } @else if (matchCase()) {

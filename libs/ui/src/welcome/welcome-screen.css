@@ -51,8 +51,8 @@
 
 /*
  * Myko ist ein Bild mit festen Farben (build/mascot/), kein Teil der Rollen; seine Kontur trägt
- * auf hellem und dunklem Grund. 88 × 92 px ist das Vierfache seines Rasters, die Pixel bleiben
- * damit gleich groß.
+ * auf hellem und dunklem Grund. Hier steht die große Fassung (Lamellen, mehr Geflecht) bei
+ * 96 × 92 px, dem Doppelten ihres Rasters; die Pixel bleiben damit gleich groß.
  */
 .mycel-welcome-mascot {
   display: block;

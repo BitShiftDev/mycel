@@ -38,6 +38,37 @@
   color: var(--text-faint);
 }
 
+/*
+ * Leerer Zustand mit Myko (`docs/maskottchen/README.md`): Bild, ein Satz in Fett, darunter der
+ * nächste Schritt. Suche, Lesezeichen und frühere Versionen teilen ihn; der Selektor mit
+ * `.link-pane` schlägt `.search-empty-state` darüber, das Themes weiter treffen.
+ */
+.mycel-pane-empty,
+.link-pane .mycel-pane-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.mycel-pane-empty p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.mycel-pane-empty .mycel-mascot {
+  margin-bottom: 8px;
+}
+
+.mycel-pane-empty-title {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
 .link-pane .tree-item-self {
   display: flex;
   align-items: center;

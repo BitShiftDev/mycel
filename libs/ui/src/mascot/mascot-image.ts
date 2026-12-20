@@ -1,5 +1,10 @@
 import { Directive, effect, ElementRef, inject, input } from '@angular/core';
-import { setMascotPose, type MascotPose, type MascotScale } from '@mycel/api-v2';
+import {
+  setMascotPose,
+  type MascotPose,
+  type MascotScale,
+  type MascotVariant,
+} from '@mycel/api-v2';
 import { ReducedMotion } from './reduced-motion';
 
 /**
@@ -27,6 +32,8 @@ export class MascotImage {
 
   readonly myMascot = input.required<MascotPose>();
   readonly scale = input<MascotScale>(2);
+  /** `large` für große Flächen wie die Startseite, ab `scale` 2. */
+  readonly variant = input<MascotVariant>('small');
   /** `false` für Banner und Hinweise: Bewegung am Rand lenkt von der Arbeit ab. */
   readonly animate = input(true);
 
@@ -35,6 +42,7 @@ export class MascotImage {
       setMascotPose(this.host.nativeElement, {
         pose: this.myMascot(),
         scale: this.scale(),
+        variant: this.variant(),
         animate: this.animate() && !this.reducedMotion.active(),
       }),
     );

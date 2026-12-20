@@ -10,7 +10,9 @@ des Renderers, den `check:colors` absucht. Myko besteht dort
 aus Bauteilen als Textraster, ein Zeichen je Pixel: Hut, Stiel, Gesicht, Geflecht und Zusätze
 (Arm, Sporen, „z“). Jede Pose ist eine Kombination daraus, also bleibt die Figur in allen Posen
 gleich. Die SVGs nicht von Hand bearbeiten; das Skript löscht und schreibt sie bei jedem Lauf neu.
-`bogen.png` und `groessen.png` sind Vorschauen, gerendert mit `rsvg-convert`.
+`bogen.png`, `bogen-gross.png`, `groessen.png` und `groessen-gross.png` sind Vorschauen,
+gerendert mit `rsvg-convert` (etwa
+`rsvg-convert -o docs/maskottchen/bogen-gross.png docs/maskottchen/bogen-gross.svg`).
 
 ## Charakter
 
@@ -59,20 +61,41 @@ Zustand, kein Vorwurf.
 - **Abgrenzung:** eigene Figur, keine Anlehnung an die Figur eines anderen Produkts; kein
   Kristall, nichts Violettes (siehe `build/README.md`).
 
+## Große Fassung
+
+Für Startseite, README und Release-Seite gibt es Myko ein zweites Mal, mit eigenen Bauteilen im
+selben Skript (`LARGE_*`, `compose_large`): 46 × 44 Pixel, mit Kontur 48 × 46, alle Posen und
+Schleifen wie die kleine, Dateien `myko-gross-<pose>[-animiert].svg` (`bogen-gross.png`). Abgenommen
+am 2026-12-20.
+
+- **Mehr Lamellen:** Unter dem Hutrand liegen drei Zeilen Lamellen, von vorn gesehen als
+  senkrechte Streifen im Ton der Fäden; jede Zeile ist schmaler, so wölbt sich der Hut nach innen.
+  Schräge Streifen, die zur Mitte laufen, sahen auf dieser Größe nach Rauschen aus.
+- **Mehr Geflecht:** sechs Hyphen, spiegelbildlich, zwei davon zweigen ab, acht Knoten, innen je
+  eine Querverbindung: ein Netz statt vier einzelner Fäden.
+- **Proportionen:** Hut 38 Pixel breit, Stiel 18 (wie bei der kleinen knapp die Hälfte), Augen
+  2 × 3 statt 1 × 2, Wangen und Mund an denselben Stellen wie dort.
+- **Größe:** gedacht ab Faktor 2 (96 × 92 px). Bei Faktor 1 sind die Fäden zu fein, dort nimmt man
+  die kleine (`groessen-gross.png`: die kleine bei 88 px, die große bei 48, 96 und 144 px).
+
 ## Größen
 
 Eine Pose ist als SVG rund 7 kB (gezippt unter 1 kB), eine Animation 14 bis 30 kB, weil jedes
-Bild ganz drinsteht. Ins Startbundle gehört Myko nicht; `angular.json` kopiert `build/mascot/myko-*.svg` als Dateien
+Bild ganz drinsteht; die große Fassung rund 20 kB je Pose und 40 kB je Animation (gezippt
+wenige kB). Ins Startbundle gehört Myko nicht; `angular.json` kopiert `build/mascot/myko-*.svg` als Dateien
 nach `mascot/` neben die Seite.
 
 ## In der App
 
 | Stelle | Pose, Größe | Wann |
 | --- | --- | --- |
-| Startseite | `winkt`, `ruhig`, `denkt`, 88 px | Erststart, neben der Liste, solange ein Vault aufgeht |
+| Startseite | große Fassung, 96 px: `winkt`, `ruhig`, `denkt` | Erststart, neben der Liste, solange ein Vault aufgeht |
 | Neuer Tab | `ruhig`, 66 px; `schlaeft` im leeren Vault, `freude` im eben angelegten | ein Tab ohne Datei, mit den Wegen weiter |
 | Suche ohne Treffer | `staunt`, 44 px | mit einem Satz zum nächsten Schritt |
 | Suche, solange der Index läuft | `denkt`, 22 px | Zeile über der Trefferliste |
+| Lesezeichen ohne Einträge | `schaut`, 44 px | mit den Wegen zum ersten Lesezeichen |
+| Frühere Versionen ohne Snapshot | `schaut`, 44 px | mit dem Satz, wann Mycel sichert |
+| Dateibaum im ganz leeren Vault | `schlaeft`, 44 px, mit Knopf „Neue Notiz“ | nur solange der Vault keinen Eintrag hat; das Element hängt hinter `.nav-files-container`, sonst ist das DOM des Dateibaums unverändert |
 | Fehlerbanner | `traurig`, 22 px, steht still | neben jedem Fehler in Klartext |
 | Hinweise (`showNotice` mit `mascot`) | 22 px, steht still: `freude` bei installiertem oder aktualisiertem Plugin, `schaut` bei neuer Version | nur Mycels eigene Hinweise, `Notice` der Plugins bleibt ohne |
 | Über Mycel | `ruhig`, 66 px; `schaut`, wenn eine neue Version gefunden ist | Kopf des Tabs |
@@ -81,7 +104,9 @@ nach `mascot/` neben die Seite.
 
 Für reines DOM gibt es `createMascot` (API v2, `libs/api-v2/src/mascot/`), für Angular-Vorlagen
 die Direktive `img[myMascot]` (`libs/ui/src/mascot/`). Beide setzen die Klasse `mycel-mascot`,
-nur ganze Vielfache des Rasters (`scale` 1 bis 4) und `alt=""`. Die Adresse ist gegen das
+nur ganze Vielfache des Rasters (`scale` 1 bis 4) und `alt=""`; `variant: 'large'` nimmt die
+große Fassung. Leere Zustände in Seitenleisten und Tabs teilen die Klassen `mycel-pane-empty` und
+`mycel-pane-empty-title` (`link-panes.css`). Die Adresse ist gegen das
 Hauptfenster aufgelöst, damit Myko auch in Popouts erscheint. Bei reduzierter Bewegung kommt die
 stehende Pose (ein SVG als `<img>` bekommt die Einstellung nicht sicher); die Direktive folgt
 einer Änderung sofort, `createMascot` beim nächsten Zeichnen. Banner und Hinweise stehen immer
@@ -97,8 +122,8 @@ geöffnet“ in den Seitenleisten (stünde dreimal nebeneinander), Befehlspalett
 
 ## Offen
 
-- Weitere Einsätze: leerer Vault im Dateibaum (`schlaeft`; berührt das DOM, das Plugins
-  bekommen, also vorher klären), leere Lesezeichen und frühere Versionen (`schaut`).
-- Eine große Fassung (etwa 48 Pixel breit) für Startseite, README und Release-Seite, mit mehr
-  Lamellen und Geflecht; die kleine bleibt für Hinweise und leere Zustände.
+- Die große Fassung als eigenes Bild im Kopf der README und auf der Release-Seite; bisher steht
+  sie dort nur in den Bildern der Startseite.
+- Dateibaum, der nichts zeigt, weil alle Dateien ausgeblendete Formate sind: bisher kein Hinweis
+  (der Vault ist dann nicht leer).
 - Gespiegelte Posen (schaut nach links) und Myko neben Text in hellem und dunklem Theme prüfen.
