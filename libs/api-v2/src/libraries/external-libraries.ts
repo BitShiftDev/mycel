@@ -166,15 +166,29 @@ export class ExternalLibraries implements RichRenderer {
   /**
    * Schreibt das Stylesheet zu den gesetzten Formeln in den Kopf (`finishRenderMath`). Popouts
    * spiegeln den Kopf und bekommen es mit.
+   *
+   * MathJax erzeugt das CSS je Zeichen erst, wenn es gebraucht wird (`adaptiveCSS`): Beim ersten
+   * Aufruf liefert `chtmlStylesheet()` ein `<style>` mit Text, danach fügt es neue Regeln nur per
+   * `sheet.insertRule` in **dasselbe** Element ein. Das Element muss deshalb selbst im Dokument
+   * hängen; eine Kopie bliebe beim ersten Stand, und Buchstaben späterer Formeln fehlten. Weil
+   * `insertRule` den Text nicht ändert, die Popouts aber den Text spiegeln, schreibt Mycel die
+   * Regeln danach als Text zurück.
    */
   flushMath(): void {
     if (!this.mathApi) return;
-    const style = this.document.importNode(this.mathApi.chtmlStylesheet(), true);
+    const style = this.mathApi.chtmlStylesheet();
     style.id = MATH_STYLE_ID;
     const current = this.document.getElementById(MATH_STYLE_ID);
-    if (current?.textContent === style.textContent) return;
-    if (current) current.replaceWith(style);
-    else this.document.head.append(style);
+    if (current !== style) {
+      // Beim ersten Aufruf steht alles im Text; ab jetzt hat das Element ein `sheet`.
+      if (current) current.replaceWith(style);
+      else this.document.head.append(style);
+      return;
+    }
+    const sheet = (style as HTMLStyleElement).sheet;
+    if (!sheet) return;
+    const text = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+    if (style.textContent !== text) style.textContent = text;
   }
 
   /** Lädt Mermaid und liefert `window.mermaid`, mit den Farben des aktuellen Themes. */

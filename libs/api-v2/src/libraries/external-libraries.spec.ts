@@ -20,6 +20,8 @@ function setup(fail: (url: string) => boolean = () => false) {
   const view = window as Globals;
   const highlighted: string[] = [];
   const configs: unknown[] = [];
+  const rendered: string[] = [];
+  let stylesheet: HTMLStyleElement | null = null;
   const loadScript = vi.fn(async (url: string) => {
     if (fail(url)) throw new Error('fehlt');
     loaded.push(url.replace('app:/vendor/', ''));
@@ -27,14 +29,24 @@ function setup(fail: (url: string) => boolean = () => false) {
       view.MathJax = {
         startup: { promise: Promise.resolve() },
         tex2chtml: (source: string) => {
+          rendered.push(source);
           const el = document.createElement('mjx-container');
           el.textContent = `[${source}]`;
           return el;
         },
+        // Wie MathJax mit `adaptiveCSS`: beim ersten Mal Text, danach `insertRule` in dasselbe
+        // Element, je Formel eine Regel.
         chtmlStylesheet: () => {
-          const style = document.createElement('style');
-          style.textContent = 'mjx-container{}';
-          return style;
+          if (!stylesheet) {
+            stylesheet = document.createElement('style');
+            stylesheet.textContent = 'mjx-container { line-height: 0; }';
+            rendered.length = 0;
+            return stylesheet;
+          }
+          for (const source of rendered.splice(0)) {
+            stylesheet.sheet?.insertRule(`mjx-c[data-tex="${source}"] { padding: 0px; }`);
+          }
+          return stylesheet;
         },
       };
     } else if (url.endsWith('mermaid.min.js')) {
@@ -86,6 +98,22 @@ describe('ExternalLibraries', () => {
     libraries.flushMath();
     expect(document.head.querySelectorAll('#MJX-CHTML-styles')).toHaveLength(1);
     expect(loaded).toEqual(['mathjax/tex-chtml-full.js']);
+  });
+
+  it('übernimmt Regeln, die MathJax später einfügt, in den Text des Stylesheets', async () => {
+    const { libraries } = setup();
+    await libraries.loadMathJax();
+    libraries.renderMath('a', false);
+    libraries.flushMath();
+    // Zweite Formel nach dem ersten Einhängen: MathJax fügt ihre Regel nur per CSSOM ein.
+    libraries.renderMath('b', false);
+    libraries.flushMath();
+    const styles = document.head.querySelectorAll<HTMLStyleElement>('#MJX-CHTML-styles');
+    expect(styles).toHaveLength(1);
+    const text = styles[0]?.textContent ?? '';
+    expect(text).toContain('line-height: 0');
+    // Popouts spiegeln den Text; die Regel muss also dort stehen, nicht nur im CSSOM.
+    expect(text).toContain('mjx-c[data-tex="b"]');
   });
 
   it('versucht es nach einem Ladefehler erneut und lässt den Quelltext stehen', async () => {
