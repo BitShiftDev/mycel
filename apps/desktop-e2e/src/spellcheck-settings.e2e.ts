@@ -92,9 +92,13 @@ test('Der Tab „Rechtschreibung“ schaltet die Prüfung in offenen Editoren um
       await expect(settings).toContainText('vom Server von Google');
       const rows = settings.locator('[data-language]');
       expect(await rows.count()).toBeGreaterThan(10);
-      await settings.getByRole('textbox', { name: 'Sprache suchen' }).fill('deutsch');
+      const search = settings.getByRole('textbox', { name: 'Sprache suchen' });
+      await search.fill('deutsch');
       await expect(rows.filter({ visible: true }).first()).toContainText('Deutsch');
       expect(await rows.filter({ visible: true }).count()).toBeLessThan(10);
+      // Die Suche wieder leeren: Auf einem System in anderer Sprache (in der CI `en-US`) blendet
+      // „deutsch“ die aktive Sprache aus, und ihr Schalter wäre nicht zu erreichen.
+      await search.fill('');
       // Die letzte aktive Sprache bleibt an.
       const active = (await spellcheckState(window)).languages;
       expect(active.length).toBeGreaterThan(0);

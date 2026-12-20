@@ -117,7 +117,9 @@ async function openVault({ app, window }, vaultRoot, timeoutMs) {
     ([key, root]) => localStorage.setItem(key, JSON.stringify({ [root]: true })),
     [PLUGIN_TRUST_KEY, vaultRoot],
   );
-  await openButton.click();
+  // Ohne Frames (Käfig mit virtuellem Compositor) wird ein Element für `click()` nie „stabil“,
+  // und die Startseite blendet ihre Karten ohnehin erst ein; das Ereignis reicht hier.
+  await openButton.dispatchEvent('click');
   // `ready` kommt auch, wenn ein langsames Plugin nebenher weiterlädt; gemessen wird erst, wenn
   // keines mehr lädt, sonst zählte es als nicht geladen.
   await window.waitForFunction(
@@ -129,7 +131,8 @@ async function openVault({ app, window }, vaultRoot, timeoutMs) {
       );
     },
     null,
-    { timeout: timeoutMs },
+    // In Zeitabständen statt je Bild prüfen: Ohne Frames liefe `requestAnimationFrame` nie.
+    { timeout: timeoutMs, polling: 200 },
   );
 }
 
