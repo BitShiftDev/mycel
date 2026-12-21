@@ -26,8 +26,8 @@ const EDGE_GAP = 4;
  * `Menu` bleibt Vanilla-DOM; Bauplan 6.3).
  *
  * Das Menü öffnet in dem Dokument, in dem es gebraucht wird, auch in einem Popout-Fenster. Es
- * schließt nach einer Auswahl, mit Escape, bei einem Klick daneben und wenn das Fenster den Fokus
- * verliert. Bedienbar mit Pfeiltasten, Pos1/Ende und Eingabe.
+ * schließt nach einer Auswahl, mit Escape, bei einem Klick daneben, wenn das Fenster den Fokus
+ * verliert und wenn sich seine Größe ändert. Bedienbar mit Pfeiltasten, Pos1/Ende und Eingabe.
  */
 export class Menu {
   private readonly entries: Entry[] = [];
@@ -92,6 +92,10 @@ export class Menu {
       if (!menuEl.contains(event.target as Node)) this.hide();
     };
     const onBlur = () => this.hide();
+    // Die Lage steht in festen Pixeln. Nach Vollbild, Maximieren oder Zoom stünde das Menü
+    // sonst mitten im Fenster statt an seinem Knopf; wie ein natives Menü schließt es deshalb.
+    const onResize = () => this.hide();
+    view.addEventListener('resize', onResize);
     // Erst nach dem auslösenden Ereignis lauschen, sonst schließt dessen Rest das Menü sofort.
     const timer = view.setTimeout(() => {
       document.addEventListener('pointerdown', onPointerDown, true);
@@ -102,6 +106,7 @@ export class Menu {
       () => view.clearTimeout(timer),
       () => document.removeEventListener('pointerdown', onPointerDown, true),
       () => view.removeEventListener('blur', onBlur),
+      () => view.removeEventListener('resize', onResize),
     ];
 
     (this.items()[0] ?? menuEl).focus();

@@ -114,6 +114,14 @@ describe('Menu', () => {
     expect(menu.isOpen).toBe(false);
   });
 
+  it('closes when the window changes its size, for example in full screen', () => {
+    const menu = new Menu().addItem({ title: 'Eins', onClick: () => undefined });
+    menu.showAtPosition({ x: 0, y: 0 }, document);
+    window.dispatchEvent(new Event('resize'));
+    expect(menu.isOpen).toBe(false);
+    expect(document.querySelector('.menu')).toBeNull();
+  });
+
   it('opens at the position of a mouse event in that event’s document', () => {
     const target = document.createElement('div');
     document.body.append(target);
