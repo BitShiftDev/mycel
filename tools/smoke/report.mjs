@@ -137,8 +137,11 @@ function countByName(entries) {
  * Fasst alle Ergebnisse zusammen.
  * @param {readonly SmokeResult[]} results
  * @param {readonly string[]} baselineErrors Meldungen der Grundlinie ohne Plugin
- * @param {{ api?: import('./causes.mjs').PublicApi }} [options] `api`: Namen aus `obsidian.d.ts`,
- *   damit die Fehlerursachen öffentliche API von Interna trennen
+ * @param {{
+ *   api?: import('./causes.mjs').PublicApi,
+ *   sourceOf?: (id: string) => string | null,
+ * }} [options] `api`: Namen aus `obsidian.d.ts`, damit die Fehlerursachen öffentliche API von
+ *   Interna trennen; `sourceOf`: `main.js` eines Plugins, um Fundstellen im Stacktrace zu lesen
  */
 export function summarize(results, baselineErrors, options = {}) {
   const api = options.api ?? NO_API;
@@ -158,7 +161,11 @@ export function summarize(results, baselineErrors, options = {}) {
       causes:
         status === 'passed' || status === 'skipped'
           ? { main: null, all: [] }
-          : pluginCauses({ ...result, pluginErrors: errors }, api),
+          : pluginCauses(
+              { ...result, pluginErrors: errors },
+              api,
+              options.sourceOf?.(result.id) ?? null,
+            ),
       pluginErrors: errors,
       gaps: { ...gaps, symbols: [...new Set([...result.missingSymbols, ...gaps.symbols])] },
       messages: [...new Set(messages.map((message) => normalizeMessage(message, result.id)))],

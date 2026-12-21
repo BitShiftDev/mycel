@@ -130,13 +130,73 @@ function isInternalCall(chain, api) {
 }
 
 /**
+ * Zeilen, die `new Function` vor den Plugin-Code setzt (`evaluate-common-js.ts`); um so viel sind
+ * Zeilennummern im Stacktrace verschoben.
+ */
+const FUNCTION_HEADER_LINES = 2;
+
+/**
+ * Der Ausdruck, der bei `Cannot read properties of undefined (reading 'x')` undefiniert war, aus
+ * der ersten Fundstelle im Plugin-Code (`plugin:<id>/main.js:Zeile:Spalte`). Die Spalte zeigt auf
+ * `x`; davor steht `objekt.x` oder `objekt?.x`. Gibt die Kette ohne `?` zurück, etwa
+ * `app.workspace.rightSidebarToggleButtonEl`, oder `null`, wenn sie sich nicht lesen lässt
+ * (Klammern, Indexzugriffe, keine Fundstelle).
+ * @param {string} message mit Stacktrace
+ * @param {string} source `main.js` des Plugins
+ */
+export function undefinedReceiver(message, source) {
+  const frame = /plugin:[^/\s)]+\/main\.js:(\d+):(\d+)/.exec(message);
+  if (!frame) return null;
+  const text = source.split('\n')[Number(frame[1]) - 1 - FUNCTION_HEADER_LINES];
+  if (text === undefined) return null;
+  let dot = Number(frame[2]) - 2;
+  if (text[dot] !== '.') return null;
+  if (text[dot - 1] === '?') dot--;
+  const chain = /((?:[\w$]+\??\.)*[\w$]+)$/.exec(text.slice(Math.max(0, dot - 300), dot))?.[1];
+  return chain ? chain.replace(/\?\./g, '.') : null;
+}
+
+/** Teile von `electron`, die als undefinierter Ausdruck auftauchen, wenn `require('electron')` fehlt. */
+const ELECTRON_OBJECT =
+  /^(?:remote|globalShortcut|BrowserWindow|nativeImage|ipcRenderer|webContents|safeStorage|webFrame|webUtils|clipboard|shell|dialog)$/;
+
+/**
+ * Ursache, wenn der Ausdruck `chain` undefiniert war: ein Teil der App, den `obsidian.d.ts` nicht
+ * kennt (Interna), einer, den es kennt und Mycel nicht liefert (fehlende API), ein Export des
+ * Moduls `obsidian` (`De.BasesQueryResult`) oder ein Teil von `electron`.
+ * @param {string[]} chain
+ * @param {PublicApi} api
+ * @returns {Cause | null}
+ */
+function causeOfUndefined(chain, api) {
+  if (chain.some((part) => ELECTRON_OBJECT.test(part))) return 'node';
+  // `workspace.activeLeaf` ohne `app` davor: meist `const { workspace } = this.app`.
+  const appAt = chain.indexOf('app');
+  const start = appAt >= 0 ? appAt + 1 : api.appMembers.has(chain[0] ?? '') ? 0 : -1;
+  if (start >= 0 && chain.length > start) {
+    const member = /** @type {string} */ (chain[start]);
+    if (!api.appMembers.has(member)) return 'interna';
+    return chain.slice(start + 1).every((part) => api.names.has(part)) ? 'api-fehlt' : 'interna';
+  }
+  const last = chain.at(-1) ?? '';
+  if (chain.length === 2 && /^[A-Z]/.test(last) && api.names.has(last)) return 'api-fehlt';
+  // `this.plugins` ist meist ein eigenes Feld des Plugins, `b.plugins` eher `app.plugins`.
+  if (chain.some((part, i) => i > 0 && chain[0] !== 'this' && INTERNAL_OBJECT.test(part))) {
+    return 'interna';
+  }
+  return null;
+}
+
+/**
  * Ursache einer einzelnen Meldung.
  * @param {string} message erste Zeile genügt, mehr schadet nicht
  * @param {string} phase `laden`, `notiz`, `views` oder `entladen`
  * @param {PublicApi} api
+ * @param {string | null} [source] `main.js` des Plugins; damit lassen sich Zugriffe auf
+ *   undefinierte Interna an der Fundstelle erkennen
  * @returns {Cause}
  */
-export function causeOfMessage(message, phase, api) {
+export function causeOfMessage(message, phase, api, source = null) {
   const line = message.split('\n').find((part) => part.trim() !== '') ?? '';
   if (/Zeitüberschreitung nach \d+ ms/.test(line)) return 'zeit';
   if (/wird von Mycel noch nicht unterstützt/.test(line)) return 'api-fehlt';
@@ -165,6 +225,11 @@ export function causeOfMessage(message, phase, api) {
 
   if (EXTERNAL.test(line)) return 'extern';
   if (NETWORK.test(line)) return 'netzwerk';
+  if (source && /Cannot (?:read|set) properties of (?:undefined|null)/.test(line)) {
+    const receiver = undefinedReceiver(message, source);
+    const cause = receiver ? causeOfUndefined(receiver.split('.'), api) : null;
+    if (cause) return cause;
+  }
   if (phase === 'views' && GENERIC_TYPE_ERROR.test(line)) return 'view-zustand';
   return 'sonstige';
 }
@@ -176,20 +241,29 @@ export function causeOfMessage(message, phase, api) {
  *   loadError: string | null,
  *   views: readonly { ok: boolean, error?: string }[],
  *   pluginErrors: readonly { phase: string, message: string }[],
+ *   errors?: readonly { phase: string, message: string }[],
  * }} plugin
  * @param {PublicApi} api
+ * @param {string | null} [source] `main.js` des Plugins, siehe {@link causeOfMessage}
  * @returns {{ main: Cause | null, all: Cause[] }}
  */
-export function pluginCauses(plugin, api) {
+export function pluginCauses(plugin, api, source = null) {
   /** @type {Set<Cause>} */
   const found = new Set();
   if (plugin.timedOut) found.add('zeit');
-  if (plugin.loadError) found.add(causeOfMessage(plugin.loadError, 'laden', api));
+  if (plugin.loadError) {
+    // Der Ladefehler selbst hat keinen Stacktrace; die Konsole meldet ihn mit.
+    const loadError = plugin.loadError;
+    const logged = plugin.errors?.find((error) =>
+      error.message.includes(loadError.split('\n')[0] ?? ''),
+    );
+    found.add(causeOfMessage(logged?.message ?? loadError, 'laden', api, source));
+  }
   for (const view of plugin.views) {
-    if (!view.ok && view.error) found.add(causeOfMessage(view.error, 'views', api));
+    if (!view.ok && view.error) found.add(causeOfMessage(view.error, 'views', api, source));
   }
   for (const error of plugin.pluginErrors) {
-    found.add(causeOfMessage(error.message, error.phase, api));
+    found.add(causeOfMessage(error.message, error.phase, api, source));
   }
   const all = /** @type {Cause[]} */ (Object.keys(CAUSES)).filter((cause) => found.has(cause));
   // Wer nicht fertig wurde, hat womöglich nur die ersten Meldungen hinterlassen.

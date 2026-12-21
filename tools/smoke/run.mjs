@@ -18,7 +18,7 @@
 //
 // Achtung: Dabei läuft fremder Plugin-Code mit vollem Node-Zugriff, wie in Obsidian auch. Jeder
 // Lauf nutzt ein frisches Profil und einen Vault im Temp-Ordner, das echte Profil bleibt unberührt.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,6 +96,22 @@ function publicApi() {
   return { names, appMembers: new Set(index.members.get('App') ?? []) };
 }
 
+/**
+ * Liest `main.js` eines Plugins aus `pluginsDir` nach seiner ID; die Ordner der Korpus-Analyse
+ * heißen wie die IDs der Plugin-Liste. Fehlt die Datei, gibt es `null`.
+ * @param {string} pluginsDir
+ */
+function pluginSources(pluginsDir) {
+  return (/** @type {string} */ id) => {
+    if (!/^[\w.-]+$/.test(id)) return null;
+    try {
+      return readFileSync(path.join(pluginsDir, id, 'main.js'), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+}
+
 /** Die Kompatibilitätsversion, die Mycel Plugins meldet (Bauplan 6.1). */
 async function compatApiVersion() {
   const source = await readFile(path.join(root, 'libs/compat-obsidian/src/api/version.ts'), 'utf8');
@@ -122,7 +138,8 @@ async function main() {
     const { meta, results, baseline } = parseReportJson(
       await readFile(path.join(outDir, 'report.json'), 'utf8'),
     );
-    await writeReport(outDir, summarize(results, baseline, { api: publicApi() }), meta);
+    const sourceOf = pluginSources(path.resolve(root, meta.source));
+    await writeReport(outDir, summarize(results, baseline, { api: publicApi(), sourceOf }), meta);
     return;
   }
   const concurrency = Number.parseInt(values.concurrency, 10);
@@ -196,7 +213,10 @@ async function main() {
     return result ? [result] : [];
   });
 
-  const summary = summarize(results, baseline, { api: publicApi() });
+  const summary = summarize(results, baseline, {
+    api: publicApi(),
+    sourceOf: pluginSources(pluginsDir),
+  });
   const meta = {
     date: new Date().toISOString().slice(0, 10),
     apiVersion: await compatApiVersion(),
