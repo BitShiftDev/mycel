@@ -6,6 +6,7 @@ import { Menu } from './menu';
 const icons = new IconRegistry([
   ['x', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
   ['check', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+  ['chevron-right', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
 ]);
 
 function key(target: Element, name: string): void {
@@ -133,5 +134,117 @@ describe('Menu', () => {
     menu.showAtMouseEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(document.querySelector<HTMLElement>('.menu')?.style.left).toBe('30px');
+  });
+
+  describe('submenus', () => {
+    function withSubmenu(onClick = vi.fn()) {
+      const submenu = new Menu(icons)
+        .addItem({ title: 'Links', onClick })
+        .addItem({ title: 'Rechts', onClick });
+      const onHide = vi.fn();
+      submenu.onHide(onHide);
+      const menu = new Menu(icons)
+        .addItem({ title: 'Ausrichten', submenu, onClick: () => undefined })
+        .addItem({ title: 'Löschen', onClick: () => undefined });
+      menu.showAtPosition({ x: 0, y: 0 }, document);
+      const [parentEl, siblingEl] = document.querySelectorAll<HTMLElement>('.menu-item');
+      return { menu, submenu, onClick, onHide, parentEl: parentEl!, siblingEl: siblingEl! };
+    }
+
+    const menus = () => document.querySelectorAll('.menu');
+
+    it('marks the item and opens the submenu on click beside it', () => {
+      const { submenu, parentEl } = withSubmenu();
+      expect(parentEl.classList.contains('has-submenu')).toBe(true);
+      expect(parentEl.getAttribute('aria-haspopup')).toBe('menu');
+      expect(parentEl.querySelector('.menu-item-icon.mod-submenu svg')).not.toBeNull();
+
+      parentEl.click();
+      expect(submenu.isOpen).toBe(true);
+      expect(menus()).toHaveLength(2);
+      expect(menus()[1]?.classList.contains('mod-submenu')).toBe(true);
+      expect(parentEl.getAttribute('aria-expanded')).toBe('true');
+      expect(parentEl.classList.contains('is-active')).toBe(true);
+    });
+
+    it('closes the whole chain after a choice in the submenu', () => {
+      const { menu, submenu, onClick, onHide, parentEl } = withSubmenu();
+      parentEl.click();
+      [...menus()[1]!.querySelectorAll<HTMLElement>('.menu-item')][1]!.click();
+      expect(onClick).toHaveBeenCalledOnce();
+      expect(submenu.isOpen).toBe(false);
+      expect(menu.isOpen).toBe(false);
+      expect(onHide).toHaveBeenCalledOnce();
+      expect(menus()).toHaveLength(0);
+    });
+
+    it('opens with the arrow to the right and goes back with the arrow to the left', () => {
+      const { menu, submenu, parentEl } = withSubmenu();
+      key(parentEl, 'ArrowRight');
+      expect(submenu.isOpen).toBe(true);
+      expect(document.activeElement?.textContent).toBe('Links');
+
+      key(document.activeElement!, 'ArrowDown');
+      expect(document.activeElement?.textContent).toBe('Rechts');
+      key(document.activeElement!, 'ArrowLeft');
+      expect(submenu.isOpen).toBe(false);
+      expect(menu.isOpen).toBe(true);
+      expect(document.activeElement).toBe(parentEl);
+      expect(parentEl.getAttribute('aria-expanded')).toBe('false');
+
+      key(parentEl, 'Enter');
+      key(document.activeElement!, 'Escape');
+      expect(submenu.isOpen).toBe(false);
+      expect(menu.isOpen).toBe(true);
+    });
+
+    it('opens and closes on hover after a short pause', () => {
+      vi.useFakeTimers();
+      const { submenu, parentEl, siblingEl } = withSubmenu();
+      parentEl.dispatchEvent(new Event('pointermove'));
+      expect(submenu.isOpen).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(submenu.isOpen).toBe(true);
+
+      // Kurz über den Nachbarn und weiter ins Untermenü: Es bleibt offen.
+      siblingEl.dispatchEvent(new Event('pointermove'));
+      siblingEl.dispatchEvent(new Event('pointerleave'));
+      menus()[1]!.dispatchEvent(new Event('pointerenter'));
+      vi.advanceTimersByTime(200);
+      expect(submenu.isOpen).toBe(true);
+
+      siblingEl.dispatchEvent(new Event('pointermove'));
+      vi.advanceTimersByTime(200);
+      expect(submenu.isOpen).toBe(false);
+    });
+
+    it('keeps the chain open for clicks inside the submenu and closes it outside', () => {
+      vi.useFakeTimers();
+      const { menu, submenu, parentEl } = withSubmenu();
+      vi.runAllTimers();
+      parentEl.click();
+      menus()[1]!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(menu.isOpen).toBe(true);
+      expect(submenu.isOpen).toBe(true);
+
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(menu.isOpen).toBe(false);
+      expect(submenu.isOpen).toBe(false);
+    });
+
+    it('draws into a given element and keeps its classes', () => {
+      const element = document.createElement('div');
+      element.classList.add('plugin-menu');
+      const menu = new Menu().useElement(element).addItem({ title: 'Eins', onClick: () => 0 });
+      const onShow = vi.fn();
+      menu.onShow(onShow);
+      menu.showAtPosition({ x: 0, y: 0 }, document);
+      expect(element.isConnected).toBe(true);
+      expect(element.className).toBe('plugin-menu menu');
+      expect(onShow).toHaveBeenCalledOnce();
+      menu.hide();
+      menu.showAtPosition({ x: 0, y: 0 }, document);
+      expect(element.querySelectorAll('.menu-item')).toHaveLength(1);
+    });
   });
 });

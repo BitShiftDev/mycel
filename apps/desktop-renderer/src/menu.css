@@ -80,3 +80,18 @@
   margin: 4px 0;
   background: var(--background-modifier-border);
 }
+
+/* Untermenüs: Pfeil am rechten Rand, der Eintrag bleibt markiert, solange sein Menü offen ist. */
+.menu-item.has-submenu .menu-item-title {
+  flex: 1;
+}
+
+.menu-item-icon.mod-submenu {
+  justify-content: flex-end;
+  margin-inline-start: 8px;
+  color: var(--text-faint);
+}
+
+.menu-item.is-active {
+  background: var(--background-modifier-hover);
+}

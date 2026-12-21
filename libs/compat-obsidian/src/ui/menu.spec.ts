@@ -71,4 +71,39 @@ describe('Menu', () => {
     await Promise.resolve();
     expect(titles()).toEqual(['Später ergänzt']);
   });
+
+  it('opens submenus from setSubmenu and keeps their element and lifecycle', () => {
+    const onClick = vi.fn();
+    const onSubmenuHide = vi.fn();
+    let submenu: Menu | null = null;
+    const menu = new Menu().addItem((item) => {
+      submenu = item.setTitle('Ausrichten').setSubmenu();
+      expect(item.setSubmenu()).toBe(submenu);
+      expect(item.submenu).toBe(submenu);
+      submenu.dom.classList.add('plugin-submenu');
+      submenu.addItem((sub) => sub.setTitle('Links').onClick(onClick));
+      submenu.onHide(onSubmenuHide);
+    });
+    menu.showAtPosition({ x: 0, y: 0 });
+    document.querySelector<HTMLElement>('.menu-item.has-submenu')!.click();
+
+    const submenuEl = document.querySelector<HTMLElement>('.menu.plugin-submenu');
+    expect(submenuEl).toBe(submenu!.dom);
+    expect(submenu!.items.map((item) => item.title)).toEqual(['Links']);
+    submenuEl!.querySelector<HTMLElement>('.menu-item')!.click();
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onSubmenuHide).toHaveBeenCalledOnce();
+    expect(document.querySelector('.menu')).toBeNull();
+  });
+
+  it('lists its items for plugins that read menu.items', () => {
+    const menu = new Menu()
+      .addItem((item) => item.setTitle('A').setSection('a'))
+      .addSeparator()
+      .addItem((item) => item.setTitle('B').setSection('b'));
+    expect(menu.items.filter((item) => item.section === 'b').map((item) => item.title)).toEqual([
+      'B',
+    ]);
+    expect(menu.dom.classList.contains('menu')).toBe(true);
+  });
 });

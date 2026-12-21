@@ -12,6 +12,11 @@ export interface MenuItemOptions {
   readonly checked?: boolean;
   /** Reine Beschriftung, nicht auswählbar. */
   readonly label?: boolean;
+  /**
+   * Untermenü: Der Eintrag öffnet es beim Überfahren, per Klick, Eingabe oder Pfeil nach rechts,
+   * statt `onClick` aufzurufen.
+   */
+  readonly submenu?: Menu;
   onClick(event: MouseEvent | KeyboardEvent): unknown;
 }
 
@@ -21,6 +26,12 @@ type Entry = MenuItemOptions | 'separator';
 const EDGE_GAP = 4;
 
 /**
+ * So lange wartet ein Untermenü, bevor es beim Überfahren auf- oder zugeht. Wer schräg vom Eintrag
+ * ins offene Untermenü zieht, streift Nachbarn; ohne die Pause klappte es dabei zu.
+ */
+const SUBMENU_DELAY_MS = 150;
+
+/**
  * Ein Kontextmenü als reines DOM mit der Struktur, die Themes kennen: `.menu` mit
  * `.menu-item`, `.menu-item-icon`, `.menu-item-title` und `.menu-separator` (Bauplan 4.1:
  * `Menu` bleibt Vanilla-DOM; Bauplan 6.3).
@@ -28,14 +39,33 @@ const EDGE_GAP = 4;
  * Das Menü öffnet in dem Dokument, in dem es gebraucht wird, auch in einem Popout-Fenster. Es
  * schließt nach einer Auswahl, mit Escape, bei einem Klick daneben, wenn das Fenster den Fokus
  * verliert und wenn sich seine Größe ändert. Bedienbar mit Pfeiltasten, Pos1/Ende und Eingabe.
+ *
+ * Untermenüs sind eigene `Menu`s, die neben ihrem Eintrag aufgehen (`.menu-item.has-submenu`,
+ * Pfeil `.menu-item-icon.mod-submenu`). Eine Auswahl darin schließt die ganze Kette, Escape und
+ * Pfeil nach links nur das Untermenü.
  */
 export class Menu {
   private readonly entries: Entry[] = [];
   private dom: HTMLElement | null = null;
+  private element: HTMLElement | null = null;
   private cleanup: (() => void)[] = [];
   private readonly hideListeners: (() => void)[] = [];
+  private readonly showListeners: (() => void)[] = [];
+  /** Das Menü, aus dessen Eintrag dieses als Untermenü aufging. */
+  private parent: Menu | null = null;
+  private openChild: { menu: Menu; itemEl: HTMLElement } | null = null;
+  private hoverTimer: { view: Window; id: number } | null = null;
 
   constructor(private readonly icons?: IconRegistry) {}
+
+  /**
+   * Zeichnet in dieses Element statt in ein neues. Plugins setzen an `menu.dom` Klassen und
+   * Attribute, bevor das Menü aufgeht; die bleiben, nur die Einträge werden neu geschrieben.
+   */
+  useElement(element: HTMLElement): this {
+    this.element = element;
+    return this;
+  }
 
   addItem(item: MenuItemOptions): this {
     this.entries.push(item);
@@ -55,6 +85,12 @@ export class Menu {
     return this;
   }
 
+  /** Wird bei jedem Öffnen aufgerufen, bevor das Menü den Fokus nimmt. */
+  onShow(listener: () => void): this {
+    this.showListeners.push(listener);
+    return this;
+  }
+
   get isOpen(): boolean {
     return this.dom !== null;
   }
@@ -71,15 +107,7 @@ export class Menu {
     const view = document.defaultView;
     if (!view) return;
 
-    const menuEl = document.createElement('div');
-    menuEl.className = 'menu';
-    menuEl.setAttribute('role', 'menu');
-    menuEl.tabIndex = -1;
-    const entries = this.entries.at(-1) === 'separator' ? this.entries.slice(0, -1) : this.entries;
-    for (const entry of entries) menuEl.append(this.renderEntry(document, entry));
-    document.body.append(menuEl);
-    this.dom = menuEl;
-
+    const menuEl = this.render(document);
     const { innerWidth, innerHeight } = view;
     const { width, height } = menuEl.getBoundingClientRect();
     const left = Math.max(EDGE_GAP, Math.min(position.x, innerWidth - width - EDGE_GAP));
@@ -89,7 +117,7 @@ export class Menu {
     menuEl.style.top = `${top}px`;
 
     const onPointerDown = (event: PointerEvent) => {
-      if (!menuEl.contains(event.target as Node)) this.hide();
+      if (!this.chainContains(event.target as Node)) this.hide();
     };
     const onBlur = () => this.hide();
     // Die Lage steht in festen Pixeln. Nach Vollbild, Maximieren oder Zoom stünde das Menü
@@ -101,7 +129,6 @@ export class Menu {
       document.addEventListener('pointerdown', onPointerDown, true);
       view.addEventListener('blur', onBlur);
     });
-    menuEl.addEventListener('keydown', (event) => this.handleKey(event));
     this.cleanup = [
       () => view.clearTimeout(timer),
       () => document.removeEventListener('pointerdown', onPointerDown, true),
@@ -109,7 +136,100 @@ export class Menu {
       () => view.removeEventListener('resize', onResize),
     ];
 
+    for (const listener of this.showListeners) listener();
     (this.items()[0] ?? menuEl).focus();
+  }
+
+  /** Baut das Element samt Einträgen und hängt es an den `body` des Dokuments. */
+  private render(document: Document): HTMLElement {
+    const menuEl = this.element ?? document.createElement('div');
+    menuEl.classList.add('menu');
+    menuEl.classList.toggle('mod-submenu', this.parent !== null);
+    menuEl.setAttribute('role', 'menu');
+    menuEl.tabIndex = -1;
+    const entries = this.entries.at(-1) === 'separator' ? this.entries.slice(0, -1) : this.entries;
+    menuEl.replaceChildren(...entries.map((entry) => this.renderEntry(document, entry)));
+    document.body.append(menuEl);
+    this.dom = menuEl;
+    menuEl.addEventListener('keydown', this.onKeyDown);
+    return menuEl;
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => this.handleKey(event);
+
+  /** Öffnet ein Untermenü neben seinem Eintrag, rechts davon oder, wenn dort kein Platz ist, links. */
+  private openSubmenu(child: Menu, itemEl: HTMLElement, focus: boolean): void {
+    this.cancelHover();
+    if (this.openChild?.menu === child) {
+      if (focus) child.focusFirst();
+      return;
+    }
+    this.openChild?.menu.hide();
+    const document = itemEl.ownerDocument;
+    const view = document.defaultView;
+    if (!view || !this.dom) return;
+    child.hide();
+    child.parent = this;
+    const menuEl = child.render(document);
+    // Wer ins Untermenü zieht, will es behalten: ein angesetztes Schließen fällt weg.
+    const onEnter = () => this.cancelHover();
+    menuEl.addEventListener('pointerenter', onEnter);
+    child.cleanup = [() => menuEl.removeEventListener('pointerenter', onEnter)];
+
+    const item = itemEl.getBoundingClientRect();
+    const { width, height } = menuEl.getBoundingClientRect();
+    const right = item.right + EDGE_GAP;
+    const left =
+      right + width <= view.innerWidth - EDGE_GAP
+        ? right
+        : Math.max(EDGE_GAP, item.left - width - EDGE_GAP);
+    const top = Math.max(EDGE_GAP, Math.min(item.top - 4, view.innerHeight - height - EDGE_GAP));
+    menuEl.style.left = `${left}px`;
+    menuEl.style.top = `${top}px`;
+
+    this.openChild = { menu: child, itemEl };
+    itemEl.classList.add('is-active');
+    itemEl.setAttribute('aria-expanded', 'true');
+    for (const listener of child.showListeners) listener();
+    if (focus) child.focusFirst();
+  }
+
+  private closeSubmenu(): void {
+    this.cancelHover();
+    this.openChild?.menu.hide();
+  }
+
+  /** Setzt das Öffnen oder Schließen eines Untermenüs beim Überfahren nach kurzer Pause an. */
+  private scheduleHover(view: Window, run: () => void): void {
+    this.cancelHover();
+    this.hoverTimer = {
+      view,
+      id: view.setTimeout(() => {
+        this.hoverTimer = null;
+        run();
+      }, SUBMENU_DELAY_MS),
+    };
+  }
+
+  private cancelHover(): void {
+    if (!this.hoverTimer) return;
+    this.hoverTimer.view.clearTimeout(this.hoverTimer.id);
+    this.hoverTimer = null;
+  }
+
+  private focusFirst(): void {
+    (this.items()[0] ?? this.dom)?.focus();
+  }
+
+  /** Liegt das Ziel in diesem Menü oder einem seiner offenen Untermenüs? */
+  private chainContains(target: Node): boolean {
+    return (
+      (this.dom?.contains(target) ?? false) || (this.openChild?.menu.chainContains(target) ?? false)
+    );
+  }
+
+  private root(): Menu {
+    return this.parent ? this.parent.root() : this;
   }
 
   /** Zeigt das Menü an der Stelle eines Mausereignisses, etwa bei `contextmenu`. */
@@ -124,10 +244,19 @@ export class Menu {
   hide(): void {
     const dom = this.dom;
     if (!dom) return;
+    this.closeSubmenu();
     this.dom = null;
     for (const run of this.cleanup) run();
     this.cleanup = [];
+    dom.removeEventListener('keydown', this.onKeyDown);
     dom.remove();
+    const parent = this.parent;
+    if (parent?.openChild?.menu === this) {
+      parent.openChild.itemEl.classList.remove('is-active');
+      parent.openChild.itemEl.setAttribute('aria-expanded', 'false');
+      parent.openChild = null;
+    }
+    this.parent = null;
     for (const listener of this.hideListeners) listener();
   }
 
@@ -158,31 +287,58 @@ export class Menu {
     if (typeof entry.title === 'string') titleEl.textContent = entry.title;
     else titleEl.append(document.importNode(entry.title, true));
     itemEl.append(iconEl, titleEl);
-    if (entry.checked) {
-      const checkEl = document.createElement('div');
-      checkEl.className = 'menu-item-icon mod-checked';
-      const check = this.icons?.createElement(document, 'check');
-      if (check) checkEl.append(check);
-      itemEl.append(checkEl);
+    if (entry.checked) itemEl.append(this.trailingIcon(document, 'mod-checked', 'check'));
+    const submenu = entry.submenu;
+    if (submenu) {
+      itemEl.classList.add('has-submenu');
+      itemEl.setAttribute('aria-haspopup', 'menu');
+      itemEl.setAttribute('aria-expanded', 'false');
+      itemEl.append(this.trailingIcon(document, 'mod-submenu', 'chevron-right'));
     }
     if (entry.label) return itemEl;
 
-    itemEl.addEventListener('click', (event) => this.select(entry, event));
+    itemEl.addEventListener('click', (event) => this.select(entry, event, itemEl));
     itemEl.addEventListener('pointermove', () => {
-      if (!entry.disabled && itemEl.ownerDocument.activeElement !== itemEl) itemEl.focus();
+      if (entry.disabled) return;
+      if (itemEl.ownerDocument.activeElement !== itemEl) itemEl.focus();
+      const view = itemEl.ownerDocument.defaultView;
+      const open = this.openChild;
+      if (!view || this.hoverTimer || (open && open.itemEl === itemEl)) return;
+      if (submenu) this.scheduleHover(view, () => this.openSubmenu(submenu, itemEl, false));
+      else if (open) this.scheduleHover(view, () => this.closeSubmenu());
+    });
+    itemEl.addEventListener('pointerleave', () => {
+      if (this.openChild?.itemEl !== itemEl) this.cancelHover();
     });
     itemEl.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
+      if (event.key === 'Enter' || event.key === ' ' || (submenu && event.key === 'ArrowRight')) {
         event.preventDefault();
-        this.select(entry, event);
+        event.stopPropagation();
+        this.select(entry, event, itemEl);
       }
     });
     return itemEl;
   }
 
-  private select(entry: MenuItemOptions, event: MouseEvent | KeyboardEvent): void {
+  private trailingIcon(document: Document, modifier: string, icon: string): HTMLElement {
+    const iconEl = document.createElement('div');
+    iconEl.className = `menu-item-icon ${modifier}`;
+    const svg = this.icons?.createElement(document, icon);
+    if (svg) iconEl.append(svg);
+    return iconEl;
+  }
+
+  private select(
+    entry: MenuItemOptions,
+    event: MouseEvent | KeyboardEvent,
+    itemEl: HTMLElement,
+  ): void {
     if (entry.disabled || entry.label) return;
-    this.hide();
+    if (entry.submenu) {
+      this.openSubmenu(entry.submenu, itemEl, event instanceof KeyboardEvent);
+      return;
+    }
+    this.root().hide();
     entry.onClick(event);
   }
 
@@ -196,12 +352,18 @@ export class Menu {
     let next: number | null = null;
     switch (event.key) {
       case 'Escape':
+      case 'ArrowLeft': {
+        const parent = this.parent;
+        if (!parent && event.key === 'ArrowLeft') return;
         event.preventDefault();
+        const itemEl = parent?.openChild?.itemEl;
         this.hide();
+        itemEl?.focus();
         return;
+      }
       case 'Tab':
         event.preventDefault();
-        this.hide();
+        this.root().hide();
         return;
       case 'ArrowDown':
         next = (current + 1) % items.length;

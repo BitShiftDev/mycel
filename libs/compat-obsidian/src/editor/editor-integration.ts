@@ -1,3 +1,4 @@
+import { Prec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { DisposableGroup, type Disposable, type Workbench } from '@mycel/api-v2';
 import { hasVault, type App } from '../api/app';
@@ -7,8 +8,9 @@ import { editorEditorField, editorInfoField, editorLivePreviewField } from './ed
 
 /**
  * Hängt in jeden Markdown-Editor, was Plugins dort erwarten (Bauplan 6.2, Stufe 1): die
- * StateFields `editorInfoField`, `editorEditorField` und `editorLivePreviewField`, das
- * Workspace-Ereignis `editor-change` bei jeder Änderung des Texts und die Vorschlagslisten aus
+ * StateFields `editorInfoField`, `editorEditorField` und `editorLivePreviewField`, die
+ * Workspace-Ereignisse `editor-change` bei jeder Änderung des Texts sowie `editor-paste` und
+ * `editor-drop` vor dem Einsetzen bzw. Ablegen und die Vorschlagslisten aus
  * `workspace.editorSuggest.suggests`, gelesen bei jeder Prüfung, weil Plugins das Array ändern.
  */
 export function connectMarkdownEditors(app: App, workbench: Workbench): Disposable {
@@ -31,8 +33,32 @@ function editorFieldsFor(app: App, workbench: Workbench): Disposable {
         const info = view();
         app.workspace.trigger('editor-change', info.editor, info);
       }),
+      // Vor allen anderen Handlern, auch denen des Editors selbst: Ruft ein Plugin
+      // `preventDefault()`, setzt CodeMirror nichts ein und legt nichts ab (so beschreibt es
+      // `obsidian.d.ts`). Auto Link Title, Image Converter und Linter hängen daran.
+      Prec.highest(
+        EditorView.domEventHandlers({
+          paste: (event) => triggerEditorEvent(app, 'editor-paste', event, view),
+          drop: (event) => triggerEditorEvent(app, 'editor-drop', event, view),
+        }),
+      ),
     ];
   });
+}
+
+/**
+ * Meldet `editor-paste` bzw. `editor-drop`. Das Ergebnis `false` lässt CodeMirror weitermachen;
+ * hat ein Listener das Ereignis verworfen, übergeht es seine eigenen Handler.
+ */
+function triggerEditorEvent(
+  app: App,
+  name: 'editor-paste' | 'editor-drop',
+  event: ClipboardEvent | DragEvent,
+  view: () => MarkdownView,
+): boolean {
+  const info = view();
+  app.workspace.trigger(name, event, info.editor, info);
+  return event.defaultPrevented;
 }
 
 /** Die Markdown-View im aktiven Tab, für `workspace.activeEditor`; sonst `null`. */

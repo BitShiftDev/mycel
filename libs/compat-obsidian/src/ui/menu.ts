@@ -24,6 +24,11 @@ export class MenuItem {
   /** @internal */ isLabel = false;
   /** @internal */ section = '';
   /** @internal */ callback: ((evt: MouseEvent | KeyboardEvent) => unknown) | null = null;
+  /**
+   * Untermenü aus {@link setSubmenu} (inoffiziell). Copilot ruft `setSubmenu()` und liest danach
+   * dieses Feld.
+   */
+  submenu: Menu | null = null;
 
   setTitle(title: string | DocumentFragment): this {
     this.title = title;
@@ -64,6 +69,16 @@ export class MenuItem {
     this.section = section;
     return this;
   }
+
+  /**
+   * Macht den Eintrag zum Untermenü und gibt es zurück (inoffiziell, nicht in `obsidian.d.ts`;
+   * 18 der Korpus-Plugins nutzen es, Bauplan 6.2, Stufe 3). Ein zweiter Aufruf liefert dasselbe
+   * Menü. Ohne die Methode warf der Aufbau des ganzen Kontextmenüs, und es ging nicht auf.
+   */
+  setSubmenu(): Menu {
+    this.submenu ??= new Menu();
+    return this.submenu;
+  }
 }
 
 /** Trennlinie zwischen Einträgen; Plugins bekommen sie nur als Typ zu sehen. */
@@ -74,13 +89,18 @@ type Entry = MenuItem | MenuSeparator;
 /** Menü und Rückrufe je Instanz; außerhalb, damit Unterklassen von Plugins nichts überdecken. */
 const menuState = new WeakMap<
   Menu,
-  { entries: Entry[]; view: MenuView | null; hideCallbacks: (() => unknown)[] }
+  {
+    entries: Entry[];
+    view: MenuView | null;
+    hideCallbacks: (() => unknown)[];
+    dom: HTMLElement | null;
+  }
 >();
 
 function stateOf(menu: Menu) {
   let state = menuState.get(menu);
   if (!state) {
-    state = { entries: [], view: null, hideCallbacks: [] };
+    state = { entries: [], view: null, hideCallbacks: [], dom: null };
     menuState.set(menu, state);
   }
   return state;
@@ -112,6 +132,24 @@ function arrange(entries: readonly Entry[]): Entry[] {
  * Plugins räumen sich so mit auf.
  */
 export class Menu extends Component {
+  /**
+   * Das Element des Menüs (inoffiziell), schon bevor es aufgeht: Note Toolbar setzt daran Klassen
+   * und Attribute für sein Untermenü. Es bleibt über Öffnen und Schließen dasselbe.
+   */
+  get dom(): HTMLElement {
+    const state = stateOf(this);
+    if (!state.dom) {
+      state.dom = currentWorkbench().document.createElement('div');
+      state.dom.className = 'menu';
+    }
+    return state.dom;
+  }
+
+  /** Die Einträge in der Reihenfolge des Anlegens (inoffiziell); Trennlinien fehlen darin. */
+  get items(): MenuItem[] {
+    return stateOf(this).entries.filter((entry): entry is MenuItem => entry instanceof MenuItem);
+  }
+
   /** Öffnet ein Menü an der Stelle des Ereignisses, sobald der aktuelle Ablauf Einträge ergänzt hat. */
   static forEvent(evt: PointerEvent | MouseEvent): Menu {
     const menu = new Menu();
@@ -154,26 +192,9 @@ export class Menu extends Component {
   }
 
   showAtPosition(position: MenuPositionDef, doc?: Document): this {
-    const state = stateOf(this);
-    state.view?.hide();
+    stateOf(this).view?.hide();
     const workbench = currentWorkbench();
-    const view = new MenuView(workbench.icons);
-    appendMenuEntries(this, view);
-    view.onHide(() => {
-      if (state.view !== view) return;
-      state.view = null;
-      this.unload();
-      for (const callback of state.hideCallbacks) {
-        try {
-          callback();
-        } catch (error) {
-          console.error('Fehler in Menu.onHide():', error);
-        }
-      }
-    });
-    state.view = view;
-    this.load();
-    view.showAtPosition(position, doc ?? workbench.document);
+    viewFor(this).showAtPosition(position, doc ?? workbench.document);
     return this;
   }
 
@@ -206,11 +227,40 @@ export function appendMenuEntries(menu: Menu, target: MenuView): void {
   }
 }
 
+/**
+ * Baut das Menü der App zu einem Plugin-Menü, im Element `menu.dom`. Solange es offen ist, ist das
+ * Plugin-Menü geladen; beim Schließen entlädt es sich und ruft die Rückrufe aus `onHide`.
+ * Untermenüs bekommen so je Öffnen ein eigenes, mit demselben Lebenszyklus.
+ */
+function viewFor(menu: Menu): MenuView {
+  const state = stateOf(menu);
+  const view = new MenuView(currentWorkbench().icons).useElement(menu.dom);
+  appendMenuEntries(menu, view);
+  view.onShow(() => {
+    state.view = view;
+    menu.load();
+  });
+  view.onHide(() => {
+    if (state.view !== view) return;
+    state.view = null;
+    menu.unload();
+    for (const callback of state.hideCallbacks) {
+      try {
+        callback();
+      } catch (error) {
+        console.error('Fehler in Menu.onHide():', error);
+      }
+    }
+  });
+  return view;
+}
+
 function toOptions(item: MenuItem): MenuItemOptions {
   return {
     title: item.title,
     ...(item.icon ? { icon: item.icon } : {}),
     ...(item.checked === null ? {} : { checked: item.checked }),
+    ...(item.submenu ? { submenu: viewFor(item.submenu) } : {}),
     disabled: item.disabled,
     warning: item.warning,
     label: item.isLabel,

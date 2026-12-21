@@ -207,6 +207,36 @@ describe('MarkdownView', () => {
     expect(await adapter.read('Notiz.md')).toBe('Ersetzt');
   });
 
+  it('fires editor-paste and editor-drop before the editor handles them', async () => {
+    const { app, open } = await setup();
+    const { view } = await open();
+    const cm = (view.editor as CodeMirrorEditor).cm;
+    const seen: [string, Event, Editor, MarkdownFileInfo][] = [];
+    app.workspace.on('editor-paste', (...args: unknown[]) => {
+      const [evt, editor, info] = args as [ClipboardEvent, Editor, MarkdownFileInfo];
+      seen.push(['paste', evt, editor, info]);
+      evt.preventDefault();
+      editor.replaceSelection('vom Plugin');
+    });
+    app.workspace.on('editor-drop', (...args: unknown[]) => {
+      const [evt, editor, info] = args as [DragEvent, Editor, MarkdownFileInfo];
+      seen.push(['drop', evt, editor, info]);
+    });
+
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    cm.contentDOM.dispatchEvent(paste);
+    expect(seen.map(([name]) => name)).toEqual(['paste']);
+    expect(seen[0]?.[1]).toBe(paste);
+    expect(seen[0]?.[2]).toBe(view.editor);
+    expect(seen[0]?.[3]).toBe(view);
+    expect(view.editor.getValue()).toBe('vom PluginHallo Welt');
+
+    // Ohne `preventDefault` bleibt das Ereignis dem Editor.
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    cm.contentDOM.dispatchEvent(drop);
+    expect(seen.map(([name]) => name)).toEqual(['paste', 'drop']);
+  });
+
   it('puts the editor state fields into every editor', async () => {
     const { open } = await setup();
     const { view } = await open();

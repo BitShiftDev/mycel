@@ -6,6 +6,16 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Plugins
+
+- Untermenüs in Kontextmenüs (`setSubmenu`): Bei Plugins wie Note Toolbar, Better Export PDF,
+  Image Converter oder Copilot ging das Menü vorher gar nicht auf. Untermenüs öffnen beim
+  Überfahren, per Klick und mit Pfeil nach rechts.
+- Die Ereignisse `editor-paste` und `editor-drop` kommen an; Plugins wie Auto Link Title, Image
+  Converter und Linter können Einsetzen und Ablegen im Editor übernehmen.
+- Datums- und Wochentagsnamen erscheinen deutsch, und die Woche beginnt am Montag (Moment folgt
+  der Sprache der Oberfläche).
+
 ## [0.1.0-beta.1] – 2026-12-20
 
 Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Windows und macOS

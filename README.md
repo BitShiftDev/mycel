@@ -351,8 +351,7 @@ vorher, ob du einem Vault traust.
 - **Keine automatischen Updates.** Mycel weist auf neue Versionen hin, lädt aber nichts selbst.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
   GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
-- **`obsidian://`-Links** öffnen Mycel nicht. Datums- und Wochentagsnamen erscheinen
-  englisch, solange die Sprachdateien von Moment fehlen.
+- **`obsidian://`-Links** öffnen Mycel nicht.
 - **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins (`safeStorage`
   braucht dort einen Schlüsselbunddienst) und sagt es einmal.
 
