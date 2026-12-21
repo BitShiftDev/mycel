@@ -42,6 +42,29 @@ describe('debounce', () => {
   });
 });
 
+describe('debounce and this', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('runs the callback with the this of the last call, as plugins store it as a method', () => {
+    class Sample {
+      settings = { color: 'red' };
+      seen: string[] = [];
+      apply = debounce(this.applyNow, 50, true);
+      applyNow(this: Sample): void {
+        this.seen.push(this.settings.color);
+      }
+    }
+    const sample = new Sample();
+    sample.apply();
+    vi.advanceTimersByTime(50);
+    expect(sample.seen).toEqual(['red']);
+    sample.apply();
+    sample.apply.run();
+    expect(sample.seen).toEqual(['red', 'red']);
+  });
+});
+
 describe('versions', () => {
   it.each([
     ['1.2.3', '1.2.3', 0],

@@ -182,6 +182,7 @@ export {
   parseFrontMatterTags,
 } from './metadata/frontmatter-values';
 export { LinkResolver } from './metadata/link-resolver';
+export { iterateCacheRefs, iterateRefs } from './metadata/references';
 export {
   BUILTIN_PROPERTY_TYPES,
   collectProperties,
@@ -200,7 +201,12 @@ export {
   type HeadingSubpathResult,
   type SubpathResult,
 } from './metadata/subpath';
-export { getLinkpath, parseLinktext, stripHeading } from './metadata/link-text';
+export {
+  getLinkpath,
+  parseLinktext,
+  stripHeading,
+  stripHeadingForLink,
+} from './metadata/link-text';
 export {
   isParseRequest,
   isParseResponse,

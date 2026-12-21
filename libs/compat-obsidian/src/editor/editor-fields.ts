@@ -1,5 +1,5 @@
 import { StateField } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
+import { ViewPlugin, type EditorView, type PluginValue } from '@codemirror/view';
 import type { App } from '../api/app';
 import type { TFile } from '../vault/files';
 import type { Editor } from './editor';
@@ -37,4 +37,48 @@ export const editorEditorField = StateField.define<EditorView>({
   // Werfen würde den fremden Editor ganz verhindern; ohne View bleibt das Feld leer.
   create: () => undefined as unknown as EditorView,
   update: (value) => value,
+});
+
+/** Was {@link livePreviewState} speichert (`LivePreviewStateType` in `obsidian.d.ts`). */
+export interface LivePreviewStateType {
+  /** Ob die linke Maustaste im Editor gerade gedrückt ist, etwa beim Markieren durch Ziehen. */
+  mousedown: boolean;
+}
+
+class LivePreviewState implements LivePreviewStateType, PluginValue {
+  mousedown = false;
+  readonly #document: Document;
+  readonly #onMouseUp = () => {
+    if (!this.mousedown) return;
+    this.mousedown = false;
+    // Erweiterungen wie Latex Suite blenden beim Ziehen nichts um; danach sollen sie neu zeichnen.
+    queueMicrotask(() => {
+      if (!this.#destroyed) this.view.dispatch({});
+    });
+  };
+  #destroyed = false;
+
+  constructor(readonly view: EditorView) {
+    this.#document = view.dom.ownerDocument;
+    // Losgelassen wird oft außerhalb des Editors; deshalb am Dokument, vor allen anderen.
+    this.#document.addEventListener('mouseup', this.#onMouseUp, true);
+  }
+
+  destroy(): void {
+    this.#destroyed = true;
+    this.#document.removeEventListener('mouseup', this.#onMouseUp, true);
+  }
+}
+
+/**
+ * ViewPlugin, über das Editor-Erweiterungen erfahren, ob gerade mit der Maus markiert wird
+ * (`livePreviewState`): `view.plugin(livePreviewState)?.mousedown`. Steckt in jedem
+ * Markdown-Editor von Mycel.
+ */
+export const livePreviewState = ViewPlugin.fromClass(LivePreviewState, {
+  eventHandlers: {
+    mousedown(event) {
+      if (event.button === 0) this.mousedown = true;
+    },
+  },
 });

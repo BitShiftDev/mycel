@@ -31,6 +31,7 @@ describe('createPluginRequire', () => {
 
   it.each([
     'electron',
+    'original-fs',
     'fs',
     'fs/promises',
     'node:path',

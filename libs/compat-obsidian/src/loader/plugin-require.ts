@@ -78,8 +78,14 @@ const NODE_BUILTINS = new Set([
   'zlib',
 ]);
 
+/**
+ * Module, die nur Electron mitbringt: `original-fs` ist `fs` ohne Electrons Sonderbehandlung von
+ * `.asar`-Archiven; Plugins wie Citations lesen damit Literaturdateien.
+ */
+const ELECTRON_MODULES = new Set(['electron', 'original-fs']);
+
 function isNativeModule(id: string): boolean {
-  if (id === 'electron' || id.startsWith('node:')) return true;
+  if (ELECTRON_MODULES.has(id) || id.startsWith('node:')) return true;
   const [base = id] = id.split('/');
   return NODE_BUILTINS.has(base);
 }
