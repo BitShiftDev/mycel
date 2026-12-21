@@ -14,7 +14,10 @@ describe('buildRegistrySource', () => {
       ]),
     );
     expect(source.indexOf("'arrow-up'")).toBeLessThan(source.indexOf('  x:'));
-    expect(source).toContain(`  x:\n    '${svg}',`);
+    expect(source).toContain(
+      `export const ICON_SVG_OPEN =\n  '<svg xmlns="http://www.w3.org/2000/svg">';`,
+    );
+    expect(source).toContain(`  x:\n    '<path d="M2 2h20"/>',`);
     expect(source).toContain("  cross: 'x',");
   });
 
@@ -34,6 +37,22 @@ describe('buildRegistrySource', () => {
     expect(() =>
       buildRegistrySource({ x: { aliases: ['a'] }, check: { aliases: ['a'] } }, svgs),
     ).toThrow(/Alias "a"/);
+  });
+
+  it('rejects icons whose <svg> element differs from the others', () => {
+    const other = '<svg xmlns="http://www.w3.org/2000/svg" fill="red"><path d="M2 2h20"/></svg>';
+    expect(() =>
+      buildRegistrySource(
+        { a: {}, b: {} },
+        new Map([
+          ['a', svg],
+          ['b', other],
+        ]),
+      ),
+    ).toThrow(/Icon "b" hat ein anderes <svg>-Element als "a"/);
+    expect(() => buildRegistrySource({ a: {} }, new Map([['a', '<path/>']]))).toThrow(
+      /kein einzelnes <svg>-Element/,
+    );
   });
 
   it('matches the checked-in module', () => {

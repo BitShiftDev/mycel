@@ -2,9 +2,17 @@
  * @mycel/icons: das eigene Icon-Set als Daten (Bauplan 8.1). Ohne Abhängigkeiten; die Registry
  * dazu ist `IconRegistry` in API v2.
  */
-import { ICON_ALIASES, ICON_SOURCES } from './icon-set.generated';
+import { ICON_ALIASES, ICON_SHAPES, ICON_SVG_OPEN } from './icon-set.generated';
 
-export { ICON_ALIASES, ICON_SOURCES };
+export { ICON_ALIASES };
+
+/**
+ * Name → SVG-Quelltext. Das Modul speichert das bei allen Icons gleiche `<svg>`-Element nur
+ * einmal; hier wird es wieder um die Formen gelegt.
+ */
+export const ICON_SOURCES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(ICON_SHAPES).map(([name, shapes]) => [name, `${ICON_SVG_OPEN}${shapes}</svg>`]),
+);
 
 /**
  * Alle Icons samt Aliasen als Paare aus Name und SVG-Quelltext, zum Füllen einer `IconRegistry`.

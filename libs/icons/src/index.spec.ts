@@ -18,7 +18,12 @@ describe('mycelIconEntries', () => {
     expect(entries.get('number-list-glyph')).toBe(entries.get('list-ordered'));
   });
 
-  it('has no alias without an icon', () => {
-    for (const [name, source] of entries) expect(source, name).toContain('<svg');
+  it('wraps every icon in the shared <svg> element', () => {
+    for (const [name, source] of entries) {
+      expect(source, name).toMatch(
+        /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="24"[^>]*><(path|line|circle|rect|polyline) /,
+      );
+      expect(source, name).toMatch(/<\/svg>$/);
+    }
   });
 });
