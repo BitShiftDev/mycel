@@ -4,10 +4,14 @@
 //
 // Aufruf: npm run smoke -- [--plugins .cache/corpus/plugins] [--only id,id] [--top 100]
 //                          [--concurrency 2] [--timeout 60000] [--settle 750] [--out .cache/smoke]
-//                          [--headless]
+//                          [--headless] [--resume]
 //
 // --headless zeichnet ohne Bildschirm (`--ozone-platform=headless`), sodass nicht hundert Fenster
 // nacheinander aufgehen und der Lauf auch auf Rechnern ohne Desktop geht.
+//
+// Mit --resume speichert der Lauf jedes Ergebnis sofort in `results.jsonl` und überspringt beim
+// nächsten Aufruf, was dort schon steht. So lassen sich auch alle rund 12.000 Plugins der Liste
+// über mehrere Stunden und Abbrüche hinweg testen (`npm run corpus -- --top 100000 --download-only`).
 //
 // Mit --report-only startet nichts: report.md und report.json entstehen neu aus den Rohdaten
 // des letzten Laufs in --out, etwa nach einer Änderung an der Auswertung.
@@ -15,7 +19,7 @@
 // Achtung: Dabei läuft fremder Plugin-Code mit vollem Node-Zugriff, wie in Obsidian auch. Jeder
 // Lauf nutzt ein frisches Profil und einen Vault im Temp-Ordner, das echte Profil bleibt unberührt.
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -26,6 +30,7 @@ import {
   STATUS_LABELS,
   summarize,
 } from './report.mjs';
+import { loadInstalledApiIndex } from '../corpus/api-index.mjs';
 import { runBaseline, smokeTestPlugin } from './smoke.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -75,6 +80,22 @@ async function listPlugins(pluginsDir) {
     .sort((a, b) => (b.downloads ?? -1) - (a.downloads ?? -1) || a.folder.localeCompare(b.folder));
 }
 
+/**
+ * Alle Namen aus `obsidian.d.ts`: Exporte, Mitglieder der Klassen und Interfaces, globale Helfer.
+ * Damit trennt die Auswertung fehlende öffentliche API von undokumentierten Interna.
+ */
+function publicApi() {
+  const { index } = loadInstalledApiIndex();
+  const names = new Set([
+    ...index.exports.keys(),
+    ...[...index.members.values()].flatMap((members) => [...members]),
+    ...index.globalFunctions,
+    ...index.globalMembers.keys(),
+    ...[...index.staticMembers.values()].flatMap((members) => [...members]),
+  ]);
+  return { names, appMembers: new Set(index.members.get('App') ?? []) };
+}
+
 /** Die Kompatibilitätsversion, die Mycel Plugins meldet (Bauplan 6.1). */
 async function compatApiVersion() {
   const source = await readFile(path.join(root, 'libs/compat-obsidian/src/api/version.ts'), 'utf8');
@@ -93,6 +114,7 @@ async function main() {
       settle: { type: 'string', default: '750' },
       'report-only': { type: 'boolean', default: false },
       headless: { type: 'boolean', default: false },
+      resume: { type: 'boolean', default: false },
     },
   });
   const outDir = path.resolve(root, values.out);
@@ -100,7 +122,7 @@ async function main() {
     const { meta, results, baseline } = parseReportJson(
       await readFile(path.join(outDir, 'report.json'), 'utf8'),
     );
-    await writeReport(outDir, summarize(results, baseline), meta);
+    await writeReport(outDir, summarize(results, baseline, { api: publicApi() }), meta);
     return;
   }
   const concurrency = Number.parseInt(values.concurrency, 10);
@@ -124,17 +146,34 @@ async function main() {
     .slice(0, top);
   if (selected.length === 0) throw new Error('Keine Plugins ausgewählt.');
 
-  const electronArgs = values.headless
-    ? ['--ozone-platform=headless', '--ozone-override-screen-size=1600,1000']
-    : [];
+  const electronArgs = [
+    ...(values.headless
+      ? ['--ozone-platform=headless', '--ozone-override-screen-size=1600,1000']
+      : []),
+    // Chromium startet als root nur ohne Sandbox, etwa in Containern.
+    ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
+  ];
   const options = { root, timeoutMs, settleMs, electronArgs };
-  console.log('Grundlinie ohne Plugin …');
-  const baseline = await runBaseline(options);
-  console.log(`  ${baseline.length} Konsolenfehler ohne Plugin.`);
+  const journal = values.resume ? await openJournal(outDir) : null;
+  /** @type {string[]} */
+  let baseline;
+  if (journal?.baseline) {
+    baseline = journal.baseline;
+    console.log(`Grundlinie aus results.jsonl: ${baseline.length} Konsolenfehler ohne Plugin.`);
+  } else {
+    console.log('Grundlinie ohne Plugin …');
+    baseline = await runBaseline(options);
+    console.log(`  ${baseline.length} Konsolenfehler ohne Plugin.`);
+    await journal?.write({ baseline });
+  }
 
-  console.log(`Teste ${selected.length} Plugins, ${concurrency} gleichzeitig …`);
+  const pending = journal
+    ? selected.filter((plugin) => !journal.done.has(plugin.folder))
+    : selected;
+  if (journal) console.log(`${selected.length - pending.length} Plugins schon in results.jsonl.`);
+  console.log(`Teste ${pending.length} Plugins, ${concurrency} gleichzeitig …`);
   let done = 0;
-  const results = await mapLimited(selected, concurrency, async (plugin) => {
+  const fresh = await mapLimited(pending, concurrency, async (plugin) => {
     const result = await smokeTestPlugin(path.join(pluginsDir, plugin.folder), options);
     const outcome = result.skipped
       ? `übersprungen (${result.skipped})`
@@ -144,17 +183,58 @@ async function main() {
           ? `geladen, ${result.errors.length} Konsolenfehler`
           : `nicht geladen: ${result.loadError}`;
     done++;
-    console.log(`  [${done}/${selected.length}] ${result.id}: ${outcome}`);
-    return plugin.downloads === undefined ? result : { ...result, downloads: plugin.downloads };
+    console.log(`  [${done}/${pending.length}] ${result.id}: ${outcome}`);
+    const entry =
+      plugin.downloads === undefined ? result : { ...result, downloads: plugin.downloads };
+    await journal?.write({ folder: plugin.folder, result: entry });
+    return entry;
+  });
+  // In der Reihenfolge der Auswahl, auch wenn ein Teil aus einem früheren Lauf stammt.
+  const byFolder = new Map(pending.map((plugin, i) => [plugin.folder, fresh[i]]));
+  const results = selected.flatMap((plugin) => {
+    const result = byFolder.get(plugin.folder) ?? journal?.done.get(plugin.folder);
+    return result ? [result] : [];
   });
 
-  const summary = summarize(results, baseline);
+  const summary = summarize(results, baseline, { api: publicApi() });
   const meta = {
     date: new Date().toISOString().slice(0, 10),
     apiVersion: await compatApiVersion(),
     source: pluginsDir.startsWith(root) ? path.relative(root, pluginsDir) : pluginsDir,
   };
   await writeReport(outDir, summary, meta);
+}
+
+/**
+ * Liest `results.jsonl` aus `outDir` (Grundlinie und fertige Plugins) und hängt neue Zeilen an.
+ * Eine abgeschnittene letzte Zeile, etwa nach einem Abbruch beim Schreiben, fällt weg.
+ * @param {string} outDir
+ */
+async function openJournal(outDir) {
+  const file = path.join(outDir, 'results.jsonl');
+  await mkdir(outDir, { recursive: true });
+  const text = await readFile(file, 'utf8').catch(() => '');
+  /** @type {string[] | null} */
+  let baseline = null;
+  /** @type {Map<string, import('./smoke.mjs').SmokeResult>} */
+  const done = new Map();
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (Array.isArray(entry.baseline)) baseline = entry.baseline;
+    else if (typeof entry.folder === 'string' && entry.result) done.set(entry.folder, entry.result);
+  }
+  return {
+    baseline,
+    done,
+    /** @param {unknown} entry */
+    write: (entry) => appendFile(file, `${JSON.stringify(entry)}\n`),
+  };
 }
 
 /**

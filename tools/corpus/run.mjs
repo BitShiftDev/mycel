@@ -2,6 +2,11 @@
 // Community-Plugins aus den GitHub-Releases ihrer Autoren und zählt, welche API sie nutzen.
 //
 // Aufruf: npm run corpus -- [--top 100] [--offline] [--refresh] [--out .cache/corpus]
+//                           [--download-only]
+//
+// Mit --download-only lädt der Lauf nur herunter und schreibt statt der Analyse ein `report.json`
+// mit IDs und Downloads, nach dem der Smoke-Test sortiert. So reicht der Speicher auch für alle
+// rund 12.000 Plugins der Liste: `npm run corpus -- --top 100000 --download-only --out .cache/corpus-all`.
 //
 // Der Plugin-Code wird nur geparst, nie ausgeführt. `manifest.json` und `styles.css` landen daneben,
 // damit der Smoke-Test (`npm run smoke`, Bauplan 10, Schritt 2) dieselben Plugins laden kann. Heruntergeladenes landet im Cache-Ordner
@@ -131,6 +136,7 @@ async function main() {
       offline: { type: 'boolean', default: false },
       refresh: { type: 'boolean', default: false },
       concurrency: { type: 'string', default: '6' },
+      'download-only': { type: 'boolean', default: false },
     },
   });
   const top = Number.parseInt(values.top, 10);
@@ -140,6 +146,7 @@ async function main() {
   const outDir = path.resolve(root, values.out);
   const mode = { offline: values.offline, refresh: values.refresh };
 
+  const downloadOnly = values['download-only'];
   const { index, version: apiVersion } = loadInstalledApiIndex();
   /** @type {ListedPlugin[]} */
   const plugins = JSON.parse(
@@ -159,7 +166,9 @@ async function main() {
   );
 
   const selected = selectTopPlugins(plugins, stats, top);
-  console.log(`Analysiere ${selected.length} von ${plugins.length} Plugins …`);
+  console.log(
+    `${downloadOnly ? 'Lade' : 'Analysiere'} ${selected.length} von ${plugins.length} Plugins …`,
+  );
 
   const results = await mapLimited(selected, concurrency, async (plugin) => {
     const base = { id: plugin.id, name: plugin.name, downloads: plugin.downloads };
@@ -177,13 +186,24 @@ async function main() {
       ]).catch((/** @type {unknown} */ error) =>
         console.warn(`  ${plugin.id}: ${error instanceof Error ? error.message : error}`),
       );
-      return { ...base, usage: analyzePlugin(source, index) };
+      return downloadOnly ? base : { ...base, usage: analyzePlugin(source, index) };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.warn(`  ${plugin.id}: ${message}`);
       return { ...base, error: message };
     }
   });
+
+  if (downloadOnly) {
+    await mkdir(outDir, { recursive: true });
+    await writeFile(
+      path.join(outDir, 'report.json'),
+      `${JSON.stringify({ date: new Date().toISOString().slice(0, 10), plugins: results }, null, 2)}\n`,
+    );
+    const failed = results.filter((r) => r.error).length;
+    console.log(`Fertig: ${results.length - failed} geladen, ${failed} fehlgeschlagen.`);
+    return;
+  }
 
   const ranking = rank(results);
   const date = new Date().toISOString().slice(0, 10);

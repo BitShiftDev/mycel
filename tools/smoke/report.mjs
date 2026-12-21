@@ -1,5 +1,6 @@
 // Auswertung des Smoke-Tests (Bauplan 10, Schritt 2): Status je Plugin, Quote, fehlende Symbole
 // und häufige Fehlermeldungen als Markdown und JSON. Reine Funktionen, ohne Electron testbar.
+import { CAUSES, ENVIRONMENT_CAUSES, NO_API, pluginCauses } from './causes.mjs';
 
 /**
  * @typedef {import('./smoke.mjs').SmokeResult} SmokeResult
@@ -136,8 +137,11 @@ function countByName(entries) {
  * Fasst alle Ergebnisse zusammen.
  * @param {readonly SmokeResult[]} results
  * @param {readonly string[]} baselineErrors Meldungen der Grundlinie ohne Plugin
+ * @param {{ api?: import('./causes.mjs').PublicApi }} [options] `api`: Namen aus `obsidian.d.ts`,
+ *   damit die Fehlerursachen öffentliche API von Interna trennen
  */
-export function summarize(results, baselineErrors) {
+export function summarize(results, baselineErrors, options = {}) {
+  const api = options.api ?? NO_API;
   const baseline = new Set(baselineErrors.map((message) => normalizeMessage(message)));
   const plugins = results.map((result) => {
     const errors = pluginErrors(result, baseline);
@@ -147,9 +151,14 @@ export function summarize(results, baselineErrors) {
       ...errors.map((error) => error.message),
     ];
     const gaps = extractGaps(messages);
+    const status = classify(result, baseline);
     return {
       ...result,
-      status: classify(result, baseline),
+      status,
+      causes:
+        status === 'passed' || status === 'skipped'
+          ? { main: null, all: [] }
+          : pluginCauses({ ...result, pluginErrors: errors }, api),
       pluginErrors: errors,
       gaps: { ...gaps, symbols: [...new Set([...result.missingSymbols, ...gaps.symbols])] },
       messages: [...new Set(messages.map((message) => normalizeMessage(message, result.id)))],
@@ -172,6 +181,7 @@ export function summarize(results, baselineErrors) {
   return {
     tested,
     counts,
+    causes: summarizeCauses(plugins),
     loaded,
     passRate: tested > 0 ? counts.passed / tested : 0,
     loadRate: tested > 0 ? loaded / tested : 0,
@@ -185,6 +195,26 @@ export function summarize(results, baselineErrors) {
     ),
     baseline: [...baseline],
   };
+}
+
+/**
+ * Je Ursache: Plugins, bei denen sie die Hauptursache ist, alle betroffenen und eine Beispielmeldung.
+ * Dazu, wie viele Plugins nur an der Umgebung scheitern (Internet, externe Dienste).
+ * @param {readonly { id: string, status: SmokeStatus, causes: ReturnType<typeof pluginCauses>, messages: string[] }[]} plugins
+ */
+function summarizeCauses(plugins) {
+  const failed = plugins.filter((p) => p.status !== 'passed' && p.status !== 'skipped');
+  const rows = /** @type {(keyof typeof CAUSES)[]} */ (Object.keys(CAUSES)).map((cause) => ({
+    cause,
+    main: failed.filter((p) => p.causes.main === cause).map((p) => p.id),
+    all: failed.filter((p) => p.causes.all.includes(cause)).map((p) => p.id),
+  }));
+  const environmentOnly = failed
+    .filter(
+      (p) => p.causes.all.length > 0 && p.causes.all.every((c) => ENVIRONMENT_CAUSES.includes(c)),
+    )
+    .map((p) => p.id);
+  return { rows, environmentOnly };
 }
 
 /** @param {string} text */
@@ -220,6 +250,39 @@ function countTable(title, intro, rows, column, format = (name) => `\`${cell(nam
   return [...lines, ''];
 }
 
+/** @param {ReturnType<typeof summarize>} summary */
+function causesSection(summary) {
+  const failed = summary.tested - summary.counts.passed;
+  const lines = [
+    '## Fehlerursachen',
+    '',
+    `Je nicht bestandenem Plugin (${failed}) die Hauptursache, dazu, wie viele Plugins die Ursache ` +
+      'überhaupt zeigen. Zugeordnet nach dem Wortlaut der Meldungen (`tools/smoke/causes.mjs`), ' +
+      'also eine Schätzung. Die Hauptursache ist die erste in dieser Tabelle, die beim Plugin vorkommt.',
+    '',
+  ];
+  if (failed === 0) return [...lines, 'Keine.', ''];
+  lines.push(
+    '| Ursache | Hauptursache | betroffen | Beispiele | Bedeutung |',
+    '| --- | ---: | ---: | --- | --- |',
+  );
+  for (const row of summary.causes.rows) {
+    if (row.all.length === 0) continue;
+    const info = CAUSES[row.cause];
+    lines.push(
+      `| ${info.label} | ${row.main.length} | ${row.all.length} | ${pluginList(row.main.length > 0 ? row.main : row.all, 3)} | ${cell(info.hint)} |`,
+    );
+  }
+  const environment = summary.causes.environmentOnly.length;
+  lines.push(
+    '',
+    `${environment} Plugins scheitern nur an Internet oder externen Diensten; ohne sie läge die Quote ` +
+      `bei ${percent(summary.tested > 0 ? (summary.counts.passed + environment) / summary.tested : 0)}.`,
+    '',
+  );
+  return lines;
+}
+
 /**
  * @param {ReturnType<typeof summarize>} summary
  * @param {{ date: string, apiVersion: string, source: string }} meta
@@ -246,6 +309,7 @@ export function renderMarkdown(summary, meta) {
       ([status, label]) => `| ${label} | ${summary.counts[/** @type {SmokeStatus} */ (status)]} |`,
     ),
     '',
+    ...causesSection(summary),
     ...countTable(
       'Fehlende Symbole',
       'Namen am Modul `obsidian`, die Plugins abgefragt oder als Import aufgerufen haben, und ' +
@@ -289,8 +353,8 @@ export function renderMarkdown(summary, meta) {
     '',
     '## Plugins',
     '',
-    '| # | Plugin | Status | Befehle | Views | Dauer | Erster Fehler |',
-    '| ---: | --- | --- | ---: | --- | ---: | --- |',
+    '| # | Plugin | Status | Ursache | Befehle | Views | Dauer | Erster Fehler |',
+    '| ---: | --- | --- | --- | ---: | --- | ---: | --- |',
   ];
   summary.plugins.forEach((plugin, index) => {
     const views =
@@ -301,6 +365,7 @@ export function renderMarkdown(summary, meta) {
       plugin.skipped ?? plugin.messages[0] ?? (plugin.status === 'passed' ? '' : '?');
     lines.push(
       `| ${index + 1} | ${cell(plugin.name)} (\`${plugin.id}\`) | ${STATUS_LABELS[plugin.status]} | ` +
+        `${plugin.causes.main ? CAUSES[plugin.causes.main].label : '–'} | ` +
         `${plugin.commands.length} | ${views} | ${(plugin.durationMs / 1000).toFixed(1)} s | ${cell(firstError)}` +
         `${plugin.droppedErrors ? ` (+${plugin.droppedErrors} weitere Meldungen)` : ''} |`,
     );
@@ -338,6 +403,7 @@ function jsonPlugin(plugin) {
     ...(plugin.version === undefined ? {} : { version: plugin.version }),
     ...(plugin.downloads === undefined ? {} : { downloads: plugin.downloads }),
     status: plugin.status,
+    ...(plugin.causes.main ? { causes: plugin.causes } : {}),
     ...(plugin.skipped === undefined ? {} : { skipped: plugin.skipped }),
     ...(plugin.timedOut ? { timedOut: true } : {}),
     durationMs: plugin.durationMs,
