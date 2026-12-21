@@ -218,6 +218,35 @@ describe('Tooltips', () => {
     expect(tooltip()).toBeNull();
   });
 
+  it('zeigt einen Tooltip von Hand sofort, auch ohne aria-label', () => {
+    const el = document.createElement('span');
+    const inner = el.appendChild(document.createElement('b'));
+    document.body.append(el);
+    const content = document.createDocumentFragment();
+    content.append(
+      'Formatiert ',
+      Object.assign(document.createElement('em'), { textContent: 'hier' }),
+    );
+    tooltips.display(el, content, { placement: 'right', classes: ['mod-wide'] });
+    expect(tooltip()?.textContent).toBe('Formatiert hier');
+    expect(tooltip()?.classList.contains('mod-wide')).toBe(true);
+    expect(
+      tooltip()?.classList.contains('mod-right') || tooltip()?.classList.contains('mod-left'),
+    ).toBe(true);
+
+    // Bewegungen innerhalb des Elements lassen ihn stehen, alles andere nimmt ihn weg.
+    hover(inner);
+    expect(tooltip()).not.toBeNull();
+    hover(document.body);
+    expect(tooltip()).toBeNull();
+
+    tooltips.display(el, 'Wieder da');
+    expect(tooltip()?.textContent).toBe('Wieder da');
+    el.remove();
+    tooltips.display(el, 'Nicht im Dokument');
+    expect(tooltip()).toBeNull();
+  });
+
   it('räumt beim Abmelden auf', () => {
     hover(button('Eins'));
     vi.advanceTimersByTime(TOOLTIP_DELAY);

@@ -1,10 +1,34 @@
-import { HoverPopover as PopoverRuntime, type PopoverState } from '@mycel/api-v2';
+import { HoverPopover as PopoverRuntime, type PopoverState as RuntimeState } from '@mycel/api-v2';
 import { Component } from '../api/component';
 
 /** Etwas, das ein Hover-Popover besitzen kann (`HoverParent` in `obsidian.d.ts`). */
 export interface HoverParent {
   hoverPopover: { hide(): void } | null;
 }
+
+/**
+ * Zustand eines Popovers (`PopoverState`). `obsidian.d.ts` nennt keine Werte; Plugins, die eigene
+ * Popovers von `HoverPopover` ableiten (Hover Editor), vergleichen und setzen `state` mit diesen
+ * vier Namen, deshalb hier wie ein TypeScript-Enum, mit Rückabbildung von Zahl auf Namen.
+ */
+export const PopoverState = Object.freeze({
+  Showing: 0,
+  Shown: 1,
+  Hiding: 2,
+  Hidden: 3,
+  0: 'Showing',
+  1: 'Shown',
+  2: 'Hiding',
+  3: 'Hidden',
+} as const);
+
+export type PopoverState = 0 | 1 | 2 | 3;
+
+const STATE_OF: Readonly<Record<RuntimeState, PopoverState>> = {
+  waiting: PopoverState.Showing,
+  shown: PopoverState.Shown,
+  hidden: PopoverState.Hidden,
+};
 
 /** Punkt in Fensterkoordinaten (`Point` in `obsidian.d.ts`). */
 export interface Point {
@@ -18,14 +42,15 @@ export interface Point {
  * Verschachteln regelt dieses.
  *
  * Die Komponente lädt sofort, damit Kinder (`addChild`) mit dem Popover leben, und entlädt beim
- * Schließen. `state` liefert den Zustand von API v2 (`waiting`, `shown`, `hidden`); die Werte von
- * `PopoverState` legt `obsidian.d.ts` nicht fest.
+ * Schließen. `state` liefert den Zustand von API v2 als {@link PopoverState}; setzt eine
+ * Unterklasse `state` selbst, gilt von da an ihr Wert.
  */
 export class HoverPopover extends Component {
   readonly hoverEl: HTMLElement;
   /** Verschachteltes Popover, etwa zu einem Link in dieser Vorschau. */
   hoverPopover: { hide(): void } | null = null;
   readonly #runtime: PopoverRuntime;
+  #ownState: PopoverState | null = null;
 
   constructor(
     parent: HoverParent,
@@ -51,7 +76,11 @@ export class HoverPopover extends Component {
   }
 
   get state(): PopoverState {
-    return this.#runtime.state;
+    return this.#ownState ?? STATE_OF[this.#runtime.state];
+  }
+
+  set state(state: PopoverState) {
+    this.#ownState = state;
   }
 
   /** Schließt das Popover; danach ist die Komponente entladen. */

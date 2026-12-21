@@ -25,3 +25,16 @@ const HEADING_NOISE = /[!"#$%&()*+,.:;<=>?@^`{|}~/[\]\\\r\n]/g;
 export function stripHeading(heading: string): string {
   return heading.replace(HEADING_NOISE, ' ').replace(/\s+/g, ' ').trim();
 }
+
+/** Zeichenfolgen, die einen Wiki-Link auf eine Überschrift zerbrechen (`stripHeadingForLink`). */
+const LINK_BREAKERS = /[:#|^\\\r\n]|%%|\[\[|\]\]/g;
+
+/**
+ * Macht eine Überschrift linkfähig: Was das Ziel eines Wiki-Links beenden oder umdeuten würde
+ * (Doppelpunkt, Raute, senkrechter Strich, Zirkumflex, Backslash, Zeilenumbruch, `%%`, `[[` und
+ * `]]`), wird zu Leerraum, mehrfacher Leerraum zu einem. Andere Satzzeichen bleiben, anders als
+ * bei {@link stripHeading}.
+ */
+export function stripHeadingForLink(heading: string): string {
+  return heading.replace(LINK_BREAKERS, ' ').replace(/\s+/g, ' ').trim();
+}

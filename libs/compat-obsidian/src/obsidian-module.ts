@@ -2,6 +2,8 @@ import {
   getAllTags,
   getFrontMatterInfo,
   getLinkpath,
+  iterateCacheRefs,
+  iterateRefs,
   Keymap,
   normalizePath,
   parseFrontMatterAliases,
@@ -18,10 +20,12 @@ import {
   Scope,
   sortSearchResults,
   stringifyYaml,
+  stripHeading,
+  stripHeadingForLink,
 } from '@mycel/api-v2';
 import moment from 'moment';
 import { App } from './api/app';
-import { BasesView } from './api/bases-view';
+import { BasesView, parsePropertyId } from './api/bases-view';
 import { allowEs5Subclass } from './loader/es5-subclass';
 import { Component } from './api/component';
 import { debounce } from './api/debounce';
@@ -30,13 +34,15 @@ import {
   arrayBufferToBase64,
   arrayBufferToHex,
   base64ToArrayBuffer,
+  getBlobArrayBuffer,
   hexToArrayBuffer,
 } from './api/binary';
 import { addIcon, getIcon, getIconIds, removeIcon, setIcon } from './api/icons';
 import { request, requestUrl } from './api/request-url';
 import { sanitizeHTMLToDom } from './api/sanitize';
 import { SecretStorage } from './api/secret-storage';
-import { setTooltip } from './api/tooltip';
+import { displayTooltip, setTooltip } from './api/tooltip';
+import { htmlToMarkdown } from './api/html-to-markdown';
 import { getLanguage } from './api/language';
 import {
   finishRenderMath,
@@ -57,6 +63,7 @@ import {
   editorInfoField,
   editorLivePreviewField,
   editorViewField,
+  livePreviewState,
 } from './editor/editor-fields';
 import { AbstractInputSuggest } from './ui/abstract-input-suggest';
 import {
@@ -87,10 +94,10 @@ import { Notice } from './ui/notice';
 import { Setting } from './ui/setting';
 import { PluginSettingTab, SettingTab } from './ui/setting-tab';
 import { FuzzySuggestModal, SuggestModal } from './ui/suggest-modal';
-import { HoverPopover } from './ui/hover-popover';
+import { HoverPopover, PopoverState } from './ui/hover-popover';
 import { FileSystemAdapter } from './vault/data-adapter';
 import { FileManager } from './vault/file-manager';
-import { TAbstractFile, TFile, TFolder } from './vault/files';
+import { TAbstractFile, TExternalFile, TFile, TFolder } from './vault/files';
 import { MetadataCache } from './vault/metadata-cache';
 import { Vault } from './vault/vault';
 import { MarkdownEditView, MarkdownPreviewView, MarkdownView } from './workspace/markdown-view';
@@ -154,6 +161,7 @@ const publicApi = {
   Platform,
   Plugin,
   PluginSettingTab,
+  PopoverState,
   PopoverSuggest,
   ProgressBarComponent,
   Scope,
@@ -168,6 +176,7 @@ const publicApi = {
   SuggestModal,
   TAbstractFile,
   Tasks,
+  TExternalFile,
   TFile,
   TFolder,
   TextAreaComponent,
@@ -195,18 +204,24 @@ const publicApi = {
   arrayBufferToHex,
   base64ToArrayBuffer,
   debounce,
+  displayTooltip,
   editorEditorField,
   editorInfoField,
   editorLivePreviewField,
   editorViewField,
   finishRenderMath,
   getAllTags,
+  getBlobArrayBuffer,
   getFrontMatterInfo,
   getIcon,
   getIconIds,
   getLanguage,
   getLinkpath,
   hexToArrayBuffer,
+  htmlToMarkdown,
+  iterateCacheRefs,
+  iterateRefs,
+  livePreviewState,
   loadMathJax,
   loadMermaid,
   loadPdfJs,
@@ -219,6 +234,7 @@ const publicApi = {
   parseFrontMatterStringArray,
   parseFrontMatterTags,
   parseLinktext,
+  parsePropertyId,
   parseYaml,
   prepareFuzzySearch,
   prepareSimpleSearch,
@@ -235,6 +251,8 @@ const publicApi = {
   setTooltip,
   sortSearchResults,
   stringifyYaml,
+  stripHeading,
+  stripHeadingForLink,
 };
 
 /** Namen, die Bundler und Laufzeit abfragen, ohne dass ein Plugin sie als API nutzt. */

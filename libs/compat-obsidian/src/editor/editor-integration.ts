@@ -4,11 +4,17 @@ import { DisposableGroup, type Disposable, type Workbench } from '@mycel/api-v2'
 import { hasVault, type App } from '../api/app';
 import { markdownViewOf } from '../workspace/internal-view';
 import { MarkdownView } from '../workspace/markdown-view';
-import { editorEditorField, editorInfoField, editorLivePreviewField } from './editor-fields';
+import {
+  editorEditorField,
+  editorInfoField,
+  editorLivePreviewField,
+  livePreviewState,
+} from './editor-fields';
 
 /**
  * Hängt in jeden Markdown-Editor, was Plugins dort erwarten (Bauplan 6.2, Stufe 1): die
- * StateFields `editorInfoField`, `editorEditorField` und `editorLivePreviewField`, die
+ * StateFields `editorInfoField`, `editorEditorField` und `editorLivePreviewField`, das ViewPlugin
+ * `livePreviewState`, die
  * Workspace-Ereignisse `editor-change` bei jeder Änderung des Texts sowie `editor-paste` und
  * `editor-drop` vor dem Einsetzen bzw. Ablegen und die Vorschlagslisten aus
  * `workspace.editorSuggest.suggests`, gelesen bei jeder Prüfung, weil Plugins das Array ändern.
@@ -28,6 +34,7 @@ function editorFieldsFor(app: App, workbench: Workbench): Disposable {
       editorEditorField.init(() => runtime.editorView),
       // Mycel bearbeitet immer mit Live Preview; eine reine Quelltextansicht gibt es nicht.
       editorLivePreviewField.init(() => true),
+      livePreviewState,
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return;
         const info = view();

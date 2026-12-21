@@ -5,7 +5,7 @@ import {
   parseFrontMatterEntry,
   parseFrontMatterTags,
 } from './frontmatter-values';
-import { getLinkpath, parseLinktext, stripHeading } from './link-text';
+import { getLinkpath, parseLinktext, stripHeading, stripHeadingForLink } from './link-text';
 
 describe('parseLinktext', () => {
   it('trennt Pfad und Unterpfad wie in der Plugin-API beschrieben', () => {
@@ -21,6 +21,14 @@ describe('stripHeading', () => {
   it('macht aus Satzzeichen einfachen Leerraum', () => {
     expect(stripHeading('foo!"#$%&()*+,.:;<=>?@^`{|}~\\/[]\\\r\nbar')).toBe('foo bar');
     expect(stripHeading('  Ein   Titel: Teil 2 ')).toBe('Ein Titel Teil 2');
+  });
+});
+
+describe('stripHeadingForLink', () => {
+  it('entfernt nur, was einen Wiki-Link zerbricht', () => {
+    expect(stripHeadingForLink('foo:#|^\\\r\n%%[[]]bar')).toBe('foo bar');
+    expect(stripHeadingForLink('Was? (Teil 2) & mehr!')).toBe('Was? (Teil 2) & mehr!');
+    expect(stripHeadingForLink('Notiz: [Entwurf] 50 %')).toBe('Notiz [Entwurf] 50 %');
   });
 });
 

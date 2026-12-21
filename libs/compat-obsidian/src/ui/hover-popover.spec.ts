@@ -2,7 +2,7 @@
 import { DEFAULT_WAIT_MS } from '@mycel/api-v2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component } from '../api/component';
-import { HoverPopover, type HoverParent } from './hover-popover';
+import { HoverPopover, PopoverState, type HoverParent } from './hover-popover';
 
 describe('HoverPopover', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -23,11 +23,11 @@ describe('HoverPopover', () => {
     const unloaded = vi.spyOn(child, 'onunload');
     popover.addChild(child);
     vi.advanceTimersByTime(DEFAULT_WAIT_MS);
-    expect(popover.state).toBe('shown');
+    expect(popover.state).toBe(PopoverState.Shown);
     expect(popover.hoverEl.isConnected).toBe(true);
 
     popover.hide();
-    expect(popover.state).toBe('hidden');
+    expect(popover.state).toBe(PopoverState.Hidden);
     expect(parent.hoverPopover).toBeNull();
     expect(unloaded).toHaveBeenCalledOnce();
   });
@@ -36,7 +36,21 @@ describe('HoverPopover', () => {
     const parent: HoverParent = { hoverPopover: null };
     const first = new HoverPopover(parent, null, 0, { x: 10, y: 20 });
     const second = new HoverPopover(parent, null, 0, { x: 10, y: 20 });
-    expect(first.state).toBe('hidden');
+    expect(first.state).toBe(PopoverState.Hidden);
     expect(parent.hoverPopover).toBe(second);
+  });
+
+  it('lets subclasses keep their own state, as Hover Editor does', () => {
+    class OwnPopover extends HoverPopover {
+      constructor(parent: HoverParent) {
+        super(parent, null, 0, { x: 0, y: 0 });
+        this.state = PopoverState.Showing;
+      }
+    }
+    const popover = new OwnPopover({ hoverPopover: null });
+    expect(popover.state).toBe(PopoverState.Showing);
+    popover.state = PopoverState.Hiding;
+    expect(popover.state).toBe(PopoverState.Hiding);
+    expect(PopoverState[PopoverState.Hiding]).toBe('Hiding');
   });
 });

@@ -263,10 +263,10 @@ describe('PluginLoader errors', () => {
     const { loader } = setup({
       [`${PLUGIN_DIR}/main.js`]: `
         const obsidian = require('obsidian');
-        const unused = obsidian.htmlToMarkdown;
+        const unused = obsidian.BasesQueryResult;
         module.exports = class extends obsidian.Plugin {};`,
     });
     await loader.load('mycel-sample');
-    expect(loader.missingSymbols()).toEqual(['htmlToMarkdown']);
+    expect(loader.missingSymbols()).toEqual(['BasesQueryResult']);
   });
 });

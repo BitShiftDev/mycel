@@ -29,3 +29,8 @@ export function hexToArrayBuffer(hex: string): ArrayBuffer {
   }
   return bytes.buffer;
 }
+
+/** Liest einen Blob, etwa aus Zwischenablage oder Drag-and-drop, als `ArrayBuffer`. */
+export function getBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  return blob.arrayBuffer();
+}

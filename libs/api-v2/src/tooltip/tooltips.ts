@@ -72,6 +72,16 @@ interface Current {
   readonly timer: ReturnType<typeof setTimeout> | null;
   /** Beobachtet das Dokument, solange der Tooltip steht: Verschwindet das Element, geht er mit. */
   readonly observer: MutationObserver | null;
+  /** Mit {@link Tooltips.display} gezeigt: bleibt, solange die Maus über dem Element ist. */
+  readonly manual?: boolean;
+}
+
+/** Wie ein von Hand gezeigter Tooltip aussieht ({@link Tooltips.display}). */
+export interface TooltipDisplayOptions {
+  readonly placement?: TooltipPlacement;
+  readonly classes?: readonly string[];
+  /** Abstand zum Element in Pixeln. */
+  readonly gap?: number;
 }
 
 /**
@@ -108,6 +118,35 @@ export class Tooltips {
   /** Das Element mit dem Tooltip, der gerade steht; für Tests. */
   get activeTooltip(): HTMLElement | null {
     return this.current?.tooltipEl ?? null;
+  }
+
+  /**
+   * Zeigt sofort einen Tooltip an `target`, auch ohne `aria-label` (`displayTooltip` der
+   * Plugin-API). Er verschwindet wie jeder andere: beim Verlassen des Elements, Klick, Scrollen
+   * oder Escape, und wenn das Element aus dem Dokument fällt.
+   */
+  display(
+    target: HTMLElement,
+    content: string | DocumentFragment,
+    options: TooltipDisplayOptions = {},
+  ): void {
+    this.hide();
+    this.dismissed = null;
+    if (!target.isConnected) return;
+    const tooltipEl = this.render(target, content, {
+      placement: options.placement ?? placementOf(target),
+      classes: options.classes ?? [],
+      gap: options.gap ?? GAP,
+    });
+    if (!tooltipEl) return;
+    this.current = {
+      target,
+      source: 'pointer',
+      tooltipEl,
+      timer: null,
+      observer: this.watch(target),
+      manual: true,
+    };
   }
 
   /** Lauscht in einem Dokument, auch in Popout-Fenstern. */
@@ -164,6 +203,11 @@ export class Tooltips {
   }
 
   private onOver(event: MouseEvent): void {
+    const current = this.current;
+    // Von Hand gezeigt: Bewegungen innerhalb des Elements lassen ihn stehen.
+    if (current?.manual && event.target instanceof Node && current.target.contains(event.target)) {
+      return;
+    }
     const target = this.targetOf(event.target);
     if (target !== this.dismissed) this.dismissed = null;
     if (target && (target === this.current?.target || target === this.dismissed)) return;
@@ -219,36 +263,61 @@ export class Tooltips {
       this.current = null;
       return;
     }
+    const tooltipEl = this.render(target, label, {
+      placement: placementOf(target),
+      classes: (target.getAttribute('data-tooltip-classes') ?? '').split(/\s+/),
+      gap: GAP,
+      hotkey: this.hotkeyOf(target),
+    });
+    this.current = { target, source, tooltipEl, timer: null, observer: this.watch(target) };
+  }
+
+  /** Baut den Tooltip am `body` des Dokuments und setzt ihn neben das Element. */
+  private render(
+    target: HTMLElement,
+    content: string | DocumentFragment,
+    options: {
+      placement: TooltipPlacement;
+      classes: readonly string[];
+      gap: number;
+      hotkey?: string | null;
+    },
+  ): HTMLElement | null {
     const document = target.ownerDocument;
+    if (!document.body) return null;
     const tooltipEl = document.createElement('div');
     tooltipEl.className = 'tooltip';
     tooltipEl.setAttribute('role', 'tooltip');
-    for (const name of (target.getAttribute('data-tooltip-classes') ?? '').split(/\s+/)) {
+    for (const name of options.classes) {
       if (name) tooltipEl.classList.add(name);
     }
     const arrowEl = document.createElement('div');
     arrowEl.className = 'tooltip-arrow';
     const textEl = document.createElement('span');
     textEl.className = 'tooltip-text';
-    textEl.textContent = label;
+    if (typeof content === 'string') textEl.textContent = content;
+    else textEl.append(content);
     tooltipEl.append(arrowEl, textEl);
-    const hotkey = this.hotkeyOf(target);
-    if (hotkey) {
+    if (options.hotkey) {
       const keysEl = document.createElement('kbd');
       keysEl.className = 'tooltip-hotkey';
-      keysEl.textContent = hotkey;
+      keysEl.textContent = options.hotkey;
       tooltipEl.append(keysEl);
     }
     document.body.append(tooltipEl);
-    place(tooltipEl, arrowEl, target, placementOf(target));
+    place(tooltipEl, arrowEl, target, options.placement, options.gap);
+    return tooltipEl;
+  }
 
-    // Verschwindet das Element (Ansicht neu gebaut, Tab geschlossen), geht der Tooltip mit.
+  /** Verschwindet das Element (Ansicht neu gebaut, Tab geschlossen), geht der Tooltip mit. */
+  private watch(target: HTMLElement): MutationObserver {
+    const document = target.ownerDocument;
     const View = document.defaultView?.MutationObserver ?? MutationObserver;
     const observer = new View(() => {
       if (!target.isConnected) this.hide();
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    this.current = { target, source, tooltipEl, timer: null, observer };
+    return observer;
   }
 
   private hotkeyOf(target: HTMLElement): string | null {
@@ -295,6 +364,7 @@ function place(
   arrowEl: HTMLElement,
   target: HTMLElement,
   wanted: TooltipPlacement,
+  gap: number,
 ): void {
   const view = target.ownerDocument.defaultView;
   const width = view?.innerWidth ?? 0;
@@ -303,7 +373,6 @@ function place(
   tooltipEl.style.left = '0px';
   tooltipEl.style.top = '0px';
   const own = tooltipEl.getBoundingClientRect();
-  const gap = GAP;
 
   const fits = (side: TooltipPlacement): boolean => {
     switch (side) {

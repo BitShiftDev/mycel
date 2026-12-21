@@ -35,6 +35,16 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Converter und Linter können Einsetzen und Ablegen im Editor übernehmen.
 - Datums- und Wochentagsnamen erscheinen deutsch, und die Woche beginnt am Montag (Moment folgt
   der Sprache der Oberfläche).
+- Alle Laufzeit-Exporte der Plugin-API außer den Bases-Werten und den Teilen nur für Mobilgeräte:
+  `htmlToMarkdown` (genutzt etwa von QuickAdd, Kanban, Linter, Importer, Excalidraw und Obsidian
+  Git), `displayTooltip`, `stripHeading`, `stripHeadingForLink`, `iterateRefs`,
+  `iterateCacheRefs`, `getBlobArrayBuffer`, `parsePropertyId`, `TExternalFile`, `PopoverState`
+  und `livePreviewState`, über das Latex Suite erkennt, ob gerade mit der Maus markiert wird.
+- Hover Editor lädt seine Editor-Erweiterungen wieder: Views haben jetzt `headerEl`,
+  `titleContainerEl` und `actionsEl`, und eigene Popovers dürfen ihren Zustand selbst setzen.
+- Entprellte Funktionen (`debounce`) laufen mit dem `this` ihres Aufrufs. File Color färbte den
+  Dateibaum vorher nicht und meldete bei jedem Start einen Fehler.
+- Plugins, die `original-fs` laden (Citations), starten wieder.
 
 ## [0.1.0-beta.1] – 2026-12-20
 

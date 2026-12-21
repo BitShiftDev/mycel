@@ -60,6 +60,17 @@ export class TFile extends TAbstractFile {
   }
 }
 
+/**
+ * Datei außerhalb des Vaults (`TExternalFile`, seit API 1.14.4). Mycel öffnet keine solchen
+ * Dateien; die Klasse gibt es, damit Plugins mit `instanceof` prüfen und von ihr erben können.
+ */
+export class TExternalFile extends TFile {
+  /** Der Pfad im Dateisystem; ohne eigenen Ort der Pfad, unter dem die Datei geführt wird. */
+  getRealPath(): string {
+    return this.path;
+  }
+}
+
 export class TFolder extends TAbstractFile {
   /** Direkte Kinder; jeder Zugriff liefert eine frische Liste mit denselben Hüllen. */
   get children(): TAbstractFile[] {

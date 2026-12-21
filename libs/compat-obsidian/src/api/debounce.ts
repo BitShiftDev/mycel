@@ -7,7 +7,9 @@ export interface Debouncer<T extends unknown[], V> {
 
 /**
  * Ruft `cb` erst nach `timeout` ms auf. Mit `resetTimer` verschiebt jeder weitere Aufruf den
- * Zeitpunkt; ohne bleibt der erste Zeitpunkt, und es zählen die letzten Argumente.
+ * Zeitpunkt; ohne bleibt der erste Zeitpunkt, und es zählen die letzten Argumente. `cb` läuft mit
+ * dem `this` des letzten Aufrufs: Plugins legen die entprellte Funktion als Methode ab
+ * (`this.save = debounce(this.saveNow, 500)`) und erwarten darin ihr Plugin.
  */
 export function debounce<T extends unknown[], V>(
   cb: (...args: [...T]) => V,
@@ -16,21 +18,24 @@ export function debounce<T extends unknown[], V>(
 ): Debouncer<T, V> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pendingArgs: [...T] | null = null;
+  let pendingThis: unknown;
 
-  const debounced = ((...args: [...T]) => {
+  const debounced = function (this: unknown, ...args: [...T]) {
     pendingArgs = args;
+    pendingThis = this;
     if (timer !== null && resetTimer) {
       clearTimeout(timer);
       timer = null;
     }
     timer ??= setTimeout(() => debounced.run(), timeout);
     return debounced;
-  }) as Debouncer<T, V>;
+  } as Debouncer<T, V>;
 
   debounced.cancel = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
     pendingArgs = null;
+    pendingThis = undefined;
     return debounced;
   };
 
@@ -39,8 +44,10 @@ export function debounce<T extends unknown[], V>(
     timer = null;
     if (pendingArgs === null) return undefined;
     const args = pendingArgs;
+    const self = pendingThis;
     pendingArgs = null;
-    return cb(...args);
+    pendingThis = undefined;
+    return cb.apply(self, args);
   };
 
   return debounced;

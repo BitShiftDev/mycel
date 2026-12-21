@@ -438,6 +438,20 @@ describe('Plugin views', () => {
     expect(onClick).toHaveBeenCalledOnce();
     expect(button.getAttribute('aria-label')).toBe('Würfeln');
     expect(button.parentElement?.classList.contains('view-actions')).toBe(true);
+    expect(button.parentElement).toBe(view.actionsEl);
+  });
+
+  it('exposes the header elements plugins patch into', async () => {
+    const { plugin, workspace } = await setup();
+    plugin.registerView('counter', (leaf) => new CounterView(leaf));
+    const leaf = workspace.getLeaf();
+    await leaf.setViewState({ type: 'counter' });
+    const view = leaf.view as CounterView;
+    expect(view.headerEl.classList.contains('view-header')).toBe(true);
+    expect(view.headerEl.parentElement).toBe(view.containerEl);
+    expect(view.titleContainerEl.parentElement).toBe(view.headerEl);
+    expect(view.titleEl.parentElement).toBe(view.titleContainerEl);
+    expect(view.actionsEl.classList.contains('view-actions')).toBe(true);
   });
 
   it('opens registered extensions in file views and switches files', async () => {

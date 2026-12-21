@@ -77,6 +77,13 @@ export abstract class ItemView extends View {
   contentEl: HTMLElement;
   /** Inoffiziell (Bauplan 6.2, Stufe 3): der Titel in der Kopfzeile. */
   declare titleEl: HTMLElement;
+  /**
+   * Inoffiziell: Kopfzeile, Titelbereich und Aktionsknöpfe. Plugins hängen dort eigene Elemente
+   * an, Hover Editor etwa ein Icon zum Ziehen, und brechen sonst schon beim Laden der View ab.
+   */
+  declare headerEl: HTMLElement;
+  declare titleContainerEl: HTMLElement;
+  declare actionsEl: HTMLElement;
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
@@ -93,9 +100,12 @@ export abstract class ItemView extends View {
       cls: 'view-header-title',
       parent: titleContainerEl,
     });
-    // Eine Unterklasse mit eigenem `titleEl` (etwa als Getter) behält ihres.
-    if (!('titleEl' in this)) (this as ItemView).titleEl = titleEl;
-    createElement(document, 'div', { cls: 'view-actions', parent: headerEl });
+    const actionsEl = createElement(document, 'div', { cls: 'view-actions', parent: headerEl });
+    // Eine Unterklasse mit eigenen Elementen (etwa als Getter) behält ihre.
+    const own = { headerEl, titleContainerEl, titleEl, actionsEl };
+    for (const [name, el] of Object.entries(own)) {
+      if (!(name in this)) Object.assign(this, { [name]: el });
+    }
     this.contentEl = createElement(document, 'div', {
       cls: 'view-content',
       parent: this.containerEl,
@@ -104,7 +114,8 @@ export abstract class ItemView extends View {
 
   /** Knopf rechts in der Kopfzeile; neue Knöpfe stehen links von den vorhandenen. */
   addAction(icon: string, title: string, callback: (evt: MouseEvent) => unknown): HTMLElement {
-    const actionsEl = this.containerEl.querySelector(':scope > .view-header > .view-actions');
+    const actionsEl =
+      this.actionsEl ?? this.containerEl.querySelector(':scope > .view-header > .view-actions');
     const button = createElement(this.containerEl.ownerDocument, 'button', {
       cls: 'clickable-icon view-action',
       attr: { 'aria-label': title, type: 'button' },
