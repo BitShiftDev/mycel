@@ -11,7 +11,8 @@
     "meaning": "Notiz, Textdatei",
     "idea": "Blatt mit zwei Textzeilen",
     "aliases": [
-      "document"
+      "document",
+      "note-glyph"
     ]
   },
   "file-plus": {
@@ -69,7 +70,8 @@
     "idea": "offenes Blatt, schräger Stift in der Ecke",
     "aliases": [
       "edit",
-      "pen-square"
+      "pen-square",
+      "pen-box"
     ]
   },
   "save": {
@@ -100,13 +102,19 @@
     "wave": 1,
     "group": "Dateien",
     "meaning": "Link",
-    "idea": "zwei schräge, ineinandergreifende Kettenglieder"
+    "idea": "zwei schräge, ineinandergreifende Kettenglieder",
+    "aliases": [
+      "link-glyph"
+    ]
   },
   "image": {
     "wave": 1,
     "group": "Dateien",
     "meaning": "Bild",
-    "idea": "Rahmen mit Sonne und zwei Hügeln"
+    "idea": "Rahmen mit Sonne und zwei Hügeln",
+    "aliases": [
+      "image-file"
+    ]
   },
   "search": {
     "wave": 1,
@@ -148,13 +156,19 @@
     "wave": 1,
     "group": "Navigation",
     "meaning": "Nach oben, einklappen",
-    "idea": "Winkel nach oben"
+    "idea": "Winkel nach oben",
+    "aliases": [
+      "up-chevron-glyph"
+    ]
   },
   "chevron-down": {
     "wave": 1,
     "group": "Navigation",
     "meaning": "Aufklappen, Auswahlliste",
-    "idea": "Winkel nach unten"
+    "idea": "Winkel nach unten",
+    "aliases": [
+      "down-chevron-glyph"
+    ]
   },
   "chevron-left": {
     "wave": 1,
@@ -258,7 +272,8 @@
     "meaning": "Linke Seitenleiste",
     "idea": "Fenster mit schmaler Spalte links",
     "aliases": [
-      "sidebar-left"
+      "sidebar-left",
+      "sidebar"
     ]
   },
   "panel-right": {
@@ -274,13 +289,19 @@
     "wave": 1,
     "group": "Arbeitsbereich",
     "meaning": "Senkrecht teilen",
-    "idea": "Fenster mit Mittellinie senkrecht"
+    "idea": "Fenster mit Mittellinie senkrecht",
+    "aliases": [
+      "columns"
+    ]
   },
   "rows-2": {
     "wave": 1,
     "group": "Arbeitsbereich",
     "meaning": "Waagrecht teilen",
-    "idea": "Fenster mit Mittellinie waagrecht"
+    "idea": "Fenster mit Mittellinie waagrecht",
+    "aliases": [
+      "rows"
+    ]
   },
   "pin": {
     "wave": 1,
@@ -360,7 +381,8 @@
     "meaning": "Hilfe",
     "idea": "Kreis mit Fragezeichen",
     "aliases": [
-      "help-circle"
+      "help-circle",
+      "help"
     ]
   },
   "triangle-alert": {
@@ -397,7 +419,8 @@
     "meaning": "Erfolg",
     "idea": "Kreis mit Haken",
     "aliases": [
-      "check-circle"
+      "check-circle",
+      "check-circle-2"
     ]
   },
   "rotate-ccw": {
@@ -413,7 +436,10 @@
     "wave": 1,
     "group": "Status",
     "meaning": "Neu laden",
-    "idea": "zwei Halbkreise im Uhrzeigersinn mit Pfeilen"
+    "idea": "zwei Halbkreise im Uhrzeigersinn mit Pfeilen",
+    "aliases": [
+      "sync"
+    ]
   },
   "history": {
     "wave": 1,
@@ -425,19 +451,28 @@
     "wave": 1,
     "group": "Inhalt",
     "meaning": "Tag (im Text)",
-    "idea": "schräges Rautenzeichen aus vier Strichen"
+    "idea": "schräges Rautenzeichen aus vier Strichen",
+    "aliases": [
+      "hashtag"
+    ]
   },
   "tag": {
     "wave": 1,
     "group": "Inhalt",
     "meaning": "Tag",
-    "idea": "Anhänger mit Loch, Spitze unten rechts"
+    "idea": "Anhänger mit Loch, Spitze unten rechts",
+    "aliases": [
+      "price-tag-glyph"
+    ]
   },
   "list": {
     "wave": 1,
     "group": "Inhalt",
     "meaning": "Liste",
-    "idea": "drei Punkte mit drei Zeilen"
+    "idea": "drei Punkte mit drei Zeilen",
+    "aliases": [
+      "bullet-list-glyph"
+    ]
   },
   "list-checks": {
     "wave": 1,
@@ -547,7 +582,9 @@
     "meaning": "Kontrollkästchen, Typ „Kontrollkästchen“",
     "idea": "abgerundetes Kästchen mit Haken",
     "aliases": [
-      "check-square"
+      "check-square",
+      "checkbox-glyph",
+      "check-square-2"
     ]
   },
   "bookmark": {
@@ -625,7 +662,8 @@
     "meaning": "Rückgängig",
     "idea": "Pfeil nach links, der in weitem Bogen zurückführt",
     "aliases": [
-      "undo"
+      "undo",
+      "undo-glyph"
     ]
   },
   "redo-2": {
@@ -649,7 +687,8 @@
     "meaning": "Raster",
     "idea": "Quadrat mit je zwei Linien quer und hoch",
     "aliases": [
-      "grid"
+      "grid",
+      "grid-3-x-3"
     ]
   },
   "table": {
@@ -663,5 +702,670 @@
     "group": "Dateien",
     "meaning": "Lokaler Datenträger, läuft ohne Netz",
     "idea": "flaches Laufwerk mit Anzeigepunkt und Schlitz in der Front"
+  },
+  "text-align-start": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Text linksbündig",
+    "idea": "drei Zeilen, linksbündig, die mittlere am kürzesten",
+    "aliases": [
+      "text",
+      "align-left"
+    ]
+  },
+  "text-align-center": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Text zentriert",
+    "idea": "drei Zeilen, mittig ausgerichtet",
+    "aliases": [
+      "align-center"
+    ]
+  },
+  "text-align-end": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Text rechtsbündig",
+    "idea": "drei Zeilen, rechtsbündig",
+    "aliases": [
+      "align-right"
+    ]
+  },
+  "text-wrap": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Zeilenumbruch",
+    "idea": "Zeile, die rechts im Bogen in die nächste Zeile zurückläuft, mit Pfeilspitze",
+    "aliases": [
+      "wrap-text"
+    ]
+  },
+  "list-ordered": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Nummerierte Liste",
+    "idea": "Ziffern 1 und 2 aus Strichen, daneben je eine Zeile",
+    "aliases": [
+      "number-list-glyph"
+    ]
+  },
+  "list-plus": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Listeneintrag hinzufügen",
+    "idea": "drei Zeilen, die unterste kurz, daneben ein Plus"
+  },
+  "list-todo": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Aufgabenliste",
+    "idea": "oben ein Haken, unten ein leeres Kästchen, daneben je eine Zeile"
+  },
+  "list-start": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Zum Listenanfang",
+    "idea": "drei Zeilen, links ein Pfeil nach oben"
+  },
+  "list-end": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Zum Listenende",
+    "idea": "drei Zeilen, links ein Pfeil nach unten"
+  },
+  "list-indent-increase": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Einrücken",
+    "idea": "Zeilen oben und unten voll, dazwischen eingerückt, links eine Spitze nach rechts",
+    "aliases": [
+      "indent",
+      "indent-increase"
+    ]
+  },
+  "list-indent-decrease": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Ausrücken",
+    "idea": "Zeilen oben und unten voll, dazwischen eingerückt, links eine Spitze nach links",
+    "aliases": [
+      "indent-decrease",
+      "outdent"
+    ]
+  },
+  "quote": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Zitat",
+    "idea": "zwei öffnende Anführungszeichen: Kopf unten, Schweif nach oben rechts",
+    "aliases": [
+      "quote-glyph"
+    ]
+  },
+  "code": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Code",
+    "idea": "spitze Klammern auf und zu",
+    "aliases": [
+      "code-glyph"
+    ]
+  },
+  "brackets": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Eckige Klammern",
+    "idea": "zwei eckige Klammern",
+    "aliases": [
+      "bracket-glyph"
+    ]
+  },
+  "sigma": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Summe, Formel",
+    "idea": "Summenzeichen mit kurzen Endstrichen"
+  },
+  "square-sigma": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Formel einfügen",
+    "idea": "abgerundetes Quadrat mit kleinem Summenzeichen",
+    "aliases": [
+      "sigma-square"
+    ]
+  },
+  "square-code": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Codeblock",
+    "idea": "abgerundetes Quadrat mit spitzen Klammern",
+    "aliases": [
+      "code-square"
+    ]
+  },
+  "separator-horizontal": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Trennlinie",
+    "idea": "waagerechte Linie, Pfeile nach oben und unten davon weg"
+  },
+  "separator-vertical": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Senkrechte Trennung",
+    "idea": "senkrechte Linie, Pfeile nach links und rechts davon weg"
+  },
+  "link-horizontal": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Verknüpfung (waagerecht)",
+    "idea": "zwei offene Kettenglieder mit Steg dazwischen",
+    "aliases": [
+      "link-2"
+    ]
+  },
+  "link-broken": {
+    "wave": 4,
+    "group": "Inhalt",
+    "meaning": "Verknüpfung lösen",
+    "idea": "zwei offene Kettenglieder ohne Steg, oben und unten kurze Bruchstriche",
+    "aliases": [
+      "unlink"
+    ]
+  },
+  "highlighter": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Hervorheben",
+    "idea": "schräger Textmarker mit Keilspitze, darunter ein Strich",
+    "aliases": [
+      "highlight-glyph"
+    ]
+  },
+  "eraser": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Radieren, Formatierung entfernen",
+    "idea": "schräger Radiergummi mit Trennlinie, rechts unten eine Grundlinie"
+  },
+  "pen-line": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Bearbeiten (Stift mit Linie)",
+    "idea": "schräger Stift, rechts daneben eine Schreiblinie",
+    "aliases": [
+      "edit-3"
+    ]
+  },
+  "paintbrush": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Gestalten, Farbe",
+    "idea": "Pinsel schräg mit Zwinge und spitz zulaufenden Borsten"
+  },
+  "scissors": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Ausschneiden",
+    "idea": "Schere: zwei Griffringe links, gekreuzte Klingen nach rechts"
+  },
+  "text-cursor-input": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Eingabefeld",
+    "idea": "Eingabefeld, rechts durchbrochen von einer Schreibmarke"
+  },
+  "clipboard": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Zwischenablage",
+    "idea": "Klemmbrett mit Klammer oben"
+  },
+  "clipboard-paste": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Einfügen",
+    "idea": "Klemmbrett mit Pfeil nach unten"
+  },
+  "clipboard-copy": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "In die Zwischenablage kopieren",
+    "idea": "Klemmbrett, rechts offen, ein Pfeil zeigt von außen hinein"
+  },
+  "clipboard-type": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Als Text einfügen",
+    "idea": "Klemmbrett mit kleinem T"
+  },
+  "clipboard-list": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Liste aus der Zwischenablage",
+    "idea": "Klemmbrett mit drei Zeilen"
+  },
+  "clipboard-check": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Kopiert, erledigt",
+    "idea": "Klemmbrett mit Haken"
+  },
+  "copy-plus": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Duplizieren",
+    "idea": "zwei versetzte Karten, auf der vorderen ein Plus"
+  },
+  "move": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Verschieben",
+    "idea": "Kreuz mit Pfeilspitzen in alle vier Richtungen"
+  },
+  "minimize-2": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Verkleinern",
+    "idea": "zwei Pfeile von den Ecken zur Mitte, Spitzen innen"
+  },
+  "check-check": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Alles erledigt, gelesen",
+    "idea": "zwei versetzte Haken"
+  },
+  "loader-circle": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Lädt",
+    "idea": "Kreisbogen über drei Viertel, offen oben rechts",
+    "aliases": [
+      "loader-2"
+    ]
+  },
+  "circle-minus": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Entfernen",
+    "idea": "Kreis mit waagerechtem Strich",
+    "aliases": [
+      "minus-circle"
+    ]
+  },
+  "circle-arrow-up": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Nach oben",
+    "idea": "Kreis mit Pfeil nach oben",
+    "aliases": [
+      "arrow-up-circle"
+    ]
+  },
+  "circle-exclamation-point": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Hinweis, Fehler",
+    "idea": "Kreis mit Ausrufezeichen",
+    "aliases": [
+      "alert-circle",
+      "circle-alert"
+    ]
+  },
+  "square-plus": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Hinzufügen (Kästchen)",
+    "idea": "abgerundetes Quadrat mit Plus",
+    "aliases": [
+      "plus-square"
+    ]
+  },
+  "square-x": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Schließen (Kästchen)",
+    "idea": "abgerundetes Quadrat mit Kreuz",
+    "aliases": [
+      "x-square",
+      "cross-in-box"
+    ]
+  },
+  "square-dashed": {
+    "wave": 4,
+    "group": "Bearbeiten",
+    "meaning": "Auswahlrahmen",
+    "idea": "abgerundetes Quadrat aus Ecken und kurzen Strichen",
+    "aliases": [
+      "box-select"
+    ]
+  },
+  "eye-off": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Ausblenden",
+    "idea": "Auge, schräg durchgestrichen"
+  },
+  "pin-off": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Lösen",
+    "idea": "Pinnadel, schräg durchgestrichen"
+  },
+  "bell": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Erinnerung, Benachrichtigung",
+    "idea": "Glocke mit Knauf und Klöppel"
+  },
+  "bell-off": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Benachrichtigungen aus",
+    "idea": "Glocke, schräg durchgestrichen"
+  },
+  "star": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Favorit",
+    "idea": "fünfzackiger Stern"
+  },
+  "sparkles": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Neu, automatisch",
+    "idea": "großer vierzackiger Funke mit eingezogenen Flanken, zwei kleine Kreuze",
+    "aliases": [
+      "stars"
+    ]
+  },
+  "zap": {
+    "wave": 4,
+    "group": "Status",
+    "meaning": "Schnell, Aktion",
+    "idea": "Blitz"
+  },
+  "files": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Mehrere Dateien",
+    "idea": "Blatt mit Ecke, dahinter links unten die Kante eines zweiten",
+    "aliases": [
+      "documents"
+    ]
+  },
+  "file-plus-corner": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Neue Datei (Plus an der Ecke)",
+    "idea": "Blatt, unten links offen, dort ein Plus",
+    "aliases": [
+      "file-plus-2"
+    ]
+  },
+  "file-search": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "In Dateien suchen",
+    "idea": "Blatt, unten rechts davor eine Lupe"
+  },
+  "file-clock": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Dateiverlauf",
+    "idea": "Blatt, unten rechts davor eine Uhr"
+  },
+  "file-output": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Exportieren",
+    "idea": "Blatt, rechts offen, ein Pfeil zeigt hinaus"
+  },
+  "folder-tree": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Ordnerbaum",
+    "idea": "senkrechter Stamm mit zwei Abzweigen zu kleinen Ordnern"
+  },
+  "folder-input": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "In Ordner verschieben",
+    "idea": "Ordner, links offen, ein Pfeil zeigt hinein"
+  },
+  "import": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Importieren",
+    "idea": "Ablage unten, ein Pfeil kommt von oben links im Bogen hinein"
+  },
+  "archive": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Archivieren",
+    "idea": "Kiste mit überstehendem Deckel und Griffleiste"
+  },
+  "box": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Paket, Behälter",
+    "idea": "Würfel in Schrägansicht"
+  },
+  "database": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Datenbank",
+    "idea": "Zylinder mit Fuge in der Mitte"
+  },
+  "paperclip": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Anhang",
+    "idea": "schräge Büroklammer: äußerer Bogen unten, innerer Bogen oben, Enden rechts und in der Mitte"
+  },
+  "image-plus": {
+    "wave": 4,
+    "group": "Dateien",
+    "meaning": "Bild einfügen",
+    "idea": "Bildrahmen mit Sonne und Bergen, oben rechts offen, dort ein Plus"
+  },
+  "funnel": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Filtern",
+    "idea": "Trichter mit schmalem Auslauf",
+    "aliases": [
+      "filter"
+    ]
+  },
+  "house": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Startseite",
+    "idea": "Haus mit Satteldach und Tür",
+    "aliases": [
+      "home"
+    ]
+  },
+  "map-pin": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Ort",
+    "idea": "Kartennadel mit Loch"
+  },
+  "arrow-up-to-line": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Zum Anfang",
+    "idea": "Pfeil nach oben gegen eine Linie"
+  },
+  "arrow-down-to-line": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Zum Ende",
+    "idea": "Pfeil nach unten gegen eine Linie"
+  },
+  "chevrons-up": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Ganz nach oben, alles einklappen",
+    "idea": "zwei Winkel nach oben übereinander"
+  },
+  "chevrons-down": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Ganz nach unten, alles ausklappen",
+    "idea": "zwei Winkel nach unten übereinander"
+  },
+  "chevrons-right": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Weiter, ans Ende",
+    "idea": "zwei Winkel nach rechts nebeneinander"
+  },
+  "repeat": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Wiederholen",
+    "idea": "zwei Pfeile im Rechteck-Kreislauf"
+  },
+  "git-branch": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Zweig, Version",
+    "idea": "Stamm mit zwei Knoten, ein dritter Knoten zweigt im Bogen ab"
+  },
+  "network": {
+    "wave": 4,
+    "group": "Navigation",
+    "meaning": "Netz, Verbindungen",
+    "idea": "ein Kasten oben, zwei unten, verbunden über eine Gabel"
+  },
+  "layout-grid": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Rasteransicht",
+    "idea": "vier gleich große abgerundete Kacheln"
+  },
+  "layout-template": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Vorlage, Layout",
+    "idea": "breiter Balken oben, darunter eine breite und eine schmale Kachel"
+  },
+  "square-kanban": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Kanban-Board",
+    "idea": "abgerundetes Quadrat mit drei senkrechten Balken unterschiedlicher Länge",
+    "aliases": [
+      "kanban-square"
+    ]
+  },
+  "table-properties": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Tabelleneigenschaften",
+    "idea": "Tabelle mit schmaler Namensspalte und drei Zeilen"
+  },
+  "layers": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Ebenen",
+    "idea": "drei gestapelte Rauten, nur die oberste geschlossen",
+    "aliases": [
+      "layers-3"
+    ]
+  },
+  "send-to-back": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Nach hinten",
+    "idea": "zwei Kacheln an den Ecken vorn, die mittlere dahinter verdeckt"
+  },
+  "bring-to-front": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Nach vorn",
+    "idea": "mittlere Kachel vorn, die an den Ecken dahinter verdeckt"
+  },
+  "grip-vertical": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Ziehen",
+    "idea": "sechs Punkte in zwei Spalten"
+  },
+  "settings-2": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Einstellungen (Regler)",
+    "idea": "zwei waagerechte Linien mit je einem Ring an versetzter Stelle"
+  },
+  "sliders-horizontal": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Regler",
+    "idea": "drei waagerechte Linien, jede mit einem kurzen senkrechten Schieber"
+  },
+  "wrench": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Werkzeug, Einstellungen",
+    "idea": "Maulschlüssel schräg, Maul oben rechts"
+  },
+  "shapes": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Formen",
+    "idea": "Kreis oben links, Quadrat oben rechts, Dreieck unten"
+  },
+  "message-square": {
+    "wave": 4,
+    "group": "Arbeitsbereich",
+    "meaning": "Kommentar, Chat",
+    "idea": "Sprechblase mit Spitze unten links"
+  },
+  "calendar-days": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Kalender mit Tagen",
+    "idea": "Kalenderblatt mit sechs Tagespunkten"
+  },
+  "calendar-range": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Zeitraum",
+    "idea": "Kalenderblatt mit Strecke zwischen zwei Endstrichen"
+  },
+  "calendar-clock": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Termin mit Uhrzeit",
+    "idea": "Kalenderblatt, unten rechts davor eine Uhr"
+  },
+  "calendar-plus": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Termin hinzufügen",
+    "idea": "Kalenderblatt mit Plus"
+  },
+  "calendar-minus": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Termin entfernen",
+    "idea": "Kalenderblatt mit Minus"
+  },
+  "calendar-check": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Termin erledigt",
+    "idea": "Kalenderblatt mit Haken"
+  },
+  "calendar-x": {
+    "wave": 4,
+    "group": "Kalender",
+    "meaning": "Termin abgesagt",
+    "idea": "Kalenderblatt mit Kreuz"
   }
 }

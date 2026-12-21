@@ -45,6 +45,10 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Entprellte Funktionen (`debounce`) laufen mit dem `this` ihres Aufrufs. File Color färbte den
   Dateibaum vorher nicht und meldete bei jedem Start einen Fehler.
 - Plugins, die `original-fs` laden (Citations), starten wieder.
+- 95 weitere Icons, damit Plugin-Knöpfe, Menüs und Befehle ein Bild zeigen statt des leeren
+  Platzhalters: unter anderem Filter, Textmarker, Radierer, Zwischenablage, Kalender-Varianten,
+  Stern, Glocke, Ebenen, Datenbank und Schraubenschlüssel. Ältere Icon-Namen, die Plugins noch
+  verwenden (`home`, `filter`, `wrap-text`, `hashtag`, `sync` …), führen zum passenden Icon.
 
 ## [0.1.0-beta.1] – 2026-12-20
 
