@@ -92,7 +92,7 @@ export function createNewTabContent(options: NewTabOptions): EmptyViewContent {
     for (const action of options.actions) {
       const command = options.commands.get(action.commandId);
       if (!command) continue;
-      const hotkey = command.hotkeys?.[0];
+      const hotkey = options.commands.hotkeysOf(command.id)[0];
       listEl.append(
         actionButton(
           document,

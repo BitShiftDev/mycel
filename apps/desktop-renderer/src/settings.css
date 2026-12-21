@@ -342,6 +342,7 @@
 .setting-item-control input[type='text'],
 .setting-item-control input[type='password'],
 .setting-item-control input[type='number'],
+.setting-item-control input[type='search'],
 .setting-item-control input:not([type]),
 .setting-item-control textarea,
 .setting-item-control select,
@@ -589,4 +590,52 @@
 
 .mycel-about-tagline {
   color: var(--text-muted);
+}
+
+/*
+ * Tab „Tastenkürzel“: Kürzel als Chips mit Entfernen-Knopf (`setting-hotkey`,
+ * `setting-delete-hotkey`, Klassen wie beim Vorbild, damit Themes sie treffen).
+ */
+.setting-command-hotkeys {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.setting-hotkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.setting-hotkey.mod-empty {
+  padding-right: 8px;
+  color: var(--text-muted);
+}
+
+.setting-hotkey.mod-active,
+.mycel-hotkey-toolbar button.mod-active {
+  padding-right: 8px;
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+}
+
+.setting-delete-hotkey.clickable-icon {
+  padding: 2px;
+  --icon-size: 14px;
+}
+
+.setting-item.is-conflict .setting-item-description {
+  color: var(--text-warning);
+}
+
+.mycel-hotkey-toolbar input[type='search'] {
+  width: 220px;
 }

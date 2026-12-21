@@ -253,7 +253,7 @@ export class Tooltips {
 
   private hotkeyOf(target: HTMLElement): string | null {
     const id = target.getAttribute('data-tooltip-command');
-    const hotkey = id ? this.commands?.get(id)?.hotkeys?.[0] : undefined;
+    const hotkey = id ? this.commands?.hotkeysOf(id)[0] : undefined;
     return hotkey ? formatHotkey(hotkey, this.isMac) : null;
   }
 }

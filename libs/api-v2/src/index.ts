@@ -217,6 +217,7 @@ export {
   hotkeyId,
   keyContextOf,
   matchesHotkey,
+  normalizeKey,
   type Hotkey,
   type KeyContext,
   type Modifier,

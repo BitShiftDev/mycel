@@ -8,6 +8,12 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ### Plugins
 
+- Eigene Tastenkürzel: Mycel übernimmt die Kürzel aus `.obsidian/hotkeys.json`, auch die für
+  Befehle von Community-Plugins, und der neue Tab „Tastenkürzel“ in den Einstellungen legt sie für
+  jeden Befehl fest. Doppelt belegte Kürzel stehen mit dem anderen Befehl in Klartext da, Suche
+  geht auch per Tastendruck, Entfernen lässt sich zurücknehmen. Gespeichert wird in
+  `.mycel/hotkeys.json`; Obsidians Datei bleibt unverändert. Plugins wie Commander, Iconic und
+  PDF++ sehen die Kürzel über `app.hotkeyManager`.
 - Untermenüs in Kontextmenüs (`setSubmenu`): Bei Plugins wie Note Toolbar, Better Export PDF,
   Image Converter oder Copilot ging das Menü vorher gar nicht auf. Untermenüs öffnen beim
   Überfahren, per Klick und mit Pfeil nach rechts.

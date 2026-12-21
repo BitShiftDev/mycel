@@ -58,7 +58,8 @@ export class SlashCommandSuggest extends EditorSuggest<CommandMatch> {
   }
 
   protected renderSuggestion(value: CommandMatch, el: HTMLElement): void {
-    renderCommandSuggestion(value, el, this.workbench.keymap.isMac);
+    const { commands, keymap } = this.workbench;
+    renderCommandSuggestion(value, el, keymap.isMac, commands.hotkeysOf(value.command.id));
   }
 
   protected selectSuggestion(

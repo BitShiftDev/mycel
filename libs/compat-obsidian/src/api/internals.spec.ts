@@ -105,7 +105,7 @@ describe('Interna für Plugins (Stufe 3)', () => {
     });
     expect(app.hotkeyManager.getDefaultHotkeys('a')).toEqual([{ modifiers: ['Mod'], key: 'k' }]);
     app.hotkeyManager.addDefaultHotkeys('b', [{ modifiers: ['Shift'], key: 'x' }]);
-    expect(app.hotkeyManager.printHotkeyForCommand('b')).toBe('Shift + x');
+    expect(app.hotkeyManager.printHotkeyForCommand('b')).toMatch(/^(Umschalt\+X|⇧X)$/);
     expect(app.keymap.getRootScope()).toBe(app.scope);
 
     workbench.views.register('bild', () => {

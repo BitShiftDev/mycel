@@ -93,6 +93,7 @@ export {
   type SpellcheckControl,
 } from './spellcheck/spellcheck-bridge';
 export { spellcheckPlugin } from './spellcheck/spellcheck-plugin';
+export { hotkeysPlugin, HOTKEYS_TAB_ID, OPEN_HOTKEYS_COMMAND } from './hotkeys/hotkeys-plugin';
 export {
   collectIssueReportSections,
   ERROR_LOG,

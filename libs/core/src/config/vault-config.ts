@@ -3,6 +3,12 @@ import { normalizePath } from '../vault/normalize-path';
 import type { VaultAdapter } from '../vault/vault-adapter';
 import type { VaultChange } from '../vault/vault-ipc';
 import { reservedPropertyType, type PropertyType } from '../properties/property-types';
+import {
+  hotkeyBindingToJson,
+  mergeHotkeyFiles,
+  type HotkeyBinding,
+  type HotkeyTable,
+} from './hotkeys';
 
 /** Konfigurationsordner, den Obsidian und damit Plugins und Themes erwarten (Bauplan 7). */
 export const DEFAULT_CONFIG_DIR = '.obsidian';
@@ -67,11 +73,15 @@ interface ConfigFiles {
   types: JsonObject;
   /** `<ownDir>/types.json`: in Mycel festgelegte Typen; gewinnen. */
   ownTypes: JsonObject;
+  /** `<configDir>/hotkeys.json`: eigene Tastenkürzel, wie Obsidian sie gespeichert hat. */
+  hotkeys: JsonObject;
+  /** `<ownDir>/hotkeys.json`: in Mycel festgelegte Kürzel; gewinnen. */
+  ownHotkeys: JsonObject;
 }
 
 type ConfigFileKey = keyof ConfigFiles;
 /** Dateien, die Mycel selbst schreibt, alle im eigenen Ordner. */
-type OwnFileKey = 'ownAppearance' | 'ownTypes';
+type OwnFileKey = 'ownAppearance' | 'ownTypes' | 'ownHotkeys';
 
 const FILE_NAMES: Record<ConfigFileKey, readonly [inOwnDir: boolean, name: string]> = {
   app: [false, 'app.json'],
@@ -79,6 +89,8 @@ const FILE_NAMES: Record<ConfigFileKey, readonly [inOwnDir: boolean, name: strin
   ownAppearance: [true, 'appearance.json'],
   types: [false, 'types.json'],
   ownTypes: [true, 'types.json'],
+  hotkeys: [false, 'hotkeys.json'],
+  ownHotkeys: [true, 'hotkeys.json'],
 };
 
 const EMPTY_FILES: ConfigFiles = {
@@ -87,6 +99,8 @@ const EMPTY_FILES: ConfigFiles = {
   ownAppearance: {},
   types: {},
   ownTypes: {},
+  hotkeys: {},
+  ownHotkeys: {},
 };
 
 /**
@@ -193,15 +207,16 @@ function typesFromJson(json: JsonObject): Map<string, PropertyType> {
 }
 
 /**
- * Konfiguration eines Vaults: liest `app.json`, `appearance.json`, `types.json` und die
- * Einstellungen der Kern-Plugins (`daily-notes.json` …) aus `.obsidian/` und legt darüber, was der
- * Nutzer in Mycel geändert hat (gleichnamige Dateien in `.mycel/`).
+ * Konfiguration eines Vaults: liest `app.json`, `appearance.json`, `types.json`, `hotkeys.json`
+ * und die Einstellungen der Kern-Plugins (`daily-notes.json` …) aus `.obsidian/` und legt darüber,
+ * was der Nutzer in Mycel geändert hat (gleichnamige Dateien in `.mycel/`).
  *
  * Mycel schreibt nur in den eigenen Ordner, damit Obsidian im selben Vault seine Einstellungen
  * behält (Bauplan 7 und 11, „Paralleler Einsatz“). Änderungen von außen kommen über
  * {@link handleChanges}; Listener erfahren nur von tatsächlich geänderten Werten, und zwar getrennt:
  * {@link on} für Einstellungen und Darstellung, {@link onPropertyTypes} für Eigenschaftstypen,
- * {@link onPluginOptions} für die Einstellungen der Kern-Plugins.
+ * {@link onPluginOptions} für die Einstellungen der Kern-Plugins, {@link onHotkeys} für die
+ * eigenen Tastenkürzel.
  */
 export class VaultConfig {
   readonly configDir: string;
@@ -210,6 +225,7 @@ export class VaultConfig {
   private readonly changes = new Emitter<void>();
   private readonly typeChanges = new Emitter<void>();
   private readonly pluginChanges = new Emitter<string>();
+  private readonly hotkeyChanges = new Emitter<void>();
   private readonly pluginIds: readonly string[];
   private pluginFiles = new Map<string, PluginConfigFiles>();
   /** Eigene Schreibvorgänge nacheinander, damit die Datei immer den letzten Stand hat. */
@@ -300,6 +316,31 @@ export class VaultConfig {
   }
 
   /**
+   * Eigene Tastenkürzel je Befehl: die aus `.mycel/hotkeys.json` über denen aus
+   * `.obsidian/hotkeys.json`. Befehle ohne Eintrag haben ihre Vorgabe; eine leere Liste heißt
+   * „kein Kürzel“.
+   */
+  get hotkeys(): HotkeyTable {
+    return mergeHotkeyFiles(this.files.hotkeys, this.files.ownHotkeys);
+  }
+
+  /**
+   * Legt die eigenen Kürzel eines Befehls fest und schreibt sie nach `.mycel/hotkeys.json`;
+   * `null` setzt ihn auf seine Vorgabe zurück. Steht der Befehl in `.obsidian/hotkeys.json`,
+   * merkt sich die eigene Datei dafür `null`, weil Mycel Obsidians Datei nicht ändert.
+   */
+  setHotkeys(id: string, hotkeys: readonly HotkeyBinding[] | null): Promise<void> {
+    const before = JSON.stringify([...this.hotkeys]);
+    const own = { ...this.files.ownHotkeys };
+    if (hotkeys !== null) own[id] = hotkeys.map(hotkeyBindingToJson);
+    else if (Object.hasOwn(this.files.hotkeys, id)) own[id] = null;
+    else delete own[id];
+    this.files = { ...this.files, ownHotkeys: own };
+    if (JSON.stringify([...this.hotkeys]) !== before) this.hotkeyChanges.emit();
+    return this.writeOwn('ownHotkeys');
+  }
+
+  /**
    * Einstellungen eines Kern-Plugins im Format seiner `<id>.json`: die eigenen über denen aus
    * `.obsidian/`, roh und als Kopie. Leer für Kern-Plugins ohne Einstellungsdatei.
    */
@@ -352,11 +393,14 @@ export class VaultConfig {
       (key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]),
     );
     const typesBefore = JSON.stringify([...this.propertyTypes]);
+    const hotkeysBefore = JSON.stringify([...this.hotkeys]);
     this.files = next;
     const typesChanged = JSON.stringify([...this.propertyTypes]) !== typesBefore;
+    const hotkeysChanged = JSON.stringify([...this.hotkeys]) !== hotkeysBefore;
     if (settingsChanged) this.changes.emit();
     if (typesChanged) this.typeChanges.emit();
-    return settingsChanged || typesChanged || pluginsChanged;
+    if (hotkeysChanged) this.hotkeyChanges.emit();
+    return settingsChanged || typesChanged || hotkeysChanged || pluginsChanged;
   }
 
   /** Meldet geänderte Einstellungen und Darstellung, egal ob aus Mycel oder von außen. */
@@ -367,6 +411,11 @@ export class VaultConfig {
   /** Meldet geänderte Typen der Eigenschaften, egal ob aus Mycel oder von außen. */
   onPropertyTypes(listener: () => void): Unsubscribe {
     return this.typeChanges.on(listener);
+  }
+
+  /** Meldet geänderte eigene Tastenkürzel, egal ob aus Mycel oder von außen. */
+  onHotkeys(listener: () => void): Unsubscribe {
+    return this.hotkeyChanges.on(listener);
   }
 
   /** Meldet die ID eines Kern-Plugins, dessen Einstellungen sich geändert haben. */

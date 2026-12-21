@@ -5,6 +5,7 @@ import {
   renderMatches,
   sortSearchResults,
   type CommandDefinition,
+  type Hotkey,
   type SearchResult,
   type Workbench,
 } from '@mycel/api-v2';
@@ -58,6 +59,7 @@ export function renderCommandSuggestion(
   { command, match }: CommandMatch,
   el: HTMLElement,
   isMac: boolean,
+  hotkeys: readonly Hotkey[] = command.hotkeys ?? [],
 ): void {
   const document = el.ownerDocument;
   el.classList.add('mod-complex');
@@ -69,7 +71,6 @@ export function renderCommandSuggestion(
   contentEl.append(titleEl);
   el.append(contentEl);
 
-  const hotkeys = command.hotkeys ?? [];
   if (hotkeys.length === 0) return;
   const auxEl = document.createElement('div');
   auxEl.className = 'suggestion-aux';
@@ -106,7 +107,8 @@ class CommandPaletteModal extends PromptModal<CommandMatch> {
   }
 
   protected renderSuggestion(value: CommandMatch, el: HTMLElement): void {
-    renderCommandSuggestion(value, el, this.workbench.keymap.isMac);
+    const { commands, keymap } = this.workbench;
+    renderCommandSuggestion(value, el, keymap.isMac, commands.hotkeysOf(value.command.id));
   }
 
   protected onChooseSuggestion({ command }: CommandMatch): void {

@@ -93,6 +93,15 @@ export {
   type ThemeManifest,
 } from './config/css-files';
 export {
+  hotkeyBindingToJson,
+  mergeHotkeyFiles,
+  parseHotkeyBinding,
+  parseHotkeyFile,
+  type HotkeyBinding,
+  type HotkeyModifier,
+  type HotkeyTable,
+} from './config/hotkeys';
+export {
   appearanceFromJson,
   appearanceToJson,
   CORE_PLUGIN_CONFIG_IDS,

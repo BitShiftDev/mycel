@@ -23,6 +23,7 @@ import {
   footnotesPlugin,
   GRAPH_LAYOUT_FACTORY,
   graphPlugin,
+  hotkeysPlugin,
   issueReportPlugin,
   localGraphPlugin,
   markdownEditorPlugin,
@@ -115,6 +116,8 @@ export const appConfig: ApplicationConfig = {
         settingsPlugin,
         vaultSwitcherPlugin,
         appearancePlugin,
+        // Tab „Tastenkürzel“ hinter „Darstellung“.
+        hotkeysPlugin,
         colorRolesPlugin,
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.
         dailyNotesPlugin,

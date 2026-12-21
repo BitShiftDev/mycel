@@ -247,3 +247,60 @@ describe('VaultConfig: Einstellungen der Kern-Plugins', () => {
     ).toBe(false);
   });
 });
+
+describe('VaultConfig: Tastenkürzel', () => {
+  const bold = { modifiers: ['Mod'], key: 'B' };
+
+  it('legt .mycel/hotkeys.json über .obsidian/hotkeys.json, null hebt einen Eintrag auf', async () => {
+    const { config } = await loaded({
+      '.obsidian/hotkeys.json': JSON.stringify({
+        'a:eins': [bold],
+        'a:zwei': [{ modifiers: ['Alt'], key: '2' }],
+        'a:leer': [],
+      }),
+      '.mycel/hotkeys.json': JSON.stringify({ 'a:zwei': null, 'a:drei': [bold] }),
+    });
+    expect([...config.hotkeys]).toEqual([
+      ['a:eins', [bold]],
+      ['a:leer', []],
+      ['a:drei', [bold]],
+    ]);
+  });
+
+  it('schreibt nur nach .mycel und merkt sich das Zurücksetzen gegen Obsidians Datei', async () => {
+    const { adapter, config } = await loaded({
+      '.obsidian/hotkeys.json': JSON.stringify({ 'a:eins': [bold] }),
+    });
+    const listener = vi.fn();
+    config.onHotkeys(listener);
+
+    await config.setHotkeys('a:zwei', [{ modifiers: ['Mod', 'Shift'], key: 'K' }]);
+    await config.setHotkeys('a:eins', null);
+    await config.setHotkeys('a:zwei', null);
+
+    expect(JSON.parse(await adapter.read('.mycel/hotkeys.json'))).toEqual({ 'a:eins': null });
+    expect(JSON.parse(await adapter.read('.obsidian/hotkeys.json'))).toEqual({ 'a:eins': [bold] });
+    expect(config.hotkeys.size).toBe(0);
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it('übergeht unlesbare Kürzel und folgt Änderungen von außen', async () => {
+    const { adapter, config } = await loaded({
+      '.obsidian/hotkeys.json': JSON.stringify({
+        'a:eins': [bold, { modifiers: ['Hyper'], key: 'X' }, { key: '' }, 'B'],
+        'a:kaputt': 'Mod+B',
+      }),
+    });
+    expect([...config.hotkeys]).toEqual([['a:eins', [bold]]]);
+    const listener = vi.fn();
+    config.onHotkeys(listener);
+    expect(config.affects('.obsidian/hotkeys.json')).toBe(true);
+
+    await adapter.write('.obsidian/hotkeys.json', JSON.stringify({ 'a:eins': [] }));
+    expect(await config.handleChanges([{ type: 'update', path: '.obsidian/hotkeys.json' }])).toBe(
+      true,
+    );
+    expect(config.hotkeys.get('a:eins')).toEqual([]);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+});

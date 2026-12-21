@@ -146,6 +146,10 @@ export class Workbench {
     this.editorContextMenu = new EditorContextMenu({ icons: this.icons });
     this.activeEditor = new ActiveEditor(this.editorExtensions);
     this.config = options.config ?? new VaultConfig(this.vault);
+    // Eigene Kürzel aus `hotkeys.json` gelten für Keymap, Befehlspalette und Tooltips.
+    const config = this.config;
+    this.commands.setCustomHotkeys(config.hotkeys);
+    config.onHotkeys(() => this.commands.setCustomHotkeys(config.hotkeys));
     this.appearance = new Appearance({
       document: this.document,
       adapter: this.vault,
