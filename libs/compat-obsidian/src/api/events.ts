@@ -5,7 +5,11 @@ interface Listener {
   readonly ctx: unknown;
 }
 
-/** Handle auf einen Listener, wie `on()` ihn zurückgibt. Bewusst ohne öffentliche Felder. */
+/**
+ * Handle auf einen Listener, wie `on()` ihn zurückgibt. `obsidian.d.ts` deklariert keine Felder;
+ * einziges Feld ist `e`, das Objekt, an dem der Listener hängt. Templater und Media Extended
+ * melden sich darüber mit `ref.e.offref(ref)` ab.
+ */
 export type EventRef = object;
 
 const owners = new WeakMap<EventRef, { readonly events: Events; readonly name: string }>();
@@ -27,7 +31,8 @@ function reportListenerError(name: string, error: unknown): void {
  */
 export class Events {
   on(name: string, callback: Callback, ctx?: unknown): EventRef {
-    const ref: EventRef = {};
+    // Nicht aufzählbar, damit das Handle beim Kopieren oder Serialisieren leer bleibt.
+    const ref: EventRef = Object.defineProperty({}, 'e', { value: this });
     owners.set(ref, { events: this, name });
     listenersOf(this, name, true)?.set(ref, { callback, ctx });
     return ref;
