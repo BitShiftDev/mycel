@@ -9,6 +9,7 @@ import {
 } from '@mycel/api-v2';
 import { Events } from '../api/events';
 import { entryOf, wrapEntry, type TFile } from './files';
+import { isIgnoredPath } from './user-ignore';
 import type { Vault } from './vault';
 
 /** Ein Eintrag aus {@link MetadataCache.getLinkSuggestions}. */
@@ -59,6 +60,15 @@ export class MetadataCache extends Events {
 
   getCache(path: string): CachedMetadata | null {
     return this.#index.getCache(path);
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): ob der Pfad unter „Ausgeschlossene Dateien“ fällt
+   * (`userIgnoreFilters` in `app.json`). TaskNotes und Omnisearch blenden solche Dateien aus oder
+   * stufen sie herab. Mycels eigene Suche und Graph beachten die Liste noch nicht.
+   */
+  isUserIgnored(path: string): boolean {
+    return isIgnoredPath(path, this.#vault.getConfig('userIgnoreFilters'));
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): Pfade aller Notizen mit Metadaten, etwa für Tag Wrangler. */

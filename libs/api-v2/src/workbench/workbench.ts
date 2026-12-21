@@ -5,6 +5,7 @@ import { ActiveEditor } from '../editor/active-editor';
 import { EditorContextMenu } from '../editor/editor-context-menu';
 import { EditorExtensionRegistry } from '../editor/editor-extensions';
 import { EditorSuggestRegistry } from '../editor/editor-suggest';
+import type { FoldStore } from '../editor/fold-store';
 import { FileVisibility } from '../file-explorer/file-visibility';
 import { HoverLinks } from '../hover/hover-links';
 import { ExternalLibraries } from '../libraries/external-libraries';
@@ -46,6 +47,28 @@ export interface SettingsDialog {
   open(tabId?: string): void;
   openTab(tabId: string): void;
   close(): void;
+}
+
+/**
+ * Dateien des Vaults im System öffnen; nur mit Main-Prozess. Der Renderer nennt dabei nur den
+ * Pfad im Vault, der Main-Prozess prüft ihn und lehnt Programme und Skripte ab.
+ */
+export interface SystemShell {
+  /** Öffnet die Datei im Standardprogramm des Systems. */
+  openWithDefaultApp(path: string): Promise<void>;
+  /** Zeigt Datei oder Ordner im Dateimanager. */
+  showInFolder(path: string): Promise<void>;
+}
+
+/**
+ * Löschen und Umbenennen mit derselben Rückmeldung wie im Dateibaum, für Plugins
+ * (`fileManager.promptForDeletion`, `promptForFileRename`).
+ */
+export interface FilePrompts {
+  /** Legt den Eintrag in den Papierkorb und bietet Rückgängig an; `true`, wenn er weg ist. */
+  trash(path: string): Promise<boolean>;
+  /** Zeigt den Eintrag im Dateibaum mit Eingabefeld zum Umbenennen; `false`, wenn das nicht geht. */
+  rename(path: string): Promise<boolean>;
 }
 
 export interface WorkbenchOptions {
@@ -126,6 +149,9 @@ export class Workbench {
   private bookmarksStore: Bookmarks | null = null;
   private settings: SettingsDialog | null = null;
   private reporter: IssueReporter | null = null;
+  private foldStore: FoldStore | null = null;
+  private shell: SystemShell | null = null;
+  private prompts: FilePrompts | null = null;
   private readonly ribbonEl: HTMLElement;
   private readonly statusBarEl: HTMLElement;
 
@@ -243,6 +269,48 @@ export class Workbench {
     this.reporter = reporter;
     return toDisposable(() => {
       if (this.reporter === reporter) this.reporter = null;
+    });
+  }
+
+  /**
+   * Zugeklappte Abschnitte je Notiz, sobald der Editor sie bereitstellt; für
+   * `app.foldManager` der Kompatibilitätsschicht.
+   */
+  get folds(): FoldStore | null {
+    return this.foldStore;
+  }
+
+  /** Stellt die Faltung bereit; `dispose()` nimmt sie zurück. */
+  provideFolds(folds: FoldStore): Disposable {
+    this.foldStore = folds;
+    return toDisposable(() => {
+      if (this.foldStore === folds) this.foldStore = null;
+    });
+  }
+
+  /** Standardprogramm und Dateimanager, sobald die App sie bereitstellt (nur mit Main-Prozess). */
+  get systemShell(): SystemShell | null {
+    return this.shell;
+  }
+
+  /** Stellt Standardprogramm und Dateimanager bereit; `dispose()` nimmt sie zurück. */
+  provideSystemShell(shell: SystemShell): Disposable {
+    this.shell = shell;
+    return toDisposable(() => {
+      if (this.shell === shell) this.shell = null;
+    });
+  }
+
+  /** Löschen und Umbenennen wie im Dateibaum, sobald der Dateibaum sie bereitstellt. */
+  get filePrompts(): FilePrompts | null {
+    return this.prompts;
+  }
+
+  /** Stellt Löschen und Umbenennen bereit; `dispose()` nimmt sie zurück. */
+  provideFilePrompts(prompts: FilePrompts): Disposable {
+    this.prompts = prompts;
+    return toDisposable(() => {
+      if (this.prompts === prompts) this.prompts = null;
     });
   }
 

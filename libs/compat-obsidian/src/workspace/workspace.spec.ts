@@ -18,6 +18,7 @@ import { App } from '../api/app';
 import type { CanvasViews } from '../api/plugins';
 import { MarkdownRenderer } from '../api/markdown';
 import { Plugin } from '../api/plugin';
+import type { Tasks } from '../api/tasks';
 import { entryOf, TFile } from '../vault/files';
 import { Menu } from '../ui/menu';
 import type { createEmbeddedCanvas } from './embedded-canvas';
@@ -344,6 +345,37 @@ describe('Workspace', () => {
     expect(() => workspace.createLeafInParent(workspace.leftSplit, 0)).toThrow();
   });
 
+  it('geht mit iterateLeaves die Tabs unter einem Knoten durch, in beiden Reihenfolgen', async () => {
+    const { workspace } = await setup();
+    const first = workspace.getLeaf();
+    const second = workspace.getLeaf('split');
+    const seen: WorkspaceLeaf[] = [];
+    expect(workspace.iterateLeaves(workspace.rootSplit, (leaf) => void seen.push(leaf))).toBe(
+      false,
+    );
+    expect(seen).toEqual([first, second]);
+    // Wie Hover Editor: erst die Funktion, `true` hält an.
+    const stopped: WorkspaceLeaf[] = [];
+    const found = workspace.iterateLeaves((leaf) => {
+      stopped.push(leaf);
+      return true;
+    }, workspace.rootSplit);
+    expect(found).toBe(true);
+    expect(stopped).toEqual([first]);
+  });
+
+  it('zählt in iterateLeaves auch freie Teilungen von Plugins', async () => {
+    const { app, workspace } = await setup();
+    const split = new WorkspaceSplit(workspace, 'vertical');
+    const leaf = new WorkspaceLeaf(app);
+    split.insertChild(0, leaf);
+    const seen: WorkspaceLeaf[] = [];
+    workspace.iterateLeaves((item) => void seen.push(item), split);
+    expect(seen).toEqual([leaf]);
+    expect(workspace.iterateLeaves(leaf, () => true)).toBe(true);
+    expect(workspace.iterateLeaves(null as never, () => true)).toBe(false);
+  });
+
   it('does not fire layout-change when a plugin updates a header in its listener', async () => {
     const { workspace } = await setup();
     const leaf = workspace.getLeaf();
@@ -565,5 +597,104 @@ describe('Interna von Tab-Köpfen und Dateibaum', () => {
     );
     menu.showAtPosition({ x: 0, y: 0 }, document);
     expect(document.body.textContent).toContain('Für alle');
+  });
+
+  it('öffnet mit getUnpinnedLeaf denselben Tab wie getLeaf(false)', async () => {
+    const { workspace } = await setup();
+    expect(workspace.getUnpinnedLeaf()).toBe(workspace.getLeaf(false));
+  });
+
+  it('dupliziert einen Tab in alter und neuer Form', async () => {
+    const { workspace, runtime } = await setup();
+    const leaf = workspace.getLeaf();
+    await leaf.setViewState({ type: 'note', state: { file: 'Eins.md' } });
+    const split = await workspace.duplicateLeaf(leaf, 'horizontal');
+    expect(split.getViewState().state).toEqual({ file: 'Eins.md' });
+    expect(split.parent).not.toBe(leaf.parent);
+    const tab = await workspace.duplicateLeaf(leaf, 'tab');
+    expect(tab.parent).toBe(leaf.parent);
+    expect(tab.getViewState().type).toBe('note');
+    expect(runtime.layout.leaves()).toHaveLength(3);
+  });
+
+  it('öffnet Tabs in eigenen Fenstern und verschiebt sie dorthin', async () => {
+    const { workspace, runtime } = await setup();
+    const popout = workspace.openPopoutLeaf({ size: { width: 640, height: 480 }, x: 10 });
+    expect(popout.getRoot()).toBeInstanceOf(WorkspaceWindow);
+    expect(runtime.layout.floating[0]?.bounds).toMatchObject({ width: 640, height: 480, x: 10 });
+    const leaf = workspace.getLeaf('tab');
+    const window = workspace.moveLeafToPopout(leaf);
+    expect(window).toBeInstanceOf(WorkspaceWindow);
+    expect(leaf.getContainer()).toBe(window);
+    expect(workspace.floatingSplit.children).toHaveLength(2);
+  });
+
+  it('führt verknüpfte Gruppen und meldet group-change', async () => {
+    const { workspace } = await setup();
+    const first = workspace.getLeaf();
+    const second = workspace.getLeaf('split');
+    const changes: unknown[] = [];
+    second.on('group-change', (group: unknown) => changes.push(group));
+    second.setGroupMember(first);
+    expect(first.group).not.toBeNull();
+    expect(second.group).toBe(first.group);
+    expect(workspace.getGroupLeaves(first.group!)).toEqual([first, second]);
+    second.setGroup(null);
+    expect(workspace.getGroupLeaves(first.group!)).toEqual([first]);
+    expect(changes).toEqual([first.group, null]);
+  });
+
+  it('ergänzt das Kontextmenü eines Links und meldet file-menu für vorhandene Ziele', async () => {
+    const { workspace, runtime } = await setup();
+    const sources: string[] = [];
+    workspace.on('file-menu', (...data: unknown[]) => {
+      const [, file, source] = data as [Menu, TFile, string];
+      sources.push(`${file.path}:${source}`);
+    });
+    const menu = new Menu();
+    expect(workspace.handleLinkContextMenu(menu, 'Zwei#Abschnitt', 'Eins.md')).toBe(true);
+    expect(menu.items.map((item) => item.title)).toEqual([
+      'In neuem Tab öffnen',
+      'Rechts daneben öffnen',
+      'In neuem Fenster öffnen',
+    ]);
+    expect(sources).toEqual(['Zwei.md:link-context-menu']);
+    workspace.handleLinkContextMenu(new Menu(), 'Fehlt', 'Eins.md');
+    expect(sources).toHaveLength(1);
+    menu.items[0]!.callback?.(new MouseEvent('click'));
+    await vi.waitFor(() => expect(runtime.layout.leaves()).toHaveLength(2));
+  });
+
+  it('hat keine rechte Ribbon-Leiste; Commander lässt sie dann aus', async () => {
+    const { workspace } = await setup();
+    expect((workspace as unknown as { rightRibbon?: unknown }).rightRibbon).toBeUndefined();
+  });
+
+  it('wartet vor dem Beenden auf die Aufgaben aus quit, höchstens bis zur Frist', async () => {
+    const { workspace } = await setup();
+    const log: string[] = [];
+    workspace.on('quit', (...data: unknown[]) => {
+      const tasks = data[0] as Tasks;
+      tasks.add(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        log.push('aufgeräumt');
+      });
+      tasks.add(() => Promise.reject(new Error('kaputt')));
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await workspace.runQuitTasks();
+    expect(log).toEqual(['aufgeräumt']);
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+
+    workspace.on('quit', (...data: unknown[]) =>
+      (data[0] as Tasks).addPromise(new Promise(() => undefined)),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const started = Date.now();
+    await workspace.runQuitTasks(30);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 });

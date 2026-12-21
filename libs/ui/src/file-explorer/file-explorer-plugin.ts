@@ -138,6 +138,29 @@ export const fileExplorerPlugin: CorePlugin = {
               ),
             )
       : null;
+    // Für Plugins (`app.openWithDefaultApp`, `app.showInFolder`): Dort meldet der Aufrufer
+    // Fehler selbst, deshalb ohne Hinweis und mit dem Fehler als Ergebnis.
+    if (bridge?.openInSystem && bridge.reveal) {
+      const open = bridge.openInSystem.bind(bridge);
+      const reveal = bridge.reveal.bind(bridge);
+      disposables.add(
+        workbench.provideSystemShell({ openWithDefaultApp: open, showInFolder: reveal }),
+      );
+    }
+    // Für Plugins (`fileManager.promptForDeletion`, `promptForFileRename`): dieselben Abläufe wie
+    // im Baum, also Löschen sofort mit Rückgängig statt einer Rückfrage.
+    disposables.add(
+      workbench.provideFilePrompts({
+        trash: async (path) => {
+          const entry = vault.getEntry(path);
+          return workspace !== null && entry !== null && actionsFor(workspace).trash([entry]);
+        },
+        rename: async (path) =>
+          workspace !== null &&
+          vault.getEntry(path) !== null &&
+          renameInFileExplorer(workspace, path),
+      }),
+    );
     const canOpenInSystem = (entry: unknown): entry is VaultFile =>
       entry instanceof VaultFile && !isExecutableFile(entry.path);
     if (openInSystem) {

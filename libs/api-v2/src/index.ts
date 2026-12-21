@@ -112,6 +112,8 @@ export {
   setSpellcheckEverywhere,
   stringifyYaml,
   updateFrontMatter,
+  type FoldInfo,
+  type FoldRange,
   type FrontMatterInfo,
 } from '@mycel/markdown';
 export {
@@ -153,6 +155,12 @@ export {
   type EditorSuggestSource,
   type EditorSuggestTrigger,
 } from './editor/editor-suggest';
+export {
+  FOLD_STORE_LIMIT,
+  FoldStore,
+  type FoldStorage,
+  type FoldStoreOptions,
+} from './editor/fold-store';
 export {
   DEFAULT_SAVE_DELAY_MS,
   EDITOR_HOVER_SOURCE,
@@ -317,6 +325,8 @@ export {
   type SettingTabGroup,
   type WorkbenchOptions,
   type SettingsDialog,
+  type FilePrompts,
+  type SystemShell,
 } from './workbench/workbench';
 export {
   createMascot,

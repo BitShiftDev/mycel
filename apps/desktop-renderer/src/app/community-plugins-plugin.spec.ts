@@ -23,6 +23,13 @@ module.exports = class extends Plugin {
   onload() {
     this.addRibbonIcon('dice', 'Testplugin', () => {}).addClass('spec-ribbon');
     this.app.workspace.onLayoutReady(() => this.addStatusBarItem().setText('bereit'));
+    this.registerEvent(
+      this.app.workspace.on('quit', (tasks) =>
+        tasks.add(async () => {
+          window.specQuit = (window.specQuit ?? 0) + 1;
+        }),
+      ),
+    );
   }
 };
 `;
@@ -39,6 +46,9 @@ const FILES = {
   '.obsidian/plugins/spec-plugin/main.js': PLUGIN_MAIN,
 };
 
+/** Antwortet wie der Renderer auf `closeRequest` des Main-Prozesses. */
+let requestClose: (() => Promise<unknown>) | null = null;
+
 function memoryBridge(files: Record<string, string>): VaultBridge {
   const adapter = new MemoryVaultAdapter(files);
   return {
@@ -52,7 +62,10 @@ function memoryBridge(files: Record<string, string>): VaultBridge {
     onChanged: () => () => undefined,
     recent: async () => [],
     forgetRecent: async () => undefined,
-    onCloseRequest: () => () => undefined,
+    onCloseRequest: (handler) => {
+      requestClose = handler;
+      return () => undefined;
+    },
   };
 }
 
@@ -123,6 +136,20 @@ describe('Community-Plugins in der App', () => {
     await session.close();
     expect(globals.app).toBeUndefined();
     expect(globals.mycelDiagnostics).toBeUndefined();
+  });
+
+  it('meldet Plugins das Beenden der App mit quit, den Wechsel des Vaults nicht', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(PLUGIN_TRUST_KEY, JSON.stringify({ '/vaults/Test': true }));
+    const { root } = await openVault(storage);
+    const globals = window as Window & { specQuit?: number };
+    delete globals.specQuit;
+    await vi.waitFor(() => expect(root.querySelector('.spec-ribbon')).not.toBeNull());
+
+    await expect(requestClose!()).resolves.toEqual({});
+    expect(globals.specQuit).toBe(1);
+    expect(root.querySelector('.spec-ribbon')).toBeNull();
+    delete globals.specQuit;
   });
 
   it('stays restricted when declined and lists the plugin in the settings', async () => {

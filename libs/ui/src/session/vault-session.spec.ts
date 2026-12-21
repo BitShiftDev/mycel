@@ -318,6 +318,42 @@ describe('VaultSession', () => {
     expect(calls).toEqual(['load a /vaults/Test', 'load b /vaults/Test', 'close b 1', 'close a 1']);
   });
 
+  it('meldet internen Plugins das Beenden vor dem Schließen, nicht beim Wechsel des Vaults', async () => {
+    const calls: string[] = [];
+    const probe: CorePlugin = {
+      id: 'probe',
+      load: () => calls.push('load'),
+      onQuit: async () => {
+        calls.push('quit');
+        throw new Error('kaputt');
+      },
+      onClose: () => void calls.push('close'),
+    };
+    const adapter = new MemoryVaultAdapter({});
+    const fake = fakeBridge(adapter);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VAULT_BRIDGE, useValue: fake.bridge },
+        { provide: CORE_PLUGINS, useValue: [probe] },
+        { provide: METADATA_PARSER, useValue: linkParser },
+      ],
+    });
+    const session = TestBed.inject(VaultSession);
+    const shell = {
+      ribbonEl: document.createElement('div'),
+      statusBarEl: document.createElement('div'),
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await session.open(shell);
+    await session.close();
+    expect(calls).toEqual(['load', 'close']);
+    await session.open(shell);
+    await expect(fake.requestClose()).resolves.toEqual({});
+    expect(calls).toEqual(['load', 'close', 'load', 'quit', 'close']);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('starts fresh when the saved layout is broken', async () => {
     const { session, shell } = setup({ [LAYOUT_FILE]: '{ kaputt' });
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);

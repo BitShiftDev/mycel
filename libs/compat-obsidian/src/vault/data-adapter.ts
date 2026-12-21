@@ -1,6 +1,43 @@
 import { normalizePath, resourceUrl, type VaultAdapter } from '@mycel/api-v2';
 import { notSupported } from '../api/not-supported';
 
+/** Was `FileSystemAdapter.readLocalFile` und `mkdir` von `fs/promises` brauchen. */
+export interface LocalFiles {
+  readFile(path: string): Promise<Uint8Array>;
+  mkdir(path: string, options: { recursive: true }): Promise<unknown>;
+}
+
+/**
+ * Dateien außerhalb des Vaults, beim Laden der Plugins über das native `require` gesetzt: Die
+ * Schicht importiert Node nicht (Bauplan 4.1), Plugins haben ohnehin vollen Zugriff darauf.
+ */
+let localFiles: (() => LocalFiles) | null = null;
+
+/** Setzt den Zugang für `readLocalFile` und `mkdir`; `null` nimmt ihn zurück. */
+export function provideLocalFiles(files: (() => LocalFiles) | null): void {
+  localFiles = files;
+}
+
+function requireLocalFiles(): LocalFiles {
+  if (!localFiles) throw new Error('Dateien außerhalb des Vaults gibt es nur in der Desktop-App.');
+  return localFiles();
+}
+
+/**
+ * `file://`-Adresse eines absoluten Pfads, auch unter Windows (`C:\Notizen` →
+ * `file:///C:/Notizen`). Jeder Teil ist kodiert, damit `#`, `?` und Leerzeichen den Pfad nicht
+ * abschneiden.
+ */
+export function fileUrlOf(absolutePath: string): string {
+  const slashed = absolutePath.replace(/\\/g, '/');
+  const rooted = slashed.startsWith('/') ? slashed : `/${slashed}`;
+  const encoded = rooted
+    .split('/')
+    .map((part) => (/^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)))
+    .join('/');
+  return `file://${encoded}`;
+}
+
 /** Metadaten eines Eintrags, Form wie `Stat` in `obsidian.d.ts`. */
 export interface Stat {
   type: 'file' | 'folder';
@@ -125,6 +162,26 @@ export class FileSystemAdapter implements DataAdapter {
   getFullPath(normalizedPath: string): string {
     const path = normalizePath(normalizedPath);
     return path === '/' ? this.#basePath : `${this.#basePath}/${path}`;
+  }
+
+  /**
+   * Die `file://`-Adresse eines Eintrags (11 Plugins im Korpus, etwa Notebook Navigator, QuickAdd,
+   * Meta Bind). Zum Laden von Bildern taugt {@link getResourcePath} besser: Das eigene Protokoll
+   * prüft, dass die Datei im Vault liegt.
+   */
+  getFilePath(normalizedPath: string): string {
+    return fileUrlOf(this.getFullPath(normalizedPath));
+  }
+
+  /** Liest eine Datei irgendwo auf dem Rechner (absoluter Pfad). */
+  static async readLocalFile(path: string): Promise<ArrayBuffer> {
+    const data = await requireLocalFiles().readFile(path);
+    return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+  }
+
+  /** Legt einen Ordner irgendwo auf dem Rechner an, samt fehlender Eltern (absoluter Pfad). */
+  static async mkdir(path: string): Promise<void> {
+    await requireLocalFiles().mkdir(path, { recursive: true });
   }
 
   /** `sensitive` wird ignoriert: Der Main-Prozess vergleicht so, wie das Dateisystem es tut. */

@@ -16,6 +16,16 @@ export {
   setSpellcheckEverywhere,
   spellcheck,
 } from './editor/spellcheck';
+// Pfeile und Befehle des Faltens (`fold-indicators.ts`) bleiben draußen, sie laden nach.
+export {
+  folding,
+  foldInfoEffects,
+  foldInfoOf,
+  foldsChanged,
+  loadFoldCommands,
+  type FoldInfo,
+  type FoldRange,
+} from './editor/folding';
 export { internalLinkAt } from './editor/internal-link-at';
 export { mycelMarkdownLanguage } from './editor/markdown-language';
 export { tokenClassNodeProp } from './editor/token-class';

@@ -384,6 +384,31 @@ export function hexToRgb(hex: string): RGB {
   return { r: (value >> 16) & 0xff, g: (value >> 8) & 0xff, b: value & 0xff };
 }
 
+/** Rechnet HSL (Grad, Prozent, Prozent) in RGB um; Werte außerhalb werden begrenzt. */
+export function hslToRgb({ h, s, l }: HSL): RGB {
+  const hue = (((h % 360) + 360) % 360) / 60;
+  const saturation = Math.max(0, Math.min(100, s)) / 100;
+  const lightness = Math.max(0, Math.min(100, l)) / 100;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const second = chroma * (1 - Math.abs((hue % 2) - 1));
+  const sector = Math.floor(hue);
+  const [red, green, blue] =
+    sector === 0
+      ? [chroma, second, 0]
+      : sector === 1
+        ? [second, chroma, 0]
+        : sector === 2
+          ? [0, chroma, second]
+          : sector === 3
+            ? [0, second, chroma]
+            : sector === 4
+              ? [second, 0, chroma]
+              : [chroma, 0, second];
+  const match = lightness - chroma / 2;
+  const channel = (value: number) => Math.round((value + match) * 255);
+  return { r: channel(red), g: channel(green), b: channel(blue) };
+}
+
 /** Rechnet RGB in HSL um, gerundet auf ganze Zahlen wie in `obsidian.d.ts` beschrieben. */
 export function rgbToHsl({ r, g, b }: RGB): HSL {
   const [red, green, blue] = [r / 255, g / 255, b / 255];
@@ -447,6 +472,11 @@ export class ColorComponent extends ValueComponent<string> {
       )
       .join('');
     return this.setValue(`#${hex}`);
+  }
+
+  /** Setzt die Farbe als HSL (Pretty Properties); gespeichert wird sie wie immer als Hex. */
+  setValueHsl(hsl: HSL): this {
+    return this.setValueRgb(hslToRgb(hsl));
   }
 
   onChange(callback: (value: string) => unknown): this {

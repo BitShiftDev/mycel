@@ -1,5 +1,6 @@
 import {
   createLinkOpener,
+  FoldStore,
   MARKDOWN_VIEW_TYPE,
   MarkdownRenderService,
   MarkdownView,
@@ -76,6 +77,14 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       });
       disposables.add(() => properties.dispose());
       disposables.add(workbench.provideProperties(properties));
+      // Die Faltung ist ein Zustand des Geräts, kein Inhalt: im Profil je Vault, nicht im Vault.
+      const folds = new FoldStore({
+        vault: context.vault,
+        storage: localStorageOf(workbench.document),
+        key: `mycel.folds:${context.info.root}`,
+      });
+      disposables.add(() => folds.dispose());
+      disposables.add(workbench.provideFolds(folds));
       const onSaveError = saveErrorNotices();
       disposables.add(
         workbench.views.register(
@@ -87,6 +96,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
               suggests: workbench.editorSuggests,
               contextMenu: workbench.editorContextMenu,
               properties,
+              folds,
               onSaveError,
             }),
         ),
@@ -120,6 +130,40 @@ export const markdownEditorPlugin: CorePlugin = (() => {
               .catch((error: unknown) => console.error('Tabelle einfügen fehlgeschlagen:', error)),
         }),
       );
+      // Falten (Bauplan 6.2, Stufe 3: `app.foldManager`); IDs wie im Vorbild, damit Kürzel aus
+      // `hotkeys.json` greifen. Ohne feste Kürzel: Die Vorlagen von CodeMirror (Strg+Umschalt+[)
+      // liegen auf deutschen Tastaturen auf AltGr, der Pfeil am Rand ist der sichtbare Weg.
+      const inEditor = () => {
+        const view = activeMarkdownView();
+        return view !== null && view.getMode() === 'source';
+      };
+      disposables.add(
+        workbench.commands.register({
+          id: 'editor:toggle-fold',
+          name: 'Abschnitt auf- oder zuklappen',
+          icon: 'chevrons-down-up',
+          isEnabled: inEditor,
+          run: () => void activeMarkdownView()?.toggleFold().catch(reportFoldError),
+        }),
+      );
+      disposables.add(
+        workbench.commands.register({
+          id: 'editor:fold-all',
+          name: 'Alle Abschnitte zuklappen',
+          icon: 'chevrons-down-up',
+          isEnabled: inEditor,
+          run: () => void activeMarkdownView()?.foldAll().catch(reportFoldError),
+        }),
+      );
+      disposables.add(
+        workbench.commands.register({
+          id: 'editor:unfold-all',
+          name: 'Alle Abschnitte aufklappen',
+          icon: 'chevrons-up-down',
+          isEnabled: inEditor,
+          run: () => void activeMarkdownView()?.unfoldAll().catch(reportFoldError),
+        }),
+      );
       disposables.add(
         workbench.commands.register({
           id: 'markdown:add-property',
@@ -139,3 +183,16 @@ export const markdownEditorPlugin: CorePlugin = (() => {
     },
   };
 })();
+
+function reportFoldError(error: unknown): void {
+  console.error('Falten fehlgeschlagen:', error);
+}
+
+/** `localStorage` des Fensters; `null`, wo es gesperrt ist (dann gilt die Faltung bis zum Neustart). */
+function localStorageOf(document: Document): Storage | null {
+  try {
+    return document.defaultView?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}

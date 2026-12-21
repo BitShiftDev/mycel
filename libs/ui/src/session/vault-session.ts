@@ -277,6 +277,7 @@ export class VaultSession {
       await this.flushSave();
       const failure = this.error() ?? (await this.saveEditors());
       if (failure) return { error: failure };
+      await this.notifyQuit();
       await this.disposeCurrent();
       return {};
     } catch (error) {
@@ -473,6 +474,18 @@ export class VaultSession {
       this.lastSaved = json;
     } catch (error) {
       this.error.set(`Layout konnte nicht gespeichert werden: ${messageOf(error)}`);
+    }
+  }
+
+  /** Sagt den internen Plugins, dass die App gleich endet; Fehler halten das Beenden nicht auf. */
+  private async notifyQuit(): Promise<void> {
+    if (!this.current()) return;
+    for (const plugin of this.corePlugins) {
+      try {
+        await plugin.onQuit?.();
+      } catch (error) {
+        console.error(`Internes Plugin "${plugin.id}" scheiterte vor dem Beenden:`, error);
+      }
     }
   }
 

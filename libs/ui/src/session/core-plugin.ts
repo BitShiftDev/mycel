@@ -38,6 +38,11 @@ export interface CorePlugin {
    * Ladereihenfolge. Etwa für Community-Plugins, deren `onunload()` noch Tabs schließt.
    */
   onClose?(): Promise<void> | void;
+  /**
+   * Vor dem Beenden der App, nach dem Speichern der Editoren und vor {@link onClose}; nicht beim
+   * Wechsel des Vaults. Für das Ereignis `quit` der Community-Plugins.
+   */
+  onQuit?(): Promise<void> | void;
 }
 
 /** Die internen Plugins der App, in Ladereihenfolge. */

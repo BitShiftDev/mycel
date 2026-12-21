@@ -1,4 +1,9 @@
-import { normalizePath, updateFrontMatter, type FileOperations } from '@mycel/api-v2';
+import {
+  normalizePath,
+  updateFrontMatter,
+  type FileOperations,
+  type FilePrompts,
+} from '@mycel/api-v2';
 import type { DataWriteOptions } from './data-adapter';
 import { entryOf, type TAbstractFile, type TFile, type TFolder } from './files';
 import type { MetadataCache } from './metadata-cache';
@@ -29,19 +34,23 @@ export class FileManager {
   readonly #vault: Vault;
   readonly #metadataCache: MetadataCache;
   readonly #operations: FileOperations | null;
+  readonly #prompts: () => FilePrompts | null;
 
   /**
    * `operations` sind dieselben Dateioperationen wie im Dateibaum; ohne sie (Unit-Tests ohne
-   * Workspace) benennt `renameFile` nur um und lässt Links, wie sie sind.
+   * Workspace) benennt `renameFile` nur um und lässt Links, wie sie sind. `prompts` liefert
+   * Löschen und Umbenennen des Dateibaums, sobald es ihn gibt.
    */
   constructor(
     vault: Vault,
     metadataCache: MetadataCache,
     operations: FileOperations | null = null,
+    prompts: () => FilePrompts | null = () => null,
   ) {
     this.#vault = vault;
     this.#metadataCache = metadataCache;
     this.#operations = operations;
+    this.#prompts = prompts;
   }
 
   /**
@@ -108,6 +117,29 @@ export class FileManager {
   async trashFile(file: TAbstractFile): Promise<boolean> {
     await this.#vault.trash(file, true);
     return true;
+  }
+
+  /**
+   * Löscht nach dem Willen des Nutzers (Copilot, Folder Notes, Media Extended). Weicht vom Vorbild
+   * ab, mit Absicht: keine Rückfrage, sondern Papierkorb sofort und ein Hinweis mit „Rückgängig“,
+   * wie im Dateibaum; nur ein Ordner, der zu groß zum Vorhalten ist, fragt vorher (Bauplan 9.1,
+   * Punkt 6). `true`, wenn der Eintrag weg ist. Ohne Dateibaum direkt in den Papierkorb.
+   */
+  async promptForDeletion(file: TAbstractFile): Promise<boolean> {
+    const prompts = this.#prompts();
+    if (!prompts) return this.trashFile(file);
+    return prompts.trash(entryOf(file).path);
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): lässt den Nutzer einen neuen Namen eingeben (Excalidraw,
+   * Copilot, Folder Notes, Thino). Mycel zeigt dafür die Zeile im Dateibaum als Eingabefeld, mit
+   * derselben Prüfung des Namens und Links, die mitziehen; das Ergebnis wartet nicht auf die
+   * Eingabe.
+   */
+  async promptForFileRename(file: TAbstractFile): Promise<void> {
+    const shown = await this.#prompts()?.rename(entryOf(file).path);
+    if (!shown) throw new Error(`„${file.name}“ lässt sich hier nicht umbenennen.`);
   }
 
   /**

@@ -177,7 +177,9 @@ async function loadPlugins(
  * „Community-Plugins“ ein und lädt die Plugins im Hintergrund (Bauplan 6.1). `dispose()` entlädt
  * alle Plugins.
  */
-export function startCommunityPlugins(options: CommunityPluginsStart): Disposable {
+export function startCommunityPlugins(
+  options: CommunityPluginsStart,
+): Disposable & { quit(): Promise<void> } {
   const { workbench, vault, metadataCache, workspace, info, disposables } = options;
   const secrets = new IpcSecretBackend(options.nativeRequire, info.root, (message) => {
     new Notice(message, FAILURE_NOTICE_MS);
@@ -232,6 +234,7 @@ export function startCommunityPlugins(options: CommunityPluginsStart): Disposabl
       ready = true;
     });
   return {
+    quit: () => app.workspace.runQuitTasks(),
     dispose: () => {
       plugins.dispose();
       setHttpTransport(null);

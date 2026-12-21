@@ -6,8 +6,22 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Schreiben und Lesen
+
+- Überschriften und Listenpunkte lassen sich im Editor zuklappen: über den Pfeil links im Rand,
+  der beim Überfahren erscheint, oder mit den Befehlen „Abschnitt auf- oder zuklappen“, „Alle
+  Abschnitte zuklappen“ und „Alle Abschnitte aufklappen“. Der Platzhalter nennt, wie viele Zeilen
+  verborgen sind. Mycel merkt sich die Faltung je Notiz auf diesem Gerät, nicht im Vault.
+
 ### Plugins
 
+- Tägliche Notizen aus Plugins wie Calendar, Periodic Notes, Day Planner und Natural Language Dates
+  entstehen wieder mit der eingestellten Vorlage; vorher blieb die Notiz leer, und das Plugin
+  meldete „Unable to create new file“. Calendar öffnet die neue Notiz jetzt auch.
+- Weitere Teile der Plugin-API: Tabs duplizieren und in eigene Fenster verschieben, Kontextmenüs
+  für Links, Löschen mit „Rückgängig“ statt Rückfrage, Umbenennen im Dateibaum, Dateien im
+  Standardprogramm öffnen, `file://`-Adressen von Dateien, ausgeschlossene Dateien und das
+  Ereignis beim Beenden, mit dem Plugins wie Terminal ihre Prozesse aufräumen.
 - Eigene Tastenkürzel: Mycel übernimmt die Kürzel aus `.obsidian/hotkeys.json`, auch die für
   Befehle von Community-Plugins, und der neue Tab „Tastenkürzel“ in den Einstellungen legt sie für
   jeden Befehl fest. Doppelt belegte Kürzel stehen mit dem anderen Befehl in Klartext da, Suche

@@ -21,7 +21,7 @@ export interface CommunityPluginsHost {
  */
 export function createCommunityPluginsPlugin(host: CommunityPluginsHost): CorePlugin {
   let context: CorePluginContext | null = null;
-  let running: Disposable | null = null;
+  let running: (Disposable & { quit(): Promise<void> }) | null = null;
   // Zählt geöffnete Vaults, damit ein spät geladener Chunk nicht in einen geschlossenen startet.
   let generation = 0;
 
@@ -43,6 +43,9 @@ export function createCommunityPluginsPlugin(host: CommunityPluginsHost): CorePl
         .catch((error: unknown) =>
           console.error('Community-Plugins konnten nicht gestartet werden:', error),
         );
+    },
+    async onQuit() {
+      await running?.quit();
     },
     onClose() {
       generation++;

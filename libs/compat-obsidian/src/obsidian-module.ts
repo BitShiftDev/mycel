@@ -109,6 +109,8 @@ import {
   WorkspaceWindow,
 } from './workspace/workspace-items';
 import { WorkspaceLeaf } from './workspace/workspace-leaf';
+import { WorkspaceRibbon } from './workspace/workspace-ribbon';
+import { Tasks } from './api/tasks';
 
 /** Was Plugins unter `require('obsidian')` sehen; nur öffentliche API, keine Interna von Mycel. */
 const publicApi = {
@@ -165,6 +167,7 @@ const publicApi = {
   SliderComponent,
   SuggestModal,
   TAbstractFile,
+  Tasks,
   TFile,
   TFolder,
   TextAreaComponent,
@@ -180,6 +183,7 @@ const publicApi = {
   WorkspaceItem,
   WorkspaceLeaf,
   WorkspaceParent,
+  WorkspaceRibbon,
   WorkspaceRoot,
   WorkspaceSidedock,
   WorkspaceSplit,

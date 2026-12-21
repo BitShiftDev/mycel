@@ -11,13 +11,19 @@ import {
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view';
 import { resolveSubpath, type Vault, type VaultEvent, type VaultFile } from '@mycel/core';
 import {
+  folding,
+  foldInfoEffects,
+  foldInfoOf,
+  foldsChanged,
   internalLinkAt,
+  loadFoldCommands,
   livePreview,
   mycelMarkdownLanguage,
   mycelSyntaxHighlighting,
   richPreview,
   spellcheck,
   updateFrontMatter,
+  type FoldInfo,
 } from '@mycel/markdown';
 import type { HoverParent, PopoverHandle } from '../hover/hover-links';
 import { toDisposable } from '../lifecycle/disposable';
@@ -38,6 +44,7 @@ import { embedPreview, refreshEmbedPreviews } from './embed-preview';
 import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorContextMenu } from './editor-context-menu';
 import type { EditorSuggestRegistry } from './editor-suggest';
+import type { FoldStore } from './fold-store';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
 /** View-Typ für Markdown-Dateien, wie ihn Plugins mit `getLeavesOfType('markdown')` suchen. */
@@ -70,6 +77,8 @@ export interface MarkdownViewOptions {
   readonly contextMenu?: EditorContextMenu;
   /** Eigenschaften als Editor über dem Text; ohne sie bleibt die Frontmatter YAML. */
   readonly properties?: Properties;
+  /** Merkt sich zugeklappte Abschnitte je Notiz; ohne ihn beginnt jede Notiz aufgeklappt. */
+  readonly folds?: FoldStore;
 }
 
 /** Die Eigenschaften-Editoren einer View: einer im Editor, einer in der Leseansicht. */
@@ -125,6 +134,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   /** Hält die Erweiterungen aus der Registry, damit sie sich ohne neuen Zustand tauschen lassen. */
   private readonly registered = new Compartment();
   private readonly propertiesParts: PropertiesParts | null;
+  private readonly foldStore: FoldStore | null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -141,6 +151,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.extensionRegistry = options.extensions ?? null;
     this.suggestRegistry = options.suggests ?? null;
     this.contextMenu = options.contextMenu ?? null;
+    this.foldStore = options.folds ?? null;
 
     const document = this.contentEl.ownerDocument;
     this.propertiesParts = options.properties
@@ -226,6 +237,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     const mode = state['mode'];
     const file = typeof path === 'string' ? this.vault.getFile(path) : null;
     if (file === null || file !== this.currentFile) {
+      this.saveFolds();
       await this.save();
       this.currentFile = file;
       this.updateHeader();
@@ -422,6 +434,37 @@ export class MarkdownView extends BaseView implements HoverParent {
     return true;
   }
 
+  /**
+   * Die zugeklappten Abschnitte als Zeilen ab 0, wie Plugins sie mit `getFoldInfo()` lesen
+   * (Bauplan 6.2, Stufe 3). In der Leseansicht dieselben wie im Editor.
+   */
+  getFoldInfo(): FoldInfo {
+    return foldInfoOf(this.editorView.state);
+  }
+
+  /** Klappt genau die angegebenen Abschnitte zu und alle anderen auf (`applyFoldInfo`). */
+  applyFoldInfo(info: FoldInfo): void {
+    this.editorView.dispatch({ effects: foldInfoEffects(this.editorView.state, info) });
+  }
+
+  /** Klappt den Abschnitt um den Cursor zu oder auf; `false`, wenn es keinen gibt. */
+  async toggleFold(): Promise<boolean> {
+    if (this.mode !== 'source') return false;
+    return (await loadFoldCommands()).toggleFoldAtCursor(this.editorView);
+  }
+
+  /** Klappt alle äußersten Abschnitte zu; `false`, wenn es nichts zu falten gibt. */
+  async foldAll(): Promise<boolean> {
+    if (this.mode !== 'source') return false;
+    return (await loadFoldCommands()).foldAllSections(this.editorView);
+  }
+
+  /** Klappt alles auf; `false`, wenn nichts zugeklappt war. */
+  async unfoldAll(): Promise<boolean> {
+    if (this.mode !== 'source') return false;
+    return (await loadFoldCommands()).unfoldAllSections(this.editorView);
+  }
+
   /** Schaltet die Aufgabe in einer Zeile um: offen wird erledigt, alles andere wieder offen. */
   private toggleTask(line: number): void {
     const doc = this.editorView.state.doc;
@@ -458,6 +501,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   }
 
   protected override async onClose(): Promise<void> {
+    this.saveFolds();
     try {
       await this.save();
     } finally {
@@ -587,6 +631,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       markdown,
       mycelSyntaxHighlighting(),
       livePreview(),
+      folding(),
       spellcheck(),
       lazyTableEditor(),
       this.richExtensions(),
@@ -606,6 +651,7 @@ export class MarkdownView extends BaseView implements HoverParent {
         );
         if (local) this.scheduleSave();
         if (update.docChanged) void this.renderPreview();
+        if (foldsChanged(update)) this.saveFolds();
         const field = this.propertiesParts?.block.field;
         if (field && update.state.field(field, false) !== update.startState.field(field, false)) {
           this.syncProperties();
@@ -686,7 +732,25 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.saveError = null;
     // Neuer Zustand je Datei, damit Rückgängig nicht in die vorige Datei springt.
     this.resetState(text);
+    this.restoreFolds();
     await this.renderPreview();
+  }
+
+  /**
+   * Klappt zu, was beim letzten Mal zu war. Hat sich die Zeilenzahl seither geändert, etwa durch
+   * ein anderes Programm, passen die Zeilen nicht mehr, und die Notiz bleibt offen.
+   */
+  private restoreFolds(): void {
+    const file = this.currentFile;
+    const info = file ? this.foldStore?.load(file.path) : null;
+    if (!info || info.lines !== this.editorView.state.doc.lines) return;
+    this.editorView.dispatch({ effects: foldInfoEffects(this.editorView.state, info) });
+  }
+
+  /** Merkt sich die Faltung der Notiz; nach Eingaben mit den verschobenen Zeilen. */
+  private saveFolds(): void {
+    const file = this.currentFile;
+    if (file) this.foldStore?.save(file.path, this.getFoldInfo());
   }
 
   private scheduleSave(): void {

@@ -13,7 +13,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createObsidianModule } from '../obsidian-module';
 import { SecretComponent } from '../ui/secret-component';
 import { PluginSettingTab } from '../ui/setting-tab';
+import { FileSystemAdapter, fileUrlOf, provideLocalFiles } from '../vault/data-adapter';
 import { App } from './app';
+import type { Tasks } from './tasks';
 import { Component } from './component';
 import { MarkdownPreviewRenderer, MarkdownRenderer } from './markdown';
 import { Plugin } from './plugin';
@@ -277,5 +279,105 @@ describe('Interna für Plugins (Stufe 3)', () => {
       expect(suggestions).toContainEqual({ file, path: 'Notiz.md', alias: 'Zettel' });
       expect(suggestions).toContainEqual({ file: null, path: 'Fehlt' });
     });
+  });
+});
+
+describe('Interna: System, Plattform und ausgeschlossene Dateien', () => {
+  it('öffnet Dateien im Standardprogramm und Ordner im Dateimanager', async () => {
+    const { app, workbench } = await setup();
+    const opened: string[] = [];
+    const shown: string[] = [];
+    workbench.provideSystemShell({
+      openWithDefaultApp: async (path) => void opened.push(path),
+      showInFolder: async (path) => void shown.push(path),
+    });
+    await app.openWithDefaultApp('/Bild.png');
+    await app.openWithDefaultApp('Ordner');
+    await app.showInFolder('Notiz.md');
+    expect(opened).toEqual(['Bild.png']);
+    expect(shown).toEqual(['Ordner', 'Notiz.md']);
+  });
+
+  it('gibt Fehler des Main-Prozesses und fehlende Desktop-App an das Plugin zurück', async () => {
+    const { app, workbench } = await setup();
+    await expect(app.openWithDefaultApp('Bild.png')).rejects.toThrow('Desktop-App');
+    await expect(app.showInFolder('Bild.png')).rejects.toThrow('Desktop-App');
+    workbench.provideSystemShell({
+      openWithDefaultApp: () => Promise.reject(new Error('ist ein Programm')),
+      showInFolder: async () => undefined,
+    });
+    await expect(app.openWithDefaultApp('Bild.png')).rejects.toThrow('ist ein Programm');
+  });
+
+  it('läuft nie als Mobil-App', async () => {
+    const { app } = await setup();
+    expect(app.isMobile).toBe(false);
+  });
+
+  it('erkennt ausgeschlossene Dateien aus userIgnoreFilters', async () => {
+    const { app, workbench } = await setup();
+    expect(app.metadataCache.isUserIgnored('Ordner/Bild 1.png')).toBe(false);
+    await workbench.vault.write(
+      '.obsidian/app.json',
+      JSON.stringify({ userIgnoreFilters: ['Ordner/', '/\\.png$/i', '/[kaputt/', 7] }),
+    );
+    await workbench.config.load();
+    expect(app.metadataCache.isUserIgnored('Ordner/Notiz.md')).toBe(true);
+    expect(app.metadataCache.isUserIgnored('Bild.PNG')).toBe(true);
+    expect(app.metadataCache.isUserIgnored('Notiz.md')).toBe(false);
+    expect(app.metadataCache.isUserIgnored('Ordnerlos/Notiz.md')).toBe(false);
+  });
+
+  it('löscht und benennt über den Dateibaum um, ohne Dateibaum direkt', async () => {
+    const { app, workbench } = await setup();
+    const note = app.vault.getFileByPath('Notiz.md')!;
+    const calls: string[] = [];
+    await expect(app.fileManager.promptForFileRename(note)).rejects.toThrow('nicht umbenennen');
+    expect(await app.fileManager.promptForDeletion(app.vault.getFileByPath('Bild.png')!)).toBe(
+      true,
+    );
+    expect(app.vault.getFileByPath('Bild.png')).toBeNull();
+    workbench.provideFilePrompts({
+      trash: async (path) => (calls.push(`weg:${path}`), true),
+      rename: async (path) => (calls.push(`name:${path}`), true),
+    });
+    expect(await app.fileManager.promptForDeletion(note)).toBe(true);
+    await app.fileManager.promptForFileRename(app.vault.getFolderByPath('Ordner')!);
+    expect(calls).toEqual(['weg:Notiz.md', 'name:Ordner']);
+  });
+
+  it('nennt die file://-Adresse von Dateien im Vault, auch mit Sonderzeichen', async () => {
+    const { app } = await setup();
+    const adapter = app.vault.adapter as FileSystemAdapter;
+    expect(adapter.getFilePath('Ordner/Bild 1.png')).toBe(
+      'file:///vaults/test/Ordner/Bild%201.png',
+    );
+    expect(fileUrlOf('C:\\Notizen\\#1 ?.md')).toBe('file:///C:/Notizen/%231%20%3F.md');
+  });
+
+  it('liest und legt Dateien außerhalb des Vaults über das native fs an', async () => {
+    await expect(FileSystemAdapter.readLocalFile('/x')).rejects.toThrow('Desktop-App');
+    const made: string[] = [];
+    provideLocalFiles(() => ({
+      readFile: async () => new Uint8Array([1, 2, 3]).subarray(1),
+      mkdir: async (path) => void made.push(path),
+    }));
+    try {
+      expect([...new Uint8Array(await FileSystemAdapter.readLocalFile('/x'))]).toEqual([2, 3]);
+      await FileSystemAdapter.mkdir('/a/b');
+      expect(made).toEqual(['/a/b']);
+    } finally {
+      provideLocalFiles(null);
+    }
+  });
+
+  it('bietet Tasks und WorkspaceRibbon am Modul an', () => {
+    const module = createObsidianModule() as Record<string, unknown>;
+    expect(typeof module['Tasks']).toBe('function');
+    expect(typeof module['WorkspaceRibbon']).toBe('function');
+    const tasks = new (module['Tasks'] as typeof Tasks)();
+    expect(tasks.isEmpty()).toBe(true);
+    tasks.addPromise(Promise.resolve(1));
+    expect(tasks.isEmpty()).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { createElement } from '../dom/create-element';
 import { installLegacyCodeMirror } from '../api/legacy-codemirror';
 import { installDomExtensions } from '../dom/dom-extensions';
 import { installElectronGlobal } from '../api/electron-bridge';
+import { provideLocalFiles, type LocalFiles } from '../vault/data-adapter';
 import { createObsidianModule } from '../obsidian-module';
 import { evaluateCommonJs } from './evaluate-common-js';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from './manifest';
@@ -80,6 +81,8 @@ export class PluginLoader {
       installLegacyCodeMirror(win);
       installElectronGlobal(win, options.nativeRequire);
     }
+    const nativeRequire = options.nativeRequire;
+    provideLocalFiles(() => (nativeRequire('fs') as { promises: LocalFiles }).promises);
   }
 
   /** IDs aus `community-plugins.json`; ohne Datei keine. */

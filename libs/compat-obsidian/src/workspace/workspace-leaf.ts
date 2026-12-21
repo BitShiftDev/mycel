@@ -58,6 +58,9 @@ function pendingView(leaf: LeafRuntime): WorkspaceView {
  * Für jeden Tab gibt es genau eine Hülle; `view` ist die Plugin-View oder eine Hülle um die
  * eigene View von Mycel.
  */
+/** Gruppen je Tab; außerhalb der Klasse, damit `group` nur über `setGroup` wechselt. */
+const groups = new WeakMap<WorkspaceLeaf, string>();
+
 export class WorkspaceLeaf extends WorkspaceItem {
   readonly #leaf: LeafRuntime;
   readonly #owner: LeafOwner;
@@ -184,6 +187,28 @@ export class WorkspaceLeaf extends WorkspaceItem {
 
   setEphemeralState(state: unknown): void {
     this.view.setEphemeralState(state);
+  }
+
+  /**
+   * Die verknüpfte Gruppe des Tabs (`setGroup`), `null` ohne. Mycel merkt sie sich für
+   * `getGroupLeaves` und meldet `group-change`; Tabs einer Gruppe folgen einander noch nicht, und
+   * über einen Neustart hält die Gruppe nicht.
+   */
+  get group(): string | null {
+    return groups.get(this) ?? null;
+  }
+
+  setGroup(group: string | null): void {
+    if (this.group === (group ?? null)) return;
+    if (group) groups.set(this, group);
+    else groups.delete(this);
+    this.trigger('group-change', group);
+  }
+
+  /** Nimmt den Tab in die Gruppe von `other` auf; hat `other` keine, entsteht eine neue. */
+  setGroupMember(other: WorkspaceLeaf): void {
+    if (!other.group) other.setGroup(`gruppe-${Math.random().toString(36).slice(2, 10)}`);
+    this.setGroup(other.group);
   }
 
   togglePinned(): void {

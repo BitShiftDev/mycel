@@ -2,7 +2,7 @@
 import { MemoryVaultAdapter, Workbench } from '@mycel/api-v2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
-import { ColorComponent, hexToRgb, rgbToHsl, SearchComponent } from './components';
+import { ColorComponent, hexToRgb, hslToRgb, rgbToHsl, SearchComponent } from './components';
 import { ConfirmationModal } from './confirmation-modal';
 import { Setting } from './setting';
 import { SettingGroup, SettingPage } from './setting-group';
@@ -126,5 +126,20 @@ describe('ConfirmationModal', () => {
     keepOpen = false;
     ok?.click();
     await vi.waitFor(() => expect(document.querySelector('.modal.mod-confirmation')).toBeNull());
+  });
+});
+
+describe('ColorComponent.setValueHsl', () => {
+  it('rechnet HSL in RGB um, hin und zurück', () => {
+    expect(hslToRgb({ h: 0, s: 100, l: 50 })).toEqual({ r: 255, g: 0, b: 0 });
+    expect(hslToRgb({ h: 210, s: 50, l: 40 })).toEqual({ r: 51, g: 102, b: 153 });
+    expect(hslToRgb({ h: -120, s: 150, l: 50 })).toEqual({ r: 0, g: 0, b: 255 });
+    expect(rgbToHsl(hslToRgb({ h: 210, s: 50, l: 40 }))).toEqual({ h: 210, s: 50, l: 40 });
+  });
+
+  it('setzt die Farbe als Hex', () => {
+    const color = new ColorComponent(document.createElement('div'));
+    color.setValueHsl({ h: 0, s: 0, l: 100 });
+    expect(color.getValue()).toBe('#ffffff');
   });
 });

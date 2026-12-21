@@ -174,6 +174,85 @@
   text-indent: 0;
 }
 
+/*
+ * Falten (`folding` in libs/markdown): Der Pfeil hängt links vor Überschrift bzw. Listenzeichen
+ * im Rand und nimmt keinen Platz in der Zeile. Er zeigt sich beim Überfahren der Zeile und steht
+ * bei zugeklappten Abschnitten immer da; die Trefferfläche ist 22 px groß, nicht nur der Pfeil.
+ */
+.markdown-source-view .cm-fold-indicator {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: -0.15em;
+  text-indent: 0;
+}
+
+.markdown-source-view .cm-fold-indicator .collapse-indicator {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  translate: 0 -50%;
+  border-radius: var(--radius-s);
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.markdown-source-view .cm-line:hover .collapse-indicator,
+.markdown-source-view .collapse-indicator.is-collapsed {
+  opacity: 1;
+}
+
+.markdown-source-view .cm-fold-indicator .collapse-indicator:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Pfeil aus zwei Rahmenkanten, wie im Dateibaum; zugeklappt zeigt er nach rechts. */
+.markdown-source-view .collapse-indicator::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 100ms ease-out;
+}
+
+.markdown-source-view .collapse-indicator.is-collapsed::before {
+  margin-top: 0;
+  margin-inline-start: -2px;
+  transform: rotate(-45deg);
+}
+
+/* Platzhalter mit der Zahl der verborgenen Zeilen; schlägt das feste Grau von CodeMirror. */
+.markdown-source-view .cm-line .mycel-fold-placeholder {
+  margin-inline-start: 0.5em;
+  padding: 0 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  font-weight: normal;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.markdown-source-view .cm-line .mycel-fold-placeholder:hover {
+  border-color: var(--background-modifier-border-hover);
+  color: var(--text-normal);
+}
+
 /* Punkt einer Aufzählung anstelle von `-`; so breit wie das Zeichen samt Abstand zum Text. */
 .markdown-source-view .list-bullet {
   display: inline-flex;

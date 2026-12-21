@@ -1,5 +1,6 @@
 import {
   createLinkOpener,
+  getLinkpath,
   type HoverLinkEvent,
   type HoverLinkSource,
   type LayoutLeaf,
@@ -24,6 +25,7 @@ import { debounce, type Debouncer } from '../api/debounce';
 import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
 import { protocolHandlersOf, type ObsidianProtocolHandler } from '../api/protocol-handlers';
+import { Tasks } from '../api/tasks';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { EditorSuggests } from '../ui/editor-suggest';
 import { appendMenuEntries, Menu } from '../ui/menu';
@@ -52,6 +54,23 @@ import { WorkspaceRibbon } from './workspace-ribbon';
 /** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
 export type PaneType = 'tab' | 'split' | 'window';
 
+/** Größe und Lage eines neuen Fensters, wie `WorkspaceWindowInitData` in `obsidian.d.ts`. */
+export interface WorkspaceWindowInitData {
+  x?: number;
+  y?: number;
+  size?: { width?: number; height?: number };
+}
+
+/** Standardgröße wie im Layout, wenn das Plugin keine nennt. */
+function windowBounds(data: WorkspaceWindowInitData | undefined) {
+  return {
+    width: Math.max(200, Math.round(data?.size?.width ?? 800)),
+    height: Math.max(150, Math.round(data?.size?.height ?? 600)),
+    ...(data?.x === undefined ? {} : { x: Math.round(data.x) }),
+    ...(data?.y === undefined ? {} : { y: Math.round(data.y) }),
+  };
+}
+
 /** Klasse einer View, für `getActiveViewOfType`. */
 type ViewConstructor<T extends View> = abstract new (...args: never[]) => T;
 
@@ -66,6 +85,12 @@ export interface WorkspaceOptions {
   readonly metadataIndex: MetadataIndex;
   readonly document: Document;
 }
+
+/**
+ * So lange wartet das Beenden höchstens auf die Aufgaben aus `quit`. Der Main-Prozess schließt das
+ * Fenster nach 10 s ohne Antwort; Layout und Notizen sind bis dahin schon gespeichert.
+ */
+export const QUIT_TASKS_TIMEOUT_MS = 3000;
 
 /** So viele Dateien merkt sich `getLastOpenFiles()`. */
 const LAST_OPEN_LIMIT = 10;
@@ -330,6 +355,92 @@ export class Workspace extends Events {
     return this.getLeaf('split', direction);
   }
 
+  /** Veraltet, aber noch genutzt (Calendar, Dataview, Periodic Notes): wie `getLeaf(false)`. */
+  getUnpinnedLeaf(): WorkspaceLeaf {
+    return this.getLeaf(false);
+  }
+
+  /**
+   * Öffnet dieselbe View mit demselben Zustand in einem anderen Tab. Die alte Form nimmt nur die
+   * Richtung und teilt ab, die neue zuerst den Ort wie {@link getLeaf}.
+   */
+  async duplicateLeaf(
+    leaf: WorkspaceLeaf,
+    leafType?: PaneType | boolean | SplitDirection,
+    direction?: SplitDirection,
+  ): Promise<WorkspaceLeaf> {
+    const legacy = leafType === undefined || leafType === 'vertical' || leafType === 'horizontal';
+    const target = legacy
+      ? this.getLeaf('split', (leafType as SplitDirection | undefined) ?? 'vertical')
+      : this.getLeaf(leafType, direction);
+    const { type, state } = leaf.getViewState();
+    await target.setViewState({ type, ...(state ? { state } : {}) });
+    return target;
+  }
+
+  /**
+   * Öffnet ein eigenes Fenster mit einem leeren Tab und liefert ihn (Excalidraw, Another Quick
+   * Switcher, ExcaliBrain, Thino). Das Fenster öffnet der Host, sobald das Layout es kennt; das
+   * Dokument des Tabs wechselt also kurz danach.
+   */
+  openPopoutLeaf(data?: WorkspaceWindowInitData): WorkspaceLeaf {
+    const model = this.#layout.openWindow(windowBounds(data));
+    return this.#wrapOrThrow(this.#options.runtime.getLeafById(model.id));
+  }
+
+  /** Verschiebt einen Tab in ein neues eigenes Fenster und liefert dessen Hülle. */
+  moveLeafToPopout(leaf: WorkspaceLeaf, data?: WorkspaceWindowInitData): WorkspaceWindow {
+    const id = this.#options.runtime.moveLeafToWindow(this.#runtimeOf(leaf), windowBounds(data));
+    const window = this.#layout.floating.find((item) => item.id === id);
+    if (!window) throw new Error('Das Fenster ließ sich nicht öffnen.');
+    return this.#windowItem(window);
+  }
+
+  /**
+   * Alle Tabs einer verknüpften Gruppe (`leaf.setGroup`). Mycel merkt sich die Gruppen, Tabs einer
+   * Gruppe folgen einander aber noch nicht.
+   */
+  getGroupLeaves(group: string): WorkspaceLeaf[] {
+    const result: WorkspaceLeaf[] = [];
+    this.iterateAllLeaves((leaf) => {
+      if (leaf.group === group) result.push(leaf);
+    });
+    return result;
+  }
+
+  /**
+   * Ergänzt ein Kontextmenü für einen internen Link (Breadcrumbs, Kanban): Öffnen in neuem Tab,
+   * daneben oder in neuem Fenster, bei vorhandenem Ziel danach die Einträge von `file-menu`
+   * (Quelle `link-context-menu`), wie sie Plugins für Dateien anmelden.
+   */
+  handleLinkContextMenu(
+    menu: Menu,
+    linktext: string,
+    sourcePath: string,
+    leaf?: WorkspaceLeaf,
+  ): boolean {
+    const open = (where: PaneType) => () =>
+      void this.openLinkText(linktext, sourcePath, where).catch((error: unknown) =>
+        console.error(`„${linktext}“ ließ sich nicht öffnen:`, error),
+      );
+    const items: [string, string, PaneType][] = [
+      ['In neuem Tab öffnen', 'file-plus', 'tab'],
+      ['Rechts daneben öffnen', 'columns-2', 'split'],
+      ['In neuem Fenster öffnen', 'external-link', 'window'],
+    ];
+    for (const [title, icon, where] of items) {
+      menu.addItem((item) =>
+        item.setSection('open').setTitle(title).setIcon(icon).onClick(open(where)),
+      );
+    }
+    const file = this.#options.app.metadataCache.getFirstLinkpathDest(
+      getLinkpath(linktext),
+      sourcePath,
+    );
+    if (file) this.trigger('file-menu', menu, file, 'link-context-menu', ...(leaf ? [leaf] : []));
+    return true;
+  }
+
   createLeafBySplit(
     leaf: WorkspaceLeaf,
     direction?: SplitDirection,
@@ -391,6 +502,22 @@ export class Workspace extends Events {
     }
   }
 
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): ruft `callback` für jeden Tab unter `item`, bis er `true`
+   * liefert, und meldet dann `true`. Plugins übergeben die Argumente in beiden Reihenfolgen
+   * (Homepage und make.md erst den Knoten, Hover Editor erst die Funktion und stellt um), Mycel
+   * nimmt deshalb beide. Freie Teilungen von Plugins zählen mit.
+   */
+  iterateLeaves(
+    first: WorkspaceItem | ((leaf: WorkspaceLeaf) => unknown),
+    second: WorkspaceItem | ((leaf: WorkspaceLeaf) => unknown),
+  ): boolean {
+    const callback = typeof first === 'function' ? first : second;
+    const item = typeof first === 'function' ? second : first;
+    if (typeof callback !== 'function' || typeof item !== 'object' || item === null) return false;
+    return visitLeaves(item, callback);
+  }
+
   getLeavesOfType(viewType: string): WorkspaceLeaf[] {
     return this.#options.runtime.getLeavesOfType(viewType).map((leaf) => this.#wrap(leaf));
   }
@@ -442,6 +569,25 @@ export class Workspace extends Events {
   /** Die Hülle zu einem Tab aus API v2; nicht Teil der Plugin-API. */
   wrapLeaf(leaf: LeafRuntime): WorkspaceLeaf {
     return this.#wrap(leaf);
+  }
+
+  /**
+   * Vom Host vor dem Beenden der App aufzurufen, nicht beim Wechsel des Vaults; nicht Teil der
+   * Plugin-API. Meldet `quit` mit {@link Tasks} und wartet auf sie, höchstens `timeoutMs`.
+   */
+  async runQuitTasks(timeoutMs = QUIT_TASKS_TIMEOUT_MS): Promise<void> {
+    const tasks = new Tasks();
+    this.trigger('quit', tasks);
+    if (tasks.isEmpty()) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        console.warn(`Plugins räumen nach ${timeoutMs} ms noch auf; die App beendet trotzdem.`);
+        resolve();
+      }, timeoutMs);
+    });
+    await Promise.race([tasks.promise(), timeout]);
+    clearTimeout(timer);
   }
 
   /** Vom Host nach dem Wiederherstellen des Layouts aufzurufen; nicht Teil der Plugin-API. */
@@ -666,4 +812,12 @@ function runSafely(callback: () => unknown): void {
 
 function reportReadyError(error: unknown): void {
   console.error('Fehler in einem onLayoutReady-Callback:', error);
+}
+
+/** Geht den Baum unter `item` durch, bis `callback` für einen Tab `true` liefert. */
+function visitLeaves(item: WorkspaceItem, callback: (leaf: WorkspaceLeaf) => unknown): boolean {
+  if (item instanceof WorkspaceLeaf) return callback(item) === true;
+  const children = (item as Partial<WorkspaceParent>).children;
+  if (!Array.isArray(children)) return false;
+  return children.some((child) => visitLeaves(child, callback));
 }

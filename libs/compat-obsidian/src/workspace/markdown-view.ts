@@ -1,6 +1,7 @@
 import { openSearchPanel } from '@codemirror/search';
 import {
   MARKDOWN_VIEW_TYPE,
+  type FoldInfo,
   type MarkdownPreview,
   type MarkdownView as MarkdownRuntime,
   type MarkdownViewMode,
@@ -23,6 +24,14 @@ export interface MarkdownSubView {
   applyScroll(scroll: number): void;
   get(): string;
   set(data: string, clear: boolean): void;
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): zugeklappte Abschnitte als Zeilen ab 0. Templater bewahrt
+   * sie beim Einfügen einer Vorlage, Excalidraw klappt damit die Abschnitte seiner Zeichnungen zu.
+   * Beide Teilansichten teilen dieselbe Faltung, die des Editors.
+   */
+  getFoldInfo(): FoldInfo | null;
+  /** Inoffiziell: klappt genau diese Abschnitte zu und alle anderen auf. */
+  applyFoldInfo(info: FoldInfo): void;
 }
 
 /**
@@ -88,6 +97,14 @@ export class MarkdownEditView implements MarkdownSubView, MarkdownFileInfo {
   applyScroll(scroll: number): void {
     this.#view.editor.scrollTo(null, scroll);
   }
+
+  getFoldInfo(): FoldInfo | null {
+    return runtimeOf(this.#view).getFoldInfo();
+  }
+
+  applyFoldInfo(info: FoldInfo): void {
+    runtimeOf(this.#view).applyFoldInfo(info);
+  }
 }
 
 /**
@@ -139,6 +156,14 @@ export class MarkdownPreviewView extends MarkdownRenderer implements MarkdownSub
 
   applyScroll(scroll: number): void {
     this.#preview()?.applyScroll(scroll);
+  }
+
+  getFoldInfo(): FoldInfo | null {
+    return runtimeOf(this.#view).getFoldInfo();
+  }
+
+  applyFoldInfo(info: FoldInfo): void {
+    runtimeOf(this.#view).applyFoldInfo(info);
   }
 }
 

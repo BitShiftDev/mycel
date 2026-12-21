@@ -19,6 +19,7 @@ import { Workspace } from '../workspace/workspace';
 import { bindWorkbench, workbenchOf } from './app-context';
 import { AppSetting } from './app-setting';
 import { EmbedRegistryShim } from './embed-registry';
+import { FoldManager } from './fold-manager';
 import { HotkeyManager } from './hotkey-manager';
 import { ViewRegistryShim } from './view-registry';
 import { createMemorySecretBackend, SecretStorage, type SecretBackend } from './secret-storage';
@@ -63,6 +64,7 @@ const hotkeyManagers = new WeakMap<App, HotkeyManager>();
 const viewRegistries = new WeakMap<App, ViewRegistryShim>();
 const embedRegistries = new WeakMap<App, EmbedRegistryShim>();
 const settingsByApp = new WeakMap<App, AppSetting>();
+const foldManagers = new WeakMap<App, FoldManager>();
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -77,6 +79,8 @@ const LOCAL_STORAGE_PREFIX = 'mycel:';
 export class App {
   /** Letztes Tastatur- oder Mausereignis; Mycel setzt es noch nicht. */
   lastEvent: Event | null = null;
+  /** Inoffiziell: Mycel läuft nur auf dem Desktop (wie `Platform.isMobile`). */
+  readonly isMobile = false;
 
   constructor(workbench: Workbench, appServices?: AppServices) {
     bindWorkbench(this, workbench);
@@ -158,6 +162,29 @@ export class App {
   /** Inoffiziell (Bauplan 6.2, Stufe 3): der Einstellungsdialog, siehe {@link AppSetting}. */
   get setting(): AppSetting {
     return once(settingsByApp, this, () => new AppSetting(workbenchOf(this)));
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): zugeklappte Abschnitte, siehe {@link FoldManager}. */
+  get foldManager(): FoldManager {
+    return once(foldManagers, this, () => new FoldManager(workbenchOf(this)));
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): öffnet eine Datei des Vaults im Standardprogramm (Image
+   * Converter, Iconic, PDF++, Git, Templater). Wie im Dateibaum lehnt der Main-Prozess Programme
+   * und Skripte ab; ein Ordner öffnet sich im Dateimanager. Fehler kommen als abgelehntes
+   * Ergebnis, die Plugins melden sie selbst.
+   */
+  async openWithDefaultApp(path: string): Promise<void> {
+    const target = vaultPath(path);
+    const shell = systemShellOf(this);
+    const isFolder = services.get(this)?.vault.getFolder(target) != null;
+    await (isFolder ? shell.showInFolder(target) : shell.openWithDefaultApp(target));
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): zeigt Datei oder Ordner im Dateimanager des Systems. */
+  async showInFolder(path: string): Promise<void> {
+    await systemShellOf(this).showInFolder(vaultPath(path));
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): die Statusleiste, in die Plugins selbst einhängen. */
@@ -262,6 +289,20 @@ export class App {
   }
 }
 
+/** Standardprogramm und Dateimanager; ohne Main-Prozess (Browser, Tests) ein Fehler in Klartext. */
+function systemShellOf(app: App) {
+  const shell = workbenchOf(app).systemShell;
+  if (!shell) {
+    throw new Error('Dateien im System öffnen geht nur in der Desktop-App mit geöffnetem Vault.');
+  }
+  return shell;
+}
+
+/** Pfad im Vault ohne Schrägstrich am Anfang, wie `normalizePath` ihn liefert. */
+function vaultPath(path: string): string {
+  return path.replace(/^\/+/, '');
+}
+
 /** Der Wert zu `app`, beim ersten Zugriff angelegt. */
 function once<T>(map: WeakMap<App, T>, app: App, create: () => T): T {
   let value = map.get(app);
@@ -323,7 +364,7 @@ function partsOf(app: App): AppParts {
   result = {
     vault,
     metadataCache,
-    fileManager: new FileManager(vault, metadataCache, operations),
+    fileManager: new FileManager(vault, metadataCache, operations, () => workbench.filePrompts),
     workspace,
   };
   parts.set(app, result);
