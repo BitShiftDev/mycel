@@ -34,6 +34,20 @@ export function buildRegistrySource(manifest, svgs) {
     }
   }
 
+  // Das `<svg>`-Element ist bei allen Icons gleich (check_icons.py prüft die Attribute); es steht
+  // deshalb nur einmal im Modul, die Einträge enthalten nur die Formen.
+  let open = null;
+  let openFrom = null;
+  const shapes = new Map();
+  for (const name of names) {
+    const match = /^\s*(<svg\b[^>]*>)([\s\S]*)<\/svg>\s*$/.exec(svgs.get(name));
+    if (!match) throw new Error(`Icon "${name}" ist kein einzelnes <svg>-Element.`);
+    if (open === null) [open, openFrom] = [match[1], name];
+    else if (match[1] !== open)
+      throw new Error(`Icon "${name}" hat ein anderes <svg>-Element als "${openFrom}".`);
+    shapes.set(name, match[2].trim());
+  }
+
   const literal = (text) => {
     if (/['\\\n]/.test(text)) throw new Error(`Unerwartetes Zeichen in "${text.slice(0, 40)}…".`);
     return `'${text}'`;
@@ -44,9 +58,12 @@ export function buildRegistrySource(manifest, svgs) {
     '// Erzeugt von tools/icons/build-registry.mjs aus libs/icons/svg und icons.json.',
     '// Nicht von Hand bearbeiten: `npm run icons:build` schreibt die Datei neu.',
     '',
-    '/** Name → SVG-Quelltext des eigenen Icon-Sets (Bauplan 8.1). */',
-    'export const ICON_SOURCES: Readonly<Record<string, string>> = {',
-    ...names.map((name) => `  ${key(name)}:\n    ${literal(svgs.get(name).trim())},`),
+    '/** Gemeinsames `<svg>`-Element aller Icons. */',
+    `export const ICON_SVG_OPEN =\n  ${literal(open ?? '')};`,
+    '',
+    '/** Name → Formen im `<svg>` des eigenen Icon-Sets (Bauplan 8.1). */',
+    'export const ICON_SHAPES: Readonly<Record<string, string>> = {',
+    ...names.map((name) => `  ${key(name)}:\n    ${literal(shapes.get(name))},`),
     '};',
     '',
     '/** Weitere Namen, unter denen Plugins dasselbe Icon anfragen (Alias → Name). */',
