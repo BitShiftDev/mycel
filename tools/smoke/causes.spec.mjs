@@ -65,6 +65,21 @@ describe('causeOfMessage', () => {
     ['Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED', 'netzwerk'],
     ["WebSocket connection to 'wss://example.org/' failed", 'netzwerk'],
     ['Smoke-Test brach ab: Zeitüberschreitung nach 60000 ms', 'zeit'],
+    [
+      'onload() warf: TypeError: workspace.unregisterObsidianProtocolHandler is not a function',
+      'interna',
+    ],
+    ['CodeMirror plugin crashed: TypeError: leaf.isVisible is not a function', 'interna'],
+    ["Obsidian 'brain-cog' icon not found.", 'api-fehlt'],
+    ['TypeError: Cannot set property keys of #<c$1> which has only a getter', 'abweichung'],
+    ['Error: "Stashpad" existiert bereits.', 'abweichung'],
+    ['onload() warf: Error: dataview is not avaliable!', 'einrichtung'],
+    ['Error: ENOENT: ".obsidian/plugins/x/custom.css" fehlt.', 'einrichtung'],
+    ['ERROR Error: Local database is not ready yet.', 'einrichtung'],
+    ['Xournal++ Error:Command failed: xournalpp --version', 'extern'],
+    ['Error: Quip API token has not been set', 'extern'],
+    ['Das Modell konnte nicht heruntergeladen werden. Prüfe deine Internetverbindung.', 'netzwerk'],
+    ["Error: Electron's remote module isn't available in this version of Obsidian", 'node'],
   ])('%s → %s', (message, cause) => {
     expect(causeOfMessage(message, 'laden', api)).toBe(cause);
   });
@@ -118,12 +133,21 @@ describe('causeOfMessage with the plugin source', () => {
     ['this.app.workspace.getLeavesOfType.trigger', 'trigger', 'api-fehlt'],
     ['class X extends De.BasesQueryResult.prototype{}', 'prototype', 'api-fehlt'],
     ['n.remote.app.getPath("home")', 'getPath', 'node'],
+    ['wrapper(){return this.app.commands.x}', 'commands', 'interna'],
     ['return r.contentEl.classList', 'classList', 'sonstige'],
   ])('%s → %s', (code, property, cause) => {
     const { source, message } = located(code, property);
     expect(causeOfMessage(message, 'laden', api, source)).toBe(cause);
     expect(causeOfMessage(message, 'laden', api)).toBe('sonstige');
   });
+});
+
+it('blames a missing vault path only if the plugin reads adapter.basePath', () => {
+  const message = 'TypeError: The "path" argument must be of type string. Received undefined';
+  expect(
+    causeOfMessage(message, 'laden', api, 'path.join(this.app.vault.adapter.basePath, x)'),
+  ).toBe('interna');
+  expect(causeOfMessage(message, 'laden', api, 'path.join(dir, x)')).toBe('sonstige');
 });
 
 describe('pluginCauses', () => {

@@ -205,8 +205,8 @@ export function summarize(results, baselineErrors, options = {}) {
 }
 
 /**
- * Je Ursache: Plugins, bei denen sie die Hauptursache ist, alle betroffenen und eine Beispielmeldung.
- * Dazu, wie viele Plugins nur an der Umgebung scheitern (Internet, externe Dienste).
+ * Je Ursache: Plugins, bei denen sie die Hauptursache ist, und alle betroffenen. Dazu, wie viele
+ * Plugins nur an der Testumgebung scheitern (Internet, externe Dienste, Einrichtung).
  * @param {readonly { id: string, status: SmokeStatus, causes: ReturnType<typeof pluginCauses>, messages: string[] }[]} plugins
  */
 function summarizeCauses(plugins) {
@@ -283,7 +283,8 @@ function causesSection(summary) {
   const environment = summary.causes.environmentOnly.length;
   lines.push(
     '',
-    `${environment} Plugins scheitern nur an Internet oder externen Diensten; ohne sie läge die Quote ` +
+    `${environment} Plugins scheitern nur an der Testumgebung (Internet, externe Dienste, ` +
+      `Einrichtung); ohne sie läge die Quote ` +
       `bei ${percent(summary.tested > 0 ? (summary.counts.passed + environment) / summary.tested : 0)}.`,
     '',
   );

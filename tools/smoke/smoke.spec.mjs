@@ -198,7 +198,8 @@ describe('summarize and renderMarkdown', () => {
     });
     expect(markdown).toMatch(/\| Internet \| 1 \| 1 \| `netz` \|/);
     expect(markdown).toContain(
-      '1 Plugins scheitern nur an Internet oder externen Diensten; ohne sie läge die Quote bei 67 %.',
+      '1 Plugins scheitern nur an der Testumgebung (Internet, externe Dienste, Einrichtung); ' +
+        'ohne sie läge die Quote bei 67 %.',
     );
     expect(markdown).not.toContain('| Fehlende Interna |');
   });

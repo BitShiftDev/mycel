@@ -35,6 +35,10 @@ export const CAUSES = /** @type {const} */ ({
     label: 'Externes Programm, Konto oder Dienst',
     hint: 'Programm nicht installiert, nicht angemeldet, API-Schlüssel oder Server fehlt.',
   },
+  einrichtung: {
+    label: 'Einrichtung, Dateien oder anderes Plugin',
+    hint: 'Das Plugin braucht ein anderes Plugin (meist Dataview), Dateien außerhalb des Releases oder eine Einrichtung, die der Test-Vault nicht hat.',
+  },
   netzwerk: {
     label: 'Internet',
     hint: 'Abruf aus dem Netz scheiterte. Im Container ist das Internet gesperrt; mit Netz bestehen diese Plugins wahrscheinlich.',
@@ -56,18 +60,23 @@ export const CAUSES = /** @type {const} */ ({
 /** @typedef {keyof typeof CAUSES} Cause */
 
 /** Ursachen, die an der Testumgebung liegen und nicht an Mycel. */
-export const ENVIRONMENT_CAUSES = /** @type {readonly Cause[]} */ (['netzwerk', 'extern']);
+export const ENVIRONMENT_CAUSES = /** @type {readonly Cause[]} */ ([
+  'netzwerk',
+  'extern',
+  'einrichtung',
+]);
 
 const NETWORK =
-  /net::ERR_|WebSocket connection|check your (?:internet )?connection|Failed to fetch|NetworkError|ERR_TUNNEL|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|socket hang up|fetch failed|server responded with a status of|Request failed, status \d+|status code \d{3}|CORS|tunneling socket/i;
+  /net::ERR_|Internetverbindung|internet connection|WebSocket connection|check your (?:internet )?connection|Failed to fetch|NetworkError|ERR_TUNNEL|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|socket hang up|fetch failed|server responded with a status of|Request failed, status \d+|status code \d{3}|CORS|tunneling socket/i;
 
 const EXTERNAL =
-  /command not found|not found in PATH|spawn \S+ ENOENT|ENOENT[^\n]*spawn|is not installed|not installed|not logged in|please log ?in|sign in|api[ _-]?key|access token|unauthori[sz]ed|\b401\b|\b403\b|ACP connection|daemon|Zotero|Could not get file \S+ from repository|no such host|connect to (?:the )?server|Ollama|LM Studio|localhost:\d+|127\.0\.0\.1/i;
+  /command not found|Command failed:|PythonShell|Jupyter|executable was not found|not connected to|api token|token (?:has not been set|required)|not found in PATH|spawn \S+ ENOENT|ENOENT[^\n]*spawn|is not installed|not installed|not logged in|please log ?in|sign in|api[ _-]?key|access token|unauthori[sz]ed|\b401\b|\b403\b|ACP connection|daemon|Zotero|Could not get file \S+ from repository|no such host|connect to (?:the )?server|Ollama|LM Studio|localhost:\d+|127\.0\.0\.1/i;
 
 const CODEMIRROR5 =
-  /registerCodeMirror|CodeMirror is not defined|\.cm\.(?:on|off|getDoc|refresh)\b/;
+  /registerCodeMirror|CodeMirror is not (?:defined|a function)|\.cm\.(?:on|off|getDoc|refresh)\b/;
 
-const NODE_MODULE = /verlangt Modul "|Cannot find module|require is not defined|electron/;
+const NODE_MODULE =
+  /verlangt Modul "|Cannot find module|require is not defined|electron|remote module isn't available/i;
 /** Eigenschaften von `electron`, an denen Plugins scheitern, wenn `require('electron')` fehlt. */
 const ELECTRON_MEMBER =
   /\(reading '(?:remote|BrowserWindow|nativeImage|createFromDataURL|getCurrentWindow|getCurrentWebContents|webContents|ipcRenderer|safeStorage|webFrame|webUtils)'\)/;
@@ -87,7 +96,7 @@ const NODE_GLOBALS = new Set([
  * übertragen; eingefrorene Objekte brechen Plugins, die Methoden überschreiben.
  */
 const DEVIATION =
-  /Cannot (?:read|write) private member|kann nicht von Plugins erzeugt werden|ist dem Workspace unbekannt|object is not extensible|Cannot (?:define|redefine|assign to read only) property|Cannot add property|Ordner "[^"]+" fehlt|mycel:vault:call|wird von Mycel bewusst nicht/;
+  /Cannot (?:read|write) private member|which has only a getter|Config merge conflict|"[^"]+" existiert bereits|kann nicht von Plugins erzeugt werden|ist dem Workspace unbekannt|object is not extensible|Cannot (?:define|redefine|assign to read only) property|Cannot add property|Ordner "[^"]+" fehlt|mycel:vault:call|wird von Mycel bewusst nicht/;
 
 /**
  * Undokumentierte Teile der App, an denen Plugins hängen, auch wenn der Aufruf nicht über `app`
@@ -95,9 +104,26 @@ const DEVIATION =
  */
 const INTERNAL_OBJECT =
   /^(?:plugins|internalPlugins|viewRegistry|embedRegistry|dragManager|setting|commands|hotkeyManager|customCss|foldManager|statusBar|mobileToolbar)$/;
+/** Objekte der API, deren undokumentierte Methoden Plugins aufrufen. */
+const INTERNAL_HOLDER = /^(?:view|leaf|adapter|fileManager|metadataCache)$/;
 /** Meldungen von Plugins, die selbst merken, dass ihr Eingriff in Interna nicht greift. */
 const INTERNAL_HINT =
   /API surface probably changed|failed to (?:hook|patch)|could not (?:find|patch) (?:the )?(?:internal|private)/i;
+
+/**
+ * Das Plugin braucht etwas, das der Test-Vault nicht hat: ein anderes Plugin, Dateien neben
+ * `main.js`, die nicht im Release liegen (Mycels eigenes `ENOENT: "…" fehlt.`), Dateien außerhalb
+ * des Vaults (Node-Meldung `ENOENT: no such file`) oder eine erste Einrichtung.
+ */
+const SETUP =
+  /dataview (?:is not avaliable|is not available|plugin is not enabled|API)|Could not access Dataview|plugin not found|requires? the \S+ plugin|ENOENT: "[^"]+" fehlt|ENOENT: no such file or directory|Failed to read file|can't access directory|No active \w+ selected|not ready yet|not initialized/i;
+
+/** `path.join(adapter.basePath, …)`, wenn `basePath` fehlt. */
+const PATH_UNDEFINED =
+  /The "(?:path|from|to)" argument must be of type string\. Received undefined/;
+
+/** Fehlende Icons: Plugins nutzen die Namen des Icon-Sets, das Obsidian mitbringt. */
+const ICON_MISSING = /icon (?:"[^"]+" )?not found|'[\w-]+' icon not found/i;
 
 const GENERIC_TYPE_ERROR =
   /Cannot read properties of (?:undefined|null)|Cannot set properties of (?:undefined|null)|is not iterable|is (?:undefined|null)\b|Cannot convert undefined or null|Tab zeigt "/;
@@ -119,11 +145,15 @@ export const NO_API = /** @type {PublicApi} */ ({ names: new Set(), appMembers: 
 function isInternalCall(chain, api) {
   const name = chain.at(-1) ?? '';
   const appAt = chain.indexOf('app');
-  if (appAt >= 0) {
-    const member = chain[appAt + 1];
+  // `workspace.foo()` ohne `app` davor: meist `const { workspace } = this.app`.
+  const start = appAt >= 0 ? appAt + 1 : api.appMembers.has(chain[0] ?? '') ? 0 : -1;
+  if (start >= 0) {
+    const member = chain[start];
     if (member !== undefined && member !== name && !api.appMembers.has(member)) return true;
     return !api.names.has(name);
   }
+  // Methoden von Views und Tabs, die `obsidian.d.ts` nicht kennt (`leaf.isVisible`).
+  if (chain.slice(0, -1).some((part) => INTERNAL_HOLDER.test(part))) return !api.names.has(name);
   if (chain.slice(0, -1).some((part) => INTERNAL_OBJECT.test(part))) return !api.names.has(name);
   // Minifizierte Interna enden oft auf `_` (`getVimGlobalState_`).
   return name.endsWith('_') && !api.names.has(name);
@@ -179,6 +209,9 @@ function causeOfUndefined(chain, api) {
     return chain.slice(start + 1).every((part) => api.names.has(part)) ? 'api-fehlt' : 'interna';
   }
   const last = chain.at(-1) ?? '';
+  // `this.app` undefiniert: ein Objekt der App ohne Rückverweis `app` (etwa `app.commands`), an
+  // dem ein Plugin eine Methode ersetzt hat.
+  if (last === 'app' && chain.length > 1) return 'interna';
   if (chain.length === 2 && /^[A-Z]/.test(last) && api.names.has(last)) return 'api-fehlt';
   // `this.plugins` ist meist ein eigenes Feld des Plugins, `b.plugins` eher `app.plugins`.
   if (chain.some((part, i) => i > 0 && chain[0] !== 'this' && INTERNAL_OBJECT.test(part))) {
@@ -223,6 +256,9 @@ export function causeOfMessage(message, phase, api, source = null) {
     }
   }
 
+  if (PATH_UNDEFINED.test(line) && source?.includes('.basePath')) return 'interna';
+  if (ICON_MISSING.test(line)) return 'api-fehlt';
+  if (SETUP.test(line)) return 'einrichtung';
   if (EXTERNAL.test(line)) return 'extern';
   if (NETWORK.test(line)) return 'netzwerk';
   if (source && /Cannot (?:read|set) properties of (?:undefined|null)/.test(line)) {
