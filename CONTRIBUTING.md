@@ -131,11 +131,6 @@ npm run smoke
 Der Bericht landet in `.cache/smoke/report.md`. Dabei läuft fremder Plugin-Code mit vollem
 Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner.
 
-Der Bericht der Korpus-Analyse (`.cache/corpus/report.md`) zeigt außerdem, welche Node- und
-Electron-Funktionen die Plugins aufrufen und wie viele Plugins welche Stufe einer Node-freien
-Laufzeit brauchen (`tools/corpus/node-tiers.mjs`). Er ist die Datenbasis für den geplanten Umstieg
-auf Tauri 2, bei dem Mycel die Node-Module für Plugins selbst nachbauen muss.
-
 Der **Lasttest** misst gegen die Budgets aus dem Projektplan (Vault in unter 3 s nutzbar, Tippen
 unter 16 ms je Taste, Suche unter 100 ms), wie sich die App mit einem großen Vault verhält:
 

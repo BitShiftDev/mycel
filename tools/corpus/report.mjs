@@ -1,6 +1,5 @@
 // Fasst die Analyse vieler Plugins zu einem Ranking zusammen (Bauplan 10, Schritt 1): Was die
 // meisten Plugins nutzen, wird zuerst implementiert.
-import { isSyncApi, requiredTier, tierOfModule, TIERS } from './node-tiers.mjs';
 
 /** @typedef {import('./analyze.mjs').PluginUsage} PluginUsage */
 /** @typedef {keyof PluginUsage} Category */
@@ -29,17 +28,6 @@ export const CATEGORIES = /** @type {const} */ ([
     'Bauplan 6.3. Mit * markiert: Name gibt es auch nativ oder als API-Eigenschaft, Zahl unscharf.',
   ],
   ['modules', 'Weitere Module über `require`', 'Electron, Node, CodeMirror und Sonstiges.'],
-  [
-    'nodeApi',
-    'Zugriffe auf Node und Electron',
-    'Bis zum angerufenen Namen, etwa `fs.readFileSync`. Grundlage für die Node-Shim-Schicht ' +
-      '(Plan Tauri 2, 3.2); Namen auf `Sync` brauchen den Sync-Kanal (3.3).',
-  ],
-  [
-    'nodeGlobals',
-    'Globale Node-Namen',
-    '`Buffer`, `process` und Verwandte ohne `require`; die Shim-Schicht muss sie setzen.',
-  ],
   ['risks', 'Hinweise für die Berechtigungsliste', 'Bauplan 6.4: Node-Zugriff und `eval`.'],
   ['icons', 'Icon-Namen', 'Literale an `setIcon`, `addRibbonIcon` und `icon:` (Bauplan 8.1).'],
 ]);
@@ -83,123 +71,6 @@ export function rank(results) {
   return ranking;
 }
 
-/**
- * @typedef {object} TierSummary
- * @property {string} tier Schlüssel aus `TIERS`
- * @property {string} label
- * @property {string} covers
- * @property {number} plugins Plugins, deren höchste benötigte Stufe diese ist
- * @property {number} cumulative Plugins, die mit allen Stufen bis hierher laufen würden
- */
-
-/**
- * @typedef {object} NodeSummary
- * @property {number} analyzed
- * @property {TierSummary[]} tiers
- * @property {number} syncPlugins Plugins mit mindestens einem synchronen Node- oder Electron-Aufruf
- * @property {RankEntry[]} syncApis die synchronen Namen, häufigste zuerst
- * @property {number} globalsOnly Plugins ohne Node-Modul, die aber `Buffer`, `process` oder
- *   `global` nutzen; die Shim-Schicht muss diese Namen setzen, auch wenn die Stufe „A“ lautet
- * @property {number} dynamicRequire Plugins mit `require(<Ausdruck>)`; ihr Bedarf ist unbekannt
- * @property {RankEntry[]} openModules Node-Module, die der Plan nicht einordnet
- */
-
-/**
- * Wie viele Plugins welche Stufe der Node-Shim-Schicht brauchen. Die Stufe eines Plugins ist die
- * höchste seiner `require`-Ziele; „kumulativ“ sagt, wie viele Plugins laufen, wenn alle Stufen bis
- * dahin gebaut sind.
- * @param {readonly PluginResult[]} results
- * @param {Ranking} ranking
- * @returns {NodeSummary}
- */
-export function summarizeNode(results, ranking) {
-  const analyzed = results.filter((r) => r.usage);
-  /** @type {Map<string, number>} */
-  const perTier = new Map();
-  for (const { usage } of analyzed) {
-    const tier = requiredTier(usage?.modules.keys() ?? []);
-    perTier.set(tier, (perTier.get(tier) ?? 0) + 1);
-  }
-  let cumulative = 0;
-  const tiers = TIERS.map(([tier, label, covers]) => {
-    const plugins = perTier.get(tier) ?? 0;
-    cumulative += plugins;
-    return { tier, label, covers, plugins, cumulative };
-  });
-  const syncApis = ranking.nodeApi.filter((entry) => isSyncApi(entry.key));
-  const syncPlugins = analyzed.filter(({ usage }) =>
-    [...(usage?.nodeApi.keys() ?? [])].some(isSyncApi),
-  ).length;
-  const globalsOnly = analyzed.filter(
-    ({ usage }) =>
-      requiredTier(usage?.modules.keys() ?? []) === 'none' &&
-      ((usage?.nodeGlobals.size ?? 0) > 0 || (usage?.nodeApi.size ?? 0) > 0),
-  ).length;
-  const dynamicRequire = analyzed.filter(({ usage }) =>
-    usage?.risks.has('require(dynamisch)'),
-  ).length;
-  const openModules = ranking.modules.filter((entry) => tierOfModule(entry.key) === 'open');
-  return {
-    analyzed: analyzed.length,
-    tiers,
-    syncPlugins,
-    syncApis,
-    globalsOnly,
-    dynamicRequire,
-    openModules,
-  };
-}
-
-/**
- * Abschnitt „Node-Shim-Stufen“ als Markdown-Zeilen.
- * @param {NodeSummary} summary
- */
-function renderNodeSummary(summary) {
-  const lines = [
-    '',
-    '## Stufen der Node-Shim-Schicht',
-    '',
-    'Plan „Umstieg auf Tauri 2“, 3.2: Plugins laufen ohne Node, wenn Mycel die Module nachbaut, ' +
-      'die sie anfordern. Jedes Plugin steht bei der **höchsten** Stufe, die es braucht; ' +
-      '**kumulativ** zählt, wie viele Plugins laufen, sobald alle Stufen bis zu dieser Zeile ' +
-      'gebaut sind. Die Reihenfolge ist die des Plans.',
-    '',
-    '| Stufe | Inhalt | Plugins | kumulativ |',
-    '| --- | --- | ---: | ---: |',
-  ];
-  for (const { label, covers, plugins, cumulative } of summary.tiers) {
-    lines.push(
-      `| ${label} | ${cell(covers)} | ${plugins} | ${cumulative} von ${summary.analyzed} |`,
-    );
-  }
-  lines.push(
-    '',
-    `**Synchrone Aufrufe** (Plan 3.3): ${summary.syncPlugins} von ${summary.analyzed} Plugins rufen ` +
-      'mindestens eine Node- oder Electron-Funktion auf `Sync` auf. Diese Plugins hängen vom ' +
-      'Ergebnis des Spikes S1 ab.',
-  );
-  lines.push(
-    '',
-    `**Globale Node-Namen ohne Modul:** ${summary.globalsOnly} Plugins brauchen kein Modul, ` +
-      'nutzen aber `Buffer`, `process` oder `global`. Ein Teil davon prüft nur, ob der Name ' +
-      'existiert (`typeof process`); die Shim-Schicht sollte sie trotzdem setzen.',
-    '',
-    `**Dynamisches \`require\`:** ${summary.dynamicRequire} Plugins rufen \`require\` mit einem ` +
-      'berechneten Namen auf; ihr Bedarf lässt sich statisch nicht bestimmen.',
-  );
-  if (summary.openModules.length > 0) {
-    const names = summary.openModules.map((e) => `\`${cell(e.key)}\` (${e.plugins})`).join(', ');
-    lines.push('', `**Nicht eingeordnete Node-Module:** ${names}.`);
-  }
-  if (summary.syncApis.length > 0) {
-    lines.push('', '| Synchroner Aufruf | Plugins | Aufrufe |', '| --- | ---: | ---: |');
-    for (const entry of summary.syncApis.slice(0, 20)) {
-      lines.push(`| \`${cell(entry.key)}\` | ${entry.plugins} | ${entry.uses} |`);
-    }
-  }
-  return lines;
-}
-
 /** @param {string} text */
 function cell(text) {
   return text.replaceAll('|', '\\|');
@@ -236,8 +107,6 @@ export function renderMarkdown({
       '**Aufrufe** summiert alle Fundstellen. Die Zählung beruht auf Eigenschaftsnamen im ' +
       'minifizierten Code und ist eine Schätzung, kein Beweis.',
   ];
-
-  lines.push(...renderNodeSummary(summarizeNode(results, ranking)));
 
   for (const [category, title, note] of CATEGORIES) {
     const entries = ranking[category];
@@ -289,6 +158,5 @@ export function renderJson({ results, ranking, apiVersion, date }) {
         }
       : {}),
   }));
-  const node = summarizeNode(results, ranking);
-  return `${JSON.stringify({ date, apiVersion, node, ranking, plugins }, null, 2)}\n`;
+  return `${JSON.stringify({ date, apiVersion, ranking, plugins }, null, 2)}\n`;
 }

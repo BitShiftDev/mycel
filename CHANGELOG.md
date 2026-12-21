@@ -15,10 +15,6 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ### Plugins
 
-- Die Korpus-Analyse (`npm run corpus`) zählt jetzt auch, welche Node- und Electron-Funktionen
-  Plugins aufrufen, welche davon synchron sind und wie viele Plugins ohne Node laufen könnten,
-  wenn Mycel `path`, `fs`, `electron` und weitere Module selbst bereitstellt. Das ist die
-  Grundlage, um Plugins später ohne Node-Prozess zu betreiben.
 - Tägliche Notizen aus Plugins wie Calendar, Periodic Notes, Day Planner und Natural Language Dates
   entstehen wieder mit der eingestellten Vorlage; vorher blieb die Notiz leer, und das Plugin
   meldete „Unable to create new file“. Calendar öffnet die neue Notiz jetzt auch.
