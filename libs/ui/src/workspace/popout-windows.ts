@@ -119,6 +119,7 @@ export class PopoutWindows {
     // Kürzel der Befehle gelten auch hier (Bauplan 5, P2); Dialoge öffnen im Hauptfenster.
     const keys = this.session.workbench()?.keymap.attach(document);
     const tips = this.session.workbench()?.tooltips.attach(document);
+    const zoom = this.session.workbench()?.imageZoom.attach(document);
     const hostEl = this.createShell(document);
     const component = createComponent(SplitPane, {
       environmentInjector: this.injector,
@@ -163,6 +164,7 @@ export class PopoutWindows {
         stopMirroring();
         keys?.dispose();
         tips?.dispose();
+        zoom?.dispose();
         window.removeEventListener('resize', saveBounds);
         window.removeEventListener('blur', saveBounds);
         window.removeEventListener('pagehide', onClosed);

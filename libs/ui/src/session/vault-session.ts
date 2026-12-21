@@ -375,6 +375,7 @@ export class VaultSession {
     // Tastenkürzel der Befehle und die Bereiche offener Dialoge (Bauplan 5, P2).
     disposables.add(workbench.keymap.attach(this.document));
     disposables.add(workbench.tooltips.attach(this.document));
+    disposables.add(workbench.imageZoom.attach(this.document));
     const context = {
       info,
       workbench,

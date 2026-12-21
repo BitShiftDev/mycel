@@ -17,6 +17,7 @@ import { FileMenus } from '../menu/file-menus';
 import { PostProcessorRegistry } from '../markdown/post-processors';
 import type { Properties } from '../properties/properties';
 import { Tooltips } from '../tooltip/tooltips';
+import { ImageZoom } from '../image-viewer/image-zoom';
 import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
 
@@ -80,6 +81,8 @@ export class Workbench {
   readonly keymap: Keymap;
   /** Tooltips für jedes Element mit `aria-label`, auch in Popouts (Bauplan 9.1, Punkt 7). */
   readonly tooltips: Tooltips;
+  /** Doppelklick auf ein Bild in gerendertem Markdown vergrößert es, auch in Popouts. */
+  readonly imageZoom: ImageZoom;
   readonly settingTabs = new ContributionList<SettingTabContribution>();
   /** Beiträge zum Fehlerbericht (Bauplan 9.2, Zeile 5), etwa die Community-Plugins. */
   readonly issueReports = new ContributionList<IssueReportSource>();
@@ -142,6 +145,7 @@ export class Workbench {
         ? { commands: this.commands }
         : { commands: this.commands, isMac: options.isMac },
     );
+    this.imageZoom = new ImageZoom({ keymap: this.keymap, icons: this.icons });
     this.editorSuggests = new EditorSuggestRegistry(this.keymap);
     this.editorContextMenu = new EditorContextMenu({ icons: this.icons });
     this.activeEditor = new ActiveEditor(this.editorExtensions);

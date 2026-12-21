@@ -1,0 +1,114 @@
+/*
+ * Bildansicht nach Doppelklick auf ein Bild (`ImageViewer` in API v2): reines DOM im Rahmen der
+ * Dialoge (`.modal-container`), eigene Klassen. Farben nur über Rollen (Bauplan 7).
+ */
+.modal-container:has(> .mycel-image-viewer) .modal-bg {
+  background: var(--mycel-image-viewer-cover);
+}
+
+.mycel-image-viewer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.mycel-image-viewer-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  touch-action: none;
+  cursor: default;
+}
+
+.mycel-image-viewer-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  box-shadow: 0 8px 32px color-mix(in oklab, var(--text-normal) 18%, transparent);
+  cursor: zoom-in;
+  user-select: none;
+}
+
+.mycel-image-viewer.is-zoomed .mycel-image-viewer-image {
+  cursor: zoom-out;
+}
+
+.mycel-image-viewer.is-movable .mycel-image-viewer-stage,
+.mycel-image-viewer.is-movable .mycel-image-viewer-image {
+  cursor: grab;
+}
+
+.mycel-image-viewer-stage.is-panning,
+.mycel-image-viewer-stage.is-panning .mycel-image-viewer-image {
+  cursor: grabbing;
+}
+
+.mycel-image-viewer-image.is-pixelated {
+  image-rendering: pixelated;
+}
+
+.mycel-image-viewer-toolbar {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 32px);
+  margin: 0 16px 16px;
+  padding: 4px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  box-shadow: 0 6px 24px color-mix(in oklab, var(--text-normal) 16%, transparent);
+  font-family: var(--font-interface);
+  font-size: 13px;
+}
+
+.mycel-image-viewer-button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.mycel-image-viewer-name {
+  overflow: hidden;
+  max-width: 40ch;
+  padding-inline: 6px;
+  color: var(--text-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mycel-image-viewer-count {
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mycel-image-viewer-scale {
+  min-width: 6ch;
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.mycel-image-viewer-scale:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.mycel-image-viewer-separator {
+  width: 1px;
+  height: 18px;
+  margin-inline: 4px;
+  background: var(--background-modifier-border);
+}

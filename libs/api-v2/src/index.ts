@@ -231,6 +231,13 @@ export {
   type TooltipPlacement,
   type TooltipsOptions,
 } from './tooltip/tooltips';
+export {
+  ImageZoom,
+  galleryOf,
+  zoomableImage,
+  type ImageZoomOptions,
+  type OpenImageViewer,
+} from './image-viewer/image-zoom';
 export { Scope, type KeyHandler, type KeyListener } from './keymap/scope';
 export { ModalFrame, type ModalFrameOptions } from './modal/modal-frame';
 export { PromptModal, type PromptModalHost } from './suggest/prompt-modal';

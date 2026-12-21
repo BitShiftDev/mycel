@@ -66,6 +66,8 @@ body {
   --background-modifier-form-field: var(--color-base-00);
   /* Schleier hinter Dialogen: hebt den Dialog ab, ohne den Modus zu wechseln. */
   --background-modifier-cover: color-mix(in oklab, var(--color-base-00) 60%, transparent);
+  /* Hinter der Bildansicht: fast deckend, damit das Bild nicht mit der Notiz dahinter kämpft. */
+  --mycel-image-viewer-cover: color-mix(in oklab, var(--background-primary) 94%, transparent);
 
   /* Bedienelemente */
   --interactive-normal: var(--color-base-00);
