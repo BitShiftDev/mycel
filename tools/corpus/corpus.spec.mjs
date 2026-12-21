@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyzePlugin } from './analyze.mjs';
 import { allMembers, buildApiIndex, loadInstalledApiIndex, subtypesOf } from './api-index.mjs';
-import { rank, renderJson, renderMarkdown } from './report.mjs';
+import { requiredTier, tierOfModule, isSyncApi } from './node-tiers.mjs';
+import { rank, renderJson, renderMarkdown, summarizeNode } from './report.mjs';
 import { selectTopPlugins } from './run.mjs';
 
 /** Verkleinerte Typdefinitionen im Aufbau von `obsidian.d.ts`, selbst geschrieben. */
@@ -140,6 +141,53 @@ describe('analyzePlugin', () => {
     expect(Object.fromEntries(usage.exports)).toEqual({ Notice: 1 });
   });
 
+  it('counts Node and Electron calls through every way a bundle binds them', () => {
+    const usage = analyzePlugin(
+      `var fs = require("fs"), path = require("node:path");
+      var import_electron = __toESM(require("electron"));
+      var { shell, ipcRenderer: ipc } = require("electron");
+      var fsp = fs.promises;
+      var { readFile } = fs.promises;
+      fs.readFileSync(a); fs.readFileSync(b); fs.promises.writeFile(c, d); fsp.stat(e);
+      readFile(f); path.join("a", "b");
+      shell.openExternal(u); (0, import_electron.default.remote.dialog.showOpenDialog)({});
+      ipc.sendSync("x"); require("child_process").execSync("ls");
+      process.platform; process.env.HOME; Buffer.from("x"); global.x = 1;`,
+      index,
+    );
+    expect(Object.fromEntries(usage.nodeApi)).toEqual({
+      'fs.readFileSync': 2,
+      'fs.promises.writeFile': 1,
+      'fs.promises.stat': 1,
+      'fs.promises.readFile': 1,
+      'path.join': 1,
+      'electron.shell.openExternal': 1,
+      'electron.remote.dialog.showOpenDialog': 1,
+      'electron.ipcRenderer.sendSync': 1,
+      'child_process.execSync': 1,
+      'process.platform': 1,
+      'process.env': 1,
+      'Buffer.from': 1,
+    });
+    expect(Object.fromEntries(usage.nodeGlobals)).toEqual({ process: 2, Buffer: 1, global: 1 });
+  });
+
+  it('ignores look-alikes: bundled packages, property names, locally bound names', () => {
+    const usage = analyzePlugin(
+      `var d = require("lodash.debounce"); d.cancel();
+      x.process = 1; y.Buffer; var o = { process: 1 };
+      function f(process) { return process.env; }`,
+      index,
+    );
+    expect(usage.nodeApi.size).toBe(0);
+    expect(usage.nodeGlobals.size).toBe(0);
+  });
+
+  it('flags require calls with a computed module name', () => {
+    const usage = analyzePlugin('var m = "f" + "s"; require(m); require("fs");', index);
+    expect(Object.fromEntries(usage.risks)).toEqual({ 'require(dynamisch)': 1, 'node:fs': 1 });
+  });
+
   it('parses ES modules as a fallback', () => {
     const usage = analyzePlugin('import x from "y"; export default 1; createDiv();', index);
     expect(Object.fromEntries(usage.globals)).toEqual({ createDiv: 1 });
@@ -165,9 +213,17 @@ describe('analyzePlugin', () => {
 describe('report', () => {
   const usage = (exports) => ({
     ...Object.fromEntries(
-      ['unknownExports', 'members', 'internals', 'globals', 'modules', 'risks', 'icons'].map(
-        (key) => [key, new Map()],
-      ),
+      [
+        'unknownExports',
+        'members',
+        'internals',
+        'globals',
+        'modules',
+        'nodeApi',
+        'nodeGlobals',
+        'risks',
+        'icons',
+      ].map((key) => [key, new Map()]),
     ),
     exports: new Map(Object.entries(exports)),
   });
@@ -195,6 +251,96 @@ describe('report', () => {
     const json = JSON.parse(renderJson({ results, ranking, apiVersion: '1.0.0', date: 'x' }));
     expect(json.plugins[0].usage.exports).toEqual({ Notice: 3, Plugin: 1 });
     expect(json.plugins[2]).toEqual({ id: 'c', name: 'C', downloads: 1, error: 'HTTP 404' });
+    expect(json.node.tiers[0]).toMatchObject({ tier: 'none', plugins: 2 });
+  });
+
+  it('summarizes the Node stages cumulatively and counts synchronous callers', () => {
+    const withNode = (modules, nodeApi) => ({
+      id: 'x',
+      name: 'X',
+      downloads: 1,
+      usage: {
+        ...usage({}),
+        modules: new Map(modules.map((m) => [m, 1])),
+        nodeApi: new Map(Object.entries(nodeApi)),
+      },
+    });
+    const all = [
+      ...results,
+      withNode(['node:path'], { 'path.join': 2 }),
+      withNode(['node:fs'], { 'fs.readFileSync': 3, 'fs.promises.stat': 1 }),
+      withNode(['electron', 'node:fs'], { 'electron.ipcRenderer.sendSync': 1 }),
+      withNode(['node:net'], {}),
+      {
+        ...withNode(['node:readline'], {}),
+        usage: {
+          ...withNode(['node:readline'], {}).usage,
+          nodeGlobals: new Map([['Buffer', 1]]),
+          risks: new Map([['require(dynamisch)', 1]]),
+        },
+      },
+      {
+        ...withNode([], {}),
+        usage: { ...withNode([], {}).usage, nodeGlobals: new Map([['process', 2]]) },
+      },
+    ];
+    const summary = summarizeNode(all, rank(all));
+    const by = Object.fromEntries(summary.tiers.map((t) => [t.tier, [t.plugins, t.cumulative]]));
+    expect(summary.analyzed).toBe(8);
+    expect(by.none).toEqual([3, 3]);
+    expect(by.pure).toEqual([1, 4]);
+    expect(by.fs).toEqual([1, 5]);
+    expect(by.electron).toEqual([1, 6]);
+    expect(by.open).toEqual([1, 7]);
+    expect(by.unsupported).toEqual([1, 8]);
+    expect(summary.globalsOnly).toBe(1);
+    expect(summary.dynamicRequire).toBe(1);
+    expect(summary.openModules.map((e) => e.key)).toEqual(['node:readline']);
+    expect(summary.syncPlugins).toBe(2);
+    expect(summary.syncApis.map((e) => e.key)).toEqual([
+      'fs.readFileSync',
+      'electron.ipcRenderer.sendSync',
+    ]);
+    const markdown = renderMarkdown({
+      results: all,
+      ranking: rank(all),
+      apiVersion: '1.0.0',
+      date: '2026-12-21',
+    });
+    expect(markdown).toContain('## Stufen der Node-Shim-Schicht');
+    expect(markdown).toContain('| C: fs |');
+    expect(markdown).toContain('| `fs.readFileSync` | 1 | 3 |');
+  });
+});
+
+describe('node tiers', () => {
+  it('assigns modules to the stages of the plan', () => {
+    expect(tierOfModule('node:path')).toBe('pure');
+    expect(tierOfModule('node:fs/promises')).toBe('fs');
+    expect(tierOfModule('electron')).toBe('electron');
+    expect(tierOfModule('@electron/remote')).toBe('electron');
+    expect(tierOfModule('node:child_process')).toBe('process');
+    expect(tierOfModule('node:https')).toBe('net');
+    expect(tierOfModule('node:net')).toBe('unsupported');
+    expect(tierOfModule('better-sqlite3/build/Release/x.node')).toBe('unsupported');
+    expect(tierOfModule('node:readline')).toBe('open');
+    expect(tierOfModule('@codemirror/view')).toBe('none');
+    expect(tierOfModule('lodash')).toBe('none');
+  });
+
+  it('takes the highest stage a plugin needs', () => {
+    expect(requiredTier([])).toBe('none');
+    expect(requiredTier(['node:path', '@codemirror/view'])).toBe('pure');
+    expect(requiredTier(['node:fs', 'node:path'])).toBe('fs');
+    expect(requiredTier(['node:fs', 'electron'])).toBe('electron');
+    expect(requiredTier(['node:fs', 'node:child_process', 'node:net'])).toBe('unsupported');
+  });
+
+  it('recognises synchronous names', () => {
+    expect(isSyncApi('fs.readFileSync')).toBe(true);
+    expect(isSyncApi('electron.ipcRenderer.sendSync')).toBe(true);
+    expect(isSyncApi('fs.promises.readFile')).toBe(false);
+    expect(isSyncApi('fs.readFile')).toBe(false);
   });
 });
 
