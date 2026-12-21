@@ -59,6 +59,8 @@ describe('htmlToMarkdown', () => {
           '<tbody><tr><td>a|b</td><td>1</td></tr><tr><td><p>nur</p><p>eins</p></td></tr></tbody></table>',
       ),
     ).toBe('| Name | Wert |\n| --- | ---: |\n| a\\|b | 1 |\n| nur eins |  |');
+    // Ein Backslash aus dem Text vor dem Strich ist verdoppelt und entwertet ihn nicht.
+    expect(htmlToMarkdown('<table><tr><td>a\\|b</td></tr></table>')).toBe('| a\\\\\\|b |\n| --- |');
   });
 
   it('maskiert Zeichen, die sonst Markdown wären', () => {

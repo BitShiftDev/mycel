@@ -239,6 +239,9 @@ function indent(text: string): string {
 function table(el: Element): string {
   const rows = Array.from(el.querySelectorAll('tr')).filter((row) => row.closest('table') === el);
   if (rows.length === 0) return '';
+  // Senkrechte Striche trennen Zellen und bekommen einen Backslash. Backslashes aus dem Text sind
+  // dann schon verdoppelt (`escapeText`), `a\|b` wird also zu `a\\\|b`; nur in Code bleibt ein
+  // Backslash vor dem Strich unvollständig, das kann GFM in Tabellen nicht darstellen.
   const cells = rows.map((row) =>
     Array.from(row.children)
       .filter((cell) => tagOf(cell) === 'td' || tagOf(cell) === 'th')
