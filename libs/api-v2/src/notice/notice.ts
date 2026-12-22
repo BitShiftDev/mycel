@@ -15,6 +15,11 @@ export interface NoticeOptions {
   /** Knopf im Hinweis; ein Klick führt ihn aus und blendet den Hinweis aus. */
   readonly action?: NoticeAction;
   /**
+   * Zweiter, leiserer Knopf, wenn der Hinweis eine Frage ist („Nicht jetzt“). Ein Klick neben die
+   * Knöpfe schließt ihn dann nicht, sonst bliebe die Frage aus Versehen unbeantwortet.
+   */
+  readonly secondaryAction?: NoticeAction;
+  /**
    * Myko vor dem Text, klein und still (`docs/maskottchen/README.md`): `freude`, wenn etwas
    * geschafft ist, `schaut` für einen Hinweis auf Neues. Nur für Mycels eigene Hinweise; `Notice`
    * der Plugins bleibt ohne.
@@ -78,25 +83,29 @@ export function showNotice(
     timer = null;
   };
 
-  const action = options.action;
-  if (action) {
+  const addButton = ({ label, run }: NoticeAction, className: string) => {
     containerEl.classList.add('mod-action');
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'notice-action';
-    button.textContent = action.label;
+    button.className = className;
+    button.textContent = label;
     button.addEventListener('click', (event) => {
       event.stopPropagation();
       hide();
-      action.run();
+      run();
     });
     containerEl.append(button);
+  };
+  const { action, secondaryAction } = options;
+  if (secondaryAction) addButton(secondaryAction, 'notice-action mod-secondary');
+  if (action) addButton(action, 'notice-action');
+  if (action || secondaryAction) {
     containerEl.addEventListener('mouseenter', pause);
     containerEl.addEventListener('mouseleave', start);
     containerEl.addEventListener('focusin', pause);
     containerEl.addEventListener('focusout', start);
   }
-  containerEl.addEventListener('click', hide);
+  if (!secondaryAction) containerEl.addEventListener('click', hide);
   start();
   return { containerEl, messageEl, hide };
 }

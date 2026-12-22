@@ -1,0 +1,126 @@
+import { Component, computed, effect, inject, signal, ViewEncapsulation } from '@angular/core';
+import {
+  flattenBookmarks,
+  isFolderBookmark,
+  revealInFileExplorer,
+  type BookmarkItem,
+} from '@mycel/api-v2';
+import { BookmarkOpener } from '../bookmarks/bookmark-opener';
+import { bookmarkDetail, bookmarkIcon, bookmarkTitle } from '../bookmarks/bookmark-display';
+import { OPEN_TODAY_COMMAND } from '../daily-notes/daily-notes-plugin';
+import { NEW_NOTE_COMMAND } from '../file-explorer/file-explorer-plugin';
+import { Icon } from '../icons/icon';
+import { SEARCH_COMMAND } from '../search/search-plugin';
+import { VaultSession } from '../session/vault-session';
+import { VaultProfile } from '../vault-switcher/vault-profile';
+
+/** So viele Lesezeichen stehen unter „Angeheftet“; der Rest hinter „Alle … Lesezeichen“. */
+export const MAX_PINNED = 6;
+const BOOKMARKS_COMMAND = 'bookmarks:open';
+
+/**
+ * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute und die Lesezeichen
+ * als „Angeheftet“, alles mit Text statt nur mit Symbol. Darunter folgen in derselben Spalte die
+ * Tabs der linken Seitenleiste und die Knöpfe der Ribbon-Leiste; deren DOM bleibt für Plugins, wie
+ * es ist, design.css ordnet es nur anders an.
+ */
+@Component({
+  selector: 'my-navigation',
+  imports: [Icon, VaultProfile],
+  template: `
+    <my-vault-profile />
+    <div class="mycel-nav-actions">
+      <button
+        type="button"
+        class="mycel-nav-button mod-search"
+        [attr.data-tooltip-command]="searchCommand"
+        (click)="run(searchCommand)"
+      >
+        <span myIcon="search" aria-hidden="true"></span>Suchen
+      </button>
+      <button type="button" class="mycel-nav-button" (click)="run(newNoteCommand)">Neu</button>
+    </div>
+    <button type="button" class="mycel-nav-row" (click)="run(todayCommand)">
+      <span myIcon="calendar" aria-hidden="true"></span>
+      <span class="mycel-nav-row-title">Heute</span>
+    </button>
+    @if (pinned().length > 0) {
+      <section class="mycel-nav-pinned" aria-labelledby="mycel-nav-pinned-title">
+        <div class="mycel-nav-heading" id="mycel-nav-pinned-title">Angeheftet</div>
+        @for (item of shown(); track item) {
+          <button
+            type="button"
+            class="mycel-nav-row"
+            [class.is-active]="isActive(item)"
+            [class.is-missing]="opener.isMissing(item)"
+            [attr.title]="detail(item) || null"
+            (click)="open(item, $event)"
+            (auxclick)="open(item, $event)"
+          >
+            <span [myIcon]="icon(item)" aria-hidden="true"></span>
+            <span class="mycel-nav-row-title">{{ title(item) }}</span>
+          </button>
+        }
+        <button type="button" class="mycel-nav-row mod-more" (click)="run(bookmarksCommand)">
+          {{
+            pinned().length > shown().length
+              ? 'Alle ' + pinned().length + ' Lesezeichen'
+              : 'Alle Lesezeichen'
+          }}
+        </button>
+      </section>
+    }
+  `,
+  encapsulation: ViewEncapsulation.None,
+  host: { class: 'mycel-navigation' },
+})
+export class Navigation {
+  private readonly session = inject(VaultSession);
+  protected readonly opener = inject(BookmarkOpener);
+  /** Zählt Änderungen an den Lesezeichen. */
+  private readonly version = signal(0);
+
+  protected readonly searchCommand = SEARCH_COMMAND;
+  protected readonly newNoteCommand = NEW_NOTE_COMMAND;
+  protected readonly todayCommand = OPEN_TODAY_COMMAND;
+  protected readonly bookmarksCommand = BOOKMARKS_COMMAND;
+
+  protected readonly title = bookmarkTitle;
+  protected readonly detail = bookmarkDetail;
+  protected readonly icon = bookmarkIcon;
+
+  private readonly store = computed(() => this.session.workbench()?.bookmarks ?? null);
+  /** Alle Lesezeichen ohne ihre Gruppen, in der Reihenfolge der Ansicht „Lesezeichen“. */
+  protected readonly pinned = computed(() => {
+    this.version();
+    return flattenBookmarks(this.store()?.items ?? []);
+  });
+  protected readonly shown = computed(() => this.pinned().slice(0, MAX_PINNED));
+
+  constructor() {
+    effect((onCleanup) => {
+      const store = this.store();
+      if (!store) return;
+      onCleanup(store.on(() => this.version.update((version) => version + 1)));
+    });
+  }
+
+  protected isActive(item: BookmarkItem): boolean {
+    return !item['subpath'] && item['path'] === this.session.layout()?.activeFile;
+  }
+
+  protected open(item: BookmarkItem, event: MouseEvent): void {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    const workspace = this.session.workspace();
+    // Der Dateibaum steht direkt darunter; ein Ordner klappt dort auf.
+    if (workspace && isFolderBookmark(item) && !this.opener.isMissing(item)) {
+      void revealInFileExplorer(workspace, item.path);
+    } else {
+      this.opener.open(item, event);
+    }
+  }
+
+  protected run(commandId: string): void {
+    this.session.workbench()?.commands.execute(commandId);
+  }
+}

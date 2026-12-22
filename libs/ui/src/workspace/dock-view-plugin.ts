@@ -15,6 +15,11 @@ export interface DockViewPluginOptions {
   readonly hotkeys?: readonly Hotkey[];
   /** Nach dem Zeigen über den Befehl, etwa um ein Eingabefeld zu fokussieren. */
   readonly onReveal?: (leaf: WorkspaceLeaf) => void;
+  /**
+   * `false`: Den Tab legt das Plugin selbst an, etwa weil es ihn nur in der neuen Oberfläche gibt.
+   * Standard: nach dem Wiederherstellen, falls er fehlt.
+   */
+  readonly openOnReady?: boolean;
   readonly createView: (leaf: WorkspaceLeaf, context: CorePluginContext) => WorkspaceView;
   /** Weitere Anmeldungen beim Laden, etwa Hover-Quellen. */
   readonly load?: (context: CorePluginContext) => void;
@@ -63,6 +68,7 @@ export function dockViewPlugin(options: DockViewPluginOptions): CorePlugin {
     },
     onLayoutReady(current) {
       workspace = current;
+      if (options.openOnReady === false) return;
       // Nicht abwarten: Der Tab entsteht sofort, seine Ansicht lädt oft erst nach. Sonst kämen
       // die folgenden Plugins der Reihe nach erst dran, und ihre Knöpfe blieben so lange ohne
       // Wirkung. `VaultSession.open` wartet am Ende auf alle Ansichten.

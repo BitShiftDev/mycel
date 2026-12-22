@@ -1,29 +1,35 @@
 @if (file(); as current) {
-  <div class="link-pane-toolbar">
-    <div class="search-input-container">
-      <input
-        #filterInput
-        type="search"
-        enterkeyhint="search"
-        spellcheck="false"
-        placeholder="Überschriften filtern …"
-        aria-label="Überschriften filtern"
-        [value]="filter()"
-        (input)="setFilter($event)"
-        (keydown.escape)="clearFilter(filterInput)"
-      />
+  @if (!embedded()) {
+    <div class="link-pane-toolbar">
+      <div class="search-input-container">
+        <input
+          #filterInput
+          type="search"
+          enterkeyhint="search"
+          spellcheck="false"
+          placeholder="Überschriften filtern …"
+          aria-label="Überschriften filtern"
+          [value]="filter()"
+          (input)="setFilter($event)"
+          (keydown.escape)="clearFilter(filterInput)"
+        />
+      </div>
+      @if (hasParents() && !filter()) {
+        <button
+          type="button"
+          class="clickable-icon"
+          [attr.aria-label]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+          [attr.title]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+          [myIcon]="allCollapsed() ? 'chevrons-up-down' : 'chevrons-down-up'"
+          (click)="toggleAll()"
+        ></button>
+      }
     </div>
-    @if (hasParents() && !filter()) {
-      <button
-        type="button"
-        class="clickable-icon"
-        [attr.aria-label]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
-        [attr.title]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
-        [myIcon]="allCollapsed() ? 'chevrons-up-down' : 'chevrons-down-up'"
-        (click)="toggleAll()"
-      ></button>
-    }
-  </div>
+  } @else if (entries().length > 0) {
+    <div class="link-pane-header">
+      <span class="link-pane-header-title">In dieser Notiz</span>
+    </div>
+  }
 
   <div class="tree-item-children" role="list">
     @for (entry of visible(); track entry.key) {
@@ -59,7 +65,7 @@
         </div>
       </div>
     } @empty {
-      <div class="search-empty-state">
+      <div class="search-empty-state" [hidden]="embedded()">
         @if (filter()) {
           Keine Überschrift enthält „{{ filter() }}“.
         } @else {
@@ -69,6 +75,6 @@
       </div>
     }
   </div>
-} @else {
+} @else if (!embedded()) {
   <div class="search-empty-state">Keine Notiz geöffnet.</div>
 }

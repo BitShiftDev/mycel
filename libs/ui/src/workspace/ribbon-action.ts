@@ -17,7 +17,8 @@ export function addRibbonAction(
   },
 ): Disposable {
   const el = workbench.document.createElement('div');
-  el.className = 'side-dock-ribbon-action clickable-icon';
+  // `mycel-ribbon-own` trennt in der neuen Oberfläche Mycels Knöpfe („Mehr“) von denen der Plugins.
+  el.className = 'side-dock-ribbon-action clickable-icon mycel-ribbon-own';
   if (options.className) el.classList.add(...options.className.split(' '));
   el.setAttribute('role', 'button');
   el.setAttribute('tabindex', '0');

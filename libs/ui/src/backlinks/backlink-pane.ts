@@ -1,7 +1,9 @@
 import {
+  booleanAttribute,
   Component,
   computed,
   inject,
+  input,
   resource,
   signal,
   ViewEncapsulation,
@@ -40,6 +42,9 @@ export class BacklinkPane implements OnDestroy {
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly hoverParent: HoverParent = { hoverPopover: null };
+
+  /** Teil von „Umfeld“: eigene Überschrift, ohne Hinweise für den leeren Zustand. */
+  readonly embedded = input(false, { transform: booleanAttribute });
 
   private readonly collapsed = signal<ReadonlySet<string>>(new Set());
 

@@ -51,6 +51,28 @@ describe('showNotice', () => {
     expect(notice.containerEl.isConnected).toBe(false);
   });
 
+  it('stellt mit zwei Knöpfen eine Frage, die nur ein Knopf beantwortet', () => {
+    const run = vi.fn();
+    const later = vi.fn();
+    const ask = () =>
+      showNotice(document, 'Ansehen?', {
+        duration: 0,
+        action: { label: 'Ja', run },
+        secondaryAction: { label: 'Nein', run: later },
+      });
+    const { containerEl } = ask();
+    const buttons = [...containerEl.querySelectorAll<HTMLButtonElement>('.notice-action')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Nein', 'Ja']);
+    expect(buttons[0]?.classList).toContain('mod-secondary');
+
+    containerEl.click();
+    expect(containerEl.isConnected).toBe(true);
+    buttons[0]?.click();
+    expect(containerEl.isConnected).toBe(false);
+    expect(later).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('setzt Myko klein und still vor den Text, ohne Pose keinen', () => {
     const plain = showNotice(document, 'Ohne');
     expect(plain.containerEl.querySelector('.mycel-mascot')).toBeNull();

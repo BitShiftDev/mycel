@@ -1,5 +1,7 @@
-import { Component, inject, input, ViewEncapsulation } from '@angular/core';
+import { Component, computed, inject, input, ViewEncapsulation } from '@angular/core';
 import type { DockSnapshot } from '@mycel/api-v2';
+import { ActiveDesign } from '../appearance/active-design';
+import { Navigation } from '../navigation/navigation';
 import { VaultSession } from '../session/vault-session';
 import { SplitPane } from './split-pane';
 import { startSplitResize } from './split-resize';
@@ -12,8 +14,11 @@ import { VaultProfile } from '../vault-switcher/vault-profile';
  */
 @Component({
   selector: 'my-sidedock',
-  imports: [TabGroup, SplitPane, VaultProfile],
+  imports: [Navigation, TabGroup, SplitPane, VaultProfile],
   template: `
+    @if (showNavigation()) {
+      <my-navigation />
+    }
     @for (child of dock().children; track child.id; let index = $index, last = $last) {
       @if (child.kind === 'tabs') {
         <my-tab-group [group]="child" />
@@ -28,7 +33,7 @@ import { VaultProfile } from '../vault-switcher/vault-profile';
         ></div>
       }
     }
-    @if (dock().side === 'left') {
+    @if (dock().side === 'left' && !showNavigation()) {
       <my-vault-profile />
     }
     <div
@@ -88,8 +93,14 @@ import { VaultProfile } from '../vault-switcher/vault-profile';
 })
 export class Sidedock {
   private readonly session = inject(VaultSession);
+  private readonly design = inject(ActiveDesign);
 
   readonly dock = input.required<DockSnapshot>();
+
+  /** Die neue Oberfläche hat den Vault oben in der Navigation statt in der Fußzeile. */
+  protected readonly showNavigation = computed(
+    () => this.dock().side === 'left' && this.design.isNew(),
+  );
 
   /** Griff zwischen zwei übereinanderliegenden Gruppen der Seitenleiste. */
   protected startGroupResize(event: PointerEvent, index: number): void {

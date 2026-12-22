@@ -100,6 +100,15 @@ export class Appearance {
     return mode === 'dark';
   }
 
+  /**
+   * Ob die neue Oberfläche gerade gilt: gewählt und ohne Community-Theme. Maßgeblich ist das Theme,
+   * dessen CSS geladen ist; vor dem ersten Laden das eingestellte. Änderungen meldet `css-change`.
+   */
+  get usesNewDesign(): boolean {
+    const { design, cssTheme } = this.settings;
+    return design === 'mycel' && (this.theme?.name ?? cssTheme) === '';
+  }
+
   /** Installierte Themes, Stand des letzten Einlesens. */
   themes(): readonly ThemeInfo[] {
     return this.themeList;
@@ -257,9 +266,7 @@ export class Appearance {
     const dark = this.isDark;
     body.classList.toggle('theme-dark', dark);
     body.classList.toggle('theme-light', !dark);
-    // Maßgeblich ist das Theme, dessen CSS gerade gilt; vor dem ersten Laden das eingestellte.
-    const builtIn = (this.theme?.name ?? settings.cssTheme) === '';
-    body.classList.toggle(DESIGN_CLASS, settings.design === 'mycel' && builtIn);
+    body.classList.toggle(DESIGN_CLASS, this.usesNewDesign);
     body.classList.toggle(DARK_ACCENT_CLASS, needsLightText(settings.accentColor));
 
     const accent = settings.accentColor ? hexToHsl(settings.accentColor) : null;

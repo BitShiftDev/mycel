@@ -47,6 +47,9 @@ const work = await mkdtemp(path.join(tmpdir(), 'mycel-screenshots-'));
 const vault = path.join(work, 'Pilzgarten');
 const profile = path.join(work, 'profil');
 await cp(vaultSource, vault, { recursive: true });
+// Die README zeigt vorerst die klassische Oberfläche; ohne Wahl läge die Frage nach der neuen im Bild.
+await mkdir(path.join(vault, '.mycel'), { recursive: true });
+await writeFile(path.join(vault, '.mycel', 'appearance.json'), '{ "mycelDesign": "classic" }\n');
 await mkdir(outDir, { recursive: true });
 
 // Der Tab „Rechtschreibung“ zeigt den Zustand des Wörterbuchs. Mit leerem Profil lädt Chromium es

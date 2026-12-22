@@ -115,6 +115,8 @@ export const dailyNotesPlugin: CorePlugin = (() => {
           icon: 'calendar',
           label: 'Heutige Notiz öffnen',
           commandId: OPEN_TODAY_COMMAND,
+          // In der neuen Oberfläche steht „Heute“ schon oben in der Navigation.
+          className: 'mycel-ribbon-today',
           run: (event) => void openToday(Keymap.isModEvent(event)),
         }),
       );

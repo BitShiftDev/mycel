@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   Component,
+  computed,
   ElementRef,
   inject,
   signal,
@@ -18,6 +19,9 @@ import {
   WindowChrome,
 } from '@mycel/ui';
 import { WelcomeScreen } from '@mycel/ui/welcome';
+
+/** Breite der Ribbon-Leiste (`.workspace-ribbon`), wenn die linke Seitenleiste zu ist. */
+const RIBBON_WIDTH = 44;
 
 /**
  * App-Shell: Ribbon, Seitenleisten, Hauptbereich, Statusleiste.
@@ -53,6 +57,15 @@ export class App {
    * der Vault erscheint (Bauplan 9.1, Punkt 8).
    */
   protected readonly starting = signal(this.session.canOpen);
+  /**
+   * Breite der Navigation, damit die Statusleiste in der neuen Oberfläche erst daneben beginnt
+   * (design.css).
+   */
+  protected readonly navWidth = computed(() => {
+    const left = this.session.layout()?.left;
+    if (!left) return 0;
+    return left.collapsed ? RIBBON_WIDTH : left.size;
+  });
   /** Heimatordner für die Pfade der Startseite („~/Notizen“); leer, bis der Main-Prozess ihn nennt. */
   protected readonly homeDir = signal('');
 

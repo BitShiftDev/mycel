@@ -21,6 +21,9 @@ import { offerUndo, showError } from '../workspace/offer-undo';
 
 export { FILE_EXPLORER_VIEW_TYPE };
 
+/** Legt eine Notiz neben der aktiven Datei an und öffnet sie; ID wie bei Obsidian. */
+export const NEW_NOTE_COMMAND = 'file-explorer:new-file';
+
 let workspace: Workspace | null = null;
 
 /**
@@ -239,6 +242,17 @@ export const fileExplorerPlugin: CorePlugin = {
         () => canOpenInSystem(activeFile()),
       );
     }
+    command(
+      NEW_NOTE_COMMAND,
+      'Neue Notiz',
+      'file-plus',
+      async (current) => {
+        const parent = activeFile()?.parent ?? vault.root;
+        const file = await actionsFor(current).operations.createNote(parent);
+        await current.openFile(file.path);
+      },
+      () => true,
+    );
     command(
       'file-explorer:new-folder',
       'Neuer Ordner',

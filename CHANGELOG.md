@@ -10,9 +10,16 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 - Erster Schritt zu einer eigenständigen Oberfläche: Unter „Einstellungen → Darstellung →
   Oberfläche“ lässt sich zwischen „Mycel (neu)“ und „Klassisch“ wählen, auch per Befehl. Die neue
-  Oberfläche bringt vorerst eigene Farben und Schriften mit (Figtree und Familjen Grotesk, beide
-  mitgeliefert), der Aufbau folgt. Neue Vaults beginnen damit, bestehende bleiben klassisch, bis man
-  umschaltet. Community-Themes sehen in beiden Fällen gleich aus.
+  Oberfläche bringt eigene Farben und Schriften mit (Figtree und Familjen Grotesk, beide
+  mitgeliefert). Neue Vaults beginnen damit, bestehende bleiben klassisch, bis man umschaltet;
+  Mycel bietet das in jedem Vault einmal an. Community-Themes sehen in beiden Fällen gleich aus.
+- Neue Oberfläche: Links steht eine dunkelgrüne Navigation mit Text statt nur mit Symbolen. Sie
+  vereint Vault-Wechsel, Suche, neue Notiz, „Heute“, die ersten sechs Lesezeichen als „Angeheftet“,
+  den Dateibaum und die Knöpfe der Plugins. Mycels seltenere Knöpfe wie Graph und Canvas liegen
+  unter „Mehr“. Eingeklappt bleibt die schmale Leiste mit Symbolen.
+- Neue Oberfläche: „Umfeld“ rechts zeigt Gliederung, Erwähnungen, Links und Fußnoten der offenen
+  Notiz untereinander statt in vier Tabs. Die einzelnen Ansichten öffnen weiterhin per Befehl.
+- Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
 
 ### Schreiben und Lesen
 

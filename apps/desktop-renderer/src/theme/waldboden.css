@@ -30,6 +30,11 @@ body.theme-light:where(.mycel-design) {
   /* Der Akzent ist eine Flächenfarbe; als Text braucht er auf Weiß eine dunklere Stufe. */
   --text-accent: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 28%));
   --text-accent-hover: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 20%));
+
+  --mycel-nav-background: #1d3a2c;
+  --mycel-nav-raised: #2b4d3c;
+  --mycel-nav-text: #eef4ea;
+  --mycel-nav-text-muted: #b3c6b6;
 }
 
 body.theme-dark:where(.mycel-design) {
@@ -57,6 +62,11 @@ body.theme-dark:where(.mycel-design) {
 
   /* Der Rahmen ist hier dunkler als die Fläche; beim Überfahren wird ein Knopf trotzdem heller. */
   --interactive-hover: var(--color-base-20);
+
+  --mycel-nav-background: #0d1912;
+  --mycel-nav-raised: #1e3026;
+  --mycel-nav-text: #e6eee2;
+  --mycel-nav-text-muted: #9fb3a4;
 }
 
 body:where(.mycel-design) {
@@ -78,4 +88,55 @@ body:where(.mycel-design) {
 /* Eigene dunkle Akzentfarbe: helle Schrift darauf (`Appearance` misst die Helligkeit). */
 body:where(.mycel-design.mycel-accent-dark) {
   --text-on-accent: #ffffff;
+}
+
+/*
+ * Die Navigation ist in beiden Modi dunkelgrün. Die Rollen gelten dort neu, damit der Dateibaum und
+ * Mycels andere Listen ohne eigene Regeln mitfärben. Ansichten von Plugins stehen nicht dabei: Sie
+ * rechnen mit dem Modus, der am `body` steht, und bekommen in design.css eine eigene Fläche.
+ */
+body:where(.mycel-design)
+  :is(
+    .mycel-navigation,
+    .workspace-ribbon.mod-left,
+    .mod-left-split .workspace-tab-header-container,
+    .mod-left-split
+      .workspace-leaf-content:is(
+        [data-type='file-explorer'],
+        [data-type='search'],
+        [data-type='bookmarks'],
+        [data-type='all-properties'],
+        [data-type='tag'],
+        [data-type='backlink'],
+        [data-type='outgoing-link'],
+        [data-type='outline'],
+        [data-type='footnotes'],
+        [data-type='mycel-context']
+      )
+  ) {
+  color-scheme: dark;
+  --background-primary: var(--mycel-nav-background);
+  --background-primary-alt: var(--mycel-nav-raised);
+  --background-secondary: var(--mycel-nav-background);
+  --background-secondary-alt: var(--mycel-nav-raised);
+  --background-modifier-hover: var(--mycel-nav-raised);
+  --background-modifier-active-hover: var(--interactive-accent);
+  --background-modifier-border: color-mix(in oklab, var(--mycel-nav-text) 18%, transparent);
+  --background-modifier-border-hover: color-mix(in oklab, var(--mycel-nav-text) 30%, transparent);
+  --background-modifier-border-focus: color-mix(in oklab, var(--mycel-nav-text) 45%, transparent);
+  --background-modifier-form-field: var(--mycel-nav-raised);
+  --interactive-normal: var(--mycel-nav-raised);
+  --interactive-hover: var(--mycel-nav-raised);
+  --text-normal: var(--mycel-nav-text);
+  --text-muted: var(--mycel-nav-text);
+  --text-faint: var(--mycel-nav-text-muted);
+  --text-accent: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 72%));
+  --text-accent-hover: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 82%));
+  --text-error: #f3a69b;
+  --tag-color: var(--text-accent);
+  --mycel-focus-ring-color: var(--text-accent);
+  --mycel-sidebar-background: var(--mycel-nav-background);
+  --scrollbar-thumb-bg: color-mix(in oklab, var(--mycel-nav-text) 18%, transparent);
+  --scrollbar-active-thumb-bg: color-mix(in oklab, var(--mycel-nav-text) 36%, transparent);
+  color: var(--text-normal);
 }

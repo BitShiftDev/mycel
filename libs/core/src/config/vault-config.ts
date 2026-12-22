@@ -287,6 +287,11 @@ export class VaultConfig {
     return appearanceFromJson({ ...this.files.appearance, ...this.files.ownAppearance });
   }
 
+  /** Ob der Nutzer für diesen Vault schon zwischen neuer und klassischer Oberfläche gewählt hat. */
+  get designDecided(): boolean {
+    return Object.hasOwn(this.files.ownAppearance, DESIGN_KEY);
+  }
+
   /** Ändert die Darstellung und schreibt sie nach `.mycel/appearance.json`. */
   updateAppearance(patch: Partial<AppearanceSettings>): Promise<void> {
     const before = JSON.stringify(this.appearance);

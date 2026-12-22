@@ -351,7 +351,7 @@ describe('Test-Vault', () => {
     expect(await read('.obsidian/plugins/demo/main.js')).toBe('// main');
     expect(await read('Start.md')).toBe(SMOKE_NOTES['Start.md']);
     await expect(read('.obsidian/plugins/demo/styles.css')).rejects.toThrow();
-    await expect(read('.mycel/appearance.json')).rejects.toThrow();
+    expect(JSON.parse(await read('.mycel/appearance.json'))).toEqual({ mycelDesign: 'classic' });
 
     await createSmokeVault(vault, null, { newDesign: true });
     expect(JSON.parse(await read('.mycel/appearance.json'))).toEqual({ mycelDesign: 'mycel' });

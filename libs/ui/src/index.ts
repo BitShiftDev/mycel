@@ -11,6 +11,7 @@ export {
   USE_DARK_COMMAND,
   USE_LIGHT_COMMAND,
 } from './appearance/appearance-plugin';
+export { ActiveDesign } from './appearance/active-design';
 export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
 export { BOOKMARKS_VIEW_TYPE, bookmarksPlugin } from './bookmarks/bookmarks-plugin';
 export { basesPlugin, NEW_BASE_COMMAND } from './bases/bases-plugin';
@@ -19,6 +20,7 @@ export {
   COMMAND_PALETTE_COMMAND,
   commandPalettePlugin,
 } from './command-palette/command-palette-plugin';
+export { CONTEXT_VIEW_TYPE, contextPlugin } from './context/context-plugin';
 export {
   DAILY_NOTES_ID,
   dailyNotesPlugin,
@@ -73,6 +75,7 @@ export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
 export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';
 export { Icon } from './icons/icon';
 export { MascotImage } from './mascot/mascot-image';
+export { navigationPlugin } from './navigation/navigation-plugin';
 export { newTabPlugin } from './new-tab/new-tab-plugin';
 export { ReducedMotion } from './mascot/reduced-motion';
 export { AngularView } from './workspace/angular-view';

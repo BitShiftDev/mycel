@@ -61,6 +61,16 @@
   background: var(--interactive-accent-hover);
 }
 
+.notice-action.mod-secondary {
+  background: none;
+  color: var(--text-muted);
+}
+
+.notice-action.mod-secondary:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
 .notice-action:focus-visible {
   outline: var(--mycel-focus-ring-width) solid var(--text-normal);
   outline-offset: 2px;
