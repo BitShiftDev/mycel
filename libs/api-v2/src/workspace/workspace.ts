@@ -21,6 +21,7 @@ import { EmptyView, type EmptyViewContent, MissingView } from '../views/builtin-
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
 import {
+  CALENDAR_VIEW_TYPE,
   folderOfState,
   folderPageState,
   INBOX_VIEW_TYPE,
@@ -505,6 +506,11 @@ export class Workspace {
   /** Zeigt die Karte, ebenfalls wie die Seite eines Ordners. */
   showMap(mode: LeafMode = false): Promise<WorkspaceLeaf> {
     return this.showPageOfType(MAP_VIEW_TYPE, mode);
+  }
+
+  /** Zeigt den Kalender, ebenfalls wie die Seite eines Ordners. */
+  showCalendar(mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    return this.showPageOfType(CALENDAR_VIEW_TYPE, mode);
   }
 
   private showPageOfType(type: string, mode: LeafMode): Promise<WorkspaceLeaf> {

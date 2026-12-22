@@ -42,6 +42,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   beginnen“, Klausuren mit den Tagen bis dahin und fehlenden Unterlagen, offene Aufgaben aus allen
   Notizen zum Abhaken, die Tagesnotiz und zuletzt bearbeitete Dateien. Ein Gedanke im Feld oben
   landet in der Tagesnotiz. Waren beim letzten Mal Dateien offen, kommen stattdessen diese wieder.
+- Neuer Kalender, links unter „Heute“, klassisch über den Knopf in der Leiste oder den Befehl
+  „Kalender öffnen“. Er zeigt Termine als Liste nach Tagen, auch Serien, Ausfälle und verlegte
+  Termine, in deiner Zeitzone. Kalenderdateien (.ics) wählt man aus oder zieht sie hinein; Mycel
+  legt eine Kopie in den Ordner „Kalender“. Ein zweiter Import derselben Quelle ergänzt neue und
+  ersetzt geänderte Termine, statt sie zu verdoppeln, und „Rückgängig“ nimmt ihn zurück.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.

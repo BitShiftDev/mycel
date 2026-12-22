@@ -83,6 +83,13 @@ async function setup(files: Record<string, string>) {
   return { vault, workbench, workspace, disposables, open, status, enabled };
 }
 
+/** Der Dialog wird beim ersten Mal nachgeladen. */
+const promptInput = () =>
+  vi.waitFor(() => {
+    const input = document.querySelector<HTMLInputElement>('.prompt-input');
+    if (!input) throw new Error('Kein Dialog');
+    return input;
+  });
 const suggestions = () => [...document.querySelectorAll<HTMLElement>('.prompt .suggestion-item')];
 
 async function choose(label: string) {
@@ -129,7 +136,7 @@ describe('noteComposerPlugin', () => {
       expect(status().hidden).toBe(false);
     });
     status().click();
-    const input = document.querySelector<HTMLInputElement>('.prompt-input')!;
+    const input = await promptInput();
     input.value = 'Mitte';
     input.dispatchEvent(new Event('input'));
     await choose('Neue Notiz „Mitte“ anlegen');
@@ -147,7 +154,7 @@ describe('noteComposerPlugin', () => {
     expect(enabled(EXTRACT_HEADING_COMMAND)).toBe(false);
     view.editorView.dispatch({ selection: { anchor: view.getViewData().indexOf('Schritte') } });
     expect(workbench.commands.execute(EXTRACT_HEADING_COMMAND)).toBe(true);
-    expect(document.querySelector<HTMLInputElement>('.prompt-input')!.value).toBe('Plan');
+    expect((await promptInput()).value).toBe('Plan');
     await choose('Neue Notiz „Plan“ anlegen');
     await vi.waitFor(() => expect(view.getViewData()).toBe('Text\n\n[[Plan]]\n'));
     expect(await vault.adapter.read('Plan.md')).toBe('## Plan\nSchritte\n');

@@ -3,6 +3,7 @@ import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
+import { openSingleTab } from '../workspace/open-single-tab';
 import { addRibbonAction } from '../workspace/ribbon-action';
 import { GRAPH_HOVER_SOURCE, GRAPH_ID, type GraphMode } from './graph-ids';
 import type { GraphPane } from './graph-pane';
@@ -64,19 +65,6 @@ class GraphView extends AngularView<GraphPane> {
   }
 }
 
-/** Zeigt den vorhandenen Graph-Tab oder öffnet einen neuen im Hauptbereich. */
-async function openGraph(workspace: Workspace): Promise<void> {
-  const existing = workspace.getLeavesOfType(GRAPH_VIEW_TYPE)[0];
-  if (existing) {
-    workspace.revealLeaf(existing);
-    workspace.setActiveLeaf(existing);
-    return;
-  }
-  const leaf = workspace.getLeaf('tab');
-  await workspace.setViewState(leaf, { type: GRAPH_VIEW_TYPE });
-  workspace.setActiveLeaf(leaf);
-}
-
 /**
  * Graph-Ansicht als internes Plugin (Bauplan 5, P4: Graph): der ganze Vault als Tab im
  * Hauptbereich, erreichbar über Befehl, Strg+G und einen Knopf in der Ribbon-Leiste. Die
@@ -90,7 +78,7 @@ export const graphPlugin: CorePlugin = (() => {
       workspace = null;
       const open = () => {
         if (!workspace) return;
-        void openGraph(workspace).catch((error: unknown) =>
+        void openSingleTab(workspace, GRAPH_VIEW_TYPE).catch((error: unknown) =>
           console.error('Graph ließ sich nicht öffnen:', error),
         );
       };

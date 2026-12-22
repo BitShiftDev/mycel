@@ -119,6 +119,7 @@ const EMPTY_FILES: ConfigFiles = {
  * `app.internalPlugins`.
  */
 export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = [
+  'calendar',
   'daily-notes',
   'file-explorer',
   'file-recovery',

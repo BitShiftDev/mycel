@@ -12,6 +12,7 @@ import {
   backlinkPlugin,
   basesPlugin,
   bookmarksPlugin,
+  calendarPlugin,
   canvasPlugin,
   commandPalettePlugin,
   contextPlugin,
@@ -142,6 +143,7 @@ export const appConfig: ApplicationConfig = {
         dailyNotesPlugin,
         // Danach: „Heute“ tritt nur an die Stelle eines leeren Tabs, nicht der heutigen Notiz.
         todayPlugin,
+        calendarPlugin,
         templatesPlugin,
         noteComposerPlugin,
         // Nach dem Layout: sichert die Dateien der wiederhergestellten Tabs.

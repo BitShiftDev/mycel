@@ -15,6 +15,7 @@ export { ActiveDesign } from './appearance/active-design';
 export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
 export { BOOKMARKS_VIEW_TYPE, bookmarksPlugin } from './bookmarks/bookmarks-plugin';
 export { basesPlugin, NEW_BASE_COMMAND } from './bases/bases-plugin';
+export { calendarPlugin, OPEN_CALENDAR_COMMAND } from './calendar/calendar-plugin';
 export { canvasPlugin, NEW_CANVAS_COMMAND } from './canvas/canvas-plugin';
 export {
   COMMAND_PALETTE_COMMAND,

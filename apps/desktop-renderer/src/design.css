@@ -548,7 +548,7 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
   }
 
   &:not(.mycel-ribbon-more-open) > .mycel-ribbon-own:not(.mycel-ribbon-more, .mycel-ribbon-footer),
-  & > :is(.mycel-ribbon-today, .mycel-ribbon-footer.mod-vault) {
+  & > :is(.mycel-ribbon-today, .mycel-ribbon-calendar, .mycel-ribbon-footer.mod-vault) {
     display: none;
   }
 }

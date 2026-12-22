@@ -119,6 +119,15 @@ body {
   --code-important: var(--color-orange);
   --code-operator: var(--text-normal);
   --code-punctuation: var(--text-muted);
+  /* Farben der Kalender, in dieser Reihenfolge vergeben. */
+  --mycel-calendar-1: var(--color-blue);
+  --mycel-calendar-2: var(--color-orange);
+  --mycel-calendar-3: var(--color-green);
+  --mycel-calendar-4: var(--color-pink);
+  --mycel-calendar-5: var(--color-cyan);
+  --mycel-calendar-6: var(--color-purple);
+  --mycel-calendar-7: var(--color-yellow);
+  --mycel-calendar-8: var(--color-red);
   --blockquote-border-color: var(--interactive-accent);
   --hr-color: var(--background-modifier-border);
   --table-border-color: var(--background-modifier-border);
