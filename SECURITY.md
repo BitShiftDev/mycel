@@ -22,6 +22,8 @@ Zustimmung** etwas ausführt oder Daten nach außen gibt, zum Beispiel:
   (`mycel-file://`) liefert Dateien außerhalb des geöffneten Vaults aus.
 - Die Installation aus einem GitHub-Release lädt von anderen Hosts als GitHub oder schreibt
   außerhalb des Plugin-Ordners.
+- Mycel hält eine gefälschte, veränderte oder ältere Version für ein gültiges Update, etwa ohne
+  Signatur eines der eingebauten Schlüssel.
 
 Was ein Plugin tut, nachdem du ihm vertraut hast, ist keine Lücke in Mycel: Plugins haben
 absichtlich denselben Zugriff wie in Obsidian. Melde Schadcode in einem Plugin bitte dem Autor und

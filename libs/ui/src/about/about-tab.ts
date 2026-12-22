@@ -102,7 +102,7 @@ export class AboutSettingTab implements SettingTabContribution {
   private displayUpdates(updates: AboutTabUpdates, shown: number, mascot: HTMLImageElement): void {
     const toggle = createSettingRow(this.containerEl, {
       name: 'Beim Start nach neuen Versionen suchen',
-      desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Mycel lädt dabei nichts herunter und sendet nichts über dich oder deinen Vault; eine neue Version zeigt ein Hinweis mit Link zur Seite des Release.',
+      desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Von einer neuen Version lädt Mycel nur die signierte Update-Datei und prüft sie, dann zeigt ein Hinweis mit Link zur Seite des Release. Mycel sendet nichts über dich oder deinen Vault.',
     });
     const status = createSettingRow(this.containerEl, {
       name: 'Neue Versionen',

@@ -106,6 +106,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
 | `npm run load` | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
 | `npm run screenshots` | App bauen, dann die Bilder für README und Doku neu aufnehmen |
+| `npm run release:sign -- <Tag>` | Release-Entwurf prüfen und seine Update-Datei signieren, siehe „Eine Version veröffentlichen“ |
 
 ## Tests
 
@@ -207,6 +208,31 @@ entstehen sie in dieser Größe verlässlich in einem X-Server ohne Bildschirm:
 env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x24' \
   node tools/screenshots/run.mjs --scale 1.4
 ```
+
+## Eine Version veröffentlichen
+
+Ein Tag `v*` baut die Pakete und legt einen Release-Entwurf an (`.github/workflows/package.yml`).
+Vor dem Veröffentlichen kommt die signierte Update-Datei dazu. Den Schlüssel dafür hat nur der
+Herausgeber auf seinem Rechner, GitHub kennt ihn nicht: Wer nur das GitHub-Konto übernimmt, kann so
+kein Update fälschen. Gebraucht wird die [GitHub CLI](https://cli.github.com/), angemeldet mit
+Schreibrecht.
+
+```bash
+npm run release:sign -- v0.2.0
+```
+
+Der Befehl prüft, dass der Commit auf `main` liegt und die Pakete für Linux und Windows zu
+`SHA256SUMS.txt` und zum Herkunftsnachweis passen. Erst dann fragt er nach der Passphrase, signiert
+`mycel-update.json` und lädt die Datei samt Signatur in den Entwurf. Mit `--check` prüft er nur, auch
+ein schon veröffentlichtes Release. Die Reihenfolge zählt: Ein veröffentlichtes Release ist
+unveränderlich, eine vergessene Signatur lässt sich nicht nachreichen.
+
+Die Schlüssel entstehen einmalig mit `npm run release:keys` in `~/.config/mycel-release/`, der
+aktive und ein Reserveschlüssel, beide mit Passphrase verschlüsselt. Ihre öffentlichen Teile stehen
+in `apps/desktop-main/src/app-update/update-keys.json` und sind fest in die App eingebaut. Der
+Reserveschlüssel gehört auf ein Medium, das nicht am Rechner bleibt. Ist der aktive Schlüssel
+verloren oder gestohlen, signiert der Reserveschlüssel (`--key <Datei>`) die nächste Version, die
+neue Schlüssel mitbringt.
 
 ## Vor jedem Pull Request
 

@@ -64,6 +64,13 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Abschnitte zuklappen“ und „Alle Abschnitte aufklappen“. Der Platzhalter nennt, wie viele Zeilen
   verborgen sind. Mycel merkt sich die Faltung je Notiz auf diesem Gerät, nicht im Vault.
 
+### Neue Versionen
+
+- Mycel prüft neue Versionen auf Echtheit, bevor es darauf hinweist. Releases bekommen eine
+  signierte Update-Datei; der Schlüssel dafür liegt nicht auf GitHub. Stimmt die Signatur nicht oder
+  gilt sie für eine andere oder ältere Version, erscheint kein Hinweis, und unter „Einstellungen →
+  Über Mycel“ steht eine Warnung. Laden und installieren musst du neue Versionen weiterhin selbst.
+
 ### Plugins
 
 - Tägliche Notizen aus Plugins wie Calendar, Periodic Notes, Day Planner und Natural Language Dates

@@ -45,6 +45,8 @@
     "corpus": "node tools/corpus/run.mjs",
     "smoke": "npm run build && node tools/smoke/run.mjs",
     "load": "npm run build && node tools/load/run.mjs",
+    "release:keys": "node tools/release/generate-keys.mjs",
+    "release:sign": "node tools/release/sign.mjs",
     "screenshots": "npm run build && node tools/screenshots/run.mjs",
     "ng": "ng"
   },

@@ -13,6 +13,7 @@ import {
   type PluginReleaseResult,
   type ReleaseInfo,
 } from '@mycel/core';
+import { readLimited } from '../http/read-limited';
 
 /** Der Teil von `ipcMain`, den die Brücke braucht. */
 export interface PluginReleaseIpcMain {
@@ -77,42 +78,6 @@ async function request(
   return response;
 }
 
-/** Liest den Körper höchstens bis zur Grenze; was darüber geht, bricht ab. */
-async function readLimited(
-  response: Response,
-  asset: PluginAssetName,
-  limit: number,
-): Promise<Uint8Array> {
-  const tooLarge = () => new ReleaseFailure({ code: 'too-large', asset, limit });
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > limit) throw tooLarge();
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > limit) throw tooLarge();
-    return bytes;
-  }
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      await reader.cancel();
-      throw tooLarge();
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
 async function latestRelease(fetch: ReleaseFetch, repo: GitHubRepo): Promise<ReleaseInfo> {
   const base = `https://api.github.com/repos/${repo.owner}/${repo.name}`;
   const response = await request(fetch, `${base}/releases/latest`, API_HEADERS);
@@ -152,8 +117,10 @@ async function downloadAsset(
   }
   const response = await request(fetch, entry.url, DOWNLOAD_HEADERS);
   if (!response.ok) throw new ReleaseFailure({ code: 'http', status: response.status });
+  const bytes = await readLimited(response, limit);
+  if (!bytes) throw new ReleaseFailure({ code: 'too-large', asset, limit });
   // `TextDecoder` entfernt ein BOM am Anfang; `JSON.parse` scheiterte sonst daran.
-  return new TextDecoder().decode(await readLimited(response, asset, limit));
+  return new TextDecoder().decode(bytes);
 }
 
 /**

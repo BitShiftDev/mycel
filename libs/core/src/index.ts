@@ -398,6 +398,7 @@ export {
 } from './app-info/app-info';
 export {
   compareVersions,
+  describeRejectedUpdate,
   describeUpdateCheckError,
   isPrereleaseVersion,
   isProjectReleasePage,
@@ -411,11 +412,27 @@ export {
   UPDATE_CHANNELS,
   UPDATE_CHECK_INTERVAL_MS,
   type AvailableUpdate,
+  type RejectedUpdate,
   type ReleaseListEntry,
+  type UpdateCandidate,
   type UpdateCheckError,
   type UpdateCheckRequest,
   type UpdateState,
 } from './app-update/app-update';
+export {
+  parseUpdateManifest,
+  releaseFileUrl,
+  selectUpdatePackage,
+  UPDATE_APP_ID,
+  UPDATE_MANIFEST_LIMIT,
+  UPDATE_MANIFEST_NAME,
+  UPDATE_SIGNATURE_LIMIT,
+  UPDATE_SIGNATURE_NAME,
+  UpdateRejected,
+  type UpdateManifest,
+  type UpdatePackage,
+  type UpdateRejection,
+} from './app-update/update-manifest';
 export {
   contextMenuRequest,
   isLanguageCode,

@@ -1,4 +1,11 @@
-import { PROJECT_RELEASES_API, UPDATE_CHANNELS, UPDATE_CHECK_INTERVAL_MS } from '@mycel/core';
+import {
+  PROJECT_RELEASES_API,
+  UPDATE_CHANNELS,
+  UPDATE_CHECK_INTERVAL_MS,
+  UPDATE_MANIFEST_NAME,
+  UPDATE_SIGNATURE_NAME,
+} from '@mycel/core';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -35,15 +42,230 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function checker(fetch: UpdateFetch, overrides: { current?: string; enabled?: boolean } = {}) {
+const trusted = generateKeyPairSync('ed25519');
+const foreign = generateKeyPairSync('ed25519');
+
+const KEYS = [
+  {
+    name: 'test',
+    publicKey: trusted.publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+  },
+];
+
+function manifestOf(version: string, extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    schema: 1,
+    app: 'app.mycel.desktop',
+    version,
+    channel: version.includes('-') ? 'beta' : 'stable',
+    files: [
+      {
+        platform: 'linux',
+        arch: 'x64',
+        name: `Mycel-${version}-x86_64.AppImage`,
+        size: 1000,
+        sha512: 'a'.repeat(128),
+      },
+    ],
+    ...extra,
+  });
+}
+
+/** GitHub mit einem Release samt Update-Datei; `files` ersetzt, was unter einem Namen liegt. */
+function signedRelease(
+  version: string,
+  options: {
+    manifest?: string;
+    key?: typeof trusted;
+    files?: Record<string, string | null>;
+  } = {},
+) {
+  const manifest = options.manifest ?? manifestOf(version);
+  const signature = sign(null, Buffer.from(manifest), (options.key ?? trusted).privateKey);
+  const files: Record<string, string | null> = {
+    [UPDATE_MANIFEST_NAME]: manifest,
+    [UPDATE_SIGNATURE_NAME]: `${signature.toString('base64')}\n`,
+    ...options.files,
+  };
+  const base = `https://github.com/BitShiftDev/mycel/releases/download/v${version}`;
+  return vi.fn<UpdateFetch>(async (url) => {
+    if (url === PROJECT_RELEASES_API) {
+      return new Response(
+        JSON.stringify([
+          {
+            tag_name: `v${version}`,
+            html_url: page(`v${version}`),
+            prerelease: version.includes('-'),
+            assets: Object.keys(files)
+              .filter((name) => files[name] !== null)
+              .map((name) => ({ name })),
+          },
+        ]),
+      );
+    }
+    const body = files[url.slice(base.length + 1)];
+    if (!url.startsWith(`${base}/`) || typeof body !== 'string') {
+      throw new Error(`Unerwartete Anfrage: ${url}`);
+    }
+    return new Response(body);
+  });
+}
+
+function checker(
+  fetch: UpdateFetch,
+  overrides: { current?: string; enabled?: boolean; platform?: string } = {},
+) {
   return new UpdateChecker({
     filePath: file,
     fetch,
     currentVersion: overrides.current ?? '0.1.0-beta.1',
+    keys: KEYS,
+    platform: overrides.platform ?? 'linux',
+    arch: 'x64',
     enabledByDefault: overrides.enabled ?? true,
     now: () => now,
   });
 }
+
+describe('Prüfung der Update-Datei', () => {
+  it('nimmt eine gültig signierte Version an und merkt sie sich als höchste', async () => {
+    const fetch = signedRelease('0.1.0-beta.2');
+    const state = await checker(fetch).check(true);
+    expect(state.available).toEqual({
+      version: '0.1.0-beta.2',
+      tag: 'v0.1.0-beta.2',
+      url: page('v0.1.0-beta.2'),
+      prerelease: true,
+      signature: 'valid',
+    });
+    expect(state.rejected).toBeNull();
+    // Liste, Update-Datei, Signatur; kein Paket.
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(await readFile(file, 'utf8')).highestSeen).toBe('0.1.0-beta.2');
+  });
+
+  it('weist ohne Update-Datei weiter mit Link auf die Version hin', async () => {
+    const fetch = vi.fn<UpdateFetch>(async () => releases('v0.1.0-beta.2'));
+    const state = await checker(fetch).check(true);
+    expect(state.available?.signature).toBe('missing');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(await readFile(file, 'utf8')).highestSeen).toBeNull();
+  });
+
+  const version = '0.2.0-beta.1';
+  it.each([
+    ['einen falschen Schlüssel', signedRelease(version, { key: foreign }), 'signature'],
+    [
+      'ein geändertes Byte',
+      signedRelease(version, {
+        files: {
+          [UPDATE_MANIFEST_NAME]: manifestOf(version).replace('"size":1000', '"size":1001'),
+        },
+      }),
+      'signature',
+    ],
+    [
+      'eine unlesbare Signatur',
+      signedRelease(version, { files: { [UPDATE_SIGNATURE_NAME]: 'keine Signatur' } }),
+      'signature',
+    ],
+    [
+      'eine fehlende Signatur',
+      signedRelease(version, { files: { [UPDATE_SIGNATURE_NAME]: null } }),
+      'incomplete',
+    ],
+    [
+      'eine fehlende Update-Datei',
+      signedRelease(version, { files: { [UPDATE_MANIFEST_NAME]: null } }),
+      'incomplete',
+    ],
+    [
+      'eine andere App',
+      signedRelease(version, { manifest: manifestOf(version, { app: 'app.andere.desktop' }) }),
+      'app',
+    ],
+    [
+      'eine Update-Datei von einem anderen Release',
+      signedRelease(version, { manifest: manifestOf('0.1.0-beta.2') }),
+      'version',
+    ],
+    [
+      'eine übergroße Update-Datei',
+      signedRelease(version, { manifest: manifestOf(version, { note: 'x'.repeat(70_000) }) }),
+      'format',
+    ],
+  ])('lehnt %s ab und weist nicht darauf hin', async (_name, fetch, reason) => {
+    const state = await checker(fetch).check(true);
+    expect(state.available).toBeNull();
+    expect(state.rejected).toEqual({ version, reason });
+    expect(state.error).toBeNull();
+    // Eine Fälschung darf die Grenze nicht verschieben, sonst sperrte sie echte Updates aus.
+    expect(JSON.parse(await readFile(file, 'utf8')).highestSeen).toBeNull();
+  });
+
+  it('lehnt eine Beta ab, die sich für stabile Nutzer als stabil ausgibt', async () => {
+    const response = signedRelease('0.2.0', { manifest: manifestOf('0.2.0', { channel: 'beta' }) });
+    const state = await checker(response, { current: '0.1.0' }).check(true);
+    expect(state.rejected).toEqual({ version: '0.2.0', reason: 'format' });
+    const beta = await checker(signedRelease('0.2.0-beta.1'), { current: '0.1.0' }).check(true);
+    expect(beta).toMatchObject({ available: null, rejected: null });
+  });
+
+  it('lehnt nach einer neueren signierten Version ältere ab, auch nach einem Neustart', async () => {
+    await checker(signedRelease('0.3.0')).check(true);
+    const older = await checker(signedRelease('0.2.0')).check(true);
+    expect(older).toMatchObject({
+      available: null,
+      rejected: { version: '0.2.0', reason: 'downgrade' },
+    });
+    const same = await checker(signedRelease('0.3.0')).check(true);
+    expect(same).toMatchObject({ available: { version: '0.3.0' }, rejected: null });
+  });
+
+  it('verweist auf das Release, wenn es für das System kein Paket gibt', async () => {
+    const state = await checker(signedRelease('0.2.0'), { platform: 'darwin' }).check(true);
+    expect(state).toMatchObject({
+      available: { version: '0.2.0', signature: 'valid' },
+      rejected: null,
+    });
+  });
+
+  it('lässt ohne eingebaute Schlüssel keine Signatur gelten', async () => {
+    const instance = new UpdateChecker({
+      filePath: file,
+      fetch: signedRelease('0.2.0'),
+      currentVersion: '0.1.0',
+      keys: [],
+      platform: 'linux',
+      arch: 'x64',
+      enabledByDefault: true,
+    });
+    expect((await instance.check(true)).rejected?.reason).toBe('signature');
+  });
+
+  it('behandelt einen Netzfehler beim Laden der Update-Datei nicht als Fälschung', async () => {
+    const online = signedRelease('0.2.0');
+    const state = await checker(async (url, init) => {
+      if (url !== PROJECT_RELEASES_API) throw new TypeError('net::ERR_CONNECTION_RESET');
+      return online(url, init);
+    }).check(false);
+    expect(state).toMatchObject({ available: null, rejected: null, lastCheck: null });
+    expect(state.error?.code).toBe('network');
+  });
+
+  it('verwirft eine Update-Datei, die nicht von GitHub kommt', async () => {
+    const online = signedRelease('0.2.0');
+    const state = await checker(async (url, init) => {
+      const response = await online(url, init);
+      if (url !== PROJECT_RELEASES_API) {
+        Object.defineProperty(response, 'url', { value: 'https://example.com/mycel-update.json' });
+      }
+      return response;
+    }).check(true);
+    expect(state.available).toBeNull();
+    expect(state.error).toMatchObject({ code: 'unexpected' });
+  });
+});
 
 describe('UpdateChecker', () => {
   it('fragt die Release-Liste des Projekts ab und merkt sich die neue Version', async () => {
