@@ -14,6 +14,14 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   und fragt vor dem ersten Mal, ob das Ziel stimmt.
 - Haben zwei Geräte dieselbe Stelle geändert, bleibt die eigene Fassung, und die andere liegt als
   „Notiz (Konflikt, Gerät, Datum)“ daneben, auch bei Bildern, PDFs und anderen Binärdateien.
+- Automatischer Sync: Unter „Einstellungen → Synchronisierung“ lässt sich je Vault und Rechner
+  einschalten, dass Mycel beim Öffnen, in Schreibpausen und vor dem Beenden von selbst abgleicht.
+  Während der Arbeit liegen mindestens zehn Minuten zwischen zwei Abgleichen. Ohne Netz holt Mycel
+  das nach. Beim Beenden wartet es höchstens eine Minute auf den Upload; „Nicht warten“ beendet
+  sofort.
+- Neue Ansicht „Konflikte“: Die Statusleiste zählt Dateien mit zwei Fassungen, ein Klick zeigt beide
+  nebeneinander. Einzelne Stellen oder die ganze andere Fassung lassen sich übernehmen, jeweils mit
+  „Rückgängig“.
 
 ### Oberfläche
 

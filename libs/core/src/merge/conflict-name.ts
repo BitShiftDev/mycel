@@ -41,3 +41,22 @@ export function conflictPath(path: string, device: string, date: Date, attempt =
   const counter = attempt > 1 ? ` ${attempt}` : '';
   return `${path.slice(0, slash)}${characters.join('')}${suffix}${counter}${extension}`;
 }
+
+/** Was der Name einer Konfliktkopie verrät, siehe {@link conflictPath}. */
+export interface ConflictName {
+  /** Pfad der Datei, zu der die Kopie gehört; bei gekürzten Namen gibt es sie nicht. */
+  readonly original: string;
+  readonly device: string;
+  /** Tag, an dem die Kopie entstand, als `JJJJ-MM-TT`. */
+  readonly day: string;
+}
+
+const CONFLICT_NAME = /^(.+) \(Konflikt, (.+), (\d{4}-\d{2}-\d{2})\)(?: \d+)?(\.[^.]*)?$/;
+
+/** Umkehrung von {@link conflictPath}; `null`, wenn die Datei keine Konfliktkopie ist. */
+export function parseConflictPath(path: string): ConflictName | null {
+  const slash = path.lastIndexOf('/') + 1;
+  const [, stem, device, day, extension = ''] = CONFLICT_NAME.exec(path.slice(slash)) ?? [];
+  if (stem === undefined || device === undefined || day === undefined) return null;
+  return { original: `${path.slice(0, slash)}${stem}${extension}`, device, day };
+}

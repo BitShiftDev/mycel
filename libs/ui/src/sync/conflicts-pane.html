@@ -1,0 +1,157 @@
+@if (selected(); as conflict) {
+  <nav class="mycel-conflicts-list" aria-label="Offene Konflikte">
+    <ul>
+      @for (item of conflicts(); track item.copy) {
+        <li>
+          <button
+            type="button"
+            class="mycel-conflicts-item"
+            [class.is-active]="item === conflict"
+            [attr.aria-current]="item === conflict ? 'true' : null"
+            [attr.title]="item.copy.path"
+            (click)="path.set(item.copy.path)"
+          >
+            <span class="mycel-conflicts-name">
+              {{ title(item.original?.path ?? item.copy.path) }}
+            </span>
+            <span class="mycel-conflicts-detail">
+              {{ item.device }}, {{ day(item.day) }}
+              @if (folder(item.copy); as parent) {
+                · {{ parent }}
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <section class="mycel-conflicts-main" aria-label="Beide Fassungen">
+    <div class="mycel-conflicts-actions">
+      @if (conflict.original) {
+        <button
+          type="button"
+          class="mod-cta"
+          [disabled]="isBusy()"
+          title="Die andere Fassung kommt in den Papierkorb."
+          (click)="keepMine(conflict)"
+        >
+          {{ isSame() ? 'Kopie entfernen' : 'Meine Fassung behalten' }}
+        </button>
+        @if (!isSame()) {
+          <button
+            type="button"
+            [disabled]="isBusy()"
+            title="Ersetzt deine ganze Fassung durch die andere."
+            (click)="takeTheirs(conflict)"
+          >
+            Andere Fassung nehmen
+          </button>
+        }
+      } @else {
+        <button type="button" [disabled]="isBusy()" (click)="keepMine(conflict)">
+          Kopie entfernen
+        </button>
+      }
+      <button
+        type="button"
+        [disabled]="isBusy()"
+        title="Die andere Fassung wird eine eigene Datei mit neuem Namen."
+        (click)="keepBoth(conflict)"
+      >
+        Beide behalten
+      </button>
+      <button type="button" (click)="openBoth(conflict)">
+        {{ conflict.original ? 'Beide öffnen' : 'Öffnen' }}
+      </button>
+    </div>
+
+    @if (!conflict.original) {
+      <p class="mycel-conflicts-detail">
+        Die Datei mit deiner Fassung gibt es nicht mehr, oder sie heißt inzwischen anders.
+      </p>
+    } @else {
+      @if (isSame()) {
+        <p class="mycel-conflicts-detail">Beide Fassungen sind gleich.</p>
+      }
+      <div class="mycel-conflicts-sides">
+        <h3>Meine Fassung</h3>
+        <h3>Andere Fassung ({{ conflict.device }}, {{ day(conflict.day) }})</h3>
+        @switch (kind()) {
+          @case ('text') {
+            @if (texts(); as shown) {
+              @for (row of rows(); track $index) {
+                @switch (row.kind) {
+                  @case ('gap') {
+                    <div class="mycel-conflicts-gap">⋯ {{ row.count }} gleiche Zeilen</div>
+                  }
+                  @case ('same') {
+                    <pre>{{ row.lines.join('\n') }}</pre>
+                    <pre>{{ row.lines.join('\n') }}</pre>
+                  }
+                  @case ('change') {
+                    <div class="mycel-conflicts-change mod-mine">
+                      @if (row.mine.length > 0) {
+                        <pre>{{ row.mine.join('\n') }}</pre>
+                      } @else {
+                        <p class="mycel-conflicts-detail">Hier steht nichts.</p>
+                      }
+                    </div>
+                    <div class="mycel-conflicts-change mod-theirs">
+                      @if (row.theirs.length > 0) {
+                        <pre>{{ row.theirs.join('\n') }}</pre>
+                      } @else {
+                        <p class="mycel-conflicts-detail">Hier steht nichts.</p>
+                      }
+                      <div class="mycel-conflicts-take">
+                        <button
+                          type="button"
+                          [disabled]="isBusy()"
+                          (click)="take(conflict, shown, row.index, 'replace')"
+                        >
+                          {{ row.theirs.length > 0 ? 'Stelle übernehmen' : 'Auch hier löschen' }}
+                        </button>
+                        @if (row.mine.length > 0 && row.theirs.length > 0) {
+                          <button
+                            type="button"
+                            [disabled]="isBusy()"
+                            (click)="take(conflict, shown, row.index, 'append')"
+                          >
+                            Unter meine setzen
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              }
+            } @else {
+              <p class="mycel-conflicts-gap">
+                {{ loadError() ? 'Die Fassungen ließen sich nicht lesen.' : 'Wird geladen …' }}
+              </p>
+            }
+          }
+          @default {
+            @for (file of [conflict.original, conflict.copy]; track file) {
+              <div class="mycel-conflicts-file">
+                @if (kind() === 'image') {
+                  <img [src]="imageUrl(file)" [alt]="title(file.path)" />
+                }
+                <p class="mycel-conflicts-detail">{{ details(file) }}</p>
+              </div>
+            }
+          }
+        }
+      </div>
+    }
+  </section>
+} @else {
+  <div class="mycel-conflicts-empty mycel-pane-empty">
+    <img [myMascot]="'freude'" [scale]="2" />
+    <p class="mycel-pane-empty-title">Keine offenen Konflikte.</p>
+    <p>
+      Ändern zwei Geräte dieselbe Stelle, bewahrt Mycel beide Fassungen auf. Hier entscheidest du
+      dann, welche gilt.
+    </p>
+  </div>
+}

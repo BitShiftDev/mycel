@@ -41,6 +41,11 @@ export const VAULT_CHANNELS = {
   openInSystem: 'mycel:vault:open-in-system',
   /** Main → Renderer: Das Fenster soll schließen; erst sichern, dann {@link closeReady} melden. */
   closeRequest: 'mycel:window:close-request',
+  /**
+   * Renderer → Main: Das Sichern dauert noch, etwa weil der Sync hochlädt. Der Main-Prozess wartet
+   * danach von vorn; bleibt die Meldung aus, gilt der Renderer als hängengeblieben.
+   */
+  closeProgress: 'mycel:window:close-progress',
   /** Renderer → Main: Alles ist gesichert, das Fenster darf schließen ({@link CloseReport}). */
   closeReady: 'mycel:window:close-ready',
 } as const;

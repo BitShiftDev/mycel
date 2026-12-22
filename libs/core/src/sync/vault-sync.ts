@@ -41,6 +41,27 @@ export interface SyncApplied {
   readonly conflicts: readonly SyncConflict[];
 }
 
+/** Angaben zu einem Schritt, der ins Netz geht. */
+export interface SyncStepOptions {
+  /**
+   * Niemand hat den Abgleich gerade angestoßen. Dann darf kein Fenster aufgehen, das nach
+   * Zugangsdaten fragt; fehlen sie, scheitert der Schritt.
+   */
+  readonly isUnattended?: boolean;
+}
+
+/**
+ * Meldung, wenn der Server nicht erreichbar ist. Über IPC kommt von einem Fehler nur der Text an,
+ * deshalb erkennt {@link isOfflineError} ihn daran.
+ */
+export const SYNC_OFFLINE =
+  'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Rechner gesichert; ' +
+  'synchronisiere noch einmal, wenn du wieder Netz hast.';
+
+export function isOfflineError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(SYNC_OFFLINE);
+}
+
 /**
  * Der Weg, auf dem ein Vault zu den anderen Geräten kommt. Heute ist das Git; die Schnittstelle
  * nennt nichts davon, damit sich der Weg später austauschen lässt. Die Schritte laufen in dieser
@@ -49,11 +70,11 @@ export interface SyncApplied {
 export interface VaultSyncTransport {
   target(): Promise<SyncTarget>;
   /** Sichert den Stand dieses Geräts, holt den der anderen und führt beide zusammen. */
-  prepare(): Promise<SyncPrepared>;
+  prepare(options?: SyncStepOptions): Promise<SyncPrepared>;
   /** Übernimmt das Ergebnis in den Vault-Ordner. */
   apply(): Promise<SyncApplied>;
   /** Lädt es hoch; `outdated`, wenn ein anderes Gerät schneller war und alles von vorn beginnt. */
-  publish(): Promise<'published' | 'outdated'>;
+  publish(options?: SyncStepOptions): Promise<'published' | 'outdated'>;
 }
 
 /** Renderer → Main: die Schritte von {@link VaultSyncTransport} für den offenen Vault. */
@@ -72,15 +93,15 @@ export class IpcVaultSync implements VaultSyncTransport {
     return this.invoke(SYNC_CHANNELS.target) as Promise<SyncTarget>;
   }
 
-  prepare(): Promise<SyncPrepared> {
-    return this.invoke(SYNC_CHANNELS.prepare) as Promise<SyncPrepared>;
+  prepare(options: SyncStepOptions = {}): Promise<SyncPrepared> {
+    return this.invoke(SYNC_CHANNELS.prepare, options) as Promise<SyncPrepared>;
   }
 
   apply(): Promise<SyncApplied> {
     return this.invoke(SYNC_CHANNELS.apply) as Promise<SyncApplied>;
   }
 
-  publish(): Promise<'published' | 'outdated'> {
-    return this.invoke(SYNC_CHANNELS.publish) as Promise<'published' | 'outdated'>;
+  publish(options: SyncStepOptions = {}): Promise<'published' | 'outdated'> {
+    return this.invoke(SYNC_CHANNELS.publish, options) as Promise<'published' | 'outdated'>;
   }
 }

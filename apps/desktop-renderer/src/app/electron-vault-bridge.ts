@@ -56,6 +56,7 @@ export function createElectronVaultBridge(): VaultBridge | null {
       ipcRenderer.on(VAULT_CHANNELS.closeRequest, listener);
       return () => ipcRenderer.removeListener(VAULT_CHANNELS.closeRequest, listener);
     },
+    reportCloseProgress: () => ipcRenderer.send(VAULT_CHANNELS.closeProgress),
     onUpdateChanged(listener) {
       const handler = (_event: unknown, state: unknown) => listener(state);
       ipcRenderer.on(UPDATE_CHANNELS.changed, handler);

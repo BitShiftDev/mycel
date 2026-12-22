@@ -11,7 +11,7 @@ function setup(
     onKeepOpen?: () => void;
   } = {},
 ) {
-  let ready: ReadyListener | null = null;
+  const listeners = new Map<string, ReadyListener>();
   let closeListener: ((event: { preventDefault(): void }) => void) | null = null;
   const sent: string[] = [];
   const state = { destroyed: false, contentsDestroyed: false, closed: 0, prevented: 0 };
@@ -41,7 +41,7 @@ function setup(
   }
   const onTimeout = vi.fn();
   guardWindowClose(window, {
-    ipcMain: { on: (_channel, listener) => void (ready = listener as ReadyListener) },
+    ipcMain: { on: (channel, listener) => void listeners.set(channel, listener as ReadyListener) },
     timeoutMs: 1000,
     onTimeout,
     ...options,
@@ -51,7 +51,10 @@ function setup(
     state,
     onTimeout,
     requestClose,
-    answer: (report?: CloseReport, senderId = 7) => ready?.({ sender: { id: senderId } }, report),
+    answer: (report?: CloseReport, senderId = 7) =>
+      listeners.get(VAULT_CHANNELS.closeReady)?.({ sender: { id: senderId } }, report),
+    progress: (senderId = 7) =>
+      listeners.get(VAULT_CHANNELS.closeProgress)?.({ sender: { id: senderId } }),
   };
 }
 
@@ -102,6 +105,21 @@ describe('guardWindowClose', () => {
     vi.advanceTimersByTime(1000);
 
     expect(onTimeout).toHaveBeenCalledOnce();
+    expect(state.closed).toBe(1);
+  });
+
+  it('wartet weiter, solange der Renderer meldet, dass er noch sichert', () => {
+    const { requestClose, progress, state } = setup();
+    progress();
+    requestClose();
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(900);
+      progress();
+    }
+    expect(state.closed).toBe(0);
+    vi.advanceTimersByTime(900);
+    progress(99);
+    vi.advanceTimersByTime(100);
     expect(state.closed).toBe(1);
   });
 

@@ -7,13 +7,17 @@ beforeEach(() => document.body.replaceChildren());
 afterEach(() => document.body.replaceChildren());
 
 describe('conflictNotices', () => {
-  it('nennt beide Dateien und öffnet die Kopie daneben', async () => {
+  it('nennt beide Dateien und zeigt beide Fassungen', async () => {
     const vault = new Vault(new MemoryVaultAdapter({ 'Ordner/Notiz.md': 'fremd' }), {
       device: 'Laptop',
     });
     await vault.load();
-    const openFileOrSystem = vi.fn(async () => null);
-    const workspace = { openFileOrSystem } as unknown as Workspace;
+    const setViewState = vi.fn(async () => undefined);
+    const workspace = {
+      getLeavesOfType: () => [{ setViewState }],
+      revealLeaf: () => undefined,
+      setActiveLeaf: () => undefined,
+    } as unknown as Workspace;
     const stop = conflictNotices(vault, workspace, document, (error) => expect.fail(String(error)));
 
     const save = (text: string) =>
@@ -25,7 +29,10 @@ describe('conflictNotices', () => {
     expect(notice?.textContent).toContain('„Notiz (Konflikt, Laptop, ');
     notice?.querySelector<HTMLButtonElement>('.notice-action')?.click();
     const copy = vault.files().find((file) => file.basename.includes('Konflikt'));
-    expect(openFileOrSystem).toHaveBeenCalledWith(copy?.path, 'split');
+    expect(setViewState).toHaveBeenCalledWith({
+      type: 'conflicts',
+      state: { path: copy?.path },
+    });
 
     stop();
     await save('noch einmal');

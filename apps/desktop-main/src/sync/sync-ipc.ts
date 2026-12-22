@@ -1,4 +1,4 @@
-import { SYNC_CHANNELS, type VaultSyncTransport } from '@mycel/core';
+import { SYNC_CHANNELS, type SyncStepOptions, type VaultSyncTransport } from '@mycel/core';
 import { hostname } from 'node:os';
 import type { CreationTimes } from '../vault/creation-times';
 import type { FsVaultAdapter } from '../vault/fs-vault-adapter';
@@ -8,7 +8,7 @@ import { GitSync } from './git-sync';
 export interface SyncIpcMain {
   handle(
     channel: string,
-    listener: (event: { readonly sender: { readonly id: number } }) => unknown,
+    listener: (event: { readonly sender: { readonly id: number } }, options?: unknown) => unknown,
   ): void;
 }
 
@@ -39,9 +39,10 @@ export function registerSyncIpc(options: SyncIpcOptions): void {
     return sync;
   };
   for (const step of ['target', 'prepare', 'apply', 'publish'] as const) {
-    options.ipcMain.handle(SYNC_CHANNELS[step], async ({ sender }) => {
+    options.ipcMain.handle(SYNC_CHANNELS[step], async ({ sender }, options) => {
       try {
-        return await syncOf(sender.id)[step]();
+        const isUnattended = (options as SyncStepOptions | null | undefined)?.isUnattended === true;
+        return await syncOf(sender.id)[step]({ isUnattended });
       } catch (error) {
         // Electron reicht nur die Meldung weiter; die Ausgabe von Git bleibt hier in der Konsole.
         console.error(`Sync gescheitert (${step}):`, error);

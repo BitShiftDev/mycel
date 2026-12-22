@@ -1,3 +1,4 @@
+import type { SyncStepOptions } from '@mycel/core';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -140,12 +141,18 @@ export class Git {
 
   /**
    * Zusätze für Befehle mit Netz. SSH darf nicht nach einer Passphrase fragen: Ohne Terminal
-   * hinge es für immer. Eigene Einstellungen dazu gehen vor.
+   * hinge es für immer. Eigene Einstellungen dazu gehen vor. Ohne Zutun des Nutzers öffnet auch
+   * der Git Credential Manager kein Anmeldefenster.
    */
-  async networkEnvironment(): Promise<Record<string, string>> {
+  async networkEnvironment({ isUnattended }: SyncStepOptions = {}): Promise<
+    Record<string, string>
+  > {
     const { env } = process;
-    if (env['GIT_SSH_COMMAND'] || env['GIT_SSH'] || env['SSH_ASKPASS']) return {};
+    const quiet: Record<string, string> = isUnattended ? { GCM_INTERACTIVE: 'never' } : {};
+    if (env['GIT_SSH_COMMAND'] || env['GIT_SSH'] || env['SSH_ASKPASS']) return quiet;
     const own = await this.text(['config', '--get', 'core.sshCommand'], { okCodes: [0, 1] });
-    return own === '' ? { GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=20' } : {};
+    return own === ''
+      ? { ...quiet, GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=20' }
+      : quiet;
   }
 }

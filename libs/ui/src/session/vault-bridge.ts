@@ -45,6 +45,11 @@ export interface VaultBridge {
    * schließt der Main-Prozess das Fenster (Bauplan 9.1, Punkt 8).
    */
   onCloseRequest(handler: () => Promise<CloseReport>): Unsubscribe;
+  /**
+   * Sagt dem Main-Prozess während {@link onCloseRequest}, dass das Sichern noch läuft. Sonst
+   * schließt er das Fenster nach einigen Sekunden. Zu anderen Zeiten ohne Wirkung.
+   */
+  reportCloseProgress?(): void;
   /** Neuer Stand der Updates aus dem Main-Prozess, ungeprüft (`parseUpdateState`). */
   onUpdateChanged?(listener: (state: unknown) => void): Unsubscribe;
 }
