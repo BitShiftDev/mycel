@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -10,7 +11,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import { DESIGN_CLASS } from '@mycel/api-v2';
+import { applyDefaultAppearance } from '@mycel/api-v2';
 import type { RecentVault } from '@mycel/core';
 import { Icon } from '../icons/icon';
 import { MascotImage } from '../mascot/mascot-image';
@@ -171,20 +172,17 @@ export class WelcomeScreen {
   }
 
   /**
-   * Die Darstellung gehört zum Vault. Ohne einen gelten die neue Oberfläche und das Farbschema des
-   * Systems; sobald ein Vault offen ist, stellt `Appearance` beides nach dessen Einstellungen um.
+   * Die Darstellung gehört zum Vault; die Startseite folgt dem System. Beim Wechsel zwischen zwei
+   * Vaults steht sie nur kurz da und behält das Aussehen des alten; scheitert er, gilt ihr eigenes.
    */
   private followSystemColors(): void {
-    const { body, defaultView } = this.host.nativeElement.ownerDocument;
+    const { ownerDocument } = this.host.nativeElement;
     // jsdom kennt `matchMedia` nicht.
-    const query = defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
-    const apply = () => {
-      const dark = query?.matches ?? false;
-      body.classList.toggle('theme-dark', dark);
-      body.classList.toggle('theme-light', !dark);
-    };
-    body.classList.add(DESIGN_CLASS);
-    apply();
+    const query = ownerDocument.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
+    const apply = () => applyDefaultAppearance(ownerDocument, query?.matches ?? false);
+    effect(() => {
+      if (this.starting() || !this.opening()) apply();
+    });
     query?.addEventListener('change', apply);
     inject(DestroyRef).onDestroy(() => query?.removeEventListener('change', apply));
   }

@@ -322,6 +322,7 @@ export { hexToHsl, hslToHex, type AccentHsl } from './appearance/accent-color';
 export {
   Appearance,
   APPEARANCE_STYLE_ATTRIBUTE,
+  applyDefaultAppearance,
   DESIGN_CLASS,
   type AppearanceOptions,
   type FontKind,
