@@ -9,6 +9,8 @@ import {
 } from '@mycel/core/lessons';
 import { childPath, sortedChildren } from '@mycel/api-v2';
 
+export { fileIcon } from './file-icon';
+
 export const KIND_NAMES: Readonly<Record<MaterialKind, string>> = {
   script: 'Skript',
   notes: 'Mitschrift',
@@ -106,12 +108,4 @@ export function counted(count: number, one: string, many: string): string {
 export function fileType(extension: string): string {
   if (extension === 'md') return 'Notiz';
   return extension === '' ? 'Datei' : extension.toUpperCase();
-}
-
-const IMAGES = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp']);
-
-export function fileIcon(extension: string): string {
-  if (extension === 'md') return 'file-text';
-  if (extension === 'pdf') return 'file-pdf';
-  return IMAGES.has(extension) ? 'image' : 'file';
 }

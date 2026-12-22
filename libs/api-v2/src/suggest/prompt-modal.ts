@@ -34,6 +34,7 @@ export abstract class PromptModal<T> {
       getSuggestions: (query) => this.getSuggestions(query),
       render: (value, el) => this.renderSuggestion(value, el),
       choose: (value, event) => this.choose(value, event),
+      group: (value) => this.groupOf(value),
       limit: () => this.limit,
       emptyStateText: () => this.emptyStateText,
     });
@@ -71,6 +72,12 @@ export abstract class PromptModal<T> {
 
   protected abstract getSuggestions(query: string): readonly T[] | Promise<readonly T[]>;
   protected abstract renderSuggestion(value: T, el: HTMLElement): void;
+
+  /** Überschrift, unter der ein Vorschlag steht; ohne Gruppen `null`. */
+  protected groupOf(_value: T): string | null {
+    return null;
+  }
+
   protected abstract onChooseSuggestion(value: T, event: MouseEvent | KeyboardEvent): unknown;
 
   private choose(value: T, event: MouseEvent | KeyboardEvent): void {

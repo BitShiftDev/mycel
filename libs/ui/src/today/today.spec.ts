@@ -1,0 +1,220 @@
+import { EnvironmentInjector, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  BaseView,
+  DisposableGroup,
+  EMPTY_VIEW_TYPE,
+  MemoryVaultAdapter,
+  MetadataCache,
+  TODAY_VIEW_TYPE,
+  Vault,
+  VaultConfig,
+  Workbench,
+  Workspace,
+  type WorkspaceLeaf,
+} from '@mycel/api-v2';
+import { WorkspaceLayout } from '@mycel/core';
+import { extractMetadata } from '@mycel/markdown';
+import moment from 'moment';
+import { localDay } from '../folder-page/folder-content';
+import { GlobalSearch } from '../search/global-search';
+import { VaultSession } from '../session/vault-session';
+import { OPEN_TODAY_PAGE_COMMAND, todayPlugin } from './today-plugin';
+
+const inDays = (days: number) => localDay(moment().add(days, 'days').toDate());
+const DAILY = `${localDay()}.md`;
+
+/** Ein Fach mit Vorlesung heute und Klausur in neun Tagen. */
+const MODULE = {
+  'Uni/Pilzkunde/Skripte/Pilzkunde_01_Hut.pdf': '',
+  'Uni/Pilzkunde/Skripte/Pilzkunde_02_Stiel.pdf': '',
+  'Uni/Pilzkunde/Termine.md': [
+    '---',
+    `klausur: ${inDays(9)}`,
+    '---',
+    '| Termin | Datum | Thema |',
+    '| --- | --- | --- |',
+    `| 1 | ${inDays(-7)} | Hut |`,
+    `| 2 | ${inDays(0)} | Stiel |`,
+    `| 3 | ${inDays(7)} | Sporen |`,
+  ].join('\n'),
+};
+
+class FileView extends BaseView {
+  getViewType(): string {
+    return 'datei';
+  }
+
+  getDisplayText(): string {
+    return 'Datei';
+  }
+}
+
+interface Options {
+  readonly design?: string;
+  readonly created?: boolean;
+}
+
+async function setup(files: Record<string, string>, { design = 'mycel', created }: Options = {}) {
+  const adapter = new MemoryVaultAdapter({
+    ...files,
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: design }),
+  });
+  const vault = new Vault(adapter, { name: 'Test' });
+  await vault.load();
+  const config = new VaultConfig(adapter);
+  await config.load();
+  const workbench = new Workbench({
+    document,
+    vault: adapter,
+    config,
+    ribbonEl: document.createElement('div'),
+    statusBarEl: document.createElement('div'),
+    isMac: false,
+  });
+  await workbench.appearance.start();
+  workbench.views.register('datei', (leaf: WorkspaceLeaf) => new FileView(leaf));
+  workbench.views.registerExtensions(['md', 'pdf'], 'datei');
+  const metadataCache = new MetadataCache(vault, {
+    parser: { parse: async (text) => extractMetadata(text) },
+  });
+  await metadataCache.initialize();
+  const workspace = new Workspace({
+    document,
+    layout: WorkspaceLayout.create(),
+    views: workbench.views,
+  });
+  const treeVersion = signal(0);
+  const metadataVersion = signal(0);
+  vault.on((event) => event.type !== 'modify' && treeVersion.update((count) => count + 1));
+  metadataCache.on(() => metadataVersion.update((count) => count + 1));
+  const session = {
+    vault: signal(vault),
+    workspace: signal(workspace),
+    workbench: signal(workbench),
+    metadataCache: signal(metadataCache),
+    treeVersion,
+    metadataVersion,
+    indexing: signal(false),
+    error: signal<string | null>(null),
+  };
+  TestBed.configureTestingModule({ providers: [{ provide: VaultSession, useValue: session }] });
+  todayPlugin.load({
+    info: { name: 'Test', root: '/test' },
+    workbench,
+    vault,
+    metadataCache,
+    search: null,
+    injector: TestBed.inject(EnvironmentInjector),
+    disposables: new DisposableGroup(),
+    ...(created === undefined ? {} : { created }),
+  });
+  const start = () => todayPlugin.onLayoutReady?.(workspace);
+  const show = async () => {
+    await start();
+    const [leaf] = workspace.getLeavesOfType(TODAY_VIEW_TYPE);
+    document.body.append(leaf!.containerEl);
+    await vi.waitFor(() => expect(document.querySelector('.mycel-today-grid')).not.toBeNull());
+  };
+  const texts = (selector: string) =>
+    [...document.querySelectorAll(selector)].map((el) =>
+      el.textContent.replace(/\s+/g, ' ').trim(),
+    );
+  const read = (path: string) => vault.read(vault.getFile(path)!);
+  return { vault, workbench, workspace, start, show, texts, read };
+}
+
+describe('Heute', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    document.body.className = '';
+  });
+
+  it('ersetzt nach dem Start nur einen leeren Tab der neuen Oberfläche', async () => {
+    const cases: [Options, Record<string, string>, string][] = [
+      [{}, { 'a.md': '' }, TODAY_VIEW_TYPE],
+      [{ design: 'obsidian' }, { 'a.md': '' }, EMPTY_VIEW_TYPE],
+      [{ created: true }, { 'a.md': '' }, EMPTY_VIEW_TYPE],
+      [{}, {}, EMPTY_VIEW_TYPE],
+    ];
+    for (const [options, files, expected] of cases) {
+      TestBed.resetTestingModule();
+      const { workbench, workspace, start } = await setup(files, options);
+      expect(workbench.commands.execute(OPEN_TODAY_PAGE_COMMAND)).toBe(false);
+      await start();
+      expect(workspace.activeLeaf?.model.view.type ?? EMPTY_VIEW_TYPE).toBe(expected);
+    }
+  });
+
+  it('zeigt Vorlesung, Klausur und zuletzt Bearbeitetes', async () => {
+    const { show, texts } = await setup(MODULE);
+    await show();
+    expect(texts('.mycel-today-lesson-text')).toEqual(['Heute, Termin 2PilzkundeStiel']);
+    expect(texts('.mycel-today-lesson button')).toEqual(['Mitschrift beginnen', 'Ordner öffnen']);
+    const [exam] = texts('[aria-labelledby="mycel-today-exams"] li');
+    expect(exam).toContain('Pilzkunde');
+    expect(exam).toContain('in 9 Tagen');
+    expect(texts('[aria-labelledby="mycel-today-recent"] li')).toHaveLength(3);
+  });
+
+  it('sagt, wo Termine einzutragen sind, wenn keiner mehr kommt', async () => {
+    const { show, texts } = await setup({
+      'Uni/Pilzkunde/Skripte/Pilzkunde_01_Hut.pdf': '',
+      'Uni/Pilzkunde/Skripte/Pilzkunde_02_Stiel.pdf': '',
+    });
+    await show();
+    expect(texts('.mycel-today-hint')[0]).toContain('Termine bearbeiten');
+    expect(texts('.mycel-today-lesson')).toEqual([]);
+  });
+
+  it('zeigt nur die ersten Aufgaben und führt zu den übrigen in die Suche', async () => {
+    const tasks = (name: string) => [1, 2, 3, 4].map((n) => `- [ ] ${name} ${n}`).join('\n');
+    const { show, texts, workspace } = await setup({ 'a.md': tasks('a'), 'b.md': tasks('b') });
+    const open = vi.spyOn(TestBed.inject(GlobalSearch), 'open').mockResolvedValue();
+    await show();
+    await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(6));
+    expect(texts('.mycel-today-more')).toEqual(['2 weitere anzeigen']);
+    document.querySelector<HTMLElement>('.mycel-today-more')!.click();
+    expect(open).toHaveBeenCalledWith('task-todo:/.+/');
+    expect(workspace.getLeavesOfType(TODAY_VIEW_TYPE)).toHaveLength(1);
+  });
+
+  it('hakt eine Aufgabe in ihrer Notiz ab', async () => {
+    const { show, texts, read } = await setup({
+      'Plan.md': '# Plan\n\n- [x] fertig\n- [ ] **Beutel** anschneiden\n',
+      'Vorlagen/Tag.md': '- [ ] aus der Vorlage',
+      '.mycel/templates.json': JSON.stringify({ folder: 'Vorlagen' }),
+    });
+    await show();
+    await vi.waitFor(() =>
+      expect(texts('.mycel-today-task button')).toEqual(['Beutel anschneidenPlan']),
+    );
+    document.querySelector<HTMLInputElement>('.mycel-today-task input')!.click();
+    await vi.waitFor(async () => expect(await read('Plan.md')).toContain('- [x] **Beutel**'));
+    await vi.waitFor(() => expect(texts('.mycel-today-task')).toEqual([]));
+    expect(texts('[aria-labelledby="mycel-today-tasks"] p')).toEqual(['Alles erledigt.']);
+  });
+
+  it('hält einen Gedanken in der Tagesnotiz fest und legt sie dafür an', async () => {
+    const { show, texts, read, vault } = await setup({ 'a.md': '' });
+    await show();
+    const keep = async (thought: string) => {
+      const input = document.querySelector<HTMLInputElement>('.mycel-today-thought input')!;
+      input.value = thought;
+      input.dispatchEvent(new Event('input'));
+      const form = document.querySelector('.mycel-today-thought')!;
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      await vi.waitFor(async () => {
+        expect(vault.getFile(DAILY)).not.toBeNull();
+        expect(await read(DAILY)).toContain(thought);
+      });
+      await vi.waitFor(() => expect(input.value).toBe(''));
+    };
+    await keep('Stroh besorgen');
+    await keep('Kaffeesatz sammeln');
+    expect(await read(DAILY)).toBe('- Stroh besorgen\n- Kaffeesatz sammeln\n');
+    await vi.waitFor(() =>
+      expect(texts('.mycel-today-line')).toEqual(['Stroh besorgen', 'Kaffeesatz sammeln']),
+    );
+  });
+});

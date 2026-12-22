@@ -183,6 +183,17 @@
   color: var(--text-muted);
 }
 
+.suggestion-heading {
+  padding: 10px 10px 4px;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.suggestion-heading:first-child {
+  padding-top: 4px;
+}
+
 .suggestion-hotkey {
   padding: 1px 6px;
   border: 1px solid var(--background-modifier-border);
@@ -295,4 +306,67 @@
 
 .mycel-workspaces-empty {
   color: var(--text-muted);
+}
+
+/*
+ * Gemeinsames Suchfeld der neuen Oberfläche (libs/ui/src/search-field). Die Höhe steht fest: Treffer
+ * im Text kommen nach, und die Liste soll unter dem Zeiger nicht springen.
+ */
+.prompt.mycel-search-field {
+  width: 660px;
+  height: min(600px, 72vh);
+}
+
+.mycel-search-field-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--background-modifier-border);
+
+  & > button {
+    height: auto;
+    padding: 4px 12px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-l);
+    background: none;
+    box-shadow: none;
+    color: var(--text-normal);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  & > button:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  & > button.is-active {
+    border-color: transparent;
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    font-weight: 600;
+  }
+}
+
+.mycel-search-field .suggestion-icon {
+  display: flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.mycel-search-field-where {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mycel-search-field-note {
+  padding: 6px 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+
+  &:empty {
+    display: none;
+  }
 }

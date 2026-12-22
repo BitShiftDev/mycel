@@ -9,12 +9,12 @@ import {
   type SearchResult,
   type Workbench,
 } from '@mycel/api-v2';
+import { RecentChoices } from '../search-field/recent-choices';
+import { SearchField } from '../search-field/search-field';
 import type { CorePlugin } from '../session/core-plugin';
 
 /** ID wie beim gleichnamigen Core-Plugin, das Plugins per `executeCommandById` aufrufen. */
 export const COMMAND_PALETTE_COMMAND = 'command-palette:open';
-/** So viele zuletzt genutzte Befehle stehen bei leerer Eingabe oben. */
-const RECENT_LIMIT = 20;
 
 export interface CommandMatch {
   readonly command: CommandDefinition;
@@ -86,7 +86,7 @@ export function renderCommandSuggestion(
 class CommandPaletteModal extends PromptModal<CommandMatch> {
   constructor(
     private readonly workbench: Workbench,
-    private readonly recent: string[],
+    private readonly recent: RecentChoices,
   ) {
     super(workbench);
     this.limit = 0;
@@ -103,7 +103,7 @@ class CommandPaletteModal extends PromptModal<CommandMatch> {
     const commands = this.workbench.commands
       .listEnabled()
       .filter((command) => command.id !== COMMAND_PALETTE_COMMAND);
-    return rankCommands(commands, query, this.recent);
+    return rankCommands(commands, query, this.recent.commands);
   }
 
   protected renderSuggestion(value: CommandMatch, el: HTMLElement): void {
@@ -112,10 +112,7 @@ class CommandPaletteModal extends PromptModal<CommandMatch> {
   }
 
   protected onChooseSuggestion({ command }: CommandMatch): void {
-    const index = this.recent.indexOf(command.id);
-    if (index >= 0) this.recent.splice(index, 1);
-    this.recent.unshift(command.id);
-    this.recent.length = Math.min(this.recent.length, RECENT_LIMIT);
+    this.recent.addCommand(command.id);
     this.workbench.commands.execute(command.id);
   }
 }
@@ -124,19 +121,23 @@ class CommandPaletteModal extends PromptModal<CommandMatch> {
  * Befehlspalette als internes Plugin (Bauplan 5, P2): alle ausführbaren Befehle der App und der
  * Plugins, unscharf durchsuchbar, mit ihren Kürzeln. Öffnet mit Strg+P (⌘P unter macOS).
  *
- * Die zuletzt genutzten Befehle merkt sie sich, solange der Vault offen ist.
+ * Die zuletzt genutzten Befehle merkt sie sich, solange der Vault offen ist. In der neuen
+ * Oberfläche öffnet derselbe Befehl das gemeinsame Suchfeld.
  */
 export const commandPalettePlugin: CorePlugin = {
   id: 'command-palette',
-  load({ workbench, disposables }) {
-    const recent: string[] = [];
+  load({ workbench, injector, disposables }) {
     disposables.add(
       workbench.commands.register({
         id: COMMAND_PALETTE_COMMAND,
         name: 'Befehlspalette öffnen',
         icon: 'terminal',
         hotkeys: [{ modifiers: ['Mod'], key: 'P' }],
-        run: () => new CommandPaletteModal(workbench, recent).open(),
+        run: () => {
+          // In der neuen Oberfläche ist es das gemeinsame Suchfeld, auf Befehle eingestellt.
+          if (workbench.appearance.usesNewDesign) injector.get(SearchField).open('commands');
+          else void new CommandPaletteModal(workbench, injector.get(RecentChoices)).open();
+        },
       }),
     );
   },

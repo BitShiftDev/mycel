@@ -195,4 +195,20 @@ describe('SearchEngine', () => {
     const [hit] = engine.search('ziel');
     expect(matchedTexts(hit)).toEqual(['Ziel']);
   });
+
+  it('nennt bei Dateien mit Seiten die Seite jeder Textstelle', () => {
+    const engine = new SearchEngine();
+    engine.setPages('Skript.pdf', ['Titel', 'Ein Hypervisor\n teilt Hardware', '', 'Hypervisor']);
+    const [hit] = engine.search('hypervisor');
+    expect(hit?.matchCount).toBe(2);
+    expect(hit?.excerpts.map(({ page, text }) => [page, text])).toEqual([
+      [2, 'Ein Hypervisor teilt Hardware'],
+      [4, 'Hypervisor'],
+    ]);
+    // Eine Wortgruppe findet auch, was auf der Seite über das Zeilenende läuft.
+    expect(paths(engine.search('"hypervisor teilt"'))).toEqual(['Skript.pdf']);
+
+    engine.set('Notiz.md', 'Hypervisor', null);
+    expect(engine.search('file:notiz hypervisor')[0]?.excerpts[0]).not.toHaveProperty('page');
+  });
 });

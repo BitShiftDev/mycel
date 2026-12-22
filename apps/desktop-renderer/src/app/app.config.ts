@@ -40,6 +40,7 @@ import {
   pdfPlugin,
   SEARCH_BACKEND,
   SPELLCHECK_BRIDGE,
+  searchFieldPlugin,
   searchPlugin,
   settingsPlugin,
   slashCommandsPlugin,
@@ -47,6 +48,7 @@ import {
   switcherPlugin,
   tagPanePlugin,
   templatesPlugin,
+  todayPlugin,
   trailPlugin,
   VAULT_BRIDGE,
   vaultSwitcherPlugin,
@@ -120,6 +122,8 @@ export const appConfig: ApplicationConfig = {
         trailPlugin,
         commandPalettePlugin,
         switcherPlugin,
+        // Neue Oberfläche: ein Suchfeld für alles, auch hinter Strg+O und Strg+P.
+        searchFieldPlugin,
         // Leere Tabs nennen Quick Switcher und Befehlspalette, also nach beiden.
         newTabPlugin,
         // Vor den Community-Plugins: Bei gleichem Auslöser gewinnt die zuerst angemeldete Liste.
@@ -133,6 +137,8 @@ export const appConfig: ApplicationConfig = {
         colorRolesPlugin,
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.
         dailyNotesPlugin,
+        // Danach: „Heute“ tritt nur an die Stelle eines leeren Tabs, nicht der heutigen Notiz.
+        todayPlugin,
         templatesPlugin,
         noteComposerPlugin,
         // Nach dem Layout: sichert die Dateien der wiederhergestellten Tabs.

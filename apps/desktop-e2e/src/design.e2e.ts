@@ -143,8 +143,9 @@ test('Neue Oberfläche ansehen, mit der Navigation arbeiten und zurückwechseln'
     await navigation.getByRole('button', { name: 'Suchen' }).click();
     await window.keyboard.type('Willkommen');
     await expect(
-      window.locator('.workspace-leaf-content[data-type="search"]').getByText('Start'),
+      window.locator('.mycel-search-field .suggestion-item', { hasText: 'Start' }).first(),
     ).toBeVisible();
+    await window.keyboard.press('Escape');
 
     await window.locator('.notice-action', { hasText: 'Zurück' }).click();
     await expect(navigation).toHaveCount(0);

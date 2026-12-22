@@ -27,9 +27,11 @@ export interface SearchExcerpt {
   /** Ob vor bzw. nach dem Ausschnitt noch Text der Zeile steht. */
   readonly clippedStart: boolean;
   readonly clippedEnd: boolean;
+  /** Seite ab 1, nur bei Dateien mit Seiten ({@link SearchEngine.setPages}). */
+  readonly page?: number;
 }
 
-/** Eine Notiz, auf die die Abfrage passt. */
+/** Eine Notiz oder ein PDF, worauf die Abfrage passt. */
 export interface SearchHit {
   readonly path: string;
   /** Treffer im Inhalt; 0, wenn etwa nur der Dateiname passt. */
@@ -47,6 +49,8 @@ interface IndexedNote {
   /** Kleingeschrieben, wenn das die Länge nicht ändert; sonst passen Offsets nicht. */
   lower: string | null;
   cache: CachedMetadata | null;
+  /** Jede Zeile ist eine Seite. */
+  paged?: boolean;
   lineStarts?: number[];
   tags?: string[];
 }
@@ -149,6 +153,16 @@ export class SearchEngine {
   /** Nimmt eine Notiz auf oder ersetzt sie. */
   set(path: string, text: string, cache: CachedMetadata | null): void {
     this.notes.set(path, { path, ...nameParts(path), text, lower: lowerIfSafe(text), cache });
+  }
+
+  /**
+   * Nimmt eine Datei mit Seiten auf, etwa ein PDF. Je Seite steht eine Zeile im Text: So trifft
+   * eine Wortfolge auch über den Zeilenumbruch auf der Seite hinweg, jede Textstelle gehört zu
+   * genau einer Seite, und `line:` sucht innerhalb einer Seite.
+   */
+  setPages(path: string, pages: readonly string[]): void {
+    this.set(path, pages.map((page) => page.replace(/\s+/g, ' ').trim()).join('\n'), null);
+    this.notes.get(path)!.paged = true;
   }
 
   delete(path: string): void {
@@ -463,6 +477,7 @@ export class SearchEngine {
           .map(([start, end]) => [start - from, Math.min(end, to) - from] as const),
         clippedStart: from > lineStart,
         clippedEnd: to < lineEnd,
+        ...(note.paged ? { page: line + 1 } : {}),
       });
     }
     return excerpts;

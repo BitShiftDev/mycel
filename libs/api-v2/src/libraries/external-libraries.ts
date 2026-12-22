@@ -364,6 +364,8 @@ export class ExternalLibraries implements RichRenderer {
       iccUrl: `${folder}iccs/`,
       // XFA-Formulare brächten eigenes DOM und Skripte; der Renderer hat Node-Zugriff.
       enableXfa: false,
+      // Nur Fehler: Viele PDFs bringen ungenaue Schriften mit und füllten sonst die Konsole.
+      verbosity: 0,
     });
   }
 

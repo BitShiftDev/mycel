@@ -43,4 +43,26 @@ describe('SuggestionList', () => {
     expect(select.mock.lastCall?.[0]).toBe(2);
     expect(choose).toHaveBeenCalled();
   });
+
+  it('setzt Überschriften zwischen Gruppen, ohne dass sie sich auswählen lassen', () => {
+    const containerEl = document.body.appendChild(document.createElement('div'));
+    const list = new SuggestionList<string>({
+      containerEl,
+      render: (value, el) => void (el.textContent = value),
+      choose: vi.fn(),
+      group: (value) => (value.startsWith('n') ? null : value.slice(0, 1)),
+    });
+    list.setSuggestions(['a1', 'a2', 'b1', 'n1']);
+    expect([...containerEl.children].map((el) => el.textContent)).toEqual([
+      'a',
+      'a1',
+      'a2',
+      'b',
+      'b1',
+      'n1',
+    ]);
+    expect(list.elements.map((el) => el.textContent)).toEqual(['a1', 'a2', 'b1', 'n1']);
+    list.moveUp();
+    expect(list.selectedValue).toBe('n1');
+  });
 });

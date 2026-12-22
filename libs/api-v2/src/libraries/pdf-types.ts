@@ -16,6 +16,17 @@ export interface PdfRenderTask {
   cancel(): void;
 }
 
+/** Ein Textstück in Lesereihenfolge; Marken im Dokument haben kein `str`. */
+export interface PdfTextItem {
+  readonly str?: string;
+  /** Danach beginnt eine neue Zeile. */
+  readonly hasEOL?: boolean;
+  /** Lage auf der Seite; die letzten beiden Zahlen sind links und unten. */
+  readonly transform?: readonly number[];
+  /** Schrifthöhe. */
+  readonly height?: number;
+}
+
 export interface PdfPageProxy {
   getViewport(options: { scale: number }): PdfViewport;
   render(options: {
@@ -25,6 +36,8 @@ export interface PdfPageProxy {
   }): PdfRenderTask;
   /** Text der Seite als Strom für die Textebene. */
   streamTextContent(options?: Record<string, unknown>): unknown;
+  /** Der ganze Text der Seite, für die Suche. */
+  getTextContent(): Promise<{ readonly items: readonly PdfTextItem[] }>;
   /** Gibt die Zwischenspeicher der Seite frei. */
   cleanup(): unknown;
 }

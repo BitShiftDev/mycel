@@ -14,6 +14,11 @@ export type SearchRequest =
       readonly text: string;
       readonly cache: CachedMetadata | null;
     }
+  | {
+      readonly kind: 'mycel:search-set-pages';
+      readonly path: string;
+      readonly pages: readonly string[];
+    }
   | { readonly kind: 'mycel:search-delete'; readonly path: string }
   | { readonly kind: 'mycel:search-rename'; readonly from: string; readonly to: string }
   | { readonly kind: 'mycel:search-clear' }
@@ -36,6 +41,7 @@ export type SearchResponse =
 
 const REQUEST_KINDS = new Set<string>([
   'mycel:search-set',
+  'mycel:search-set-pages',
   'mycel:search-delete',
   'mycel:search-rename',
   'mycel:search-clear',

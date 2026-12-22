@@ -4,7 +4,9 @@ import { excerptParts, searchResultItems } from './search-results';
 function file(path: string, mtime: number, ctime = mtime): VaultFile {
   return {
     path,
-    basename: path.replace(/^.*\//, '').replace(/\.md$/, ''),
+    name: path.replace(/^.*\//, ''),
+    basename: path.replace(/^.*\//, '').replace(/\.\w+$/, ''),
+    extension: path.replace(/^.*\./, ''),
     stat: { mtime, ctime },
   } as unknown as VaultFile;
 }
@@ -69,5 +71,23 @@ describe('searchResultItems', () => {
     expect(apfel).toMatchObject({ folder: '', matchCount: 5, hiddenMatches: 4 });
     expect(apfel?.excerpts[0]).toMatchObject({ from: 102, to: 106 });
     expect(mango?.folder).toBe('a');
+  });
+
+  it('nennt bei einem PDF die Endung und die Seite', () => {
+    const excerpt = {
+      offset: 40,
+      text: 'Ziel',
+      matches: [[0, 4]] as const,
+      clippedStart: false,
+      clippedEnd: false,
+      page: 3,
+    };
+    const [item] = searchResultItems(
+      [{ path: 'Skript.pdf', matchCount: 1, excerpts: [excerpt] }],
+      () => file('Skript.pdf', 1),
+      'name-asc',
+    );
+    expect(item?.name).toBe('Skript.pdf');
+    expect(item?.excerpts[0]?.page).toBe(3);
   });
 });

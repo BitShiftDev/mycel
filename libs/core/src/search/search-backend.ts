@@ -10,6 +10,8 @@ import { isSearchResponse, type SearchRequest } from './search-protocol';
  */
 export interface SearchBackend {
   set(path: string, text: string, cache: CachedMetadata | null): void;
+  /** Nimmt den Text eines PDF auf, je Seite ein Eintrag. */
+  setPages(path: string, pages: readonly string[]): void;
   delete(path: string): void;
   rename(from: string, to: string): void;
   /** Vergisst alle Notizen, etwa beim Schließen des Vaults. */
@@ -22,6 +24,7 @@ export interface SearchBackend {
 export function createInlineSearchBackend(engine = new SearchEngine()): SearchBackend {
   return {
     set: (path, text, cache) => engine.set(path, text, cache),
+    setPages: (path, pages) => engine.setPages(path, pages),
     delete: (path) => engine.delete(path),
     rename: (from, to) => engine.rename(from, to),
     clear: () => engine.clear(),
@@ -48,6 +51,10 @@ export class WorkerSearchBackend implements SearchBackend {
 
   set(path: string, text: string, cache: CachedMetadata | null): void {
     this.post({ kind: 'mycel:search-set', path, text, cache });
+  }
+
+  setPages(path: string, pages: readonly string[]): void {
+    this.post({ kind: 'mycel:search-set-pages', path, pages });
   }
 
   delete(path: string): void {

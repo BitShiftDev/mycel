@@ -69,6 +69,12 @@
   opacity: 0.6;
 }
 
+.search-result-page {
+  margin-inline-end: 6px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 .search-result-more {
   color: var(--text-faint);
   font-style: italic;

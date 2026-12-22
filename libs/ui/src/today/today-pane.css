@@ -1,0 +1,281 @@
+/* Startansicht „Heute“. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.workspace-leaf-content[data-type='mycel-today'] > .view-header {
+  /* Das Datum steht in der Seite selbst. */
+  display: none;
+}
+
+.mycel-today,
+.mycel-today * {
+  box-sizing: border-box;
+}
+
+.mycel-today {
+  container-type: inline-size;
+  overflow: auto;
+  color: var(--text-normal);
+
+  & :is(h1, h2) {
+    margin: 0;
+    font-family: var(--mycel-heading-font, inherit);
+    line-height: 1.2;
+  }
+
+  & h1 {
+    font-size: 2rem;
+  }
+
+  & h2 {
+    font-size: 1.0625rem;
+  }
+
+  & small {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+
+  & p {
+    margin: 0;
+  }
+}
+
+.mycel-today-content {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 36px 64px;
+}
+
+.mycel-today-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  margin-bottom: 20px;
+}
+
+.mycel-today-lesson {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 12px;
+  padding: 18px 22px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+
+  &.is-today {
+    border-color: transparent;
+    background: color-mix(in oklab, var(--interactive-accent) 14%, transparent);
+  }
+
+  & h2 {
+    font-size: 1.375rem;
+  }
+}
+
+.mycel-today-lesson-text {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mycel-today-lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mycel-today-hint {
+  max-width: 640px;
+  color: var(--text-muted);
+}
+
+.mycel-today-thought {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+
+  & input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+    background: var(--background-modifier-form-field);
+    color: var(--text-normal);
+    font: inherit;
+  }
+
+  & input:focus {
+    border-color: var(--background-modifier-border-focus);
+    outline: none;
+  }
+}
+
+.mycel-today-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 48px;
+  align-items: start;
+  margin-top: 32px;
+
+  & h2 {
+    margin-bottom: 8px;
+  }
+}
+
+/* Zwei unabhängige Spalten: Eine lange Aufgabenliste schiebt die andere nicht nach unten. */
+.mycel-today-column {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+.mycel-today-list {
+  /* Der Text steht auf einer Linie mit der Überschrift, die Fläche beim Überfahren ragt hinaus. */
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+.mycel-today :is(.mycel-today-row, .mycel-today-task > button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.mycel-today .mycel-today-task {
+  display: flex;
+  align-items: flex-start;
+  padding-inline-start: 10px;
+
+  & > input {
+    flex: none;
+    margin: 12px 0 0;
+  }
+
+  & > button {
+    display: grid;
+    justify-items: start;
+    gap: 0;
+  }
+
+  & span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.mycel-today .mycel-today-more {
+  height: auto;
+  padding: 6px 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-normal);
+    text-decoration: underline;
+  }
+}
+
+.mycel-today-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.mycel-today-row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.mycel-today-row-end {
+  display: grid;
+  flex: none;
+  text-align: end;
+}
+
+.mycel-today-empty {
+  color: var(--text-muted);
+}
+
+.mycel-today-line {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.mycel-today .mycel-today-grid .mycel-today-button {
+  margin-top: 10px;
+}
+
+.mycel-today-button {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--interactive-hover);
+  }
+
+  &.mod-cta {
+    border-color: transparent;
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+  }
+
+  &.mod-cta:hover {
+    background: var(--interactive-accent-hover);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+@container (max-width: 760px) {
+  .mycel-today-content {
+    padding-inline: 20px;
+  }
+
+  .mycel-today-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
