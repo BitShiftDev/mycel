@@ -66,6 +66,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Farbschema leuchten Dialoge und Menüs nicht mehr am Rand. Vor „Eigenschaften“ steht nur noch ein
   Pfeil, und die Tab-Leiste rechts bleibt stehen, wenn man das Fenster verkleinert. Die neue
   Oberfläche unterstreicht Links auch im Editor und markiert Textstellen in einem hellen Gelb.
+- Die Startseite hat die Farben und Schriften der neuen Oberfläche und folgt dem hellen oder dunklen
+  Farbschema des Systems.
 
 ### Schreiben und Lesen
 
