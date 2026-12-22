@@ -12,13 +12,17 @@ export const INBOX_VIEW_TYPE = 'mycel-inbox';
 /** View-Typ der Startansicht „Heute“. */
 export const TODAY_VIEW_TYPE = 'mycel-today';
 
+/** View-Typ der Karte rund um eine Datei. */
+export const MAP_VIEW_TYPE = 'mycel-map';
+
 const PAGE_TYPES: ReadonlySet<string> = new Set([
   FOLDER_PAGE_VIEW_TYPE,
   INBOX_VIEW_TYPE,
   TODAY_VIEW_TYPE,
+  MAP_VIEW_TYPE,
 ]);
 
-/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: Ordnerseite, Eingang oder „Heute“. */
+/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: Ordnerseite, Eingang, „Heute“, Karte. */
 export function isPageState(view: ViewState): boolean {
   return PAGE_TYPES.has(view.type);
 }

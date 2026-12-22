@@ -10,6 +10,7 @@ import {
 import {
   flattenBookmarks,
   INBOX_VIEW_TYPE,
+  MAP_VIEW_TYPE,
   isFolderBookmark,
   revealInFileExplorer,
   TODAY_VIEW_TYPE,
@@ -22,6 +23,7 @@ import { Icon } from '../icons/icon';
 import { countInboxFiles } from '../inbox/inbox-folder';
 import { carriesFiles, droppedFiles } from '../inbox/inbox-import';
 import { OPEN_INBOX_COMMAND } from '../inbox/inbox-plugin';
+import { OPEN_MAP_COMMAND } from '../map/map-ids';
 import { SEARCH_FIELD_COMMAND } from '../search-field/search-field-plugin';
 import { VaultSession } from '../session/vault-session';
 import { OPEN_TODAY_PAGE_COMMAND } from '../today/today-plugin';
@@ -32,7 +34,7 @@ export const MAX_PINNED = 6;
 const BOOKMARKS_COMMAND = 'bookmarks:open';
 
 /**
- * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute, Eingang und die
+ * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute, Eingang, Karte und die
  * Lesezeichen als „Angeheftet“, alles mit Text statt nur mit Symbol. Darunter folgen in derselben
  * Spalte die Tabs der linken Seitenleiste und die Knöpfe der Ribbon-Leiste; deren DOM bleibt für
  * Plugins, wie es ist, design.css ordnet es nur anders an.
@@ -78,6 +80,16 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
         <span class="mycel-nav-row-count" [attr.aria-label]="count + ' warten'">{{ count }}</span>
       }
     </button>
+    <button
+      type="button"
+      class="mycel-nav-row mod-map"
+      [class.is-active]="openPage() === mapPage"
+      [attr.data-tooltip-command]="mapCommand"
+      (click)="run(mapCommand)"
+    >
+      <span myIcon="graph-local" aria-hidden="true"></span>
+      <span class="mycel-nav-row-title">Karte</span>
+    </button>
     @if (pinned().length > 0) {
       <section class="mycel-nav-pinned" aria-labelledby="mycel-nav-pinned-title">
         <div class="mycel-nav-heading" id="mycel-nav-pinned-title">Angeheftet</div>
@@ -119,9 +131,11 @@ export class Navigation {
   protected readonly newNoteCommand = NEW_NOTE_COMMAND;
   protected readonly todayCommand = OPEN_TODAY_PAGE_COMMAND;
   protected readonly inboxCommand = OPEN_INBOX_COMMAND;
+  protected readonly mapCommand = OPEN_MAP_COMMAND;
   protected readonly bookmarksCommand = BOOKMARKS_COMMAND;
   protected readonly todayPage = TODAY_VIEW_TYPE;
   protected readonly inboxPage = INBOX_VIEW_TYPE;
+  protected readonly mapPage = MAP_VIEW_TYPE;
 
   protected readonly title = bookmarkTitle;
   protected readonly detail = bookmarkDetail;
@@ -140,7 +154,7 @@ export class Navigation {
     const vault = this.session.vault();
     return vault ? countInboxFiles(vault) : 0;
   });
-  /** Art der Ansicht im zuletzt aktiven Tab, damit „Heute“ und „Eingang“ hervorgehoben sind. */
+  /** Art der Ansicht im zuletzt aktiven Tab, damit „Heute“, „Eingang“ und „Karte“ hervorgehoben sind. */
   protected readonly openPage = computed(() => {
     this.session.layout();
     return this.session.workspace()?.getMostRecentContentLeaf()?.model.view.type ?? null;

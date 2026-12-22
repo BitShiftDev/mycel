@@ -25,6 +25,7 @@ import {
   folderPageState,
   INBOX_VIEW_TYPE,
   isPageState,
+  MAP_VIEW_TYPE,
   TODAY_VIEW_TYPE,
 } from './folder-page';
 import { columnsFitting, firstColumn } from './trail-columns';
@@ -499,6 +500,11 @@ export class Workspace {
   /** Zeigt die Startansicht „Heute“, ebenfalls wie die Seite eines Ordners. */
   showToday(mode: LeafMode = false): Promise<WorkspaceLeaf> {
     return this.showPageOfType(TODAY_VIEW_TYPE, mode);
+  }
+
+  /** Zeigt die Karte, ebenfalls wie die Seite eines Ordners. */
+  showMap(mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    return this.showPageOfType(MAP_VIEW_TYPE, mode);
   }
 
   private showPageOfType(type: string, mode: LeafMode): Promise<WorkspaceLeaf> {

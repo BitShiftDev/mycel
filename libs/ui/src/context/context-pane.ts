@@ -3,6 +3,7 @@ import { BacklinkPane } from '../backlinks/backlink-pane';
 import { FootnotesPane } from '../footnotes/footnotes-pane';
 import { OutgoingLinkPane } from '../outgoing-links/outgoing-link-pane';
 import { OutlinePane } from '../outline/outline-pane';
+import { MiniMap } from '../map/mini-map';
 import { VaultSession } from '../session/vault-session';
 
 /**
@@ -12,16 +13,17 @@ import { VaultSession } from '../session/vault-session';
  */
 @Component({
   selector: 'my-context-pane',
-  imports: [BacklinkPane, FootnotesPane, OutgoingLinkPane, OutlinePane],
+  imports: [BacklinkPane, FootnotesPane, MiniMap, OutgoingLinkPane, OutlinePane],
   template: `
     @if (hasFile()) {
+      <my-mini-map />
       <my-outline-pane embedded />
       <my-backlink-pane embedded />
       <my-outgoing-link-pane embedded />
       <my-footnotes-pane embedded />
     } @else {
       <p class="mycel-context-empty">
-        Öffne eine Datei, dann stehen hier ihre Gliederung, Erwähnungen und Links.
+        Öffne eine Datei, dann stehen hier ihre Karte, Gliederung, Erwähnungen und Links.
       </p>
     }
   `,

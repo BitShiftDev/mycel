@@ -1,0 +1,369 @@
+/* Die Karte. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.workspace-leaf-content[data-type='mycel-map'] > .view-header {
+  /* Der Name der Mitte steht in der Seite selbst. */
+  display: none;
+}
+
+.mycel-map {
+  --mycel-map-thread: color-mix(in oklab, var(--text-normal) 32%, transparent);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text-normal);
+
+  & :is(button, small, h1, p, ul) {
+    box-sizing: border-box;
+    margin: 0;
+  }
+
+  & button {
+    height: auto;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.mycel-map-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 24px 32px 8px;
+}
+
+.mycel-map-heading {
+  flex: 1 1 260px;
+  min-width: 0;
+
+  & h1 {
+    overflow: hidden;
+    font-family: var(--mycel-heading-font, inherit);
+    font-size: 2rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & small {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+  }
+}
+
+.mycel-map .mycel-map-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px -8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+
+  & > span {
+    display: flex;
+  }
+
+  &:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}
+
+.mycel-map-actions,
+.mycel-map-depth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mycel-map-depth > button {
+  padding: 6px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  font-size: 0.875rem;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--text-normal);
+    color: var(--background-primary);
+  }
+}
+
+.mycel-map .mycel-map-open {
+  padding: 7px 14px;
+  border-radius: var(--radius-m);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--interactive-accent-hover);
+  }
+}
+
+.mycel-map-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mycel-map-canvas {
+  position: relative;
+
+  & > svg {
+    position: absolute;
+    inset: 0;
+  }
+
+  & > ul {
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.mycel-map-thread,
+.mycel-map-crossing {
+  fill: none;
+  stroke: var(--mycel-map-thread);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transition: opacity 120ms ease-out;
+}
+
+.mycel-map-thread.mod-far {
+  stroke-width: 1.2;
+}
+
+/* Kein Link, nur derselbe Termin. */
+.mycel-map-thread.mod-lesson {
+  stroke-dasharray: 1 6;
+}
+
+.is-tracing > svg > .mycel-map-thread:not(.is-traced) {
+  opacity: 0.45;
+}
+
+.mycel-map-thread.is-traced,
+.mycel-map-crossing {
+  stroke: var(--text-accent);
+}
+
+.mycel-map-node {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* Der Punkt sitzt auf der Koordinate, der Name steht außen daneben. */
+  transform: translate(calc(var(--x) - 15px), calc(var(--y) - 50%));
+  font-size: 0.9375rem;
+  line-height: 1.3;
+
+  &.mod-left {
+    flex-direction: row-reverse;
+    transform: translate(calc(var(--x) + 15px - 100%), calc(var(--y) - 50%));
+  }
+
+  &.mod-far {
+    font-size: 0.875rem;
+  }
+}
+
+.mycel-map .mycel-map-name {
+  display: flex;
+  align-items: center;
+  /* Punkt und Rand kommen zur Breite des Namens dazu. */
+  max-width: calc(var(--label-width) + 30px);
+  padding: 4px 8px;
+  border-radius: var(--radius-m);
+
+  & > i {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--background-primary);
+    border-radius: 50%;
+    background: var(--text-normal);
+    background-clip: padding-box;
+  }
+
+  & > span {
+    min-width: 0;
+    padding-inline: 8px 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Der Name deckt den Faden ab, der unter ihm weiterläuft. */
+  & > :is(span, small) {
+    background: var(--background-primary);
+  }
+
+  & > small {
+    color: var(--text-muted);
+    padding-inline: 6px;
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+  }
+
+  &:hover > span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .is-roomy & > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .mod-left > & {
+    flex-direction: row-reverse;
+  }
+
+  .mod-left > & > span {
+    padding-inline: 2px 8px;
+    text-align: end;
+  }
+
+  .mod-far > & > i {
+    width: 10px;
+    height: 10px;
+    margin: 0 2px;
+    background: var(--text-muted);
+  }
+}
+
+.mycel-map-node.is-traced .mycel-map-name > i {
+  background: var(--text-accent);
+}
+
+.mycel-map .mycel-map-expand {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  &:hover {
+    border-color: var(--background-modifier-border-focus);
+    color: var(--text-normal);
+  }
+}
+
+/* Die Mitte ist ein Feld mit dem Namen: Unter einem Punkt liefen die Fäden durch die Schrift. */
+.mycel-map-node.mod-center {
+  z-index: 1;
+  width: var(--label-width);
+  max-width: none;
+  transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
+
+  & > .mycel-map-name {
+    justify-content: center;
+    width: 100%;
+    max-width: none;
+    min-height: 48px;
+    padding: 10px 12px;
+    border-radius: var(--radius-l);
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    font-weight: 700;
+
+    &:hover {
+      background: var(--interactive-accent-hover);
+    }
+
+    & > span {
+      display: -webkit-box;
+      max-width: 100%;
+      padding: 0;
+      background: none;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+
+    /* Die Art der Datei steht schon im Kopf der Seite. */
+    & > small {
+      display: none;
+    }
+  }
+
+  /* Der Rest der Mitte klappt darunter aus, die Seiten gehören den Fäden. */
+  & > .mycel-map-expand {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+.mycel-map-lonely {
+  position: absolute;
+  inset: calc(50% + 72px) 0 auto;
+  max-width: 420px;
+  padding: 0 20px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  text-align: center;
+
+  .mycel-map & {
+    margin: 0 auto;
+  }
+}
+
+.mycel-map-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  padding: 0 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* Wer weiterwandert, sieht, wohin sich die Knoten bewegen, die auf der Karte bleiben. */
+@media (prefers-reduced-motion: no-preference) {
+  .mycel-map-node {
+    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: mycel-map-appear 260ms ease-out;
+  }
+
+  .mycel-map-thread {
+    animation: mycel-map-appear 260ms ease-out;
+  }
+}
+
+@keyframes mycel-map-appear {
+  from {
+    opacity: 0;
+  }
+}

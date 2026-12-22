@@ -1,0 +1,128 @@
+/* Kleine Karte im Umfeld. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.mycel-context .link-pane-header > :is(.mycel-mini-map-toggle, .mycel-mini-map-open),
+.mycel-mini-map-node,
+.mycel-mini-map-more {
+  height: auto;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mycel-context .link-pane-header > .mycel-mini-map-toggle {
+  padding: 0;
+}
+
+.mycel-context .link-pane-header > .mycel-mini-map-open {
+  margin-inline-start: auto;
+  padding: 2px 6px;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  font-family: var(--font-interface, inherit);
+  font-size: 0.8125rem;
+  font-weight: 400;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}
+
+.mycel-mini-map {
+  position: relative;
+  overflow: hidden;
+
+  & > svg {
+    position: absolute;
+    inset: 0;
+  }
+
+  & path {
+    fill: none;
+    stroke: color-mix(in oklab, var(--text-normal) 32%, transparent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  & path.mod-lesson {
+    stroke-dasharray: 1 5;
+  }
+}
+
+.mycel-mini-map-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 0;
+  transform: translate(-50%, -8px);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+
+  & > i {
+    flex: none;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--background-secondary);
+    border-radius: 50%;
+    background: var(--text-normal);
+    background-clip: padding-box;
+  }
+
+  & > span {
+    display: -webkit-box;
+    max-width: 100%;
+    padding: 0 3px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    border-radius: var(--radius-s);
+    background: var(--background-secondary);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  &.mod-long-word > span {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover > span {
+    text-decoration: underline;
+  }
+
+  &.mod-center {
+    z-index: 1;
+    transform: translate(-50%, -12px);
+    font-weight: 700;
+
+    & > i {
+      width: 22px;
+      height: 22px;
+      background: var(--interactive-accent);
+      background-clip: padding-box;
+    }
+  }
+}
+
+.mycel-mini-map-more {
+  display: block;
+  margin: 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}

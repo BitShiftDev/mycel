@@ -13,6 +13,7 @@ import { NEW_NOTE_COMMAND } from '../file-explorer/file-explorer-plugin';
 import { fileIcon } from '../folder-page/file-icon';
 import { OPEN_INBOX_COMMAND } from '../inbox/inbox-plugin';
 import { LinkNavigation } from '../links/link-navigation';
+import { OPEN_MAP_COMMAND } from '../map/map-ids';
 import { PdfSearchStatus } from '../pdf/pdf-search-status';
 import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
@@ -38,6 +39,7 @@ const SUGGESTED_COMMANDS = [
   OPEN_TODAY_PAGE_COMMAND,
   NEW_NOTE_COMMAND,
   OPEN_INBOX_COMMAND,
+  OPEN_MAP_COMMAND,
   TOGGLE_THEME_COMMAND,
 ];
 

@@ -45,6 +45,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.
+- Neue Oberfläche: Die „Karte“ (Strg+G) zeigt, womit die offene Notiz verbunden ist: über Links und
+  über den gemeinsamen Termin, also auch Skripte und Übungen als PDF. Ein Klick rückt eine Datei in
+  die Mitte, „+3“ klappt ihre übrigen Verbindungen aus, „Einen Schritt weiter“ zeigt die Umgebung
+  aller Nachbarn. Eine kleine Karte steht im „Umfeld“ unter „Verbunden mit“. Der Graph über den
+  ganzen Vault bleibt unter „Mehr“.
 - Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
   setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
 - Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.

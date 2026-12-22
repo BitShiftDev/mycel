@@ -29,6 +29,7 @@ import {
   inboxPlugin,
   issueReportPlugin,
   localGraphPlugin,
+  mapPlugin,
   markdownEditorPlugin,
   navigationPlugin,
   newTabPlugin,
@@ -112,6 +113,8 @@ export const appConfig: ApplicationConfig = {
         filePropertiesPlugin,
         // Graph als Tab im Hauptbereich, mit Knopf in der Ribbon-Leiste.
         graphPlugin,
+        // Neue Oberfläche: die Karte rund um die aktuelle Notiz; übernimmt Strg+G vom Graph.
+        mapPlugin,
         // Canvas für `.canvas`-Dateien; nach markdownEditorPlugin, dessen Renderer es nutzt.
         canvasPlugin,
         pdfPlugin,
