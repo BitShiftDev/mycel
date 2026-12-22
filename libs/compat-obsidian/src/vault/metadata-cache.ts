@@ -92,6 +92,39 @@ export class MetadataCache extends Events {
    */
   resolveLinks(_path: string): void {}
 
+  /** Inoffiziell (Stufe 3): jeder Verweis jeder Notiz mit ihrem Pfad (Achievements zählt sie). */
+  iterateReferences(callback: (path: string, reference: LinkReference) => unknown): void {
+    for (const path of this.#index.cachedPaths()) {
+      const cache = this.#index.getCache(path);
+      const references = [
+        ...(cache?.links ?? []),
+        ...(cache?.embeds ?? []),
+        ...(cache?.frontmatterLinks ?? []),
+      ];
+      for (const reference of references) callback(path, reference);
+    }
+  }
+
+  /**
+   * Inoffiziell (Stufe 3): ob keine Notiz mehr auf den Index wartet. Mycel meldet dafür nur den
+   * ersten vollständigen Durchlauf; spätere Änderungen kommen über `changed`.
+   */
+  isCacheClean(): boolean {
+    return this.#index.initialized;
+  }
+
+  /** Inoffiziell (Stufe 3): ruft `callback` sofort oder sobald {@link isCacheClean} gilt. */
+  onCleanCache(callback: () => unknown): void {
+    if (this.isCacheClean()) {
+      callback();
+      return;
+    }
+    const ref = this.on('initialized', () => {
+      this.offref(ref);
+      callback();
+    });
+  }
+
   /** Inoffiziell (Stufe 3): die Metadaten eines Inhalts, ohne ihn in den Index zu nehmen. */
   computeFileMetadataAsync(data: ArrayBuffer): Promise<CachedMetadata> {
     return Promise.resolve(extractMetadata(new TextDecoder().decode(data)));

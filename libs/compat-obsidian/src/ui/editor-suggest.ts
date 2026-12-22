@@ -149,6 +149,19 @@ export function editorSuggestProvider(
 export class EditorSuggests {
   suggests: EditorSuggest<unknown>[] = [];
 
+  /** Wie `Plugin.registerEditorSuggest`, ohne Abmelden beim Entladen. */
+  addSuggest(suggest: EditorSuggest<unknown>): void {
+    this.suggests.push(suggest);
+  }
+
+  /** Schließt eine Liste und nimmt sie heraus (Imdone). */
+  removeSuggest(suggest: EditorSuggest<unknown>): void {
+    const index = this.suggests.indexOf(suggest);
+    if (index < 0) return;
+    suggest.close();
+    this.suggests.splice(index, 1);
+  }
+
   /** Die Listen als Anbieter der Registry; Fremdes im Array wird übergangen. */
   providers(app: App): EditorSuggestProvider[] {
     return this.suggests

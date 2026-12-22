@@ -12,7 +12,12 @@ export interface RibbonItem {
  * gespeichert wird davon in Mycel noch nichts.
  */
 export class WorkspaceRibbon {
-  constructor(readonly ribbonItemsEl: HTMLElement) {}
+  /** Die ganze Leiste; Plugins blenden sie aus oder lesen ihre Größe (Auto Hide). */
+  readonly containerEl: HTMLElement;
+
+  constructor(readonly ribbonItemsEl: HTMLElement) {
+    this.containerEl = ribbonItemsEl.closest<HTMLElement>('.side-dock-ribbon') ?? ribbonItemsEl;
+  }
 
   /** Die Knöpfe in Anzeigereihenfolge; bei jedem Zugriff neu aus dem DOM. */
   get items(): RibbonItem[] {

@@ -35,20 +35,26 @@ export function setAttribute(
   }
 }
 
-/** Ersetzt den Inhalt durch Text oder ein Fragment. */
+/**
+ * Ersetzt den Inhalt durch Text oder ein Fragment. Plugins sind JavaScript und übergeben auch
+ * Zahlen oder `undefined`; das wird Text, `undefined` und `null` leeren das Element.
+ */
 export function setContent(el: Node, content: string | DocumentFragment): void {
-  if (typeof content === 'string') {
-    el.textContent = content;
-  } else {
+  const value: unknown = content;
+  if (typeof value === 'object' && value !== null && 'nodeType' in value) {
     el.textContent = '';
-    el.appendChild(content);
+    el.appendChild(value as DocumentFragment);
+  } else {
+    el.textContent = value === undefined || value === null ? '' : String(value);
   }
 }
 
-/** Klassen aus `cls`, auch als durch Leerzeichen getrennte Liste. */
+/** Klassen aus `cls`; jeder Eintrag darf selbst durch Leerzeichen getrennte Klassen enthalten. */
 export function splitClasses(cls: string | string[] | undefined): string[] {
-  const list = Array.isArray(cls) ? cls : (cls ?? '').split(' ');
-  return list.filter((name) => name.length > 0);
+  const list = Array.isArray(cls) ? cls : [cls ?? ''];
+  return list
+    .flatMap((names) => String(names ?? '').split(/\s+/))
+    .filter((name) => name.length > 0);
 }
 
 /** Dokument, zu dem ein Knoten gehört; ein Dokument ist sein eigenes. */

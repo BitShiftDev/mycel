@@ -30,7 +30,8 @@ function platformText(): string {
 export function detectPlatform(text = platformText()): PlatformInfo {
   const isMacOS = /mac|iphone|ipad/i.test(text);
   const isWin = /win/i.test(text) && !isMacOS;
-  return Object.freeze({
+  // Nicht eingefroren: Vertical Tabs ergänzt `canSplit`, während es geladen ist.
+  return {
     isDesktop: true,
     isMobile: false,
     isDesktopApp: true,
@@ -44,7 +45,7 @@ export function detectPlatform(text = platformText()): PlatformInfo {
     isLinux: !isMacOS && !isWin && /linux|x11/i.test(text),
     isSafari: false,
     resourcePathPrefix: '',
-  });
+  };
 }
 
 /** `Platform` der Plugin-API (Bauplan 6.2, Stufe 1), einmal beim Laden erkannt. */

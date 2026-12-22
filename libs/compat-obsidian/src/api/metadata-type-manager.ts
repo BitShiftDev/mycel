@@ -6,6 +6,8 @@ import {
   type PropertyType,
 } from '@mycel/api-v2';
 
+import { Events } from './events';
+
 export type { PropertyType };
 
 export interface PropertyInfo {
@@ -31,7 +33,7 @@ export interface TypeWidget {
  * `.obsidian/types.json`, darüber `.mycel/types.json`, sonst aus den Werten im Index. `setType`
  * schreibt nur in den eigenen Ordner (Bauplan 7).
  */
-export class MetadataTypeManager {
+export class MetadataTypeManager extends Events {
   /**
    * Die Typen nach ID, dazu `unknown`. Plugins ergänzen oder umwickeln Einträge; Mycels
    * Eigenschaften-Editor zeichnet vorerst nur seine eigenen Typen.
@@ -44,7 +46,9 @@ export class MetadataTypeManager {
   readonly #properties: Properties;
 
   constructor(properties: Properties) {
+    super();
     this.#properties = properties;
+    properties.onChange(() => this.trigger('changed'));
   }
 
   /** Alle Eigenschaften im Vault nach Namen in Kleinbuchstaben. */
@@ -63,17 +67,27 @@ export class MetadataTypeManager {
   }
 
   /** Der festgelegte Typ einer Eigenschaft (`expected`) und der zum Wert passende. */
-  getTypeInfo(property: { key: string; value?: unknown }): {
+  getTypeInfo(
+    property: string | { key: string; value?: unknown },
+    value?: unknown,
+  ): {
     expected: TypeWidget;
     inferred: TypeWidget;
   } {
-    const assigned = this.#properties.assignedType(property.key);
-    const inferred = propertyTypeInfo(this.#properties.typeOf(property.key, property.value)).type;
+    // Ältere Plugins rufen `getTypeInfo(name, wert)` (Chord Sheets).
+    const info = typeof property === 'string' ? { key: property, value } : property;
+    const assigned = this.#properties.assignedType(info.key);
+    const inferred = propertyTypeInfo(this.#properties.typeOf(info.key, info.value)).type;
     return { expected: this.getWidget(assigned ?? inferred), inferred: this.getWidget(inferred) };
   }
 
   getAssignedType(name: string): PropertyType | null {
     return this.#properties.assignedType(name);
+  }
+
+  /** Neuerer Name von {@link getAssignedType}. */
+  getAssignedWidget(name: string): string | null {
+    return this.getAssignedType(name);
   }
 
   setType(name: string, type: PropertyType): void {

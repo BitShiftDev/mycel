@@ -118,7 +118,7 @@ describe('Vault', () => {
     const copy = await vault.copy(file, 'Kopie/Notiz.md');
     expect(copy).toBeInstanceOf(TFile);
     expect(await vault.read(copy)).toBe('EINS ZWEI');
-    await expect(vault.create('Neu/Notiz.md', '')).rejects.toThrow(/existiert/);
+    await expect(vault.create('Neu/Notiz.md', '')).rejects.toThrow(/already exists/);
   });
 
   it('copies folders with their content', async () => {

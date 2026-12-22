@@ -196,6 +196,7 @@ export class CommunityPlugins {
       getPlugin: (id) => manager.getPlugin(id),
       setEnabled: (id, enabled) => manager.setEnabled(id, enabled),
       refresh: () => manager.refresh(),
+      onChange: (listener) => manager.onChange(listener),
     });
   }
 

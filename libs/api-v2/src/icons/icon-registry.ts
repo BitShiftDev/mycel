@@ -71,7 +71,8 @@ export class IconRegistry {
     const source = this.get(name) ?? (options.placeholder ? PLACEHOLDER_ICON : null);
     if (source === null) return null;
     const svg = parseSvg(document, source);
-    svg?.classList.add('svg-icon', name);
+    // Plugins melden Knöpfe auch ohne Icon an; eine leere Klasse würfe.
+    svg?.classList.add('svg-icon', ...name.split(/\s+/).filter(Boolean));
     return svg;
   }
 

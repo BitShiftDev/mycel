@@ -25,6 +25,8 @@ export interface CommunityPluginSource {
   getPlugin(id: string): Plugin | undefined;
   setEnabled(id: string, enabled: boolean): Promise<void>;
   refresh(): Promise<void>;
+  /** Meldet jede Änderung an Installation, Aktivierung oder Ladezustand. */
+  onChange?(listener: () => void): unknown;
 }
 
 const sources = new WeakMap<App, CommunityPluginSource>();
@@ -32,6 +34,9 @@ const sources = new WeakMap<App, CommunityPluginSource>();
 /** Verbindet `app.plugins` mit der Verwaltung der Community-Plugins; nicht Teil der Plugin-API. */
 export function attachCommunityPlugins(app: App, source: CommunityPluginSource): void {
   sources.set(app, source);
+  // Plugins hören mit `app.plugins.on('changed', …)` auf jede Änderung, etwa um Fähigkeiten
+  // anderer Plugins neu zu lesen; im Smoke-Test scheiterten 46 Plugins beim Laden daran.
+  source.onChange?.(() => app.plugins.trigger('changed'));
 }
 
 const EMPTY_SOURCE: CommunityPluginSource = {
@@ -52,11 +57,17 @@ const EMPTY_SOURCE: CommunityPluginSource = {
  * Aktivieren und Deaktivieren schreibt in Mycel immer `community-plugins.json`; die Varianten
  * „…AndSave“ und ohne verhalten sich deshalb gleich.
  */
-export class Plugins {
+export class Plugins extends Events {
   readonly #app: App;
 
   constructor(app: App) {
+    super();
     this.#app = app;
+  }
+
+  /** Rückverweis wie an den übrigen Objekten der App; Plugins lesen ihn in eingewickelten Methoden. */
+  get app(): App {
+    return this.#app;
   }
 
   get #source(): CommunityPluginSource {
@@ -108,6 +119,11 @@ export class Plugins {
 
   disablePluginAndSave(id: string): Promise<void> {
     return this.disablePlugin(id);
+  }
+
+  /** Ordner aller Community-Plugins im Vault (Chronos legt dort seinen Zwischenspeicher ab). */
+  getPluginFolder(): string {
+    return `${this.#app.vault.configDir}/plugins`;
   }
 
   loadManifests(): Promise<void> {
@@ -218,6 +234,11 @@ const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: b
 class CorePluginInstance extends Events implements InternalPluginInstance {
   /** Nur beim Sync: leer, also läuft nichts. Smart Connections liest den Text ungeprüft. */
   declare readonly syncStatus?: string;
+  /** Nur beim Sync: leer, weil Mycel das Gerät nicht benennt (Day Planner OG). */
+  declare readonly deviceName?: string;
+  declare readonly getDefaultDeviceName?: () => string;
+  /** Die Hülle aus `app.internalPlugins.plugins`; Workspaces Plus liest `plugin._loaded`. */
+  declare plugin?: InternalPluginWrapper;
   readonly #options: () => Record<string, unknown>;
 
   constructor(
@@ -227,7 +248,13 @@ class CorePluginInstance extends Events implements InternalPluginInstance {
   ) {
     super();
     this.#options = options;
-    if (id === 'sync') Object.defineProperty(this, 'syncStatus', { value: '' });
+    if (id === 'sync') {
+      Object.defineProperties(this, {
+        syncStatus: { value: '' },
+        deviceName: { value: '' },
+        getDefaultDeviceName: { value: () => 'Mycel' },
+      });
+    }
   }
 
   get options(): Record<string, unknown> {
@@ -336,7 +363,7 @@ const ignore = (): Promise<void> => Promise.resolve();
  * Lesezeichen zusätzlich ihre Einträge ({@link BookmarksInstance}), der Dateibaum
  * `revealInFolder`. Methoden der übrigen Kern-Plugins fehlen noch.
  */
-export class InternalPlugins {
+export class InternalPlugins extends Events {
   readonly plugins: Record<string, InternalPluginWrapper>;
   /**
    * Inoffiziell (Stufe 3): welche Kern-Plugins an sind, wie `core-plugins.json` (make.md fragt so
@@ -348,6 +375,9 @@ export class InternalPlugins {
     options: InternalPluginOptionsSource = () => ({}),
     sources: InternalPluginSources = {},
   ) {
+    // Ereignisse (`change`) meldet Mycel nie, weil Plugins Kern-Plugins nicht schalten können;
+    // anmelden müssen sie sich trotzdem können (Advanced Word Count, Better Embedded Canvas).
+    super();
     this.config = Object.fromEntries(INTERNAL_PLUGINS.map(([id, , enabled]) => [id, enabled]));
     this.plugins = Object.fromEntries(
       INTERNAL_PLUGINS.map(([id, name, enabled]) => [
@@ -364,6 +394,10 @@ export class InternalPlugins {
         },
       ]),
     );
+    for (const wrapper of Object.values(this.plugins)) {
+      // Nicht aufzählbar: Plugins kopieren oder speichern Instanzen, und der Verweis ist zyklisch.
+      Object.defineProperty(wrapper.instance, 'plugin', { value: wrapper, configurable: true });
+    }
   }
 
   getPluginById(id: string): InternalPluginWrapper | null {

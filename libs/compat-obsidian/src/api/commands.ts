@@ -48,7 +48,11 @@ function toCommand(definition: CommandDefinition): Command {
  * auch Befehlspalette und Kürzel nutzen.
  */
 export class Commands {
-  constructor(private readonly workbench: Workbench) {}
+  constructor(
+    private readonly workbench: Workbench,
+    /** Übersetzt den Befehl eines Plugins, wie `Plugin.addCommand` es tut. */
+    private readonly define: (command: Command) => CommandDefinition,
+  ) {}
 
   /** Alle Befehle nach ID, eigene wie die von Plugins. */
   get commands(): Record<string, Command> {
@@ -73,6 +77,16 @@ export class Commands {
 
   executeCommand(command: Pick<Command, 'id'>): boolean {
     return this.executeCommandById(command.id);
+  }
+
+  /**
+   * Meldet einen Befehl unter seiner vollen ID an, ohne den Namen des Plugins voranzustellen
+   * (Vimium++). Das Plugin nimmt ihn mit {@link removeCommand} selbst zurück.
+   */
+  addCommand(command: Command): void {
+    this.removeCommand(command.id);
+    const definition = this.define(command);
+    rememberPluginCommand(definition, command, this.workbench.commands.register(definition));
   }
 
   /**

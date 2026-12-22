@@ -24,8 +24,10 @@ import { HotkeyManager } from './hotkey-manager';
 import { ViewRegistryShim } from './view-registry';
 import { createMemorySecretBackend, SecretStorage, type SecretBackend } from './secret-storage';
 import { Commands } from './commands';
+import { toCommandDefinition } from './command-definition';
 import { CustomCss } from './custom-css';
 import { MetadataTypeManager } from './metadata-type-manager';
+import { Events } from './events';
 import { InternalPlugins, Plugins } from './plugins';
 
 export { currentWorkbench, workbenchOf } from './app-context';
@@ -76,13 +78,16 @@ const LOCAL_STORAGE_PREFIX = 'mycel:';
  * Bibliotheken des geöffneten Vaults. Ohne {@link AppServices} gibt es nur die Erweiterungspunkte
  * der {@link Workbench}; der Zugriff auf die Hüllen wirft dann mit Klartext-Meldung.
  */
-export class App {
+export class App extends Events {
   /** Letztes Tastatur- oder Mausereignis; Mycel setzt es noch nicht. */
   lastEvent: Event | null = null;
   /** Inoffiziell: Mycel läuft nur auf dem Desktop (wie `Platform.isMobile`). */
   readonly isMobile = false;
 
   constructor(workbench: Workbench, appServices?: AppServices) {
+    // Ereignisse der App selbst (`window-open`, `css-change` …): Plugins melden sich an, auch
+    // wenn Mycel nicht jedes davon auslöst (Scroll Speed, Tag Buddy).
+    super();
     bindWorkbench(this, workbench);
     if (appServices) {
       services.set(this, appServices);
@@ -120,7 +125,10 @@ export class App {
   get commands(): Commands {
     let commands = commandsByApp.get(this);
     if (!commands) {
-      commands = new Commands(workbenchOf(this));
+      commands = withApp(
+        new Commands(workbenchOf(this), (command) => toCommandDefinition(command, this)),
+        this,
+      );
       commandsByApp.set(this, commands);
     }
     return commands;
@@ -161,7 +169,7 @@ export class App {
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): der Einstellungsdialog, siehe {@link AppSetting}. */
   get setting(): AppSetting {
-    return once(settingsByApp, this, () => new AppSetting(workbenchOf(this)));
+    return once(settingsByApp, this, () => withApp(new AppSetting(workbenchOf(this)), this));
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): zugeklappte Abschnitte, siehe {@link FoldManager}. */
@@ -185,6 +193,25 @@ export class App {
   /** Inoffiziell (Bauplan 6.2, Stufe 3): zeigt Datei oder Ordner im Dateimanager des Systems. */
   async showInFolder(path: string): Promise<void> {
     await systemShellOf(this).showInFolder(vaultPath(path));
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): die großen Bereiche des Fensters, in die Plugins Klassen
+   * setzen oder einhängen (tldraw, Theme Design Utilities).
+   */
+  get dom(): {
+    readonly appContainerEl: HTMLElement;
+    readonly workspaceEl: HTMLElement;
+    readonly statusBarEl: HTMLElement;
+  } {
+    const workbench = workbenchOf(this);
+    const { body } = workbench.document;
+    const appContainerEl = body.querySelector<HTMLElement>('.app-container') ?? body;
+    return {
+      appContainerEl,
+      workspaceEl: appContainerEl.querySelector<HTMLElement>('.workspace') ?? appContainerEl,
+      statusBarEl: workbench.statusBarContainerEl,
+    };
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): die Statusleiste, in die Plugins selbst einhängen. */
@@ -227,6 +254,7 @@ export class App {
           revealInFileExplorer(runtime, path).catch((error: unknown) => console.error(error));
         },
       });
+      withApp(internalPlugins, this);
       internalPluginsByApp.set(this, internalPlugins);
     }
     return internalPlugins;
@@ -303,6 +331,18 @@ function vaultPath(path: string): string {
   return path.replace(/^\/+/, '');
 }
 
+/**
+ * Setzt den Rückverweis `app`, den in Obsidian jedes große Objekt der App trägt. Plugins wickeln
+ * Methoden von `workspace` oder `commands` ein und lesen darin `this.app`; ohne ihn scheiterten im
+ * Smoke-Test fünf Plugins. Nicht aufzählbar, damit er beim Kopieren nicht mitkommt.
+ */
+function withApp<T extends object>(target: T, app: App): T {
+  if (!Object.hasOwn(target, 'app')) {
+    Object.defineProperty(target, 'app', { value: app, configurable: true });
+  }
+  return target;
+}
+
 /** Der Wert zu `app`, beim ersten Zugriff angelegt. */
 function once<T>(map: WeakMap<App, T>, app: App, create: () => T): T {
   let value = map.get(app);
@@ -362,10 +402,13 @@ function partsOf(app: App): AppParts {
     updateLinks: () => workbench.config.get('alwaysUpdateLinks') !== false,
   });
   result = {
-    vault,
-    metadataCache,
-    fileManager: new FileManager(vault, metadataCache, operations, () => workbench.filePrompts),
-    workspace,
+    vault: withApp(vault, app),
+    metadataCache: withApp(metadataCache, app),
+    fileManager: withApp(
+      new FileManager(vault, metadataCache, operations, () => workbench.filePrompts),
+      app,
+    ),
+    workspace: withApp(workspace, app),
   };
   parts.set(app, result);
   return result;

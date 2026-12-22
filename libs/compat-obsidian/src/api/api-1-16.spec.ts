@@ -129,7 +129,7 @@ describe('Dateizugriff für Plugins', () => {
     expect(file.parent?.path).toBe('.daten');
     await expect(vault.adapter.read('.daten/a.md')).resolves.toBe('Inhalt');
     expect(vault.getAbstractFileByPath('.daten/a.md')).toBeNull();
-    await expect(vault.createFolder('.daten')).rejects.toThrow('existiert bereits');
+    await expect(vault.createFolder('.daten')).rejects.toThrow('already exists');
   });
 });
 

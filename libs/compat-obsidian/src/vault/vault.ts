@@ -39,6 +39,13 @@ const APP_CONFIG_DEFAULTS: Readonly<Record<string, unknown>> = {
   mobileToolbarCommands: [],
 };
 
+/**
+ * Rund 3000 Plugins suchen in der Meldung nach „already exists“, um einen vorhandenen Ordner
+ * hinzunehmen; auf Deutsch hielten sie das für einen echten Fehler (SystemSculpt).
+ */
+const FILE_EXISTS = 'File already exists.';
+const FOLDER_EXISTS = 'Folder already exists.';
+
 function concat(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
   const result = new Uint8Array(a.byteLength + b.byteLength);
   result.set(new Uint8Array(a), 0);
@@ -79,6 +86,8 @@ export class Vault extends Events {
   readonly configDir: string;
   readonly #model: VaultModel;
   readonly #config: VaultOptions['config'];
+  /** Werte aus `setConfig`, nur für diese Sitzung; `app.json` bleibt unverändert. */
+  readonly #overrides = new Map<string, unknown>();
 
   constructor(model: VaultModel, options: VaultOptions = {}) {
     super();
@@ -106,7 +115,20 @@ export class Vault extends Events {
    * `appearance.json`, etwa `theme`, `accentColor` oder `useMarkdownLinks`.
    */
   getConfig(key: string): unknown {
+    if (this.#overrides.has(key)) return this.#overrides.get(key);
     return this.#config?.get(key) ?? APP_CONFIG_DEFAULTS[key];
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): setzt einen Wert, den {@link getConfig} danach liefert,
+   * und meldet `config-changed`. Mycel schreibt `app.json` nicht (Bauplan 7); der Wert gilt bis
+   * zum Schließen des Vaults. Plugins setzen ihn meist bei jedem Laden neu (Open Tab Settings,
+   * Show Hidden Files); `undefined` nimmt ihn zurück.
+   */
+  setConfig(key: string, value: unknown): void {
+    if (value === undefined) this.#overrides.delete(key);
+    else this.#overrides.set(key, value);
+    this.trigger('config-changed', key);
   }
 
   /**
@@ -154,23 +176,73 @@ export class Vault extends Events {
     return this.#model.name;
   }
 
+  // Views ohne Zustand fragen mit `undefined` nach ihrer Datei; das ist keine Datei, kein Fehler.
   getAbstractFileByPath(path: string): TAbstractFile | null {
+    if (typeof path !== 'string') return null;
     const entry = this.#model.getEntry(path);
     return entry ? this.#wrap(entry) : null;
   }
 
   getFileByPath(path: string): TFile | null {
+    if (typeof path !== 'string') return null;
     const file = this.#model.getFile(path);
     return file ? wrapEntry(file, this) : null;
   }
 
   getFolderByPath(path: string): TFolder | null {
+    if (typeof path !== 'string') return null;
     const folder = this.#model.getFolder(path);
     return folder ? wrapEntry(folder, this) : null;
   }
 
   getRoot(): TFolder {
     return wrapEntry(this.#model.root, this);
+  }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): wie {@link getRoot} (Flexplorer). */
+  get root(): TFolder {
+    return this.getRoot();
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): Dateien und Ordner nach Pfad, nur zum Lesen (Strange New
+   * Worlds). Eine Sicht auf das Modell, damit der Zugriff auch in großen Vaults nichts kostet.
+   */
+  get fileMap(): Readonly<Record<string, TAbstractFile>> {
+    const find = (key: string | symbol) =>
+      typeof key === 'string' ? (this.getAbstractFileByPath(key) ?? undefined) : undefined;
+    return new Proxy<Record<string, TAbstractFile>>(
+      {},
+      {
+        get: (_target, key) => find(key),
+        has: (_target, key) => find(key) !== undefined,
+        ownKeys: () => this.getAllLoadedFiles().map((file) => file.path),
+        getOwnPropertyDescriptor: (_target, key) => {
+          const value = find(key);
+          return value && { value, enumerable: true, configurable: true };
+        },
+      },
+    );
+  }
+
+  /** Inoffiziell (Stufe 3): ob es den Pfad auf der Festplatte gibt, auch versteckt (Hot Reload). */
+  exists(path: string, sensitive?: boolean): Promise<boolean> {
+    return this.adapter.exists(path, sensitive);
+  }
+
+  /** Inoffiziell (Stufe 3): Pfad einer Datei im Konfigurationsordner, ohne `.json`. */
+  getConfigFile(name: string): string {
+    return `${this.configDir}/${name}.json`;
+  }
+
+  /**
+   * Inoffiziell (Stufe 3): liest eine Datei im Konfigurationsordner; `null`, wenn sie fehlt
+   * (On-Demand Plugins, Workspaces Plus).
+   */
+  async readConfigJson(name: string): Promise<unknown> {
+    const path = this.getConfigFile(name);
+    if (!(await this.adapter.exists(path))) return null;
+    return JSON.parse(await this.adapter.read(path)) as unknown;
   }
 
   /** Alle Dateien und Ordner samt Stamm. */
@@ -197,6 +269,7 @@ export class Vault extends Events {
   async create(path: string, data: string, _options?: DataWriteOptions): Promise<TFile> {
     const hidden = hiddenPath(path);
     if (hidden) return this.#createHiddenFile(hidden, (to) => this.#model.adapter.write(to, data));
+    this.#checkUnknown(path, FILE_EXISTS);
     return wrapEntry(await this.#model.create(path, data), this);
   }
 
@@ -205,13 +278,17 @@ export class Vault extends Events {
     if (hidden) {
       return this.#createHiddenFile(hidden, (to) => this.#model.adapter.writeBinary(to, data));
     }
+    this.#checkUnknown(path, FILE_EXISTS);
     return wrapEntry(await this.#model.createBinary(path, data), this);
   }
 
   async createFolder(path: string): Promise<TFolder> {
     const hidden = hiddenPath(path);
-    if (!hidden) return wrapEntry(await this.#model.createFolder(path), this);
-    await this.#checkFree(hidden);
+    if (!hidden) {
+      this.#checkUnknown(path, FOLDER_EXISTS);
+      return wrapEntry(await this.#model.createFolder(path), this);
+    }
+    await this.#checkFree(hidden, FOLDER_EXISTS);
     await this.#model.adapter.mkdir(hidden);
     return wrapEntry(this.#detachedFolder(hidden), this);
   }
@@ -298,7 +375,7 @@ export class Vault extends Events {
    * `getFiles` noch `getAbstractFileByPath` kennen.
    */
   async #createHiddenFile(path: string, write: (path: string) => Promise<void>): Promise<TFile> {
-    await this.#checkFree(path);
+    await this.#checkFree(path, FILE_EXISTS);
     await write(path);
     const stat = await this.#model.adapter.stat(path);
     const parent = this.#detachedFolder(parentOf(path));
@@ -310,10 +387,12 @@ export class Vault extends Events {
     return wrapEntry(file, this);
   }
 
-  async #checkFree(path: string): Promise<void> {
-    if ((await this.#model.adapter.stat(path)) !== null) {
-      throw new Error(`"${path}" existiert bereits.`);
-    }
+  async #checkFree(path: string, message: string): Promise<void> {
+    if ((await this.#model.adapter.stat(path)) !== null) throw new Error(message);
+  }
+
+  #checkUnknown(path: string, message: string): void {
+    if (this.#model.getEntry(path)) throw new Error(message);
   }
 
   #detachedFolder(path: string): VaultFolder {
