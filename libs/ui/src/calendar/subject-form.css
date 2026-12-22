@@ -1,0 +1,62 @@
+/* Zuordnung der Fächer. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.mycel-subject-form > form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+
+  & h2 {
+    margin: 0;
+  }
+
+  & > p {
+    color: var(--text-muted);
+  }
+
+  & > ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px 20px;
+  }
+
+  & label {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  & small {
+    display: block;
+  }
+
+  & select {
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 7px 12px;
+    border: 1px solid var(--background-modifier-border-hover);
+    border-radius: var(--radius-m);
+    background-color: var(--background-primary);
+    color: var(--text-normal);
+    font: inherit;
+    font-size: 0.9375rem;
+  }
+}
+
+@container (max-width: 640px) {
+  .mycel-subject-form > form li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

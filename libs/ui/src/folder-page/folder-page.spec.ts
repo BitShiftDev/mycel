@@ -15,6 +15,7 @@ import {
 import { WorkspaceLayout } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
 import { VaultSession } from '../session/vault-session';
+import { localDay } from './folder-content';
 import { folderPagePlugin, OPEN_FOLDER_PAGE_COMMAND } from './folder-page-plugin';
 
 /** Steht für Editor und PDF-Ansicht. */
@@ -180,6 +181,55 @@ describe('Ordnerseite', () => {
     button('Rückgängig').click();
     await vi.waitFor(() => expect(texts('h2')).toContain('Noch ohne Termin'));
     expect(vault.getFile(path)).toBeNull();
+  });
+
+  it('zeigt Termine aus dem Kalender und schreibt sie erst auf Wunsch in „Termine“', async () => {
+    const inDays = (days: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      return localDay(date);
+    };
+    const event = (days: number, title = 'Pilzkunde') =>
+      [
+        'BEGIN:VEVENT',
+        `UID:${title}${days}`,
+        `DTSTART:${inDays(days).replaceAll('-', '')}T180000`,
+        `SUMMARY:${title}`,
+        'LOCATION:Raum 3',
+        'END:VEVENT',
+      ].join('\n');
+    const { vault, open, texts, button } = await setup({
+      ...MODULE,
+      '.mycel/calendar.json': JSON.stringify({
+        subjects: [{ title: 'Pilzkunde', folder: 'Uni/Pilzkunde' }],
+      }),
+      'Kalender/Studium.ics': [
+        'BEGIN:VCALENDAR',
+        event(-90, 'Einführungswoche'),
+        ...[-7, 0, 7].map((days) => event(days)),
+        event(20, 'Pilzkunde Klausur'),
+        'END:VCALENDAR',
+      ].join('\n'),
+    });
+    await open('Uni/Pilzkunde');
+    const rows = texts('.mycel-lessons tbody th');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toBe('2 Stiel Heute, 18:00, Raum 3');
+    expect(rows[2]).toMatch(/^3 Termin 3 .*, 18:00, Raum 3$/);
+    expect(texts('.mycel-folder-summary')[0]).toMatch(
+      /^Klausur am .*, 18:00, Raum 3, noch 20 Tage\./,
+    );
+    const path = 'Uni/Pilzkunde/Termine.md';
+    expect(vault.getFile(path)).toBeNull();
+
+    button('In Termine übernehmen').click();
+    await vi.waitFor(() => expect(button('In Termine übernehmen')).toBeUndefined());
+    const text = await vault.read(vault.getFile(path)!);
+    expect(text).toContain(`klausur: ${inDays(20)}`);
+    expect(text).toContain(`| 2 | ${inDays(0).split('-').reverse().join('.')} | Stiel |`);
+    expect(document.body.textContent).toContain('In „Termine“ übernommen: 3 Termine und Klausur.');
+    button('Rückgängig').click();
+    await vi.waitFor(() => expect(vault.getFile(path)).toBeNull());
   });
 
   it('zeigt Ordner ohne Termine als Liste und Module darin mit ihrem Stand', async () => {

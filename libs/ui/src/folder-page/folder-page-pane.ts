@@ -15,12 +15,16 @@ import { VaultFile, VaultFolder } from '@mycel/core';
 import {
   isMaterialFolder,
   MATERIAL_KINDS,
+  type CalendarDate,
+  type CalendarDates,
   type Lesson,
   type LessonAssignment,
   type LessonPlan,
   type MaterialFile,
   type MaterialKind,
 } from '@mycel/core/lessons';
+import { whenAndWhere } from '../calendar/date-text';
+import { SubjectCalendar } from '../calendar/subject-calendar';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
@@ -70,8 +74,19 @@ interface Cell {
 
 interface LessonRow {
   readonly lesson: Lesson;
-  readonly day: string;
+  /** „Di., 8. Dez., 18:00–21:15, A/1.02“. */
+  readonly when: string;
+  /** Der Ort, wie er im Kalender steht. */
+  readonly location: string;
   readonly cells: readonly Cell[];
+}
+
+/** Eine Vorlesung aus dem Kalender, die nicht in der Tabelle steht. */
+interface LooseRow {
+  readonly key: string;
+  readonly when: string;
+  readonly location: string;
+  readonly hint: string;
 }
 
 /** Ein Unterordner; mit Terminen zeigt er seinen Stand. */
@@ -109,10 +124,13 @@ export class FolderPagePane {
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly actions = inject(FolderPageActions);
+  private readonly calendar = inject(SubjectCalendar);
 
   private readonly visibilityVersion = signal(0);
   private readonly today = signal(localDay());
   private readonly notes = signal<LoadedNotes | null>(null);
+  /** Was der Kalender je Ordner sagt; `null`, bis er gelesen ist. */
+  private readonly dates = signal<ReadonlyMap<string, CalendarDates> | null>(null);
   private readonly taskList = signal<{
     readonly items: readonly OpenTask[];
     readonly more: number;
@@ -144,7 +162,9 @@ export class FolderPagePane {
   });
 
   /** Erst mit den Texten steht fest, was der Ordner ist; vorher bleibt die Seite leer. */
-  protected readonly isReady = computed(() => this.notes()?.folder === this.folder());
+  protected readonly isReady = computed(
+    () => this.notes()?.folder === this.folder() && this.dates() !== null,
+  );
 
   protected readonly plan = computed(() => {
     const folder = this.folder();
@@ -173,7 +193,38 @@ export class FolderPagePane {
   protected readonly summary = computed(() => {
     const plan = this.plan();
     if (!plan) return '';
-    return [examText(plan.exam, this.today()), missingText(plan)].filter(Boolean).join(' ');
+    const today = this.today();
+    return [examText(plan, today), ...submissionTexts(plan, today), missingText(plan)]
+      .filter(Boolean)
+      .join(' ');
+  });
+
+  /** Ob der Kalender Tage nennt, die noch nicht in „Termine“ stehen; Vergangenes lohnt nicht mehr. */
+  protected readonly canAdopt = computed(() => {
+    const today = this.today();
+    const plan = this.plan();
+    const calendar = plan?.calendar;
+    if (!plan || !calendar) return false;
+    const { rows, exam } = calendar.pending;
+    const days = [
+      ...calendar.loose.map(({ date }) => date.day),
+      ...plan.lessons.flatMap(({ time }) => time?.day ?? []),
+      calendar.exam?.day ?? '',
+    ];
+    return (rows.length > 0 || exam !== null) && days.some((day) => day >= today);
+  });
+
+  /** Kommende Vorlesungen ohne Nummer oder an einem anderen Tag als in „Termine“. */
+  protected readonly looseRows = computed<readonly LooseRow[]>(() => {
+    const today = this.today();
+    return (this.plan()?.calendar?.loose ?? [])
+      .filter(({ date }) => date.day >= today)
+      .map(({ date, number }) => ({
+        key: `${date.start}`,
+        when: dayAndTime(date.day, date, today),
+        location: date.location,
+        hint: number === null ? '' : `Termin ${number}, in „Termine“ steht ein anderer Tag`,
+      }));
   });
 
   protected readonly fileCount = computed(() => counted(this.files().length, 'Datei', 'Dateien'));
@@ -184,11 +235,8 @@ export class FolderPagePane {
     const today = this.today();
     return plan.lessons.map((lesson) => ({
       lesson,
-      day: lesson.today
-        ? 'Heute'
-        : lesson.date
-          ? shortDay(lesson.date, today, { weekday: true })
-          : '',
+      when: lesson.date ? dayAndTime(lesson.date, lesson.time, today) : '',
+      location: lesson.time?.location ?? '',
       cells: MATERIAL_KINDS.map((kind) => cellOf(plan, lesson, kind)),
     }));
   });
@@ -265,6 +313,12 @@ export class FolderPagePane {
       onCleanup(() => (current = false));
       void this.loadTasks(() => current);
     });
+    effect((onCleanup) => {
+      this.calendar.version();
+      let current = true;
+      onCleanup(() => (current = false));
+      void this.calendar.dates().then((dates) => current && this.dates.set(dates));
+    });
   }
 
   protected openFile(file: VaultFile | MaterialFile, event: MouseEvent): void {
@@ -300,6 +354,12 @@ export class FolderPagePane {
   protected editLessons(event: MouseEvent | KeyboardEvent): void {
     const folder = this.folder();
     if (folder) void this.actions.editLessons(folder, this.plan(), event);
+  }
+
+  protected adoptDates(): void {
+    const folder = this.folder();
+    const plan = this.plan();
+    if (folder && plan) void this.actions.adoptDates(folder, plan);
   }
 
   protected openTask(task: OpenTask, event: MouseEvent): void {
@@ -451,6 +511,7 @@ export class FolderPagePane {
       note: this.notes()?.texts.get(lessonNotePath(folder)) ?? null,
       metadataCache,
       today: this.today(),
+      calendar: this.dates()?.get(folder.path) ?? null,
     });
   }
 
@@ -548,12 +609,32 @@ function cellOf(plan: LessonPlan, lesson: Lesson, kind: MaterialKind): Cell {
   };
 }
 
-function examText(exam: string | null, today: string): string {
+/** „Heute, 18:00–21:15, A/1.02“. */
+function dayAndTime(day: string, time: CalendarDate | null, today: string): string {
+  const date = day === today ? 'Heute' : shortDay(day, today, { weekday: true });
+  return [date, whenAndWhere(time)].filter(Boolean).join(', ');
+}
+
+function examText({ exam, calendar }: LessonPlan, today: string): string {
   if (!exam) return '';
   const days = daysBetween(today, exam);
   if (days < 0) return `Klausur war am ${longDay(exam)}.`;
-  const left = days === 0 ? 'heute' : days === 1 ? 'morgen' : `noch ${days} Tage`;
-  return `Klausur am ${longDay(exam)}, ${left}.`;
+  const planned = calendar?.exam ?? null;
+  const isSame = planned?.day === exam;
+  const when = [longDay(exam), isSame ? whenAndWhere(planned) : '', daysLeft(days)];
+  const other = planned && !isSame ? ` Im Kalender steht der ${longDay(planned.day)}.` : '';
+  return `Klausur am ${when.filter(Boolean).join(', ')}.${other}`;
+}
+
+function submissionTexts({ calendar }: LessonPlan, today: string): string[] {
+  return (calendar?.submissions ?? [])
+    .filter(({ day }) => day >= today)
+    .map(({ day }) => `Abgabe am ${longDay(day)}, ${daysLeft(daysBetween(today, day))}.`);
+}
+
+function daysLeft(days: number): string {
+  if (days === 0) return 'heute';
+  return days === 1 ? 'morgen' : `noch ${days} Tage`;
 }
 
 function missingText({ expected, missing }: LessonPlan): string {

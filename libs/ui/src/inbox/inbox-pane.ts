@@ -10,6 +10,7 @@ import {
 import { Menu } from '@mycel/api-v2';
 import type { VaultFile } from '@mycel/core';
 import { prepareFiling, type FilingSuggestion, type LessonPlan } from '@mycel/core/lessons';
+import { SubjectCalendar } from '../calendar/subject-calendar';
 import {
   counted,
   fileIcon,
@@ -70,6 +71,7 @@ export class InboxPane {
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly actions = inject(InboxActions);
+  private readonly calendar = inject(SubjectCalendar);
 
   protected readonly isBusy = this.actions.busy;
   protected readonly isOver = signal(false);
@@ -119,6 +121,7 @@ export class InboxPane {
     effect((onCleanup) => {
       this.session.treeVersion();
       this.lessonNotes();
+      this.calendar.version();
       const isNeeded = this.files().length > 0;
       let current = true;
       const timer = setTimeout(
@@ -189,7 +192,9 @@ export class InboxPane {
     const metadataCache = this.session.metadataCache();
     if (!vault || !metadataCache) return;
     const inbox = findInboxFolder(vault);
-    const found = await collectPlaces({ vault, metadataCache, inbox, today: localDay() });
+    const calendar = await this.calendar.dates();
+    const today = localDay();
+    const found = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
     if (!isCurrent()) return;
     this.places.set({
       suggest: prepareFiling(found),

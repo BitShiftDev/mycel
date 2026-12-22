@@ -27,7 +27,7 @@ describe('nextLessons', () => {
       { ...module('Ohne', []), plan: null },
     ]);
     const found = nextLessons(modules, TODAY);
-    expect(found.map(({ module: { name }, lesson }) => [name, lesson.number])).toEqual([
+    expect(found.map(({ module: { name }, lesson }) => [name, lesson?.number])).toEqual([
       ['Pilzkunde', 2],
       ['Botanik', 1],
     ]);

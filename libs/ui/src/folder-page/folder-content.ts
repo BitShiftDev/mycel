@@ -3,6 +3,7 @@ import {
   buildLessonPlan,
   LESSON_NOTE_NAME,
   parseLessonNote,
+  type CalendarDates,
   type LessonPlan,
   type MaterialFile,
   type MaterialKind,
@@ -53,11 +54,13 @@ export interface FolderPlanInput {
   readonly note: string | null;
   readonly metadataCache: MetadataCache;
   readonly today: string;
+  /** Was der Kalender zu diesem Ordner sagt. */
+  readonly calendar?: CalendarDates | null;
 }
 
 /** Die Termine eines Ordners; `null`, wenn er keine hat. */
 export function folderPlan(input: FolderPlanInput): LessonPlan | null {
-  const { folder, files, note, metadataCache, today } = input;
+  const { folder, files, note, metadataCache, today, calendar } = input;
   const notePath = lessonNotePath(folder);
   return buildLessonPlan({
     folderName: folder.name,
@@ -65,6 +68,7 @@ export function folderPlan(input: FolderPlanInput): LessonPlan | null {
     note: note === null ? null : parseLessonNote(note),
     resolve: (link) => metadataCache.getFirstLinkpathDest(link, notePath)?.path ?? null,
     today,
+    calendar: calendar ?? null,
   });
 }
 

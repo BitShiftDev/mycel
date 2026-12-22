@@ -209,6 +209,17 @@ describe('parseCalendar', () => {
   });
 });
 
+it('überspringt einen Termin mit unlesbarem Datum statt den ganzen Kalender', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const text = calendar(
+    event('kaputt', 'DTSTART:20260601T', 'SUMMARY:Kaputt'),
+    event('heil', 'DTSTART:20260601T100000', 'SUMMARY:Heil'),
+  );
+  expect(between(text, '2026-06-01', '2026-06-02').map(({ title }) => title)).toEqual(['Heil']);
+  expect(warn).toHaveBeenCalledOnce();
+  warn.mockRestore();
+});
+
 describe('mergeCalendars', () => {
   const lesson = (uid: string, title: string, stamp = '20260101T000000Z') =>
     event(uid, `DTSTAMP:${stamp}`, 'DTSTART:20260601T100000', `SUMMARY:${title}`, 'X-RAUM:7');

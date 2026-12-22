@@ -82,6 +82,8 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
   stehen dann als Liste, Woche oder Monat da, auch Serien und Ausfälle, zusammen mit Klausuren und
   Vorlesungen aus deinen Notizen. Über einen webcal-Link abonniert, bleibt ein Kalender von selbst
   aktuell. Eigene Termine und Serien trägst du dort auch ein.
+  Ordnest du die Fächer des Stundenplans einmal deinen Ordnern zu, stehen Uhrzeit, Raum und
+  Klausuren auch auf „Heute“ und auf der Seite des Fachs.
 - **Neu oder klassisch:** Die Bilder zeigen die neue Oberfläche, mit der neue Vaults beginnen.
   Vorhandene Vaults bleiben klassisch, bis du unter Einstellungen → Darstellung umschaltest.
   „Heute“, „Eingang“, „Karte“, Ordnerseiten und Spalten gibt es nur in der neuen.

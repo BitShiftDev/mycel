@@ -1,0 +1,52 @@
+@if (rows().length > 0) {
+  <form aria-labelledby="mycel-subject-heading" (submit)="save($event)" (keydown.escape)="close()">
+    <h2 id="mycel-subject-heading">Zu welchem Fach gehören diese Termine?</h2>
+    <p>
+      Vorlesungen und Klausuren stehen dann auf „Heute“ und auf der Seite des Fachs. Deine Notizen
+      ändert Mycel dabei nicht.
+    </p>
+    <ul>
+      @for (row of rows(); track row.key) {
+        <li>
+          <label [for]="'mycel-subject-' + $index">
+            {{ row.title }}
+            <small>{{ row.summary }}</small>
+          </label>
+          <select
+            #select
+            class="dropdown"
+            [id]="'mycel-subject-' + $index"
+            (change)="choose(row.key, select.value)"
+          >
+            @if (row.choice === '') {
+              <option value="" selected>Ordner wählen …</option>
+            }
+            @for (folder of folders().modules; track folder.path) {
+              <option [value]="folder.path" [selected]="row.choice === folder.path">
+                {{ folder.path }}
+              </option>
+            }
+            @if (folders().others.length > 0) {
+              <optgroup label="Andere Ordner">
+                @for (folder of folders().others; track folder.path) {
+                  <option [value]="folder.path" [selected]="row.choice === folder.path">
+                    {{ folder.path }}
+                  </option>
+                }
+              </optgroup>
+            }
+            <option [value]="noSubject" [selected]="row.choice === noSubject">Kein Fach</option>
+          </select>
+        </li>
+      }
+    </ul>
+    <div class="mycel-calendar-buttons">
+      <button type="submit" class="mycel-calendar-button mod-cta" [disabled]="!canSave()">
+        Zuordnen
+      </button>
+      <button type="button" class="mycel-calendar-button" (click)="close()">
+        {{ asked() === null ? 'Später' : 'Abbrechen' }}
+      </button>
+    </div>
+  </form>
+}

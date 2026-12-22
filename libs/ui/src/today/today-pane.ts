@@ -10,7 +10,9 @@ import {
 } from '@angular/core';
 import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
 import { VaultFolder, type VaultFile } from '@mycel/core';
-import type { MaterialFile } from '@mycel/core/lessons';
+import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
+import { whenAndWhere } from '../calendar/date-text';
+import { SubjectCalendar } from '../calendar/subject-calendar';
 import { counted, fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
 import { FolderPageActions } from '../folder-page/folder-page-actions';
 import { firstTasks, openTaskPlaces, taskText, type OpenTask } from '../folder-page/open-tasks';
@@ -46,8 +48,13 @@ const MINUTE_MS = 60_000;
 const SETTLE_MS = 60;
 
 interface LessonCard {
+  readonly key: string;
   readonly next: NextLesson;
-  readonly day: string;
+  /** „Heute, 18:00–21:15, A/1.02, Termin 5“. */
+  readonly when: string;
+  /** Der Ort, wie er im Kalender steht. */
+  readonly location: string;
+  readonly isToday: boolean;
   readonly notes: MaterialFile | null;
   readonly script: MaterialFile | null;
 }
@@ -78,6 +85,7 @@ export class TodayPane {
   private readonly actions = inject(TodayActions);
   private readonly folderActions = inject(FolderPageActions);
   private readonly search = inject(GlobalSearch);
+  private readonly calendar = inject(SubjectCalendar);
 
   private readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
@@ -108,33 +116,42 @@ export class TodayPane {
 
   protected readonly lessons = computed<readonly LessonCard[]>(() => {
     const today = this.today();
-    return nextLessons(this.modules() ?? [], today).map((next) => ({
-      next,
-      day: lessonDay(next.lesson.date, today),
-      notes: next.lesson.files.notes[0] ?? null,
-      script: next.lesson.files.script[0] ?? null,
-    }));
+    return nextLessons(this.modules() ?? [], today).map((next) => {
+      const { module, day, time, lesson } = next;
+      const number = lesson ? `Termin ${lesson.number}` : '';
+      return {
+        key: `${module.path}|${number}|${time?.start ?? ''}`,
+        next,
+        when: [lessonDay(day, today), whenAndWhere(time), number].filter(Boolean).join(', '),
+        location: time?.location ?? '',
+        isToday: day === today,
+        notes: lesson?.files.notes[0] ?? null,
+        script: lesson?.files.script[0] ?? null,
+      };
+    });
   });
 
   protected readonly exams = computed(() => {
     const today = this.today();
-    return nextExams(this.modules() ?? [], today).map(({ module, date }) => {
-      const { expected, missing } = module.plan;
-      return {
-        module,
-        date: longDay(date),
-        days: daysUntil(date, today),
-        gaps:
-          expected === 0
-            ? ''
-            : missing === 0
-              ? 'Unterlagen vollständig'
-              : missing === 1
-                ? '1 Unterlage fehlt'
-                : `${missing} Unterlagen fehlen`,
-      };
-    });
+    return nextExams(this.modules() ?? [], today).map(({ module, date, time, isSubmission }) => ({
+      key: `${module.path}|${isSubmission}|${date}`,
+      module,
+      date: longDay(date),
+      days: daysUntil(date, today),
+      isSubmission,
+      location: time?.location ?? '',
+      details: [
+        isSubmission ? 'Abgabe' : '',
+        whenAndWhere(time),
+        isSubmission ? '' : gapsText(module.plan),
+      ]
+        .filter(Boolean)
+        .join(', '),
+    }));
   });
+  protected readonly examHeading = computed(() =>
+    this.exams().some(({ isSubmission }) => isSubmission) ? 'Klausuren und Abgaben' : 'Klausuren',
+  );
 
   /** Es gibt Fächer, aber keinen Termin, der noch kommt: Dann fehlen die Daten wahrscheinlich. */
   protected readonly lacksDates = computed(
@@ -188,6 +205,7 @@ export class TodayPane {
     effect((onCleanup) => {
       this.session.treeVersion();
       this.lessonNotes();
+      this.calendar.version();
       const today = this.today();
       let current = true;
       const wait = setTimeout(
@@ -224,7 +242,7 @@ export class TodayPane {
 
   protected beginNotes({ module, lesson }: NextLesson, event: MouseEvent): void {
     const folder = this.session.vault()?.getEntry(module.path);
-    if (folder instanceof VaultFolder) {
+    if (lesson && folder instanceof VaultFolder) {
       void this.folderActions.createNote(folder, module.plan, lesson, 'notes', event);
     }
   }
@@ -263,7 +281,8 @@ export class TodayPane {
     const metadataCache = this.session.metadataCache();
     if (!vault || !metadataCache) return;
     const inbox = findInboxFolder(vault);
-    const { modules } = await collectPlaces({ vault, metadataCache, inbox, today });
+    const calendar = await this.calendar.dates();
+    const { modules } = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
     if (isCurrent()) this.modules.set(plannedModules(modules));
   }
 
@@ -297,6 +316,12 @@ export class TodayPane {
     const text = note && vault ? await vault.cachedRead(note).catch(() => '') : '';
     if (isCurrent()) this.noteLines.set(lastLines(text, MAX_NOTE_LINES));
   }
+}
+
+function gapsText({ expected, missing }: LessonPlan): string {
+  if (expected === 0) return '';
+  if (missing === 0) return 'Unterlagen vollständig';
+  return missing === 1 ? '1 Unterlage fehlt' : `${missing} Unterlagen fehlen`;
 }
 
 /** „14:05 Uhr“ für heute, sonst der Tag. */

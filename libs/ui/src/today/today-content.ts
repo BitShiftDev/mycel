@@ -1,5 +1,5 @@
 import type { VaultFile } from '@mycel/core';
-import type { FilingModule, Lesson, LessonPlan } from '@mycel/core/lessons';
+import type { CalendarDate, FilingModule, Lesson, LessonPlan } from '@mycel/core/lessons';
 import { daysBetween, shortDay } from '../folder-page/folder-content';
 import { taskText } from '../folder-page/open-tasks';
 
@@ -8,12 +8,18 @@ export type PlannedModule = Pick<FilingModule, 'path' | 'name'> & { readonly pla
 
 export interface NextLesson {
   readonly module: PlannedModule;
-  readonly lesson: Lesson & { readonly date: string };
+  readonly day: string;
+  /** Uhrzeit und Raum, wenn sie im Kalender stehen. */
+  readonly time: CalendarDate | null;
+  /** `null`, wenn der Kalender eine Vorlesung nennt, deren Nummer offen ist. */
+  readonly lesson: Lesson | null;
 }
 
 export interface NextExam {
   readonly module: PlannedModule;
   readonly date: string;
+  readonly time: CalendarDate | null;
+  readonly isSubmission: boolean;
 }
 
 export function plannedModules(modules: readonly FilingModule[]): PlannedModule[] {
@@ -22,27 +28,52 @@ export function plannedModules(modules: readonly FilingModule[]): PlannedModule[
 
 /** Alle Vorlesungen am nächsten Tag, an dem eine stattfindet; heute zählt mit. */
 export function nextLessons(modules: readonly PlannedModule[], today: string): NextLesson[] {
-  const coming = modules.flatMap((module) =>
-    module.plan.lessons.flatMap((lesson) =>
-      lesson.date !== null && lesson.date >= today
-        ? [{ module, lesson: { ...lesson, date: lesson.date } }]
-        : [],
-    ),
-  );
-  const day = coming.reduce<string | null>(
-    (first, { lesson }) => (first === null || lesson.date < first ? lesson.date : first),
+  const coming = modules
+    .flatMap((module): NextLesson[] => {
+      const { lessons, calendar } = module.plan;
+      return [
+        ...lessons.flatMap((lesson) =>
+          lesson.date === null ? [] : [{ module, day: lesson.date, time: lesson.time, lesson }],
+        ),
+        ...(calendar?.loose ?? []).map(({ date, number }) => {
+          const lesson = lessons.find((each) => each.number === number);
+          // Der Tag aus dem Kalender gehört auch in den Namen einer neuen Mitschrift.
+          return {
+            module,
+            day: date.day,
+            time: date,
+            lesson: lesson ? { ...lesson, date: date.day } : null,
+          };
+        }),
+      ];
+    })
+    .filter(({ day }) => day >= today);
+  const first = coming.reduce<string | null>(
+    (day, next) => (day === null || next.day < day ? next.day : day),
     null,
   );
-  return coming.filter(({ lesson }) => lesson.date === day);
+  return coming
+    .filter(({ day }) => day === first)
+    .sort((a, b) => (a.time?.start ?? Infinity) - (b.time?.start ?? Infinity) || 0);
 }
 
-/** Klausuren, die noch kommen, die nächste zuerst. */
+/** Klausuren und Abgaben, die noch kommen, die nächste zuerst. */
 export function nextExams(modules: readonly PlannedModule[], today: string): NextExam[] {
   return modules
-    .flatMap((module) => {
-      const { exam } = module.plan;
-      return exam !== null && exam >= today ? [{ module, date: exam }] : [];
+    .flatMap((module): NextExam[] => {
+      const { exam, calendar } = module.plan;
+      const time = calendar?.exam?.day === exam ? (calendar?.exam ?? null) : null;
+      return [
+        ...(exam === null ? [] : [{ module, date: exam, time, isSubmission: false }]),
+        ...(calendar?.submissions ?? []).map((date) => ({
+          module,
+          date: date.day,
+          time: date,
+          isSubmission: true,
+        })),
+      ];
     })
+    .filter(({ date }) => date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 

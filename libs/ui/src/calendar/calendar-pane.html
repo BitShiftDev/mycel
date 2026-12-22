@@ -81,6 +81,8 @@
     }
   }
 
+  <my-subject-form />
+
   @if (hasDates()) {
     <ul class="mycel-calendar-sources" aria-label="Kalender ein- und ausblenden">
       @for (source of calendars(); track source.file) {
@@ -308,6 +310,8 @@
                           (changed)="editEvent(entry, $event)"
                           (deleted)="deleteEvent(entry, $event)"
                           (linkClick)="openLink($event.link, $event.event)"
+                          [canAssign]="canAssign(entry)"
+                          (assigned)="askSubject(entry)"
                         />
                       }
                     </li>
@@ -349,6 +353,8 @@
           (changed)="editEvent(entry, $event)"
           (deleted)="deleteEvent(entry, $event)"
           (linkClick)="closeCard(); openLink($event.link, $event.event)"
+          [canAssign]="canAssign(entry)"
+          (assigned)="closeCard(); askSubject(entry)"
         />
       }
     </div>

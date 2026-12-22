@@ -14,6 +14,7 @@ import {
   type MaterialKind,
 } from './material-name';
 import { isFolderFor, mostFrequent } from './new-note-name';
+import { fold, isSameWord } from './words';
 
 /** Ein Fach als möglicher Platz: ein Ordner mit Terminen oder mit Unterordnern wie „Skripte“. */
 export interface FilingModule {
@@ -83,17 +84,6 @@ const NO_CLUE = new Set(
   ).split(' '),
 );
 
-/** Kleinschreibung ohne Umlaute, damit „Uebungsblatt“ und „Übungsblatt“ gleich sind. */
-function fold(text: string): string {
-  return text
-    .normalize('NFC')
-    .toLowerCase()
-    .replaceAll('ä', 'ae')
-    .replaceAll('ö', 'oe')
-    .replaceAll('ü', 'ue')
-    .replaceAll('ß', 'ss');
-}
-
 /** Aussagekräftige Wörter eines Namens: gefaltet → so, wie sie dastehen. */
 function wordsOf(name: string): Map<string, string> {
   const text = withoutKindWords(
@@ -107,13 +97,6 @@ function wordsOf(name: string): Map<string, string> {
     if (!NO_CLUE.has(folded)) words.set(folded, word);
   }
   return words;
-}
-
-/** Gleich bis auf die Endung: „Spore“ und „Sporen“, aber nicht „Mengen“ und „Mengenrechnung“. */
-function isSameWord(a: string, b: string): boolean {
-  if (a === b) return true;
-  const [short, long] = a.length < b.length ? [a, b] : [b, a];
-  return short.length >= 5 && short.length / long.length >= 0.6 && long.startsWith(short);
 }
 
 /** Wie deutlich ein Name das Wort nennt: ganz (1) oder gekürzt wie „Mathe“ (½). */

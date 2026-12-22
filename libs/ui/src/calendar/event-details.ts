@@ -18,6 +18,9 @@ export interface NoteLink {
 export class EventDetails {
   readonly entry = input.required<AgendaEntry>();
   readonly links = input<readonly NoteLink[]>([]);
+  /** Ob sich dem Termin ein Fach zuordnen lässt. */
+  readonly canAssign = input(false);
+  readonly assigned = output<void>();
   readonly changed = output<MouseEvent>();
   readonly deleted = output<MouseEvent>();
   readonly linkClick = output<{ readonly link: NoteLink; readonly event: MouseEvent }>();
@@ -25,9 +28,10 @@ export class EventDetails {
   protected readonly occurrence = computed(() => this.entry().occurrence);
   protected readonly time = computed(() => fullTimeText(this.occurrence()));
   protected readonly origin = computed(() => {
-    const { calendar, note, isReadOnly } = this.entry();
+    const { calendar, note, subject, isReadOnly } = this.entry();
     if (!calendar) return `${note?.kind === 'exam' ? 'Klausur' : 'Vorlesung'} laut deinen Notizen`;
     const suffix = isReadOnly ? ', abonniert und deshalb nicht änderbar' : '';
-    return `Kalender „${calendar.basename}“${suffix}`;
+    const folder = subject ? `. Fach „${subject.folder.split('/').at(-1)}“` : '';
+    return `Kalender „${calendar.basename}“${suffix}${folder}`;
   });
 }

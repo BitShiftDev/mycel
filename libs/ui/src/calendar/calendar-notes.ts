@@ -10,6 +10,7 @@ import { VaultSession } from '../session/vault-session';
 import { plannedModules, type PlannedModule } from '../today/today-content';
 import type { AgendaEntry, NoteDate } from './calendar-content';
 import { addDays, midnight } from './calendar-grid';
+import type { SubjectPlace, SubjectText } from './subject-calendar';
 
 /** Mehrere Änderungen kurz nacheinander, etwa beim Kopieren eines Ordners, zählen einmal. */
 const SETTLE_MS = 60;
@@ -136,4 +137,32 @@ function noteEntry(
       end: midnight(addDays(day, 1)).getTime(),
     },
   };
+}
+
+/**
+ * Verbindet Termine aus Kalendern mit ihrem Fach. Steht derselbe auch in den Notizen, bleibt der aus
+ * dem Kalender, denn nur er nennt Uhrzeit und Raum; den Weg zur Mitschrift bekommt er dazu.
+ */
+export function mergeEntries(
+  fromNotes: readonly AgendaEntry[],
+  fromCalendars: readonly AgendaEntry[],
+  placeOf: (event: SubjectText) => SubjectPlace | null,
+): AgendaEntry[] {
+  const keyOf = (day: string, folder: string, kind: string) => `${day}|${kind}|${folder}`;
+  const keyOfNote = ({ note, occurrence }: AgendaEntry) =>
+    note ? keyOf(occurrence.startDay, note.folder, note.kind) : '';
+  const lessonNotes = new Map(
+    fromNotes.map((entry) => [keyOfNote(entry), entry.note?.lessonNotes ?? null]),
+  );
+  const known = new Set<string>();
+  const connected = fromCalendars.map((entry): AgendaEntry => {
+    const { occurrence } = entry;
+    const place = placeOf(occurrence);
+    if (!place) return entry;
+    const key = keyOf(occurrence.startDay, place.folder, place.kind);
+    known.add(key);
+    const subject = { folder: place.folder, lessonNotes: lessonNotes.get(key) ?? null };
+    return { ...entry, subject };
+  });
+  return [...fromNotes.filter((entry) => !known.has(keyOfNote(entry))), ...connected];
 }

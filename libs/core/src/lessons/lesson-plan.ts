@@ -1,3 +1,11 @@
+import {
+  currentExam,
+  numberDates,
+  type CalendarDate,
+  type CalendarDates,
+  type CalendarPlan,
+  type LooseDate,
+} from './calendar-dates';
 import type { LessonNote } from './lesson-note';
 import {
   isMaterialFolder,
@@ -14,6 +22,8 @@ export interface Lesson {
   /** Leer, wenn weder `Termine.md` noch ein Dateiname eines nennt. */
   readonly topic: string;
   readonly date: string | null;
+  /** Uhrzeit und Raum, wenn der Kalender an diesem Tag eine Vorlesung nennt. */
+  readonly time: CalendarDate | null;
   /**
    * `past`: war schon, heute eingeschlossen; `future`: hat ein Datum, das noch kommt; `open`: ohne
    * Datum und ohne Anzeichen, dass er schon war.
@@ -42,6 +52,8 @@ export interface LessonPlan {
   /** Wie viele Unterlagen zu vergangenen Terminen da sein sollten und wie viele fehlen. */
   readonly expected: number;
   readonly missing: number;
+  /** `null`, wenn dem Ordner kein Fach aus dem Kalender zugeordnet ist. */
+  readonly calendar: CalendarPlan | null;
 }
 
 export interface LessonPlanInput {
@@ -52,6 +64,8 @@ export interface LessonPlanInput {
   readonly resolve: (link: string) => string | null;
   /** Heute als `JJJJ-MM-TT`. */
   readonly today: string;
+  /** Was der Kalender über das Fach sagt; `Termine.md` und Dateinamen gehen vor. */
+  readonly calendar?: CalendarDates | null;
 }
 
 /** So viele fehlende Nummern am Stück gelten als Lücke, mehr als eigene Zählung der Dateien. */
@@ -63,6 +77,7 @@ const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
 
 interface Draft {
   date: string | null;
+  time: CalendarDate | null;
   topic: string;
   readonly files: Record<MaterialKind, MaterialFile[]>;
 }
@@ -73,17 +88,17 @@ function emptyFiles(): Record<MaterialKind, MaterialFile[]> {
 
 /**
  * Ordnet die Dateien eines Ordners seinen Terminen zu: Was in `Termine.md` steht, gilt; alles andere
- * sagen Ordner und Dateiname. `null`, wenn der Ordner keine Termine hat und eine einfache
+ * sagen Ordner und Dateiname. Der Kalender ergänzt, was beide offen lassen. `null`, wenn der Ordner keine Termine hat und eine einfache
  * Dateiliste zeigt.
  */
 export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
-  const { files, note, today } = input;
+  const { files, note, today, calendar = null } = input;
   const byPath = new Map(files.map((file) => [file.path, file]));
   const drafts = new Map<number, Draft>();
   const draftOf = (number: number): Draft => {
     const known = drafts.get(number);
     if (known) return known;
-    const created: Draft = { date: null, topic: '', files: emptyFiles() };
+    const created: Draft = { date: null, time: null, topic: '', files: emptyFiles() };
     drafts.set(number, created);
     return created;
   };
@@ -127,12 +142,13 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
   }
   // Der Ordner „Skripte“ selbst ist eine Dateiliste, auch wenn seine Dateien Nummern tragen.
   const recognizable = recognized.size >= 2 && !isMaterialFolder(input.folderName);
-  if (!numbered && !recognizable) return null;
+  if (!numbered && !recognizable && !calendar) return null;
 
   // Die Notiz entsteht am Tag des Termins, ein Skript oft vorher.
   for (const [number, found] of dates) {
     draftOf(number).date ??= found.notes ?? found.summary ?? found.script ?? found.exercise ?? null;
   }
+  const planned = calendar && addCalendar(calendar, drafts, draftOf, note, today);
   const unplaced: UnplacedFile[] = [];
   for (const { file, kind, date } of undated) {
     const same = date === null ? [] : [...drafts.values()].filter((draft) => draft.date === date);
@@ -148,13 +164,14 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
   const reached = lastPastLesson(drafts, today);
   const lessons = [...drafts]
     .sort(([a], [b]) => a - b)
-    .map(([number, { date, topic, files: material }]): Lesson => {
+    .map(([number, { date, time, topic, files: material }]): Lesson => {
       for (const kind of MATERIAL_KINDS) material[kind].sort(compareFiles);
       const past = date === null ? number <= reached : date <= today;
       return {
         number,
         topic,
         date,
+        time,
         state: past ? 'past' : date === null ? 'open' : 'future',
         today: date === today,
         files: material,
@@ -170,10 +187,54 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
     unplaced: unplaced.sort((a, b) => compareFiles(a.file, b.file)),
     others: others.sort(compareFiles),
     assigned,
-    exam: note?.exam ?? null,
+    exam: note?.exam ?? planned?.exam?.day ?? null,
     usedKinds,
     expected: past.length * usedKinds.size,
     missing,
+    calendar: planned,
+  };
+}
+
+/** Trägt Tage, Uhrzeiten und Räume aus dem Kalender ein, ohne einen bekannten Tag zu ändern. */
+function addCalendar(
+  { lessons, exams, submissions, hasStart }: CalendarDates,
+  drafts: ReadonlyMap<number, Draft>,
+  draftOf: (number: number) => Draft,
+  note: LessonNote | null,
+  today: string,
+): CalendarPlan {
+  const noted = new Map((note?.rows ?? []).map(({ number, date }) => [number, date]));
+  const known = [...drafts].map(([number, { date }]) => ({
+    number,
+    date,
+    isNoted: (noted.get(number) ?? null) !== null,
+  }));
+  const { numbers, guesses } = numberDates(lessons, known, hasStart);
+  const loose: LooseDate[] = [];
+  const rows: { number: number; date: string }[] = [];
+  lessons.forEach((date, index) => {
+    const number = numbers[index] ?? null;
+    const before = number === null ? null : (drafts.get(number)?.date ?? null);
+    const isMoved = before !== null && before !== date.day;
+    // Eine Mitschrift von einem anderen Tag belegt, dass dieser Termin damals war.
+    const isTaken = isMoved && !known.some((lesson) => lesson.number === number && lesson.isNoted);
+    if (number === null || isMoved) {
+      loose.push({ date, number: isTaken ? null : number });
+    } else {
+      const draft = draftOf(number);
+      draft.date = date.day;
+      draft.time = date;
+    }
+    const row = isTaken ? null : (number ?? guesses[index] ?? null);
+    if (row !== null && noted.get(row) !== date.day) rows.push({ number: row, date: date.day });
+  });
+  const current = currentExam(exams, today);
+  return {
+    loose,
+    // Nennt die Notiz einen anderen Tag, gelten Uhrzeit und Raum aus dem Kalender dort nicht.
+    exam: exams.find(({ day }) => day === note?.exam) ?? current,
+    submissions,
+    pending: { rows, exam: current && current.day !== note?.exam ? current.day : null },
   };
 }
 

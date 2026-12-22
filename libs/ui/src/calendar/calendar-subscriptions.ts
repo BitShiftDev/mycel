@@ -17,8 +17,8 @@ import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { fetchFeed } from './calendar-feed';
 import { createCalendar, findSameCalendar } from './calendar-files';
+import { CALENDAR_CONFIG_ID, storedAssignments, withRenamedFolder } from './subject-assignments';
 
-const CONFIG_ID = 'calendar';
 /** So oft fragt Mycel nach neuen Terminen. */
 const REFRESH_MS = 60 * 60_000;
 /** Kürzer als {@link REFRESH_MS}: Nach dem Ruhezustand des Rechners liefe ein Stundentakt zu spät. */
@@ -77,7 +77,7 @@ export class CalendarSubscriptions {
   /** Einstellungen des Kalenders in diesem Vault. */
   readonly options = computed<Readonly<Record<string, unknown>>>(() => {
     this.configVersion();
-    return this.session.workbench()?.config.pluginOptions(CONFIG_ID) ?? {};
+    return this.session.workbench()?.config.pluginOptions(CALENDAR_CONFIG_ID) ?? {};
   });
 
   readonly all = computed<readonly Subscription[]>(() => {
@@ -96,7 +96,7 @@ export class CalendarSubscriptions {
   constructor() {
     effect((onCleanup) => {
       const stop = this.session.workbench()?.config.onPluginOptions((id) => {
-        if (id === CONFIG_ID) this.configVersion.update((count) => count + 1);
+        if (id === CALENDAR_CONFIG_ID) this.configVersion.update((count) => count + 1);
       });
       onCleanup(() => stop?.());
     });
@@ -104,7 +104,7 @@ export class CalendarSubscriptions {
 
   updateOptions(patch: Record<string, unknown>): Promise<void> {
     const config = this.session.workbench()?.config;
-    return config ? config.updatePluginOptions(CONFIG_ID, patch) : Promise.resolve();
+    return config ? config.updatePluginOptions(CALENDAR_CONFIG_ID, patch) : Promise.resolve();
   }
 
   /** Hält die Abos des offenen Vaults aktuell, bis die zurückgegebene Funktion läuft. */
@@ -254,7 +254,7 @@ export class CalendarSubscriptions {
   }
 
   private stored(): readonly StoredSubscription[] {
-    return storedIn(this.session.workbench()?.config.pluginOptions(CONFIG_ID) ?? {});
+    return storedIn(this.session.workbench()?.config.pluginOptions(CALENDAR_CONFIG_ID) ?? {});
   }
 
   private fileOf(host: Host, id: string): VaultFile | null {
@@ -317,6 +317,8 @@ export class CalendarSubscriptions {
     if (Array.isArray(hidden) && hidden.includes(from)) {
       patch['hidden'] = hidden.map((path: unknown) => (path === from ? to : path));
     }
+    const subjects = withRenamedFolder(storedAssignments(this.options()), from, to);
+    if (subjects) patch['subjects'] = subjects;
     if (Object.keys(patch).length === 0) return;
     this.updateOptions(patch).catch((error: unknown) =>
       console.error('Der neue Name eines Kalenders ließ sich nicht merken:', error),
