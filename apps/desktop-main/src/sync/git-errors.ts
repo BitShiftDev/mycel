@@ -22,7 +22,7 @@ const KNOWN: readonly { readonly test: RegExp; readonly text: string }[] = [
   },
   {
     test: /not a git repository/i,
-    text: 'Dieser Vault ist noch mit keinem Git-Repository verbunden.',
+    text: 'Dieser Vault ist noch mit keinem Git-Repository verbunden. Das geht unter „Einstellungen → Synchronisierung“.',
   },
   {
     test: /host key verification failed/i,
@@ -30,7 +30,7 @@ const KNOWN: readonly { readonly test: RegExp; readonly text: string }[] = [
   },
   {
     test: /authentication failed|could not read (?:username|password)|terminal prompts disabled|permission denied \(|invalid username or|returned error: 40[13]|permission to .+ denied/i,
-    text: 'Der Server hat die Anmeldung abgelehnt. Melde dich einmal im Terminal mit „git push“ oder mit einem Git-Programm an; Mycel nutzt dieselben Zugangsdaten.',
+    text: 'Der Server hat die Anmeldung abgelehnt. Melde dich einmal im Terminal mit „git push“ oder mit einem Git-Programm an, Mycel nutzt dieselben Zugangsdaten; oder melde dich unter „Einstellungen → Synchronisierung“ neu an, falls du dich dort angemeldet hattest.',
   },
   {
     test: /repository not found|repository .+ not found|does not appear to be a git repository|returned error: 404/i,

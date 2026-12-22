@@ -12,6 +12,10 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   „Synchronisieren“ sichert die eigenen Änderungen, holt die der anderen Geräte, führt beides
   zusammen und lädt es hoch. Mycel nutzt dafür das installierte Git (ab 2.38) mit dessen Anmeldung
   und fragt vor dem ersten Mal, ob das Ziel stimmt.
+- Vault verbinden: Unter „Einstellungen → Synchronisierung“ verbindet ein Assistent einen Vault mit
+  einem Repository, ohne Terminal. Er prüft die Adresse, zeigt vorher, was passiert, und führt auch
+  einen gefüllten Vault mit einem gefüllten Repository zusammen. Knopf und Stand erscheinen sofort.
+  [Sync einrichten](docs/sync.md) beschreibt den Weg, auch für Android mit GitSync und Obsidian.
 - Haben zwei Geräte dieselbe Stelle geändert, bleibt die eigene Fassung, und die andere liegt als
   „Notiz (Konflikt, Gerät, Datum)“ daneben, auch bei Bildern, PDFs und anderen Binärdateien.
 - Automatischer Sync: Unter „Einstellungen → Synchronisierung“ lässt sich je Vault und Rechner

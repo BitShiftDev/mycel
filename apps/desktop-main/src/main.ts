@@ -34,7 +34,10 @@ import { electronSpellcheckSession } from './spellcheck/electron-session';
 import { forwardContextMenu } from './spellcheck/spellcheck-context-menu';
 import { registerSpellcheckIpc } from './spellcheck/spellcheck-ipc';
 import { SpellcheckSettings } from './spellcheck/spellcheck-settings';
+import { GITHUB_APP } from './sync/github-app';
+import { gitHubEnvironment, GitHubLogin } from './sync/github-login';
 import { registerSyncIpc } from './sync/sync-ipc';
+import { registerSyncSetupIpc } from './sync/sync-setup-ipc';
 import { CreationTimes } from './vault/creation-times';
 import { RecentVaults } from './vault/recent-vaults';
 import { registerVaultIpc } from './vault/vault-ipc';
@@ -354,7 +357,18 @@ function start(): void {
   });
 
   // Abgleich mit anderen Geräten über das installierte Git; wann, entscheidet der Renderer.
-  registerSyncIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id), creationTimes });
+  const gitHubLogin = new GitHubLogin({
+    app: GITHUB_APP,
+    fetch: (url, init) => net.fetch(url, init as RequestInit),
+    store: new SecretStore(path.join(app.getPath('userData'), 'github-login.json'), systemCipher),
+  });
+  registerSyncIpc({
+    ipcMain,
+    vaultOf: (id) => vaults.vaultOf(id),
+    creationTimes,
+    gitHubCredentials: async () => gitHubEnvironment(await gitHubLogin.token()),
+  });
+  registerSyncSetupIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id), login: gitHubLogin });
 
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
   // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.

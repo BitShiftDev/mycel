@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { designOffer, expect, launchMycel, test } from './fixtures';
@@ -224,5 +224,75 @@ test('Eine außerhalb gelöschte Notiz bleibt, wenn gerade darin geschrieben wir
     await expect(window.locator('.plugin-sync')).toHaveCount(0);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+/** Einrichten (Phase 4): aus einem gewöhnlichen Ordner wird ein Vault, der sich abgleicht. */
+test('Der Assistent verbindet einen Vault mit einem Repository und gleicht ihn ab', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-setup-'));
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-C', cwd, '-c', 'user.name=Handy', '-c', 'user.email=handy@example.org', ...args],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trimEnd();
+  const vault = path.join(folder, 'Notizen');
+  const other = path.join(folder, 'anderes');
+  const server = path.join(folder, 'server.git');
+  const shot = async (name: string) => {
+    if (!process.env['MYCEL_SHOT']) return;
+    await window.screenshot({ path: `${process.env['MYCEL_SHOT']}-${name}.png` });
+  };
+  try {
+    git(folder, 'init', '-q', '--bare', '--initial-branch=main', 'server.git');
+    git(folder, 'clone', '-q', 'server.git', 'anderes');
+    await writeFile(path.join(other, 'Vom Handy.md'), 'Handy');
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'Vom Handy');
+    git(other, 'push', '-q', 'origin', 'HEAD:main');
+    await mkdir(vault);
+    await writeFile(path.join(vault, 'Notiz.md'), 'Text');
+
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, vault);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    const explorer = window.locator('.mod-left-split .nav-files-container');
+    const status = window.locator('.status-bar .plugin-sync');
+    await expect(explorer.locator('[data-path="Notiz.md"]')).toBeVisible();
+    await expect(status).toHaveCount(0);
+
+    await window.keyboard.press('Control+,');
+    const settings = window.locator('.modal.mod-settings');
+    await settings.locator('.vertical-tab-nav-item', { hasText: 'Synchronisierung' }).click();
+    await settings.getByRole('button', { name: 'Verbinden …' }).click();
+    const setup = window.locator('.mycel-sync-setup');
+    await shot('adresse');
+    await setup.getByRole('textbox').fill('http://example.org/notizen.git');
+    await window.keyboard.press('Enter');
+    await expect(setup.getByRole('alert')).toContainText('https://');
+    await setup.getByRole('textbox').fill(server);
+    await setup.getByRole('button', { name: 'Weiter' }).click();
+    await expect(setup).toContainText('Im Repository liegen schon Dateien');
+    await shot('zusammenfassung');
+    await setup.getByRole('button', { name: 'Verbinden und synchronisieren' }).click();
+    await expect(settings.getByRole('switch')).toBeVisible();
+    await expect(status).toContainText('Synchronisiert um');
+    await shot('verbunden');
+    await expect(explorer.locator('[data-path="Vom Handy.md"]')).toBeVisible();
+    git(other, 'pull', '-q', '--ff-only', 'origin', 'main');
+    expect(await readFile(path.join(other, 'Notiz.md'), 'utf8')).toBe('Text');
+    expect(git(vault, 'status', '--porcelain')).toBe('');
+    // Den abgelehnten Eingabeversuch protokolliert nur der Main-Prozess.
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
   }
 });
