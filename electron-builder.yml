@@ -51,7 +51,10 @@ win:
 
 # Installation je Nutzer ohne Administratorrechte, aber mit Wahl des Ordners statt des stillen
 # Ein-Klick-Installers: Wer eine App ausprobiert, will sehen, wohin sie geht.
+# Die `guid` ist die, die electron-builder aus der `appId` ableitet. Fest eingetragen, weil Mycel seine
+# Installation daran erkennt (`windows-target.ts`); eine andere fände ältere Installationen nicht.
 nsis:
+  guid: c80ddfc8-0b6a-55fd-ae76-e0db6281298c
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
