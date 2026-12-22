@@ -1,4 +1,4 @@
-import type { CanvasPoint, CanvasRect } from '@mycel/core';
+import type { CanvasPoint, CanvasRect } from '@mycel/core/canvas';
 
 /** Ausschnitt des Canvas: Bildschirm = Welt × `zoom` + (`x`, `y`). */
 export interface CanvasCamera {

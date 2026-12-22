@@ -3,9 +3,9 @@ import {
   DEFAULT_GRAPH_OPTIONS,
   forcesFromOptions,
   WorkerGraphLayout,
-  type GraphData,
   type MessageEndpoint,
 } from '@mycel/core';
+import type { GraphData } from '@mycel/core/graph';
 import { ForceLayout } from './force-layout';
 import { serveGraphLayout, type LayoutScheduler } from './graph-worker';
 

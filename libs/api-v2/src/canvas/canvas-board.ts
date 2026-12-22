@@ -1,3 +1,4 @@
+import type { VaultFile } from '@mycel/core';
 import {
   addNode,
   boundingBox,
@@ -27,8 +28,7 @@ import {
   type CanvasNode,
   type CanvasPoint,
   type CanvasSide,
-  type VaultFile,
-} from '@mycel/core';
+} from '@mycel/core/canvas';
 import type { HoverParent } from '../hover/hover-links';
 import type { Keymap } from '../keymap/keymap';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';

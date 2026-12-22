@@ -1,4 +1,4 @@
-import type { CanvasColorValue, CanvasPoint } from '@mycel/core';
+import type { CanvasColorValue, CanvasPoint } from '@mycel/core/canvas';
 import type { IconRegistry } from '../icons/icon-registry';
 import { applyCanvasColor, CANVAS_PRESET_COLORS } from './canvas-colors';
 

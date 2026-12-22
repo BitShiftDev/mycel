@@ -1,12 +1,10 @@
+import type { GraphColor, GraphForces, GraphLayout } from '@mycel/core';
 import {
   colorGroupIndices,
   EMPTY_GRAPH,
   sameGraphStructure,
-  type GraphColor,
   type GraphData,
-  type GraphForces,
-  type GraphLayout,
-} from '@mycel/core';
+} from '@mycel/core/graph';
 import {
   fitCamera,
   INITIAL_CAMERA,

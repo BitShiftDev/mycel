@@ -1,10 +1,10 @@
 import {
   DEFAULT_GRAPH_OPTIONS,
   forcesFromOptions,
-  type GraphData,
   type GraphForces,
   type GraphLayout,
 } from '@mycel/core';
+import type { GraphData } from '@mycel/core/graph';
 import { GraphCanvas, type GraphStyle } from './graph-canvas';
 import type { GraphRenderer } from './graph-renderer';
 import type { GraphFrame, GraphPalette } from './graph-scene';

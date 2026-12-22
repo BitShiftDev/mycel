@@ -1,4 +1,4 @@
-import type { CanvasColorValue } from '@mycel/core';
+import type { CanvasColorValue } from '@mycel/core/canvas';
 
 /** Die sechs Vorgaben aus JSON Canvas in der Reihenfolge ihrer Nummern, mit Namen fürs Menü. */
 export const CANVAS_PRESET_COLORS: readonly (readonly [value: string, name: string])[] = [

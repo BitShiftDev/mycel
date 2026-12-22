@@ -1,13 +1,12 @@
+import { VaultFile, type VaultEvent } from '@mycel/core';
 import {
   CanvasHistory,
   EMPTY_CANVAS,
   parseCanvas,
   renameCanvasFiles,
   serializeCanvas,
-  VaultFile,
   type CanvasDocument,
-  type VaultEvent,
-} from '@mycel/core';
+} from '@mycel/core/canvas';
 import type { HoverParent } from '../hover/hover-links';
 import type { Keymap } from '../keymap/keymap';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';

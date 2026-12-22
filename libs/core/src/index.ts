@@ -27,62 +27,6 @@ export {
   type UrlBookmark,
 } from './bookmarks/bookmarks';
 export {
-  CanvasFormatError,
-  EMPTY_CANVAS,
-  parseCanvas,
-  serializeCanvas,
-  type CanvasBackgroundStyle,
-  type CanvasColorValue,
-  type CanvasDocument,
-  type CanvasEdge,
-  type CanvasEnd,
-  type CanvasFileNode,
-  type CanvasGroupNode,
-  type CanvasLinkNode,
-  type CanvasNode,
-  type CanvasSide,
-  type CanvasTextNode,
-} from './canvas/canvas-data';
-export {
-  addNode,
-  bringToFront,
-  connectNodes,
-  createCanvasId,
-  extractFragment,
-  GROUP_PADDING,
-  groupNodes,
-  insertFragment,
-  moveNodes,
-  removeElements,
-  renameCanvasFiles,
-  setColor,
-  updateEdge,
-  updateNode,
-  withGroupMembers,
-  type CanvasFragment,
-} from './canvas/canvas-edit';
-export {
-  anchorPoint,
-  boundingBox,
-  CANVAS_SIDES,
-  centerOf,
-  containsPoint,
-  containsRect,
-  curveBetween,
-  curvePath,
-  edgeCurve,
-  intersects,
-  nearestSide,
-  OPPOSITE_SIDE,
-  pointOnCurve,
-  rectFromPoints,
-  snapTo,
-  type CanvasPoint,
-  type CanvasRect,
-  type EdgeCurve,
-} from './canvas/canvas-geometry';
-export { CanvasHistory } from './canvas/canvas-history';
-export {
   listSnippets,
   listThemes,
   snippetPath,
@@ -118,21 +62,6 @@ export {
 } from './config/vault-config';
 export { describeError } from './errors/describe-error';
 export { Emitter, type Unsubscribe } from './events/emitter';
-export {
-  buildGraph,
-  colorGroupIndices,
-  EMPTY_GRAPH,
-  localGraph,
-  sameGraphStructure,
-  type GraphData,
-  type GraphFileInfo,
-  type GraphFilter,
-  type GraphLink,
-  type GraphNode,
-  type GraphNodeKind,
-  type GraphSource,
-  type LocalGraphFilter,
-} from './graph/graph-data';
 export {
   graphLayoutRequest,
   isGraphLayoutRequest,

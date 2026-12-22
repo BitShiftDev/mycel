@@ -13,7 +13,7 @@ import {
   type CanvasPoint,
   type CanvasRect,
   type CanvasSide,
-} from '@mycel/core';
+} from '@mycel/core/canvas';
 import { Keymap } from '../keymap/keymap';
 import type { CanvasBoard } from './canvas-board';
 import type { CanvasCamera } from './canvas-camera';
