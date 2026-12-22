@@ -1,6 +1,8 @@
 @if (activeFile(); as file) {
   <div class="link-pane-header">
-    <span class="link-pane-header-title">Verknüpfte Erwähnungen</span>
+    <span class="link-pane-header-title">{{
+      embedded() ? 'Erwähnt in' : 'Verknüpfte Erwähnungen'
+    }}</span>
     <span class="tree-item-flair">{{ total() }}</span>
   </div>
   <div class="search-result-container">
@@ -57,6 +59,6 @@
       <div class="search-empty-state">Keine Notiz verweist auf „{{ file.basename }}“.</div>
     }
   </div>
-} @else {
+} @else if (!embedded()) {
   <div class="search-empty-state">Keine Notiz geöffnet.</div>
 }

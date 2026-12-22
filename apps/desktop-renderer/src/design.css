@@ -1,0 +1,479 @@
+/*
+ * Aufbau der neuen Oberfläche (`body.mycel-design`, gesetzt von `Appearance`): links eine
+ * beschriftete Navigation in einer Spalte, rechts Tabs mit Text statt Symbolen, dazwischen Flächen
+ * ohne Abstand. Das DOM ist dasselbe wie in der klassischen Oberfläche, weil Plugins daran hängen;
+ * hier wird nur anders angeordnet. Farben stehen in theme/waldboden.css.
+ *
+ * Anders als dort steht `mycel-design` hier nicht in `:where()`: Die Styles der Komponenten kommen
+ * im Dokument später und gewännen sonst bei gleicher Stärke.
+ */
+body:where(.mycel-design) {
+  --mycel-pane-gap: 0px;
+  --mycel-sidebar-background: var(--background-secondary);
+  --mycel-status-bar-height: 26px;
+}
+
+/* --- Raster: Navigation (Seitenleiste über Ribbon-Leiste), Hauptbereich, Umfeld ------------- */
+
+.mycel-design .app-container {
+  position: relative;
+}
+
+.mycel-design .workspace:has(> .mod-left-split) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: var(--background-primary);
+}
+
+.mycel-design .workspace > .mod-left-split {
+  grid-area: 1 / 1 / 2 / 2;
+  background: var(--mycel-nav-background);
+}
+
+.mycel-design .workspace > .workspace-ribbon {
+  grid-area: 1 / 1 / -1 / 2;
+  width: 44px;
+}
+
+.mycel-design .workspace-ribbon:empty {
+  display: none;
+}
+
+.mycel-design .workspace > .mod-root {
+  grid-area: 1 / 2 / -1 / 3;
+}
+
+.mycel-design .workspace > .mod-right-split {
+  grid-area: 1 / 3 / -1 / 4;
+  border-inline-start: 1px solid var(--background-modifier-border);
+}
+
+/*
+ * Die Statusleiste beginnt neben der Navigation, damit das Grün bis zum Fensterrand reicht. Solange
+ * unten eine Fehlermeldung steht, bleibt sie in der normalen Anordnung und verdeckt nichts.
+ */
+.mycel-design .app-container:not(:has(> .mycel-error-banner)):has(.mod-left-split) {
+  & > .status-bar {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: var(--mycel-nav-width, 0px) 0;
+  }
+
+  & .workspace > :is(.mod-root, .mod-right-split) {
+    margin-block-end: var(--mycel-status-bar-height);
+  }
+}
+
+.mycel-design .status-bar {
+  box-sizing: border-box;
+  height: var(--mycel-status-bar-height);
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+
+/* --- Flächen und Tabs ----------------------------------------------------------------------- */
+
+.mycel-design .workspace-tab-container {
+  border: none;
+  border-radius: 0;
+}
+
+.mycel-design .workspace-split > .workspace-leaf-resize-handle:not(.mod-dock-edge) {
+  background: var(--background-modifier-border);
+}
+
+.mycel-design .workspace-tab-header-container {
+  height: 40px;
+  padding-block: 0;
+  border-block-end: 1px solid var(--background-modifier-border);
+}
+
+.mycel-design .workspace-tab-header-container-inner {
+  gap: 4px;
+}
+
+.mycel-design .workspace-tab-header {
+  border-radius: 0;
+}
+
+/* Der offene Tab hat einen Strich in der Akzentfarbe statt einer eigenen Fläche. */
+.mycel-design .workspace-tab-header.is-active,
+.mycel-design .workspace-tab-header:not(.is-active):hover,
+.mycel-design .mod-sidedock .workspace-tab-header.is-active {
+  background: none;
+}
+
+.mycel-design .workspace-tab-header.is-active {
+  box-shadow: inset 0 -2px 0 var(--interactive-accent);
+}
+
+.mycel-design .workspace-tabs.mod-active .workspace-tab-header.mod-active {
+  box-shadow: inset 0 -3px 0 var(--interactive-accent);
+  font-weight: 600;
+}
+
+/*
+ * Seitenleisten: links steht der Titel statt des Symbols; wird es eng, kürzen die Titel, dann
+ * scrollt die Leiste. Rechts bleiben neben den Fensterknöpfen keine 200 px: Nur der offene Tab
+ * zeigt dort seinen Titel, die übrigen wie bisher ihr Symbol mit Tooltip.
+ */
+.mycel-design :is(.mod-left-split, .mod-right-split) .workspace-tab-header {
+  font-size: 0.875rem;
+
+  &.is-active {
+    color: var(--text-normal);
+    font-weight: 600;
+  }
+}
+
+.mycel-design .mod-right-split .workspace-tab-header-inner-icon {
+  margin: 0 8px;
+}
+
+.mycel-design .mod-left-split .workspace-tab-header {
+  flex: 0 1 auto;
+  min-width: 48px;
+
+  /* Der Dateibaum und der offene Tab behalten ihren Titel, zuerst kürzen die anderen. */
+  &:is(.is-active, [data-type='file-explorer']) {
+    flex-shrink: 0;
+  }
+
+  & .workspace-tab-header-inner {
+    width: 100%;
+  }
+}
+
+.mycel-design
+  :is(.mod-left-split .workspace-tab-header, .mod-right-split .workspace-tab-header.is-active) {
+  & .workspace-tab-header-inner-icon {
+    display: none;
+  }
+
+  & .workspace-tab-header-inner-title {
+    position: static;
+    padding: 0 8px;
+    color: inherit;
+    font-size: inherit;
+  }
+}
+
+/*
+ * Was die neue Oberfläche an anderer Stelle zeigt, braucht keinen eigenen Tab: „Suchen“ und
+ * „Angeheftet“ stehen oben in der Navigation, Gliederung, Erwähnungen, Links und Fußnoten im
+ * Umfeld. Die Ansichten bleiben im Layout; wer eine per Befehl öffnet, sieht auch ihren Tab.
+ */
+.mod-left-split:has(> .mycel-navigation) .workspace-tab-header[data-type='search']:not(.is-active),
+.mod-left-split:has(> .mycel-navigation > .mycel-nav-pinned)
+  .workspace-tab-header[data-type='bookmarks']:not(.is-active),
+.mycel-design
+  .workspace-tab-header-container-inner:has(> [data-type='mycel-context'])
+  > :is(
+    [data-type='outline'],
+    [data-type='backlink'],
+    [data-type='outgoing-link'],
+    [data-type='footnotes']
+  ):not(.is-active) {
+  display: none;
+}
+
+/* --- Navigation ----------------------------------------------------------------------------- */
+
+.mycel-navigation {
+  display: block;
+  flex: 0 0 auto;
+  padding: 0 10px 8px;
+  background: var(--background-primary);
+  font-size: 0.9375rem;
+}
+
+/* Oben links am Fensterrand: Ziehfläche und Platz für die Ampelknöpfe von macOS. */
+.mycel-navigation > .workspace-sidedock-vault-profile {
+  padding: 8px 0 8px var(--window-controls-start, 0);
+}
+
+body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile {
+  -webkit-app-region: drag;
+}
+
+body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
+  -webkit-app-region: no-drag;
+}
+
+.mycel-navigation .workspace-drawer-vault-switcher {
+  height: 40px;
+}
+
+.mycel-navigation .workspace-drawer-vault-name {
+  font-family: var(--mycel-heading-font);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* „Einstellungen“ steht mit Text am Fuß der Navigation. */
+.mycel-navigation .workspace-drawer-vault-actions {
+  display: none;
+}
+
+.mycel-nav-actions {
+  display: flex;
+  gap: 8px;
+  padding-block-end: 8px;
+}
+
+.mycel-nav-button,
+.mycel-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  border-radius: var(--radius-m);
+  color: var(--text-normal);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mycel-nav-button {
+  flex: 0 0 auto;
+  height: 38px;
+  padding: 0 14px;
+  background: var(--interactive-normal);
+  font-weight: 600;
+
+  &.mod-search {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+    font-weight: 400;
+  }
+
+  &:hover {
+    background: color-mix(in oklab, var(--interactive-normal) 85%, var(--text-normal));
+  }
+}
+
+.mycel-nav-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  background: none;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  &.is-active {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    font-weight: 600;
+  }
+
+  &.is-missing {
+    opacity: 0.6;
+  }
+
+  &.mod-more {
+    padding-inline-start: 38px;
+    color: var(--text-faint);
+    font-size: 0.8125rem;
+  }
+}
+
+.mycel-nav-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.mycel-nav-button, .mycel-nav-row) > [aria-hidden] {
+  display: flex;
+}
+
+.mycel-nav-heading {
+  padding: 12px 10px 4px;
+  color: var(--text-faint);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Dateibaum in der Navigation: größere Zeilen, die offene Datei in der Akzentfarbe. */
+.mycel-design .mod-left-split {
+  & .workspace-leaf-content[data-type='file-explorer'] > .view-content {
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+  }
+
+  & .workspace-leaf-content[data-type='file-explorer'] > .nav-header {
+    padding-inline: 10px;
+  }
+
+  & .nav-files-container .tree-item-self {
+    min-height: 30px;
+  }
+
+  & .tree-item-self:is(.is-active, .is-selected, .is-being-dragged-over) {
+    color: var(--text-on-accent);
+    font-weight: 600;
+
+    & .nav-file-tag {
+      color: inherit;
+    }
+  }
+
+  /*
+   * Ansichten von Plugins (und Mycels übrige) bekommen im Grün eine Fläche in den Farben des
+   * Modus. Sonst stünde etwa dunkler Text, den ein Plugin für das helle Schema setzt, auf Grün.
+   */
+  &
+    .workspace-leaf-content:not(
+      [data-type='file-explorer'],
+      [data-type='search'],
+      [data-type='bookmarks'],
+      [data-type='all-properties'],
+      [data-type='tag'],
+      [data-type='backlink'],
+      [data-type='outgoing-link'],
+      [data-type='outline'],
+      [data-type='footnotes'],
+      [data-type='mycel-context']
+    ) {
+    margin: 8px;
+    border-radius: var(--radius-l);
+    background: var(--background-primary);
+    overflow: hidden;
+  }
+}
+
+.mycel-design .mod-left-split .workspace-tab-container {
+  background: var(--mycel-nav-background);
+}
+
+/* --- Ribbon-Leiste: unter dem Dateibaum als Liste mit Text ----------------------------------- */
+
+.mycel-design .workspace:has(> .mod-left-split:not(.is-sidedock-collapsed)) > .workspace-ribbon {
+  grid-area: 2 / 1 / -1 / 2;
+  align-items: stretch;
+  gap: 0;
+  /* Die Breite gibt die Seitenleiste vor, lange Namen kürzen statt sie zu dehnen. */
+  width: 0;
+  min-width: 100%;
+  max-height: 40vh;
+  padding: 6px 10px 8px;
+  overflow: hidden auto;
+  border-block-start: 1px solid var(--background-modifier-border);
+  reading-flow: flex-visual;
+
+  & > .side-dock-ribbon-action {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 4px 10px;
+    color: var(--text-normal);
+    font-size: 0.9375rem;
+  }
+
+  /* Der Name kommt aus demselben Attribut wie der Tooltip, den jeder Knopf schon hat. */
+  & > .side-dock-ribbon-action::after {
+    content: attr(aria-label);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & > .mycel-ribbon-own {
+    order: 2;
+  }
+
+  & > .mycel-ribbon-more {
+    order: 1;
+
+    & > svg {
+      transition: transform 100ms ease-out;
+    }
+
+    &[aria-expanded='true'] > svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  & > .mycel-ribbon-footer {
+    order: 3;
+    display: flex;
+  }
+
+  &:not(.mycel-ribbon-more-open) > .mycel-ribbon-own:not(.mycel-ribbon-more, .mycel-ribbon-footer),
+  & > :is(.mycel-ribbon-today, .mycel-ribbon-footer.mod-vault) {
+    display: none;
+  }
+}
+
+/* „Mehr“ gibt es nur in der ausgeklappten Navigation der neuen Oberfläche. */
+.workspace:is(:not(.mycel-design *), :has(> .mod-left-split.is-sidedock-collapsed))
+  > .workspace-ribbon
+  > .mycel-ribbon-more {
+  display: none;
+}
+
+body.mod-frameless.mod-macos:where(.mycel-design)
+  .workspace:has(> .mod-left-split:not(.is-sidedock-collapsed))
+  > .workspace-ribbon {
+  padding-top: 6px;
+}
+
+/* --- Umfeld und Listen ----------------------------------------------------------------------- */
+
+.mycel-design .link-pane-header {
+  color: var(--text-normal);
+  font-family: var(--mycel-heading-font);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mycel-context {
+  display: block;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 8px 10px 40px;
+  overflow: auto;
+}
+
+.mycel-context > .link-pane {
+  font-size: 0.9375rem;
+}
+
+.mycel-context > .link-pane:not(:empty) {
+  padding-block-end: 12px;
+}
+
+/* Textstellen ohne Rahmen: Die Spalte soll sich lesen, nicht wie ein Formular aussehen. */
+.mycel-context .search-result-file-matches {
+  margin: 0 0 8px 20px;
+  border: none;
+  background: none;
+}
+
+.mycel-context .search-result-file-match {
+  padding-inline: 8px;
+  border: none;
+  border-radius: var(--radius-m);
+  font-size: 0.875rem;
+}
+
+.mycel-context .search-result .tree-item-inner {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.mycel-context-empty {
+  margin: 24px 12px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}

@@ -78,6 +78,10 @@ Zwei Regeln, die leicht übersehen werden:
   `--radius-*`. Feste Werte stehen allein in den Paletten `theme/palette.css` (klassische Oberfläche)
   und `theme/waldboden.css` (neue Oberfläche); `npm run check` scheitert sonst.
 
+Die neue Oberfläche ordnet das DOM nur per CSS um (`apps/desktop-renderer/src/design.css`, Klasse
+`mycel-design` am `body`). Klassen und Aufbau von Workspace, Tabs und Ribbon-Leiste bleiben in beiden
+Oberflächen gleich, denn Plugins und Themes bauen darauf.
+
 ## Befehle
 
 Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketmanager ist npm.

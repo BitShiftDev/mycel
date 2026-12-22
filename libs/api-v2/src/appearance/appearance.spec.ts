@@ -75,15 +75,18 @@ describe('Appearance', () => {
     current = appearance;
     const { classList } = document.body;
     expect(classList).not.toContain(DESIGN_CLASS);
+    expect(appearance.usesNewDesign).toBe(false);
 
     await appearance.setDesign('mycel');
     await appearance.whenIdle();
     expect(classList).toContain(DESIGN_CLASS);
+    expect(appearance.usesNewDesign).toBe(true);
 
     // Community-Themes erwarten die klassische Palette.
     await appearance.setTheme('Mond');
     await appearance.whenIdle();
     expect(classList).not.toContain(DESIGN_CLASS);
+    expect(appearance.usesNewDesign).toBe(false);
 
     // Ein fehlendes Theme zählt als eingebautes.
     await appearance.setTheme('Fehlt');

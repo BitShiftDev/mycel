@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test } from './fixtures';
+import { designOffer, expect, test } from './fixtures';
 
 /**
  * Neue und klassische Oberfläche: Ein bestehender Vault behält sein Aussehen, bis der Nutzer
@@ -68,6 +68,89 @@ test('Oberfläche lässt sich umschalten und weicht einem Theme', async ({
         ),
       )
       .toEqual({ theme: 'moonstone', mycelDesign: 'mycel', cssTheme: 'Probe' });
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Navigation und „Umfeld“: Ein bestehender Vault wird einmal gefragt. Danach stehen links die
+ * beschriftete Navigation samt Dateibaum und Ribbon-Knöpfen in einer Spalte und rechts das Umfeld;
+ * der Weg zurück stellt den alten Aufbau her.
+ */
+test('Neue Oberfläche ansehen, mit der Navigation arbeiten und zurückwechseln', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-navigation-'));
+  try {
+    await mkdir(path.join(root, '.mycel'), { recursive: true });
+    await writeFile(
+      path.join(root, '.mycel', 'bookmarks.json'),
+      JSON.stringify({ items: [{ type: 'file', path: 'Ziel.md', ctime: 1 }] }),
+    );
+    await writeFile(path.join(root, 'Start.md'), '# Willkommen\n\nSiehe [[Ziel]].');
+    await writeFile(path.join(root, 'Ziel.md'), '# Angekommen\n\n## Abschnitt\n\nText.');
+
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    const offer = designOffer(window);
+    await window.removeLocatorHandler(offer);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    const tree = window.locator('.mod-left-split .nav-files-container');
+    await tree.locator('[data-path="Start.md"]').waitFor();
+    const navigation = window.locator('.mycel-navigation');
+    const ribbon = window.locator('.workspace-ribbon.mod-left');
+    await expect(navigation).toHaveCount(0);
+    await expect(ribbon.locator('.mycel-ribbon-more')).toBeHidden();
+
+    await offer.getByRole('button', { name: 'Ansehen' }).click();
+    await expect(navigation).toBeVisible();
+    const context = window.locator('.workspace-leaf-content[data-type="mycel-context"]');
+    await expect(context).toBeVisible();
+
+    // Navigation, Dateibaum und Ribbon-Leiste bilden eine Spalte.
+    const [top, middle, bottom] = await Promise.all(
+      [navigation, window.locator('.mod-left-split > .workspace-tabs'), ribbon].map((part) =>
+        part.boundingBox(),
+      ),
+    );
+    if (!top || !middle || !bottom) throw new Error('Ein Teil der Navigation fehlt.');
+    expect(top.x).toBe(0);
+    expect(bottom.x).toBe(0);
+    expect(bottom.width).toBe(top.width);
+    expect(middle.y).toBeGreaterThanOrEqual(top.y + top.height);
+    expect(bottom.y).toBeGreaterThanOrEqual(middle.y + middle.height);
+
+    await navigation.getByRole('button', { name: 'Ziel' }).click();
+    await expect(window.locator('.workspace-tab-header.mod-active')).toContainText('Ziel');
+    await expect(context.getByText('Abschnitt')).toBeVisible();
+    await expect(context.getByText('Start', { exact: true })).toBeVisible();
+
+    const graph = ribbon.locator('[aria-label="Graph öffnen"]');
+    await expect(graph).toBeHidden();
+    await ribbon.locator('.mycel-ribbon-more').click();
+    await expect(graph).toBeVisible();
+    await ribbon.locator('.mycel-ribbon-more').click();
+    await expect(graph).toBeHidden();
+
+    await navigation.getByRole('button', { name: 'Suchen' }).click();
+    await window.keyboard.type('Willkommen');
+    await expect(
+      window.locator('.workspace-leaf-content[data-type="search"]').getByText('Start'),
+    ).toBeVisible();
+
+    await window.locator('.notice-action', { hasText: 'Zurück' }).click();
+    await expect(navigation).toHaveCount(0);
+    await expect(context).toHaveCount(0);
+    await expect(graph).toBeVisible();
+    await expect(offer).toHaveCount(0);
     expect(consoleErrors).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });

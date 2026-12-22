@@ -14,6 +14,7 @@ import {
   bookmarksPlugin,
   canvasPlugin,
   commandPalettePlugin,
+  contextPlugin,
   CORE_PLUGINS,
   dailyNotesPlugin,
   ERROR_LOG,
@@ -27,6 +28,7 @@ import {
   issueReportPlugin,
   localGraphPlugin,
   markdownEditorPlugin,
+  navigationPlugin,
   newTabPlugin,
   METADATA_PARSER,
   noteComposerPlugin,
@@ -92,6 +94,8 @@ export const appConfig: ApplicationConfig = {
         // Rechte Seitenleiste in dieser Reihenfolge; der erste Tab bleibt sichtbar.
         // Tag-Übersicht und Eigenschaften brauchen Renderer und Eigenschaften aus
         // markdownEditorPlugin.
+        // „Umfeld“ zuerst: In der neuen Oberfläche ist es der sichtbare Tab.
+        contextPlugin,
         backlinkPlugin,
         outgoingLinkPlugin,
         outlinePlugin,
@@ -114,6 +118,7 @@ export const appConfig: ApplicationConfig = {
         // Vor den Community-Plugins: Bei gleichem Auslöser gewinnt die zuerst angemeldete Liste.
         slashCommandsPlugin,
         settingsPlugin,
+        navigationPlugin,
         vaultSwitcherPlugin,
         appearancePlugin,
         // Tab „Tastenkürzel“ hinter „Darstellung“.

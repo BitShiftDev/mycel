@@ -1,5 +1,7 @@
 import { AppearanceSettingTab, MascotSetting } from '@mycel/api-v2';
+import { offerNewDesign } from './design-offer';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
+import type { NoticeHandle, Workbench } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 
 /** IDs wie die gleichnamigen Befehle, die Plugins per `executeCommandById` aufrufen. */
@@ -14,15 +16,32 @@ function report(action: Promise<void>): void {
   );
 }
 
+/** Gesetzt in `load`; das Angebot kommt erst, wenn die Oberfläche steht. */
+let current: Workbench | null = null;
+let offer: NoticeHandle | null = null;
+
 /**
  * Darstellung als internes Plugin (Bauplan 5, P3): Tab „Darstellung“ in den Einstellungen und
- * Befehle für hell und dunkel sowie die neue und die klassische Oberfläche. Die Arbeit macht `workbench.appearance`; `VaultSession` startet sie
+ * Befehle für hell und dunkel sowie die neue und die klassische Oberfläche, dazu das einmalige
+ * Angebot der neuen Oberfläche. Die Arbeit macht `workbench.appearance`; `VaultSession` startet sie
  * vor dem ersten Rendern.
  */
 export const appearancePlugin: CorePlugin = {
   id: 'appearance',
   load({ workbench, disposables }) {
     const { appearance } = workbench;
+    current = workbench;
+    disposables.add(() => {
+      offer?.hide();
+      offer = null;
+      current = null;
+    });
+    // Wer anderswo wählt (Einstellungen, Befehl), hat die Frage beantwortet.
+    disposables.add(
+      appearance.onCssChange(() => {
+        if (appearance.config.designDecided) offer?.hide();
+      }),
+    );
     disposables.add(
       workbench.settingTabs.add(
         new AppearanceSettingTab(
@@ -73,5 +92,8 @@ export const appearancePlugin: CorePlugin = {
           ),
       }),
     );
+  },
+  onLayoutReady() {
+    if (current) offer = offerNewDesign(current);
   },
 };

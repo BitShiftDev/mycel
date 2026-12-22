@@ -2,6 +2,7 @@ import {
   _electron as electron,
   test as base,
   type ElectronApplication,
+  type Locator,
   type Page,
 } from '@playwright/test';
 import { existsSync } from 'node:fs';
@@ -34,7 +35,7 @@ export async function launchMycel(
   if (!existsSync(packagedApp ?? mainEntry)) {
     throw new Error(`${packagedApp ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
   }
-  return electron.launch({
+  const app = await electron.launch({
     ...(packagedApp
       ? { executablePath: path.resolve(root, packagedApp), args: [] }
       : { args: [root] }),
@@ -48,6 +49,23 @@ export async function launchMycel(
       ...env,
     },
   });
+  for (const page of app.windows()) await answerDesignOffer(page);
+  app.on('window', (page) => void answerDesignOffer(page));
+  return app;
+}
+
+/** Die einmalige Frage nach der neuen Oberfläche in bestehenden Vaults. */
+export const designOffer = (page: Page): Locator =>
+  page.locator('.notice', { hasText: 'Mycel hat eine neue Oberfläche' });
+
+/**
+ * Die Frage bleibt stehen und läge sonst über Knöpfen oben rechts. Playwright lehnt sie ab, sobald
+ * sie da ist; die Tests laufen so in der klassischen Oberfläche. design.e2e.ts nimmt das zurück.
+ */
+async function answerDesignOffer(page: Page): Promise<void> {
+  await page.addLocatorHandler(designOffer(page), (offer) =>
+    offer.getByRole('button', { name: 'Nicht jetzt' }).click(),
+  );
 }
 
 export const test = base.extend<AppFixtures>({

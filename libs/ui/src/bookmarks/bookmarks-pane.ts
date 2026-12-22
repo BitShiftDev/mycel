@@ -11,12 +11,8 @@ import {
 } from '@angular/core';
 import {
   isFileBookmark,
-  isFolderBookmark,
   isGroupBookmark,
-  isSearchBookmark,
-  isUrlBookmark,
   Menu,
-  showNotice,
   type BookmarkItem,
   type Bookmarks,
   type GroupBookmark,
@@ -25,9 +21,9 @@ import {
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
-import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
 import { removeBookmark, toggleFileBookmark } from './bookmark-actions';
+import { BookmarkOpener } from './bookmark-opener';
 import { bookmarkDetail, bookmarkIcon, bookmarkTitle } from './bookmark-display';
 import {
   bookmarkGroups,
@@ -63,7 +59,7 @@ interface DropTarget {
 export class BookmarksPane {
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
-  private readonly globalSearch = inject(GlobalSearch);
+  private readonly opener = inject(BookmarkOpener);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly hoverParent: HoverParent = { hoverPopover: null };
 
@@ -144,12 +140,7 @@ export class BookmarksPane {
 
   /** Ob das Ziel fehlt, etwa weil die Notiz gelöscht wurde. */
   protected isMissing(item: BookmarkItem): boolean {
-    this.session.treeVersion();
-    const vault = this.session.vault();
-    if (!vault) return false;
-    if (isFileBookmark(item)) return vault.getFile(item.path) === null;
-    if (isFolderBookmark(item)) return item.path !== '' && vault.getFolder(item.path) === null;
-    return false;
+    return this.opener.isMissing(item);
   }
 
   protected dropClass(item: BookmarkItem | null, position: DropPosition): boolean {
@@ -185,27 +176,8 @@ export class BookmarksPane {
 
   protected open(item: BookmarkItem, event: MouseEvent | KeyboardEvent): void {
     if (event instanceof MouseEvent && event.type === 'auxclick' && event.button !== 1) return;
-    if (isGroupBookmark(item)) {
-      this.toggle(item);
-    } else if (isFileBookmark(item)) {
-      if (this.isMissing(item)) {
-        showNotice(this.document, `„${item.path}“ gibt es nicht mehr.`, {
-          action: { label: 'Lesezeichen entfernen', run: () => this.remove(item) },
-        });
-        return;
-      }
-      this.navigation.openFile(item.path, event, item.subpath);
-    } else if (isSearchBookmark(item)) {
-      void this.globalSearch.open(item.query);
-    } else if (isFolderBookmark(item)) {
-      // Der Dateibaum kann noch nicht gezielt aufklappen; die Suche zeigt den Inhalt des Ordners.
-      void this.globalSearch.open(`path:"${item.path}"`);
-    } else if (isUrlBookmark(item)) {
-      // Der Main-Prozess öffnet http(s)-Adressen im Standardbrowser.
-      this.document.defaultView?.open(item.url);
-    } else {
-      showNotice(this.document, 'Diese Art Lesezeichen kann Mycel noch nicht öffnen.');
-    }
+    if (isGroupBookmark(item)) this.toggle(item);
+    else this.opener.open(item, event);
   }
 
   protected preview(item: BookmarkItem, event: MouseEvent): void {

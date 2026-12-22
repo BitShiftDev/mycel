@@ -59,6 +59,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--text-accent);
+  font-family: inherit;
   font-size: 0.9375rem;
   text-align: left;
   cursor: pointer;

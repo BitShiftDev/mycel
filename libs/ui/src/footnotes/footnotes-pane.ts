@@ -1,4 +1,11 @@
-import { Component, computed, inject, ViewEncapsulation } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  inject,
+  input,
+  ViewEncapsulation,
+} from '@angular/core';
 import type { VaultFile } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
 import { footnoteList, nextReference, type FootnoteEntry } from './footnote-list';
@@ -17,6 +24,9 @@ import { footnoteList, nextReference, type FootnoteEntry } from './footnote-list
 })
 export class FootnotesPane {
   private readonly session = inject(VaultSession);
+
+  /** Teil von „Umfeld“: eigene Überschrift, ohne Hinweise für den leeren Zustand. */
+  readonly embedded = input(false, { transform: booleanAttribute });
 
   protected readonly file = computed<VaultFile | null>(() => {
     this.session.editorVersion();

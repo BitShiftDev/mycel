@@ -1,5 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, ViewEncapsulation, type OnDestroy } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  inject,
+  input,
+  ViewEncapsulation,
+  type OnDestroy,
+} from '@angular/core';
 import type { HoverParent, OutgoingLink, VaultFile } from '@mycel/api-v2';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
@@ -43,6 +51,9 @@ export class OutgoingLinkPane implements OnDestroy {
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly hoverParent: HoverParent = { hoverPopover: null };
+
+  /** Teil von „Umfeld“: eigene Überschrift, ohne Hinweise für den leeren Zustand. */
+  readonly embedded = input(false, { transform: booleanAttribute });
 
   protected readonly activeFile = computed<VaultFile | null>(() => {
     this.session.treeVersion();

@@ -1,9 +1,11 @@
 import {
   afterRenderEffect,
+  booleanAttribute,
   Component,
   computed,
   ElementRef,
   inject,
+  input,
   linkedSignal,
   signal,
   ViewEncapsulation,
@@ -38,6 +40,9 @@ import {
 export class OutlinePane {
   private readonly session = inject(VaultSession);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Teil von „Umfeld“: eigene Überschrift, ohne Hinweise für den leeren Zustand. */
+  readonly embedded = input(false, { transform: booleanAttribute });
 
   protected readonly filter = signal('');
 
@@ -80,6 +85,8 @@ export class OutlinePane {
     // Die aktuelle Überschrift bleibt im Blick, auch in langen Gliederungen.
     afterRenderEffect(() => {
       this.active();
+      // Im Umfeld würde das die ganze Spalte verschieben, während man darunter liest.
+      if (this.embedded()) return;
       this.host.nativeElement
         .querySelector('.tree-item-self.is-active')
         ?.scrollIntoView({ block: 'nearest' });

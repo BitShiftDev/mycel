@@ -83,7 +83,8 @@ export async function readPluginManifest(pluginDir) {
  * kopiert und in `community-plugins.json` aktiviert; ohne entsteht die Grundlinie ohne Plugin.
  * @param {string} root
  * @param {{ dir: string, id: string } | null} plugin
- * @param {{ newDesign?: boolean }} [options] `newDesign` schaltet die neue Oberfläche ein
+ * @param {{ newDesign?: boolean }} [options] `newDesign` schaltet die neue Oberfläche ein; die Wahl
+ *   steht immer fest, sonst läge die Frage nach der neuen Oberfläche über dem Fenster
  */
 export async function createSmokeVault(root, plugin, { newDesign = false } = {}) {
   for (const [file, content] of Object.entries(SMOKE_NOTES)) {
@@ -95,11 +96,10 @@ export async function createSmokeVault(root, plugin, { newDesign = false } = {})
   await mkdir(configDir, { recursive: true });
   // Obsidian legt app.json in jedem Vault an; Plugins wie Make.md lesen sie ungeprüft.
   await writeFile(path.join(configDir, 'app.json'), '{}\n');
-  if (newDesign) {
-    const ownDir = path.join(root, '.mycel');
-    await mkdir(ownDir, { recursive: true });
-    await writeFile(path.join(ownDir, 'appearance.json'), '{ "mycelDesign": "mycel" }\n');
-  }
+  const ownDir = path.join(root, '.mycel');
+  await mkdir(ownDir, { recursive: true });
+  const appearance = { mycelDesign: newDesign ? 'mycel' : 'classic' };
+  await writeFile(path.join(ownDir, 'appearance.json'), `${JSON.stringify(appearance)}\n`);
   if (!plugin) return;
 
   const target = path.join(configDir, 'plugins', plugin.id);

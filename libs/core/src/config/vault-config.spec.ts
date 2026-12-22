@@ -64,8 +64,10 @@ describe('Oberfläche', () => {
     const adapter = new MemoryVaultAdapter({ '.obsidian/appearance.json': '{"theme":"obsidian"}' });
     const config = new VaultConfig(adapter);
     await config.load();
+    expect(config.designDecided).toBe(false);
     await config.updateAppearance({ design: 'mycel' });
 
+    expect(config.designDecided).toBe(true);
     expect(JSON.parse(await adapter.read('.mycel/appearance.json'))).toEqual({
       mycelDesign: 'mycel',
     });
