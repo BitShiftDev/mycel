@@ -10,6 +10,8 @@ const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker', 'icons'
 const subEntries = [
   ['core/bases', 'core/src/bases'],
   ['core/calendar', 'core/src/calendar'],
+  ['core/canvas', 'core/src/canvas'],
+  ['core/graph', 'core/src/graph'],
   ['core/lessons', 'core/src/lessons'],
 ];
 

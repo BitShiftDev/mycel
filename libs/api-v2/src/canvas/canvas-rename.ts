@@ -1,10 +1,10 @@
+import type { Vault } from '@mycel/core';
 import {
   parseCanvas,
   renameCanvasFiles,
   serializeCanvas,
   type CanvasDocument,
-  type Vault,
-} from '@mycel/core';
+} from '@mycel/core/canvas';
 
 /** Schreibt neue Pfade in alle geschlossenen Canvas-Dateien, die die alten nennen. */
 export async function renameInCanvasFiles(

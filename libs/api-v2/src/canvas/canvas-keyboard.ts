@@ -1,4 +1,4 @@
-import type { CanvasNode } from '@mycel/core';
+import type { CanvasNode } from '@mycel/core/canvas';
 import { Keymap } from '../keymap/keymap';
 import { GRID, isTypingTarget, type CanvasBoard } from './canvas-board';
 

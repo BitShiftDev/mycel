@@ -16,23 +16,20 @@ import {
 } from '@angular/core';
 import { showNotice, type HoverParent, type MascotPose } from '@mycel/api-v2';
 import {
-  buildGraph,
   DEFAULT_GRAPH_OPTIONS,
   DEFAULT_LOCAL_GRAPH_OPTIONS,
-  EMPTY_GRAPH,
   forcesFromOptions,
   getAllTags,
   graphOptionsFromJson,
-  localGraph,
   localGraphOptionsFromJson,
   type GraphColorGroup,
-  type GraphData,
   type GraphForces,
   type GraphOptions,
   type LocalGraphOptions,
   type MetadataCache,
   type Vault,
 } from '@mycel/core';
+import { buildGraph, EMPTY_GRAPH, localGraph, type GraphData } from '@mycel/core/graph';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';

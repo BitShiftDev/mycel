@@ -1,4 +1,4 @@
-import { bringToFront, updateEdge, type CanvasEdge, type CanvasNode } from '@mycel/core';
+import { bringToFront, updateEdge, type CanvasEdge, type CanvasNode } from '@mycel/core/canvas';
 import { Menu } from '../menu/menu';
 import { isTypingTarget, type CanvasBoard } from './canvas-board';
 import { CANVAS_PRESET_COLORS } from './canvas-colors';

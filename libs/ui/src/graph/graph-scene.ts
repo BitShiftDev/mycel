@@ -1,4 +1,5 @@
-import type { GraphColor, GraphData, GraphNodeKind } from '@mycel/core';
+import type { GraphColor } from '@mycel/core';
+import type { GraphData, GraphNodeKind } from '@mycel/core/graph';
 import type { GraphCamera, Viewport } from './graph-camera';
 
 /**
