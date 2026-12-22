@@ -21,6 +21,7 @@ import {
   fileExplorerPlugin,
   filePropertiesPlugin,
   fileRecoveryPlugin,
+  folderPagePlugin,
   footnotesPlugin,
   GRAPH_LAYOUT_FACTORY,
   graphPlugin,
@@ -85,6 +86,7 @@ export const appConfig: ApplicationConfig = {
       useFactory: () => [
         // Linke Seitenleiste: Dateibaum, dahinter Suche, Lesezeichen und alle Eigenschaften.
         fileExplorerPlugin,
+        folderPagePlugin,
         searchPlugin,
         bookmarksPlugin,
         markdownEditorPlugin,

@@ -2,6 +2,7 @@ import {
   normalizePath,
   VaultFile,
   VaultFolder,
+  type LeafMode,
   type Vault,
   type VaultEntry,
   type VaultEvent,
@@ -38,6 +39,11 @@ export interface FileExplorerOptions {
   readonly actions: FileActions;
   /** Fehler beim Öffnen und Anlegen. */
   readonly onError: (error: unknown) => void;
+  /**
+   * Zeigt die Seite eines Ordners. Ohne sie, oder wenn sie `false` liefert (klassische
+   * Oberfläche), klappt ein Klick auf den Ordner ihn auf oder zu.
+   */
+  readonly openFolder?: (folder: VaultFolder, mode: LeafMode) => boolean;
 }
 
 /**
@@ -132,7 +138,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     this.addNavHeader();
     const { vault } = this.options;
     const items = this.items;
-    this.activePath = this.leaf.workspace.getActiveFile();
+    this.activePath = this.shownPath();
     for (const entry of [vault.root, ...vault.allEntries()]) this.addItem(entry);
     this.disposables.add(toDisposable(vault.on((event) => this.handleVault(event))));
     this.disposables.add(toDisposable(this.leaf.workspace.on(() => this.followActiveFile())));
@@ -295,8 +301,14 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     item?.setTabbable(true);
   }
 
+  /** Was der aktive Tab zeigt: eine Datei oder die Seite eines Ordners. */
+  private shownPath(): string | null {
+    const { workspace } = this.leaf;
+    return workspace.getActiveFile() ?? workspace.getActiveFolder();
+  }
+
   private followActiveFile(): void {
-    const path = this.leaf.workspace.getActiveFile();
+    const path = this.shownPath();
     if (path === this.activePath) return;
     if (this.activePath !== null) this.items[this.activePath]?.setActive(false);
     this.activePath = path;
@@ -350,10 +362,26 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     on('mouseover', (event) => this.preview(event));
   }
 
-  /** Ordner klappen, Dateien öffnen; mit Strg bzw. ⌘ oder mittlerer Taste in einem neuen Tab. */
+  /**
+   * Dateien öffnen, Ordner klappen; mit Strg bzw. ⌘ oder mittlerer Taste in einem neuen Tab. Gibt es
+   * Ordnerseiten, öffnet der Name die Seite und klappt den Ordner auf; der Pfeil und ein zweiter
+   * Klick klappen wie sonst.
+   */
   private activate(item: FileExplorerItem, event: MouseEvent | KeyboardEvent): void {
-    if (item.isFolder) item.setCollapsed(!item.collapsed);
-    else this.openPath(item.entry.path, Keymap.isModEvent(event));
+    const { entry } = item;
+    const mode = Keymap.isModEvent(event);
+    if (!(entry instanceof VaultFolder)) {
+      this.openPath(entry.path, mode);
+      return;
+    }
+    const target = event.target as Element | null;
+    const onArrow = Boolean(target?.closest?.('.collapse-icon'));
+    const isShown = mode === false && entry.path === this.activePath;
+    if (onArrow || isShown || !this.options.openFolder?.(entry, mode)) {
+      item.setCollapsed(!item.collapsed);
+    } else if (mode === false) {
+      item.setCollapsed(false);
+    }
   }
 
   private openPath(

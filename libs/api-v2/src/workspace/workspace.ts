@@ -20,6 +20,7 @@ import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { EmptyView, type EmptyViewContent, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
+import { FOLDER_PAGE_VIEW_TYPE, folderOfState, folderPageState } from './folder-page';
 import { columnsFitting, firstColumn } from './trail-columns';
 import { WorkspaceLeaf } from './workspace-leaf';
 import type {
@@ -65,6 +66,10 @@ function extensionOf(path: string): string {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const dot = name.lastIndexOf('.');
   return dot <= 0 ? '' : name.slice(dot + 1);
+}
+
+function isFolderPage(leaf: LayoutLeaf): boolean {
+  return leaf.view.type === FOLDER_PAGE_VIEW_TYPE;
 }
 
 /**
@@ -187,6 +192,12 @@ export class Workspace {
   getActiveFile(): string | null {
     const file = this.getMostRecentContentLeaf()?.getViewState().state?.['file'];
     return typeof file === 'string' ? file : null;
+  }
+
+  /** Pfad des Ordners, dessen Seite der zuletzt aktive Inhalts-Tab zeigt. */
+  getActiveFolder(): string | null {
+    const leaf = this.getMostRecentContentLeaf();
+    return leaf ? this.folderOf(leaf) : null;
   }
 
   /**
@@ -440,11 +451,12 @@ export class Workspace {
    */
   async followFile(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf | null> {
     const from = this.getMostRecentContentLeaf();
-    if (mode !== false || !this.trailsEnabled || !from || !this.fileOf(from)) {
+    const isStart = from !== null && (this.fileOf(from) ?? this.folderOf(from)) !== null;
+    if (mode !== false || !this.trailsEnabled || !isStart) {
       return this.openFileOrSystem(path, mode);
     }
     return (
-      this.focusInTrail(from, path) ??
+      this.focusInTrail(from, (leaf) => this.fileOf(leaf) === path) ??
       this.openFileIn(path, () => this.leafOf(this.layout.leafAfter(from.model)))
     );
   }
@@ -459,16 +471,32 @@ export class Workspace {
     if (mode !== false || !this.trailsEnabled) return this.openFileOrSystem(path, mode);
     const from = this.getMostRecentContentLeaf();
     return (
-      (from && this.focusInTrail(from, path)) ??
+      (from && this.focusInTrail(from, (leaf) => this.fileOf(leaf) === path)) ??
       this.openFileIn(path, () => this.leafOf(this.layout.leafOutsideTrail()))
     );
   }
 
-  /** Wechselt zur Spalte mit der Datei, wenn sie im Pfad von `from` schon offen ist. */
-  private focusInTrail(from: WorkspaceLeaf, path: string): WorkspaceLeaf | null {
-    const model = this.layout
-      .trailOf(from.model)
-      .find((item) => this.fileOf(this.leafOf(item)) === path);
+  /**
+   * Zeigt die Seite eines Ordners, wie {@link showFile} eine Datei: Mit ihr beginnt ein neuer Pfad,
+   * außer sie steht schon im aktuellen.
+   */
+  async showFolder(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    const inTrail = mode === false && this.trailsEnabled;
+    const from = this.getMostRecentContentLeaf();
+    const open = inTrail && from && this.focusInTrail(from, (leaf) => this.folderOf(leaf) === path);
+    if (open) return open;
+    const leaf = inTrail ? this.leafOf(this.layout.leafOutsideTrail()) : this.getLeaf(mode);
+    await leaf.setViewState(folderPageState(path));
+    this.setActiveLeaf(leaf);
+    return leaf;
+  }
+
+  /** Wechselt zur Spalte, die im Pfad von `from` schon zeigt, was gesucht ist. */
+  private focusInTrail(
+    from: WorkspaceLeaf,
+    matches: (leaf: WorkspaceLeaf) => boolean,
+  ): WorkspaceLeaf | null {
+    const model = this.layout.trailOf(from.model).find((item) => matches(this.leafOf(item)));
     if (!model) return null;
     const leaf = this.leafOf(model);
     this.setActiveLeaf(leaf);
@@ -480,6 +508,10 @@ export class Workspace {
     const state = leaf.isAwaitingView ? leaf.model.view : leaf.getViewState();
     const file = state.state?.['file'];
     return typeof file === 'string' && file !== '' ? file : null;
+  }
+
+  private folderOf(leaf: WorkspaceLeaf): string | null {
+    return folderOfState(leaf.isAwaitingView ? leaf.model.view : leaf.getViewState());
   }
 
   /**
@@ -742,16 +774,23 @@ export class Workspace {
         const current = parent.currentLeaf;
         const focused =
           current && members.includes(current) ? current : this.layout.mostRecentOf(members);
-        const fitting = columnsFitting(this.tabsWidths.get(parent) ?? Infinity, members.length);
+        // Eine Ordnerseite steht allein; ist sie nicht dran, teilen sich die Dateien die Spalten.
+        if (focused && isFolderPage(focused)) {
+          columns.add(focused);
+          continue;
+        }
+        const files = members.filter((item) => !isFolderPage(item));
+        const width = this.tabsWidths.get(parent) ?? Infinity;
+        const fitting = Math.min(columnsFitting(width, members.length), files.length);
         const previous = this.firstColumns.get(trail);
         const first = firstColumn(
-          members.length,
+          files.length,
           fitting,
-          focused ? members.indexOf(focused) : members.length - 1,
-          previous ? members.indexOf(previous) : -1,
+          focused ? files.indexOf(focused) : files.length - 1,
+          previous ? files.indexOf(previous) : -1,
         );
-        this.firstColumns.set(trail, members[first]!);
-        for (const item of members.slice(first, first + fitting)) columns.add(item);
+        this.firstColumns.set(trail, files[first]!);
+        for (const item of files.slice(first, first + fitting)) columns.add(item);
       }
     }
     for (const trail of this.firstColumns.keys()) {

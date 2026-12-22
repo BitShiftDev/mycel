@@ -72,6 +72,11 @@ export const fileExplorerPlugin: CorePlugin = {
             vault,
             actions: actionsFor(leaf.workspace),
             onError,
+            openFolder: (folder, mode) => {
+              if (!workbench.appearance.usesNewDesign) return false;
+              void leaf.workspace.showFolder(folder.path, mode).catch(onError);
+              return true;
+            },
           }),
       ),
     );
@@ -190,6 +195,9 @@ export const fileExplorerPlugin: CorePlugin = {
       return path ? vault.getFile(path) : null;
     };
     const hasActiveFile = () => activeFile() !== null;
+    /** Wo Neues hinkommt: neben die aktive Datei oder in den Ordner, dessen Seite offen ist. */
+    const activeFolder = () =>
+      activeFile()?.parent ?? vault.getFolder(workspace?.getActiveFolder() ?? '/') ?? vault.root;
     const command = (
       id: string,
       name: string,
@@ -247,7 +255,7 @@ export const fileExplorerPlugin: CorePlugin = {
       'Neue Notiz',
       'file-plus',
       async (current) => {
-        const parent = activeFile()?.parent ?? vault.root;
+        const parent = activeFolder();
         const file = await actionsFor(current).operations.createNote(parent);
         await current.showFile(file.path);
       },
@@ -258,7 +266,7 @@ export const fileExplorerPlugin: CorePlugin = {
       'Neuer Ordner',
       'folder-plus',
       async (current) => {
-        const parent = activeFile()?.parent ?? vault.root;
+        const parent = activeFolder();
         const folder = await actionsFor(current).operations.createFolder(parent);
         await renameInFileExplorer(current, folder.path);
       },

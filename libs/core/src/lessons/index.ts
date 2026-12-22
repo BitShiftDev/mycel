@@ -1,0 +1,25 @@
+/**
+ * @mycel/core/lessons: Termine eines Ordners und die Unterlagen dazu, erkannt an Dateinamen und an
+ * `Termine.md`.
+ *
+ * Wie `@mycel/core/bases` ein eigener Einstieg, damit das Startbundle der App nicht wächst:
+ * Importiert wird er nur von Modulen, die erst mit der ersten Ordnerseite geladen werden.
+ */
+export {
+  assignInLessonNote,
+  createLessonNote,
+  formatDay,
+  LESSON_NOTE_NAME,
+  parseLessonNote,
+  type LessonAssignment,
+  type LessonNote,
+} from './lesson-note';
+export { buildLessonPlan, type Lesson, type LessonPlan, type UnplacedFile } from './lesson-plan';
+export {
+  isMaterialFolder,
+  MATERIAL_KINDS,
+  readMaterialName,
+  type MaterialFile,
+  type MaterialKind,
+} from './material-name';
+export { newNotePlace, type NoteKind } from './new-note-name';

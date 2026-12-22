@@ -25,6 +25,14 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Datei im Dateibaum oder über die Suche öffnet, beginnt neu; angeheftete Tabs bleiben. „Rechts
   öffnen“ im Dateibaum stellt jede Datei daneben. Mit Strg geht ein Link wie bisher in einen
   neuen Tab, und was Plugins öffnen, verhält sich wie zuvor.
+- Neue Oberfläche: Ein Klick auf einen Ordner öffnet seine Seite. Gehören die Dateien darin zu
+  Terminen, etwa in einem Modul an der Uni, steht jeder Termin in einer Zeile mit Skript,
+  Mitschrift, Zusammenfassung und Übung. Man sieht, was bis heute fehlt, und legt fehlende Notizen
+  dort an; sie heißen wie die vorhandenen, und das Skript öffnet sich daneben. Andere Ordner zeigen
+  eine Liste ihrer Dateien. Daneben stehen offene Aufgaben aus den Notizen des Ordners.
+- Mycel erkennt Termine an Ordner- und Dateinamen wie „Skripte/Pilzkunde_04.pdf“ oder „3. Vorlesung
+  03.11.2026“. Alles andere steht lesbar in der Notiz „Termine“ im Ordner: Datum und Thema je
+  Termin, der Tag der Klausur und Dateien, die man von Hand zuordnet.
 - Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
   setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
 - Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
