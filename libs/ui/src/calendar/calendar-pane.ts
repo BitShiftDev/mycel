@@ -3,8 +3,10 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   signal,
+  viewChild,
   ViewEncapsulation,
 } from '@angular/core';
 import { Menu } from '@mycel/api-v2';
@@ -19,6 +21,7 @@ import { CalendarActions } from './calendar-actions';
 import {
   agendaMonths,
   calendarColors,
+  checkedText,
   dayTitle,
   fullTimeText,
   timeText,
@@ -30,8 +33,8 @@ import {
   findCalendarFolder,
   isCalendarFile,
 } from './calendar-files';
+import { CalendarSubscriptions } from './calendar-subscriptions';
 
-const CONFIG_ID = 'calendar';
 /** So viele Monate zeigt die Liste zuerst und je Klick auf „Weitere Termine“ zusätzlich. */
 const MONTHS_AHEAD = 3;
 const MINUTE_MS = 60_000;
@@ -42,6 +45,13 @@ interface LoadedCalendar {
   readonly mtime: number;
   readonly calendar: Calendar | null;
   readonly problem: string;
+}
+
+/** Das Feld für den Link eines Abos. */
+interface LinkForm {
+  /** Das Abo, das einen neuen Link bekommt; `null` für ein neues. */
+  readonly id: string | null;
+  readonly label: string;
 }
 
 /** Inhalt des Kalenders: die Kalender zum Ein- und Ausblenden und ihre Termine als Liste. */
@@ -56,8 +66,14 @@ interface LoadedCalendar {
 export class CalendarPane {
   private readonly session = inject(VaultSession);
   private readonly actions = inject(CalendarActions);
+  private readonly subscriptions = inject(CalendarSubscriptions);
 
   protected readonly isBusy = this.actions.busy;
+  protected readonly isChecking = this.subscriptions.isChecking;
+  protected readonly linkForm = signal<LinkForm | null>(null);
+  protected readonly linkProblem = signal('');
+  protected readonly isSubscribing = signal(false);
+  private readonly linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
   protected readonly isOver = signal(false);
   /** Termin, dessen Einzelheiten offen sind. */
   protected readonly openEntry = signal<string | null>(null);
@@ -66,7 +82,6 @@ export class CalendarPane {
   private readonly monthsBack = signal(0);
   /** Zählt Änderungen am Inhalt von Kalenderdateien; der Dateibaum meldet nur neue und gelöschte. */
   private readonly contentVersion = signal(0);
-  private readonly configVersion = signal(0);
   /** `null`, bis die Dateien zum ersten Mal gelesen sind. */
   private readonly loaded = signal<readonly LoadedCalendar[] | null>(null);
   /** Dasselbe ohne Signal, damit das Lesen sich nicht selbst anstößt. */
@@ -80,23 +95,43 @@ export class CalendarPane {
   });
 
   private readonly hidden = computed<ReadonlySet<string>>(() => {
-    this.configVersion();
-    const value = this.session.workbench()?.config.pluginOptions(CONFIG_ID)['hidden'];
+    const value = this.subscriptions.options()['hidden'];
     return new Set(Array.isArray(value) ? value.filter((path) => typeof path === 'string') : []);
   });
 
   protected readonly calendars = computed(() => {
     const loaded = this.loaded() ?? [];
     const colors = calendarColors(loaded.map(({ file }) => file));
+    const subscriptions = new Map(this.subscriptions.all().map((each) => [each.path, each]));
     return loaded.map(({ file, calendar, problem }) => ({
       file,
       calendar,
       problem,
       color: colors.get(file.path) ?? '',
       isShown: !this.hidden().has(file.path),
+      subscription: subscriptions.get(file.path) ?? null,
     }));
   });
   protected readonly problems = computed(() => this.calendars().filter(({ problem }) => problem));
+  /** Abos, deren letzter Abruf nicht ging, mit dem Stand, den der Kalender deshalb zeigt. */
+  protected readonly outdated = computed(() =>
+    this.calendars().flatMap(({ file, subscription }) =>
+      subscription && (subscription.problem || subscription.needsLink)
+        ? [{ file, ...subscription, since: checkedText(subscription.checkedAt, this.today()) }]
+        : [],
+    ),
+  );
+  /** Wann alle Abos zuletzt aktuell waren; `null`, wenn es keins abzurufen gibt. */
+  protected readonly checked = computed(() => {
+    const times = this.subscriptions
+      .all()
+      .filter(({ needsLink }) => !needsLink)
+      .map(({ checkedAt }) => checkedAt);
+    if (times.length === 0) return null;
+    const known = times.filter((time) => time !== null);
+    const oldest = known.length === times.length ? Math.min(...known) : null;
+    return checkedText(oldest, this.today());
+  });
 
   private readonly firstDay = computed(() => shiftMonths(this.today(), -this.monthsBack()));
   private readonly endDay = computed(() => shiftMonths(this.today(), this.monthsAhead()));
@@ -131,15 +166,15 @@ export class CalendarPane {
     // Um Mitternacht beginnt auf der offenen Seite ein neuer Tag.
     const timer = setInterval(() => this.today.set(localDay()), MINUTE_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(() => {
+      const input = this.linkInput()?.nativeElement;
+      if (!this.linkForm() || !input) return;
+      input.value = '';
+      input.focus();
+    });
     effect((onCleanup) => {
       const stop = this.session.vault()?.on(({ type, entry }) => {
         if (type === 'modify' && isCalendarFile(entry)) this.contentVersion.update((n) => n + 1);
-      });
-      onCleanup(() => stop?.());
-    });
-    effect((onCleanup) => {
-      const stop = this.session.workbench()?.config.onPluginOptions((id) => {
-        if (id === CONFIG_ID) this.configVersion.update((count) => count + 1);
       });
       onCleanup(() => stop?.());
     });
@@ -153,15 +188,14 @@ export class CalendarPane {
   }
 
   protected toggleCalendar(file: VaultFile): void {
-    const config = this.session.workbench()?.config;
     const document = this.session.workbench()?.document;
-    if (!config || !document) return;
+    if (!document) return;
     const hidden = new Set(this.hidden());
     if (!hidden.delete(file.path)) hidden.add(file.path);
     // Pfade, die es nicht mehr gibt, sammeln sich sonst an.
     const known = this.calendars().map(({ file: { path } }) => path);
-    config
-      .updatePluginOptions(CONFIG_ID, { hidden: known.filter((path) => hidden.has(path)) })
+    this.subscriptions
+      .updateOptions({ hidden: known.filter((path) => hidden.has(path)) })
       .catch((error: unknown) => showError(document, 'Die Auswahl ließ sich nicht merken', error));
   }
 
@@ -181,8 +215,61 @@ export class CalendarPane {
     const workbench = this.session.workbench();
     if (!workbench) return;
     const menu = new Menu(workbench.icons);
+    const subscription = this.subscriptions.all().find(({ path }) => path === file.path);
+    if (subscription) {
+      const { id } = subscription;
+      menu.addItem({
+        title: 'Jetzt aktualisieren',
+        icon: 'refresh-cw',
+        onClick: () => this.subscriptions.refresh(id),
+      });
+      menu.addItem({
+        title: 'Link ändern …',
+        icon: 'link',
+        onClick: () => this.askForLink(file, id),
+      });
+      menu.addItem({
+        title: 'Abo beenden',
+        icon: 'calendar-x',
+        onClick: () => this.subscriptions.end(id),
+      });
+      menu.addSeparator();
+    }
     workbench.fileMenus.contribute(menu, { entry: file, source: 'file-explorer-context-menu' });
     menu.showAtMouseEvent(event);
+  }
+
+  protected refresh(): void {
+    void this.subscriptions.refreshAll();
+  }
+
+  /** Öffnet das Feld für einen Link; ohne Datei für ein neues Abo. */
+  protected askForLink(file?: VaultFile, id: string | null = null): void {
+    this.linkProblem.set('');
+    this.linkForm.set({
+      id,
+      label: file ? `Neuer Link für „${file.basename}“` : 'Link des Kalenders',
+    });
+  }
+
+  protected closeLinkForm(): void {
+    this.linkForm.set(null);
+  }
+
+  protected async subscribe(event: Event, link: string): Promise<void> {
+    event.preventDefault();
+    const form = this.linkForm();
+    if (!form || this.isSubscribing()) return;
+    this.isSubscribing.set(true);
+    this.linkProblem.set('');
+    try {
+      await this.subscriptions.subscribe(link, form.id ?? undefined);
+      if (this.linkForm() === form) this.linkForm.set(null);
+    } catch (error) {
+      this.linkProblem.set(describeError(error));
+    } finally {
+      this.isSubscribing.set(false);
+    }
   }
 
   protected dragOver(event: DragEvent): void {

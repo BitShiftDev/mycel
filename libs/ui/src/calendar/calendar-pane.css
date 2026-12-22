@@ -67,6 +67,56 @@
   margin-bottom: 16px;
 }
 
+.mycel-calendar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mycel-calendar-link {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+
+  & > label {
+    font-weight: 600;
+  }
+
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  & input {
+    flex: 1 1 260px;
+    height: auto;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--background-modifier-border-hover);
+    border-radius: var(--radius-m);
+    background: var(--background-primary);
+    color: var(--text-normal);
+    font: inherit;
+    font-size: 0.9375rem;
+  }
+
+  & > .mycel-calendar-problem {
+    margin: 0;
+  }
+}
+
+.mycel-calendar .mycel-calendar-checked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 20px;
+}
+
 .mycel-calendar :is(.mycel-calendar-sources, .mycel-calendar-entries) {
   margin: 0;
   padding: 0;
@@ -112,6 +162,32 @@
 
   &[aria-pressed='false'] > .mycel-calendar-dot {
     background: none;
+  }
+}
+
+.mycel-calendar-sources > li {
+  display: flex;
+  align-items: center;
+}
+
+.mycel-calendar .mycel-calendar-more {
+  display: flex;
+  height: auto;
+  padding: 6px;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  & > span {
+    display: flex;
+  }
+
+  &:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
   }
 }
 

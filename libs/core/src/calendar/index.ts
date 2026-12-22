@@ -6,3 +6,4 @@
  */
 export { parseCalendar, type Calendar, type CalendarOccurrence } from './calendar';
 export { mergeCalendars, sharesEvents, type CalendarMerge } from './merge-calendars';
+export { feedText, feedUrl, sameCalendar } from './calendar-feed';

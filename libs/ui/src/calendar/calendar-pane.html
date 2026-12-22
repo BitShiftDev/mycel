@@ -7,16 +7,62 @@
 >
   <header class="mycel-calendar-header">
     <h1>Kalender</h1>
-    <button
-      type="button"
-      class="mycel-calendar-button"
-      [disabled]="isBusy()"
-      (click)="fileInput.click()"
-    >
-      {{ isBusy() ? 'Einen Moment …' : 'Kalender importieren' }}
-    </button>
+    <div class="mycel-calendar-buttons">
+      <button type="button" class="mycel-calendar-button" (click)="askForLink()">
+        Kalender abonnieren
+      </button>
+      <button
+        type="button"
+        class="mycel-calendar-button"
+        [disabled]="isBusy()"
+        (click)="fileInput.click()"
+      >
+        {{ isBusy() ? 'Einen Moment …' : 'Kalender importieren' }}
+      </button>
+    </div>
     <input #fileInput type="file" accept=".ics,.ical" multiple hidden (change)="pick(fileInput)" />
   </header>
+
+  @if (linkForm(); as form) {
+    <form
+      class="mycel-calendar-link"
+      (submit)="subscribe($event, linkInput.value)"
+      (keydown.escape)="closeLinkForm()"
+    >
+      <label for="mycel-calendar-link">{{ form.label }}</label>
+      <div>
+        <input
+          #linkInput
+          id="mycel-calendar-link"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="webcal:// oder https://"
+          aria-describedby="mycel-calendar-link-hint"
+          (input)="linkProblem.set('')"
+        />
+        <button
+          type="submit"
+          class="mycel-calendar-button mod-cta"
+          [disabled]="isSubscribing() || linkInput.value.trim() === ''"
+        >
+          {{ isSubscribing() ? 'Wird abgerufen …' : form.id ? 'Übernehmen' : 'Abonnieren' }}
+        </button>
+        <button type="button" class="mycel-calendar-button" (click)="closeLinkForm()">
+          Abbrechen
+        </button>
+      </div>
+      @if (linkProblem()) {
+        <p class="mycel-calendar-problem" role="alert">{{ linkProblem() }}</p>
+      }
+      <p id="mycel-calendar-link-hint">
+        <small>
+          Der Link bleibt im Schlüsselbund dieses Geräts. In den Vault kommen nur die Termine.
+        </small>
+      </p>
+    </form>
+  }
 
   @if (calendars().length > 0) {
     <ul class="mycel-calendar-sources" aria-label="Kalender ein- und ausblenden">
@@ -32,12 +78,59 @@
           >
             <span class="mycel-calendar-dot" aria-hidden="true"></span>{{ source.file.basename }}
           </button>
+          @if (source.subscription) {
+            <button
+              type="button"
+              class="mycel-calendar-more"
+              [attr.aria-label]="'Abo „' + source.file.basename + '“ verwalten'"
+              (click)="showMenu(source.file, $event)"
+            >
+              <span [myIcon]="'more-horizontal'" aria-hidden="true"></span>
+            </button>
+          }
         </li>
       }
     </ul>
     @for (source of problems(); track source.file) {
       <p class="mycel-calendar-problem">
         „{{ source.file.name }}“ lässt sich nicht lesen. {{ source.problem }}
+      </p>
+    }
+    @for (source of outdated(); track source.id) {
+      <p class="mycel-calendar-problem">
+        @if (source.needsLink) {
+          „{{ source.file.basename }}“ wird auf diesem Gerät nicht aktualisiert, weil der Link hier
+          fehlt.
+          <button
+            type="button"
+            class="mycel-calendar-button"
+            (click)="askForLink(source.file, source.id)"
+          >
+            Link eintragen
+          </button>
+        } @else {
+          „{{ source.file.basename }}“ ließ sich nicht aktualisieren. {{ source.problem }}
+          {{ source.since ? 'Du siehst den Stand von ' + source.since + '.' : '' }}
+        }
+      </p>
+    }
+    @if (checked() !== null) {
+      <p class="mycel-calendar-checked">
+        <small aria-live="polite">{{
+          isChecking()
+            ? 'Abos werden aktualisiert …'
+            : checked()
+              ? 'Stand der Abos: ' + checked()
+              : 'Abos noch nicht aktualisiert'
+        }}</small>
+        <button
+          type="button"
+          class="mycel-calendar-button"
+          [disabled]="isChecking()"
+          (click)="refresh()"
+        >
+          Jetzt aktualisieren
+        </button>
       </p>
     }
 
@@ -117,7 +210,8 @@
       <strong>Noch kein Kalender</strong>
       <p>
         Zieh eine Kalenderdatei (.ics) hierher oder wähle sie aus. Mycel legt eine Kopie in den
-        Ordner „{{ folderName() }}“, das Original bleibt.
+        Ordner „{{ folderName() }}“, das Original bleibt. Mit einem webcal-Link hält Mycel den
+        Kalender von selbst aktuell.
       </p>
       <button
         type="button"

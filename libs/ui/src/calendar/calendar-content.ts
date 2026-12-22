@@ -1,6 +1,6 @@
 import type { VaultFile } from '@mycel/core';
 import type { CalendarOccurrence } from '@mycel/core/calendar';
-import { daysBetween, shortDay } from '../folder-page/folder-content';
+import { daysBetween, localDay, shortDay } from '../folder-page/folder-content';
 
 /** So viele Farbrollen `--mycel-calendar-…` gibt es. */
 const COLOR_COUNT = 8;
@@ -110,4 +110,11 @@ export function fullTimeText(occurrence: CalendarOccurrence): string {
   return startDay === endDay
     ? `${date(startDay)}, ${clock(start)}–${clock(end)}`
     : `${date(startDay)}, ${clock(start)} bis ${date(endDay)}, ${clock(end)}`;
+}
+
+/** Wann ein Abo zuletzt abgerufen wurde: „heute, 14:05“ oder „21. Dez., 09:30“. */
+export function checkedText(time: number | null, today: string): string {
+  if (time === null) return '';
+  const day = localDay(new Date(time));
+  return `${day === today ? 'heute' : shortDay(day, today)}, ${clock(time)}`;
 }

@@ -1,5 +1,5 @@
 import type ICAL from 'ical.js';
-import { readComponents, uidOf } from './components';
+import { comparableContent, readComponents, uidOf } from './components';
 
 export interface CalendarMerge {
   readonly text: string;
@@ -28,7 +28,7 @@ export function mergeCalendars(current: string, incoming: string): CalendarMerge
   let changed = 0;
   for (const [uid, events] of eventsByUid(source)) {
     const before = known.get(uid);
-    if (before && contentOf(before) === contentOf(events)) continue;
+    if (before && comparableContent(before) === comparableContent(events)) continue;
     if (before) changed++;
     else added++;
     for (const event of before ?? []) event.parent?.removeSubcomponent(event);
@@ -52,14 +52,6 @@ function eventsByUid(calendars: readonly ICAL.Component[]): Map<string, ICAL.Com
     events.set(uid, [...(events.get(uid) ?? []), event]);
   }
   return events;
-}
-
-/** Vergleichbarer Inhalt; `DTSTAMP` ist bei jedem Export neu und sagt nichts über den Termin. */
-function contentOf(events: readonly ICAL.Component[]): string {
-  return events
-    .map((event) => event.toString().replace(/^DTSTAMP[^\r\n]*\r?\n/gm, ''))
-    .sort()
-    .join('\n');
 }
 
 function zonesOf(calendar: ICAL.Component): ICAL.Component[] {

@@ -25,3 +25,16 @@ export function uidOf(event: ICAL.Component): string {
   const text = (name: string) => event.getFirstPropertyValue(name)?.toString() ?? '';
   return text('uid') || `${text('dtstart')} ${text('summary')}`;
 }
+
+/**
+ * Vergleichbarer Inhalt, unabhängig von der Reihenfolge. `DTSTAMP`, `CREATED` und `LAST-MODIFIED`
+ * setzen viele Anbieter bei jedem Abruf neu; über den Termin sagen sie nichts.
+ */
+export function comparableContent(components: readonly ICAL.Component[]): string {
+  return components
+    .map((component) =>
+      component.toString().replace(/^(?:DTSTAMP|CREATED|LAST-MODIFIED)[^\r\n]*\r?\n/gm, ''),
+    )
+    .sort()
+    .join('\n');
+}

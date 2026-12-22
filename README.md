@@ -79,7 +79,8 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
 - **Eingang:** Neue Dateien ziehst du auf „Eingang“. Mycel schlägt je Datei einen Platz vor, etwa
   „Pilzkunde, Termin 5, Skript“, und legt sie erst nach deinem Klick dort ab.
 - **Kalender:** Kalenderdateien (`.ics`), etwa aus dem Stundenplan, zieht man hinein; die Termine
-  stehen dann als Liste nach Tagen da, auch Serien und Ausfälle.
+  stehen dann als Liste nach Tagen da, auch Serien und Ausfälle. Über einen webcal-Link abonniert,
+  bleibt ein Kalender von selbst aktuell.
 - **Neu oder klassisch:** Die Bilder zeigen die neue Oberfläche, mit der neue Vaults beginnen.
   Vorhandene Vaults bleiben klassisch, bis du unter Einstellungen → Darstellung umschaltest.
   „Heute“, „Eingang“, „Karte“, Ordnerseiten und Spalten gibt es nur in der neuen.
@@ -410,8 +411,8 @@ vorher, ob du einem Vault traust.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
   GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
 - **`obsidian://`-Links** öffnen Mycel nicht.
-- **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins (`safeStorage`
-  braucht dort einen Schlüsselbunddienst) und sagt es einmal.
+- **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins und keine Links
+  abonnierter Kalender (`safeStorage` braucht dort einen Schlüsselbunddienst) und sagt es.
 
 Fehler und Wünsche meldest du in der App (Befehl „Fehler melden …“, auch unter Einstellungen →
 Über Mycel). Der Bericht entsteht lokal, du siehst ihn vorher und bearbeitest ihn; Mycel sendet

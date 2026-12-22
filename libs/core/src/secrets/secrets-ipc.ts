@@ -17,7 +17,10 @@ export interface SecretSnapshot {
 }
 
 export interface SecretWrite {
-  /** Absoluter Pfad des Vault-Ordners. */
+  /**
+   * Absoluter Pfad des Vault-Ordners. Eigene Funktionen stellen ein Kürzel voran
+   * (`kalender:/pfad`), damit ihre Geheimnisse nicht in `app.secretStorage` der Plugins stehen.
+   */
   readonly vault: string;
   readonly id: string;
   /** `null` löscht das Geheimnis. */
