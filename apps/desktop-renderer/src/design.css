@@ -188,6 +188,12 @@ body:where(.mycel-design) {
   cursor: pointer;
 }
 
+/* Wie in der Leseansicht; an der Farbe allein erkennt nicht jeder einen Link. */
+.mycel-design .markdown-source-view :is(.cm-link, .cm-hmd-internal-link:not(.cm-hmd-embed)) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Die zweite offene Spalte ist auch zu sehen, ihr Tab ist deshalb nicht gedämpft. */
 .mycel-design .workspace-tab-header.mod-trail-column:not(.is-active) {
   box-shadow: inset 0 -2px 0 var(--background-modifier-border-focus);

@@ -37,6 +37,8 @@ const LABEL_MIN = 96;
 const LABEL_MAX = 260;
 /** Von einer Ebene zur nächsten; dazwischen steht der Name der inneren. */
 const STEP_MIN = 150;
+/** Lässt sich die Karte ohnehin nur scrollend zeigen, spart sie nicht mehr an den Namen. */
+const LABEL_ROOMY = 170;
 /** Abstand vom Punkt bis zum Namen und Platz für den Knopf „+3“ dahinter. */
 const LABEL_GAP = 14;
 const EXPAND_WIDTH = 46;
@@ -95,9 +97,19 @@ export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
   const edge = CENTER_WIDTH / 2;
   const radius = clamp(size.width * (depth === 1 ? 0.15 : 0.12), edge + 56, edge + 130);
   const outer = depth - 1;
-  // Der Rest bis zum Rand teilt sich auf die Namen aller Ebenen auf.
-  const step = clamp((half - radius - LABEL_GAP - expandWidth) / depth + 20, STEP_MIN, LABEL_MAX);
-  const reach = radius + outer * step + LABEL_GAP + LABEL_MIN + expandWidth;
+  // Was bis zum Rand bleibt, teilt sich auf die Namen aller Ebenen auf.
+  const rest = half - radius - LABEL_GAP - expandWidth;
+  const hasInnerExpand = nodes.some(
+    (node) => node.level > 0 && node.hidden > 0 && children.has(node.path),
+  );
+  const stepMin = STEP_MIN + (hasInnerExpand ? EXPAND_WIDTH : 0);
+  const fits = rest >= outer * stepMin + LABEL_MIN;
+  const step = fits
+    ? clamp(rest / depth + 20, stepMin, LABEL_MAX)
+    : stepMin + LABEL_ROOMY - LABEL_MIN;
+  const reach = fits
+    ? half
+    : radius + outer * step + LABEL_GAP + (outer > 0 ? LABEL_ROOMY : LABEL_MIN) + expandWidth;
   const width = Math.max(size.width, 2 * reach + PADDING);
   const cx = width / 2;
   const cy = height / 2;

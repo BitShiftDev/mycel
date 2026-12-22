@@ -50,9 +50,17 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   die Mitte, „+3“ klappt ihre übrigen Verbindungen aus, „Einen Schritt weiter“ zeigt die Umgebung
   aller Nachbarn. Eine kleine Karte steht im „Umfeld“ unter „Verbunden mit“. Der Graph über den
   ganzen Vault bleibt unter „Mehr“.
+- Die Einstellungen haben ein Suchfeld über der Liste. Es findet Einstellungen in allen Tabs, auch
+  über ihre Erklärung oder die Auswahl einer Liste, und Befehle unter „Tastenkürzel“. Ein Klick
+  öffnet den Tab und hebt die Zeile hervor. Einstellungen eines Plugins findet es, sobald dessen Tab
+  einmal offen war.
 - Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
   setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
 - Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
+- Feinschliff: Links in Tabellen haben im Editor die Farbe der übrigen Links statt Blau. Im dunklen
+  Farbschema leuchten Dialoge und Menüs nicht mehr am Rand. Vor „Eigenschaften“ steht nur noch ein
+  Pfeil, und die Tab-Leiste rechts bleibt stehen, wenn man das Fenster verkleinert. Die neue
+  Oberfläche unterstreicht Links auch im Editor und markiert Textstellen in einem hellen Gelb.
 
 ### Schreiben und Lesen
 

@@ -111,29 +111,29 @@
   background: var(--code-background);
 }
 
-/* Links und Tags */
-.markdown-rendered a {
+/* Links und Tags, auch in den Zellen der Tabellen im Editor */
+:is(.markdown-rendered, .table-cell-display) a {
   color: var(--link-color);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
-.markdown-rendered a:hover {
+:is(.markdown-rendered, .table-cell-display) a:hover {
   color: var(--link-color-hover);
 }
 
-.markdown-rendered a.internal-link.is-unresolved {
+:is(.markdown-rendered, .table-cell-display) a.internal-link.is-unresolved {
   color: var(--link-unresolved-color);
   opacity: var(--link-unresolved-opacity);
   text-decoration-style: dotted;
 }
 
-.markdown-rendered a.external-link {
+:is(.markdown-rendered, .table-cell-display) a.external-link {
   color: var(--link-external-color);
 }
 
-.markdown-rendered a.tag {
+:is(.markdown-rendered, .table-cell-display) a.tag {
   padding: 0 0.35em;
   border-radius: 999px;
   color: var(--tag-color);
@@ -141,7 +141,7 @@
   text-decoration: none;
 }
 
-.markdown-rendered a.tag:hover {
+:is(.markdown-rendered, .table-cell-display) a.tag:hover {
   color: var(--tag-color-hover);
   background: var(--tag-background-hover);
 }

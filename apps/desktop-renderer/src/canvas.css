@@ -93,7 +93,7 @@
   border: 2px solid var(--background-modifier-border-hover);
   border-radius: var(--radius-l);
   background: var(--background-primary);
-  box-shadow: 0 2px 8px color-mix(in oklab, var(--text-normal) 10%, transparent);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--mycel-shadow-color) 10%, transparent);
 }
 
 .canvas-node.is-themed .canvas-node-container {
@@ -511,7 +511,7 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   background: var(--background-primary);
-  box-shadow: 0 4px 14px color-mix(in oklab, var(--text-normal) 14%, transparent);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--mycel-shadow-color) 14%, transparent);
 }
 
 .canvas-control-group {
