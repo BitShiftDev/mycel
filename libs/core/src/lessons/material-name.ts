@@ -118,7 +118,8 @@ function blank(text: string, start: number, end: number): string {
   return text.slice(0, start) + ' '.repeat(end - start) + text.slice(end);
 }
 
-function withoutDateAndVersion(text: string): string {
+/** Der Name ohne Tage und Versionen wie „v2“; die Stellen im Text bleiben gleich. */
+export function withoutDateAndVersion(text: string): string {
   let rest = text;
   for (let date = findDate(rest); date; date = findDate(rest)) {
     rest = blank(rest, date.start, date.end);
@@ -154,12 +155,17 @@ function findNumber(basename: string): Found<number> | null {
   return found(loose, Number(loose[1]));
 }
 
+/** Nummer des Termins, die ein Name nennt, unabhängig davon, was für eine Datei es ist. */
+export function lessonNumberIn(basename: string): number | null {
+  return findNumber(basename.normalize('NFC'))?.value ?? null;
+}
+
 const SLIDE_EXTENSIONS = new Set(['pdf', 'ppt', 'pptx', 'odp', 'key']);
 /** Bilder neben den Unterlagen sind Anhänge von Notizen. */
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp']);
 
 /** Die Art, die ein Name nennt. Bei „Vorlesung“ entscheidet die Endung. */
-function kindOfName(name: string, extension: string): MaterialKind | null {
+export function kindOfName(name: string, extension: string): MaterialKind | null {
   for (const [kind, words] of KIND_WORDS) if (words.test(name)) return kind;
   if (!LECTURE_WORDS.test(name)) return null;
   return SLIDE_EXTENSIONS.has(extension) ? 'script' : 'notes';
@@ -230,6 +236,11 @@ const NO_TOPIC = new RegExp(
   'giu',
 );
 
+/** Ersetzt Wörter, die nur Art oder Reihenfolge nennen, durch Leerzeichen. */
+export function withoutKindWords(text: string): string {
+  return text.replace(NO_TOPIC, ' ');
+}
+
 /** Was vom Namen einer Unterlage als Thema übrig bleibt; leer, wenn nichts bleibt. */
 export function topicOf(basename: string, folderName: string): string {
   let rest = basename.normalize('NFC');
@@ -238,10 +249,7 @@ export function topicOf(basename: string, folderName: string): string {
     const before = rest.slice(0, number.start).replace(/(?<=^|[\s._-])0+$/, '');
     rest = `${before.replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
   }
-  rest = withoutDateAndVersion(rest)
-    .replaceAll('_', ' ')
-    .replace(NO_TOPIC, ' ')
-    .replace(/\s+/g, ' ');
+  rest = withoutKindWords(withoutDateAndVersion(rest).replaceAll('_', ' ')).replace(/\s+/g, ' ');
   const folder = folderName.normalize('NFC').toLowerCase();
   const at = folder === '' ? -1 : rest.toLowerCase().indexOf(folder);
   if (at >= 0) rest = `${rest.slice(0, at)} ${rest.slice(at + folder.length)}`;

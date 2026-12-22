@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MissingView } from '../views/builtin-views';
 import { BaseView } from '../views/view';
 import { ViewRegistry } from '../views/view-registry';
-import { FOLDER_PAGE_VIEW_TYPE } from './folder-page';
+import { FOLDER_PAGE_VIEW_TYPE, INBOX_VIEW_TYPE } from './folder-page';
 import { Workspace } from './workspace';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
@@ -570,6 +570,22 @@ describe('Pfad', () => {
     await workspace.showFolder('Übungen');
     expect(mainLeaves(workspace)).toHaveLength(1);
     expect(workspace.getActiveFolder()).toBe('Übungen');
+  });
+
+  it('zeigt den Eingang allein und macht ihn zum Streifen, sobald man daraus öffnet', async () => {
+    const { workspace } = await trail();
+    const inbox = await workspace.showInbox();
+    expect(mainLeaves(workspace)).toEqual([inbox]);
+    expect(inbox.model.view.type).toBe(INBOX_VIEW_TYPE);
+    expect(workspace.getActiveFolder()).toBeNull();
+    expect(await workspace.showInbox()).toBe(inbox);
+
+    // Eine Datei daraus steht daneben, der Eingang bleibt als Streifen erreichbar.
+    await workspace.followFile('a.md');
+    expect(mainLeaves(workspace)).toHaveLength(2);
+    expect(inbox.tabHeader.el.classList.contains('mod-trail-strip')).toBe(true);
+    expect(await workspace.showInbox()).toBe(inbox);
+    expect(inbox.containerEl.hidden).toBe(false);
   });
 
   it('schickt Anhänge ohne Ansicht an das System, ohne den Pfad anzufassen', async () => {

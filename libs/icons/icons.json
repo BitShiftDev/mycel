@@ -1519,5 +1519,11 @@
     "aliases": [
       "pause-circle"
     ]
+  },
+  "inbox": {
+    "wave": 6,
+    "group": "Dateien",
+    "meaning": "Eingang",
+    "idea": "Ablagefach von vorn mit runder Mulde"
   }
 }

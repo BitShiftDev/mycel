@@ -4,7 +4,10 @@ import { showNotice, type VaultChanges } from '@mycel/api-v2';
 /** Etwas länger als üblich: Wer zurücknehmen will, muss das Ergebnis erst ansehen. */
 const UNDO_DURATION_MS = 12_000;
 
-async function undo(document: Document, changes: VaultChanges): Promise<void> {
+/** Was sich zurücknehmen lässt; auch mehrere Änderungen zusammen. */
+export type Undoable = Pick<VaultChanges, 'undo'>;
+
+async function undo(document: Document, changes: Undoable): Promise<void> {
   try {
     const skipped = await changes.undo();
     showNotice(
@@ -19,7 +22,7 @@ async function undo(document: Document, changes: VaultChanges): Promise<void> {
 }
 
 /** Meldet eine ausgeführte Änderung an Dateien mit Knopf zum Zurücknehmen. */
-export function offerUndo(document: Document, message: string, changes: VaultChanges): void {
+export function offerUndo(document: Document, message: string, changes: Undoable): void {
   showNotice(document, message, {
     duration: UNDO_DURATION_MS,
     action: { label: 'Rückgängig', run: () => void undo(document, changes) },

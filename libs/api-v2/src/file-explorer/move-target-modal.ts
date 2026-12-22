@@ -26,7 +26,7 @@ function folderLabel(folder: VaultFolder): string {
  */
 export function rankFolders(
   vault: Vault,
-  operations: FileOperations,
+  operations: Pick<FileOperations, 'moveProblem'>,
   entries: readonly VaultEntry[],
   query: string,
 ): FolderMatch[] {
@@ -56,7 +56,7 @@ export class MoveTargetModal extends PromptModal<FolderMatch> {
   constructor(
     host: PromptModalHost,
     private readonly vault: Vault,
-    private readonly operations: FileOperations,
+    private readonly operations: Pick<FileOperations, 'moveProblem'>,
     private readonly entries: readonly VaultEntry[],
     private readonly move: (folder: VaultFolder) => unknown,
   ) {

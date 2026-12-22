@@ -86,7 +86,7 @@ Oberflächen gleich, denn Plugins und Themes bauen darauf.
 `followFile` für alles, was von der offenen Notiz ausgeht (Links, Erwähnungen), `showFile` für
 Auswahl von außerhalb (Dateibaum, Suche). In der neuen Oberfläche bilden sie den Pfad aus Spalten,
 klassisch verhalten sich beide wie `openFileOrSystem`. Die Plugin-API nutzt immer `openFile`. Seiten
-von Ordnern öffnet `showFolder`; es gibt sie nur in der neuen Oberfläche.
+von Ordnern öffnet `showFolder`, den Eingang `showInbox`; beide gibt es nur in der neuen Oberfläche.
 
 ## Befehle
 

@@ -5,8 +5,16 @@ import {
   parseLessonNote,
   type LessonPlan,
   type MaterialFile,
+  type MaterialKind,
 } from '@mycel/core/lessons';
 import { childPath, sortedChildren } from '@mycel/api-v2';
+
+export const KIND_NAMES: Readonly<Record<MaterialKind, string>> = {
+  script: 'Skript',
+  notes: 'Mitschrift',
+  summary: 'Zusammenfassung',
+  exercise: 'Übung',
+};
 
 /** Pfad der Notiz, in der ein Ordner seine Termine festhält; es muss sie nicht geben. */
 export function lessonNotePath(folder: VaultFolder): string {

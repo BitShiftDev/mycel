@@ -1,16 +1,7 @@
 import { inject, Service } from '@angular/core';
+import { availableChildPath, childPath, Keymap, VaultChanges, type Workbench } from '@mycel/api-v2';
+import { VaultFolder, type VaultFile } from '@mycel/core';
 import {
-  availableChildPath,
-  childPath,
-  Keymap,
-  readCurrent,
-  VaultChanges,
-  type Workbench,
-  type Workspace,
-} from '@mycel/api-v2';
-import { VaultFolder, type MetadataCache, type Vault, type VaultFile } from '@mycel/core';
-import {
-  assignInLessonNote,
   createLessonNote,
   newNotePlace,
   readMaterialName,
@@ -22,15 +13,10 @@ import {
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { asMaterial, lessonNotePath } from './folder-content';
+import { writeAssignment, type LessonNoteContext } from './lesson-assignment';
 
-/** In einem Wiki-Link nicht unterzubringen; Notizen heißen nie so, andere Dateien schon. */
-const BREAKS_LINKS = /[#^[\]|]/;
-
-interface Context {
-  readonly vault: Vault;
-  readonly workspace: Workspace;
+interface Context extends LessonNoteContext {
   readonly workbench: Workbench;
-  readonly metadataCache: MetadataCache;
 }
 
 /**
@@ -71,7 +57,7 @@ export class FolderPageActions {
       // unter „Noch ohne Termin“.
       const read = readMaterialName(asMaterial(folder, note));
       if (read.kind !== kind || read.number !== lesson.number) {
-        await this.writeAssignment(context, changes, folder, plan, note, {
+        await writeAssignment(context, changes, folder, plan, note, {
           number: lesson.number,
           kind,
         });
@@ -94,7 +80,7 @@ export class FolderPageActions {
   ): Promise<void> {
     return this.run('Die Datei ließ sich nicht zuordnen', async (context) => {
       const changes = new VaultChanges(context.vault, context.workspace);
-      await this.writeAssignment(context, changes, folder, plan, file, assignment);
+      await writeAssignment(context, changes, folder, plan, file, assignment);
       if (changes.isEmpty) return;
       const place =
         assignment === null
@@ -130,36 +116,6 @@ export class FolderPageActions {
       const note = await vault.create(availableChildPath(folder, 'Unbenannt', '.md'), '');
       await workspace.followFile(note.path, mode);
     });
-  }
-
-  private async writeAssignment(
-    { vault, workspace, metadataCache }: Context,
-    changes: VaultChanges,
-    folder: VaultFolder,
-    plan: LessonPlan | null,
-    file: VaultFile,
-    assignment: LessonAssignment | null,
-  ): Promise<void> {
-    const path = lessonNotePath(folder);
-    const link = metadataCache.fileToLinktext(file, path, true);
-    const broken = assignment && BREAKS_LINKS.exec(link)?.[0];
-    if (broken) {
-      throw new Error(
-        `Der Name enthält „${broken}“, das in Links nicht geht. Benenne die Datei zuerst um.`,
-      );
-    }
-    const note = vault.getFile(path);
-    const text = note
-      ? await readCurrent(vault, workspace, note)
-      : createLessonNote(plan?.lessons ?? []);
-    const next = assignInLessonNote(
-      text,
-      assignment,
-      link,
-      (target) => metadataCache.getFirstLinkpathDest(target, path) === file,
-    );
-    if (note) await changes.modify(note, next);
-    else if (assignment) await changes.create(path, next);
   }
 
   /** Eins nach dem anderen: Ein Doppelklick auf „Anlegen“ soll nicht zwei Notizen anlegen. */
