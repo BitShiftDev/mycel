@@ -6,6 +6,16 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Oberfläche
+
+- Eigene Farbthemes: Unter „Einstellungen → Darstellung“ legt man Themes an und wählt für 24 Bereiche
+  selbst eine Farbe, etwa Hintergrund, Navigation, Text, Links und Akzent, getrennt für Hell und
+  Dunkel. Die App färbt sich beim Auswählen sofort um. Was man nicht festlegt, bleibt wie eingebaut,
+  und Schrift mit zu wenig Kontrast bekommt einen Hinweis. Themes lassen sich umbenennen, duplizieren
+  und löschen; sie liegen je Vault in `.mycel/color-themes.json`.
+- Sechs Farbthemes sind dabei: Meer, Lavendel, Heide, Pergament, Schiefer und Hoher Kontrast, jedes
+  für Hell und Dunkel. „Anpassen“ legt eine eigene Kopie an, die man weiter verändern kann.
+
 ### Behoben
 
 - Neue Oberfläche: Tooltips sind im hellen Modus wieder lesbar, ebenso die Schrift auf der roten

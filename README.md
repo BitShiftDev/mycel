@@ -278,6 +278,7 @@ eines GitHub-Repos: `owner/repo` oder die Adresse eingeben, prüfen, installiere
 gibt es noch nicht; Plugins prüft niemand für Mycel.
 
 Themes und CSS-Snippets aus `.obsidian/themes/` und `.obsidian/snippets/` wirken wie gewohnt.
+Sechs Farbthemes bringt Mycel mit; eigene legst du ohne CSS unter Einstellungen → Darstellung an.
 Alle Farben der Oberfläche laufen über dieselben CSS-Variablen; eine Vorschauseite zeigt jede
 Farbrolle mit ihrem aktuellen Wert.
 
@@ -404,7 +405,7 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 | Ort | Was Mycel dort schreibt |
 | --- | --- |
 | Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Gelöscht wird in den Papierkorb des Systems. |
-| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
+| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
 | `.obsidian/` | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen. |
 | Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
 

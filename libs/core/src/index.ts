@@ -46,6 +46,14 @@ export {
   type HotkeyTable,
 } from './config/hotkeys';
 export {
+  COLOR_THEME_KEYS,
+  colorThemesFromJson,
+  normalizeHexColor,
+  type ColorTheme,
+  type ColorThemeColors,
+  type ColorThemeKey,
+} from './config/color-themes';
+export {
   appearanceFromJson,
   appearanceToJson,
   CORE_PLUGIN_CONFIG_IDS,

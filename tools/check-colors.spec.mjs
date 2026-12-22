@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DESIGN_FILE, findColorProblems, PALETTE_FILE, ROLES_FILE } from './check-colors.mjs';
+import {
+  DESIGN_FILE,
+  findColorProblems,
+  PALETTE_FILE,
+  PRESETS_FILE,
+  ROLES_FILE,
+} from './check-colors.mjs';
 
 const messages = (file, source) => findColorProblems(file, source).map((p) => p.message);
 
@@ -65,6 +71,7 @@ describe('findColorProblems', () => {
   it('allows color values only in the palettes', () => {
     expect(messages(PALETTE_FILE, 'body.theme-light { --color-base-00: #fbfaf7; }')).toEqual([]);
     expect(messages(DESIGN_FILE, 'body { --color-base-00: #ffffff; }')).toEqual([]);
+    expect(messages(PRESETS_FILE, "const text = '#ffffff';")).toEqual([]);
     expect(messages(ROLES_FILE, 'body { --text-error: #f00; }')).toHaveLength(1);
   });
 
