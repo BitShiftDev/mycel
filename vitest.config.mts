@@ -7,7 +7,10 @@ import { defineConfig } from 'vitest/config';
  */
 const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker', 'icons'];
 /** Eigene Einstiege, die nicht Teil der Barrel-Datei sind: Name → Ordner. */
-const subEntries = [['core/bases', 'core/src/bases']];
+const subEntries = [
+  ['core/bases', 'core/src/bases'],
+  ['core/lessons', 'core/src/lessons'],
+];
 
 export default defineConfig({
   resolve: {

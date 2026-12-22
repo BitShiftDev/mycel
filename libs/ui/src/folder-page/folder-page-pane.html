@@ -1,0 +1,318 @@
+<ng-template #fileRow let-row>
+  <button
+    type="button"
+    class="mycel-folder-row"
+    [attr.data-path]="row.file.path"
+    (click)="openFile(row.file, $event)"
+    (auxclick)="openFile(row.file, $event)"
+    (contextmenu)="showFileMenu(row.file.path, row.kind ?? null, $event)"
+  >
+    <span class="mycel-folder-icon" [myIcon]="row.icon" aria-hidden="true"></span>
+    <span class="mycel-folder-row-name">{{ row.label }}</span>
+    @if (row.where) {
+      <span class="mycel-folder-row-where">{{ row.where }}</span>
+    }
+    <span class="mycel-folder-row-type">{{ row.type }}</span>
+    <span class="mycel-folder-row-date">{{ row.modified }}</span>
+  </button>
+</ng-template>
+
+@if (folder(); as current) {
+  @if (isReady()) {
+    <div class="mycel-folder-page-content">
+      <header class="mycel-folder-header">
+        @if (parents().length > 0) {
+          <nav class="mycel-folder-parents" aria-label="Übergeordnete Ordner">
+            @for (parent of parents(); track parent.path) {
+              <button
+                type="button"
+                (click)="openFolder(parent.path, $event)"
+                (auxclick)="openFolder(parent.path, $event)"
+              >
+                {{ parent.name }}
+              </button>
+              <span aria-hidden="true">/</span>
+            }
+          </nav>
+        }
+        <div class="mycel-folder-heading">
+          <h1>{{ title() }}</h1>
+          <div class="mycel-folder-actions">
+            @if (plan()) {
+              <button type="button" class="mycel-folder-button" (click)="editLessons($event)">
+                Termine bearbeiten
+              </button>
+            } @else {
+              <button type="button" class="mycel-folder-button" (click)="createUntitled($event)">
+                Neue Notiz
+              </button>
+            }
+            <button
+              type="button"
+              class="clickable-icon"
+              aria-label="Weitere Aktionen"
+              title="Weitere Aktionen"
+              aria-haspopup="menu"
+              myIcon="more-horizontal"
+              (click)="showFolderMenu($event)"
+            ></button>
+          </div>
+        </div>
+        @if (plan()) {
+          @if (summary(); as text) {
+            <p class="mycel-folder-summary">{{ text }}</p>
+          }
+          <div class="mycel-folder-tabs" role="group" aria-label="Ansicht">
+            <button
+              type="button"
+              [class.is-active]="!showsFiles()"
+              [attr.aria-pressed]="!showsFiles()"
+              (click)="showsFiles.set(false)"
+            >
+              Nach Termin
+            </button>
+            <button
+              type="button"
+              [class.is-active]="showsFiles()"
+              [attr.aria-pressed]="showsFiles()"
+              (click)="showsFiles.set(true)"
+            >
+              Alle Dateien
+            </button>
+          </div>
+        } @else {
+          <p class="mycel-folder-summary">{{ fileCount() }}</p>
+        }
+      </header>
+
+      <div class="mycel-folder-body" [class.has-tasks]="tasks().length > 0">
+        <div class="mycel-folder-main">
+          @if (!showsFileList()) {
+            <div class="mycel-lessons-scroll">
+              <table class="mycel-lessons">
+                <thead>
+                  <tr>
+                    <th scope="col">Termin</th>
+                    @for (name of kindNames; track name) {
+                      <th scope="col">{{ name }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of lessonRows(); track row.lesson.number) {
+                    <tr
+                      [class.is-today]="row.lesson.today"
+                      [class.is-future]="row.lesson.state === 'future'"
+                    >
+                      <th scope="row">
+                        <span class="mycel-lesson">
+                          <span class="mycel-lesson-number">{{ row.lesson.number }}</span>
+                          <span>
+                            {{ row.lesson.topic || 'Termin ' + row.lesson.number }}
+                            @if (row.day) {
+                              <small>{{ row.day }}</small>
+                            }
+                          </span>
+                        </span>
+                      </th>
+                      @for (cell of row.cells; track cell.kind) {
+                        <td>
+                          @if (cell.files.length > 0) {
+                            <button
+                              type="button"
+                              class="mycel-lesson-cell"
+                              [attr.aria-label]="
+                                cell.name + ' zu Termin ' + row.lesson.number + ': ' + cell.label
+                              "
+                              [attr.title]="cell.files.length === 1 ? cell.files[0].basename : null"
+                              [attr.aria-haspopup]="cell.files.length > 1 ? 'menu' : null"
+                              (click)="openCell(cell, $event)"
+                              (auxclick)="openCell(cell, $event)"
+                              (contextmenu)="showCellMenu(cell, $event)"
+                            >
+                              <span
+                                class="mycel-folder-icon"
+                                [myIcon]="cell.icon"
+                                aria-hidden="true"
+                              ></span>
+                              {{ cell.label }}
+                            </button>
+                          } @else if (cell.offersNote) {
+                            <button
+                              type="button"
+                              class="mycel-lesson-cell mod-new"
+                              [class.is-missing]="cell.isMissing"
+                              [attr.aria-label]="
+                                cell.name + ' zu Termin ' + row.lesson.number + ' anlegen'
+                              "
+                              (click)="createNote(row.lesson, cell.kind, $event)"
+                              (auxclick)="createNote(row.lesson, cell.kind, $event)"
+                            >
+                              <span
+                                class="mycel-folder-icon"
+                                myIcon="plus"
+                                aria-hidden="true"
+                              ></span>
+                              Anlegen
+                            </button>
+                          } @else if (cell.isMissing) {
+                            <span class="mycel-lesson-gap">fehlt noch</span>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (unplaced().length > 0) {
+              <section>
+                <h2>Noch ohne Termin</h2>
+                <ul class="mycel-folder-list">
+                  @for (row of unplaced(); track row.file.path) {
+                    <li class="mycel-folder-unplaced">
+                      <ng-container
+                        [ngTemplateOutlet]="fileRow"
+                        [ngTemplateOutletContext]="{ $implicit: row }"
+                      />
+                      <button
+                        type="button"
+                        class="mycel-folder-button"
+                        aria-haspopup="menu"
+                        [attr.aria-label]="'„' + row.label + '“ einem Termin zuordnen'"
+                        (click)="showAssignMenu(row.file, row.kind, $event)"
+                      >
+                        Zuordnen
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          }
+
+          @if (lessonFolders().length > 0) {
+            <ul class="mycel-folder-list">
+              @for (row of lessonFolders(); track row.folder.path) {
+                <li>
+                  <button
+                    type="button"
+                    class="mycel-folder-card"
+                    [attr.data-path]="row.folder.path"
+                    (click)="openFolder(row.folder.path, $event)"
+                    (auxclick)="openFolder(row.folder.path, $event)"
+                  >
+                    <span>
+                      <strong>{{ row.folder.name }}</strong>
+                      <small>{{ row.count }}</small>
+                    </span>
+                    <span>
+                      <small>Unterlagen</small>
+                      {{ row.progress!.text }}
+                      <span class="mycel-folder-progress" aria-hidden="true">
+                        <span [style.width.%]="row.progress!.percent"></span>
+                      </span>
+                    </span>
+                    <span>
+                      @if (row.exam) {
+                        <small>Klausur</small>
+                        {{ row.exam }}
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (plainFolders().length > 0 && !(plan() && showsFiles())) {
+            <section>
+              @if (plan()) {
+                <h2>Weitere Ordner</h2>
+              }
+              <ul class="mycel-folder-list">
+                @for (row of plainFolders(); track row.folder.path) {
+                  <li>
+                    <button
+                      type="button"
+                      class="mycel-folder-row"
+                      [attr.data-path]="row.folder.path"
+                      (click)="openFolder(row.folder.path, $event)"
+                      (auxclick)="openFolder(row.folder.path, $event)"
+                    >
+                      <span class="mycel-folder-icon" myIcon="folder" aria-hidden="true"></span>
+                      <strong class="mycel-folder-row-name">{{ row.folder.name }}</strong>
+                      <span class="mycel-folder-row-count">{{ row.count }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
+          @if (showsFileList()) {
+            <ul class="mycel-folder-list">
+              @for (row of fileRows(); track row.file.path) {
+                <li>
+                  <ng-container
+                    [ngTemplateOutlet]="fileRow"
+                    [ngTemplateOutletContext]="{ $implicit: row }"
+                  />
+                </li>
+              }
+            </ul>
+            @if (hiddenRows() > 0) {
+              <button type="button" class="mycel-folder-button" (click)="showsAllRows.set(true)">
+                {{ hiddenRows() }} weitere zeigen
+              </button>
+            }
+            @if (fileRows().length === 0 && plainFolders().length + lessonFolders().length === 0) {
+              <p class="mycel-folder-empty">Dieser Ordner ist leer.</p>
+            }
+          } @else if (others().length > 0) {
+            <section>
+              <h2>Weitere Dateien</h2>
+              <ul class="mycel-folder-list">
+                @for (row of others(); track row.file.path) {
+                  <li>
+                    <ng-container
+                      [ngTemplateOutlet]="fileRow"
+                      [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+
+        @if (tasks().length > 0) {
+          <aside class="mycel-folder-tasks" aria-label="Offene Aufgaben">
+            <h2>Offene Aufgaben</h2>
+            <ul class="mycel-folder-list">
+              @for (task of tasks(); track task.file.path + task.from) {
+                <li>
+                  <button
+                    type="button"
+                    class="mycel-folder-task"
+                    (click)="openTask(task, $event)"
+                    (auxclick)="openTask(task, $event)"
+                  >
+                    {{ task.text }}
+                    <small>{{ task.file.basename }}</small>
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (moreTasks() > 0) {
+              <p class="mycel-folder-empty">und {{ moreTasks() }} weitere</p>
+            }
+          </aside>
+        }
+      </div>
+    </div>
+  }
+} @else {
+  <p class="mycel-folder-empty">Diesen Ordner gibt es nicht mehr.</p>
+}

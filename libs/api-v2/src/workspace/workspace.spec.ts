@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MissingView } from '../views/builtin-views';
 import { BaseView } from '../views/view';
 import { ViewRegistry } from '../views/view-registry';
+import { FOLDER_PAGE_VIEW_TYPE } from './folder-page';
 import { Workspace } from './workspace';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
@@ -40,11 +41,33 @@ class FileView extends BaseView {
   }
 }
 
+/** Steht für die Ordnerseite, die in `@mycel/ui` liegt. */
+class FolderView extends BaseView {
+  folder = '';
+
+  getViewType(): string {
+    return FOLDER_PAGE_VIEW_TYPE;
+  }
+
+  getDisplayText(): string {
+    return this.folder;
+  }
+
+  override getState(): Record<string, unknown> {
+    return { folder: this.folder };
+  }
+
+  override async setState(state: Readonly<Record<string, unknown>>): Promise<void> {
+    this.folder = String(state['folder'] ?? '');
+  }
+}
+
 function setup(layout = WorkspaceLayout.create(), openInSystem?: (path: string) => Promise<void>) {
   FileView.log = [];
   const views = new ViewRegistry();
   views.register('note', (leaf: WorkspaceLeaf) => new FileView(leaf));
   views.registerExtensions(['md'], 'note');
+  views.register(FOLDER_PAGE_VIEW_TYPE, (leaf: WorkspaceLeaf) => new FolderView(leaf));
   const workspace = new Workspace({
     document,
     layout,
@@ -521,6 +544,32 @@ describe('Pfad', () => {
     expect(open()).toEqual(['a.md', 'd.md']);
     workspace.setTrailsEnabled(true);
     expect(shown()).toEqual(['a.md', 'd.md']);
+  });
+
+  it('zeigt eine Ordnerseite allein und macht sie zum Streifen, sobald man daraus öffnet', async () => {
+    const { workspace } = await trail();
+    const page = await workspace.showFolder('Skripte');
+    expect(mainLeaves(workspace)).toEqual([page]);
+    expect(workspace.getActiveFolder()).toBe('Skripte');
+    expect(workspace.getActiveFile()).toBeNull();
+
+    await workspace.followFile('Skripte/a.md');
+    expect(mainLeaves(workspace)).toHaveLength(2);
+    expect(page.containerEl.hidden).toBe(true);
+    expect(page.tabHeader.el.classList.contains('mod-trail-strip')).toBe(true);
+    await workspace.followFile('Skripte/b.md');
+    const shown = () => mainLeaves(workspace).filter((leaf) => !leaf.containerEl.hidden);
+    expect(shown().map(fileOf)).toEqual(['Skripte/a.md', 'Skripte/b.md']);
+
+    // Zurück zur Seite: Sie bekommt wieder die ganze Breite, der Weg bleibt stehen.
+    expect(await workspace.showFolder('Skripte')).toBe(page);
+    expect(shown()).toEqual([page]);
+    expect(mainLeaves(workspace)).toHaveLength(3);
+
+    // Ein anderer Ordner beginnt neu.
+    await workspace.showFolder('Übungen');
+    expect(mainLeaves(workspace)).toHaveLength(1);
+    expect(workspace.getActiveFolder()).toBe('Übungen');
   });
 
   it('schickt Anhänge ohne Ansicht an das System, ohne den Pfad anzufassen', async () => {

@@ -1,0 +1,222 @@
+import { EnvironmentInjector, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  BaseView,
+  DisposableGroup,
+  FOLDER_PAGE_VIEW_TYPE,
+  MemoryVaultAdapter,
+  MetadataCache,
+  Vault,
+  VaultConfig,
+  Workbench,
+  Workspace,
+  type WorkspaceLeaf,
+} from '@mycel/api-v2';
+import { WorkspaceLayout } from '@mycel/core';
+import { extractMetadata } from '@mycel/markdown';
+import { VaultSession } from '../session/vault-session';
+import { folderPagePlugin, OPEN_FOLDER_PAGE_COMMAND } from './folder-page-plugin';
+
+/** Steht für Editor und PDF-Ansicht. */
+class FileView extends BaseView {
+  private file = '';
+  getViewType(): string {
+    return 'datei';
+  }
+  getDisplayText(): string {
+    return this.file;
+  }
+  override getState(): Record<string, unknown> {
+    return { file: this.file };
+  }
+  override async setState(state: Readonly<Record<string, unknown>>): Promise<void> {
+    this.file = String(state['file']);
+  }
+}
+
+const MODULE = {
+  'Uni/Pilzkunde/Skripte/Pilzkunde_01_Hut.pdf': '',
+  'Uni/Pilzkunde/Skripte/Pilzkunde_02_Stiel.pdf': '',
+  'Uni/Pilzkunde/Skripte/Leitfaden.pdf': '',
+  'Uni/Pilzkunde/Vorlesungen/Mitschrift 1.md':
+    '- [ ] Skizze zum [[Hut|Fruchtkörper]]\n- [x] Fertig',
+  'Uni/Pilzkunde/Übungen/Blatt 2.pdf': '',
+  'Uni/Pilzkunde/Klausur/Lernzettel.md': '',
+  'Uni/Pilzkunde/Modulhandbuch.pdf': '',
+  'Uni/Aushang.md': '',
+};
+
+async function setup(files: Record<string, string> = MODULE, design = 'mycel') {
+  const adapter = new MemoryVaultAdapter({
+    ...files,
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: design }),
+  });
+  const vault = new Vault(adapter, { name: 'Test' });
+  await vault.load();
+  const config = new VaultConfig(adapter);
+  await config.load();
+  const workbench = new Workbench({
+    document,
+    vault: adapter,
+    config,
+    ribbonEl: document.createElement('div'),
+    statusBarEl: document.createElement('div'),
+    isMac: false,
+  });
+  await workbench.appearance.start();
+  const metadataCache = new MetadataCache(vault, {
+    parser: { parse: async (text) => extractMetadata(text) },
+  });
+  await metadataCache.initialize();
+  workbench.views.register('datei', (leaf: WorkspaceLeaf) => new FileView(leaf));
+  workbench.views.registerExtensions(['md', 'pdf'], 'datei');
+  const workspace = new Workspace({
+    document,
+    layout: WorkspaceLayout.create(),
+    views: workbench.views,
+  });
+  workspace.setTrailsEnabled(design === 'mycel');
+
+  const treeVersion = signal(0);
+  const metadataVersion = signal(0);
+  vault.on((event) => event.type !== 'modify' && treeVersion.update((count) => count + 1));
+  metadataCache.on(() => metadataVersion.update((count) => count + 1));
+  const session = {
+    vault: signal(vault),
+    workspace: signal(workspace),
+    workbench: signal(workbench),
+    metadataCache: signal(metadataCache),
+    treeVersion,
+    metadataVersion,
+    indexing: signal(false),
+    error: signal<string | null>(null),
+  };
+  TestBed.configureTestingModule({ providers: [{ provide: VaultSession, useValue: session }] });
+  folderPagePlugin.load({
+    info: { name: 'Test', root: '/test' },
+    workbench,
+    vault,
+    metadataCache,
+    search: null,
+    injector: TestBed.inject(EnvironmentInjector),
+    disposables: new DisposableGroup(),
+  });
+  await folderPagePlugin.onLayoutReady?.(workspace);
+
+  const open = async (path: string) => {
+    const leaf = await workspace.showFolder(path);
+    document.body.append(leaf.containerEl);
+    await vi.waitFor(() => expect(leaf.containerEl.querySelector('h1')).not.toBeNull());
+    return leaf;
+  };
+  const page = () => document.body.querySelector<HTMLElement>('.mycel-folder-page')!;
+  const texts = (selector: string) =>
+    [...page().querySelectorAll(selector)].map((el) => el.textContent.replace(/\s+/g, ' ').trim());
+  const button = (label: string) =>
+    [...document.body.querySelectorAll<HTMLElement>('button, .menu-item')].find(
+      (el) => (el.getAttribute('aria-label') ?? el.textContent).trim() === label,
+    )!;
+  return { vault, workbench, workspace, open, page, texts, button };
+}
+
+describe('Ordnerseite', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    document.body.className = '';
+  });
+
+  it('zeigt je Termin seine Unterlagen und was fehlt', async () => {
+    const { open, texts } = await setup();
+    await open('Uni/Pilzkunde');
+    expect(texts('.mycel-lessons tbody tr')).toEqual([
+      '1 Hut PDF Notiz Anlegen fehlt noch',
+      '2 Stiel PDF Anlegen Anlegen PDF',
+    ]);
+    expect(texts('.mycel-folder-summary')).toEqual(['Bis heute fehlen 2 Unterlagen.']);
+    expect(texts('.is-missing')).toHaveLength(1);
+    expect(texts('.mycel-folder-main h2')).toEqual([
+      'Noch ohne Termin',
+      'Weitere Ordner',
+      'Weitere Dateien',
+    ]);
+    await vi.waitFor(() =>
+      expect(texts('.mycel-folder-task')).toEqual(['Skizze zum Fruchtkörper Mitschrift 1']),
+    );
+  });
+
+  it('legt eine fehlende Notiz an und öffnet das Skript daneben', async () => {
+    const { vault, workspace, open, texts, button } = await setup();
+    const leaf = await open('Uni/Pilzkunde');
+    button('Mitschrift zu Termin 2 anlegen').click();
+    const path = 'Uni/Pilzkunde/Vorlesungen/Mitschrift 2 Stiel.md';
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe(path));
+    const opened = workspace.layout
+      .leaves(workspace.layout.main)
+      .map((model) => workspace.getLeafById(model.id)?.view?.getDisplayText());
+    expect(opened).toEqual(['Pilzkunde', 'Uni/Pilzkunde/Skripte/Pilzkunde_02_Stiel.pdf', path]);
+
+    workspace.setActiveLeaf(leaf);
+    await vi.waitFor(() =>
+      expect(texts('.mycel-lessons tbody tr')[1]).toBe('2 Stiel PDF Notiz Anlegen PDF'),
+    );
+    button('Rückgängig').click();
+    await vi.waitFor(() => expect(vault.getFile(path)).toBeNull());
+  });
+
+  it('hält eine Zuordnung in „Termine“ fest und nimmt sie zurück', async () => {
+    const { vault, open, texts, button } = await setup();
+    await open('Uni/Pilzkunde');
+    button('„Leitfaden“ einem Termin zuordnen').click();
+    button('Termin 2: Stiel').click();
+    const path = 'Uni/Pilzkunde/Termine.md';
+    await vi.waitFor(() =>
+      expect(texts('.mycel-lessons tbody tr')[1]).toBe('2 Stiel 2 Dateien Anlegen Anlegen PDF'),
+    );
+    expect(texts('h2')).not.toContain('Noch ohne Termin');
+    expect(await vault.read(vault.getFile(path)!)).toContain(
+      '| 2 |  | Stiel | [[Leitfaden.pdf]] |',
+    );
+
+    button('Rückgängig').click();
+    await vi.waitFor(() => expect(texts('h2')).toContain('Noch ohne Termin'));
+    expect(vault.getFile(path)).toBeNull();
+  });
+
+  it('zeigt Ordner ohne Termine als Liste und Module darin mit ihrem Stand', async () => {
+    const { workspace, open, page, texts } = await setup();
+    await open('Uni');
+    expect(texts('.mycel-lessons')).toEqual([]);
+    expect(texts('.mycel-folder-card')).toEqual([
+      'Pilzkunde2 Termine, 7 DateienUnterlagen 2 fehlen',
+    ]);
+    expect(texts('.mycel-folder-row-name')).toEqual(['Aushang']);
+    page().querySelector<HTMLElement>('.mycel-folder-card')!.click();
+    await vi.waitFor(() => expect(workspace.getActiveFolder()).toBe('Uni/Pilzkunde'));
+    await vi.waitFor(() => expect(texts('h1')).toEqual(['Pilzkunde']));
+    page().querySelector<HTMLElement>('.mycel-folder-parents button')!.click();
+    await vi.waitFor(() => expect(texts('h1')).toEqual(['Test']));
+  });
+
+  it('folgt dem Ordner beim Umbenennen und schließt sich, wenn er weg ist', async () => {
+    const { vault, workspace, open, texts } = await setup();
+    const leaf = await open('Uni/Pilzkunde');
+    await vault.rename(vault.getFolder('Uni')!, 'Studium');
+    expect(leaf.getViewState().state).toEqual({ folder: 'Studium/Pilzkunde' });
+    await vi.waitFor(() =>
+      expect(texts('.mycel-folder-parents button')).toEqual(['Test', 'Studium']),
+    );
+    await vault.trash(vault.getFolder('Studium')!);
+    expect(workspace.getLeavesOfType(FOLDER_PAGE_VIEW_TYPE)).toEqual([]);
+  });
+
+  it('bietet den Befehl nur in der neuen Oberfläche an', async () => {
+    const { workbench, workspace } = await setup();
+    await workspace.showFile('Uni/Aushang.md');
+    workbench.commands.execute(OPEN_FOLDER_PAGE_COMMAND);
+    await vi.waitFor(() => expect(workspace.getActiveFolder()).toBe('Uni'));
+    TestBed.resetTestingModule();
+    const classic = await setup(MODULE, 'classic');
+    classic.workbench.commands.execute(OPEN_FOLDER_PAGE_COMMAND);
+    expect(classic.workspace.getActiveFolder()).toBeNull();
+  });
+});

@@ -9,7 +9,11 @@ import { Workspace } from '../workspace/workspace';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 import { FileActions } from './file-actions';
 import { FileOperations } from './file-operations';
-import { FILE_EXPLORER_VIEW_TYPE, FileExplorerView } from './file-explorer-view';
+import {
+  FILE_EXPLORER_VIEW_TYPE,
+  FileExplorerView,
+  type FileExplorerOptions,
+} from './file-explorer-view';
 import { sortedChildren } from './sort-entries';
 
 class NoteView extends BaseView {
@@ -43,6 +47,7 @@ const FILES = {
 async function setup(
   openInSystem?: (path: string) => Promise<void>,
   files: Record<string, string> = FILES,
+  openFolder?: FileExplorerOptions['openFolder'],
 ) {
   const adapter = new MemoryVaultAdapter(files);
   const vault = new Vault(adapter);
@@ -77,7 +82,14 @@ async function setup(
   });
   workbench.views.register(
     FILE_EXPLORER_VIEW_TYPE,
-    (leaf) => new FileExplorerView(leaf, { workbench, vault, actions, onError }),
+    (leaf) =>
+      new FileExplorerView(leaf, {
+        workbench,
+        vault,
+        actions,
+        onError,
+        ...(openFolder ? { openFolder } : {}),
+      }),
   );
   const leaf = await workspace.ensureDockLeaf('left', FILE_EXPLORER_VIEW_TYPE);
   const view = leaf.view as FileExplorerView;
@@ -372,6 +384,34 @@ describe('FileExplorerView', () => {
     input!.value = 'Neu';
     input!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await vi.waitFor(() => expect(vault.getFile('Neu.md')).not.toBeNull());
+  });
+
+  it('öffnet mit dem Namen die Ordnerseite und klappt mit dem Pfeil', async () => {
+    const openFolder = vi.fn<NonNullable<FileExplorerOptions['openFolder']>>(() => true);
+    const { vault, rows, row } = await setup(undefined, FILES, openFolder);
+    const isOpen = () => rows().includes('archiv/b.md');
+    row('archiv').click();
+    expect(openFolder).toHaveBeenCalledWith(vault.getFolder('archiv'), false);
+    expect(isOpen()).toBe(true);
+    row('archiv').click();
+    expect(isOpen()).toBe(true);
+
+    row('archiv').querySelector<HTMLElement>('.collapse-icon')!.click();
+    expect(isOpen()).toBe(false);
+    expect(openFolder).toHaveBeenCalledTimes(2);
+
+    // Mit Zusatztaste bleibt der Baum, wie er ist.
+    row('archiv').dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+    expect(openFolder).toHaveBeenLastCalledWith(vault.getFolder('archiv'), 'tab');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('klappt Ordner wie gewohnt, solange es keine Ordnerseiten gibt', async () => {
+    const { rows, row } = await setup(undefined, FILES, () => false);
+    row('archiv').click();
+    expect(rows()).toContain('archiv/b.md');
+    row('archiv').click();
+    expect(rows()).not.toContain('archiv/b.md');
   });
 
   describe('Dateien verwalten', () => {

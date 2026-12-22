@@ -1,0 +1,249 @@
+/** Arten von Unterlagen zu einem Termin, in der Reihenfolge der Spalten. */
+export const MATERIAL_KINDS = ['script', 'notes', 'summary', 'exercise'] as const;
+export type MaterialKind = (typeof MATERIAL_KINDS)[number];
+
+/** Eine Datei aus Sicht der Ordnerseite; Pfade sind relativ zum Ordner der Seite. */
+export interface MaterialFile {
+  /** Vault-relativer Pfad, eindeutig. */
+  readonly path: string;
+  /** Name ohne Endung. */
+  readonly basename: string;
+  /** Klein geschrieben, ohne Punkt. */
+  readonly extension: string;
+  /** Unterordner zwischen dem Ordner der Seite und der Datei, von außen nach innen. */
+  readonly folders: readonly string[];
+}
+
+/** Was Ordner und Dateiname über eine Unterlage verraten. */
+export interface MaterialName {
+  readonly kind: MaterialKind | null;
+  /** Nummer des Termins. */
+  readonly number: number | null;
+  /** Tag im Dateinamen, als `JJJJ-MM-TT`. */
+  readonly date: string | null;
+}
+
+/** Höhere Nummern sind keine Termine, sondern etwa Kapitel 40 oder Aufgabe 112. */
+const MAX_LESSON_NUMBER = 40;
+
+const KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
+  ['summary', /zusammenfassung|summary/i],
+  ['exercise', /[üu]e?bung|aufgabe|arbeitsbl[aä]tt|exercise|worksheet|tutorium|l(?:ö|oe)sung/i],
+  ['script', /skript|script|folien|slides/i],
+  ['notes', /mitschrift|notizen|notes/i],
+];
+/** „Vorlesung 3“ heißt die Notiz dazu ebenso wie das Foliendeck; die Endung entscheidet. */
+const LECTURE_WORDS = /vorlesung|lecture|sitzung|(?<!\p{L})vl(?!\p{L})/iu;
+
+const DATE_PATTERNS: readonly (readonly [RegExp, (match: RegExpExecArray) => string | null])[] = [
+  [
+    /(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)/,
+    ([, day, month, year]) => isoDate(year!.length === 2 ? `20${year}` : year!, month!, day!),
+  ],
+  [
+    /(?<!\d)(\d{4})([-_. ]?)(\d{2})\2(\d{2})(?!\d)/,
+    ([, year, , month, day]) => isoDate(year!, month!, day!),
+  ],
+];
+
+/** Prüft einen Tag und liefert ihn als `JJJJ-MM-TT`; `null`, wenn es ihn nicht gibt. */
+function isoDate(year: string, month: string, day: string): string | null {
+  const [y, m, d] = [Number(year), Number(month), Number(day)];
+  if (y < 1900 || y > 2200) return null;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+interface Found<T> {
+  readonly value: T;
+  readonly start: number;
+  readonly end: number;
+}
+
+function findDate(text: string): Found<string> | null {
+  for (const [pattern, read] of DATE_PATTERNS) {
+    const match = pattern.exec(text);
+    const value = match && read(match);
+    if (match && value) {
+      return { value, start: match.index, end: match.index + match[0].length };
+    }
+  }
+  return null;
+}
+
+/** Liest einen Tag wie `04.09.2026` oder `2026-09-04`, auch mit Text drumherum. */
+export function parseDay(text: string): string | null {
+  return findDate(text)?.value ?? null;
+}
+
+const NUMBER = String.raw`0*(\d{1,2})(?!\d)`;
+/** Steht vor oder hinter der Nummer; „Termin“ sagt mehr als „Teil“. */
+const LESSON_WORDS = String.raw`termin|vorlesung|vl|sitzung|woche|lecture|week`;
+const PART_WORDS = String.raw`kapitel|kap|einheit|lektion|skript|foliensatz|folien|mitschrift|zusammenfassung|[üu]e?bung(?:sblatt)?|arbeitsblatt|blatt|teil`;
+const NOT_IN_WORD = String.raw`(?<!\p{L})`;
+
+const NUMBER_PATTERNS: readonly RegExp[] = [
+  // „03_Myzel“, „2. Vorlesung“, „10b_Hüte“, „01Sporen“
+  new RegExp(String.raw`^${NUMBER}(?:[a-z](?=[\s._-]|$))?`, 'u'),
+  new RegExp(String.raw`(?<!\d)${NUMBER}\.\s*(?:${LESSON_WORDS})`, 'iu'),
+  new RegExp(String.raw`${NOT_IN_WORD}(?:${LESSON_WORDS})[\s._-]*${NUMBER}`, 'iu'),
+  new RegExp(String.raw`${NOT_IN_WORD}(?:${PART_WORDS})[\s._-]*${NUMBER}`, 'iu'),
+];
+/** „Skript II“; nur groß geschrieben, sonst wäre jedes „i“ eine Eins. */
+const ROMAN_PATTERN = new RegExp(
+  String.raw`(?:[Tt]ermin|[Vv]orlesung|[Kk]apitel|[Ss]kript|[Tt]eil)[\s._-]+([IVX]+)(?!\p{L})`,
+  'u',
+);
+/** „Pilzkunde_04“, aber nicht das Ende einer längeren Nummer wie „00000-4“. */
+const TRAILING_NUMBER = new RegExp(String.raw`(?<=[^\d\s._-][\s._-]+)${NUMBER}$`, 'u');
+/**
+ * „Pilzkunde_04_Sporen“ und „Pilzkunde 04 Sporen“: eine Nummer zwischen Fach und Thema. Zwischen
+ * Leerzeichen nur mit führender Null, sonst zählte auch „Die 7 Wälder“. Dreistellig wie „PK-021“
+ * ist es eine Kennung, kein Termin.
+ */
+const INNER_NUMBER = new RegExp(
+  String.raw`(?<=[^\d\s._-](?:[_-]|[\s._-]+(?=0)))(?:0(?=\d(?!\d)))?(\d{1,2})(?!\d)(?=[\s._-]+\p{L})`,
+  'u',
+);
+/** „Aufgabe 12“ zählt Aufgaben, nicht Termine. */
+const COUNTS_SOMETHING_ELSE = /(?<!\p{L})(?:aufgaben?|fallstudie|version|nr)[\s._-]*$/iu;
+/** „Termin 1-4“ gehört zu keinem einzelnen Termin. */
+const RANGE_FOLLOWS = /^\s*[-–]\s*\d/;
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+/** Ersetzt durch gleich viele Leerzeichen, damit Stellen im Text gültig bleiben. */
+function blank(text: string, start: number, end: number): string {
+  return text.slice(0, start) + ' '.repeat(end - start) + text.slice(end);
+}
+
+function withoutDateAndVersion(text: string): string {
+  let rest = text;
+  for (let date = findDate(rest); date; date = findDate(rest)) {
+    rest = blank(rest, date.start, date.end);
+  }
+  return rest.replace(/(?<![\p{L}\d])v\d+(?:\.\d+)*(?!\p{L})/giu, (match) =>
+    ' '.repeat(match.length),
+  );
+}
+
+/** Zusätze am Ende, hinter denen die Nummer stehen kann: „…_04_zusammenfassung“. */
+const TRAILING_ADDITIONS =
+  /[\s._-]+(?:zusammenfassung|l(?:ö|oe)sung(?:en)?|mitschrift|notizen|ki|\s)+\s*$/iu;
+
+function findNumber(basename: string): Found<number> | null {
+  const text = withoutDateAndVersion(basename);
+  const found = (match: RegExpExecArray, value: number): Found<number> | null => {
+    const digits = match[1]!;
+    const start = match.index + match[0].lastIndexOf(digits);
+    const end = start + digits.length;
+    if (RANGE_FOLLOWS.test(text.slice(end))) return null;
+    if (value < 1 || value > MAX_LESSON_NUMBER) return null;
+    return { value, start, end };
+  };
+  for (const pattern of NUMBER_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return found(match, Number(match[1]));
+  }
+  const roman = ROMAN_PATTERN.exec(text);
+  if (roman && ROMAN.includes(roman[1]!)) return found(roman, ROMAN.indexOf(roman[1]!) + 1);
+  const head = text.replace(TRAILING_ADDITIONS, '').trimEnd();
+  const loose = TRAILING_NUMBER.exec(head) ?? INNER_NUMBER.exec(head);
+  if (!loose || COUNTS_SOMETHING_ELSE.test(head.slice(0, loose.index))) return null;
+  return found(loose, Number(loose[1]));
+}
+
+const SLIDE_EXTENSIONS = new Set(['pdf', 'ppt', 'pptx', 'odp', 'key']);
+/** Bilder neben den Unterlagen sind Anhänge von Notizen. */
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp']);
+
+/** Die Art, die ein Name nennt. Bei „Vorlesung“ entscheidet die Endung. */
+function kindOfName(name: string, extension: string): MaterialKind | null {
+  for (const [kind, words] of KIND_WORDS) if (words.test(name)) return kind;
+  if (!LECTURE_WORDS.test(name)) return null;
+  return SLIDE_EXTENSIONS.has(extension) ? 'script' : 'notes';
+}
+
+/** Ob ein Ordner für eine Art von Unterlagen da ist, etwa „Skripte“ oder „Vorlesungen“. */
+export function isMaterialFolder(name: string): boolean {
+  return kindOfName(name.normalize('NFC'), 'md') !== null;
+}
+
+/**
+ * Liest Art, Nummer und Tag einer Unterlage aus ihrem Namen. Liegt sie in einem Unterordner, sagt
+ * der die Art: Was in „Klausur“ liegt, gehört zu keinem Termin, auch wenn es „Übung 3“ heißt.
+ */
+export function readMaterialName(file: MaterialFile): MaterialName {
+  // macOS zerlegt Umlaute in Dateinamen; ohne NFC fände „Übung“ sich dort nicht.
+  const basename = file.basename.normalize('NFC');
+  const [outer] = file.folders;
+  const kind = IMAGE_EXTENSIONS.has(file.extension)
+    ? null
+    : kindOfName(outer?.normalize('NFC') ?? basename, file.extension);
+  if (kind === null) return { kind: null, number: null, date: null };
+  return {
+    kind,
+    number: findNumber(basename)?.value ?? null,
+    date: findDate(basename)?.value ?? null,
+  };
+}
+
+/** Name mit Platzhaltern statt Nummer und Tag; Grundlage für Namen neuer Notizen. */
+export interface NamePattern {
+  /** `{n}` steht für die Nummer, `{d}` für den Tag. */
+  readonly pattern: string;
+  /** Stellen der Nummer, mit führenden Nullen aufgefüllt. */
+  readonly digits: number;
+  /** Tag und Monat zweistellig (`04.09.2026`). */
+  readonly paddedDate: boolean;
+}
+
+/** Zerlegt einen Namen in sein Muster; `null` ohne Nummer. */
+export function namePattern(basename: string): NamePattern | null {
+  const name = basename.normalize('NFC');
+  const number = findNumber(name);
+  if (!number) return null;
+  const date = findDate(name);
+  // Von hinten ersetzen, damit die vordere Stelle gültig bleibt.
+  const parts = [
+    { start: number.start, end: number.end, text: '{n}' },
+    ...(date ? [{ start: date.start, end: date.end, text: '{d}' }] : []),
+  ].sort((a, b) => b.start - a.start);
+  let pattern = name;
+  for (const { start, end, text } of parts) {
+    pattern = pattern.slice(0, start) + text + pattern.slice(end);
+  }
+  // Führende Nullen gehören zur Nummer, stehen aber davor.
+  const zeros = /0*(?=\{n\})/.exec(pattern)?.[0].length ?? 0;
+  pattern = pattern.replace(/0*\{n\}/, '{n}');
+  return {
+    pattern,
+    digits: zeros > 0 ? zeros + (number.end - number.start) : 1,
+    paddedDate: date === null || /^\d{2}\.\d{2}\.|^\d{4}/.test(name.slice(date.start, date.end)),
+  };
+}
+
+/** Wörter, die Art oder Reihenfolge nennen und deshalb kein Thema sind. */
+const NO_TOPIC = new RegExp(
+  String.raw`(?<!\p{L})(?:${LESSON_WORDS}|${PART_WORDS}|vorlesungen|slides|script|notizen|notes|summary|ki)(?:\s*\d{1,2})?(?![\p{L}\d])`,
+  'giu',
+);
+
+/** Was vom Namen einer Unterlage als Thema übrig bleibt; leer, wenn nichts bleibt. */
+export function topicOf(basename: string, folderName: string): string {
+  let rest = basename.normalize('NFC');
+  const number = findNumber(rest);
+  if (number) {
+    const before = rest.slice(0, number.start).replace(/(?<=^|[\s._-])0+$/, '');
+    rest = `${before.replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
+  }
+  rest = withoutDateAndVersion(rest)
+    .replaceAll('_', ' ')
+    .replace(NO_TOPIC, ' ')
+    .replace(/\s+/g, ' ');
+  const folder = folderName.normalize('NFC').toLowerCase();
+  const at = folder === '' ? -1 : rest.toLowerCase().indexOf(folder);
+  if (at >= 0) rest = `${rest.slice(0, at)} ${rest.slice(at + folder.length)}`;
+  return rest.replace(/\s+/g, ' ').replace(/^[\s.,:;–-]+|[\s.,:;–-]+$/g, '');
+}
