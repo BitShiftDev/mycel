@@ -50,7 +50,9 @@ export function noticeContainer(document: Document): HTMLElement {
  * Kurzer Hinweis am Fensterrand (`.notice`), reines DOM. Mit `action` bekommt er einen Knopf,
  * etwa „Rückgängig“: Harmlose Aktionen laufen sofort und bieten Rückgängig an, statt vorher zu
  * fragen (Leitlinie „Rückgängig statt Rückfrage“). Mit Knopf bleibt der Hinweis stehen, solange
- * die Maus darüber ist oder der Knopf den Fokus hat, damit man ihn sicher erreicht.
+ * die Maus darüber ist oder der Knopf den Fokus hat, damit man ihn sicher erreicht. Verschwindet
+ * der Hinweis samt fokussiertem Knopf, geht der Fokus dorthin zurück, wo er vorher war; ein offener
+ * Dialog bliebe sonst ohne Fokus, und Tippen ginge ins Leere.
  */
 export function showNotice(
   document: Document,
@@ -70,11 +72,16 @@ export function showNotice(
   noticeContainer(document).append(containerEl);
 
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let previousFocus: EventTarget | null = null;
   const hide = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
     const stackEl = containerEl.parentElement;
+    const hadFocus = containerEl.contains(document.activeElement);
     containerEl.remove();
+    const previous = previousFocus as HTMLElement | null;
+    previousFocus = null;
+    if (hadFocus && previous?.isConnected) previous.focus({ preventScroll: true });
     if (stackEl && stackEl.childElementCount === 0) stackEl.remove();
   };
   const duration = options.duration ?? DEFAULT_NOTICE_DURATION;
@@ -108,7 +115,13 @@ export function showNotice(
     containerEl.append(actionsEl);
     containerEl.addEventListener('mouseenter', pause);
     containerEl.addEventListener('mouseleave', start);
-    containerEl.addEventListener('focusin', pause);
+    containerEl.addEventListener('focusin', (event) => {
+      pause();
+      // Von einem Knopf zum anderen: Gemerkt bleibt, was vor dem Hinweis den Fokus hatte.
+      if (!containerEl.contains(event.relatedTarget as Node | null)) {
+        previousFocus = event.relatedTarget;
+      }
+    });
     containerEl.addEventListener('focusout', start);
   }
   if (!secondaryAction || secondaryAction.keepOpen) containerEl.addEventListener('click', hide);

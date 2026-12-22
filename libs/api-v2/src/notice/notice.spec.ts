@@ -87,6 +87,36 @@ describe('showNotice', () => {
     expect(containerEl.isConnected).toBe(false);
   });
 
+  it('gibt den Fokus nach dem Klick auf einen Knopf dorthin zurück, wo er vorher war', () => {
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    const { containerEl } = showNotice(document, 'Ansehen?', {
+      duration: 0,
+      action: { label: 'Ja', run: () => undefined },
+      secondaryAction: { label: 'Nein', run: () => undefined },
+    });
+    const [no, yes] = containerEl.querySelectorAll<HTMLButtonElement>('.notice-action');
+    no?.focus();
+    yes?.focus();
+    yes?.click();
+    expect(containerEl.isConnected).toBe(false);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('lässt den Fokus beim Ausblenden in Ruhe, wenn er nicht im Hinweis liegt', () => {
+    const [first, second] = [document.createElement('input'), document.createElement('input')];
+    document.body.append(first, second);
+    first.focus();
+    const notice = showNotice(document, 'Entfernt', {
+      action: { label: 'Rückgängig', run: () => undefined },
+    });
+    notice.containerEl.querySelector('button')?.focus();
+    second.focus();
+    notice.hide();
+    expect(document.activeElement).toBe(second);
+  });
+
   it('setzt Myko klein und still vor den Text, ohne Pose keinen', () => {
     const plain = showNotice(document, 'Ohne');
     expect(plain.containerEl.querySelector('.mycel-mascot')).toBeNull();

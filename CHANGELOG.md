@@ -85,6 +85,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   der beim Überfahren erscheint, oder mit den Befehlen „Abschnitt auf- oder zuklappen“, „Alle
   Abschnitte zuklappen“ und „Alle Abschnitte aufklappen“. Der Platzhalter nennt, wie viele Zeilen
   verborgen sind. Mycel merkt sich die Faltung je Notiz auf diesem Gerät, nicht im Vault.
+- Ein Klick auf einen Knopf in einem Hinweis nimmt einem offenen Dialog nicht mehr den Fokus. Bisher
+  ließ sich etwa im Quick Switcher danach nicht weitertippen.
 
 ### Neue Versionen
 
