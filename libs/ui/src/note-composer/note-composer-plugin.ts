@@ -18,7 +18,8 @@ import { CorePluginSettingTab } from '../settings/core-plugin-setting-tab';
 import { registerLeafMenuItems } from '../workspace/leaf-menu-items';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { addStatusBarButton } from '../workspace/status-bar-button';
-import { ExtractModal, MergeTargetModal } from './note-composer-modals';
+
+type Modals = typeof import('./note-composer-modals');
 
 /** ID wie beim Kern-Plugin; zugleich Name der Einstellungsdatei `note-composer.json`. */
 export const NOTE_COMPOSER_ID = 'note-composer';
@@ -98,39 +99,53 @@ export const noteComposerPlugin: CorePlugin = (() => {
         }
       };
 
+      /** Die Dialoge lädt erst der erste Aufruf, damit das Startbundle klein bleibt. */
+      const openModal = (create: (modals: Modals) => { open(): unknown }) =>
+        void import('./note-composer-modals')
+          .then((modals) => (workspace ? create(modals).open() : undefined))
+          .catch((error: unknown) =>
+            showError(document, 'Der Dialog ließ sich nicht öffnen', error),
+          );
+
       const merge = (source: VaultFile) => {
         const title = source.basename;
-        void new MergeTargetModal(workbench, vault, source, (target, prepend) =>
-          run(
-            'Zusammenführen ist gescheitert',
-            (result) => `„${title}“ in „${result.file.basename}“ eingefügt.`,
-            (host) => mergeNotes(host, source, target, { prepend }),
-            (result, current) => showNote(current, result.file),
-          ),
-        ).open();
+        openModal(
+          ({ MergeTargetModal }) =>
+            new MergeTargetModal(workbench, vault, source, (target, prepend) =>
+              run(
+                'Zusammenführen ist gescheitert',
+                (result) => `„${title}“ in „${result.file.basename}“ eingefügt.`,
+                (host) => mergeNotes(host, source, target, { prepend }),
+                (result, current) => showNote(current, result.file),
+              ),
+            ),
+        );
       };
 
       const extract = (view: MarkdownView, range: { from: number; to: number }, name: string) => {
         const source = view.file;
         if (!source) return;
         const text = view.getViewData().slice(range.from, range.to);
-        void new ExtractModal(workbench, vault, source, name, (target: ExtractTarget) => {
-          // Während der Dialog offen war, kann sich die Datei von außen geändert haben.
-          if (view.file !== source || view.getViewData().slice(range.from, range.to) !== text) {
-            showError(document, 'Auslagern ist gescheitert', 'Die Notiz hat sich geändert.');
-            return;
-          }
-          const templates = templatesSettingsFromJson(config.pluginOptions('templates'));
-          return run(
-            'Auslagern ist gescheitert',
-            (result) => `Nach „${result.file.basename}“ ausgelagert.`,
-            (host) =>
-              extractSelection(host, source, range, target, {
-                settings: settings(),
-                formats: templates,
-              }),
-          );
-        }).open();
+        openModal(
+          ({ ExtractModal }) =>
+            new ExtractModal(workbench, vault, source, name, (target: ExtractTarget) => {
+              // Während der Dialog offen war, kann sich die Datei von außen geändert haben.
+              if (view.file !== source || view.getViewData().slice(range.from, range.to) !== text) {
+                showError(document, 'Auslagern ist gescheitert', 'Die Notiz hat sich geändert.');
+                return;
+              }
+              const templates = templatesSettingsFromJson(config.pluginOptions('templates'));
+              return run(
+                'Auslagern ist gescheitert',
+                (result) => `Nach „${result.file.basename}“ ausgelagert.`,
+                (host) =>
+                  extractSelection(host, source, range, target, {
+                    settings: settings(),
+                    formats: templates,
+                  }),
+              );
+            }),
+        );
       };
       const extractCurrentSelection = () => {
         const view = selecting();

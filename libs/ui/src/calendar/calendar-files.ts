@@ -1,0 +1,89 @@
+import { availableChildPath, readCurrent, type VaultChanges, type Workspace } from '@mycel/api-v2';
+import { VaultFile, VaultFolder, type Vault } from '@mycel/core';
+import { mergeCalendars, parseCalendar, sharesEvents } from '@mycel/core/calendar';
+import { filesUnder } from '../folder-page/folder-content';
+import { nameInVault } from '../inbox/inbox-import';
+
+/** So heißt der Ordner, den Mycel für Kalender anlegt. */
+export const CALENDAR_FOLDER_NAME = 'Kalender';
+/** Ordner, die schon Kalender enthalten können, auch nummerierte wie „03 Kalender“. */
+const CALENDAR_NAMES = /^(?:\d{1,3}[\s._-]*)?(?:kalender|calendars?)$/i;
+
+/** Der Ordner oben im Vault, dessen `.ics`-Dateien der Kalender zeigt; `null`, wenn er fehlt. */
+export function findCalendarFolder(vault: Vault): VaultFolder | null {
+  const own = vault.getFolder(CALENDAR_FOLDER_NAME);
+  if (own) return own;
+  return (
+    vault.root.children.find(
+      (child): child is VaultFolder =>
+        child instanceof VaultFolder && CALENDAR_NAMES.test(child.name),
+    ) ?? null
+  );
+}
+
+export function isCalendarFile(file: VaultFile): boolean {
+  return file.extension.toLowerCase() === 'ics';
+}
+
+/** Alle Kalender in der Reihenfolge des Dateibaums; jede Datei ist einer. */
+export function calendarFiles(vault: Vault): VaultFile[] {
+  const folder = findCalendarFolder(vault);
+  return folder ? filesUnder(folder, isCalendarFile) : [];
+}
+
+export interface CalendarImport {
+  readonly file: VaultFile;
+  /** Ob die Datei neu entstand oder ein vorhandener Kalender die Termine bekam. */
+  readonly created: boolean;
+  readonly added: number;
+  readonly changed: number;
+}
+
+/**
+ * Legt eine Kalenderdatei als Kopie in den Vault. Gibt es den Kalender schon, erkennbar an einem
+ * gemeinsamen Termin oder am Namen, kommen die Termine dort hinein, statt sich zu verdoppeln.
+ */
+export async function importCalendar(
+  vault: Vault,
+  workspace: Workspace,
+  changes: VaultChanges,
+  source: File,
+): Promise<CalendarImport> {
+  const text = await source.text();
+  const { name, eventCount } = parseCalendar(text);
+  if (eventCount === 0) throw new Error('Darin stehen keine Termine.');
+  // Der Name aus der Datei sagt mehr als „basic.ics“; beim zweiten Herunterladen hängt der Browser
+  // eine Nummer an.
+  const fileName = name ?? source.name.replace(/\.[^.]*$/, '').replace(/ ?\(\d+\)$/, '');
+  const { base } = nameInVault(`${fileName}.ics`);
+
+  const existing = await findSameCalendar(vault, workspace, text, base);
+  if (existing) {
+    const merged = mergeCalendars(existing.text, text);
+    await changes.modify(existing.file, merged.text);
+    return { ...merged, file: existing.file, created: false };
+  }
+  const folder = findCalendarFolder(vault) ?? (await changes.createFolder(CALENDAR_FOLDER_NAME));
+  const file = await changes.create(availableChildPath(folder, base, '.ics'), text);
+  return { file, created: true, added: eventCount, changed: 0 };
+}
+
+async function findSameCalendar(
+  vault: Vault,
+  workspace: Workspace,
+  text: string,
+  base: string,
+): Promise<{ readonly file: VaultFile; readonly text: string } | null> {
+  let sameName: { file: VaultFile; text: string } | null = null;
+  for (const file of calendarFiles(vault)) {
+    const current = await readCurrent(vault, workspace, file);
+    try {
+      if (sharesEvents(current, text)) return { file, text: current };
+    } catch {
+      // Eine beschädigte Datei bleibt, wie sie ist; der Kalender nennt sie dem Nutzer.
+      continue;
+    }
+    if (file.basename.toLowerCase() === base.toLowerCase()) sameName = { file, text: current };
+  }
+  return sameName;
+}

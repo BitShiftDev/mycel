@@ -8,6 +8,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import {
+  CALENDAR_VIEW_TYPE,
   flattenBookmarks,
   INBOX_VIEW_TYPE,
   isFolderBookmark,
@@ -17,10 +18,11 @@ import {
 } from '@mycel/api-v2';
 import { BookmarkOpener } from '../bookmarks/bookmark-opener';
 import { bookmarkDetail, bookmarkIcon, bookmarkTitle } from '../bookmarks/bookmark-display';
+import { OPEN_CALENDAR_COMMAND } from '../calendar/calendar-plugin';
 import { NEW_NOTE_COMMAND } from '../file-explorer/file-explorer-plugin';
 import { Icon } from '../icons/icon';
 import { countInboxFiles } from '../inbox/inbox-folder';
-import { carriesFiles, droppedFiles } from '../inbox/inbox-import';
+import { carriesFiles, droppedFiles } from '../inbox/dropped-files';
 import { OPEN_INBOX_COMMAND } from '../inbox/inbox-plugin';
 import { SEARCH_FIELD_COMMAND } from '../search-field/search-field-plugin';
 import { VaultSession } from '../session/vault-session';
@@ -32,7 +34,7 @@ export const MAX_PINNED = 6;
 const BOOKMARKS_COMMAND = 'bookmarks:open';
 
 /**
- * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute, Eingang und die
+ * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute, Kalender, Eingang und die
  * Lesezeichen als „Angeheftet“, alles mit Text statt nur mit Symbol. Darunter folgen in derselben
  * Spalte die Tabs der linken Seitenleiste und die Knöpfe der Ribbon-Leiste; deren DOM bleibt für
  * Plugins, wie es ist, design.css ordnet es nur anders an.
@@ -61,6 +63,15 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
     >
       <span myIcon="calendar" aria-hidden="true"></span>
       <span class="mycel-nav-row-title">Heute</span>
+    </button>
+    <button
+      type="button"
+      class="mycel-nav-row mod-calendar"
+      [class.is-active]="openPage() === calendarPage"
+      (click)="run(calendarCommand)"
+    >
+      <span myIcon="calendar-days" aria-hidden="true"></span>
+      <span class="mycel-nav-row-title">Kalender</span>
     </button>
     <button
       type="button"
@@ -118,9 +129,11 @@ export class Navigation {
   protected readonly searchCommand = SEARCH_FIELD_COMMAND;
   protected readonly newNoteCommand = NEW_NOTE_COMMAND;
   protected readonly todayCommand = OPEN_TODAY_PAGE_COMMAND;
+  protected readonly calendarCommand = OPEN_CALENDAR_COMMAND;
   protected readonly inboxCommand = OPEN_INBOX_COMMAND;
   protected readonly bookmarksCommand = BOOKMARKS_COMMAND;
   protected readonly todayPage = TODAY_VIEW_TYPE;
+  protected readonly calendarPage = CALENDAR_VIEW_TYPE;
   protected readonly inboxPage = INBOX_VIEW_TYPE;
 
   protected readonly title = bookmarkTitle;

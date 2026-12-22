@@ -24,7 +24,7 @@ import { VaultSession } from '../session/vault-session';
 import { collectPlaces } from './filing-places';
 import { InboxActions, targetPath, type Filing } from './inbox-actions';
 import { findInboxFolder, INBOX_FOLDER_NAME } from './inbox-folder';
-import { carriesFiles, droppedFiles } from './inbox-import';
+import { carriesFiles, droppedFiles } from './dropped-files';
 
 /** Längere Listen zeigen den Rest erst auf Wunsch. */
 const MAX_ROWS = 100;
