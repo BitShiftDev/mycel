@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { findGit } from './git';
+import { isOfflineError } from '@mycel/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { findGit, Git } from './git';
 import { describeGitFailure, GIT_MISSING, GitError } from './git-errors';
 
 describe('findGit', () => {
@@ -21,7 +22,29 @@ describe('findGit', () => {
   });
 });
 
+describe('networkEnvironment', () => {
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('verbietet Anmeldefenster nur, wenn niemand den Sync angestoßen hat', async () => {
+    vi.stubEnv('GIT_SSH_COMMAND', 'ssh -i eigener');
+    const git = new Git('.');
+    expect(await git.networkEnvironment({ isUnattended: true })).toEqual({
+      GCM_INTERACTIVE: 'never',
+    });
+    expect(await git.networkEnvironment()).toEqual({});
+  });
+});
+
 describe('describeGitFailure', () => {
+  it('erkennt fehlendes Netz auch noch hinter IPC, eine abgelehnte Anmeldung nicht', () => {
+    const overIpc = (output: string) =>
+      new Error(
+        `Error invoking remote method 'mycel:sync:prepare': GitError: ${describeGitFailure(output)}`,
+      );
+    expect(isOfflineError(overIpc('fatal: Could not resolve host: github.com'))).toBe(true);
+    expect(isOfflineError(overIpc('fatal: Authentication failed for x'))).toBe(false);
+  });
+
   it.each([
     [
       "fatal: could not read Username for 'https://github.com': terminal prompts disabled",

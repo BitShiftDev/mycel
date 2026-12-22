@@ -24,7 +24,7 @@ export interface WindowCloseGuardOptions {
   readonly ipcMain: GuardIpcMain;
   /**
    * Wie lange der Main-Prozess auf den Renderer wartet, bevor das Fenster trotzdem schließt: Ein
-   * hängender Renderer darf die App nicht festhalten.
+   * hängender Renderer darf die App nicht festhalten. `closeProgress` lässt die Zeit neu beginnen.
    */
   readonly timeoutMs?: number;
   /**
@@ -73,6 +73,17 @@ export function guardWindowClose(window: GuardedWindow, options: WindowCloseGuar
     });
   };
 
+  const wait = (): void => {
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(() => {
+      options.onTimeout?.();
+      finish();
+    }, timeoutMs);
+  };
+
+  ipcMain.on(VAULT_CHANNELS.closeProgress, (event) => {
+    if (state === 'waiting' && timer !== null && event.sender.id === window.webContents.id) wait();
+  });
   // Einmal anmelden: Bei „nein“ in der Rückfrage bleibt das Fenster offen und schließt später erneut.
   ipcMain.on(VAULT_CHANNELS.closeReady, onReady);
 
@@ -82,10 +93,7 @@ export function guardWindowClose(window: GuardedWindow, options: WindowCloseGuar
     if (state === 'waiting') return;
     if (window.webContents.isDestroyed()) return finish();
     state = 'waiting';
-    timer = setTimeout(() => {
-      options.onTimeout?.();
-      finish();
-    }, timeoutMs);
+    wait();
     window.webContents.send(VAULT_CHANNELS.closeRequest);
   });
 }

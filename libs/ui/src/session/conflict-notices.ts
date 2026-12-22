@@ -1,5 +1,6 @@
 import { showNotice, type Workspace } from '@mycel/api-v2';
 import type { Unsubscribe, Vault } from '@mycel/core';
+import { showConflicts } from '../sync/show-conflicts';
 
 /**
  * Sagt Bescheid, wenn beim Speichern eine Konfliktkopie entstanden ist oder eine gelöschte Notiz
@@ -28,8 +29,8 @@ export function conflictNotices(
       {
         duration: 0,
         action: {
-          label: 'Daneben öffnen',
-          run: () => void workspace.openFileOrSystem(copy.path, 'split').catch(onError),
+          label: 'Vergleichen',
+          run: () => void showConflicts(workspace, copy.path).catch(onError),
         },
       },
     );

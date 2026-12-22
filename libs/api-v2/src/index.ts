@@ -500,7 +500,7 @@ export {
 } from './file-explorer/heading-rename';
 export { entryLabel, sortedChildren } from './file-explorer/sort-entries';
 export { fileNameForTitle, firstHeadingText, headingFileName } from './file-explorer/heading-title';
-export { isMediaExtension } from './markdown/media-types';
+export { IMAGE_TYPES, isMediaExtension } from './markdown/media-types';
 export { toggleTaskInText } from './markdown/toggle-task';
 export {
   availableChildPath,

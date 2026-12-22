@@ -15,6 +15,7 @@ import {
   calendarPlugin,
   canvasPlugin,
   commandPalettePlugin,
+  conflictsPlugin,
   contextPlugin,
   CORE_PLUGINS,
   dailyNotesPlugin,
@@ -154,6 +155,8 @@ export const appConfig: ApplicationConfig = {
         workspacesPlugin,
         // Abgleich mit anderen Geräten, nur in Vaults mit Git-Repository.
         syncPlugin,
+        // Zwei Fassungen einer Datei nebeneinander; auch ohne Sync.
+        conflictsPlugin,
         // „Über Mycel“ als letzter eigener Tab vor den Community-Plugins.
         issueReportPlugin,
         createCommunityPluginsPlugin({

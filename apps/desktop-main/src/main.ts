@@ -353,7 +353,7 @@ function start(): void {
     onWatchError: (error) => console.error('Vault-Beobachtung fehlgeschlagen:', error),
   });
 
-  // Abgleich mit anderen Geräten über das installierte Git, nur auf Klick.
+  // Abgleich mit anderen Geräten über das installierte Git; wann, entscheidet der Renderer.
   registerSyncIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id), creationTimes });
 
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).

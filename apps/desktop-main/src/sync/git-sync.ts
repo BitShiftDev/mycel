@@ -4,6 +4,7 @@ import {
   type SyncConflict,
   type SyncPrepared,
   type SyncSkipped,
+  type SyncStepOptions,
   type SyncTarget,
   type VaultChange,
   type VaultSyncTransport,
@@ -122,14 +123,14 @@ export class GitSync implements VaultSyncTransport {
     });
   }
 
-  prepare(): Promise<SyncPrepared> {
+  prepare(options: SyncStepOptions = {}): Promise<SyncPrepared> {
     return this.exclusive(async () => {
       this.prepared = null;
       const place = await this.locate();
       await this.checkReady(place);
       const { saved, skipped } = await this.commitChanges();
       const local = await this.commitAt('HEAD');
-      const remote = await this.fetch(place);
+      const remote = await this.fetch(place, options);
       const merged = await this.combine(place, local, remote);
       this.prepared = { place, local, remote, target: merged.target };
       return { saved, skipped, conflicts: merged.conflicts, kept: merged.kept };
@@ -156,7 +157,7 @@ export class GitSync implements VaultSyncTransport {
     });
   }
 
-  publish(): Promise<'published' | 'outdated'> {
+  publish(options: SyncStepOptions = {}): Promise<'published' | 'outdated'> {
     return this.exclusive(async () => {
       const { place, target, remote } = this.requirePrepared();
       if (target === null || target === remote) return 'published';
@@ -166,7 +167,7 @@ export class GitSync implements VaultSyncTransport {
       try {
         await this.git.run(
           ['push', '--porcelain', ...upstream, place.remote, `${source}:${place.remoteRef}`],
-          { env: await this.git.networkEnvironment(), timeout: NETWORK_TIMEOUT_MS },
+          { env: await this.git.networkEnvironment(options), timeout: NETWORK_TIMEOUT_MS },
         );
         return 'published';
       } catch (error) {
@@ -428,7 +429,7 @@ export class GitSync implements VaultSyncTransport {
 
   // --- Stand der anderen holen und zusammenführen ----------------------------------------------
 
-  private async fetch(place: Place): Promise<string | null> {
+  private async fetch(place: Place, options: SyncStepOptions): Promise<string | null> {
     try {
       await this.git.run(
         [
@@ -438,7 +439,7 @@ export class GitSync implements VaultSyncTransport {
           place.remote,
           `+${place.remoteRef}:${REMOTE_REF}`,
         ],
-        { env: await this.git.networkEnvironment(), timeout: NETWORK_TIMEOUT_MS },
+        { env: await this.git.networkEnvironment(options), timeout: NETWORK_TIMEOUT_MS },
       );
     } catch (error) {
       // Auf dem Server fehlt der Branch noch, etwa in einem neuen Repository.

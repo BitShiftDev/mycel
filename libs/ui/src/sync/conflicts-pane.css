@@ -1,0 +1,204 @@
+/* Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.workspace-leaf-content[data-type='conflicts'] > .view-content {
+  padding: 0;
+  container-type: inline-size;
+}
+
+.mycel-conflicts {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 4fr;
+  height: 100%;
+  font-size: 0.875rem;
+}
+
+.mycel-conflicts-empty {
+  grid-column: 1 / -1;
+  padding: 24px;
+  color: var(--text-muted);
+}
+
+.mycel-conflicts-list {
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--background-modifier-border);
+}
+
+.mycel-conflicts-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mycel-conflicts button {
+  cursor: pointer;
+}
+
+.mycel-conflicts .mycel-conflicts-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  text-align: start;
+}
+
+.mycel-conflicts .mycel-conflicts-item:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mycel-conflicts .mycel-conflicts-item.is-active {
+  background: var(--background-modifier-active-hover);
+}
+
+.mycel-conflicts-item > span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mycel-conflicts-detail {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.mycel-conflicts-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 12px;
+}
+
+.mycel-conflicts-actions,
+.mycel-conflicts-take {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mycel-conflicts :is(.mycel-conflicts-actions, .mycel-conflicts-take) button {
+  padding: 6px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.mycel-conflicts .mycel-conflicts-take button {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+}
+
+.mycel-conflicts :is(.mycel-conflicts-actions, .mycel-conflicts-take) button:hover {
+  background: var(--interactive-hover);
+}
+
+.mycel-conflicts .mycel-conflicts-actions button.mod-cta {
+  border-color: transparent;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.mycel-conflicts button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mycel-conflicts button:focus-visible {
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
+  outline-offset: 1px;
+}
+
+/* Zwei Spalten; jede Stelle steht links und rechts auf derselben Höhe. */
+.mycel-conflicts-sides {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: start;
+  column-gap: 12px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mycel-conflicts-sides h3 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--background-primary);
+  font-size: 0.8125rem;
+}
+
+.mycel-conflicts-sides pre {
+  margin: 0;
+  padding: 0 8px;
+  background: none;
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mycel-conflicts-change {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block: 6px;
+  border-radius: var(--radius-s);
+}
+
+.mycel-conflicts-change > :not(pre) {
+  padding-inline: 8px;
+}
+
+.mycel-conflicts-change.mod-mine {
+  background: color-mix(in oklab, var(--text-success) 16%, transparent);
+}
+
+.mycel-conflicts-change.mod-theirs {
+  background: color-mix(in oklab, var(--text-warning) 16%, transparent);
+}
+
+.mycel-conflicts-gap {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--text-muted);
+}
+
+.mycel-conflicts-file {
+  padding: 8px;
+}
+
+.mycel-conflicts-file img {
+  display: block;
+  max-width: 100%;
+  margin-block-end: 8px;
+}
+
+/* In schmalen Bereichen steht die Liste oben. */
+@container (max-width: 640px) {
+  .mycel-conflicts {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 4fr);
+  }
+
+  .mycel-conflicts-list {
+    border-block-end: 1px solid var(--background-modifier-border);
+    border-inline-end: none;
+  }
+}

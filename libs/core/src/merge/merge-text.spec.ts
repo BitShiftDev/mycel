@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conflictPath } from './conflict-name';
+import { conflictPath, parseConflictPath } from './conflict-name';
 import { diffLines, textChanges } from './line-diff';
 import { keepMine, mergeText } from './merge-text';
 
@@ -154,5 +154,23 @@ describe('conflictPath', () => {
     expect(conflictPath('a.md', ' ', day)).toContain('dieses Gerät');
     const long = conflictPath(`x/${'ä'.repeat(125)}.md`, 'Laptop', day, 12);
     expect(new TextEncoder().encode(long.slice(2)).byteLength).toBeLessThanOrEqual(255);
+  });
+});
+
+describe('parseConflictPath', () => {
+  it.each([
+    ['Ordner/Notiz.md', 'Timos Laptop (alt)', 1],
+    ['a.tar.gz', 'PC', 2],
+    ['LICENSE', 'PC, Büro', 1],
+    [conflictPath('Notiz.md', 'Handy', new Date(2026, 0, 2)), 'PC', 3],
+  ])('liest zurück, was conflictPath aus %j macht', (original, device, attempt) => {
+    const path = conflictPath(original, device, new Date(2026, 11, 22), attempt);
+    expect(parseConflictPath(path)).toEqual({ original, device, day: '2026-12-22' });
+  });
+
+  it('hält andere Namen nicht für Konflikte', () => {
+    for (const path of ['Notiz.md', 'Der (Konflikt, damals).md', 'Notiz (Konflikt, PC, bald).md']) {
+      expect(parseConflictPath(path)).toBeNull();
+    }
   });
 });

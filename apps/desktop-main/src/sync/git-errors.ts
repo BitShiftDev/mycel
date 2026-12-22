@@ -1,3 +1,5 @@
+import { SYNC_OFFLINE } from '@mycel/core';
+
 /** Ein gescheiterter Aufruf von Git, mit der Meldung für den Nutzer. */
 export class GitError extends Error {
   /** Was Git selbst gesagt hat, für die Konsole und für Entscheidungen im Ablauf. */
@@ -36,7 +38,7 @@ const KNOWN: readonly { readonly test: RegExp; readonly text: string }[] = [
   },
   {
     test: /could not resolve host|failed to connect|couldn't connect|connection (?:timed out|refused|reset)|network is unreachable|no route to host|operation timed out|operation too slow|could not read from remote repository/i,
-    text: 'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Rechner gesichert; synchronisiere noch einmal, wenn du wieder Netz hast.',
+    text: SYNC_OFFLINE,
   },
   {
     test: /GH001|exceeds .*file size limit|file is too large/i,

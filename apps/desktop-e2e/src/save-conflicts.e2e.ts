@@ -55,9 +55,10 @@ test('Speichern führt fremde Änderungen zusammen und bewahrt widersprüchliche
     expect(await readFile(path.join(root, copies[0]!), 'utf8')).toBe('Oben fremd\n\nGanz anders');
     await expect(explorer.locator(`[data-path="${copies[0]}"]`)).toBeVisible();
     if (process.env['MYCEL_SHOT']) await window.screenshot({ path: process.env['MYCEL_SHOT'] });
-    await notice.getByRole('button', { name: 'Daneben öffnen' }).click();
-    await expect(editor).toHaveCount(2);
-    await expect(editor.last()).toContainText('Ganz anders');
+    await notice.getByRole('button', { name: 'Vergleichen' }).click();
+    const conflicts = window.locator('.mycel-conflicts');
+    await expect(conflicts.locator('.mod-mine')).toHaveText('Unten eigen! Mehr');
+    await expect(conflicts.locator('.mod-theirs pre')).toHaveText('Ganz anders');
 
     // Das Austauschen der Datei hinterlässt nichts und ändert „Erstellt“ nicht.
     expect((await readdir(root)).filter((name) => name.endsWith('.tmp'))).toEqual([]);

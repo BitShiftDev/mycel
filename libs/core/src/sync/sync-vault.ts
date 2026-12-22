@@ -1,5 +1,5 @@
 import type { Vault } from '../vault/vault';
-import type { SyncConflict, SyncSkipped, VaultSyncTransport } from './vault-sync';
+import type { SyncConflict, SyncSkipped, SyncStepOptions, VaultSyncTransport } from './vault-sync';
 
 /** So oft beginnt ein Abgleich von vorn, wenn andere Geräte gleichzeitig hochladen. */
 const MAX_ROUNDS = 4;
@@ -15,7 +15,7 @@ export interface SyncReport {
   readonly skipped: readonly SyncSkipped[];
 }
 
-export interface SyncOptions {
+export interface SyncOptions extends SyncStepOptions {
   /** Gibt `true` zurück, sobald kein weiterer Schritt mehr beginnen soll (Vault geschlossen). */
   readonly isCancelled?: () => boolean;
 }
@@ -33,6 +33,7 @@ export async function syncVault(
   options: SyncOptions = {},
 ): Promise<SyncReport | null> {
   const isCancelled = options.isCancelled ?? (() => false);
+  const step: SyncStepOptions = { isUnattended: options.isUnattended ?? false };
   const conflicts: SyncConflict[] = [];
   const kept = new Set<string>();
   const received = new Set<string>();
@@ -40,7 +41,7 @@ export async function syncVault(
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     if (isCancelled()) return null;
-    const prepared = await transport.prepare();
+    const prepared = await transport.prepare(step);
     sent += prepared.saved;
     conflicts.push(...prepared.conflicts);
     for (const path of prepared.kept) kept.add(path);
@@ -54,7 +55,7 @@ export async function syncVault(
     });
 
     if (isCancelled()) return null;
-    if ((await transport.publish()) === 'published') {
+    if ((await transport.publish(step)) === 'published') {
       // Konfliktkopien zählen nicht als empfangen, sie werden eigens genannt.
       for (const { copy } of conflicts) received.delete(copy);
       return {
