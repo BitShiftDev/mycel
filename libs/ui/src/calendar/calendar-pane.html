@@ -8,6 +8,9 @@
   <header class="mycel-calendar-header">
     <h1>Kalender</h1>
     <div class="mycel-calendar-buttons">
+      <button type="button" class="mycel-calendar-button mod-cta" (click)="createEvent()">
+        Neuer Termin
+      </button>
       <button type="button" class="mycel-calendar-button" (click)="askForLink()">
         Kalender abonnieren
       </button>
@@ -62,6 +65,18 @@
         </small>
       </p>
     </form>
+  }
+
+  @if (editing(); as form) {
+    @if (form.entry === null) {
+      <my-event-form
+        [draft]="form.draft"
+        [heading]="form.heading"
+        [isBusy]="isBusy()"
+        (saved)="saveEvent(form, $event)"
+        (cancelled)="closeEvent()"
+      />
+    }
   }
 
   @if (calendars().length > 0) {
@@ -173,14 +188,28 @@
                       }
                     </span>
                   </button>
-                  @if (openEntry() === entry.id) {
+                  @let form = editing();
+                  @if (form && form.entry === entry.id) {
+                    <my-event-form
+                      [draft]="form.draft"
+                      [heading]="form.heading"
+                      [canRepeat]="form.place?.recurrence === null"
+                      [isBusy]="isBusy()"
+                      (saved)="saveEvent(form, $event)"
+                      (cancelled)="closeEvent()"
+                    />
+                  } @else if (openEntry() === entry.id) {
                     <div class="mycel-calendar-details">
                       <p>
                         {{ fullTime(entry.occurrence)
                         }}{{ entry.occurrence.recurring ? ', wiederholt sich' : '' }}
                       </p>
                       <p>
-                        <small>Kalender „{{ entry.calendar }}“</small>
+                        <small
+                          >Kalender „{{ entry.calendar.basename }}“{{
+                            entry.isReadOnly ? ', abonniert und deshalb nicht änderbar' : ''
+                          }}</small
+                        >
                       </p>
                       @if (entry.occurrence.description) {
                         <p class="mycel-calendar-description">{{ entry.occurrence.description }}</p>
@@ -189,6 +218,24 @@
                         <a class="external-link" [href]="link" target="_blank" rel="noopener">{{
                           link
                         }}</a>
+                      }
+                      @if (!entry.isReadOnly) {
+                        <div class="mycel-calendar-buttons">
+                          <button
+                            type="button"
+                            class="mycel-calendar-button"
+                            (click)="editEvent(entry, $event)"
+                          >
+                            Ändern
+                          </button>
+                          <button
+                            type="button"
+                            class="mycel-calendar-button"
+                            (click)="deleteEvent(entry, $event)"
+                          >
+                            Löschen
+                          </button>
+                        </div>
                       }
                     </div>
                   }
@@ -209,9 +256,9 @@
       <span [myIcon]="'calendar-days'" aria-hidden="true"></span>
       <strong>Noch kein Kalender</strong>
       <p>
-        Zieh eine Kalenderdatei (.ics) hierher oder wähle sie aus. Mycel legt eine Kopie in den
-        Ordner „{{ folderName() }}“, das Original bleibt. Mit einem webcal-Link hält Mycel den
-        Kalender von selbst aktuell.
+        Trag einen eigenen Termin ein, zieh eine Kalenderdatei (.ics) hierher oder wähle sie aus.
+        Mycel legt eine Kopie in den Ordner „{{ folderName() }}“, das Original bleibt. Mit einem
+        webcal-Link hält Mycel den Kalender von selbst aktuell.
       </p>
       <button
         type="button"

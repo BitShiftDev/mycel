@@ -50,6 +50,10 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Kalender abonnieren: Unter „Kalender abonnieren“ einen Link mit webcal:// oder https:// einfügen.
   Mycel ruft die Termine beim Start, danach stündlich und auf Knopfdruck ab; ohne Netz siehst du den
   letzten Stand. Der Link bleibt im Schlüsselbund des Geräts und kommt nicht in den Vault.
+- Eigene Termine: „Neuer Termin“ im Kalender trägt Termine ein, auch ganztägig und als Serie. Ändern
+  und löschen geht für einen einzelnen Tag oder die ganze Serie, mit „Rückgängig“. Sie stehen als
+  gewöhnliche Kalenderdatei in „Kalender/Eigene Termine.ics“. Abonnierte Kalender bleiben
+  unverändert.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.

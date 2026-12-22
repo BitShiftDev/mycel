@@ -1,0 +1,110 @@
+<form [attr.aria-label]="heading()" (submit)="save($event)" (keydown.escape)="cancelled.emit()">
+  <h2>{{ heading() }}</h2>
+  <label class="mod-wide">
+    Titel
+    <input
+      #titleInput
+      type="text"
+      autocomplete="off"
+      [value]="model().title"
+      (input)="set('title', $event)"
+    />
+  </label>
+  <label class="mod-check">
+    <input
+      #allDayInput
+      type="checkbox"
+      [checked]="model().allDay"
+      (change)="setAllDay(allDayInput.checked)"
+    />
+    Ganztägig
+  </label>
+  <fieldset (change)="moveEnd()">
+    <legend>Beginn</legend>
+    <input
+      type="date"
+      aria-label="Tag des Beginns"
+      [value]="model().startDay"
+      (input)="set('startDay', $event)"
+    />
+    @if (!model().allDay) {
+      <input
+        type="time"
+        aria-label="Uhrzeit des Beginns"
+        [value]="model().startTime"
+        (input)="set('startTime', $event)"
+      />
+    }
+  </fieldset>
+  <fieldset>
+    <legend>Ende</legend>
+    <input
+      type="date"
+      aria-label="Tag des Endes"
+      [value]="model().endDay"
+      (input)="set('endDay', $event)"
+    />
+    @if (!model().allDay) {
+      <input
+        type="time"
+        aria-label="Uhrzeit des Endes"
+        [value]="model().endTime"
+        (input)="set('endTime', $event)"
+      />
+    }
+  </fieldset>
+  @if (canRepeat()) {
+    <label>
+      Wiederholen
+      <select class="dropdown" (change)="set('repeat', $event)">
+        <option value="none" [selected]="model().repeat === 'none'">Nie</option>
+        <option value="daily" [selected]="model().repeat === 'daily'">Täglich</option>
+        <option value="weekly" [selected]="model().repeat === 'weekly'">Wöchentlich</option>
+        <option value="biweekly" [selected]="model().repeat === 'biweekly'">
+          Alle zwei Wochen
+        </option>
+        <option value="monthly" [selected]="model().repeat === 'monthly'">Monatlich</option>
+        <option value="yearly" [selected]="model().repeat === 'yearly'">Jährlich</option>
+        @if (keepsRule()) {
+          <option value="keep" [selected]="model().repeat === 'keep'">
+            Wie bisher (eigene Regel)
+          </option>
+        }
+      </select>
+    </label>
+  }
+  @if (canEnd()) {
+    <label>
+      Letzter Tag (leer: ohne Ende)
+      <input type="date" [value]="model().until" (input)="set('until', $event)" />
+    </label>
+  }
+  <label class="mod-wide">
+    Ort
+    <input
+      type="text"
+      autocomplete="off"
+      [value]="model().location"
+      (input)="set('location', $event)"
+    />
+  </label>
+  <label class="mod-wide">
+    Beschreibung
+    <textarea
+      rows="3"
+      [value]="model().description"
+      (input)="set('description', $event)"
+    ></textarea>
+  </label>
+  @if (problem()) {
+    <p class="mycel-calendar-problem mod-wide" role="alert">{{ problem() }}</p>
+  }
+  <div class="mycel-calendar-buttons mod-wide">
+    <button type="submit" class="mycel-calendar-button mod-cta" [disabled]="isBusy()">
+      Speichern
+    </button>
+    <button type="button" class="mycel-calendar-button" (click)="cancelled.emit()">
+      Abbrechen
+    </button>
+  </div>
+</form>

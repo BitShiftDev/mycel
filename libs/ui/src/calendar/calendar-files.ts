@@ -1,11 +1,23 @@
 import { availableChildPath, readCurrent, type VaultChanges, type Workspace } from '@mycel/api-v2';
 import { VaultFile, VaultFolder, type Vault } from '@mycel/core';
-import { mergeCalendars, parseCalendar, sharesEvents } from '@mycel/core/calendar';
+import {
+  addEvent,
+  changeEvent,
+  mergeCalendars,
+  parseCalendar,
+  removeEvent,
+  sharesEvents,
+  type EventDraft,
+  type EventTarget,
+} from '@mycel/core/calendar';
 import { filesUnder } from '../folder-page/folder-content';
 import { nameInVault } from '../inbox/inbox-import';
 
 /** So heißt der Ordner, den Mycel für Kalender anlegt. */
 export const CALENDAR_FOLDER_NAME = 'Kalender';
+/** Kalender, in den Mycel eigene Termine schreibt; belegt ein Abo den Namen, folgt eine Nummer. */
+const OWN_CALENDAR_NAME = 'Eigene Termine';
+const OWN_CALENDAR = new RegExp(`^${OWN_CALENDAR_NAME}(?: \\d+)?$`, 'i');
 /** Ordner, die schon Kalender enthalten können, auch nummerierte wie „03 Kalender“. */
 const CALENDAR_NAMES = /^(?:\d{1,3}[\s._-]*)?(?:kalender|calendars?)$/i;
 
@@ -104,4 +116,41 @@ export async function findSameCalendar(
     if (hasName && !isSubscribed(file)) sameName = { file, text: current };
   }
   return sameName;
+}
+
+/** Ein Termin in einer Kalenderdatei. */
+export interface EventPlace extends EventTarget {
+  readonly file: VaultFile;
+}
+
+/** Speichert einen Termin; ohne `place` als neuen in „Eigene Termine“. Liefert den Kalender. */
+export async function saveEvent(
+  vault: Vault,
+  workspace: Workspace,
+  changes: VaultChanges,
+  place: EventPlace | null,
+  draft: EventDraft,
+  isSubscribed: (file: VaultFile) => boolean,
+): Promise<VaultFile> {
+  if (place) {
+    const text = await readCurrent(vault, workspace, place.file);
+    await changes.modify(place.file, changeEvent(text, place, draft));
+    return place.file;
+  }
+  const own = calendarFiles(vault).find(
+    (file) => OWN_CALENDAR.test(file.basename) && !isSubscribed(file),
+  );
+  if (!own) return createCalendar(vault, changes, OWN_CALENDAR_NAME, addEvent(null, draft));
+  await changes.modify(own, addEvent(await readCurrent(vault, workspace, own), draft));
+  return own;
+}
+
+export async function deleteEvent(
+  vault: Vault,
+  workspace: Workspace,
+  changes: VaultChanges,
+  { file, ...target }: EventPlace,
+): Promise<void> {
+  const text = await readCurrent(vault, workspace, file);
+  await changes.modify(file, removeEvent(text, target));
 }
