@@ -25,6 +25,7 @@ import {
   WorkspaceLayout,
 } from '@mycel/core';
 import { mycelIconEntries } from '@mycel/icons';
+import { conflictNotices } from './conflict-notices';
 import { CORE_PLUGINS } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
 import { SEARCH_BACKEND } from './search-backend';
@@ -320,7 +321,10 @@ export class VaultSession {
     created = false,
   ): Promise<OpenVault> {
     const adapter = new IpcVaultAdapter(bridge.invoke);
-    const vault = new Vault(adapter, { name: info.name });
+    const vault = new Vault(adapter, {
+      name: info.name,
+      ...(info.device === undefined ? {} : { device: info.device }),
+    });
     const disposables = new DisposableGroup();
     // Das Banner zeigt nur die Meldung; die Konsole behält den Stacktrace für Fehlerberichte und
     // den Smoke-Test (Bauplan 10, Schritt 2; Bauplan 11).
@@ -425,6 +429,7 @@ export class VaultSession {
         this.scheduleSave();
       }),
     );
+    disposables.add(conflictNotices(vault, workspace, this.document, report));
     disposables.add(workbench.activeEditor.connect(workspace));
     disposables.add(
       workbench.activeEditor.on((event) => {

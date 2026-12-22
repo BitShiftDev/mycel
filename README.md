@@ -404,10 +404,10 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 
 | Ort | Was Mycel dort schreibt |
 | --- | --- |
-| Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Gelöscht wird in den Papierkorb des Systems. |
+| Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
 | `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
 | `.obsidian/` | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen. |
-| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
+| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
 
 **Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
 Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt, und in

@@ -9,7 +9,15 @@ import {
   type Extension,
 } from '@codemirror/state';
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view';
-import { resolveSubpath, type Vault, type VaultEvent, type VaultFile } from '@mycel/core';
+import {
+  mergeText,
+  normalizeLineEndings,
+  resolveSubpath,
+  textChanges,
+  type Vault,
+  type VaultEvent,
+  type VaultFile,
+} from '@mycel/core';
 import {
   folding,
   foldInfoEffects,
@@ -99,8 +107,9 @@ const fromDisk = Annotation.define<boolean>();
  *
  * Dateien sind die Wahrheit (Bauplan 1, Grundsatz 1): Die View speichert kurz nach der letzten
  * Eingabe und übernimmt Änderungen von der Festplatte, solange im Editor nichts Ungespeichertes
- * steht. Hat der Editor ungespeicherte Änderungen, gewinnt er beim nächsten Speichern; einen
- * Drei-Wege-Abgleich gibt es noch nicht.
+ * steht. Hat der Editor ungespeicherte Änderungen, führt das nächste Speichern beide Fassungen
+ * zusammen. Wo beide dieselbe Stelle geändert haben, bleibt der Text des Editors, und der Vault
+ * legt die andere Fassung als Konfliktkopie daneben ({@link Vault.reconcile}).
  *
  * Das DOM folgt der Struktur, die Plugins und Themes erwarten: `.markdown-source-view` mit
  * `.cm-editor` darin und daneben `.markdown-reading-view` für die Leseansicht (Bauplan 6.3). Die
@@ -119,8 +128,13 @@ export class MarkdownView extends BaseView implements HoverParent {
   private readonly modeButton: HTMLElement | null = null;
   private mode: MarkdownViewMode = 'source';
   private currentFile: VaultFile | null = null;
-  /** Text, der nach bestem Wissen auf der Festplatte steht. */
+  /**
+   * Text, der nach bestem Wissen auf der Festplatte steht, mit den Zeilenenden des Editors.
+   * Zugleich die gemeinsame Grundlage, wenn beide Seiten etwas geändert haben.
+   */
   private savedText = '';
+  /** Lesen und Speichern laufen nacheinander, sonst gälte ein veralteter Stand als gespeichert. */
+  private diskQueue: Promise<unknown> = Promise.resolve();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Eigene Schreibvorgänge, die gerade laufen; deren `modify` ist kein Fremdzugriff. */
   private writesInFlight = 0;
@@ -368,26 +382,41 @@ export class MarkdownView extends BaseView implements HoverParent {
     return this.saveError;
   }
 
-  /** Speichert sofort, falls der Editor etwas Ungespeichertes enthält. */
-  async save(): Promise<void> {
+  /**
+   * Speichert sofort, falls der Editor etwas Ungespeichertes enthält. Hat ein anderes Programm die
+   * Datei inzwischen geändert, übernimmt der Editor dessen Änderungen dabei.
+   */
+  save(): Promise<void> {
     this.cancelScheduledSave();
+    return this.enqueue(() => this.writeChanges());
+  }
+
+  private async writeChanges(): Promise<void> {
     const file = this.currentFile;
-    const text = this.getViewData();
-    if (!file || text === this.savedText) return;
-    const previous = this.savedText;
-    this.savedText = text;
+    if (!file || !this.hasUnsavedChanges()) return;
     this.writesInFlight++;
     try {
-      await this.vault.modify(file, text);
+      this.savedText = await this.vault.reconcile(file, (disk) => {
+        // Erst jetzt lesen: Während des Wartens kann weiterer Text dazugekommen sein.
+        const mine = this.getViewData();
+        const merged = mergeText(this.savedText, mine, disk ?? this.savedText);
+        this.replaceDocument(mine, merged.text, true);
+        return merged;
+      });
       this.saveError = null;
     } catch (error) {
-      // Beim nächsten Anlass erneut versuchen, statt den Text als gespeichert zu führen.
-      if (this.savedText === text) this.savedText = previous;
+      // `savedText` bleibt, wie es war: Der nächste Anlass versucht es erneut.
       this.saveError = error;
       this.onSaveError(error, file, this);
     } finally {
       this.writesInFlight--;
     }
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.diskQueue.then(task);
+    this.diskQueue = result.catch(() => undefined);
+    return result;
   }
 
   /**
@@ -752,14 +781,17 @@ export class MarkdownView extends BaseView implements HoverParent {
   }
 
   private async load(file: VaultFile | null): Promise<void> {
-    const text = file ? await this.vault.read(file) : '';
-    if (this.currentFile !== file) return;
-    this.savedText = text;
-    this.saveError = null;
-    // Neuer Zustand je Datei, damit Rückgängig nicht in die vorige Datei springt.
-    this.resetState(text);
-    this.restoreFolds();
-    await this.renderPreview();
+    await this.enqueue(async () => {
+      const text = file ? normalizeLineEndings(await this.vault.read(file)) : '';
+      if (this.currentFile !== file) return;
+      this.savedText = text;
+      this.saveError = null;
+      // Neuer Zustand je Datei, damit Rückgängig nicht in die vorige Datei springt.
+      this.resetState(text);
+      this.restoreFolds();
+    });
+    // Außerhalb der Warteschlange: Beim Zeichnen läuft Code von Plugins, der speichern könnte.
+    if (this.currentFile === file) await this.renderPreview();
   }
 
   /**
@@ -805,7 +837,12 @@ export class MarkdownView extends BaseView implements HoverParent {
         void this.renderPreview();
         return;
       case 'modify':
-        if (this.writesInFlight === 0) void this.reloadFromDisk(event.entry);
+        if (this.writesInFlight === 0) {
+          const file = event.entry;
+          this.enqueue(() => this.reloadFromDisk(file)).catch((error: unknown) =>
+            console.error(`Neu laden von „${file.path}“ fehlgeschlagen:`, error),
+          );
+        }
         return;
       case 'create':
         return;
@@ -813,35 +850,27 @@ export class MarkdownView extends BaseView implements HoverParent {
   }
 
   private async reloadFromDisk(file: VaultFile): Promise<void> {
-    const text = await this.vault.read(file);
+    if (this.currentFile !== file) return;
+    const text = normalizeLineEndings(await this.vault.read(file));
     if (this.currentFile !== file || text === this.savedText) return;
-    const current = this.getViewData();
-    if (current !== this.savedText) return; // Ungespeichertes im Editor gewinnt.
+    if (this.hasUnsavedChanges()) {
+      // Das nächste Speichern führt beide Fassungen zusammen.
+      if (this.saveTimer === null) this.scheduleSave();
+      return;
+    }
     this.savedText = text;
-    this.replaceDocument(current, text, true);
+    this.replaceDocument(this.getViewData(), text, true);
   }
 
   /**
-   * Ersetzt nur den geänderten Mittelteil, damit Cursor und Scrollposition bleiben. Änderungen
+   * Ersetzt nur die geänderten Stellen, damit Cursor und Scrollposition bleiben. Änderungen
    * von der Festplatte landen nicht im Rückgängig-Verlauf und werden nicht gespeichert.
    */
   private replaceDocument(current: string, next: string, onDisk: boolean): void {
-    let start = 0;
-    const max = Math.min(current.length, next.length);
-    while (start < max && current.charCodeAt(start) === next.charCodeAt(start)) start++;
-    let end = 0;
-    while (
-      end < max - start &&
-      current.charCodeAt(current.length - 1 - end) === next.charCodeAt(next.length - 1 - end)
-    ) {
-      end++;
-    }
+    const changes = textChanges(current, next);
+    if (changes.length === 0) return;
     this.editorView.dispatch({
-      changes: {
-        from: start,
-        to: current.length - end,
-        insert: next.slice(start, next.length - end),
-      },
+      changes,
       ...(onDisk ? { annotations: [fromDisk.of(true), Transaction.addToHistory.of(false)] } : {}),
     });
   }

@@ -297,6 +297,21 @@ export class CanvasBoard {
     if (changed) this.options.onChange();
   }
 
+  /**
+   * Übernimmt Änderungen von außen in alle Stände des Verlaufs. Ein laufendes Ziehen bricht ab,
+   * denn es ginge vom alten Stand aus und nähme sie zurück; dasselbe gilt für eine Karte in
+   * Bearbeitung, deren Text sich geändert hat.
+   */
+  rewrite(change: (canvas: CanvasDocument) => CanvasDocument): void {
+    this.pointer.cancel();
+    this.draft = null;
+    const editing = this.editingId === null ? null : this.node(this.editingId);
+    this.history.rewrite(change);
+    const after = editing && this.node(editing.id);
+    if (editing && (after?.type !== 'text' || after.text !== editing['text'])) this.endEdit(false);
+    this.render();
+  }
+
   setDraft(draft: CanvasDocument | null): void {
     this.draft = draft;
     this.render();

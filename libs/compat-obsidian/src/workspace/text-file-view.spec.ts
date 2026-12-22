@@ -135,7 +135,7 @@ describe('TextFileView', () => {
   });
 
   it('takes over changes on disk unless it has unsaved changes', async () => {
-    const { open, writeOnDisk } = await setup();
+    const { adapter, open, writeOnDisk } = await setup();
     const { view } = await open('Plan.board');
 
     await writeOnDisk('Plan.board', 'A\nB\nvon außen');
@@ -146,6 +146,13 @@ describe('TextFileView', () => {
     await writeOnDisk('Plan.board', 'überschrieben');
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(view.cards).toEqual(['A', 'B', 'von außen', 'eigene']);
+
+    // Beim Speichern bleibt der Text der View, und der andere liegt daneben.
+    await view.save();
+    expect(await adapter.read('Plan.board')).toBe('A\nB\nvon außen\neigene');
+    const { files } = await adapter.list('/');
+    const copy = files.find((path) => path.startsWith('Plan (Konflikt, '))!;
+    expect(await adapter.read(copy)).toBe('überschrieben');
   });
 
   it('does not reload after its own save', async () => {

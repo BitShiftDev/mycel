@@ -1,5 +1,7 @@
 import { debounce } from '../api/debounce';
+import { keepMine } from '@mycel/api-v2';
 import type { TFile } from '../vault/files';
+import { reconcileFile } from '../vault/vault';
 import { FileView } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
@@ -21,7 +23,9 @@ const writesInFlight = new WeakMap<TextFileView, number>();
  *
  * Gespeichert wird nach {@link requestSave} (2 s Ruhe), beim Wechsel der Datei und beim
  * Schließen. Ändert sich die Datei auf der Festplatte und hat die View nichts Ungespeichertes,
- * übernimmt sie den neuen Text (Bauplan 1, Grundsatz 1: Dateien sind die Wahrheit).
+ * übernimmt sie den neuen Text (Bauplan 1, Grundsatz 1: Dateien sind die Wahrheit). Hat sie
+ * welches, bleibt beim Speichern ihr Text, und die andere Fassung liegt als Konfliktkopie daneben:
+ * Das Format gehört dem Plugin, ein Abgleich nach Zeilen könnte es zerstören.
  */
 export abstract class TextFileView extends EditableFileView {
   data = '';
@@ -57,7 +61,9 @@ export abstract class TextFileView extends EditableFileView {
       savedData.set(this, data);
       writesInFlight.set(this, (writesInFlight.get(this) ?? 0) + 1);
       try {
-        await this.app.vault.modify(file, data);
+        await reconcileFile(this.app.vault, file, (disk) =>
+          keepMine(previous ?? disk ?? data, data, disk ?? data),
+        );
       } catch (error) {
         // Beim nächsten Anlass erneut versuchen, statt den Text als gespeichert zu führen.
         if (savedData.get(this) === data) savedData.set(this, previous ?? '');
@@ -81,7 +87,7 @@ export abstract class TextFileView extends EditableFileView {
 export async function reloadTextFileView(view: TextFileView, file: TFile): Promise<void> {
   if ((writesInFlight.get(view) ?? 0) > 0 || view.file !== file) return;
   const saved = savedData.get(view);
-  if (saved !== undefined && view.getViewData() !== saved) return; // Ungespeichertes gewinnt.
+  if (saved !== undefined && view.getViewData() !== saved) return; // Das Speichern bewahrt beides.
   const data = await view.app.vault.read(file);
   if (view.file !== file || data === savedData.get(view)) return;
   savedData.set(view, data);

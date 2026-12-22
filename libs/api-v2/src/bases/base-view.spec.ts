@@ -110,6 +110,22 @@ describe('BaseFileView', () => {
     expect(root.querySelector('.bases-result-count')!.textContent).toBe('2 Dateien');
   });
 
+  it('bewahrt eine fremde Fassung, wenn im Quelltext Ungespeichertes steht', async () => {
+    const { vault, open, read } = await setup();
+    const { view, root } = await open('Bücher.base');
+    view.viewer!.toggleSource();
+    const source = root.querySelector('textarea')!;
+    source.value = `${BASE}# eigen\n`;
+    source.dispatchEvent(new Event('input'));
+    await vault.modify(vault.getFile('Bücher.base')!, `# fremd\n${BASE}`);
+    await view.viewer!.flush();
+
+    expect(await read('Bücher.base')).toBe(`${BASE}# eigen\n`);
+    const copies = vault.files().filter((file) => file.name.includes('Konflikt'));
+    expect(copies).toHaveLength(1);
+    expect(await vault.read(copies[0]!)).toBe(`# fremd\n${BASE}`);
+  });
+
   it('macht nur sichere Adressen zu Verweisen und öffnet Notizen', async () => {
     const { open, opened } = await setup();
     const { root } = await open('Bücher.base');

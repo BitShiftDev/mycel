@@ -105,6 +105,8 @@ export interface VaultInfo {
    * etwa in Unit-Tests.
    */
   readonly resourceBase?: string;
+  /** Name dieses Rechners, für die Namen von Konfliktkopien. */
+  readonly device?: string;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { normalizePath, type VaultChange } from '@mycel/core';
 import watcher from '@parcel/watcher';
 import path from 'node:path';
+import { isTemporaryName } from './atomic-write';
 
 /**
  * Ordner, deren Änderungen niemanden im Vault interessieren. `.obsidian/` bleibt sichtbar, weil
@@ -48,7 +49,7 @@ export function toVaultChanges(root: string, events: readonly watcher.Event[]): 
     const relative = path.relative(root, event.path);
     const outside =
       relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
-    if (relative === '' || outside) continue;
+    if (relative === '' || outside || isTemporaryName(path.basename(relative))) continue;
     const vaultPath = normalizePath(relative.split(path.sep).join('/'));
     const key = `${event.type}:${vaultPath}`;
     if (seen.has(key)) continue;

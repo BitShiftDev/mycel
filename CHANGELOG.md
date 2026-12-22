@@ -24,6 +24,13 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   losschreiben.
 - Die Live Preview zeigt `---` als Trennlinie und blendet das `>` von Zitaten aus, bis der Cursor in
   der Zeile steht.
+- Mycel überschreibt keine Änderungen anderer Programme mehr. Ändert sich eine Notiz auf der
+  Festplatte, während man darin schreibt, führt das Speichern beide Fassungen zusammen. Haben beide
+  dieselbe Zeile geändert, bleibt die eigene, und die andere liegt als „Notiz (Konflikt, Gerät,
+  Datum)“ daneben; ein Hinweis öffnet sie. Canvas gleicht Karte für Karte ab. Bei Bases und
+  Ansichten von Plugins entsteht immer eine Konfliktkopie.
+- Dateien werden erst vollständig geschrieben und dann ausgetauscht. Andere Programme sehen so nie
+  einen halben Stand, und nach einem Absturz ist die alte Fassung noch da.
 
 ## [0.1.0-beta.2] – 2026-12-22
 

@@ -34,6 +34,7 @@ import { electronSpellcheckSession } from './spellcheck/electron-session';
 import { forwardContextMenu } from './spellcheck/spellcheck-context-menu';
 import { registerSpellcheckIpc } from './spellcheck/spellcheck-ipc';
 import { SpellcheckSettings } from './spellcheck/spellcheck-settings';
+import { CreationTimes } from './vault/creation-times';
 import { RecentVaults } from './vault/recent-vaults';
 import { registerVaultIpc } from './vault/vault-ipc';
 import { guardWindowClose } from './window-close';
@@ -321,9 +322,13 @@ function start(): void {
   declareResourceScheme();
 
   // Vault öffnen und beobachten (Bauplan 5, Phase P0); der Renderer erreicht ihn über IPC.
+  const creationTimes = new CreationTimes(
+    path.join(app.getPath('userData'), 'creation-times.json'),
+  );
   const vaults = registerVaultIpc({
     ipcMain,
     recent: new RecentVaults(path.join(app.getPath('userData'), 'vaults.json')),
+    creationTimes,
     trash: (absolutePath) => shell.trashItem(absolutePath),
     reveal: (absolutePath) => shell.showItemInFolder(absolutePath),
     openInSystem: (absolutePath) => shell.openPath(absolutePath),
@@ -422,7 +427,7 @@ function start(): void {
 
   // Alle Fenster sind zu und haben gesichert: Erst jetzt ersetzt Mycel sich, wenn man das wollte.
   app.on('will-quit', (event) => {
-    const pending = installer.beforeExit();
+    const pending = creationTimes.beforeExit() ?? installer.beforeExit();
     if (!pending) return;
     event.preventDefault();
     void pending.finally(() => app.quit());

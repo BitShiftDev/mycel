@@ -60,3 +60,4 @@ export {
   type EdgeCurve,
 } from './canvas-geometry';
 export { CanvasHistory } from './canvas-history';
+export { mergeCanvas, type CanvasMergeResult } from './canvas-merge';

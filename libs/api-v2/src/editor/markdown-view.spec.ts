@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { undoDepth } from '@codemirror/commands';
+import { undo, undoDepth } from '@codemirror/commands';
 import { ensureSyntaxTree, language, StreamLanguage } from '@codemirror/language';
 import { Prec, StateField } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -25,7 +25,7 @@ beforeAll(() => {
 async function setup(files: Record<string, string>) {
   let time = 1;
   const adapter = new MemoryVaultAdapter(files, () => time++);
-  const vault = new Vault(adapter);
+  const vault = new Vault(adapter, { device: 'Laptop' });
   await vault.load();
   const saveErrors: unknown[] = [];
   const metadataCache = new MetadataCache(vault, {
@@ -136,17 +136,17 @@ describe('MarkdownView', () => {
     vi.useFakeTimers();
     const { adapter, vault, open, type, writeOnDisk } = await setup({ 'Notiz.md': 'A' });
     const view = await open('Notiz.md');
-    const modify = vi.spyOn(vault, 'modify');
+    const reconcile = vi.spyOn(vault, 'reconcile');
 
     await writeOnDisk('Notiz.md', 'B');
     await vi.waitFor(() => expect(view.getViewData()).toBe('B'));
     await vi.advanceTimersByTimeAsync(SAVE_DELAY * 2);
-    expect(modify).not.toHaveBeenCalled();
+    expect(reconcile).not.toHaveBeenCalled();
 
     type(view, 'C');
     await view.save();
     await vi.advanceTimersByTimeAsync(SAVE_DELAY * 2);
-    expect(modify).toHaveBeenCalledTimes(1);
+    expect(reconcile).toHaveBeenCalledTimes(1);
     expect(await adapter.read('Notiz.md')).toBe('BC');
     expect(view.getViewData()).toBe('BC');
   });
@@ -161,6 +161,93 @@ describe('MarkdownView', () => {
     expect(view.getViewData()).toBe('AB');
     await view.save();
     expect(await adapter.read('Notiz.md')).toBe('AB');
+    // Die andere Fassung liegt vollständig daneben, auch bei weiterem Speichern nur einmal.
+    type(view, 'C');
+    await view.save();
+    const { files } = await adapter.list('/');
+    expect(files).toHaveLength(2);
+    const copy = files.find((path) => path.startsWith('Notiz (Konflikt, Laptop, '))!;
+    expect(await adapter.read(copy)).toBe('X');
+    expect(await adapter.read('Notiz.md')).toBe('ABC');
+  });
+
+  it('führt Änderungen an verschiedenen Stellen beim Speichern zusammen', async () => {
+    const { adapter, open, type, writeOnDisk } = await setup({ 'Notiz.md': 'oben\n\nunten' });
+    const view = await open('Notiz.md');
+    type(view, ' eigen');
+    view.editorView.dispatch({ selection: { anchor: view.getViewData().length } });
+
+    await writeOnDisk('Notiz.md', 'oben fremd\n\nunten');
+    await view.save();
+    expect(view.getViewData()).toBe('oben fremd\n\nunten eigen');
+    expect(await adapter.read('Notiz.md')).toBe('oben fremd\n\nunten eigen');
+    expect((await adapter.list('/')).files).toEqual(['Notiz.md']);
+    // Der Cursor bleibt, wo getippt wird, und Rückgängig nimmt nur Eigenes zurück.
+    expect(view.editorView.state.selection.main.head).toBe(view.getViewData().length);
+    undo(view.editorView);
+    expect(view.getViewData()).toBe('oben fremd\n\nunten');
+  });
+
+  it('sieht vor dem Schreiben nach, auch wenn der Watcher noch nichts gemeldet hat', async () => {
+    const { adapter, open, type } = await setup({ 'Notiz.md': 'a\nb' });
+    const view = await open('Notiz.md');
+    type(view, '!');
+    await adapter.write('Notiz.md', 'A\nb');
+    await view.save();
+    expect(await adapter.read('Notiz.md')).toBe('A\nb!');
+    expect(view.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('behält Text, der während des Speicherns dazukommt', async () => {
+    const { adapter, open, type } = await setup({ 'Notiz.md': 'a\nb' });
+    const view = await open('Notiz.md');
+    type(view, '1');
+    await adapter.write('Notiz.md', 'A\nb');
+    const write = adapter.write.bind(adapter);
+    vi.spyOn(adapter, 'write').mockImplementationOnce(async (path, data) => {
+      type(view, '2');
+      await write(path, data);
+    });
+    const first = view.save();
+    const second = view.save();
+    await Promise.all([first, second]);
+    expect(view.getViewData()).toBe('A\nb12');
+    expect(await adapter.read('Notiz.md')).toBe('A\nb12');
+  });
+
+  it('schreibt nichts, wenn sich die Konfliktkopie nicht anlegen lässt', async () => {
+    const { adapter, saveErrors, open, type } = await setup({ 'Notiz.md': 'A' });
+    const view = await open('Notiz.md');
+    type(view, 'B');
+    await adapter.write('Notiz.md', 'X');
+    vi.spyOn(adapter, 'write').mockRejectedValueOnce(new Error('voll'));
+    await view.save();
+    expect(saveErrors).toHaveLength(1);
+    expect(await adapter.read('Notiz.md')).toBe('X');
+
+    await view.save();
+    expect(await adapter.read('Notiz.md')).toBe('AB');
+    expect((await adapter.list('/')).files).toHaveLength(2);
+  });
+
+  it('legt eine Datei wieder an, die beim Speichern fehlt', async () => {
+    const { adapter, open, type } = await setup({ 'Notiz.md': 'A' });
+    const view = await open('Notiz.md');
+    type(view, 'B');
+    await adapter.trash('Notiz.md');
+    await view.save();
+    expect(await adapter.read('Notiz.md')).toBe('AB');
+  });
+
+  it('schreibt eine Datei mit Windows-Zeilenenden nicht um, nur weil sie offen war', async () => {
+    const { adapter, open, type, writeOnDisk } = await setup({ 'Notiz.md': 'a\r\nb' });
+    const view = await open('Notiz.md');
+    expect(view.hasUnsavedChanges()).toBe(false);
+    type(view, '!');
+    await writeOnDisk('Notiz.md', 'A\r\nb');
+    await view.save();
+    expect(await adapter.read('Notiz.md')).toBe('A\nb!');
+    expect((await adapter.list('/')).files).toEqual(['Notiz.md']);
   });
 
   it('zeigt den Ordnerpfad als Brotkrumen vor dem unveränderten Titel', async () => {

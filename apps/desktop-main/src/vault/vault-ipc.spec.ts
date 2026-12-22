@@ -163,6 +163,7 @@ describe('registerVaultIpc', () => {
     await expect(invoke(VAULT_CHANNELS.open, root)).resolves.toEqual({
       root,
       name: path.basename(root),
+      device: expect.stringMatching(/./),
       resourceBase: expect.stringMatching(/^mycel-file:\/\/[0-9a-f-]{36}\/$/),
     });
     await expect(invoke(VAULT_CHANNELS.call, 'read', ['Notiz.md'])).resolves.toBe('# Notiz');

@@ -1,7 +1,9 @@
 import { normalizePath, type VaultAdapter, type VaultEntryStat } from '@mycel/core';
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, stat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 import path from 'node:path';
+import { isTemporaryName, writeAtomic } from './atomic-write';
+import type { CreationTimes } from './creation-times';
 
 export interface FsVaultAdapterOptions {
   /**
@@ -9,6 +11,8 @@ export interface FsVaultAdapterOptions {
    * `shell.trashItem`. Endgültiges Löschen gibt es im Adapter bewusst nicht.
    */
   readonly trash: (absolutePath: string) => Promise<void>;
+  /** Hält fest, wann Dateien entstanden sind, denn der Austausch beim Schreiben verliert das. */
+  readonly creationTimes?: CreationTimes | undefined;
 }
 
 /** Fehlercode von Node, falls vorhanden. */
@@ -86,13 +90,18 @@ export class FsVaultAdapter implements VaultAdapter {
   async write(vaultPath: string, data: string): Promise<void> {
     const file = this.resolve(vaultPath);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, data, 'utf8');
+    await this.replace(file, data);
   }
 
   async writeBinary(vaultPath: string, data: ArrayBuffer): Promise<void> {
     const file = this.resolve(vaultPath);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, new Uint8Array(data));
+    await this.replace(file, new Uint8Array(data));
+  }
+
+  private async replace(file: string, data: string | Uint8Array): Promise<void> {
+    const replaced = await writeAtomic(file, data);
+    if (replaced) await this.options.creationTimes?.carryOver(replaced.before, replaced.after);
   }
 
   async stat(vaultPath: string): Promise<VaultEntryStat | null> {
@@ -103,7 +112,9 @@ export class FsVaultAdapter implements VaultAdapter {
         type: isFolder ? 'folder' : 'file',
         size: isFolder ? 0 : entry.size,
         // Manche Linux-Dateisysteme kennen keine Erstellungszeit und melden 0.
-        ctime: entry.birthtimeMs || entry.ctimeMs,
+        ctime:
+          (await this.options.creationTimes?.originalOf(entry)) ??
+          (entry.birthtimeMs || entry.ctimeMs),
         mtime: entry.mtimeMs,
       };
     } catch (error) {
@@ -122,6 +133,7 @@ export class FsVaultAdapter implements VaultAdapter {
     const files: string[] = [];
     const folders: string[] = [];
     for (const entry of entries) {
+      if (isTemporaryName(entry.name)) continue;
       const child = normalizePath(prefix + entry.name);
       // Symbolische Links zählen als das, worauf sie zeigen; tote Links fallen weg.
       const isFolder = entry.isSymbolicLink()
