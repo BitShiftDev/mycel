@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { MemoryVaultAdapter, VaultConfig } from '@mycel/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Appearance } from './appearance';
+import { Appearance, DARK_ACCENT_CLASS, DESIGN_CLASS } from './appearance';
 
 const VAULT = {
   '.obsidian/themes/Mond/theme.css': '.theme-dark { --mond: 1; }',
@@ -68,6 +68,39 @@ describe('Appearance', () => {
     ]);
     expect(appearance.themes().map((theme) => theme.name)).toEqual(['Mond', 'Sonne']);
     expect(appearance.snippets()).toEqual(['a', 'b']);
+  });
+
+  it('zeigt die neue Oberfläche nur mit dem eingebauten Theme', async () => {
+    const { appearance } = await started();
+    current = appearance;
+    const { classList } = document.body;
+    expect(classList).not.toContain(DESIGN_CLASS);
+
+    await appearance.setDesign('mycel');
+    await appearance.whenIdle();
+    expect(classList).toContain(DESIGN_CLASS);
+
+    // Community-Themes erwarten die klassische Palette.
+    await appearance.setTheme('Mond');
+    await appearance.whenIdle();
+    expect(classList).not.toContain(DESIGN_CLASS);
+
+    // Ein fehlendes Theme zählt als eingebautes.
+    await appearance.setTheme('Fehlt');
+    await appearance.whenIdle();
+    expect(classList).toContain(DESIGN_CLASS);
+
+    await appearance.setDesign('classic');
+    expect(classList).not.toContain(DESIGN_CLASS);
+  });
+
+  it('kennzeichnet eine dunkle eigene Akzentfarbe', async () => {
+    const { appearance } = await started();
+    current = appearance;
+    await appearance.setAccentColor('#1d3a8a');
+    expect(document.body.classList).toContain(DARK_ACCENT_CLASS);
+    await appearance.setAccentColor('#ffd54a');
+    expect(document.body.classList).not.toContain(DARK_ACCENT_CLASS);
   });
 
   it('follows the system in mode "system"', async () => {

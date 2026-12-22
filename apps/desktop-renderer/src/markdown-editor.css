@@ -54,6 +54,7 @@
 }
 
 .markdown-source-view .cm-header {
+  font-family: var(--mycel-heading-font);
   font-weight: 700;
 }
 

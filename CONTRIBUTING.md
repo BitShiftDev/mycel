@@ -75,7 +75,8 @@ Zwei Regeln, die leicht übersehen werden:
 - **Angular rendert nie in DOM, das ein Plugin bekommt** (`containerEl`, Modal, Menü, Einstellungen
   …). Dort bleibt es reines DOM mit den Klassen, die Themes und Plugins erwarten.
 - **Farben nur über Rollenvariablen** (`--background-primary`, `--text-muted` …), Ecken nur über
-  `--radius-*`. Feste Werte stehen allein in der Palette; `npm run check` scheitert sonst.
+  `--radius-*`. Feste Werte stehen allein in den Paletten `theme/palette.css` (klassische Oberfläche)
+  und `theme/waldboden.css` (neue Oberfläche); `npm run check` scheitert sonst.
 
 ## Befehle
 
@@ -142,6 +143,13 @@ Eigenschaften Plugins an Mycels Objekten gesucht und nicht gefunden haben:
 ```bash
 npm run smoke -- --deep
 npm run smoke -- --deep --only dataview,tasknotes
+```
+
+Ab dem Umbau der Oberfläche zählt die Quote in beiden Fassungen; `--new-design` startet die
+Test-Vaults mit der neuen:
+
+```bash
+npm run smoke -- --new-design --out .cache/smoke-neu
 ```
 
 Gegen alle Plugins der Liste (rund 12.000, mehrere Stunden) lädt die Korpus-Analyse nur herunter,

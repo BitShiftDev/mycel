@@ -6,16 +6,17 @@ import type { CorePlugin } from '../session/core-plugin';
 export const TOGGLE_THEME_COMMAND = 'theme:toggle-light-dark';
 export const USE_DARK_COMMAND = 'theme:use-dark';
 export const USE_LIGHT_COMMAND = 'theme:use-light';
+export const TOGGLE_DESIGN_COMMAND = 'mycel:toggle-design';
 
 function report(action: Promise<void>): void {
   action.catch((error: unknown) =>
-    console.error('Farbschema konnte nicht gespeichert werden:', error),
+    console.error('Darstellung konnte nicht gespeichert werden:', error),
   );
 }
 
 /**
  * Darstellung als internes Plugin (Bauplan 5, P3): Tab „Darstellung“ in den Einstellungen und
- * Befehle für hell und dunkel. Die Arbeit macht `workbench.appearance`; `VaultSession` startet sie
+ * Befehle für hell und dunkel sowie die neue und die klassische Oberfläche. Die Arbeit macht `workbench.appearance`; `VaultSession` startet sie
  * vor dem ersten Rendern.
  */
 export const appearancePlugin: CorePlugin = {
@@ -59,6 +60,17 @@ export const appearancePlugin: CorePlugin = {
         id: USE_LIGHT_COMMAND,
         name: 'Helles Farbschema verwenden',
         run: () => report(appearance.setMode('light')),
+      }),
+    );
+    disposables.add(
+      workbench.commands.register({
+        id: TOGGLE_DESIGN_COMMAND,
+        name: 'Zwischen neuer und klassischer Oberfläche wechseln',
+        icon: 'paintbrush',
+        run: () =>
+          report(
+            appearance.setDesign(appearance.settings.design === 'mycel' ? 'classic' : 'mycel'),
+          ),
       }),
     );
   },
