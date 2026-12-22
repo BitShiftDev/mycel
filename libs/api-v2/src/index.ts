@@ -369,6 +369,7 @@ export {
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
 export { ViewRegistry } from './views/view-registry';
 export {
+  CALENDAR_VIEW_TYPE,
   FOLDER_PAGE_VIEW_TYPE,
   folderPageState,
   INBOX_VIEW_TYPE,

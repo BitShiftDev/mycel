@@ -1,0 +1,132 @@
+<div
+  class="mycel-calendar-content"
+  [class.is-over]="isOver()"
+  (dragover)="dragOver($event)"
+  (dragleave)="dragLeave($event)"
+  (drop)="drop($event)"
+>
+  <header class="mycel-calendar-header">
+    <h1>Kalender</h1>
+    <button
+      type="button"
+      class="mycel-calendar-button"
+      [disabled]="isBusy()"
+      (click)="fileInput.click()"
+    >
+      {{ isBusy() ? 'Einen Moment …' : 'Kalender importieren' }}
+    </button>
+    <input #fileInput type="file" accept=".ics,.ical" multiple hidden (change)="pick(fileInput)" />
+  </header>
+
+  @if (calendars().length > 0) {
+    <ul class="mycel-calendar-sources" aria-label="Kalender ein- und ausblenden">
+      @for (source of calendars(); track source.file) {
+        <li>
+          <button
+            type="button"
+            class="mycel-calendar-source"
+            [attr.aria-pressed]="source.isShown"
+            [style.--mycel-calendar-color]="source.color"
+            (click)="toggleCalendar(source.file)"
+            (contextmenu)="showMenu(source.file, $event)"
+          >
+            <span class="mycel-calendar-dot" aria-hidden="true"></span>{{ source.file.basename }}
+          </button>
+        </li>
+      }
+    </ul>
+    @for (source of problems(); track source.file) {
+      <p class="mycel-calendar-problem">
+        „{{ source.file.name }}“ lässt sich nicht lesen. {{ source.problem }}
+      </p>
+    }
+
+    <button type="button" class="mycel-calendar-button" (click)="showEarlier()">
+      Frühere Termine anzeigen
+    </button>
+    @for (month of months(); track month.title) {
+      <section [attr.aria-label]="month.title">
+        <h2>{{ month.title }}</h2>
+        @for (day of month.days; track day.day) {
+          <div class="mycel-calendar-day" [class.is-today]="day.hint === 'Heute'">
+            <h3>
+              {{ day.date }}
+              @if (day.hint) {
+                <small>{{ day.hint }}</small>
+              }
+            </h3>
+            <ul class="mycel-calendar-entries">
+              @for (entry of day.entries; track entry.id) {
+                <li
+                  [class.is-cancelled]="entry.occurrence.cancelled"
+                  [style.--mycel-calendar-color]="entry.color"
+                >
+                  <button
+                    type="button"
+                    class="mycel-calendar-entry"
+                    [attr.aria-expanded]="openEntry() === entry.id"
+                    (click)="toggleEntry(entry.id)"
+                  >
+                    <span class="mycel-calendar-time">{{ entry.time }}</span>
+                    <span class="mycel-calendar-text">
+                      <span class="mycel-calendar-title">{{
+                        entry.occurrence.title || 'Ohne Titel'
+                      }}</span>
+                      @if (entry.occurrence.cancelled) {
+                        <small>Abgesagt</small>
+                      }
+                      @if (entry.occurrence.location) {
+                        <small>{{ entry.occurrence.location }}</small>
+                      }
+                    </span>
+                  </button>
+                  @if (openEntry() === entry.id) {
+                    <div class="mycel-calendar-details">
+                      <p>
+                        {{ fullTime(entry.occurrence)
+                        }}{{ entry.occurrence.recurring ? ', wiederholt sich' : '' }}
+                      </p>
+                      <p>
+                        <small>Kalender „{{ entry.calendar }}“</small>
+                      </p>
+                      @if (entry.occurrence.description) {
+                        <p class="mycel-calendar-description">{{ entry.occurrence.description }}</p>
+                      }
+                      @for (link of entry.occurrence.links; track link) {
+                        <a class="external-link" [href]="link" target="_blank" rel="noopener">{{
+                          link
+                        }}</a>
+                      }
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </section>
+    } @empty {
+      <p class="mycel-calendar-empty">Keine Termine bis {{ until() }}.</p>
+    }
+    <button type="button" class="mycel-calendar-button" (click)="showLater()">
+      Weitere Termine anzeigen
+    </button>
+  } @else if (isReady()) {
+    <div class="mycel-calendar-start">
+      <span [myIcon]="'calendar-days'" aria-hidden="true"></span>
+      <strong>Noch kein Kalender</strong>
+      <p>
+        Zieh eine Kalenderdatei (.ics) hierher oder wähle sie aus. Mycel legt eine Kopie in den
+        Ordner „{{ folderName() }}“, das Original bleibt.
+      </p>
+      <button
+        type="button"
+        class="mycel-calendar-button mod-cta"
+        [disabled]="isBusy()"
+        (click)="fileInput.click()"
+      >
+        Datei auswählen
+      </button>
+    </div>
+  }
+</div>

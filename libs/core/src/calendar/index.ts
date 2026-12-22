@@ -1,0 +1,8 @@
+/**
+ * @mycel/core/calendar: Kalenderdateien (iCalendar, RFC 5545) lesen und zusammenführen.
+ *
+ * Wie `@mycel/core/lessons` ein eigener Einstieg, damit `ical.js` nicht im Startbundle der App
+ * landet: Importiert wird er nur von Modulen, die erst mit dem Kalender geladen werden.
+ */
+export { parseCalendar, type Calendar, type CalendarOccurrence } from './calendar';
+export { mergeCalendars, sharesEvents, type CalendarMerge } from './merge-calendars';

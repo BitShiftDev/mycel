@@ -87,7 +87,8 @@ Oberflächen gleich, denn Plugins und Themes bauen darauf.
 Auswahl von außerhalb (Dateibaum, Suche). In der neuen Oberfläche bilden sie den Pfad aus Spalten,
 klassisch verhalten sich beide wie `openFileOrSystem`. Die Plugin-API nutzt immer `openFile`. Seiten
 von Ordnern öffnet `showFolder`, den Eingang `showInbox`, die Startansicht „Heute“ `showToday`; alle
-drei gibt es nur in der neuen Oberfläche.
+drei gibt es nur in der neuen Oberfläche. Den Kalender zeigt dort `showCalendar`, klassisch steht er
+in einem eigenen Tab.
 
 ## Befehle
 

@@ -14,8 +14,9 @@ import { counted } from '../folder-page/folder-content';
 import { writeAssignment, type LessonNoteContext } from '../folder-page/lesson-assignment';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
+import type { DroppedFiles } from './dropped-files';
 import { findInboxFolder } from './inbox-folder';
-import { importFiles, type DroppedFiles } from './inbox-import';
+import { importFiles } from './inbox-import';
 
 interface Context extends LessonNoteContext {
   readonly workbench: Workbench;
