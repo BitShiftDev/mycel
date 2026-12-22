@@ -1,4 +1,5 @@
 import {
+  UPDATE_CHANNELS,
   VAULT_CHANNELS,
   type CloseReport,
   type RecentVault,
@@ -54,6 +55,11 @@ export function createElectronVaultBridge(): VaultBridge | null {
       };
       ipcRenderer.on(VAULT_CHANNELS.closeRequest, listener);
       return () => ipcRenderer.removeListener(VAULT_CHANNELS.closeRequest, listener);
+    },
+    onUpdateChanged(listener) {
+      const handler = (_event: unknown, state: unknown) => listener(state);
+      ipcRenderer.on(UPDATE_CHANNELS.changed, handler);
+      return () => ipcRenderer.removeListener(UPDATE_CHANNELS.changed, handler);
     },
   };
 }

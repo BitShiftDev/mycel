@@ -35,6 +35,30 @@
   cursor: pointer;
 }
 
+/*
+ * Lange Beschriftungen rücken gemeinsam unter den Text, statt ihn auf wenige Zeichen
+ * zusammenzudrücken.
+ */
+.notice.mod-action {
+  flex-wrap: wrap;
+
+  & > .notice-message {
+    flex-basis: 150px;
+  }
+
+  & > .mycel-mascot + .notice-message {
+    max-width: calc(100% - 34px);
+  }
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
 /* Myko in Mycels eigenen Hinweisen (`showNotice` mit `mascot`), auf Höhe der ersten Zeile. */
 .notice > .mycel-mascot {
   align-self: flex-start;

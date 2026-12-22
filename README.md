@@ -288,14 +288,14 @@ Vault. Verbindungen gibt es nur in diesen Fällen:
 | Anlass | Ziel | Wann | Abschalten |
 | --- | --- | --- | --- |
 | Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
+| Neue Version laden (nur AppImage unter Linux) | Release auf GitHub | nur auf deinen Klick | – |
 | Wörterbuch der Rechtschreibprüfung (Windows, Linux) | Server von Google, über Chromium | einmal je Sprache, die erste schon beim ersten Start | Einstellungen → Rechtschreibung |
 | Plugin installieren oder nach Updates suchen | öffentliche API von GitHub | nur auf deinen Klick | – |
 | Community-Plugins | was das Plugin selbst anfragt | wenn du dem Vault vertraust | eingeschränkter Modus |
 
-Der Hinweis auf neue Versionen kommt ohne Anmeldung aus und verlinkt nur die Seite des Release; ein
-Paket lädt Mycel nicht. Die kleine Update-Datei nennt Version und Prüfsummen und ist mit einem
-Schlüssel signiert, der nicht auf GitHub liegt. Stimmt die Signatur nicht, weist Mycel nicht auf die
-Version hin und sagt das unter „Über Mycel“. Die Rechtschreibprüfung ist die von Chromium: Nach dem Download prüft es
+Der Hinweis auf neue Versionen kommt ohne Anmeldung aus. Die kleine Update-Datei nennt Version und
+Prüfsummen und ist mit einem Schlüssel signiert, der nicht auf GitHub liegt. Stimmt die Signatur
+nicht, weist Mycel nicht auf die Version hin und sagt das unter „Über Mycel“. Die Rechtschreibprüfung ist die von Chromium: Nach dem Download prüft es
 offline, Mycel selbst sendet keinen Text, und deine eigenen Wörter bleiben im Profil der App.
 Unter macOS prüft das System, dort lädt Mycel nichts.
 
@@ -343,6 +343,21 @@ Neben den Paketen liegt eine Liste aller mitgelieferten npm-Pakete im Format Cyc
 (`Mycel-<Version>-sbom.cdx.json`).
 
 </details>
+
+### Aktualisieren
+
+Unter **Linux** aktualisiert sich die AppImage selbst, aber nie ungefragt: Der Hinweis auf eine neue
+Version bietet „Herunterladen“ an, den Fortschritt zeigt Einstellungen → Über Mycel. Danach wählst du
+„Neu starten und aktualisieren“ oder „Beim Beenden aktualisieren“. Mycel sichert erst deine Notizen
+und installiert nur, was zur signierten Update-Datei passt. Der Dateiname bleibt gleich, damit eigene
+Starter weiter funktionieren.
+
+Bis die neue Version das erste Mal gestartet ist, liegt die alte als `<Name>.vorher.AppImage`
+daneben. Startet die neue nicht, öffne diese Datei. Darf Mycel in den Ordner der AppImage nicht
+schreiben, bleibt es beim Link zum Release.
+
+Unter **Windows** und **macOS** lädst du neue Versionen von der Seite des Release und installierst sie
+wie beim ersten Mal. Das gilt auch für den Umstieg von 0.1.0-beta.1, das noch keine Updates laden kann.
 
 ### Der erste Start
 
@@ -412,8 +427,8 @@ vorher, ob du einem Vault traust.
   für Backlinks, Suche und Graph baut sich danach im Hintergrund auf (gemessen etwa 20 Sekunden);
   bis dahin fehlen dort Treffer, und die Suche sagt das. Gemessen ist das nur unter Linux.
 - **Kein Sync, keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht.
-- **Keine automatischen Updates.** Mycel weist auf neue Versionen hin und prüft ihre Signatur, lädt
-  und installiert sie aber nicht selbst.
+- **Updates nur unter Linux in der App.** Unter Windows und macOS weist Mycel auf neue Versionen hin
+  und prüft ihre Signatur; laden und installieren musst du sie selbst.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
   GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
 - **`obsidian://`-Links** öffnen Mycel nicht.

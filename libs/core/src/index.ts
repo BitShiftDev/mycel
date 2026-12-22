@@ -327,6 +327,7 @@ export {
 } from './app-info/app-info';
 export {
   compareVersions,
+  canDownloadUpdate,
   describeRejectedUpdate,
   describeUpdateCheckError,
   isPrereleaseVersion,
@@ -346,8 +347,19 @@ export {
   type UpdateCandidate,
   type UpdateCheckError,
   type UpdateCheckRequest,
+  type UpdateCheckState,
   type UpdateState,
 } from './app-update/app-update';
+export {
+  describeUpdateInstallError,
+  formatMegabytes,
+  parseUpdateInstallError,
+  parseUpdateOutcome,
+  releasePageUrl,
+  type UpdateInstallError,
+  type UpdateInstallState,
+  type UpdateOutcome,
+} from './app-update/update-install';
 export {
   parseUpdateManifest,
   releaseFileUrl,
