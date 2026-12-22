@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canDownloadUpdate,
   compareVersions,
   describeUpdateCheckError,
   isProjectReleasePage,
@@ -177,10 +178,12 @@ describe('Zustand', () => {
       url: page('v0.1.0-beta.2'),
       prerelease: true,
       signature: 'valid',
+      size: 1000,
     },
     rejected: null,
     notified: null,
     error: null,
+    install: { phase: 'idle', error: null },
   };
 
   it('weist auf jede Version einmal hin', () => {
@@ -210,7 +213,19 @@ describe('Zustand', () => {
       rejected: null,
       notified: null,
       error: null,
+      install: { phase: 'unavailable' },
     });
+  });
+
+  it('bietet den Download nur für signierte Versionen mit Paket für dieses System an', () => {
+    expect(canDownloadUpdate(base)).toBe(true);
+    const available = base.available!;
+    expect(canDownloadUpdate({ ...base, available: { ...available, size: null } })).toBe(false);
+    expect(canDownloadUpdate({ ...base, available: { ...available, signature: 'missing' } })).toBe(
+      false,
+    );
+    expect(canDownloadUpdate({ ...base, install: { phase: 'unavailable' } })).toBe(false);
+    expect(canDownloadUpdate({ ...base, install: { phase: 'checking' } })).toBe(false);
   });
 
   it('beschreibt Fehler mit nächstem Schritt', () => {

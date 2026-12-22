@@ -73,6 +73,20 @@ describe('showNotice', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('bleibt nach einem Knopf mit `keepOpen` stehen und schließt beim Klick daneben', () => {
+    const run = vi.fn();
+    const { containerEl } = showNotice(document, 'Neue Version', {
+      duration: 0,
+      action: { label: 'Herunterladen', run: () => undefined },
+      secondaryAction: { label: 'Was ist neu', run, keepOpen: true },
+    });
+    containerEl.querySelector<HTMLButtonElement>('.mod-secondary')?.click();
+    expect(run).toHaveBeenCalledOnce();
+    expect(containerEl.isConnected).toBe(true);
+    containerEl.click();
+    expect(containerEl.isConnected).toBe(false);
+  });
+
   it('setzt Myko klein und still vor den Text, ohne Pose keinen', () => {
     const plain = showNotice(document, 'Ohne');
     expect(plain.containerEl.querySelector('.mycel-mascot')).toBeNull();

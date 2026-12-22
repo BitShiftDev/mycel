@@ -7,6 +7,8 @@ export interface NoticeAction {
   /** Beschriftung des Knopfs, etwa „Rückgängig“. */
   readonly label: string;
   readonly run: () => void;
+  /** Der Hinweis bleibt nach dem Klick stehen, etwa bei „Was ist neu“ neben „Herunterladen“. */
+  readonly keepOpen?: boolean;
 }
 
 export interface NoticeOptions {
@@ -16,7 +18,8 @@ export interface NoticeOptions {
   readonly action?: NoticeAction;
   /**
    * Zweiter, leiserer Knopf, wenn der Hinweis eine Frage ist („Nicht jetzt“). Ein Klick neben die
-   * Knöpfe schließt ihn dann nicht, sonst bliebe die Frage aus Versehen unbeantwortet.
+   * Knöpfe schließt ihn dann nicht, sonst bliebe die Frage aus Versehen unbeantwortet. Mit
+   * `keepOpen` ist er keine Antwort, und der Klick daneben schließt wieder.
    */
   readonly secondaryAction?: NoticeAction;
   /**
@@ -83,29 +86,32 @@ export function showNotice(
     timer = null;
   };
 
-  const addButton = ({ label, run }: NoticeAction, className: string) => {
-    containerEl.classList.add('mod-action');
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'notice-actions';
+  const addButton = ({ label, run, keepOpen }: NoticeAction, className: string) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = className;
     button.textContent = label;
     button.addEventListener('click', (event) => {
       event.stopPropagation();
-      hide();
+      if (!keepOpen) hide();
       run();
     });
-    containerEl.append(button);
+    actionsEl.append(button);
   };
   const { action, secondaryAction } = options;
   if (secondaryAction) addButton(secondaryAction, 'notice-action mod-secondary');
   if (action) addButton(action, 'notice-action');
   if (action || secondaryAction) {
+    containerEl.classList.add('mod-action');
+    containerEl.append(actionsEl);
     containerEl.addEventListener('mouseenter', pause);
     containerEl.addEventListener('mouseleave', start);
     containerEl.addEventListener('focusin', pause);
     containerEl.addEventListener('focusout', start);
   }
-  if (!secondaryAction) containerEl.addEventListener('click', hide);
+  if (!secondaryAction || secondaryAction.keepOpen) containerEl.addEventListener('click', hide);
   start();
   return { containerEl, messageEl, hide };
 }
