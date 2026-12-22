@@ -1,0 +1,104 @@
+<div
+  class="mycel-inbox-content"
+  (dragover)="dragOver($event)"
+  (dragleave)="dragLeave($event)"
+  (drop)="drop($event)"
+>
+  <h1>Eingang</h1>
+  <p class="mycel-inbox-intro">
+    Hier landet alles, was noch keinen Platz hat. Mycel schlägt einen Ort vor, abgelegt wird erst
+    mit deinem Klick.
+  </p>
+  <div class="mycel-inbox-drop" [class.is-over]="isOver()">
+    <span class="mycel-inbox-drop-text">
+      <strong>{{ isBusy() ? 'Einen Moment …' : 'Dateien hierher ziehen' }}</strong>
+      <small>Mycel legt Kopien in den Ordner „{{ folderName() }}“, die Originale bleiben.</small>
+    </span>
+    <button
+      type="button"
+      class="mycel-inbox-button"
+      [disabled]="isBusy()"
+      (click)="fileInput.click()"
+    >
+      Dateien auswählen
+    </button>
+    <input #fileInput type="file" multiple hidden (change)="pick(fileInput)" />
+  </div>
+
+  @if (rows().length === 0) {
+    <p class="mycel-inbox-empty">Der Eingang ist leer.</p>
+  } @else {
+    <div class="mycel-inbox-heading">
+      <h2>{{ countText() }}</h2>
+      @if (suggested().length > 1) {
+        <button type="button" class="mycel-inbox-button" [disabled]="isBusy()" (click)="fileAll()">
+          Alle {{ suggested().length }} Vorschläge annehmen
+        </button>
+      }
+    </div>
+    <ul class="mycel-inbox-list">
+      @for (row of rows(); track row.file) {
+        <li class="mycel-inbox-item" (contextmenu)="showMenu(row.file, $event)">
+          <button
+            type="button"
+            class="mycel-inbox-file"
+            [attr.aria-label]="'„' + row.file.name + '“ ansehen'"
+            (click)="open(row.file, $event)"
+            (auxclick)="open(row.file, $event)"
+          >
+            <span class="mycel-inbox-icon" [myIcon]="row.icon" aria-hidden="true"></span>
+            <span>
+              <strong>{{ row.file.name }}</strong>
+              <small>{{ row.size }}</small>
+            </span>
+          </button>
+          <div class="mycel-inbox-place">
+            @if (row.place; as place) {
+              <span
+                >Nach <strong>{{ place.label }}</strong></span
+              >
+              @if (place.path) {
+                <small>{{ place.path }}</small>
+              }
+              @for (note of place.notes; track note) {
+                <small>{{ note }}</small>
+              }
+            } @else if (isReady()) {
+              <span>Kein Vorschlag</span>
+              <small>Der Name passt zu keinem Ordner eindeutig.</small>
+            }
+          </div>
+          <div class="mycel-inbox-actions">
+            <button
+              type="button"
+              class="mycel-inbox-button"
+              [disabled]="isBusy()"
+              [attr.aria-label]="
+                (row.place ? 'Anderen Ort' : 'Ort') + ' für „' + row.file.name + '“ wählen'
+              "
+              (click)="chooseFolder(row.file)"
+            >
+              {{ row.place ? 'Anderer Ort' : 'Ort wählen' }}
+            </button>
+            @if (row.filing; as filing) {
+              <button
+                type="button"
+                class="mycel-inbox-button mod-cta"
+                [disabled]="isBusy()"
+                [attr.aria-label]="'„' + row.file.name + '“ ablegen'"
+                (click)="fileOne(filing)"
+              >
+                Ablegen
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    @if (hiddenCount() > 0) {
+      <button type="button" class="mycel-inbox-button" (click)="showsAll.set(true)">
+        {{ hiddenCount() }} weitere anzeigen
+      </button>
+    }
+  }
+</div>

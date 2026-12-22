@@ -13,6 +13,7 @@ import {
   type Workspace,
 } from '@mycel/api-v2';
 import { describeError, isExecutableFile, VaultFile, VaultFolder } from '@mycel/core';
+import { isInboxFolder } from '../inbox/inbox-folder';
 import { GlobalSearch } from '../search/global-search';
 import type { CorePlugin } from '../session/core-plugin';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
@@ -74,7 +75,10 @@ export const fileExplorerPlugin: CorePlugin = {
             onError,
             openFolder: (folder, mode) => {
               if (!workbench.appearance.usesNewDesign) return false;
-              void leaf.workspace.showFolder(folder.path, mode).catch(onError);
+              const shown = isInboxFolder(vault, folder)
+                ? leaf.workspace.showInbox(mode)
+                : leaf.workspace.showFolder(folder.path, mode);
+              void shown.catch(onError);
               return true;
             },
           }),

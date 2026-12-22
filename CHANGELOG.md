@@ -33,6 +33,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Mycel erkennt Termine an Ordner- und Dateinamen wie „Skripte/Pilzkunde_04.pdf“ oder „3. Vorlesung
   03.11.2026“. Alles andere steht lesbar in der Notiz „Termine“ im Ordner: Datum und Thema je
   Termin, der Tag der Klausur und Dateien, die man von Hand zuordnet.
+- Neue Oberfläche: „Eingang“ nimmt neue Dateien an. Man zieht sie auf die Seite oder auf die Zeile
+  links, Mycel kopiert sie in den Ordner „Eingang“ und schlägt je Datei einen Platz vor, etwa
+  „Pilzkunde, Termin 5, Skript“, samt Grund. Abgelegt wird erst mit einem Klick, einzeln oder alle
+  zusammen, und „Rückgängig“ nimmt es zurück. Passt nichts eindeutig, wählt man den Ort selbst. Ein
+  vorhandener Ordner „Inbox“ oben im Vault dient ebenfalls als Eingang.
 - Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
   setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
 - Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.

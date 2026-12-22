@@ -32,6 +32,7 @@ import {
   fileType,
   folderPlan,
   foldersBetween,
+  KIND_NAMES,
   lessonNotePath,
   localDay,
   longDay,
@@ -40,12 +41,6 @@ import {
 import { FolderPageActions } from './folder-page-actions';
 import { firstTasks, openTaskPlaces, taskText, type OpenTask } from './open-tasks';
 
-const KIND_NAMES: Readonly<Record<MaterialKind, string>> = {
-  script: 'Skript',
-  notes: 'Mitschrift',
-  summary: 'Zusammenfassung',
-  exercise: 'Übung',
-};
 /** Längere Listen zeigen den Rest erst auf Wunsch. */
 const MAX_FILES = 200;
 const TASK_LIMITS = { total: 8, perNote: 3 };

@@ -239,6 +239,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M21 12v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8"/><circle cx="8.5" cy="9" r="1.5"/><path d="M3 17l5.5-5.5L15 18"/><path d="M13 16l2.5-2.5L21 19"/><path d="M18 2.5v7"/><path d="M14.5 6h7"/>',
   import:
     '<path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/><path d="M5 3h3a4 4 0 0 1 4 4v8"/><path d="M8.5 11.5 12 15l3.5-3.5"/>',
+  inbox:
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h4.5a4.5 4.5 0 0 0 9 0H21"/>',
   info:
     '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.75" r="0.5"/>',
   italic:

@@ -26,6 +26,7 @@ import {
   GRAPH_LAYOUT_FACTORY,
   graphPlugin,
   hotkeysPlugin,
+  inboxPlugin,
   issueReportPlugin,
   localGraphPlugin,
   markdownEditorPlugin,
@@ -87,6 +88,7 @@ export const appConfig: ApplicationConfig = {
         // Linke Seitenleiste: Dateibaum, dahinter Suche, Lesezeichen und alle Eigenschaften.
         fileExplorerPlugin,
         folderPagePlugin,
+        inboxPlugin,
         searchPlugin,
         bookmarksPlugin,
         markdownEditorPlugin,

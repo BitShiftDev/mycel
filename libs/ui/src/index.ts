@@ -22,6 +22,7 @@ export {
 } from './command-palette/command-palette-plugin';
 export { CONTEXT_VIEW_TYPE, contextPlugin } from './context/context-plugin';
 export { folderPagePlugin, OPEN_FOLDER_PAGE_COMMAND } from './folder-page/folder-page-plugin';
+export { inboxPlugin, OPEN_INBOX_COMMAND } from './inbox/inbox-plugin';
 export { trailPlugin } from './trail/trail-plugin';
 export {
   DAILY_NOTES_ID,

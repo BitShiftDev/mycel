@@ -6,6 +6,13 @@
  * Importiert wird er nur von Modulen, die erst mit der ersten Ordnerseite geladen werden.
  */
 export {
+  prepareFiling,
+  type FilingFolder,
+  type FilingModule,
+  type FilingPlaces,
+  type FilingSuggestion,
+} from './filing';
+export {
   assignInLessonNote,
   createLessonNote,
   formatDay,

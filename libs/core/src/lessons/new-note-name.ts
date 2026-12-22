@@ -27,7 +27,7 @@ const DEFAULT_NAMES: Readonly<Record<NoteKind, string>> = {
 const FORBIDDEN = /[\\/:*?"<>|#^[\]]/g;
 
 /** Die häufigste Angabe; bei Gleichstand die letzte. */
-function mostFrequent<T>(items: readonly T[], keyOf: (item: T) => string): T | null {
+export function mostFrequent<T>(items: readonly T[], keyOf: (item: T) => string): T | null {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(keyOf(item), (counts.get(keyOf(item)) ?? 0) + 1);
   const most = Math.max(0, ...counts.values());
@@ -58,10 +58,10 @@ export function newNotePlace(
   return { folder, name: nameLikeSiblings(siblings, lesson) ?? defaultName(lesson, kind) };
 }
 
-/** Ob Notizen dieser Art in den Unterordner gehören, etwa Mitschriften in „Vorlesungen“. */
-function isFolderFor(name: string, kind: NoteKind): boolean {
+/** Ob Dateien dieser Art in den Unterordner gehören, etwa Mitschriften in „Vorlesungen“. */
+export function isFolderFor(name: string, kind: MaterialKind, extension = 'md'): boolean {
   if (!isMaterialFolder(name)) return false;
-  const probe: MaterialFile = { path: '', basename: '', extension: 'md', folders: [name] };
+  const probe: MaterialFile = { path: '', basename: '', extension, folders: [name] };
   return readMaterialName(probe).kind === kind;
 }
 

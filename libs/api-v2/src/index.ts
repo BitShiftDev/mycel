@@ -368,7 +368,7 @@ export {
 } from './views/new-tab';
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
 export { ViewRegistry } from './views/view-registry';
-export { FOLDER_PAGE_VIEW_TYPE, folderPageState } from './workspace/folder-page';
+export { FOLDER_PAGE_VIEW_TYPE, folderPageState, INBOX_VIEW_TYPE } from './workspace/folder-page';
 export { Workspace, type WorkspaceEvent, type WorkspaceOptions } from './workspace/workspace';
 export { FileExplorerItem } from './file-explorer/file-explorer-item';
 export {

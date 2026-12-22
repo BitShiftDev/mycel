@@ -20,7 +20,7 @@ import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { EmptyView, type EmptyViewContent, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
-import { FOLDER_PAGE_VIEW_TYPE, folderOfState, folderPageState } from './folder-page';
+import { folderOfState, folderPageState, INBOX_VIEW_TYPE, isPageState } from './folder-page';
 import { columnsFitting, firstColumn } from './trail-columns';
 import { WorkspaceLeaf } from './workspace-leaf';
 import type {
@@ -68,8 +68,9 @@ function extensionOf(path: string): string {
   return dot <= 0 ? '' : name.slice(dot + 1);
 }
 
-function isFolderPage(leaf: LayoutLeaf): boolean {
-  return leaf.view.type === FOLDER_PAGE_VIEW_TYPE;
+/** Eine Seite wie die eines Ordners braucht die ganze Breite. */
+function isPage(leaf: LayoutLeaf): boolean {
+  return isPageState(leaf.view);
 }
 
 /**
@@ -451,7 +452,7 @@ export class Workspace {
    */
   async followFile(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf | null> {
     const from = this.getMostRecentContentLeaf();
-    const isStart = from !== null && (this.fileOf(from) ?? this.folderOf(from)) !== null;
+    const isStart = from !== null && (this.fileOf(from) !== null || isPage(from.model));
     if (mode !== false || !this.trailsEnabled || !isStart) {
       return this.openFileOrSystem(path, mode);
     }
@@ -480,13 +481,30 @@ export class Workspace {
    * Zeigt die Seite eines Ordners, wie {@link showFile} eine Datei: Mit ihr beginnt ein neuer Pfad,
    * außer sie steht schon im aktuellen.
    */
-  async showFolder(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf> {
+  showFolder(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    return this.showPage(folderPageState(path), (leaf) => this.folderOf(leaf) === path, mode);
+  }
+
+  /** Zeigt den Eingang; er steht im Pfad wie die Seite eines Ordners. */
+  showInbox(mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    return this.showPage(
+      { type: INBOX_VIEW_TYPE },
+      (leaf) => leaf.model.view.type === INBOX_VIEW_TYPE,
+      mode,
+    );
+  }
+
+  private async showPage(
+    state: ViewState,
+    isOpen: (leaf: WorkspaceLeaf) => boolean,
+    mode: LeafMode,
+  ): Promise<WorkspaceLeaf> {
     const inTrail = mode === false && this.trailsEnabled;
     const from = this.getMostRecentContentLeaf();
-    const open = inTrail && from && this.focusInTrail(from, (leaf) => this.folderOf(leaf) === path);
+    const open = inTrail && from && this.focusInTrail(from, isOpen);
     if (open) return open;
     const leaf = inTrail ? this.leafOf(this.layout.leafOutsideTrail()) : this.getLeaf(mode);
-    await leaf.setViewState(folderPageState(path));
+    await leaf.setViewState(state);
     this.setActiveLeaf(leaf);
     return leaf;
   }
@@ -774,12 +792,12 @@ export class Workspace {
         const current = parent.currentLeaf;
         const focused =
           current && members.includes(current) ? current : this.layout.mostRecentOf(members);
-        // Eine Ordnerseite steht allein; ist sie nicht dran, teilen sich die Dateien die Spalten.
-        if (focused && isFolderPage(focused)) {
+        // Eine Seite steht allein; ist sie nicht dran, teilen sich die Dateien die Spalten.
+        if (focused && isPage(focused)) {
           columns.add(focused);
           continue;
         }
-        const files = members.filter((item) => !isFolderPage(item));
+        const files = members.filter((item) => !isPage(item));
         const width = this.tabsWidths.get(parent) ?? Infinity;
         const fitting = Math.min(columnsFitting(width, members.length), files.length);
         const previous = this.firstColumns.get(trail);

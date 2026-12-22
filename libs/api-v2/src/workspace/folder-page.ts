@@ -6,6 +6,16 @@ import type { ViewState } from '@mycel/core';
  */
 export const FOLDER_PAGE_VIEW_TYPE = 'mycel-folder';
 
+/** View-Typ des Eingangs, in dem neue Dateien auf ihren Platz warten. */
+export const INBOX_VIEW_TYPE = 'mycel-inbox';
+
+const PAGE_TYPES: ReadonlySet<string> = new Set([FOLDER_PAGE_VIEW_TYPE, INBOX_VIEW_TYPE]);
+
+/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: eine Ordnerseite oder den Eingang. */
+export function isPageState(view: ViewState): boolean {
+  return PAGE_TYPES.has(view.type);
+}
+
 /** Zustand einer Ordnerseite; der Stamm des Vaults ist `/`. */
 export function folderPageState(folder: string): ViewState {
   return { type: FOLDER_PAGE_VIEW_TYPE, state: { folder } };

@@ -1,6 +1,15 @@
-import { Component, computed, effect, inject, signal, ViewEncapsulation } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  Injector,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
 import {
   flattenBookmarks,
+  INBOX_VIEW_TYPE,
   isFolderBookmark,
   revealInFileExplorer,
   type BookmarkItem,
@@ -10,6 +19,9 @@ import { bookmarkDetail, bookmarkIcon, bookmarkTitle } from '../bookmarks/bookma
 import { OPEN_TODAY_COMMAND } from '../daily-notes/daily-notes-plugin';
 import { NEW_NOTE_COMMAND } from '../file-explorer/file-explorer-plugin';
 import { Icon } from '../icons/icon';
+import { countInboxFiles } from '../inbox/inbox-folder';
+import { carriesFiles, droppedFiles } from '../inbox/inbox-import';
+import { OPEN_INBOX_COMMAND } from '../inbox/inbox-plugin';
 import { SEARCH_COMMAND } from '../search/search-plugin';
 import { VaultSession } from '../session/vault-session';
 import { VaultProfile } from '../vault-switcher/vault-profile';
@@ -19,10 +31,10 @@ export const MAX_PINNED = 6;
 const BOOKMARKS_COMMAND = 'bookmarks:open';
 
 /**
- * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute und die Lesezeichen
- * als „Angeheftet“, alles mit Text statt nur mit Symbol. Darunter folgen in derselben Spalte die
- * Tabs der linken Seitenleiste und die Knöpfe der Ribbon-Leiste; deren DOM bleibt für Plugins, wie
- * es ist, design.css ordnet es nur anders an.
+ * Kopf der Navigation in der neuen Oberfläche: Vault, Suche, neue Notiz, Heute, Eingang und die
+ * Lesezeichen als „Angeheftet“, alles mit Text statt nur mit Symbol. Darunter folgen in derselben
+ * Spalte die Tabs der linken Seitenleiste und die Knöpfe der Ribbon-Leiste; deren DOM bleibt für
+ * Plugins, wie es ist, design.css ordnet es nur anders an.
  */
 @Component({
   selector: 'my-navigation',
@@ -43,6 +55,22 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
     <button type="button" class="mycel-nav-row" (click)="run(todayCommand)">
       <span myIcon="calendar" aria-hidden="true"></span>
       <span class="mycel-nav-row-title">Heute</span>
+    </button>
+    <button
+      type="button"
+      class="mycel-nav-row mod-inbox"
+      [class.is-active]="isInboxOpen()"
+      [class.is-drop-target]="isOverInbox()"
+      (click)="run(inboxCommand)"
+      (dragover)="dragOverInbox($event)"
+      (dragleave)="isOverInbox.set(false)"
+      (drop)="dropOnInbox($event)"
+    >
+      <span myIcon="inbox" aria-hidden="true"></span>
+      <span class="mycel-nav-row-title">Eingang</span>
+      @if (inboxCount(); as count) {
+        <span class="mycel-nav-row-count" [attr.aria-label]="count + ' warten'">{{ count }}</span>
+      }
     </button>
     @if (pinned().length > 0) {
       <section class="mycel-nav-pinned" aria-labelledby="mycel-nav-pinned-title">
@@ -76,6 +104,7 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
 })
 export class Navigation {
   private readonly session = inject(VaultSession);
+  private readonly injector = inject(Injector);
   protected readonly opener = inject(BookmarkOpener);
   /** Zählt Änderungen an den Lesezeichen. */
   private readonly version = signal(0);
@@ -83,6 +112,7 @@ export class Navigation {
   protected readonly searchCommand = SEARCH_COMMAND;
   protected readonly newNoteCommand = NEW_NOTE_COMMAND;
   protected readonly todayCommand = OPEN_TODAY_COMMAND;
+  protected readonly inboxCommand = OPEN_INBOX_COMMAND;
   protected readonly bookmarksCommand = BOOKMARKS_COMMAND;
 
   protected readonly title = bookmarkTitle;
@@ -96,6 +126,19 @@ export class Navigation {
     return flattenBookmarks(this.store()?.items ?? []);
   });
   protected readonly shown = computed(() => this.pinned().slice(0, MAX_PINNED));
+
+  protected readonly inboxCount = computed(() => {
+    this.session.treeVersion();
+    const vault = this.session.vault();
+    return vault ? countInboxFiles(vault) : 0;
+  });
+  protected readonly isInboxOpen = computed(() => {
+    this.session.layout();
+    const leaf = this.session.workspace()?.getMostRecentContentLeaf();
+    return leaf?.model.view.type === INBOX_VIEW_TYPE;
+  });
+  /** Dateien von außerhalb schweben über „Eingang“. */
+  protected readonly isOverInbox = signal(false);
 
   constructor() {
     effect((onCleanup) => {
@@ -118,6 +161,25 @@ export class Navigation {
     } else {
       this.opener.open(item, event);
     }
+  }
+
+  protected dragOverInbox(event: DragEvent): void {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    this.isOverInbox.set(true);
+  }
+
+  protected dropOnInbox(event: DragEvent): void {
+    this.isOverInbox.set(false);
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    const dropped = droppedFiles(event);
+    this.run(OPEN_INBOX_COMMAND);
+    // Erst bei Bedarf geladen, damit das Startbundle klein bleibt.
+    void import('../inbox/inbox-actions').then(({ InboxActions }) =>
+      this.injector.get(InboxActions).add(dropped),
+    );
   }
 
   protected run(commandId: string): void {
