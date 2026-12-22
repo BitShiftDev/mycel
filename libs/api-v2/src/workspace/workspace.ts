@@ -247,7 +247,8 @@ export class Workspace {
     }
   }
 
-  private openLeaves(): WorkspaceLeaf[] {
+  /** Alle Tabs, auch die in eigenen Fenstern und die, die Plugins selbst eingebettet haben. */
+  openLeaves(): WorkspaceLeaf[] {
     return [...this.leaves.values(), ...this.looseLeaves];
   }
 

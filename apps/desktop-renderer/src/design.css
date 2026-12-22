@@ -542,12 +542,17 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
     }
   }
 
-  & > .mycel-ribbon-footer {
+  & > .mycel-ribbon-sync {
     order: 3;
+  }
+
+  & > .mycel-ribbon-footer {
+    order: 4;
     display: flex;
   }
 
-  &:not(.mycel-ribbon-more-open) > .mycel-ribbon-own:not(.mycel-ribbon-more, .mycel-ribbon-footer),
+  &:not(.mycel-ribbon-more-open)
+    > .mycel-ribbon-own:not(.mycel-ribbon-more, .mycel-ribbon-sync, .mycel-ribbon-footer),
   & > :is(.mycel-ribbon-today, .mycel-ribbon-calendar, .mycel-ribbon-footer.mod-vault) {
     display: none;
   }

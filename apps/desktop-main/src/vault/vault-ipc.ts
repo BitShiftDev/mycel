@@ -62,6 +62,8 @@ export interface VaultIpcOptions {
 export interface VaultIpc {
   /** Der offene Vault zur Kennung aus einer Ressourcen-URL; für das eigene Protokoll. */
   vaultFor(resourceId: string): FsVaultAdapter | null;
+  /** Der offene Vault eines Fensters; für den Sync. */
+  vaultOf(senderId: number): FsVaultAdapter | null;
   close(): Promise<void>;
 }
 
@@ -234,6 +236,7 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       }
       return null;
     },
+    vaultOf: (senderId) => sessions.get(senderId)?.adapter ?? null,
     async close() {
       ipcMain.removeHandler(VAULT_CHANNELS.choose);
       ipcMain.removeHandler(VAULT_CHANNELS.open);

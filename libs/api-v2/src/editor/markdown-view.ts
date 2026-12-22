@@ -391,6 +391,11 @@ export class MarkdownView extends BaseView implements HoverParent {
     return this.enqueue(() => this.writeChanges());
   }
 
+  /** Siehe {@link WorkspaceView.flush}. */
+  flush(): Promise<void> {
+    return this.save();
+  }
+
   private async writeChanges(): Promise<void> {
     const file = this.currentFile;
     if (!file || !this.hasUnsavedChanges()) return;
@@ -826,6 +831,12 @@ export class MarkdownView extends BaseView implements HoverParent {
     if (event.entry !== this.currentFile) return;
     switch (event.type) {
       case 'delete':
+        if (event.isExternal && this.hasUnsavedChanges()) {
+          // Jemand hat die Notiz woanders gelöscht, während hier geschrieben wurde. Das Speichern
+          // legt sie wieder an.
+          void this.save();
+          return;
+        }
         this.cancelScheduledSave();
         this.currentFile = null;
         this.leaf.detach();

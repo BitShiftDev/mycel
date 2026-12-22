@@ -2,8 +2,6 @@ import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from
 import {
   DisposableGroup,
   IconRegistry,
-  MARKDOWN_VIEW_TYPE,
-  MarkdownView,
   showNotice,
   Workbench,
   Workspace,
@@ -28,6 +26,7 @@ import { mycelIconEntries } from '@mycel/icons';
 import { conflictNotices } from './conflict-notices';
 import { CORE_PLUGINS } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
+import { saveOpenViews } from './save-open-views';
 import { SEARCH_BACKEND } from './search-backend';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 
@@ -286,26 +285,9 @@ export class VaultSession {
     }
   }
 
-  /**
-   * Speichert alle offenen Editoren und beschreibt, was dabei scheiterte; `null`, wenn alles
-   * gesichert ist. Das Entladen speichert zwar auch, aber ein Fehler dort ginge nur in die
-   * Konsole, und der Text wäre mit dem Fenster weg.
-   */
   private async saveEditors(): Promise<string | null> {
     const workspace = this.current()?.workspace;
-    if (!workspace) return null;
-    const failed: string[] = [];
-    for (const leaf of workspace.getLeavesOfType(MARKDOWN_VIEW_TYPE)) {
-      const view = leaf.view;
-      if (!(view instanceof MarkdownView)) continue;
-      await view.save();
-      if (!view.hasUnsavedChanges()) continue;
-      failed.push(`„${view.file?.path ?? ''}“ (${messageOf(view.lastSaveError)})`);
-    }
-    if (failed.length === 0) return null;
-    return failed.length === 1
-      ? `Nicht gespeichert: ${failed[0]}.`
-      : `${failed.length} Notizen nicht gespeichert: ${failed.join('; ')}.`;
+    return workspace ? saveOpenViews(workspace) : null;
   }
 
   /** Speichert das Layout und schließt den Vault. */

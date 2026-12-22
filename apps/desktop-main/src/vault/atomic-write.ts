@@ -12,8 +12,9 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
-const PREFIX = '.mycel-';
-const SUFFIX = '.tmp';
+/** Anfang und Ende der Namen von Zwischendateien. */
+export const TEMPORARY_PREFIX = '.mycel-';
+export const TEMPORARY_SUFFIX = '.tmp';
 const TEMPORARY = /^\.mycel-[0-9a-f-]{36}\.tmp$/;
 
 /**
@@ -62,7 +63,10 @@ export async function writeAtomic(
   const before = await inspect(target, data);
   if (before === 'written') return null;
 
-  const temporary = path.join(path.dirname(target), `${PREFIX}${randomUUID()}${SUFFIX}`);
+  const temporary = path.join(
+    path.dirname(target),
+    `${TEMPORARY_PREFIX}${randomUUID()}${TEMPORARY_SUFFIX}`,
+  );
   try {
     await writeSynced(temporary, data, before);
     const move = options.rename ?? rename;
@@ -139,7 +143,7 @@ async function writeSynced(
 }
 
 /** Wiederholt `action`, solange es an einem dieser Fehler scheitert, siehe {@link RETRY_DELAYS_MS}. */
-async function retryOn<T>(codes: readonly string[], action: () => Promise<T>): Promise<T> {
+export async function retryOn<T>(codes: readonly string[], action: () => Promise<T>): Promise<T> {
   for (const delay of RETRY_DELAYS_MS) {
     try {
       return await action();

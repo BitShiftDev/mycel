@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Sync
+
+- Vaults, die ein Git-Repository mit einem Remote sind, synchronisiert Mycel auf Knopfdruck:
+  „Synchronisieren“ sichert die eigenen Änderungen, holt die der anderen Geräte, führt beides
+  zusammen und lädt es hoch. Mycel nutzt dafür das installierte Git (ab 2.38) mit dessen Anmeldung
+  und fragt vor dem ersten Mal, ob das Ziel stimmt.
+- Haben zwei Geräte dieselbe Stelle geändert, bleibt die eigene Fassung, und die andere liegt als
+  „Notiz (Konflikt, Gerät, Datum)“ daneben, auch bei Bildern, PDFs und anderen Binärdateien.
+
 ### Oberfläche
 
 - Eigene Farbthemes: Unter „Einstellungen → Darstellung“ legt man Themes an und wählt für 24 Bereiche
@@ -31,6 +40,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Ansichten von Plugins entsteht immer eine Konfliktkopie.
 - Dateien werden erst vollständig geschrieben und dann ausgetauscht. Andere Programme sehen so nie
   einen halben Stand, und nach einem Absturz ist die alte Fassung noch da.
+- Löscht ein anderes Programm eine Notiz, in der gerade ungespeicherter Text steht, speichert Mycel
+  sie wieder, statt den Tab zu schließen und den Text zu verlieren.
 
 ## [0.1.0-beta.2] – 2026-12-22
 

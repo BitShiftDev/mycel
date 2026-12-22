@@ -21,6 +21,8 @@ export interface WorkspaceView {
   open(): Promise<void>;
   /** Einmal vor dem Entfernen; gibt alles frei, was die View angemeldet hat. */
   close(): Promise<void>;
+  /** Speichert sofort, was die View noch nicht gespeichert hat, etwa vor dem Sync. */
+  flush?(): Promise<void>;
   /**
    * Der Tab ist in ein anderes Fenster gewandert, etwa in ein Popout. Views, die sich das
    * Dokument gemerkt haben (Editor, Listener auf `document`), hängen sich hier um.

@@ -34,6 +34,7 @@ import { electronSpellcheckSession } from './spellcheck/electron-session';
 import { forwardContextMenu } from './spellcheck/spellcheck-context-menu';
 import { registerSpellcheckIpc } from './spellcheck/spellcheck-ipc';
 import { SpellcheckSettings } from './spellcheck/spellcheck-settings';
+import { registerSyncIpc } from './sync/sync-ipc';
 import { CreationTimes } from './vault/creation-times';
 import { RecentVaults } from './vault/recent-vaults';
 import { registerVaultIpc } from './vault/vault-ipc';
@@ -351,6 +352,9 @@ function start(): void {
     },
     onWatchError: (error) => console.error('Vault-Beobachtung fehlgeschlagen:', error),
   });
+
+  // Abgleich mit anderen Geräten über das installierte Git, nur auf Klick.
+  registerSyncIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id), creationTimes });
 
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
   // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.

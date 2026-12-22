@@ -64,6 +64,11 @@ export class PluginViewHost implements WorkspaceView {
     this.refreshHeader();
   }
 
+  /** Speichert, was eine `TextFileView` noch offen hat. */
+  async flush(): Promise<void> {
+    if (this.#view instanceof TextFileView) await this.#view.save();
+  }
+
   /** Der Tab hängt jetzt in einem anderen Fenster (Popout); `onWindowMigrated` erfährt davon. */
   onDocumentChange(document: Document): void {
     const win = document.defaultView;

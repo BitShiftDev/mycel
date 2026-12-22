@@ -77,6 +77,11 @@ export class CanvasView extends BaseView implements HoverParent {
     await this.current?.show(file);
   }
 
+  /** Speichert sofort, was noch offen ist. */
+  async flush(): Promise<void> {
+    await this.current?.save();
+  }
+
   onDocumentChange(): void {
     this.current?.board.onDocumentChange();
   }

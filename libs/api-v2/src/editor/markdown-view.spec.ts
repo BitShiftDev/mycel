@@ -285,6 +285,32 @@ describe('MarkdownView', () => {
     expect(workspace.getLeavesOfType(MARKDOWN_VIEW_TYPE)).toEqual([]);
   });
 
+  it('behält ungespeicherten Text, wenn die Notiz außerhalb gelöscht wird', async () => {
+    const { adapter, vault, workspace, open, type } = await setup({ 'O/Notiz.md': 'A' });
+    const restored: string[] = [];
+    vault.onRestore((file) => restored.push(file.path));
+    const view = await open('O/Notiz.md');
+    type(view, 'B');
+    await adapter.trash('O');
+    await vault.applyChanges([{ type: 'delete', path: 'O' }]);
+    await vi.waitFor(async () => expect(await adapter.read('O/Notiz.md')).toBe('AB'));
+    await view.save();
+
+    expect(restored).toEqual(['O/Notiz.md']);
+    expect(vault.getFile('O/Notiz.md')).toBe(view.file);
+    expect(workspace.getLeavesOfType(MARKDOWN_VIEW_TYPE)).toHaveLength(1);
+    type(view, 'C');
+    await view.save();
+    expect(await adapter.read('O/Notiz.md')).toBe('ABC');
+
+    // Ohne Ungespeichertes und beim Löschen in Mycel selbst bleibt sie weg.
+    type(view, 'D');
+    await vault.trash(view.file!);
+    await workspace.whenIdle();
+    expect(await adapter.stat('O/Notiz.md')).toBeNull();
+    expect(workspace.getLeavesOfType(MARKDOWN_VIEW_TYPE)).toEqual([]);
+  });
+
   it('meldet Fehler beim Speichern und versucht es beim nächsten Mal erneut', async () => {
     const { adapter, saveErrors, open, type } = await setup({ 'Notiz.md': 'A' });
     const view = await open('Notiz.md');
