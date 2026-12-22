@@ -80,7 +80,7 @@ export class OutgoingLinkPane implements OnDestroy {
     if (event.type === 'auxclick' && event.button !== 1) return;
     const target = item.link.target;
     if (target) {
-      this.navigation.openFile(target.path, event);
+      this.navigation.followFile(target.path, event);
       return;
     }
     const source = this.activeFile();

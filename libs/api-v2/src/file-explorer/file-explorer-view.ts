@@ -361,7 +361,14 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     mode: Parameters<WorkspaceLeaf['workspace']['openFile']>[1],
   ): void {
     // Formate ohne Ansicht, die die Einstellungen einblenden, öffnet das Standardprogramm.
-    this.leaf.workspace.openFileOrSystem(path, mode).catch(this.options.onError);
+    this.leaf.workspace.showFile(path, mode).catch(this.options.onError);
+  }
+
+  /** Neben die offene Datei: in der neuen Oberfläche als Spalte im Pfad, sonst als Teilung. */
+  private openBeside(path: string): void {
+    const { workspace } = this.leaf;
+    if (!workspace.trailsEnabled) this.openPath(path, 'split');
+    else workspace.followFile(path).catch(this.options.onError);
   }
 
   // --- Auswahl ---------------------------------------------------------------------------
@@ -750,7 +757,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
         .addItem({
           title: 'Rechts öffnen',
           icon: 'columns-2',
-          onClick: () => this.openPath(entry.path, 'split'),
+          onClick: () => this.openBeside(entry.path),
         })
         .addSeparator();
     } else if (entry instanceof VaultFolder) {
@@ -824,7 +831,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   private async createNote(folder: VaultFolder): Promise<void> {
     const file = await this.options.actions.operations.createNote(folder);
     this.reveal(file.path);
-    await this.leaf.workspace.openFile(file.path);
+    await this.leaf.workspace.showFile(file.path);
   }
 
   /** Seitenvorschau der Datei, wenn Strg bzw. ⌘ gedrückt ist (Bauplan 5, P2). */

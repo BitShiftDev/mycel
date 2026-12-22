@@ -558,7 +558,7 @@ export class GraphPane implements OnDestroy {
     switch (node.kind) {
       case 'note':
       case 'attachment':
-        this.navigation.openFile(node.target, event);
+        this.navigation.followFile(node.target, event);
         return;
       case 'unresolved':
         this.navigation.openLinktext(node.target, '', event);

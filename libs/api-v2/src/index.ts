@@ -387,13 +387,14 @@ export {
   type FilesMenuContributor,
 } from './menu/file-menus';
 export { placeElements } from './workbench/place-elements';
-export { TabHeader, type TabHeaderState } from './workspace/tab-header';
+export { TabHeader, TRAIL_STRIP_CLASS, type TabHeaderState } from './workspace/tab-header';
 export { WorkspaceLeaf } from './workspace/workspace-leaf';
 export type {
   DockSnapshot,
   LeafSnapshot,
   SplitSnapshot,
   TabsSnapshot,
+  TrailSnapshot,
   WindowSnapshot,
   WorkspaceSnapshot,
 } from './workspace/workspace-snapshot';

@@ -123,6 +123,7 @@ export class FilePropertiesView extends BaseView {
       workspace: leaf.workspace,
       vault: this.vault,
       metadataCache: this.metadataCache,
+      follow: true,
     });
     const sourcePath = () => this.file?.path ?? '';
     return {

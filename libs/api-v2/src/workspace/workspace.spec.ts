@@ -424,3 +424,112 @@ describe('Tab-Köpfe', () => {
     expect(header.titleEl.textContent).toBe('c');
   });
 });
+
+describe('Pfad', () => {
+  /** Öffnet `a.md` und folgt von dort den übrigen Dateien. */
+  async function trail(...files: string[]) {
+    const { workspace } = setup();
+    workspace.setTrailsEnabled(true);
+    await workspace.showFile('a.md');
+    for (const file of files) await workspace.followFile(file);
+    const shown = () => mainLeaves(workspace).filter((leaf) => !leaf.containerEl.hidden);
+    return {
+      workspace,
+      open: () => mainLeaves(workspace).map(fileOf),
+      shown: () => shown().map(fileOf),
+      leaf: (file: string) => mainLeaves(workspace).find((item) => fileOf(item) === file)!,
+    };
+  }
+  const fileOf = (leaf: WorkspaceLeaf) => (leaf.view as FileView).file;
+  const mainLeaves = (workspace: Workspace) =>
+    workspace.layout
+      .leaves(workspace.layout.main)
+      .map((model) => workspace.getLeafById(model.id) as WorkspaceLeaf);
+
+  it('öffnet Links als Spalte daneben und macht ältere Dateien zu Streifen', async () => {
+    const { workspace, open, shown, leaf } = await trail('b.md', 'c.md');
+    expect(open()).toEqual(['a.md', 'b.md', 'c.md']);
+    expect(shown()).toEqual(['b.md', 'c.md']);
+    expect(workspace.getActiveFile()).toBe('c.md');
+
+    const tabs = workspace.snapshot().main.children[0];
+    expect(tabs).toMatchObject({
+      trail: {
+        before: [{ title: 'a' }],
+        columns: [leaf('b.md').id, leaf('c.md').id],
+        after: [],
+      },
+    });
+    const classes = (file: string) => leaf(file).tabHeader.el.classList;
+    expect(classes('a.md').contains('mod-trail-strip')).toBe(true);
+    expect(classes('b.md').contains('mod-trail-column')).toBe(true);
+    expect(classes('c.md').contains('mod-trail-strip')).toBe(false);
+  });
+
+  it('ersetzt von der linken Spalte aus die rechte', async () => {
+    const { workspace, open, leaf } = await trail('b.md', 'c.md');
+    workspace.setActiveLeaf(leaf('b.md'));
+    await workspace.followFile('d.md');
+    expect(open()).toEqual(['a.md', 'b.md', 'd.md']);
+  });
+
+  it('gibt einer Datei, die schon im Pfad steht, nur den Fokus', async () => {
+    const { workspace, open, shown } = await trail('b.md', 'c.md');
+    await workspace.followFile('a.md');
+    expect(open()).toEqual(['a.md', 'b.md', 'c.md']);
+    expect(shown()).toEqual(['a.md', 'b.md']);
+    await workspace.showFile('c.md');
+    expect(open()).toHaveLength(3);
+    expect(workspace.getActiveFile()).toBe('c.md');
+  });
+
+  it('beginnt mit einer Datei von außerhalb neu', async () => {
+    const { workspace, open } = await trail('b.md', 'c.md');
+    await workspace.showFile('x.md');
+    expect(open()).toEqual(['x.md']);
+  });
+
+  it('lässt den Pfad bei Plugins und mit Zusatztaste stehen', async () => {
+    const { workspace, open, shown } = await trail('b.md');
+    await workspace.openFile('c.md');
+    expect(open()).toEqual(['a.md', 'c.md']);
+    await workspace.followFile('d.md', 'tab');
+    expect(open()).toEqual(['a.md', 'c.md', 'd.md']);
+    expect(shown()).toEqual(['d.md']);
+  });
+
+  it('zeigt auf schmaler Fläche eine Spalte und meldet nur echte Änderungen', async () => {
+    const { workspace, shown } = await trail('b.md');
+    const tabs = workspace.activeLeaf!.model.parent.id;
+    const changes = vi.fn();
+    workspace.on((event) => event.type === 'layout-change' && changes());
+    workspace.setTabsWidth(tabs, 1200);
+    expect(changes).not.toHaveBeenCalled();
+    workspace.setTabsWidth(tabs, 500);
+    expect(shown()).toEqual(['b.md']);
+    expect(changes).toHaveBeenCalledTimes(1);
+  });
+
+  it('ist klassisch aus: Links ersetzen, der Pfad steht als gewöhnliche Tabs da', async () => {
+    const { workspace, open, shown } = await trail('b.md');
+    workspace.setTrailsEnabled(false);
+    expect(shown()).toEqual(['b.md']);
+    expect(workspace.snapshot().main.children[0]).toMatchObject({ trail: null });
+    await workspace.followFile('c.md');
+    expect(open()).toEqual(['a.md', 'c.md']);
+    await workspace.showFile('d.md');
+    expect(open()).toEqual(['a.md', 'd.md']);
+    workspace.setTrailsEnabled(true);
+    expect(shown()).toEqual(['a.md', 'd.md']);
+  });
+
+  it('schickt Anhänge ohne Ansicht an das System, ohne den Pfad anzufassen', async () => {
+    const openInSystem = vi.fn(async (_path: string) => {});
+    const { workspace } = setup(undefined, openInSystem);
+    workspace.setTrailsEnabled(true);
+    await workspace.showFile('a.md');
+    expect(await workspace.followFile('Bericht.docx')).toBeNull();
+    expect(openInSystem).toHaveBeenCalledWith('Bericht.docx');
+    expect(mainLeaves(workspace)).toHaveLength(1);
+  });
+});

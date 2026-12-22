@@ -46,7 +46,7 @@ async function openDailyNote(
     getDailyNote(vault, settings, date) ?? (await createDailyNote(vault, settings, date));
   const existing = mode === false ? leafShowing(workspace, file.path) : null;
   if (existing) workspace.setActiveLeaf(existing);
-  else await workspace.openFile(file.path, mode);
+  else await workspace.showFile(file.path, mode);
 }
 
 /**
@@ -82,7 +82,7 @@ export const dailyNotesPlugin: CorePlugin = (() => {
         if (!workspace || !day) return;
         const paths = vault.markdownFiles().map((file) => file.path);
         const path = adjacentDailyNote(settings(), paths, day, direction);
-        if (path) void workspace.openFile(path).catch(report);
+        if (path) void workspace.showFile(path).catch(report);
       };
 
       disposables.add(

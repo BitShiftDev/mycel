@@ -110,12 +110,12 @@ export class BacklinkPane implements OnDestroy {
 
   protected openSource(item: BacklinkItem, event: MouseEvent): void {
     if (event.type === 'auxclick' && event.button !== 1) return;
-    this.navigation.openFile(item.path, event);
+    this.navigation.followFile(item.path, event);
   }
 
   protected revealMatch(item: BacklinkItem, match: BacklinkMatch, event: MouseEvent): void {
     if (event.type === 'auxclick' && event.button !== 1) return;
-    void this.navigation.revealRange(item.path, match.from, match.to, event);
+    void this.navigation.revealRange(item.path, match.from, match.to, event, { follow: true });
   }
 
   protected previewSource(item: BacklinkItem, event: MouseEvent): void {

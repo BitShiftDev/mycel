@@ -20,12 +20,14 @@ import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { EmptyView, type EmptyViewContent, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
+import { columnsFitting, firstColumn } from './trail-columns';
 import { WorkspaceLeaf } from './workspace-leaf';
 import type {
   DockSnapshot,
   LeafSnapshot,
   SplitSnapshot,
   TabsSnapshot,
+  TrailSnapshot,
   WindowSnapshot,
   WorkspaceSnapshot,
 } from './workspace-snapshot';
@@ -89,6 +91,12 @@ export class Workspace {
   private disposed = false;
   /** Läuft, solange {@link replaceLayout} arbeitet; weitere Aufrufe warten. */
   private replacing: Promise<void> = Promise.resolve();
+  /** Breite der Tab-Gruppen in Pixeln, siehe {@link setTabsWidth}. */
+  private readonly tabsWidths = new WeakMap<LayoutTabs, number>();
+  /** Erste offene Spalte je Pfad; der Schlüssel ist die Kennung des Pfads. */
+  private readonly firstColumns = new Map<string, LayoutLeaf>();
+  /** Tabs, die gerade als Spalte offen sind; alle übrigen eines Pfads sind Streifen. */
+  private columns: ReadonlySet<LayoutLeaf> = new Set();
   /** Inhalt leerer Tabs, siehe {@link setEmptyViewContent}. */
   private emptyContent: EmptyViewContent | null = null;
 
@@ -361,12 +369,17 @@ export class Workspace {
    * gibt; wer auch solche Dateien öffnen will, nimmt {@link openFileOrSystem}.
    */
   async openFile(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    return this.openInLeaf(path, () => this.getLeaf(mode));
+  }
+
+  /** Den Tab liefert `target` erst, wenn feststeht, dass es für die Datei eine Ansicht gibt. */
+  private async openInLeaf(path: string, target: () => WorkspaceLeaf): Promise<WorkspaceLeaf> {
     const extension = extensionOf(path);
     const type = this.views.typeForExtension(extension);
     if (!type) {
       throw new Error(`Für Dateien mit der Endung „${extension}“ gibt es keine Ansicht.`);
     }
-    const leaf = this.getLeaf(mode);
+    const leaf = target();
     await leaf.setViewState({ type, state: { file: path } });
     this.setActiveLeaf(leaf);
     return leaf;
@@ -380,11 +393,93 @@ export class Workspace {
    * jedem Aufruf neu, damit Endungen, die ein Plugin später anmeldet, in Mycel bleiben.
    */
   async openFileOrSystem(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf | null> {
+    return this.openFileIn(path, () => this.getLeaf(mode));
+  }
+
+  private async openFileIn(
+    path: string,
+    target: () => WorkspaceLeaf,
+  ): Promise<WorkspaceLeaf | null> {
     if (this.views.typeForExtension(extensionOf(path)) || !this.openInSystem) {
-      return this.openFile(path, mode);
+      return this.openInLeaf(path, target);
     }
     await this.openInSystem(path);
     return null;
+  }
+
+  /** Ob Links Spalten nebeneinander öffnen (neue Oberfläche), siehe {@link followFile}. */
+  get trailsEnabled(): boolean {
+    return this.layout.trailsEnabled;
+  }
+
+  setTrailsEnabled(enabled: boolean): void {
+    if (this.layout.trailsEnabled === enabled) return;
+    this.layout.trailsEnabled = enabled;
+    this.updateLeafClasses();
+    this.events.emit({ type: 'layout-change' });
+  }
+
+  /** Die Shell meldet die Breite einer Tab-Gruppe; davon hängt ab, wie viele Spalten passen. */
+  setTabsWidth(tabsId: string, width: number): void {
+    const tabs = this.layout.findNode(tabsId);
+    if (!(tabs instanceof LayoutTabs) || this.tabsWidths.get(tabs) === width) return;
+    this.tabsWidths.set(tabs, width);
+    if (tabs.children.every((leaf) => leaf.trail === null)) return;
+    const before = this.columns;
+    this.updateLeafClasses();
+    const same = before.size === this.columns.size && [...before].every((l) => this.columns.has(l));
+    if (!same) this.events.emit({ type: 'layout-change' });
+  }
+
+  /**
+   * Öffnet eine Datei, auf die der Nutzer aus der aktuellen heraus klickt, etwa über einen Link:
+   * als nächste Spalte im Pfad, rechts neben der aktuellen. Steht sie schon im Pfad, bekommt sie
+   * dort den Fokus. Nur für Klicks des Nutzers; Plugins öffnen über {@link openFile} wie immer.
+   *
+   * Mit Zusatztaste (`mode`), klassisch und ohne offene Datei wie {@link openFileOrSystem}.
+   */
+  async followFile(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf | null> {
+    const from = this.getMostRecentContentLeaf();
+    if (mode !== false || !this.trailsEnabled || !from || !this.fileOf(from)) {
+      return this.openFileOrSystem(path, mode);
+    }
+    return (
+      this.focusInTrail(from, path) ??
+      this.openFileIn(path, () => this.leafOf(this.layout.leafAfter(from.model)))
+    );
+  }
+
+  /**
+   * Öffnet eine Datei, die der Nutzer von außerhalb wählt, etwa im Dateibaum oder in der Suche.
+   * Steht sie im aktuellen Pfad, bekommt sie dort den Fokus, sonst beginnt mit ihr ein neuer.
+   *
+   * Mit Zusatztaste (`mode`) und klassisch wie {@link openFileOrSystem}.
+   */
+  async showFile(path: string, mode: LeafMode = false): Promise<WorkspaceLeaf | null> {
+    if (mode !== false || !this.trailsEnabled) return this.openFileOrSystem(path, mode);
+    const from = this.getMostRecentContentLeaf();
+    return (
+      (from && this.focusInTrail(from, path)) ??
+      this.openFileIn(path, () => this.leafOf(this.layout.leafOutsideTrail()))
+    );
+  }
+
+  /** Wechselt zur Spalte mit der Datei, wenn sie im Pfad von `from` schon offen ist. */
+  private focusInTrail(from: WorkspaceLeaf, path: string): WorkspaceLeaf | null {
+    const model = this.layout
+      .trailOf(from.model)
+      .find((item) => this.fileOf(this.leafOf(item)) === path);
+    if (!model) return null;
+    const leaf = this.leafOf(model);
+    this.setActiveLeaf(leaf);
+    return leaf;
+  }
+
+  /** Pfad der Datei eines Tabs, auch solange seine View noch lädt. */
+  private fileOf(leaf: WorkspaceLeaf): string | null {
+    const state = leaf.isAwaitingView ? leaf.model.view : leaf.getViewState();
+    const file = state.state?.['file'];
+    return typeof file === 'string' && file !== '' ? file : null;
   }
 
   /**
@@ -447,6 +542,17 @@ export class Workspace {
         active: model === active,
       };
     };
+    const trail = (tabs: LayoutTabs): TrailSnapshot | null => {
+      const members = tabs.currentLeaf ? this.layout.trailOf(tabs.currentLeaf) : [];
+      const open = members.filter((item) => this.columns.has(item));
+      if (members.length < 2 || open.length === 0) return null;
+      const first = members.indexOf(open[0]!);
+      return {
+        before: members.slice(0, first).map(leaf),
+        columns: open.map((item) => item.id),
+        after: members.slice(first + open.length).map(leaf),
+      };
+    };
     const node = (item: LayoutSplit | LayoutTabs): SplitSnapshot | TabsSnapshot =>
       item instanceof LayoutTabs
         ? {
@@ -455,6 +561,7 @@ export class Workspace {
             size: item.size,
             current: item.currentLeaf?.id ?? null,
             leaves: item.children.map(leaf),
+            trail: trail(item),
           }
         : {
             kind: 'split',
@@ -596,12 +703,61 @@ export class Workspace {
   }
 
   private updateLeafClasses(): void {
+    this.updateColumns();
     const active = this.layout.activeLeaf;
     for (const [model, leaf] of this.leaves) {
       leaf.containerEl.classList.toggle('mod-active', model === active);
-      leaf.containerEl.hidden = model.parent.currentLeaf !== model;
+      leaf.containerEl.hidden = !this.isShown(model);
       this.updateHeader(leaf);
     }
+  }
+
+  /** Ob ein Tab zu sehen ist: als sichtbarer Tab seiner Gruppe oder als Spalte neben ihm. */
+  private isShown(model: LayoutLeaf): boolean {
+    const { currentLeaf } = model.parent;
+    if (currentLeaf === model) return true;
+    return this.columns.has(model) && currentLeaf !== null && currentLeaf.trail === model.trail;
+  }
+
+  private trailRole(model: LayoutLeaf): 'column' | 'strip' | null {
+    if (this.layout.trailOf(model).length < 2) return null;
+    if (this.isShown(model)) return 'column';
+    return this.columns.has(model) ? null : 'strip';
+  }
+
+  /**
+   * Bestimmt je Pfad die offenen Spalten, auch für Pfade, die gerade kein Tab zeigt: Deren
+   * Tab-Leiste soll beim Zurückwechseln nicht springen.
+   */
+  private updateColumns(): void {
+    const columns = new Set<LayoutLeaf>();
+    const seen = new Set<string>();
+    if (this.layout.trailsEnabled) {
+      for (const model of this.leaves.keys()) {
+        const { trail, parent } = model;
+        if (trail === null || seen.has(trail)) continue;
+        seen.add(trail);
+        const members = this.layout.trailOf(model);
+        if (members.length < 2) continue;
+        const current = parent.currentLeaf;
+        const focused =
+          current && members.includes(current) ? current : this.layout.mostRecentOf(members);
+        const fitting = columnsFitting(this.tabsWidths.get(parent) ?? Infinity, members.length);
+        const previous = this.firstColumns.get(trail);
+        const first = firstColumn(
+          members.length,
+          fitting,
+          focused ? members.indexOf(focused) : members.length - 1,
+          previous ? members.indexOf(previous) : -1,
+        );
+        this.firstColumns.set(trail, members[first]!);
+        for (const item of members.slice(first, first + fitting)) columns.add(item);
+      }
+    }
+    for (const trail of this.firstColumns.keys()) {
+      if (!seen.has(trail)) this.firstColumns.delete(trail);
+    }
+    this.columns = columns;
   }
 
   private updateHeader(leaf: WorkspaceLeaf, redraw = false): void {
@@ -613,6 +769,7 @@ export class Workspace {
         viewType: model.view.type,
         pinned: model.view.pinned === true,
         current: model.parent.currentLeaf === model,
+        trail: this.trailRole(model),
         active: this.layout.activeLeaf === model,
       },
       redraw,

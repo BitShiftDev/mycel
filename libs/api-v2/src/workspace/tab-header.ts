@@ -1,5 +1,10 @@
 import type { IconRegistry } from '../icons/icon-registry';
 
+/** Am Kopf eines Tabs, der im Pfad gerade ein Streifen ist. */
+export const TRAIL_STRIP_CLASS = 'mod-trail-strip';
+/** Am Kopf eines Tabs, der im sichtbaren Pfad als Spalte offen ist. */
+export const TRAIL_COLUMN_CLASS = 'mod-trail-column';
+
 /** Was ein Tab-Kopf zeigt. */
 export interface TabHeaderState {
   readonly title: string;
@@ -8,6 +13,11 @@ export interface TabHeaderState {
   readonly pinned: boolean;
   /** Der sichtbare Tab seiner Gruppe (`is-active`). */
   readonly current: boolean;
+  /**
+   * Rolle im Pfad: als Spalte offen oder als Streifen daneben. Ein Streifen braucht keinen Kopf in
+   * der Leiste. `null` außerhalb eines Pfads.
+   */
+  readonly trail: 'column' | 'strip' | null;
   /** Der aktive Tab des Workspace (`mod-active`). */
   readonly active: boolean;
 }
@@ -68,6 +78,8 @@ export class TabHeader {
     this.el.classList.toggle('is-active', state.current);
     this.el.classList.toggle('mod-active', state.active);
     this.el.classList.toggle('mod-pinned', state.pinned);
+    this.el.classList.toggle(TRAIL_STRIP_CLASS, state.trail === 'strip');
+    this.el.classList.toggle(TRAIL_COLUMN_CLASS, state.trail === 'column');
     if (state.current) this.titleEl.setAttribute('aria-current', 'page');
     else this.titleEl.removeAttribute('aria-current');
 

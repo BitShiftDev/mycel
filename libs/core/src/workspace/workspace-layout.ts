@@ -68,6 +68,11 @@ export class WorkspaceLayout {
   readonly right: LayoutDock;
   /** Eigene Fenster in Öffnungsreihenfolge. */
   readonly floating: LayoutWindow[];
+  /**
+   * Ob Pfade gelten (neue Oberfläche). Sonst bleiben Kennungen an den Tabs ohne Wirkung, damit der
+   * Pfad nach dem Zurückschalten wieder da ist. Gehört zur Oberfläche und wird nicht gespeichert.
+   */
+  trailsEnabled = false;
   private active: LayoutLeaf | null = null;
   /** Zuletzt aktive Tabs, der jüngste am Ende. */
   private recent: LayoutLeaf[] = [];
@@ -204,7 +209,61 @@ export class WorkspaceLayout {
     const base = this.getMostRecentContentLeaf() ?? this.addEmptyMainLeaf();
     if (mode === 'split') return this.splitLeaf(base, direction);
     if (mode === false && !base.view.pinned) return base;
-    return this.createLeafInTabs(base.parent, base.parent.children.indexOf(base) + 1);
+    // Ein neuer Tab kommt hinter den Pfad, statt ihn in der Leiste zu zerreißen.
+    const last = this.trailOf(base).at(-1) ?? base;
+    return this.createLeafInTabs(base.parent, base.parent.children.indexOf(last) + 1);
+  }
+
+  /** Alle Tabs im Pfad eines Tabs, von links nach rechts; ohne Pfad nur der Tab selbst. */
+  trailOf(leaf: LayoutLeaf): LayoutLeaf[] {
+    const { trail } = leaf;
+    if (!this.trailsEnabled || trail === null) return [leaf];
+    return leaf.parent.children.filter((item) => item.trail === trail);
+  }
+
+  /** Der zuletzt aktive unter mehreren Tabs; war noch keiner aktiv, der letzte. */
+  mostRecentOf(leaves: readonly LayoutLeaf[]): LayoutLeaf | null {
+    const recent = this.recent.filter((leaf) => leaves.includes(leaf));
+    return recent.at(-1) ?? leaves.at(-1) ?? null;
+  }
+
+  /**
+   * Der Tab für die nächste Spalte im Pfad, rechts neben `leaf`. Was dort schon steht, gehört zu
+   * einer Abzweigung, die der Nutzer gerade verlässt: Der erste Tab wird wiederverwendet, die
+   * übrigen schließen. Angeheftete bleiben offen und verlassen den Pfad.
+   */
+  leafAfter(leaf: LayoutLeaf): LayoutLeaf {
+    this.checkKnown(leaf);
+    const trail = this.trailOf(leaf);
+    const following = trail.slice(trail.indexOf(leaf) + 1);
+    leaf.trail ??= this.createId();
+    const [reused] = this.leaveTrail(following);
+    if (reused) {
+      for (const item of following) {
+        if (item !== reused && item.trail === leaf.trail) this.removeLeaf(item);
+      }
+      this.changed();
+      return reused;
+    }
+    const created = new LayoutLeaf(this.createId(), leaf.parent, { type: EMPTY_VIEW_TYPE });
+    created.trail = leaf.trail;
+    this.addToTabs(created, leaf.parent.children.indexOf(leaf) + 1);
+    return created;
+  }
+
+  /**
+   * Der Tab für eine Datei, die nicht aus dem Pfad heraus geöffnet wird, etwa über den Dateibaum:
+   * wie `getLeaf(false)`, nur endet der bisherige Pfad damit. Seine übrigen Tabs schließen,
+   * angeheftete bleiben als gewöhnliche Tabs offen.
+   */
+  leafOutsideTrail(): LayoutLeaf {
+    const base = this.getMostRecentContentLeaf() ?? this.addEmptyMainLeaf();
+    if (base.view.pinned) return this.getLeaf(false);
+    const others = this.trailOf(base).filter((leaf) => leaf !== base);
+    if (this.trailsEnabled) base.trail = null;
+    for (const leaf of this.leaveTrail(others)) this.removeLeaf(leaf);
+    if (others.length > 0) this.changed();
+    return base;
   }
 
   /**
@@ -222,11 +281,7 @@ export class WorkspaceLayout {
   /** Neuer, leerer Tab in einer Tab-Gruppe; ohne Index am Ende. */
   createLeafInTabs(tabs: LayoutTabs, index = tabs.children.length): LayoutLeaf {
     const leaf = new LayoutLeaf(this.createId(), tabs, { type: EMPTY_VIEW_TYPE });
-    const position = Math.max(0, Math.min(index, tabs.children.length));
-    tabs.children.splice(position, 0, leaf);
-    if (position <= tabs.current && tabs.children.length > 1) tabs.current++;
-    this.events.emit({ type: 'leaf-added', leaf });
-    this.changed();
+    this.addToTabs(leaf, index);
     return leaf;
   }
 
@@ -371,6 +426,7 @@ export class WorkspaceLayout {
   releaseLeaf(leaf: LayoutLeaf): void {
     this.checkKnown(leaf);
     this.removeLeaf(leaf);
+    leaf.trail = null;
     leaf.parent = new LayoutTabs(this.createId(), this.main);
     leaf.parent.children.push(leaf);
     this.changed();
@@ -429,6 +485,7 @@ export class WorkspaceLayout {
           tabs.current = child.current;
           for (const leaf of child.children) {
             const copy = new LayoutLeaf(this.createId(), tabs, leaf.view);
+            copy.trail = leaf.trail;
             tabs.children.push(copy);
             created.set(leaf, copy);
           }
@@ -474,7 +531,12 @@ export class WorkspaceLayout {
             type: 'tabs',
             current: item.current,
             ...sized(item),
-            children: item.children.map((leaf) => ({ id: leaf.id, type: 'leaf', view: leaf.view })),
+            children: item.children.map((leaf) => ({
+              id: leaf.id,
+              type: 'leaf',
+              view: leaf.view,
+              ...(leaf.trail === null ? {} : { trail: leaf.trail }),
+            })),
           }
         : {
             id: item.id,
@@ -518,6 +580,24 @@ export class WorkspaceLayout {
       this.main.children.push(tabs);
     }
     return this.createLeafInTabs(tabs);
+  }
+
+  /** Hängt einen neuen Tab an eine Stelle seiner Gruppe; der sichtbare Tab bleibt derselbe. */
+  private addToTabs(leaf: LayoutLeaf, index: number): void {
+    const tabs = leaf.parent;
+    const position = Math.max(0, Math.min(index, tabs.children.length));
+    tabs.children.splice(position, 0, leaf);
+    if (position <= tabs.current && tabs.children.length > 1) tabs.current++;
+    this.events.emit({ type: 'leaf-added', leaf });
+    this.changed();
+  }
+
+  /** Löst angeheftete Tabs aus ihrem Pfad und liefert die übrigen. */
+  private leaveTrail(leaves: readonly LayoutLeaf[]): LayoutLeaf[] {
+    return leaves.filter((leaf) => {
+      if (leaf.view.pinned) leaf.trail = null;
+      return !leaf.view.pinned;
+    });
   }
 
   /** Neues Fenster mit einer leeren Tab-Gruppe. */
@@ -573,6 +653,8 @@ export class WorkspaceLayout {
   private insertLeaf(leaf: LayoutLeaf, tabs: LayoutTabs, index: number): void {
     const position = Math.max(0, Math.min(index, tabs.children.length));
     tabs.children.splice(position, 0, leaf);
+    // Ein Pfad liegt immer in einer Gruppe; wer sie verlässt, verlässt auch ihn.
+    if (leaf.parent !== tabs) leaf.trail = null;
     leaf.parent = tabs;
     tabs.current = position;
   }
@@ -598,7 +680,11 @@ export class WorkspaceLayout {
   private removeLeaf(leaf: LayoutLeaf): void {
     const tabs = leaf.parent;
     const side = this.sideOf(leaf);
+    // Im Pfad geht es nach dem Schließen dorthin zurück, wo man herkam, sonst zum nächsten Tab.
+    const trail = tabs.currentLeaf === leaf ? this.trailOf(leaf) : [];
+    const back = trail[trail.indexOf(leaf) - 1] ?? trail[trail.indexOf(leaf) + 1];
     this.takeLeaf(leaf);
+    if (back) tabs.current = tabs.children.indexOf(back);
     this.recent = this.recent.filter((item) => item !== leaf);
     this.events.emit({ type: 'leaf-removed', leaf });
 

@@ -81,6 +81,7 @@ describe('popoutTitle', () => {
     leaves: [
       { id: current, title: `Titel ${current}`, icon: '', viewType: 'x', pinned: false, active },
     ],
+    trail: null,
   });
   const split = (...children: SplitSnapshot['children']): SplitSnapshot => ({
     kind: 'split',

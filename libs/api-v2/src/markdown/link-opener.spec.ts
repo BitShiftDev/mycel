@@ -51,7 +51,8 @@ async function setup(
   document.body.append(workspace.getLeaf().containerEl);
   const open = createLinkOpener({ workspace, vault, metadataCache });
   const activeView = () => workspace.activeLeaf?.view as NoteView;
-  return { adapter, workspace, open, activeView };
+  const follow = createLinkOpener({ workspace, vault, metadataCache, follow: true });
+  return { adapter, workspace, open, follow, activeView };
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -89,5 +90,21 @@ describe('createLinkOpener', () => {
     await open('#A', 'Quelle.md', 'tab');
     expect(workspace.activeLeaf).toBe(leaf);
     expect(activeView().revealed).toEqual(['#A']);
+  });
+
+  it('öffnet Klicks des Nutzers als Spalte daneben, Aufrufe von Plugins nicht', async () => {
+    const { open, follow, workspace, activeView } = await setup({
+      'Quelle.md': '',
+      'Ziel.md': '# Teil',
+      'Andere.md': '',
+    });
+    workspace.setTrailsEnabled(true);
+    await open('Quelle', '', false);
+    await follow('Ziel#Teil', 'Quelle.md', false);
+    expect(workspace.layout.leaves()).toHaveLength(2);
+    expect(activeView().revealed).toEqual(['#Teil']);
+    await open('Andere', 'Ziel.md', false);
+    expect(workspace.layout.leaves()).toHaveLength(2);
+    expect(activeView().file).toBe('Andere.md');
   });
 });

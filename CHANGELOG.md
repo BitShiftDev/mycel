@@ -19,6 +19,14 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   unter „Mehr“. Eingeklappt bleibt die schmale Leiste mit Symbolen.
 - Neue Oberfläche: „Umfeld“ rechts zeigt Gliederung, Erwähnungen, Links und Fußnoten der offenen
   Notiz untereinander statt in vier Tabs. Die einzelnen Ansichten öffnen weiterhin per Befehl.
+- Neue Oberfläche: Links öffnen sich als Spalte neben der aktuellen Notiz, auch PDFs. Zwei Spalten
+  sind offen, ältere Dateien des Wegs stehen als schmale Streifen daneben und kommen mit einem
+  Klick zurück; auf schmalen Fenstern bleibt eine Spalte. Die Grenze lässt sich ziehen. Wer eine
+  Datei im Dateibaum oder über die Suche öffnet, beginnt neu; angeheftete Tabs bleiben. „Rechts
+  öffnen“ im Dateibaum stellt jede Datei daneben. Mit Strg geht ein Link wie bisher in einen
+  neuen Tab, und was Plugins öffnen, verhält sich wie zuvor.
+- Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
+  setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
 - Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
 
 ### Schreiben und Lesen

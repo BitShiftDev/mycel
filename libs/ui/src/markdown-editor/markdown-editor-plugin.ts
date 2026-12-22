@@ -178,7 +178,12 @@ export const markdownEditorPlugin: CorePlugin = (() => {
     onLayoutReady(current) {
       workspace = current;
       if (renderer && vault && metadataCache) {
-        renderer.linkOpener = createLinkOpener({ workspace: current, vault, metadataCache });
+        renderer.linkOpener = createLinkOpener({
+          workspace: current,
+          vault,
+          metadataCache,
+          follow: true,
+        });
       }
     },
   };

@@ -21,6 +21,7 @@ export {
   commandPalettePlugin,
 } from './command-palette/command-palette-plugin';
 export { CONTEXT_VIEW_TYPE, contextPlugin } from './context/context-plugin';
+export { trailPlugin } from './trail/trail-plugin';
 export {
   DAILY_NOTES_ID,
   dailyNotesPlugin,

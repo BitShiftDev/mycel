@@ -14,16 +14,25 @@ export class LinkNavigation {
 
   /**
    * Öffnet eine Datei des Vaults, mit `subpath` an einer Überschrift (`#Titel`) oder einem Block
-   * (`#^id`).
+   * (`#^id`). Für Listen, die nicht von der offenen Notiz ausgehen, etwa Suche und Lesezeichen.
    */
   openFile(path: string, event: MouseEvent | KeyboardEvent, subpath?: string): void {
     // Anhänge ohne Ansicht (aus Graph, Suche, Lesezeichen …) öffnet das Standardprogramm.
-    const opened = this.session.workspace()?.openFileOrSystem(path, Keymap.isModEvent(event));
+    const opened = this.session.workspace()?.showFile(path, Keymap.isModEvent(event));
     void opened
       ?.then((leaf) => {
         if (subpath && leaf?.view instanceof MarkdownView) leaf.view.revealSubpath(subpath);
       })
       .catch((error: unknown) => this.report(error));
+  }
+
+  /**
+   * Öffnet eine Datei, die mit der offenen Notiz verbunden ist (Backlinks, ausgehende Links,
+   * lokaler Graph): in der neuen Oberfläche wie ein Link als Spalte daneben.
+   */
+  followFile(path: string, event: MouseEvent | KeyboardEvent): void {
+    const opened = this.session.workspace()?.followFile(path, Keymap.isModEvent(event));
+    void opened?.catch((error: unknown) => this.report(error));
   }
 
   /** Öffnet einen Link wie in der Leseansicht; fehlende Notizen werden angelegt. */
@@ -32,16 +41,29 @@ export class LinkNavigation {
     const vault = this.session.vault();
     const metadataCache = this.session.metadataCache();
     if (!workspace || !vault || !metadataCache) return;
-    const open = createLinkOpener({ workspace, vault, metadataCache });
+    const open = createLinkOpener({ workspace, vault, metadataCache, follow: true });
     void Promise.resolve(open(linktext, sourcePath, Keymap.isModEvent(event))).catch(
       (error: unknown) => this.report(error),
     );
   }
 
-  /** Öffnet eine Notiz und markiert einen Bereich darin, etwa einen Treffer der Backlinks. */
-  async revealRange(path: string, from: number, to: number, event: MouseEvent): Promise<void> {
+  /**
+   * Öffnet eine Notiz und markiert einen Bereich darin, etwa einen Suchtreffer. Mit `follow` wie
+   * {@link followFile}, etwa für die Erwähnungen der offenen Notiz.
+   */
+  async revealRange(
+    path: string,
+    from: number,
+    to: number,
+    event: MouseEvent,
+    { follow = false }: { readonly follow?: boolean } = {},
+  ): Promise<void> {
     try {
-      const leaf = await this.session.workspace()?.openFile(path, Keymap.isModEvent(event));
+      const workspace = this.session.workspace();
+      const mode = Keymap.isModEvent(event);
+      const leaf = await (follow
+        ? workspace?.followFile(path, mode)
+        : workspace?.showFile(path, mode));
       if (leaf?.view instanceof MarkdownView) leaf.view.revealRange(from, to);
     } catch (error) {
       this.report(error);

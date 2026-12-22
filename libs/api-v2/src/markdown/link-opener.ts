@@ -22,6 +22,11 @@ export interface LinkOpenerOptions {
   readonly workspace: Workspace;
   readonly vault: Vault;
   readonly metadataCache: MetadataCache;
+  /**
+   * Für Klicks des Nutzers: Das Ziel öffnet in der neuen Oberfläche als Spalte daneben
+   * (`Workspace.followFile`). Die Plugin-API lässt das weg, `openLinkText` soll überall gleich sein.
+   */
+  readonly follow?: boolean;
 }
 
 /**
@@ -39,7 +44,10 @@ export function createLinkOpener(options: LinkOpenerOptions): LinkOpener {
         : (metadataCache.getFirstLinkpathDest(path, sourcePath) ?? (await createNote(vault, path)));
     if (!file) return;
     // `[[Bericht.docx]]` öffnet das Standardprogramm des Systems, wenn Mycel keine Ansicht hat.
-    const leaf = await workspace.openFileOrSystem(file.path, path === '' ? false : mode);
+    const target = path === '' ? false : mode;
+    const leaf = await (options.follow
+      ? workspace.followFile(file.path, target)
+      : workspace.openFileOrSystem(file.path, target));
     if (subpath && isSubpathTarget(leaf?.view)) leaf.view.revealSubpath(subpath);
   };
 }

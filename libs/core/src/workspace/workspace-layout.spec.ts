@@ -418,3 +418,87 @@ describe('WorkspaceLayout.replace', () => {
     expect(layout.leaves()).toEqual(before);
   });
 });
+
+describe('Pfad', () => {
+  /** Drei Tabs in einem Pfad; der letzte ist aktiv. */
+  function trail() {
+    const { layout } = setup();
+    layout.trailsEnabled = true;
+    const a = layout.getLeaf();
+    const b = layout.leafAfter(a);
+    layout.setActiveLeaf(b);
+    const c = layout.leafAfter(b);
+    layout.setActiveLeaf(c);
+    return { layout, a, b, c };
+  }
+
+  it('legt den nächsten Tab daneben und in denselben Pfad', () => {
+    const { layout, a, b, c } = trail();
+    expect(a.parent.children).toEqual([a, b, c]);
+    expect(layout.trailOf(b)).toEqual([a, b, c]);
+  });
+
+  it('verwendet den Tab rechts wieder und schließt die alte Abzweigung', () => {
+    const { layout, a, b, c } = trail();
+    expect(layout.leafAfter(a)).toBe(b);
+    expect(layout.leaves()).toEqual([a, b]);
+    expect(layout.leaves()).not.toContain(c);
+  });
+
+  it('lässt angeheftete Tabs offen, sie verlassen nur den Pfad', () => {
+    const { layout, a, b, c } = trail();
+    layout.setPinned(b, true);
+    expect(layout.leafAfter(a)).toBe(c);
+    expect(layout.trailOf(a)).toEqual([a, c]);
+    expect(layout.leaves()).toContain(b);
+    expect(b.trail).toBeNull();
+  });
+
+  it('endet, wenn eine Datei von außerhalb kommt', () => {
+    const { layout, a, b, c } = trail();
+    layout.setPinned(a, true);
+    expect(layout.leafOutsideTrail()).toBe(c);
+    expect(layout.leaves()).toEqual([a, c]);
+    expect([a.trail, c.trail]).toEqual([null, null]);
+    expect(layout.leaves()).not.toContain(b);
+  });
+
+  it('geht beim Schließen einen Schritt zurück', () => {
+    const { layout, a, b, c } = trail();
+    layout.getLeaf('tab');
+    layout.detachLeaf(c);
+    expect(a.parent.currentLeaf).toBe(b);
+    layout.setActiveLeaf(a);
+    layout.detachLeaf(a);
+    expect(b.parent.currentLeaf).toBe(b);
+  });
+
+  it('stellt neue Tabs hinter den Pfad', () => {
+    const { layout, a, b, c } = trail();
+    layout.setActiveLeaf(a);
+    const tab = layout.getLeaf('tab');
+    expect(a.parent.children).toEqual([a, b, c, tab]);
+    expect(tab.trail).toBeNull();
+  });
+
+  it('verliert einen Tab, der in eine andere Gruppe zieht', () => {
+    const { layout, a, b, c } = trail();
+    const other = layout.splitLeaf(c, 'vertical');
+    layout.moveLeaf(b, other.parent);
+    expect(b.trail).toBeNull();
+    expect(layout.trailOf(a)).toEqual([a, c]);
+  });
+
+  it('gilt klassisch nicht, bleibt aber gespeichert', () => {
+    const { layout, a } = trail();
+    layout.trailsEnabled = false;
+    expect(layout.trailOf(a)).toEqual([a]);
+
+    const restored = WorkspaceLayout.fromJSON(JSON.parse(JSON.stringify(layout.toJSON())));
+    restored.trailsEnabled = true;
+    expect(restored.trailOf(restored.leaves()[0]!)).toHaveLength(3);
+    layout.replace(layout.toJSON());
+    layout.trailsEnabled = true;
+    expect(layout.trailOf(layout.leaves()[0]!)).toHaveLength(3);
+  });
+});

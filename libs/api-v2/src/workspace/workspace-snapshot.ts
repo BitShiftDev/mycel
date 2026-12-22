@@ -13,6 +13,16 @@ export interface LeafSnapshot {
   readonly active: boolean;
 }
 
+/** Der Pfad, zu dem der sichtbare Tab einer Gruppe gehört; alle Listen von links nach rechts. */
+export interface TrailSnapshot {
+  /** Ältere Tabs, als Streifen links der Spalten. */
+  readonly before: readonly LeafSnapshot[];
+  /** IDs der Tabs, die gerade als Spalten offen sind. */
+  readonly columns: readonly string[];
+  /** Tabs, von denen der Nutzer zurückgegangen ist, als Streifen rechts der Spalten. */
+  readonly after: readonly LeafSnapshot[];
+}
+
 export interface TabsSnapshot {
   readonly kind: 'tabs';
   readonly id: string;
@@ -21,6 +31,8 @@ export interface TabsSnapshot {
   /** ID des sichtbaren Tabs. */
   readonly current: string | null;
   readonly leaves: readonly LeafSnapshot[];
+  /** `null`, solange der sichtbare Tab allein steht; klassisch immer. */
+  readonly trail: TrailSnapshot | null;
 }
 
 export interface SplitSnapshot {
