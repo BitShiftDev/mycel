@@ -85,7 +85,7 @@ describe('Live Preview', () => {
   });
 
   it('lässt Klammern ohne Linkziel stehen, etwa im Kopf eines Callouts', () => {
-    expect(hiddenText(stateOf('|\n> [!tip] Titel\n\n[nur Text]'))).toEqual([]);
+    expect(hiddenText(stateOf('|\n> [!tip] Titel\n\n[nur Text]'))).toEqual(['> ']);
   });
 
   it('lässt Einbettungen bis zur Leseansicht unverändert', () => {
@@ -99,12 +99,7 @@ describe('Live Preview', () => {
   });
 
   it('blendet das Listenzeichen vor Aufgaben aus', () => {
-    expect(hiddenText(stateOf('- [ ] offen\n* [x] erledigt\n|'))).toEqual([
-      '- ',
-      ' ',
-      '* ',
-      ' ',
-    ]);
+    expect(hiddenText(stateOf('- [ ] offen\n* [x] erledigt\n|'))).toEqual(['- ', ' ', '* ', ' ']);
     // Eingerückt und nummeriert gilt dasselbe; der Einzug selbst verschwindet auch.
     expect(hiddenText(stateOf('- a\n  - [ ] b\n1. [ ] c\n|'))).toEqual([
       '  ',
@@ -208,6 +203,33 @@ describe('Live Preview', () => {
       '7:HyperMD-codeblock',
       '8:HyperMD-codeblock',
     ]);
+  });
+
+  it('blendet Zitatzeichen aus, außer in der Zeile mit dem Cursor', () => {
+    expect(hiddenText(stateOf('|\n> eins\n>zwei\n>\n> drei'))).toEqual(['> ', '>', '>', '> ']);
+    expect(hiddenText(stateOf('> ei|ns\n> zwei'))).toEqual(['> ']);
+    expect(hiddenText(stateOf('|\n> ```\n> a > b\n> ```'))).toEqual(['> ', '> ', '> ']);
+  });
+
+  it('merkt sich bei Zitaten im Zitat die Tiefe', () => {
+    const state = stateOf('|\n> außen\n>\n> > innen');
+    expect(hiddenText(state)).toEqual(['> ', '>', '> ', '> ']);
+    expect(lineClasses(state)).toEqual([
+      '2:HyperMD-quote',
+      '3:HyperMD-quote',
+      '4:HyperMD-quote',
+      '4:HyperMD-quote-nested',
+    ]);
+  });
+
+  it('zeigt Trennlinien, bis der Cursor darin steht', () => {
+    const state = stateOf('|Text\n\n---\n\n> ***');
+    expect(hiddenText(state)).toEqual(['---', '> ', '***']);
+    expect(lineClasses(state)).toEqual(['3:HyperMD-hr', '5:HyperMD-quote', '5:HyperMD-hr']);
+    expect(hiddenText(stateOf('Text\n\n-|--'))).toEqual([]);
+    // `---` direkt unter Text ist eine Überschrift, nach einem Listenzeichen bleibt es Text.
+    expect(lineClasses(stateOf('|\nText\n---'))).not.toContain('3:HyperMD-hr');
+    expect(hiddenText(stateOf('|\n- ***'))).not.toContain('***');
   });
 
   it('wertet Markup in Codeblöcken nicht aus', () => {

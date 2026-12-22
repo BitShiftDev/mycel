@@ -161,3 +161,51 @@ test('Neue Oberfläche ansehen, mit der Navigation arbeiten und zurückwechseln'
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/** „Neu“ führt direkt ins Schreiben, und was dabei erscheint, ist im hellen Modus lesbar. */
+test('„Neu“ setzt den Cursor in die Notiz, Tooltips und Live Preview sind lesbar', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-new-note-'));
+  try {
+    await mkdir(path.join(root, '.mycel'));
+    await writeFile(path.join(root, '.mycel', 'appearance.json'), '{ "mycelDesign": "mycel" }');
+    await window.emulateMedia({ colorScheme: 'light' });
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    const navigation = window.locator('.mycel-navigation');
+    const editor = window.locator('.mod-root .workspace-leaf:not([hidden]) .cm-content');
+
+    await navigation.getByRole('button', { name: 'Neu', exact: true }).click();
+    await expect(editor).toBeFocused();
+    await window.keyboard.type('> Zitat');
+    await window.keyboard.press('Control+End');
+    await window.keyboard.press('Enter');
+    await window.keyboard.press('Enter');
+    await window.keyboard.type('\n---\n\nEnde');
+    await expect(editor.locator('.HyperMD-quote').first()).toHaveText('Zitat');
+    await expect(editor.locator('.HyperMD-hr')).toHaveText('');
+
+    // Auch über die Palette, die den Fokus beim Schließen sonst zurückgibt.
+    await window.keyboard.press('Control+P');
+    await expect(window.locator('.prompt-input')).toBeFocused();
+    await window.keyboard.type('Neue Notiz');
+    await window.locator('.prompt .suggestion-item', { hasText: 'Neue Notiz' }).first().click();
+    await expect(window.locator('.workspace-tab-header.mod-active')).toContainText('Unbenannt 1');
+    await expect(editor).toBeFocused();
+
+    // Im hellen Modus ist die Fläche des Tooltips dunkel, die Schrift also weiß.
+    await window.locator('.mod-left-split .nav-header [aria-label="Neuer Ordner"]').hover();
+    await expect(window.locator('body > .tooltip')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

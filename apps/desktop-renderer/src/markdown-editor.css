@@ -140,6 +140,22 @@
   color: var(--text-muted);
 }
 
+/* Zitat im Zitat: je Ebene ein weiterer Strich, weil die `>` ausgeblendet sind. */
+.markdown-source-view .HyperMD-quote-nested {
+  padding-left: calc(12px + (var(--mycel-quote-depth) - 1) * 15px);
+  background: repeating-linear-gradient(
+      to right,
+      transparent 0 12px,
+      var(--interactive-accent) 12px 15px
+    )
+    0 0 / calc((var(--mycel-quote-depth) - 1) * 15px) 100% no-repeat;
+}
+
+/* Trennlinie: Die Zeile behält ihre Höhe, damit beim Bearbeiten nichts springt. */
+.markdown-source-view .HyperMD-hr {
+  background: linear-gradient(var(--hr-color), var(--hr-color)) center / 100% 1px no-repeat;
+}
+
 .markdown-source-view .HyperMD-codeblock {
   font-family: var(--font-monospace);
   font-size: 0.9em;

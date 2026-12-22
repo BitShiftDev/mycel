@@ -150,6 +150,7 @@ export {
   type EditorMenuContributor,
   type SpellMenuActions,
 } from './editor/editor-context-menu';
+export { focusEditor } from './editor/focus-editor';
 export { EditorExtensionRegistry, type EditorExtensionSource } from './editor/editor-extensions';
 export {
   anchorAt,

@@ -1,5 +1,6 @@
 import type { Vault } from '@mycel/core';
 import type { CommandRegistry } from '../commands/command-registry';
+import { focusEditor } from '../editor/focus-editor';
 import { availableChildPath } from '../file-explorer/entry-names';
 import { formatHotkey } from '../keymap/hotkey';
 import { toDisposable } from '../lifecycle/disposable';
@@ -159,5 +160,5 @@ function actionButton(
 async function createNote(vault: Vault, leaf: WorkspaceLeaf): Promise<void> {
   const file = await vault.create(availableChildPath(vault.root, 'Unbenannt', '.md'), '');
   leaf.workspace.setActiveLeaf(leaf);
-  await leaf.workspace.openFile(file.path);
+  focusEditor(await leaf.workspace.openFile(file.path));
 }

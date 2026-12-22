@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Neue Oberfläche: Tooltips sind im hellen Modus wieder lesbar, ebenso die Schrift auf der roten
+  Fehlerleiste.
+- Nach „Neu“, „Neue Notiz“ und „Anlegen“ steht der Cursor in der Notiz, man kann gleich
+  losschreiben.
+- Die Live Preview zeigt `---` als Trennlinie und blendet das `>` von Zitaten aus, bis der Cursor in
+  der Zeile steht.
+
 ## [0.1.0-beta.2] – 2026-12-22
 
 Die zweite Beta bringt eine eigene Oberfläche, einen Kalender, eine Suche auch in PDFs und Updates
