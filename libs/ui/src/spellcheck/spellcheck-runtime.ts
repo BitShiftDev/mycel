@@ -38,13 +38,12 @@ class LazySpellcheckTab implements SettingTabContribution {
     this.containerEl.className = 'vertical-tab-content mycel-spellcheck-settings';
   }
 
-  display(): void {
+  async display(): Promise<void> {
     const shown = ++this.shown;
-    void import('./spellcheck-tab').then(({ SpellcheckTabView }) => {
-      if (shown !== this.shown) return;
-      this.view ??= new SpellcheckTabView(this.containerEl, this.service);
-      this.view.show();
-    });
+    const { SpellcheckTabView } = await import('./spellcheck-tab');
+    if (shown !== this.shown) return;
+    this.view ??= new SpellcheckTabView(this.containerEl, this.service);
+    this.view.show();
   }
 
   hide(): void {
