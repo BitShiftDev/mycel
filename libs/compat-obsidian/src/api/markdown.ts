@@ -100,7 +100,8 @@ async function renderInto(
     addChild: (child: RenderChild) => void component.addChild(new RenderChildComponent(child)),
   };
   // Ohne Abschnitts-Hüllen: Plugins erwarten die Blöcke direkt in `el`.
-  await rendererOf(workbench).render(markdown, el, sourcePath, owner, { flat: true });
+  // Fehlender Text (`undefined` aus JavaScript) ist leer.
+  await rendererOf(workbench).render(markdown ?? '', el, sourcePath, owner, { flat: true });
 }
 
 /**

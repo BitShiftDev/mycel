@@ -18,6 +18,11 @@ export class InternalView extends View {
     this.navigation = typeof view.getState()['file'] === 'string';
   }
 
+  /** Der Bereich unter der Kopfzeile, `.view-content`; ohne eigenen Bereich die ganze View. */
+  get contentEl(): HTMLElement {
+    return this.containerEl.querySelector<HTMLElement>('.view-content') ?? this.containerEl;
+  }
+
   get file(): TFile | null {
     const path = this.#view.getState()['file'];
     return typeof path === 'string' ? this.app.vault.getFileByPath(path) : null;

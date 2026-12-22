@@ -153,6 +153,15 @@ export class FileSystemAdapter implements DataAdapter {
     return this.#name;
   }
 
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): derselbe Pfad wie {@link getBasePath} als Eigenschaft. Im
+   * Korpus aller Plugins lesen 294 `adapter.basePath`; fehlt er, scheitert `path.join` mit
+   * `The "path" argument must be of type string`.
+   */
+  get basePath(): string {
+    return this.#basePath;
+  }
+
   /** Absoluter Pfad des Vault-Ordners auf der Festplatte. */
   getBasePath(): string {
     return this.#basePath;

@@ -87,6 +87,19 @@ export class Component {
     defineOwn(this, '_children', value);
   }
 
+  /**
+   * Inoffiziell (Stufe 3): was die Komponente beim Entladen freigibt. Keyshots filtert die Liste,
+   * bevor es seine Befehle neu anmeldet; in Mycel ist sie leer, aufgeräumt wird trotzdem.
+   */
+  get _events(): (() => unknown)[] {
+    return [];
+  }
+
+  /** Eine Unterklasse, die selbst ein Feld `_events` führt, bekommt ihr eigenes. */
+  set _events(value: (() => unknown)[]) {
+    defineOwn(this, '_events', value);
+  }
+
   load(): void {
     const state = stateOf(this);
     if (state.loaded) return;

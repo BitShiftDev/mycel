@@ -91,6 +91,9 @@ export class FileExplorerView extends InternalView {
     };
     return new Proxy(Object.create(null) as Record<string, FileItem>, {
       get: (_target, path) => wrap(path),
+      // Zuweisen bleibt ohne Wirkung: Die Einträge sind eine Sicht auf den Dateibaum, und Plugins
+      // schreiben ohnehin dasselbe Objekt zurück (File Explorer++).
+      set: () => true,
       has: (_target, path) => wrap(path) !== undefined,
       ownKeys: () => Object.keys(this.#runtime.items),
       getOwnPropertyDescriptor: (_target, path) => {

@@ -6,6 +6,7 @@ import type {
   SplitDirection,
   WorkspaceLayout,
 } from '@mycel/api-v2';
+import { Component } from '../api/component';
 import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
 
@@ -74,6 +75,11 @@ export function bindToLayout(
   tree: LayoutTree,
 ): void {
   bindings.set(item, { node, tree });
+}
+
+/** Der Knoten des Layout-Modells hinter einer Hülle; `null` für freie Teilungen. */
+export function layoutNodeOf(item: WorkspaceItem): LayoutSplit | LayoutTabs | LayoutLeaf | null {
+  return bindings.get(item)?.node ?? null;
 }
 
 /** Was eine freie Teilung vom Workspace braucht. */
@@ -167,6 +173,30 @@ export class WorkspaceSplit extends WorkspaceParent {
 
 /** Eine Tab-Gruppe im Layout; Plugins sehen sie über `leaf.parent`. */
 export class WorkspaceTabs extends WorkspaceParent {
+  /** Inoffiziell (Stufe 3): Kennung aus dem Layout; Vertical Tabs ordnet danach seine Gruppen. */
+  get id(): string {
+    return layoutNodeOf(this)?.id ?? '';
+  }
+
+  #detachedEl: HTMLElement | null = null;
+
+  /**
+   * Das Element der Tab-Gruppe, `.workspace-tabs`; ein loses, solange Angular sie nicht
+   * gezeichnet hat. Plugins lesen daran Klassen wie `mod-stacked` (Continuous Mode).
+   */
+  get containerEl(): HTMLElement {
+    for (const child of this.children) {
+      const { containerEl } = child as { readonly containerEl?: HTMLElement };
+      const tabsEl = containerEl?.closest<HTMLElement>('.workspace-tabs');
+      if (tabsEl) return tabsEl;
+    }
+    if (!this.#detachedEl) {
+      this.#detachedEl = this.getContainer().doc.createElement('div');
+      this.#detachedEl.className = 'workspace-tabs';
+    }
+    return this.#detachedEl;
+  }
+
   /** Die Tabs der Gruppe in Reihenfolge der Tab-Köpfe. */
   get children(): WorkspaceItem[] {
     const binding = bindings.get(this);
@@ -192,6 +222,17 @@ export class WorkspaceTabs extends WorkspaceParent {
 
 /** Ein Bereich mit eigenem Fenster und Dokument: der Hauptbereich oder ein eigenes Fenster. */
 export abstract class WorkspaceContainer extends WorkspaceSplit {
+  #component: Component | null = null;
+
+  /** Inoffiziell (Stufe 3): woran Plugins hängen, was nur in diesem Fenster lebt (Pane Relief). */
+  get component(): Component {
+    if (!this.#component) {
+      this.#component = new Component();
+      this.#component.load();
+    }
+    return this.#component;
+  }
+
   abstract get win(): Window;
   abstract get doc(): Document;
 

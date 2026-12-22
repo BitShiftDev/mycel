@@ -1,5 +1,7 @@
+import type { Extension } from '@codemirror/state';
 import {
   createLinkOpener,
+  type Disposable,
   getLinkpath,
   type HoverLinkEvent,
   type HoverLinkSource,
@@ -37,6 +39,7 @@ import { FileView, type View } from './view';
 import {
   bindToLayout,
   isLooseSplit,
+  layoutNodeOf,
   WorkspaceContainer,
   WorkspaceFloating,
   WorkspaceItem,
@@ -120,12 +123,16 @@ export class Workspace extends Events {
     parentOf: (node) => this.#parentOf(node),
   };
   #leftRibbon: WorkspaceRibbon | null = null;
+  #rightRibbon: WorkspaceRibbon | null = null;
   #rootSplit: WorkspaceRoot | null = null;
   #leftSplit: WorkspaceSidedock | null = null;
   #rightSplit: WorkspaceSidedock | null = null;
   #floatingSplit: WorkspaceFloating | null = null;
   #layoutReady = false;
   #readyCallbacks: (() => unknown)[] = [];
+  #announcingLayout = false;
+  #pendingLayoutChange: ReturnType<typeof setTimeout> | null = null;
+  readonly #editorExtensions = new Map<Extension, Disposable>();
   #lastFileKey: string | null = null;
   #lastOpenFiles: string[] = [];
   #editorOverride: MarkdownFileInfo | null = null;
@@ -200,6 +207,45 @@ export class Workspace extends Events {
     workbenchOf(this.#options.app).hoverLinks.unregisterSource(id);
   }
 
+  /**
+   * Inoffiziell (Stufe 3): Quellen der Seitenvorschau nach ID; Calendar Bases trägt seine hier
+   * direkt ein und löscht sie beim Entladen.
+   */
+  get hoverLinkSources(): Record<string, HoverLinkSource> {
+    const { hoverLinks } = workbenchOf(this.#options.app);
+    return new Proxy<Record<string, HoverLinkSource>>(
+      Object.fromEntries(hoverLinks.listSources()),
+      {
+        set: (target, id, info: HoverLinkSource) => {
+          if (typeof id === 'string') hoverLinks.registerSource(id, info);
+          return Reflect.set(target, id, info);
+        },
+        deleteProperty: (target, id) => {
+          if (typeof id === 'string') hoverLinks.unregisterSource(id);
+          return Reflect.deleteProperty(target, id);
+        },
+      },
+    );
+  }
+
+  /** Inoffiziell (Stufe 3): wie `Plugin.registerEditorExtension`, ohne Abmelden beim Entladen. */
+  registerEditorExtension(extension: Extension): void {
+    this.unregisterEditorExtension(extension);
+    const { editorExtensions } = workbenchOf(this.#options.app);
+    this.#editorExtensions.set(extension, editorExtensions.register(extension));
+  }
+
+  /** Inoffiziell (Stufe 3): nimmt eine Editor-Erweiterung wieder heraus (Always Color Text). */
+  unregisterEditorExtension(extension: Extension): void {
+    this.#editorExtensions.get(extension)?.dispose();
+    this.#editorExtensions.delete(extension);
+  }
+
+  /** Inoffiziell (Stufe 3): Gegenstück zu `Plugin.registerObsidianProtocolHandler` (Teleprompter). */
+  unregisterObsidianProtocolHandler(action: string): void {
+    protocolHandlersOf(this.#options.app).delete(action);
+  }
+
   /** Inoffiziell (Stufe 3): Handler aus `registerObsidianProtocolHandler` nach Aktion. */
   get protocolHandlers(): Map<string, ObsidianProtocolHandler> {
     return protocolHandlersOf(this.#options.app);
@@ -209,6 +255,45 @@ export class Workspace extends Events {
   get leftRibbon(): WorkspaceRibbon {
     this.#leftRibbon ??= new WorkspaceRibbon(workbenchOf(this.#options.app).ribbonContainerEl);
     return this.#leftRibbon;
+  }
+
+  /**
+   * Die rechte Ribbon-Leiste aus `obsidian.d.ts`. Mycel hat rechts keine; Plugins bekommen eine
+   * leere, nicht eingehängte Leiste, damit Lesen und Ausblenden nicht scheitern.
+   */
+  get rightRibbon(): WorkspaceRibbon {
+    if (!this.#rightRibbon) {
+      const containerEl = this.#options.document.createElement('div');
+      containerEl.className = 'side-dock-ribbon mod-right';
+      const itemsEl = containerEl.appendChild(this.#options.document.createElement('div'));
+      itemsEl.className = 'side-dock-actions';
+      this.#rightRibbon = new WorkspaceRibbon(itemsEl);
+    }
+    return this.#rightRibbon;
+  }
+
+  /** Inoffiziell (Stufe 3): die Knöpfe zum Ein- und Ausklappen der Seitenleisten (Pane Relief). */
+  get leftSidebarToggleButtonEl(): HTMLElement {
+    return this.#sidebarToggle('left');
+  }
+
+  get rightSidebarToggleButtonEl(): HTMLElement {
+    return this.#sidebarToggle('right');
+  }
+
+  #sidebarToggle(side: 'left' | 'right'): HTMLElement {
+    const { document } = this.#options;
+    const button = document.querySelector<HTMLElement>(`.mycel-sidebar-toggle.mod-${side}`);
+    return button ?? document.createElement('div');
+  }
+
+  /**
+   * Inoffiziell (Stufe 3): meldet eine Änderung am Layout, nachdem ein Plugin selbst Tabs oder
+   * Teilungen umgebaut hat. Mycel speichert das Layout ohnehin bei jeder Änderung; hier geht nur
+   * das Ereignis `layout-change` an die Plugins (Claude Sidebar, Theme Toggler).
+   */
+  onLayoutChange(): void {
+    this.trigger('layout-change');
   }
 
   /** Ob das Layout wiederhergestellt ist; siehe {@link onLayoutReady}. */
@@ -324,11 +409,18 @@ export class Workspace extends Events {
   }
 
   /**
-   * Legt einen Tab in einer Teilung an. Mycel kann das nur in freien Teilungen, die ein Plugin
-   * selbst erzeugt hat.
+   * Legt einen Tab in einer Teilung an: in einer Tab-Gruppe des Layouts an Stelle `index` (Plugins
+   * reichen meist `leaf.parent` herein, etwa Project View und Marktodo) oder in einer freien
+   * Teilung, die ein Plugin selbst erzeugt hat. Teilungen des Layouts ohne Tab-Gruppe kann Mycel
+   * so noch nicht füllen.
    */
-  createLeafInParent(parent: WorkspaceSplit, index: number): WorkspaceLeaf {
-    if (!isLooseSplit(parent)) {
+  createLeafInParent(parent: WorkspaceSplit | WorkspaceTabs, index: number): WorkspaceLeaf {
+    const node = layoutNodeOf(parent);
+    if (node?.type === 'tabs') {
+      const model = this.#options.runtime.layout.createLeafInTabs(node, index);
+      return this.#wrapOrThrow(this.#options.runtime.getLeafById(model.id));
+    }
+    if (!(parent instanceof WorkspaceSplit) || !isLooseSplit(parent)) {
       return notSupported('Workspace.createLeafInParent in den Teilungen des Layouts');
     }
     const leaf = new WorkspaceLeaf(this.#options.app);
@@ -738,7 +830,7 @@ export class Workspace extends Events {
   #forward(event: WorkspaceEvent): void {
     switch (event.type) {
       case 'layout-change':
-        this.trigger('layout-change');
+        this.#announceLayoutChange();
         break;
       case 'active-leaf-change':
         this.trigger('active-leaf-change', this.#wrapOrNull(event.leaf));
@@ -747,6 +839,27 @@ export class Workspace extends Events {
       case 'view-change':
         this.#checkFileOpen();
         break;
+    }
+  }
+
+  /**
+   * Startseiten-Plugins ersetzen in `layout-change` einen leeren Tab durch ihre View; das ändert
+   * das Layout erneut, bevor die View steht, und liefe endlos im Kreis. Änderungen aus einem
+   * Listener heraus meldet Mycel deshalb gesammelt, sobald der Aufruf durch ist.
+   */
+  #announceLayoutChange(): void {
+    if (this.#announcingLayout) {
+      this.#pendingLayoutChange ??= setTimeout(() => {
+        this.#pendingLayoutChange = null;
+        this.#announceLayoutChange();
+      });
+      return;
+    }
+    this.#announcingLayout = true;
+    try {
+      this.trigger('layout-change');
+    } finally {
+      this.#announcingLayout = false;
     }
   }
 

@@ -107,6 +107,19 @@ export class WorkspaceLeaf extends WorkspaceItem {
     return pluginViewOf(view) ?? internalViewOf(this, view);
   }
 
+  /**
+   * Inoffiziell (Stufe 3): ob der Tab gerade zu sehen ist, also offen, vorne in seiner Gruppe und
+   * nicht in einer eingeklappten Seitenleiste. Plugins sparen sich damit Arbeit für verdeckte Tabs.
+   */
+  isVisible(): boolean {
+    const { containerEl } = this.#leaf;
+    if (!this.#leaf.workspace.isOpen(this.#leaf) || !containerEl.isConnected) return false;
+    // Ohne `checkVisibility` (ältere Umgebungen, Tests) genügt, dass nichts darüber verborgen ist.
+    return typeof containerEl.checkVisibility === 'function'
+      ? containerEl.checkVisibility()
+      : containerEl.closest('[hidden]') === null;
+  }
+
   /** Inoffiziell (Stufe 3): `.workspace-tab-header` des Tabs. */
   get tabHeaderEl(): HTMLElement {
     return this.#leaf.tabHeader.el;

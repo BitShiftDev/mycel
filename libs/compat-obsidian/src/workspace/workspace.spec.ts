@@ -679,9 +679,13 @@ describe('Interna von Tab-Köpfen und Dateibaum', () => {
     await vi.waitFor(() => expect(runtime.layout.leaves()).toHaveLength(2));
   });
 
-  it('hat keine rechte Ribbon-Leiste; Commander lässt sie dann aus', async () => {
+  it('hat eine rechte Ribbon-Leiste, die nicht angezeigt wird', async () => {
+    // Auto Hide und Sidebar Expand lesen `rightRibbon.containerEl` ungeprüft; Mycel hat rechts
+    // keine Leiste, also bleibt sie außerhalb des Dokuments.
     const { workspace } = await setup();
-    expect((workspace as unknown as { rightRibbon?: unknown }).rightRibbon).toBeUndefined();
+    const ribbon = (workspace as unknown as { rightRibbon: { containerEl: HTMLElement } })
+      .rightRibbon;
+    expect(ribbon.containerEl.isConnected).toBe(false);
   });
 
   it('wartet vor dem Beenden auf die Aufgaben aus quit, höchstens bis zur Frist', async () => {
