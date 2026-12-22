@@ -26,6 +26,9 @@ export function serveSearchIndex(
       case 'mycel:search-set':
         engine.set(request.path, request.text, request.cache);
         return;
+      case 'mycel:search-set-pages':
+        engine.setPages(request.path, request.pages);
+        return;
       case 'mycel:search-delete':
         engine.delete(request.path);
         return;

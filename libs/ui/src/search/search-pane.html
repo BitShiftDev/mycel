@@ -84,6 +84,13 @@
       <img [myMascot]="'denkt'" [scale]="1" />
       <span>Der Index wird noch aufgebaut, Treffer können fehlen.</span>
     </div>
+  } @else if (waitingPdfs(); as count) {
+    <div class="search-index-note">
+      <span>
+        {{ count === 1 ? 'Ein PDF wird' : count + ' PDFs werden' }} noch gelesen, Treffer darin
+        können fehlen.
+      </span>
+    </div>
   }
   <div
     #resultsEl
@@ -134,6 +141,9 @@
                 (click)="revealExcerpt(item, excerpt, $event)"
                 (auxclick)="revealExcerpt(item, excerpt, $event)"
               >
+                @if (excerpt.page) {
+                  <span class="search-result-page">Seite {{ excerpt.page }}</span>
+                }
                 <!-- Jedes Stück als Span, damit zwischen den Stücken kein Leerraum entsteht. -->
                 @for (part of excerpt.parts; track $index) {
                   <span [class.search-result-file-matched-text]="part.match">{{ part.text }}</span>
@@ -142,7 +152,7 @@
             }
             @if (item.hiddenMatches > 0) {
               <div class="search-result-file-match search-result-more">
-                {{ item.hiddenMatches }} weitere Treffer in der Notiz
+                {{ item.hiddenMatches }} weitere Treffer in der Datei
               </div>
             }
           </div>

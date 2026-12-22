@@ -17,6 +17,7 @@ import { Menu, type HoverParent } from '@mycel/api-v2';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
+import { PdfSearchStatus } from '../pdf/pdf-search-status';
 import { VaultSession } from '../session/vault-session';
 import { LiveSearch } from './live-search';
 import {
@@ -67,6 +68,7 @@ const OPERATOR_HINTS: readonly { readonly operator: string; readonly description
 export class SearchPane implements OnDestroy {
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
+  private readonly pdfs = inject(PdfSearchStatus);
   private readonly hoverParent: HoverParent = { hoverPopover: null };
   private readonly live = new LiveSearch();
 
@@ -91,6 +93,8 @@ export class SearchPane implements OnDestroy {
    * fehlen Treffer. Das steht über der Liste, statt dass die Suche still zu wenig findet.
    */
   protected readonly indexing = this.session.indexing;
+  /** PDFs, die noch gelesen werden; auch deren Treffer fehlen bis dahin. */
+  protected readonly waitingPdfs = this.pdfs.waiting;
 
   protected readonly results = computed<readonly SearchResultItem[]>(() => {
     this.session.treeVersion();
@@ -165,6 +169,7 @@ export class SearchPane implements OnDestroy {
       const query = this.query().trim();
       const matchCase = this.matchCase();
       this.session.metadataVersion();
+      this.pdfs.version();
       untracked(() =>
         this.live.schedule(
           search && query !== '' ? () => search.search(query, { matchCase }) : null,
@@ -315,7 +320,11 @@ export class SearchPane implements OnDestroy {
 
   protected revealExcerpt(item: SearchResultItem, excerpt: ExcerptItem, event: MouseEvent): void {
     if (event.type === 'auxclick' && event.button !== 1) return;
-    void this.navigation.revealRange(item.path, excerpt.from, excerpt.to, event);
+    if (excerpt.page === undefined) {
+      void this.navigation.revealRange(item.path, excerpt.from, excerpt.to, event);
+    } else {
+      this.navigation.openFile(item.path, event, `#page=${excerpt.page}`);
+    }
   }
 
   protected previewFile(item: SearchResultItem, event: MouseEvent): void {

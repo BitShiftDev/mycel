@@ -9,9 +9,16 @@ export const FOLDER_PAGE_VIEW_TYPE = 'mycel-folder';
 /** View-Typ des Eingangs, in dem neue Dateien auf ihren Platz warten. */
 export const INBOX_VIEW_TYPE = 'mycel-inbox';
 
-const PAGE_TYPES: ReadonlySet<string> = new Set([FOLDER_PAGE_VIEW_TYPE, INBOX_VIEW_TYPE]);
+/** View-Typ der Startansicht „Heute“. */
+export const TODAY_VIEW_TYPE = 'mycel-today';
 
-/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: eine Ordnerseite oder den Eingang. */
+const PAGE_TYPES: ReadonlySet<string> = new Set([
+  FOLDER_PAGE_VIEW_TYPE,
+  INBOX_VIEW_TYPE,
+  TODAY_VIEW_TYPE,
+]);
+
+/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: Ordnerseite, Eingang oder „Heute“. */
 export function isPageState(view: ViewState): boolean {
   return PAGE_TYPES.has(view.type);
 }

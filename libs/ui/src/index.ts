@@ -23,6 +23,7 @@ export {
 export { CONTEXT_VIEW_TYPE, contextPlugin } from './context/context-plugin';
 export { folderPagePlugin, OPEN_FOLDER_PAGE_COMMAND } from './folder-page/folder-page-plugin';
 export { inboxPlugin, OPEN_INBOX_COMMAND } from './inbox/inbox-plugin';
+export { OPEN_TODAY_PAGE_COMMAND, todayPlugin } from './today/today-plugin';
 export { trailPlugin } from './trail/trail-plugin';
 export {
   DAILY_NOTES_ID,
@@ -73,6 +74,7 @@ export { CORE_PLUGINS, type CorePlugin, type CorePluginContext } from './session
 export { METADATA_PARSER } from './session/metadata-parser';
 export { SEARCH_BACKEND } from './session/search-backend';
 export { GlobalSearch } from './search/global-search';
+export { SEARCH_FIELD_COMMAND, searchFieldPlugin } from './search-field/search-field-plugin';
 export { SEARCH_COMMAND, SEARCH_VIEW_TYPE, searchPlugin } from './search/search-plugin';
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
 export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';

@@ -12,6 +12,11 @@ export interface SuggestionListOptions<T> {
    * überspringen.
    */
   readonly select?: (index: number, event?: MouseEvent | KeyboardEvent) => void;
+  /**
+   * Gruppe eines Vorschlags: Vor dem ersten jeder Gruppe steht ihr Name als Überschrift
+   * (`.suggestion-heading`), die sich nicht auswählen lässt. `null` heißt ohne Überschrift.
+   */
+  readonly group?: (value: T) => string | null;
 }
 
 /**
@@ -52,7 +57,17 @@ export class SuggestionList<T> {
     const { containerEl } = this.options;
     const document = containerEl.ownerDocument;
     containerEl.replaceChildren();
+    let group: string | null = null;
     this.items = values.map((value, index) => {
+      const next = this.options.group?.(value) ?? null;
+      if (next !== null && next !== group) {
+        const headingEl = document.createElement('div');
+        headingEl.className = 'suggestion-heading';
+        headingEl.setAttribute('role', 'presentation');
+        headingEl.textContent = next;
+        containerEl.append(headingEl);
+      }
+      group = next;
       const el = document.createElement('div');
       el.className = 'suggestion-item';
       el.setAttribute('role', 'option');

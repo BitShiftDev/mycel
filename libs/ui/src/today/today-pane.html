@@ -1,0 +1,187 @@
+<div class="mycel-today-content">
+  <header class="mycel-today-header">
+    <h1>{{ heading() }}</h1>
+    <img [myMascot]="'winkt'" [scale]="2" />
+  </header>
+
+  @for (card of lessons(); track card.next.module.path) {
+    <section class="mycel-today-lesson" [class.is-today]="card.next.lesson.today">
+      <div class="mycel-today-lesson-text">
+        <small>{{ card.day }}, Termin {{ card.next.lesson.number }}</small>
+        <h2>{{ card.next.module.name }}</h2>
+        @if (card.next.lesson.topic) {
+          <span>{{ card.next.lesson.topic }}</span>
+        }
+      </div>
+      <div class="mycel-today-lesson-actions">
+        @if (card.notes; as notes) {
+          <button
+            type="button"
+            class="mycel-today-button mod-cta"
+            (click)="openFile(notes, $event)"
+            (auxclick)="openFile(notes, $event)"
+          >
+            Mitschrift öffnen
+          </button>
+        } @else if (card.next.lesson.today) {
+          <button
+            type="button"
+            class="mycel-today-button mod-cta"
+            (click)="beginNotes(card.next, $event)"
+          >
+            Mitschrift beginnen
+          </button>
+        } @else if (card.script; as script) {
+          <button
+            type="button"
+            class="mycel-today-button"
+            (click)="openFile(script, $event)"
+            (auxclick)="openFile(script, $event)"
+          >
+            Skript öffnen
+          </button>
+        }
+        <button
+          type="button"
+          class="mycel-today-button"
+          (click)="openFolder(card.next.module.path, $event)"
+          (auxclick)="openFolder(card.next.module.path, $event)"
+        >
+          Ordner öffnen
+        </button>
+      </div>
+    </section>
+  }
+  @if (lacksDates()) {
+    <p class="mycel-today-hint">
+      Mycel kennt noch keinen kommenden Termin. Öffne ein Fach, wähle „Termine bearbeiten“ und trag
+      dort Vorlesungen und Klausur ein, dann stehen sie hier.
+    </p>
+  }
+
+  <form class="mycel-today-thought" (submit)="keepThought($event, field)">
+    <input
+      #field
+      type="text"
+      aria-label="Gedanke für die Tagesnotiz"
+      placeholder="Was geht dir durch den Kopf?"
+      (input)="hasThought.set(field.value.trim() !== '')"
+    />
+    <button type="submit" class="mycel-today-button" [disabled]="!hasThought()">Festhalten</button>
+  </form>
+
+  @if (isReady()) {
+    <div class="mycel-today-grid">
+      <div class="mycel-today-column">
+        <section aria-labelledby="mycel-today-tasks">
+          <h2 id="mycel-today-tasks">Offene Aufgaben</h2>
+          @if (tasks().length > 0) {
+            <ul class="mycel-today-list">
+              @for (task of tasks(); track task.file.path + task.from + task.text) {
+                <li class="mycel-today-task">
+                  <input
+                    #box
+                    type="checkbox"
+                    [attr.aria-label]="'„' + task.text + '“ abhaken'"
+                    (change)="completeTask(task, box)"
+                  />
+                  <button
+                    type="button"
+                    (click)="openTask(task, $event)"
+                    (auxclick)="openTask(task, $event)"
+                  >
+                    <span>{{ task.text }}</span>
+                    <small>{{ task.file.basename }}</small>
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (moreTasks(); as more) {
+              <button type="button" class="mycel-today-more" (click)="showAllTasks()">
+                {{ more }}
+              </button>
+            }
+          } @else if (hasTaskList()) {
+            <p class="mycel-today-empty">Alles erledigt.</p>
+          } @else {
+            <p class="mycel-today-empty">Mycel liest deine Notizen noch.</p>
+          }
+        </section>
+
+        <section aria-labelledby="mycel-today-note">
+          <h2 id="mycel-today-note">Tagesnotiz</h2>
+          @for (line of noteLines(); track $index) {
+            <p class="mycel-today-line">{{ line }}</p>
+          } @empty {
+            <p class="mycel-today-empty">
+              {{ dailyNote() ? 'Heute steht noch nichts darin.' : 'Für heute gibt es noch keine.' }}
+            </p>
+          }
+          <button
+            type="button"
+            class="mycel-today-button"
+            (click)="openDailyNote($event)"
+            (auxclick)="openDailyNote($event)"
+          >
+            {{ dailyNote() ? 'Tagesnotiz öffnen' : 'Tagesnotiz beginnen' }}
+          </button>
+        </section>
+      </div>
+      <div class="mycel-today-column">
+        @if (exams().length > 0) {
+          <section aria-labelledby="mycel-today-exams">
+            <h2 id="mycel-today-exams">Klausuren</h2>
+            <ul class="mycel-today-list">
+              @for (exam of exams(); track exam.module.path) {
+                <li>
+                  <button
+                    type="button"
+                    class="mycel-today-row"
+                    (click)="openFolder(exam.module.path, $event)"
+                    (auxclick)="openFolder(exam.module.path, $event)"
+                  >
+                    <span class="mycel-today-row-text">
+                      <strong>{{ exam.module.name }}</strong>
+                      <small>{{ exam.gaps }}</small>
+                    </span>
+                    <span class="mycel-today-row-end">
+                      <span>{{ exam.days }}</span>
+                      <small>{{ exam.date }}</small>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (recent().length > 0) {
+          <section aria-labelledby="mycel-today-recent">
+            <h2 id="mycel-today-recent">Zuletzt bearbeitet</h2>
+            <ul class="mycel-today-list">
+              @for (row of recent(); track row.file) {
+                <li>
+                  <button
+                    type="button"
+                    class="mycel-today-row"
+                    (click)="openFile(row.file, $event)"
+                    (auxclick)="openFile(row.file, $event)"
+                  >
+                    <span class="mycel-today-icon" [myIcon]="row.icon" aria-hidden="true"></span>
+                    <span class="mycel-today-row-text">
+                      <span>{{ row.label }}</span>
+                      @if (row.where) {
+                        <small>{{ row.where }}</small>
+                      }
+                    </span>
+                    <small class="mycel-today-row-end">{{ row.modified }}</small>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </div>
+  }
+</div>

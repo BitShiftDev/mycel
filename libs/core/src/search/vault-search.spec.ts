@@ -68,4 +68,18 @@ describe('VaultSearch', () => {
     expect(engine.size).toBe(0);
     expect(await search.search('x')).toEqual([]);
   });
+
+  it('hält den Text von PDFs, bis die Datei geht oder kein PDF mehr ist', async () => {
+    const { vault, search, paths } = await setup({ 'Skript.pdf': '', 'Alt.pdf': '', 'n.md': '' });
+    search.setPages(vault.getFile('Skript.pdf')!, ['Myzel', 'Hyphen']);
+    search.setPages(vault.getFile('Alt.pdf')!, ['Hyphen']);
+    expect(await paths('hyphen')).toEqual(['Alt.pdf', 'Skript.pdf']);
+
+    await vault.trash(vault.getFile('Alt.pdf')!);
+    await vault.rename(vault.getFile('Skript.pdf')!, 'Uni/Skript 1.pdf');
+    expect(await paths('hyphen')).toEqual(['Uni/Skript 1.pdf']);
+
+    await vault.rename(vault.getFile('Uni/Skript 1.pdf')!, 'Uni/Skript 1.bak');
+    expect(await paths('hyphen')).toEqual([]);
+  });
 });

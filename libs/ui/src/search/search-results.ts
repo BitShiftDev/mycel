@@ -25,9 +25,11 @@ export interface ExcerptItem {
   /** Erster Treffer der Stelle, als Bereich in der Notiz; Ziel beim Anklicken. */
   readonly from: number;
   readonly to: number;
+  /** Seite ab 1 bei einem PDF; dann ist sie das Ziel beim Anklicken. */
+  readonly page?: number;
 }
 
-/** Eine Notiz in der Trefferliste. */
+/** Eine Notiz oder ein PDF in der Trefferliste. */
 export interface SearchResultItem {
   readonly path: string;
   readonly name: string;
@@ -62,12 +64,17 @@ function toItem(hit: SearchHit, file: VaultFile): SearchResultItem {
   const slash = hit.path.lastIndexOf('/');
   const excerpts = hit.excerpts.map((excerpt) => {
     const [from, to] = excerpt.matches[0] ?? [0, 0];
-    return { parts: excerptParts(excerpt), from: excerpt.offset + from, to: excerpt.offset + to };
+    return {
+      parts: excerptParts(excerpt),
+      from: excerpt.offset + from,
+      to: excerpt.offset + to,
+      ...(excerpt.page === undefined ? {} : { page: excerpt.page }),
+    };
   });
   const shown = hit.excerpts.reduce((sum, excerpt) => sum + excerpt.matches.length, 0);
   return {
     path: hit.path,
-    name: file.basename,
+    name: file.extension === 'md' ? file.basename : file.name,
     folder: slash === -1 ? '' : hit.path.slice(0, slash),
     matchCount: hit.matchCount,
     excerpts,

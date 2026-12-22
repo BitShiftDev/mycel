@@ -38,12 +38,22 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   „Pilzkunde, Termin 5, Skript“, samt Grund. Abgelegt wird erst mit einem Klick, einzeln oder alle
   zusammen, und „Rückgängig“ nimmt es zurück. Passt nichts eindeutig, wählt man den Ort selbst. Ein
   vorhandener Ordner „Inbox“ oben im Vault dient ebenfalls als Eingang.
+- Neue Oberfläche: „Heute“ ist die Startansicht. Sie zeigt die nächste Vorlesung mit „Mitschrift
+  beginnen“, Klausuren mit den Tagen bis dahin und fehlenden Unterlagen, offene Aufgaben aus allen
+  Notizen zum Abhaken, die Tagesnotiz und zuletzt bearbeitete Dateien. Ein Gedanke im Feld oben
+  landet in der Tagesnotiz. Waren beim letzten Mal Dateien offen, kommen stattdessen diese wieder.
+- Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
+  (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
+  Befehle eingestellt; Tab wechselt die Auswahl.
 - Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
   setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
 - Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
 
 ### Schreiben und Lesen
 
+- Die Suche findet Text in PDFs, in beiden Oberflächen, und ein Klick öffnet die Seite. Mycel liest
+  die PDFs nach dem Start im Hintergrund und merkt sich den Text auf diesem Gerät, nicht im Vault.
+  Eingescannte Seiten ohne Text und PDFs mit Passwort findet sie nicht.
 - Überschriften und Listenpunkte lassen sich im Editor zuklappen: über den Pfeil links im Rand,
   der beim Überfahren erscheint, oder mit den Befehlen „Abschnitt auf- oder zuklappen“, „Alle
   Abschnitte zuklappen“ und „Alle Abschnitte aufklappen“. Der Platzhalter nennt, wie viele Zeilen

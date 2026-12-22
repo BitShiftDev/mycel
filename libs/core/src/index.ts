@@ -260,7 +260,7 @@ export {
   type SearchNode,
   type SearchRegion,
 } from './search/search-query';
-export { VaultSearch } from './search/vault-search';
+export { isPdf, VaultSearch } from './search/vault-search';
 export { IpcVaultAdapter, type IpcInvoke } from './vault/ipc-vault-adapter';
 export { MemoryVaultAdapter } from './vault/memory-vault-adapter';
 export { normalizePath } from './vault/normalize-path';

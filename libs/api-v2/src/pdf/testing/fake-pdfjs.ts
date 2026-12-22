@@ -23,6 +23,7 @@ function page(number: number, log: FakePdfLog): PdfPageProxy {
       return { promise: Promise.resolve(), cancel() {} };
     },
     streamTextContent: () => `Text auf Seite ${number}`,
+    getTextContent: async () => ({ items: [{ str: `Text auf Seite ${number}` }] }),
     cleanup: () => log.cleaned.push(number),
   };
 }

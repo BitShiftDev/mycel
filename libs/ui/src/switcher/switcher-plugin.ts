@@ -1,6 +1,9 @@
-import { Keymap, PromptModal, renderMatches, type Workbench, type Workspace } from '@mycel/api-v2';
+import { Keymap, PromptModal, type Workbench, type Workspace } from '@mycel/api-v2';
 import { parseFrontMatterAliases, type MetadataCache, type Vault } from '@mycel/core';
 import type { CorePlugin } from '../session/core-plugin';
+import { RecentChoices } from '../search-field/recent-choices';
+import { SearchField } from '../search-field/search-field';
+import { renderSwitcherItem } from './render-switcher-item';
 import {
   newNotePath,
   rankSwitcherItems,
@@ -10,8 +13,6 @@ import {
 
 /** ID wie beim gleichnamigen Core-Plugin. */
 export const SWITCHER_COMMAND = 'switcher:open';
-/** So viele zuletzt geöffnete Dateien merkt sich der Quick Switcher. */
-const RECENT_LIMIT = 50;
 
 interface SwitcherContext {
   readonly workbench: Workbench;
@@ -48,50 +49,7 @@ class SwitcherModal extends PromptModal<SwitcherItem> {
   }
 
   protected renderSuggestion(item: SwitcherItem, el: HTMLElement): void {
-    const document = el.ownerDocument;
-    el.classList.add('mod-complex');
-    const contentEl = document.createElement('div');
-    contentEl.className = 'suggestion-content';
-    const titleEl = document.createElement('div');
-    titleEl.className = 'suggestion-title';
-    contentEl.append(titleEl);
-    el.append(contentEl);
-
-    switch (item.kind) {
-      case 'file': {
-        const offset = item.folder === '' ? 0 : item.folder.length + 1;
-        renderMatches(titleEl, item.title, item.match.matches, -offset);
-        if (item.folder !== '') {
-          const noteEl = document.createElement('div');
-          noteEl.className = 'suggestion-note';
-          renderMatches(noteEl, item.folder, item.match.matches);
-          contentEl.append(noteEl);
-        }
-        break;
-      }
-      case 'alias': {
-        el.classList.add('mod-alias');
-        renderMatches(titleEl, item.alias, item.match.matches);
-        const noteEl = document.createElement('div');
-        noteEl.className = 'suggestion-note';
-        noteEl.textContent = item.path;
-        contentEl.append(noteEl);
-        const auxEl = document.createElement('div');
-        auxEl.className = 'suggestion-aux';
-        const flairEl = document.createElement('span');
-        flairEl.className = 'suggestion-flair';
-        flairEl.setAttribute('aria-label', 'Alias');
-        const icon = this.context.workbench.icons.createElement(document, 'corner-down-right');
-        if (icon) flairEl.append(icon);
-        auxEl.append(flairEl);
-        el.append(auxEl);
-        break;
-      }
-      case 'create':
-        el.classList.add('mod-create');
-        titleEl.textContent = `„${item.name}“ neu anlegen`;
-        break;
-    }
+    renderSwitcherItem(item, el, this.context.workbench.icons);
   }
 
   protected async onChooseSuggestion(
@@ -126,7 +84,8 @@ class SwitcherModal extends PromptModal<SwitcherItem> {
  * öffnen, mit Strg+O (⌘O unter macOS). Strg+Eingabe öffnet in einem neuen Tab,
  * Umschalt+Eingabe legt eine Notiz mit dem eingegebenen Namen an.
  *
- * Die zuletzt geöffneten Dateien merkt er sich, solange der Vault offen ist.
+ * Die zuletzt geöffneten Dateien merkt er sich, solange der Vault offen ist. In der neuen
+ * Oberfläche öffnet derselbe Befehl das gemeinsame Suchfeld.
  */
 export const switcherPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
@@ -135,24 +94,18 @@ export const switcherPlugin: CorePlugin = (() => {
 
   return {
     id: 'switcher',
-    load({ workbench, vault, metadataCache, disposables }) {
+    load({ workbench, vault, metadataCache, injector, disposables }) {
       workspace = null;
-      const recent: string[] = [];
+      const recent = injector.get(RecentChoices);
+      recent.clear();
       const report = (error: unknown) => console.error('Quick Switcher:', error);
 
       const remember = (path: string | null) => {
-        if (path === null || recent[0] === path) return;
-        const index = recent.indexOf(path);
-        if (index >= 0) recent.splice(index, 1);
-        recent.unshift(path);
-        recent.length = Math.min(recent.length, RECENT_LIMIT);
+        if (path !== null) recent.addFile(path);
       };
       disposables.add(
         vault.on((event) => {
-          if (event.type === 'rename') {
-            const index = recent.indexOf(event.oldPath);
-            if (index >= 0) recent[index] = event.entry.path;
-          }
+          if (event.type === 'rename') recent.renameFile(event.oldPath, event.entry.path);
         }),
       );
 
@@ -165,6 +118,11 @@ export const switcherPlugin: CorePlugin = (() => {
           isEnabled: () => workspace !== null,
           run: () => {
             if (!workspace) return;
+            // In der neuen Oberfläche ist es das gemeinsame Suchfeld, auf Dateien eingestellt.
+            if (workbench.appearance.usesNewDesign) {
+              injector.get(SearchField).open('files');
+              return;
+            }
             const active = workspace.getActiveFile();
             void new SwitcherModal({
               workbench,
@@ -172,7 +130,7 @@ export const switcherPlugin: CorePlugin = (() => {
               metadataCache,
               workspace,
               // Die gerade offene Datei ist beim Wechseln das unwahrscheinlichste Ziel.
-              recent: recent.filter((path) => path !== active),
+              recent: recent.files.filter((path) => path !== active),
               report,
             }).open();
           },

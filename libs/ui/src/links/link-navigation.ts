@@ -1,6 +1,6 @@
 import { describeError } from '@mycel/core';
 import { inject, Service } from '@angular/core';
-import { createLinkOpener, Keymap, MarkdownView, type HoverParent } from '@mycel/api-v2';
+import { createLinkOpener, Keymap, MarkdownView, PdfView, type HoverParent } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
 
 /**
@@ -14,14 +14,16 @@ export class LinkNavigation {
 
   /**
    * Öffnet eine Datei des Vaults, mit `subpath` an einer Überschrift (`#Titel`) oder einem Block
-   * (`#^id`). Für Listen, die nicht von der offenen Notiz ausgehen, etwa Suche und Lesezeichen.
+   * (`#^id`), bei einem PDF auf einer Seite (`#page=3`). Für Listen, die nicht von der offenen Notiz ausgehen, etwa Suche und Lesezeichen.
    */
   openFile(path: string, event: MouseEvent | KeyboardEvent, subpath?: string): void {
     // Anhänge ohne Ansicht (aus Graph, Suche, Lesezeichen …) öffnet das Standardprogramm.
     const opened = this.session.workspace()?.showFile(path, Keymap.isModEvent(event));
     void opened
       ?.then((leaf) => {
-        if (subpath && leaf?.view instanceof MarkdownView) leaf.view.revealSubpath(subpath);
+        const view = leaf?.view;
+        if (!subpath || !(view instanceof MarkdownView || view instanceof PdfView)) return;
+        view.revealSubpath(subpath);
       })
       .catch((error: unknown) => this.report(error));
   }
@@ -55,7 +57,7 @@ export class LinkNavigation {
     path: string,
     from: number,
     to: number,
-    event: MouseEvent,
+    event: MouseEvent | KeyboardEvent,
     { follow = false }: { readonly follow?: boolean } = {},
   ): Promise<void> {
     try {

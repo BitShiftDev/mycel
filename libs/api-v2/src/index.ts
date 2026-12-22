@@ -368,7 +368,12 @@ export {
 } from './views/new-tab';
 export { BaseView, type ViewFactory, type WorkspaceView } from './views/view';
 export { ViewRegistry } from './views/view-registry';
-export { FOLDER_PAGE_VIEW_TYPE, folderPageState, INBOX_VIEW_TYPE } from './workspace/folder-page';
+export {
+  FOLDER_PAGE_VIEW_TYPE,
+  folderPageState,
+  INBOX_VIEW_TYPE,
+  TODAY_VIEW_TYPE,
+} from './workspace/folder-page';
 export { Workspace, type WorkspaceEvent, type WorkspaceOptions } from './workspace/workspace';
 export { FileExplorerItem } from './file-explorer/file-explorer-item';
 export {
@@ -446,6 +451,7 @@ export type {
   PdfJsApi,
   PdfLoadingTask,
   PdfPageProxy,
+  PdfTextItem,
 } from './libraries/pdf-types';
 export {
   ExternalLibraries,
@@ -489,6 +495,7 @@ export {
 export { entryLabel, sortedChildren } from './file-explorer/sort-entries';
 export { fileNameForTitle, firstHeadingText, headingFileName } from './file-explorer/heading-title';
 export { isMediaExtension } from './markdown/media-types';
+export { toggleTaskInText } from './markdown/toggle-task';
 export {
   availableChildPath,
   childPath,

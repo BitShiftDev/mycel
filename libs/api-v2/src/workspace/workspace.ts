@@ -20,7 +20,13 @@ import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { EmptyView, type EmptyViewContent, MissingView } from '../views/builtin-views';
 import type { WorkspaceView } from '../views/view';
 import type { ViewRegistry } from '../views/view-registry';
-import { folderOfState, folderPageState, INBOX_VIEW_TYPE, isPageState } from './folder-page';
+import {
+  folderOfState,
+  folderPageState,
+  INBOX_VIEW_TYPE,
+  isPageState,
+  TODAY_VIEW_TYPE,
+} from './folder-page';
 import { columnsFitting, firstColumn } from './trail-columns';
 import { WorkspaceLeaf } from './workspace-leaf';
 import type {
@@ -487,11 +493,16 @@ export class Workspace {
 
   /** Zeigt den Eingang; er steht im Pfad wie die Seite eines Ordners. */
   showInbox(mode: LeafMode = false): Promise<WorkspaceLeaf> {
-    return this.showPage(
-      { type: INBOX_VIEW_TYPE },
-      (leaf) => leaf.model.view.type === INBOX_VIEW_TYPE,
-      mode,
-    );
+    return this.showPageOfType(INBOX_VIEW_TYPE, mode);
+  }
+
+  /** Zeigt die Startansicht „Heute“, ebenfalls wie die Seite eines Ordners. */
+  showToday(mode: LeafMode = false): Promise<WorkspaceLeaf> {
+    return this.showPageOfType(TODAY_VIEW_TYPE, mode);
+  }
+
+  private showPageOfType(type: string, mode: LeafMode): Promise<WorkspaceLeaf> {
+    return this.showPage({ type }, (leaf) => leaf.model.view.type === type, mode);
   }
 
   private async showPage(

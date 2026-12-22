@@ -12,18 +12,19 @@ import {
   INBOX_VIEW_TYPE,
   isFolderBookmark,
   revealInFileExplorer,
+  TODAY_VIEW_TYPE,
   type BookmarkItem,
 } from '@mycel/api-v2';
 import { BookmarkOpener } from '../bookmarks/bookmark-opener';
 import { bookmarkDetail, bookmarkIcon, bookmarkTitle } from '../bookmarks/bookmark-display';
-import { OPEN_TODAY_COMMAND } from '../daily-notes/daily-notes-plugin';
 import { NEW_NOTE_COMMAND } from '../file-explorer/file-explorer-plugin';
 import { Icon } from '../icons/icon';
 import { countInboxFiles } from '../inbox/inbox-folder';
 import { carriesFiles, droppedFiles } from '../inbox/inbox-import';
 import { OPEN_INBOX_COMMAND } from '../inbox/inbox-plugin';
-import { SEARCH_COMMAND } from '../search/search-plugin';
+import { SEARCH_FIELD_COMMAND } from '../search-field/search-field-plugin';
 import { VaultSession } from '../session/vault-session';
+import { OPEN_TODAY_PAGE_COMMAND } from '../today/today-plugin';
 import { VaultProfile } from '../vault-switcher/vault-profile';
 
 /** So viele Lesezeichen stehen unter „Angeheftet“; der Rest hinter „Alle … Lesezeichen“. */
@@ -52,14 +53,19 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
       </button>
       <button type="button" class="mycel-nav-button" (click)="run(newNoteCommand)">Neu</button>
     </div>
-    <button type="button" class="mycel-nav-row" (click)="run(todayCommand)">
+    <button
+      type="button"
+      class="mycel-nav-row mod-today"
+      [class.is-active]="openPage() === todayPage"
+      (click)="run(todayCommand)"
+    >
       <span myIcon="calendar" aria-hidden="true"></span>
       <span class="mycel-nav-row-title">Heute</span>
     </button>
     <button
       type="button"
       class="mycel-nav-row mod-inbox"
-      [class.is-active]="isInboxOpen()"
+      [class.is-active]="openPage() === inboxPage"
       [class.is-drop-target]="isOverInbox()"
       (click)="run(inboxCommand)"
       (dragover)="dragOverInbox($event)"
@@ -109,11 +115,13 @@ export class Navigation {
   /** Zählt Änderungen an den Lesezeichen. */
   private readonly version = signal(0);
 
-  protected readonly searchCommand = SEARCH_COMMAND;
+  protected readonly searchCommand = SEARCH_FIELD_COMMAND;
   protected readonly newNoteCommand = NEW_NOTE_COMMAND;
-  protected readonly todayCommand = OPEN_TODAY_COMMAND;
+  protected readonly todayCommand = OPEN_TODAY_PAGE_COMMAND;
   protected readonly inboxCommand = OPEN_INBOX_COMMAND;
   protected readonly bookmarksCommand = BOOKMARKS_COMMAND;
+  protected readonly todayPage = TODAY_VIEW_TYPE;
+  protected readonly inboxPage = INBOX_VIEW_TYPE;
 
   protected readonly title = bookmarkTitle;
   protected readonly detail = bookmarkDetail;
@@ -132,10 +140,10 @@ export class Navigation {
     const vault = this.session.vault();
     return vault ? countInboxFiles(vault) : 0;
   });
-  protected readonly isInboxOpen = computed(() => {
+  /** Art der Ansicht im zuletzt aktiven Tab, damit „Heute“ und „Eingang“ hervorgehoben sind. */
+  protected readonly openPage = computed(() => {
     this.session.layout();
-    const leaf = this.session.workspace()?.getMostRecentContentLeaf();
-    return leaf?.model.view.type === INBOX_VIEW_TYPE;
+    return this.session.workspace()?.getMostRecentContentLeaf()?.model.view.type ?? null;
   });
   /** Dateien von außerhalb schweben über „Eingang“. */
   protected readonly isOverInbox = signal(false);

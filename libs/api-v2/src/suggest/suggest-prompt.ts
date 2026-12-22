@@ -24,6 +24,8 @@ export interface SuggestPromptOptions<T> {
   readonly requestUpdate?: () => void;
   /** Siehe `SuggestionListOptions.select`. */
   readonly select?: SuggestionListOptions<T>['select'];
+  /** Siehe `SuggestionListOptions.group`. */
+  readonly group?: SuggestionListOptions<T>['group'];
 }
 
 /**
@@ -86,6 +88,7 @@ export class SuggestPrompt<T> {
       render: options.render,
       choose: options.choose,
       ...(options.select ? { select: options.select } : {}),
+      ...(options.group ? { group: options.group } : {}),
     });
     this.inputEl.addEventListener('input', () => {
       if (options.requestUpdate) options.requestUpdate();

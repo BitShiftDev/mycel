@@ -39,6 +39,10 @@ describe('Suche im Index-Worker', () => {
     expect(todo[0]?.matchCount).toBe(1);
     expect(tag.map((hit) => hit.path)).toEqual(['Liste.md']);
     expect(all.map((hit) => hit.path)).toEqual(['Andere.md', 'Liste.md']);
+
+    // So listet „Heute“ alle offenen Aufgaben.
+    const [open] = await backend.search('task-todo:/.+/');
+    expect(open?.excerpts.map(({ text }) => text)).toEqual(['- [ ] Mehl holen #backen']);
   });
 
   it('arbeitet Umbenennen, Löschen und Leeren der Reihe nach ab', async () => {
@@ -70,5 +74,13 @@ describe('Suche im Index-Worker', () => {
     const pending = backend.search('x');
     backend.dispose();
     await expect(pending).rejects.toThrow('beendet');
+  });
+
+  it('nimmt die Seiten eines PDF auf', async () => {
+    const { backend } = connect();
+    backend.setPages('Skript.pdf', ['Titel', 'Sporen']);
+    const [hit] = await backend.search('sporen');
+    expect(hit?.path).toBe('Skript.pdf');
+    expect(hit?.excerpts[0]?.page).toBe(2);
   });
 });

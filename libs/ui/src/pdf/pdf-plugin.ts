@@ -25,10 +25,13 @@ const VIEWER_COMMANDS: readonly (readonly [
 
 /**
  * PDF-Ansicht als internes Plugin (Bauplan 5, P4): öffnet `.pdf`-Dateien. Die View ist reines DOM
- * aus API v2; Angular rendert nicht hinein (Bauplan 4.1, Regel 3).
+ * aus API v2; Angular rendert nicht hinein (Bauplan 4.1, Regel 3). Es hält auch die PDFs in der
+ * Volltextsuche auf dem Stand.
  */
 export const pdfPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
+  /** Gesetzt in `load`, gerufen in `onLayoutReady`, wenn der Index schon läuft. */
+  let startSearch: (() => void) | null = null;
 
   const activeViewer = (): PdfViewer | null => {
     const view = workspace?.activeLeaf?.view;
@@ -39,8 +42,15 @@ export const pdfPlugin: CorePlugin = (() => {
 
   return {
     id: 'pdf',
-    load({ workbench, vault, metadataCache, disposables }) {
+    load(context) {
+      const { workbench, vault, metadataCache, disposables } = context;
       workspace = null;
+      startSearch = () =>
+        void import('./start-pdf-search')
+          .then(({ startPdfSearch }) => startPdfSearch(context))
+          .catch((error: unknown) =>
+            console.error('PDFs ließen sich nicht in die Suche aufnehmen:', error),
+          );
       disposables.add(
         workbench.views.register(
           PDF_VIEW_TYPE,
@@ -70,10 +80,13 @@ export const pdfPlugin: CorePlugin = (() => {
       }
       disposables.add(() => {
         workspace = null;
+        startSearch = null;
       });
     },
     onLayoutReady(current) {
       workspace = current;
+      startSearch?.();
+      startSearch = null;
     },
   };
 })();
