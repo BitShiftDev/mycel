@@ -48,6 +48,7 @@ import {
   slashCommandsPlugin,
   spellcheckPlugin,
   switcherPlugin,
+  syncPlugin,
   tagPanePlugin,
   templatesPlugin,
   todayPlugin,
@@ -151,6 +152,8 @@ export const appConfig: ApplicationConfig = {
         // Vor den Community-Plugins, damit die eigenen Einträge in der Statusleiste vorn stehen.
         wordCountPlugin,
         workspacesPlugin,
+        // Abgleich mit anderen Geräten, nur in Vaults mit Git-Repository.
+        syncPlugin,
         // „Über Mycel“ als letzter eigener Tab vor den Community-Plugins.
         issueReportPlugin,
         createCommunityPluginsPlugin({

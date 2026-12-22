@@ -284,14 +284,16 @@ Farbrolle mit ihrem aktuellen Wert.
 
 ### Wann Mycel ins Netz geht
 
-Notizen, Suche und Index bleiben auf deinem Rechner. Mycel sendet nichts über dich oder deinen
-Vault. Verbindungen gibt es nur in diesen Fällen:
+Notizen, Suche und Index bleiben auf deinem Rechner, außer du synchronisierst den Vault in dein
+eigenes Git-Repository. Mycel sendet sonst nichts über dich oder deinen Vault. Verbindungen gibt es
+nur in diesen Fällen:
 
 | Anlass | Ziel | Wann | Abschalten |
 | --- | --- | --- | --- |
 | Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
 | Neue Version laden (Windows und AppImage unter Linux) | Release auf GitHub | nur auf deinen Klick | – |
 | Wörterbuch der Rechtschreibprüfung (Windows, Linux) | Server von Google, über Chromium | einmal je Sprache, die erste schon beim ersten Start | Einstellungen → Rechtschreibung |
+| Vault synchronisieren | das Git-Repository, das im Vault als Remote eingetragen ist | nur auf deinen Klick | – |
 | Plugin installieren oder nach Updates suchen | öffentliche API von GitHub | nur auf deinen Klick | – |
 | Community-Plugins | was das Plugin selbst anfragt | wenn du dem Vault vertraust | eingeschränkter Modus |
 
@@ -435,7 +437,12 @@ vorher, ob du einem Vault traust.
 - **Große Vaults:** Mit 10.000 Notizen ist ein Vault nach rund einer Sekunde bedienbar. Der Index
   für Backlinks, Suche und Graph baut sich danach im Hintergrund auf (gemessen etwa 20 Sekunden);
   bis dahin fehlen dort Treffer, und die Suche sagt das. Gemessen ist das nur unter Linux.
-- **Kein Sync, keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht.
+- **Sync nur über Git und nur auf Knopfdruck.** Der Vault muss selbst ein Git-Repository mit einem
+  Remote sein, und auf dem Rechner muss Git ab Version 2.38 installiert und angemeldet sein.
+  Einrichten kann Mycel das noch nicht. Dateien über 100 MB und Git-Repositorys innerhalb des
+  Vaults überträgt der Sync nicht und sagt es; leere Ordner kennt Git nicht. Welche Tabs offen
+  sind, bleibt je Gerät.
+- **Keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht.
 - **Unter macOS keine Updates in der App.** Mycel weist dort auf neue Versionen hin und prüft ihre
   Signatur; laden und installieren musst du sie selbst.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
@@ -481,7 +488,7 @@ scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an 
 | P4 | Eigenschaften, tägliche Notizen, Vorlagen, Graph, Canvas, PDF, Mathe, Diagramme | ✅ fertig |
 | Gate | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff | ✅ fertig |
 | P5 | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20 | 🔨 läuft |
-| P6 | Sync, Veröffentlichen, CLI, Mobile | ⏳ später |
+| P6 | Sync (über Git, auf Knopfdruck, ist da), Veröffentlichen, CLI, Mobile | ⏳ später |
 
 Die Beta ist die erste Version zum Herunterladen. Version 1.0 ist erreicht, wenn 85 % der 100
 meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind. Was sich

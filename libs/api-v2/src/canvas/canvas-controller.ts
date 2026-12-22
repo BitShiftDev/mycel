@@ -89,9 +89,13 @@ export class CanvasController {
     return this.enqueue(() => this.writeChanges());
   }
 
+  private hasUnsavedChanges(): boolean {
+    return this.file !== null && !this.broken && this.history.document !== this.saved;
+  }
+
   private async writeChanges(): Promise<void> {
     const file = this.file;
-    if (!file || this.broken || this.history.document === this.saved) return;
+    if (!file || !this.hasUnsavedChanges()) return;
     let written = this.saved;
     this.writesInFlight++;
     try {
@@ -201,6 +205,11 @@ export class CanvasController {
   private followOwnFile(event: VaultEvent): void {
     switch (event.type) {
       case 'delete':
+        if (event.isExternal && this.hasUnsavedChanges()) {
+          // Woanders gelöscht, hier gerade geändert: Das Speichern legt die Datei wieder an.
+          void this.save();
+          return;
+        }
         this.cancelScheduledSave();
         this.file = null;
         this.options.onDelete();

@@ -94,6 +94,11 @@ export class BaseFileView extends BaseView implements HoverParent {
     if (name !== '') this.current?.selectView(name);
   }
 
+  /** Speichert sofort, was noch offen ist. */
+  async flush(): Promise<void> {
+    await this.current?.flush();
+  }
+
   protected override async onOpen(): Promise<void> {
     const { BaseViewer } = await import('./base-viewer');
     // Während des Nachladens geschlossen: nichts mehr anlegen.
@@ -167,6 +172,11 @@ export class BaseFileView extends BaseView implements HoverParent {
         this.updateHeader();
         return;
       case 'delete':
+        if (event.isExternal && this.current?.hasUnsavedChanges) {
+          // Woanders gelöscht, hier gerade geändert: Das Speichern legt die Datei wieder an.
+          void this.current.flush();
+          return;
+        }
         // Nichts mehr speichern: Die Datei soll nicht wieder entstehen.
         this.currentFile = null;
         void this.clear();

@@ -115,6 +115,7 @@ export {
   SlashCommandSuggest,
   slashCommandsPlugin,
 } from './slash-commands/slash-commands-plugin';
+export { SYNC_COMMAND, syncPlugin } from './sync/sync-plugin';
 export { SWITCHER_COMMAND, switcherPlugin } from './switcher/switcher-plugin';
 export { SplitPane } from './workspace/split-pane';
 export { TAG_VIEW_TYPE, tagPanePlugin } from './tags/tag-pane-plugin';

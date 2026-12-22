@@ -201,6 +201,11 @@ export class BaseViewer {
     this.render();
   }
 
+  /** Ob im Quelltext etwas steht, das noch nicht gespeichert ist. */
+  get hasUnsavedChanges(): boolean {
+    return this.unsaved;
+  }
+
   /** Speichert sofort, was im Quelltext noch offen ist. */
   async flush(): Promise<void> {
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);

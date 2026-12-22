@@ -293,6 +293,15 @@ describe('CanvasView', () => {
     expect(board.node('fremd')).not.toBeNull();
   });
 
+  it('behält eine eigene Änderung, wenn das Canvas außerhalb gelöscht wird', async () => {
+    const { adapter, vault, view } = await openWithForeignCard();
+    await adapter.trash('Plan.canvas');
+    await vault.applyChanges([{ type: 'delete', path: 'Plan.canvas' }]);
+    await view.controller!.save();
+    expect(view.file).toBe(vault.getFile('Plan.canvas'));
+    expect(JSON.parse(await adapter.read('Plan.canvas')).nodes.length).toBeGreaterThan(1);
+  });
+
   it('legt eine unlesbare fremde Fassung daneben, statt sie zu überschreiben', async () => {
     const { adapter, view } = await openWithForeignCard('{ kaputt');
     await view.controller!.save();

@@ -11,7 +11,15 @@ import type { VaultChange } from './vault-ipc';
 export type VaultEvent =
   | { readonly type: 'create'; readonly entry: VaultEntry }
   | { readonly type: 'modify'; readonly entry: VaultFile }
-  | { readonly type: 'delete'; readonly entry: VaultEntry }
+  | {
+      readonly type: 'delete';
+      readonly entry: VaultEntry;
+      /**
+       * Der Eintrag verschwand auf der Festplatte, durch ein anderes Programm oder den Sync. Wer
+       * noch Ungespeichertes dazu hat, darf ihn mit {@link Vault.reconcile} wieder anlegen.
+       */
+      readonly isExternal?: boolean;
+    }
   | { readonly type: 'rename'; readonly entry: VaultEntry; readonly oldPath: string };
 
 /** Zwei Fassungen einer Datei, die sich nicht ganz zusammenführen ließen. */
@@ -70,6 +78,9 @@ export class Vault {
   private readonly contentCache = new Map<VaultFile, string>();
   private readonly events: Emitter<VaultEvent>;
   private readonly conflicts: Emitter<VaultConflict>;
+  private readonly restored: Emitter<VaultFile>;
+  /** Auf der Festplatte gelöschte Dateien, siehe {@link reconcile}. */
+  private readonly lost = new WeakSet<VaultEntry>();
   private readonly device: string;
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -79,6 +90,7 @@ export class Vault {
     this.device = options.device ?? '';
     this.events = new Emitter(options.onListenerError);
     this.conflicts = new Emitter(options.onListenerError);
+    this.restored = new Emitter(options.onListenerError);
   }
 
   on(listener: (event: VaultEvent) => void): Unsubscribe {
@@ -88,6 +100,11 @@ export class Vault {
   /** Meldet jede Konfliktkopie, die beim Speichern oder Abgleichen entsteht. */
   onConflict(listener: (conflict: VaultConflict) => void): Unsubscribe {
     return this.conflicts.on(listener);
+  }
+
+  /** Meldet jede Datei, die außerhalb gelöscht wurde und durch ein Speichern wieder da ist. */
+  onRestore(listener: (file: VaultFile) => void): Unsubscribe {
+    return this.restored.on(listener);
   }
 
   /**
@@ -205,19 +222,25 @@ export class Vault {
    *
    * Bei einem Konflikt entsteht zuerst die Kopie der anderen Fassung und erst danach wird
    * geschrieben. Scheitert die Kopie, bleibt die Datei, wie sie ist.
+   *
+   * Eine Datei, die außerhalb gelöscht wurde, entsteht dabei neu: Wer sie noch bearbeitet, soll
+   * seinen Text nicht verlieren. Was in Mycel selbst gelöscht wurde, bleibt gelöscht.
    */
   async reconcile(file: VaultFile, merge: (disk: string | null) => MergeResult): Promise<string> {
-    const { text, copy } = await this.enqueue(async () => {
-      this.checkKnown(file);
+    const { text, copy, isRestored } = await this.enqueue(async () => {
+      const isRestored = this.lost.has(file);
+      if (!isRestored) this.checkKnown(file);
       const disk = await this.readIfPresent(file.path);
       const { text, conflict } = merge(disk);
       const copy = conflict && disk !== null ? await this.writeConflictCopy(file, disk) : null;
       const isWritten = disk === null || normalizeLineEndings(disk) !== normalizeLineEndings(text);
       if (isWritten) await this.adapter.write(file.path, text);
+      if (isRestored) this.reattach(file);
       await this.refreshFile(file, isWritten);
       this.contentCache.set(file, isWritten ? text : disk);
-      return { text, copy };
+      return { text, copy, isRestored };
     });
+    if (isRestored) this.restored.emit(file);
     if (copy) this.conflicts.emit({ file, copy });
     return text;
   }
@@ -259,13 +282,33 @@ export class Vault {
    * Datei kann inzwischen schon wieder anders aussehen.
    */
   applyChanges(changes: readonly VaultChange[]): Promise<void> {
-    return this.enqueue(async () => {
-      for (const change of changes) {
-        const path = normalizePath(change.path);
-        if (path === '/' || isHiddenPath(path)) continue;
-        await this.syncPath(path, change.type);
-      }
-    });
+    return this.enqueue(() => this.follow(changes));
+  }
+
+  /**
+   * Lässt `change` den Vault-Ordner am Modell vorbei ändern, etwa beim Sync. Bis es fertig ist,
+   * wartet jedes Speichern über den Vault; danach folgt das Modell den gemeldeten Änderungen.
+   */
+  changeOutside(change: () => Promise<readonly VaultChange[]>): Promise<void> {
+    return this.enqueue(async () => this.follow(await change()));
+  }
+
+  private async follow(changes: readonly VaultChange[]): Promise<void> {
+    for (const change of changes) {
+      const path = normalizePath(change.path);
+      if (path === '/' || isHiddenPath(path)) continue;
+      await this.syncPath(path, change.type);
+    }
+  }
+
+  /** Nimmt eine verlorene Datei wieder auf, als dasselbe Objekt, das ihre View noch hält. */
+  private reattach(file: VaultFile): void {
+    const other = this.entries.get(file.path);
+    if (other) this.removeEntry(other);
+    const parent = this.ensureFolder(parentPathOf(file.path));
+    file.relocate(file.path, parent);
+    this.lost.delete(file);
+    this.attach(file, parent);
   }
 
   private async readIfPresent(path: string): Promise<string | null> {
@@ -321,7 +364,7 @@ export class Vault {
     if (stat && type === 'delete' && !(await this.isListed(path))) stat = null;
 
     if (!stat) {
-      if (existing) this.removeEntry(existing);
+      if (existing) this.removeEntry(existing, true);
       return;
     }
     if (existing && (stat.type === 'file') !== existing instanceof VaultFile) {
@@ -363,7 +406,7 @@ export class Vault {
   private async refreshFile(file: VaultFile, force: boolean): Promise<void> {
     const stat = await this.adapter.stat(file.path);
     if (stat?.type !== 'file') {
-      this.removeEntry(file);
+      this.removeEntry(file, true);
       return;
     }
     this.updateStat(file, toFileStat(stat), force);
@@ -401,14 +444,15 @@ export class Vault {
     this.events.emit({ type: 'create', entry });
   }
 
-  private removeEntry(entry: VaultEntry): void {
+  private removeEntry(entry: VaultEntry, isExternal = false): void {
     if (entry instanceof VaultFolder) {
-      for (const child of [...entry.children]) this.removeEntry(child);
+      for (const child of [...entry.children]) this.removeEntry(child, isExternal);
     }
     this.detach(entry);
     this.entries.delete(entry.path);
     if (entry instanceof VaultFile) this.contentCache.delete(entry);
-    this.events.emit({ type: 'delete', entry });
+    if (isExternal) this.lost.add(entry);
+    this.events.emit({ type: 'delete', entry, ...(isExternal ? { isExternal } : {}) });
   }
 
   private moveEntry(entry: VaultEntry, target: string): void {

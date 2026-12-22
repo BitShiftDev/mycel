@@ -201,6 +201,17 @@ export { isPdf, VaultSearch } from './search/vault-search';
 export { conflictPath } from './merge/conflict-name';
 export { normalizeLineEndings, textChanges, type TextChange } from './merge/line-diff';
 export { keepMine, mergeText, type MergeResult } from './merge/merge-text';
+export { syncVault, type SyncOptions, type SyncReport } from './sync/sync-vault';
+export {
+  IpcVaultSync,
+  SYNC_CHANNELS,
+  type SyncApplied,
+  type SyncConflict,
+  type SyncPrepared,
+  type SyncSkipped,
+  type SyncTarget,
+  type VaultSyncTransport,
+} from './sync/vault-sync';
 export { IpcVaultAdapter, type IpcInvoke } from './vault/ipc-vault-adapter';
 export { MemoryVaultAdapter } from './vault/memory-vault-adapter';
 export { normalizePath } from './vault/normalize-path';
