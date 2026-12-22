@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MASCOT_HIDDEN_CLASS, MascotSetting } from '../mascot/mascot';
 import { Appearance } from './appearance';
 import { AppearanceSettingTab } from './appearance-tab';
+import { PRESET_THEMES } from './preset-themes';
 
 async function setup(
   showColorRoles: (() => void) | null = null,
@@ -73,6 +74,7 @@ describe('AppearanceSettingTab', () => {
     const themeEl = control<HTMLSelectElement>(tab, 'theme');
     expect([...themeEl.options].map((option) => option.textContent)).toEqual([
       'Eingebaut',
+      ...PRESET_THEMES.map((theme) => theme.name),
       'Mond',
       'Fehlt (fehlt)',
     ]);

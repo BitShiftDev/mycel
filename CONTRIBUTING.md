@@ -76,7 +76,8 @@ Zwei Regeln, die leicht übersehen werden:
   …). Dort bleibt es reines DOM mit den Klassen, die Themes und Plugins erwarten.
 - **Farben nur über Rollenvariablen** (`--background-primary`, `--text-muted` …), Ecken nur über
   `--radius-*`. Feste Werte stehen allein in den Paletten `theme/palette.css` (klassische Oberfläche)
-  und `theme/waldboden.css` (neue Oberfläche); `npm run check` scheitert sonst.
+  und `theme/waldboden.css` (neue Oberfläche) und in den mitgelieferten Farbthemes
+  (`libs/api-v2/src/appearance/preset-themes.ts`); `npm run check` scheitert sonst.
 
 Die neue Oberfläche ordnet das DOM nur per CSS um (`apps/desktop-renderer/src/design.css`, Klasse
 `mycel-design` am `body`). Klassen und Aufbau von Workspace, Tabs und Ribbon-Leiste bleiben in beiden

@@ -18,6 +18,7 @@ import {
 } from '@mycel/core';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { hexToHsl, hslToHex, needsLightText } from './accent-color';
+import { PRESET_THEMES } from './preset-themes';
 import { colorThemeCss, hasLightNavigation } from './color-theme-css';
 
 /** Schriftfamilien, die der Nutzer überschreiben kann. */
@@ -146,12 +147,12 @@ export class Appearance {
     return this.config.colorThemes;
   }
 
-  /** Das geltende eigene Farbtheme; mit einem Community-Theme keines. */
+  /** Das geltende Farbtheme, mitgeliefert oder eigen; mit einem Community-Theme keines. */
   get colorTheme(): ColorTheme | null {
     const { colorTheme, cssTheme } = this.settings;
     if (!colorTheme || (this.theme?.name ?? cssTheme) !== '') return null;
     if (this.draft?.id === colorTheme) return this.draft;
-    return this.colorThemes().find((theme) => theme.id === colorTheme) ?? null;
+    return [...PRESET_THEMES, ...this.colorThemes()].find(({ id }) => id === colorTheme) ?? null;
   }
 
   /** Installierte Themes, Stand des letzten Einlesens. */
@@ -231,7 +232,7 @@ export class Appearance {
     });
   }
 
-  /** Wählt ein eigenes Farbtheme; es ersetzt ein Community-Theme. */
+  /** Wählt ein mitgeliefertes oder eigenes Farbtheme; es ersetzt ein Community-Theme. */
   setColorTheme(id: string): Promise<void> {
     return this.config.updateAppearance({ colorTheme: id, cssTheme: '' });
   }

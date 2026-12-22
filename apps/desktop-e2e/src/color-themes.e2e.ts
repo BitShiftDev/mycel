@@ -42,7 +42,7 @@ test('Farbtheme in den Einstellungen anlegen, für beide Farbschemas färben und
     await settings.locator('.vertical-tab-nav-item', { hasText: 'Darstellung' }).click();
     await settings.getByRole('button', { name: 'Neues Farbtheme' }).click();
     await expect(settings.getByLabel('Name des Themes')).toBeFocused();
-    await window.keyboard.type('Meer');
+    await window.keyboard.type('Bucht');
 
     // Ohne eigene Wahl zeigen die Felder, was gerade gilt.
     const hex = (name: string) => settings.getByLabel(`${name} als Farbcode`, { exact: true });
@@ -78,17 +78,21 @@ test('Farbtheme in den Einstellungen anlegen, für beide Farbschemas färben und
       .toMatchObject({
         themes: [
           {
-            name: 'Meer',
+            name: 'Bucht',
             light: { background: '#eef6ff', navBackground: '#cfe3f5', heading: '#0b4f8a' },
             dark: { accent: '#4aa3ff' },
           },
         ],
       });
 
-    await settings.getByRole('button', { name: 'Farbtheme Meer löschen' }).click();
+    await settings.getByRole('button', { name: 'Farbtheme Bucht löschen' }).click();
     await expect.poll(() => background('.workspace')).toBe('rgb(255, 255, 255)');
     await window.locator('.notice').getByRole('button', { name: 'Rückgängig' }).click();
     await expect.poll(() => background('.workspace')).toBe('rgb(238, 246, 255)');
+
+    // Ein mitgeliefertes Theme lässt sich ohne Editor verwenden.
+    await settings.getByRole('button', { name: 'Farbtheme Pergament verwenden' }).click();
+    await expect.poll(() => background('.workspace')).toBe('rgb(251, 245, 230)');
     expect(consoleErrors).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });

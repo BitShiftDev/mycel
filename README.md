@@ -278,7 +278,7 @@ eines GitHub-Repos: `owner/repo` oder die Adresse eingeben, prüfen, installiere
 gibt es noch nicht; Plugins prüft niemand für Mycel.
 
 Themes und CSS-Snippets aus `.obsidian/themes/` und `.obsidian/snippets/` wirken wie gewohnt.
-Eigene Farbthemes legst du ohne CSS unter Einstellungen → Darstellung an.
+Sechs Farbthemes bringt Mycel mit; eigene legst du ohne CSS unter Einstellungen → Darstellung an.
 Alle Farben der Oberfläche laufen über dieselben CSS-Variablen; eine Vorschauseite zeigt jede
 Farbrolle mit ihrem aktuellen Wert.
 

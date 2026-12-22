@@ -3,6 +3,7 @@ import { MemoryVaultAdapter, VaultConfig } from '@mycel/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Appearance, LIGHT_NAV_CLASS } from './appearance';
 import { AppearanceSettingTab } from './appearance-tab';
+import { PRESET_THEMES } from './preset-themes';
 
 const THEMES = '.mycel/color-themes.json';
 
@@ -166,13 +167,13 @@ describe('Eigene Farbthemes in den Einstellungen', () => {
   });
 
   it('dupliziert, wechselt zum Community-Theme und zurück', async () => {
-    const theme = { id: 'a', name: 'Meer', light: { text: '#112233' }, dark: {} };
+    const theme = { id: 'a', name: 'Bucht', light: { text: '#112233' }, dark: {} };
     await setup({ [THEMES]: JSON.stringify({ themes: [theme] }) });
-    button('Farbtheme Meer duplizieren').click();
+    button('Farbtheme Bucht duplizieren').click();
     await settle();
     expect((await saved()).map((entry: { name: string }) => entry.name)).toEqual([
-      'Meer',
-      'Meer (Kopie)',
+      'Bucht',
+      'Bucht (Kopie)',
     ]);
     expect(themeCss()).toContain('--color-base-100: #112233;');
 
@@ -181,23 +182,41 @@ describe('Eigene Farbthemes in den Einstellungen', () => {
     expect(themeCss()).toBe('body { --mond: 1; }');
     expect(appearance.colorTheme).toBeNull();
 
-    button('Farbtheme Meer verwenden').click();
+    button('Farbtheme Bucht verwenden').click();
     await settle();
     expect(appearance.colorTheme?.id).toBe('a');
     expect(appearance.settings.cssTheme).toBe('');
   });
 
+  it('verwendet ein mitgeliefertes Theme und passt es als Kopie an', async () => {
+    await setup();
+    button('Farbtheme Meer verwenden').click();
+    await settle();
+    expect(appearance.colorTheme?.id).toBe('mycel:meer');
+    expect(themeCss()).toContain('body.theme-dark');
+    expect(tab.containerEl.textContent).toContain('Mit „Anpassen“ änderst du sie in einer Kopie');
+
+    button('Farbtheme Meer anpassen').click();
+    await settle();
+    enter('Text', '#101010');
+    await settle();
+    const [copy] = await saved();
+    expect(copy).toMatchObject({ name: 'Meer (Kopie)', light: { text: '#101010' } });
+    expect(copy).not.toHaveProperty('desc');
+    expect(PRESET_THEMES[0]!.light.text).not.toBe('#101010');
+  });
+
   it('löscht ein Theme und stellt es samt Auswahl wieder her', async () => {
-    const theme = { id: 'a', name: 'Meer', light: { text: '#112233' }, dark: {} };
+    const theme = { id: 'a', name: 'Bucht', light: { text: '#112233' }, dark: {} };
     await setup({
       [THEMES]: JSON.stringify({ themes: [theme, { ...theme, id: 'b', name: 'Wald' }] }),
       '.mycel/appearance.json': JSON.stringify({ mycelColorTheme: 'a' }),
     });
     expect(themeCss()).toContain('#112233');
-    button('Farbtheme Meer löschen').click();
+    button('Farbtheme Bucht löschen').click();
     await settle();
     expect(themeCss()).toBe('');
-    expect(undo?.message).toBe('Farbtheme „Meer“ gelöscht.');
+    expect(undo?.message).toBe('Farbtheme „Bucht“ gelöscht.');
 
     await undo!.run();
     await settle();

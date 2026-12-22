@@ -18,6 +18,7 @@ import {
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { Appearance, FontKind } from './appearance';
 import { ColorThemeEditor } from './color-theme-editor';
+import { PRESET_THEMES, type PresetTheme } from './preset-themes';
 
 export const APPEARANCE_TAB_ID = 'appearance';
 
@@ -180,7 +181,9 @@ export class AppearanceSettingTab implements SettingTabContribution {
     const accent = createSettingRow(containerEl, {
       name: 'Akzentfarbe',
       desc: colorTheme
-        ? `Kommt vom Farbtheme „${colorTheme.name}“ und lässt sich dort ändern.`
+        ? PRESET_THEMES.some(({ id }) => id === colorTheme.id)
+          ? `Kommt vom Farbtheme „${colorTheme.name}“. Mit „Anpassen“ änderst du sie in einer Kopie.`
+          : `Kommt vom Farbtheme „${colorTheme.name}“ und lässt sich dort ändern.`
         : settings.accentColor
           ? 'Eigene Farbe für Links, Schalter und Markierungen.'
           : 'Die Farbe des Themes. Eine eigene Farbe ersetzt sie in hell und dunkel.',
@@ -247,6 +250,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
     addDropdown(themeRow.controlEl, {
       entries: [
         ['', 'Eingebaut'],
+        ...PRESET_THEMES.map((theme) => [`${COLOR_THEME_PREFIX}${theme.id}`, theme.name] as const),
         ...colorThemes.map(
           (theme) => [`${COLOR_THEME_PREFIX}${theme.id}`, `${theme.name} (eigenes)`] as const,
         ),
@@ -270,6 +274,12 @@ export class AppearanceSettingTab implements SettingTabContribution {
       label: 'Themes und Snippets neu einlesen',
       onClick: () => report(appearance.reload()),
     });
+
+    createSettingRow(containerEl, {
+      name: 'Mitgelieferte Farbthemes',
+      desc: 'Jedes hat Farben für Hell und Dunkel. „Anpassen“ legt eine eigene Kopie an.',
+    });
+    for (const theme of PRESET_THEMES) this.renderPreset(theme, theme.id === colorTheme?.id);
 
     const own = createSettingRow(containerEl, {
       name: 'Eigene Farbthemes',
@@ -329,6 +339,37 @@ export class AppearanceSettingTab implements SettingTabContribution {
     if (focusedKey) this.focus(focusedKey);
   }
 
+  /** Eine Zeile je mitgeliefertem Farbtheme, mit Farbproben des geltenden Farbschemas. */
+  private renderPreset(theme: PresetTheme, active: boolean): void {
+    const { settingEl, controlEl } = createSettingRow(this.containerEl, {
+      name: theme.name,
+      desc: active ? `${theme.desc}. Wird gerade verwendet` : theme.desc,
+    });
+    settingEl.classList.add('mycel-color-theme');
+    const colors = theme[this.appearance.isDark ? 'dark' : 'light'];
+    const swatchesEl = controlEl.ownerDocument.createElement('div');
+    swatchesEl.className = 'mycel-color-theme-swatches';
+    swatchesEl.setAttribute('aria-hidden', 'true');
+    for (const key of ['navBackground', 'background', 'accent', 'text'] as const) {
+      const swatchEl = controlEl.ownerDocument.createElement('span');
+      swatchEl.style.backgroundColor = colors[key] ?? '';
+      swatchesEl.append(swatchEl);
+    }
+    controlEl.append(swatchesEl);
+    const add = this.themeActions(controlEl, theme);
+    if (!active) add('Verwenden', 'use', () => this.appearance.setColorTheme(theme.id));
+    add('Anpassen', 'copy', () => this.createTheme(theme));
+  }
+
+  private themeActions(controlEl: HTMLElement, theme: ColorTheme) {
+    return (text: string, action: string, run: () => Promise<void>) =>
+      addButton(controlEl, {
+        text,
+        label: `Farbtheme ${theme.name} ${text.toLowerCase()}`,
+        onClick: () => report(run()),
+      }).setAttribute('data-setting', `${action}:${theme.id}`);
+  }
+
   /** Eine Zeile je eigenem Farbtheme: verwenden, bearbeiten, kopieren, löschen. */
   private renderColorTheme(theme: ColorTheme, active: boolean): void {
     const { settingEl, controlEl } = createSettingRow(this.containerEl, {
@@ -336,12 +377,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
       desc: active ? 'Wird gerade verwendet' : '',
     });
     settingEl.classList.add('mycel-color-theme');
-    const add = (text: string, action: string, run: () => Promise<void>) =>
-      addButton(controlEl, {
-        text,
-        label: `Farbtheme ${theme.name} ${text.toLowerCase()}`,
-        onClick: () => report(run()),
-      }).setAttribute('data-setting', `${action}:${theme.id}`);
+    const add = this.themeActions(controlEl, theme);
     if (!active) add('Verwenden', 'use', () => this.appearance.setColorTheme(theme.id));
     add('Bearbeiten', 'edit', () => this.editTheme(theme.id));
     add('Duplizieren', 'copy', () => this.createTheme(theme));

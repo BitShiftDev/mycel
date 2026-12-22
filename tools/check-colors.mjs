@@ -1,5 +1,5 @@
-// Prüft die Farbrollen aus Bauplan 7: Farbwerte stehen nur in den beiden Paletten, alles andere färbt
-// über Rollen. Außerhalb der Theme-Dateien sind Hex-Werte, Farbfunktionen wie `rgb()`, benannte
+// Prüft die Farbrollen aus Bauplan 7: Farbwerte stehen nur in den beiden Paletten und den mitgelieferten
+// Farbthemes, alles andere färbt über Rollen. Außerhalb der Theme-Dateien sind Hex-Werte, Farbfunktionen wie `rgb()`, benannte
 // Farben und Verweise auf die Basispalette verboten. `color-mix()` aus Rollen bleibt erlaubt.
 // Aufruf: node tools/check-colors.mjs
 import { readdirSync, readFileSync } from 'node:fs';
@@ -12,6 +12,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 export const PALETTE_FILE = 'apps/desktop-renderer/src/theme/palette.css';
 /** Farbwerte der neuen Oberfläche, legt sich über die Basispalette. */
 export const DESIGN_FILE = 'apps/desktop-renderer/src/theme/waldboden.css';
+/** Mitgelieferte Farbthemes: Farbwerte als Daten, wie sie auch der Nutzer im Editor anlegt. */
+export const PRESETS_FILE = 'libs/api-v2/src/appearance/preset-themes.ts';
 /** Darf die Basispalette verwenden, aber keine Farbwerte. */
 export const ROLES_FILE = 'apps/desktop-renderer/src/theme/roles.css';
 
@@ -79,7 +81,7 @@ function valueSpans(file, source) {
  * @returns {ColorProblem[]}
  */
 export function findColorProblems(file, source) {
-  if (file === PALETTE_FILE || file === DESIGN_FILE) return [];
+  if ([PALETTE_FILE, DESIGN_FILE, PRESETS_FILE].includes(file)) return [];
   const clean = stripComments(source);
   /** @type {ColorProblem[]} */
   const problems = [];
