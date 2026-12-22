@@ -89,6 +89,9 @@ function rendererOf(workbench: Workbench) {
   return renderer;
 }
 
+/** Blöcke, durch die alle Post-Processor schon gelaufen sind, siehe `postProcess`. */
+const postProcessed = new WeakSet<Element>();
+
 async function renderInto(
   workbench: Workbench,
   markdown: string,
@@ -101,7 +104,17 @@ async function renderInto(
   };
   // Ohne Abschnitts-Hüllen: Plugins erwarten die Blöcke direkt in `el`.
   // Fehlender Text (`undefined` aus JavaScript) ist leer.
-  await rendererOf(workbench).render(markdown ?? '', el, sourcePath, owner, { flat: true });
+  const renderer = rendererOf(workbench);
+  if (typeof el.nodeType === 'number') {
+    await renderer.render(markdown ?? '', el, sourcePath, owner, { flat: true });
+    return;
+  }
+  // Better Export PDF übergibt statt eines Elements ein Objekt, das den fertigen Behälter über
+  // `appendChild` entgegennimmt; seine Ausnahme darin bricht mit Absicht ab.
+  const container = workbench.document.createElement('div');
+  await renderer.render(markdown ?? '', container, sourcePath, owner, { flat: true });
+  for (const child of container.children) postProcessed.add(child);
+  (el as Pick<Node, 'appendChild'>).appendChild(container);
 }
 
 /**
@@ -128,6 +141,27 @@ export abstract class MarkdownRenderer extends MarkdownRenderChild {
     component: Component,
   ): Promise<void> {
     return renderInto(workbenchOf(app), markdown, el, sourcePath, component);
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): schickt fertiges HTML durch die Post-Processor-Kette.
+   * Better Export PDF bricht `render` vor diesem Schritt ab und holt ihn hier nach; in Mycel ist
+   * er für solche Blöcke schon gelaufen und darf kein zweites Mal laufen.
+   */
+  static async postProcess(
+    app: App,
+    context: MarkdownPostProcessorContext & { el: HTMLElement },
+  ): Promise<void> {
+    const { el } = context;
+    if ([...el.querySelectorAll('*')].some((child) => postProcessed.has(child))) return;
+    for (const processor of workbenchOf(app).postProcessors.list()) {
+      try {
+        // Der Kontext eines Plugins ist der aus API v2 in anderer Typisierung.
+        await processor(el, context as PostProcessorContext);
+      } catch (error) {
+        console.error('Ein Post-Processor ist gescheitert:', error);
+      }
+    }
   }
 
   /** @deprecated Wie in `obsidian.d.ts`: `MarkdownRenderer.render` verwenden. */

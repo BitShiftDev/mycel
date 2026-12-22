@@ -175,4 +175,37 @@ describe('CodeMirrorEditor', () => {
       editor.scrollIntoView({ from: { line: 0, ch: 0 }, to: { line: 0, ch: 2 } }, true),
     ).not.toThrow();
   });
+
+  it('kennt die Teilansicht, der es gehört, ohne sie aufzuzählen', () => {
+    const { editorView } = setup('');
+    const component = { file: null };
+    const editor = new CodeMirrorEditor({ editorView }, component);
+    expect(editor.editorComponent).toBe(component);
+    expect(Object.keys(editor)).not.toContain('editorComponent');
+    expect(editor.activeCM).toBe(editorView);
+  });
+
+  it('schaltet Auszeichnungen und Listen für Plugins', () => {
+    const { editor } = setup('eins');
+    editor.setSelection({ line: 0, ch: 0 }, { line: 0, ch: 4 });
+    editor.toggleMarkdownFormatting('bold');
+    expect(editor.getValue()).toBe('**eins**');
+    editor.toggleMarkdownFormatting('bold');
+    editor.toggleBulletList();
+    expect(editor.getValue()).toBe('- eins');
+    editor.toggleNumberList();
+    editor.toggleCheckList();
+    expect(editor.getValue()).toBe('1. [ ] eins');
+    editor.toggleCheckList();
+    editor.toggleNumberList();
+    editor.toggleBlockquote();
+    expect(editor.getValue()).toBe('> eins');
+  });
+
+  it('klemmt coordsAtPos auf das Dokument', () => {
+    const { editor } = setup('eins');
+    // jsdom misst nichts; geprüft ist nur, dass Stellen außerhalb nicht werfen.
+    expect(() => editor.coordsAtPos(99)).not.toThrow();
+    expect(() => editor.coordsAtPos({ line: 9, ch: 9 })).not.toThrow();
+  });
 });

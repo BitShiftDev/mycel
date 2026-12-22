@@ -1,4 +1,5 @@
 import { openSearchPanel } from '@codemirror/search';
+import type { EditorView } from '@codemirror/view';
 import {
   MARKDOWN_VIEW_TYPE,
   type FoldInfo,
@@ -9,12 +10,13 @@ import {
 import type { App } from '../api/app';
 import { setIcon } from '../api/icons';
 import { MarkdownRenderer } from '../api/markdown';
-import { CodeMirrorEditor } from '../editor/codemirror-editor';
-import type { Editor } from '../editor/editor';
+import { CodeMirrorEditor, type EditorClickableToken } from '../editor/codemirror-editor';
+import type { Editor, EditorPosition } from '../editor/editor';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import type { TFile } from '../vault/files';
 import { TextFileView } from './text-file-view';
 import type { ViewStateResult } from './view';
+import type { PaneType } from './workspace';
 import type { WorkspaceLeaf } from './workspace-leaf';
 import { MetadataEditorView } from './metadata-editor';
 
@@ -51,13 +53,18 @@ export class MarkdownClipboardManager {
   }
 }
 
-/** Der Editor in der Markdown-View als Teilansicht (`MarkdownEditView`). */
+/**
+ * Der Editor in der Markdown-View als Teilansicht (`MarkdownEditView`). Inoffiziell (Bauplan 6.2,
+ * Stufe 3) kommen `cm`, `editorEl` und `triggerClickableToken` dazu, an denen Plugins hängen.
+ */
 export class MarkdownEditView implements MarkdownSubView, MarkdownFileInfo {
   app: App;
   hoverPopover: unknown = null;
   readonly clipboardManager = new MarkdownClipboardManager();
   /** Inoffiziell: Plugins durchsuchen `currentMode` wie eine Komponente nach Kindern. */
   readonly _children: never[] = [];
+  /** Quelltext statt Live-Vorschau; Mycel kennt nur die Live-Vorschau. */
+  sourceMode = false;
   readonly #view: MarkdownView;
 
   constructor(view: MarkdownView) {
@@ -71,6 +78,51 @@ export class MarkdownEditView implements MarkdownSubView, MarkdownFileInfo {
 
   get editor(): Editor {
     return this.#view.editor;
+  }
+
+  get cm(): EditorView {
+    return runtimeOf(this.#view).editorView;
+  }
+
+  /** Die CodeMirror-View, in die gerade getippt wird; hier immer {@link cm}. */
+  get activeCM(): EditorView {
+    return this.cm;
+  }
+
+  /** `.markdown-source-view`, um den Editor herum. */
+  get editorEl(): HTMLElement {
+    return this.cm.dom.parentElement ?? this.cm.dom;
+  }
+
+  get containerEl(): HTMLElement {
+    return this.editorEl;
+  }
+
+  /** Den Quelltext-Modus gibt es in Mycel nicht; der Editor bleibt in der Live-Vorschau. */
+  toggleSource(): void {}
+
+  /**
+   * Folgt einem Link oder Tag aus `editor.getClickableTokenAt`. Plugins rufen das für eigene
+   * Kürzel oder wickeln es ein, um Links abzufangen.
+   */
+  triggerClickableToken(
+    token: Pick<EditorClickableToken, 'type' | 'text'>,
+    newLeaf?: PaneType | boolean,
+  ): void {
+    const { app, file } = this;
+    if (token.type === 'tag') {
+      app.internalPlugins
+        .getEnabledPluginById('global-search')
+        ?.openGlobalSearch?.(`tag:#${token.text.replace(/^#/, '')}`);
+      return;
+    }
+    if (token.type === 'external-link') {
+      this.cm.dom.ownerDocument.defaultView?.open(token.text, '_blank');
+      return;
+    }
+    app.workspace
+      .openLinkText(token.text, file?.path ?? '', newLeaf)
+      .catch((error: unknown) => console.error(`„${token.text}“ ließ sich nicht öffnen:`, error));
   }
 
   clear(): void {
@@ -167,6 +219,27 @@ export class MarkdownPreviewView extends MarkdownRenderer implements MarkdownSub
   }
 }
 
+/** Was {@link MarkdownView.setEphemeralState} versteht; alles darf fehlen. */
+interface MarkdownEphemeralState {
+  readonly subpath?: string;
+  readonly line?: number;
+  /** Treffer als Offsets im Text `content`. */
+  readonly match?: { readonly content?: string; readonly matches?: readonly [number, number][] };
+  readonly cursor?: { readonly from?: EditorPosition; readonly to?: EditorPosition };
+  readonly scroll?: number;
+  readonly focus?: boolean;
+}
+
+/** `.view-actions` in der Kopfzeile des Editors; bei Bedarf angelegt. */
+function actionsElOf(runtime: MarkdownRuntime): HTMLElement {
+  const existing = runtime.headerEl.querySelector<HTMLElement>(':scope > .view-actions');
+  if (existing) return existing;
+  const actionsEl = runtime.headerEl.ownerDocument.createElement('div');
+  actionsEl.className = 'view-actions';
+  runtime.headerEl.append(actionsEl);
+  return actionsEl;
+}
+
 /** Die Markdown-View aus API v2 hinter einer Hülle. */
 const runtimes = new WeakMap<MarkdownView, MarkdownRuntime>();
 
@@ -190,6 +263,7 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   hoverPopover: unknown = null;
   readonly #editMode: MarkdownEditView;
   #metadataEditor: MetadataEditorView | null = null;
+  #inlineTitleEl: HTMLElement | null = null;
 
   constructor(leaf: WorkspaceLeaf, runtime?: MarkdownRuntime) {
     super(leaf);
@@ -201,6 +275,11 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
     runtimes.set(this, runtime);
     this.containerEl = runtime.containerEl;
     this.contentEl = runtime.contentEl;
+    // Die Basisklasse hat eine eigene Kopfzeile angelegt; zu sehen ist nur die des Editors.
+    this.headerEl = runtime.headerEl;
+    this.titleEl = runtime.titleEl;
+    this.titleContainerEl = runtime.titleEl.parentElement ?? runtime.headerEl;
+    this.actionsEl = actionsElOf(runtime);
     // `file` und `data` folgen dem Editor; als Felder der Basisklassen würden sie veralten.
     Object.defineProperties(this, {
       file: {
@@ -220,8 +299,8 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
       },
     });
     this.requestSave = () => runtime.requestSave();
-    this.editor = new CodeMirrorEditor(runtime);
     this.#editMode = new MarkdownEditView(this);
+    this.editor = new CodeMirrorEditor(runtime, this.#editMode);
     this.previewMode = new MarkdownPreviewView(this, () => runtime.preview ?? null);
     // Plugins hängen Kinder an die View (`addChild`, `registerEvent`); sie leben so lange wie sie.
     this.load();
@@ -239,6 +318,64 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   /** Inoffiziell (Bauplan 6.2, Stufe 3): die Teilansicht zum Bearbeiten. */
   get editMode(): MarkdownEditView {
     return this.#editMode;
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): der Titel über dem Text. Mycel zeigt ihn nur in der
+   * Kopfzeile; Plugins, die ihn verstecken oder etwas daneben hängen, bekommen ein loses Element.
+   */
+  get inlineTitleEl(): HTMLElement {
+    if (!this.#inlineTitleEl) {
+      const { ownerDocument } = this.contentEl;
+      this.#inlineTitleEl = ownerDocument.createElement('div');
+      this.#inlineTitleEl.className = 'inline-title';
+      ownerDocument.createElement('div').append(this.#inlineTitleEl);
+    }
+    this.#inlineTitleEl.textContent = this.file?.basename ?? '';
+    return this.#inlineTitleEl;
+  }
+
+  /** Inoffiziell (Stufe 3): der Text, der auf der Festplatte steht. */
+  get lastSavedData(): string {
+    return runtimeOf(this).lastSavedText;
+  }
+
+  /** Inoffiziell (Stufe 3): ob der Editor gerade schreibt. */
+  get saving(): boolean {
+    return runtimeOf(this).isSaving;
+  }
+
+  /** Die beiden Teilansichten unter ihren Namen in `getMode()`. */
+  get modes(): { readonly source: MarkdownEditView; readonly preview: MarkdownPreviewView } {
+    return { source: this.#editMode, preview: this.previewMode };
+  }
+
+  /** Auswahl und Scrollposition; gegeben an {@link setEphemeralState} stellt es sie wieder her. */
+  override getEphemeralState(): Record<string, unknown> {
+    return {
+      cursor: { from: this.editor.getCursor('from'), to: this.editor.getCursor('to') },
+      scroll: this.currentMode.getScroll(),
+    };
+  }
+
+  /**
+   * Springt in der Notiz: zu `subpath` (`#Abschnitt`), `line` (ab 0), einem Treffer `match` oder
+   * `cursor` und `scroll`; `focus` setzt den Fokus. Damit öffnen Plugins Suchtreffer und Aufgaben
+   * (Quick Switcher++, Notebook Navigator, Checklist).
+   */
+  override setEphemeralState(state: unknown): void {
+    if (typeof state !== 'object' || state === null) return;
+    const { subpath, line, match, cursor, scroll, focus } = state as MarkdownEphemeralState;
+    const runtime = runtimeOf(this);
+    if (typeof subpath === 'string' && subpath) runtime.revealSubpath(subpath);
+    if (typeof line === 'number') {
+      runtime.revealRange(this.editor.posToOffset({ line, ch: 0 }));
+    }
+    const range = match?.matches?.[0];
+    if (range) runtime.revealRange(range[0], range[1]);
+    if (cursor?.from) this.editor.setSelection(cursor.from, cursor.to ?? cursor.from);
+    if (typeof scroll === 'number') this.currentMode.applyScroll(scroll);
+    if (focus && this.getMode() === 'source') this.editor.focus();
   }
 
   /** Die gerade sichtbare Teilansicht. */

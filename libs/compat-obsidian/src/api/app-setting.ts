@@ -80,12 +80,16 @@ export class AppSetting {
     this.workbench.settingsDialog?.close();
   }
 
-  /** Wechselt zum Tab mit dieser ID, bei Plugins die Plugin-ID; öffnet den Dialog bei Bedarf. */
-  openTabById(id: string): void {
+  /**
+   * Wechselt zum Tab mit dieser ID, bei Plugins die Plugin-ID; öffnet den Dialog bei Bedarf.
+   * Liefert den Tab, `null` bei unbekannter ID (TaskNotes, Homepage).
+   */
+  openTabById(id: string): SettingTab | SettingTabContribution | null {
     const dialog = this.workbench.settingsDialog;
-    if (!dialog) return;
+    if (!dialog) return null;
     if (dialog.isOpen) dialog.openTab(id);
     else dialog.open(id);
+    return pluginTabs.get(id) ?? this.workbench.settingTabs.get(id) ?? null;
   }
 
   /**

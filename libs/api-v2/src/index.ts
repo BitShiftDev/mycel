@@ -90,6 +90,7 @@ export {
   type SearchResultContainer,
   type SplitDirection,
   type VaultAdapter,
+  type VaultChange,
   type VaultEntryStat,
   type ViewState,
   type WindowBounds,
@@ -109,6 +110,7 @@ export {
   type PluginReleaseResult,
 } from '@mycel/core';
 export {
+  clickableTokenAt,
   extractMetadata,
   getFrontMatterInfo,
   parseYaml,
@@ -116,6 +118,7 @@ export {
   setSpellcheckEverywhere,
   stringifyYaml,
   updateFrontMatter,
+  type ClickableToken,
   type FoldInfo,
   type FoldRange,
   type FrontMatterInfo,
@@ -324,6 +327,7 @@ export {
 } from './appearance/appearance';
 export { APPEARANCE_TAB_ID, AppearanceSettingTab } from './appearance/appearance-tab';
 export { ContributionList } from './workbench/contribution-list';
+export { Popouts, type PopoutEvent } from './workbench/popouts';
 export {
   Workbench,
   type SettingTabContribution,
@@ -331,6 +335,7 @@ export {
   type WorkbenchOptions,
   type SettingsDialog,
   type FilePrompts,
+  type SavedWorkspacesAccess,
   type SystemShell,
 } from './workbench/workbench';
 export {
@@ -456,6 +461,8 @@ export {
   VaultChanges,
 } from './editor/vault-changes';
 export { confirmDialog, type ConfirmDialogOptions } from './modal/confirm-dialog';
+export { openSearch, SEARCH_VIEW_TYPE, type SearchAccess } from './search/open-search';
+export { EXPLORER_DRAG_TYPE } from './file-explorer/file-explorer-drag';
 export { FileActions, type FileActionsOptions } from './file-explorer/file-actions';
 export {
   DEFAULT_FILE_VISIBILITY,
@@ -514,7 +521,12 @@ export {
   type RestoredSnapshot,
   type RestoreHost,
 } from './recovery/restore-snapshot';
-export { LayoutParseError, SavedWorkspaces, type SavedWorkspace } from '@mycel/core';
+export {
+  LayoutParseError,
+  type LayoutJson,
+  SavedWorkspaces,
+  type SavedWorkspace,
+} from '@mycel/core';
 export { headingSectionAt, noteNameFromText, noteNameProblem } from './composer/composer-text';
 export {
   extractedNotePath,

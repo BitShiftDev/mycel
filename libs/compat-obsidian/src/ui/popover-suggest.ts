@@ -1,6 +1,7 @@
 import { SuggestPopover, type AnchorRect, type Scope } from '@mycel/api-v2';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
+import { SuggestChooser } from './suggest-chooser';
 
 interface PopoverState {
   readonly popover: SuggestPopover<unknown>;
@@ -46,16 +47,21 @@ export abstract class PopoverSuggest<T> {
    * geben ihm eigene Klassen und hängen eine Datumsauswahl hinein.
    */
   readonly suggestEl: HTMLElement;
+  /** Inoffiziell (Stufe 3): die Liste, siehe {@link SuggestChooser} (Various Complements). */
+  suggestions: SuggestChooser<T>;
 
   constructor(app: App, scope?: Scope) {
     this.app = app;
     const { document, keymap } = workbenchOf(app);
-    const popover = new SuggestPopover<T>({
+    const chooser = new SuggestChooser<T>(this, () => popover.list);
+    this.suggestions = chooser;
+    const popover: SuggestPopover<T> = new SuggestPopover<T>({
       document,
       keymap,
       parentScope: scope ?? keymap.rootScope,
       render: (value, el) => this.renderSuggestion(value, el),
       choose: (value, event) => this.selectSuggestion(value, event),
+      select: (index, event) => chooser.setSelectedItem(index, event),
     });
     this.scope = popover.scope;
     this.suggestEl = popover.containerEl;
@@ -69,6 +75,16 @@ export abstract class PopoverSuggest<T> {
       values: [],
       anchor: null,
     });
+  }
+
+  /** Inoffiziell (Stufe 3): ob die Liste zu sehen ist (Various Complements). */
+  get isOpen(): boolean {
+    return popovers.get(this as PopoverSuggest<unknown>)?.popover.isOpen ?? false;
+  }
+
+  /** Eine Unterklasse, die ihren Zustand selbst führt, behält ihren Wert. */
+  set isOpen(value: boolean) {
+    Object.defineProperty(this, 'isOpen', { value, writable: true, configurable: true });
   }
 
   onHistoryBack(): void {

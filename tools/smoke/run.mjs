@@ -4,7 +4,7 @@
 //
 // Aufruf: npm run smoke -- [--plugins .cache/corpus/plugins] [--only id,id] [--top 100]
 //                          [--concurrency 2] [--timeout 60000] [--settle 750] [--out .cache/smoke]
-//                          [--headless] [--resume]
+//                          [--headless] [--resume] [--deep]
 //
 // --headless zeichnet ohne Bildschirm (`--ozone-platform=headless`), sodass nicht hundert Fenster
 // nacheinander aufgehen und der Lauf auch auf Rechnern ohne Desktop geht.
@@ -131,6 +131,7 @@ async function main() {
       'report-only': { type: 'boolean', default: false },
       headless: { type: 'boolean', default: false },
       resume: { type: 'boolean', default: false },
+      deep: { type: 'boolean', default: false },
     },
   });
   const outDir = path.resolve(root, values.out);
@@ -170,7 +171,7 @@ async function main() {
     // Chromium startet als root nur ohne Sandbox, etwa in Containern.
     ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
   ];
-  const options = { root, timeoutMs, settleMs, electronArgs };
+  const options = { root, timeoutMs, settleMs, electronArgs, deep: values.deep };
   const journal = values.resume ? await openJournal(outDir) : null;
   /** @type {string[]} */
   let baseline;

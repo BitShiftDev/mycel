@@ -8,6 +8,7 @@ import {
 } from '@mycel/api-v2';
 import type { App } from '../api/app';
 import { Modal } from './modal';
+import { SuggestChooser } from './suggest-chooser';
 
 /** Vorschlagsliste je Dialog; außerhalb der Instanz, siehe `Component`. */
 const prompts = new WeakMap<SuggestModal<unknown>, SuggestPrompt<unknown>>();
@@ -32,11 +33,14 @@ export abstract class SuggestModal<T> extends Modal {
   emptyStateText = 'Keine Treffer.';
   inputEl: HTMLInputElement;
   resultContainerEl: HTMLElement;
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): die Vorschlagsliste, siehe {@link SuggestChooser}. */
+  chooser: SuggestChooser<T>;
 
   constructor(app: App) {
     super(app);
     this.modalEl.className = 'prompt';
     this.modalEl.replaceChildren();
+    this.chooser = new SuggestChooser<T>(this, () => promptOf(this).list);
     const prompt = new SuggestPrompt<T>({
       parentEl: this.modalEl,
       scope: this.scope,
@@ -46,6 +50,8 @@ export abstract class SuggestModal<T> extends Modal {
       limit: () => this.limit,
       emptyStateText: () => this.emptyStateText,
       onNoSuggestion: () => this.onNoSuggestion(),
+      requestUpdate: () => this.updateSuggestions(),
+      select: (index, event) => this.chooser.setSelectedItem(index, event),
     });
     prompts.set(this as SuggestModal<unknown>, prompt as SuggestPrompt<unknown>);
     this.inputEl = prompt.inputEl;
@@ -55,6 +61,15 @@ export abstract class SuggestModal<T> extends Modal {
   override open(): void {
     super.open();
     this.inputEl.focus();
+    this.updateSuggestions();
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): fragt die Vorschläge zum aktuellen Text neu ab. Läuft beim
+   * Öffnen und nach jeder Eingabe; Quick Switcher++ überschreibt die Methode, Citations ruft sie,
+   * sobald die Literatur geladen ist.
+   */
+  updateSuggestions(): void {
     void promptOf(this).update();
   }
 

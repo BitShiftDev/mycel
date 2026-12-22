@@ -15,6 +15,7 @@ import {
   MetadataCache as MetadataIndex,
   Vault as VaultModel,
   VaultConfig,
+  type VaultFile,
   WorkspaceLayout,
 } from '@mycel/core';
 import { extractMetadata, getFrontMatterInfo, parseYaml } from '@mycel/markdown';
@@ -32,6 +33,7 @@ import {
   type MarkdownFileInfo,
 } from '../editor/editor-fields';
 import { Menu } from '../ui/menu';
+import { entryOf } from '../vault/files';
 import { MarkdownPreviewView, MarkdownView } from './markdown-view';
 import { TextFileView } from './text-file-view';
 import { FileView } from './view';
@@ -120,7 +122,10 @@ describe('MarkdownView', () => {
     const { adapter, index, open } = await setup();
     const { view } = await open();
     expect(view.metadataEditor.rendered).toEqual([]);
-    expect(view.metadataEditor.contentEl).toBeNull();
+    // Plugins hängen den Knopf ungeprüft um; ohne Eigenschaften ist er lose.
+    const detached = view.metadataEditor.addPropertyButtonEl;
+    expect(detached.isConnected).toBe(false);
+    expect(view.metadataEditor.addPropertyButtonEl).toBe(detached);
 
     const config = new VaultConfig(adapter);
     await config.load();
@@ -136,8 +141,8 @@ describe('MarkdownView', () => {
     expect(row?.entry.key).toBe('status');
     expect(row?.containerEl.classList.contains('metadata-property')).toBe(true);
     expect(view.metadataEditor.rendered[0]).toBe(row);
-    expect(view.metadataEditor.contentEl?.classList.contains('metadata-content')).toBe(true);
-    expect(view.metadataEditor.addPropertyButtonEl).not.toBeNull();
+    expect(view.metadataEditor.contentEl.classList.contains('metadata-content')).toBe(true);
+    expect(view.metadataEditor.addPropertyButtonEl).not.toBe(detached);
   });
 
   it('führt Eigenschaften aus metadataEditor.insertProperties in die Notiz ein', async () => {
@@ -412,5 +417,73 @@ describe('editor commands', () => {
     const titles = [...document.querySelectorAll('.menu .menu-item')].map((el) => el.textContent);
     expect(titles.at(-1)).toBe('Aus dem Plugin');
     expect(titles).toContain('Einsetzen');
+  });
+});
+
+describe('MarkdownView für Plugins (Stufe 3)', () => {
+  it('springt mit setEphemeralState zu Zeile, Treffer, Abschnitt und Cursor', async () => {
+    const { app, index, open } = await setup();
+    const file = await app.vault.create('Lang.md', '# Eins\ntext\n## Zwei\nmehr');
+    await index.ensureIndexed(entryOf(file) as VaultFile);
+    const { view } = await open('Lang.md');
+    view.setEphemeralState({ line: 1 });
+    expect(view.editor.getCursor()).toEqual({ line: 1, ch: 0 });
+    view.setEphemeralState({ match: { content: view.data, matches: [[7, 11]] } });
+    expect(view.editor.getSelection()).toBe('text');
+    view.setEphemeralState({ subpath: '#Zwei' });
+    expect(view.editor.getCursor()).toEqual({ line: 2, ch: 0 });
+
+    view.editor.setSelection({ line: 0, ch: 2 }, { line: 0, ch: 6 });
+    const saved = view.getEphemeralState();
+    view.editor.setCursor({ line: 3, ch: 0 });
+    view.setEphemeralState(saved);
+    expect(view.editor.getSelection()).toBe('Eins');
+    view.setEphemeralState({ focus: true });
+    expect(view.editor.hasFocus()).toBe(true);
+    expect(() => view.setEphemeralState(null)).not.toThrow();
+  });
+
+  it('zeigt Plugins Kopfzeile, Teilansicht und Speicherstand des Editors', async () => {
+    const { open } = await setup();
+    const { view } = await open();
+    expect(view.containerEl.contains(view.headerEl)).toBe(true);
+    expect(view.headerEl.contains(view.titleContainerEl)).toBe(true);
+    expect(view.headerEl.contains(view.actionsEl)).toBe(true);
+    expect(view.titleEl.textContent).toBe('Notiz');
+    expect(view.inlineTitleEl.textContent).toBe('Notiz');
+    expect(view.inlineTitleEl.isConnected).toBe(false);
+    expect(view.modes.source).toBe(view.editMode);
+
+    const { editMode } = view;
+    expect(editMode.cm).toBe((view.editor as CodeMirrorEditor).cm);
+    expect(editMode.editorEl.classList.contains('markdown-source-view')).toBe(true);
+    expect((view.editor as CodeMirrorEditor).editorComponent).toBe(editMode);
+
+    expect(view.lastSavedData).toBe('Hallo Welt');
+    view.editor.setValue('Neu');
+    expect(view.lastSavedData).toBe('Hallo Welt');
+    await view.save();
+    expect(view.lastSavedData).toBe('Neu');
+    expect(view.saving).toBe(false);
+  });
+
+  it('folgt Links und Tags aus getClickableTokenAt', async () => {
+    const { app, open } = await setup();
+    const { view } = await open();
+    view.editor.setValue('siehe [[Zwei|dort]] und #thema');
+    const editor = view.editor as CodeMirrorEditor;
+    const token = editor.getClickableTokenAt({ line: 0, ch: 10 })!;
+    expect(token).toMatchObject({ type: 'internal-link', text: 'Zwei', displayText: 'dort' });
+    expect(token.start.line).toBe(0);
+    expect(editor.getClickableTokenAt({ line: 0, ch: 1 })).toBeNull();
+
+    const openLink = vi.spyOn(app.workspace, 'openLinkText').mockResolvedValue();
+    view.editMode.triggerClickableToken(token, 'tab');
+    expect(openLink).toHaveBeenCalledExactlyOnceWith('Zwei', 'Notiz.md', 'tab');
+
+    const search = app.internalPlugins.getEnabledPluginById('global-search')!;
+    const openSearch = vi.spyOn(search, 'openGlobalSearch' as never);
+    view.editMode.triggerClickableToken({ type: 'tag', text: '#thema' });
+    expect(openSearch).toHaveBeenCalledExactlyOnceWith('tag:#thema');
   });
 });

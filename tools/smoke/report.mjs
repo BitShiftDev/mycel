@@ -200,6 +200,9 @@ export function summarize(results, baselineErrors, options = {}) {
     messages: countByName(
       plugins.filter((p) => p.status !== 'skipped').map((p) => ({ id: p.id, names: p.messages })),
     ),
+    probed: plugins.some((plugin) => plugin.deep)
+      ? countByName(plugins.map((p) => ({ id: p.id, names: p.deep?.missing ?? [] })))
+      : null,
     baseline: [...baseline],
   };
 }
@@ -351,6 +354,16 @@ export function renderMarkdown(summary, meta) {
       'Meldung',
       (name) => cell(name),
     ),
+    ...(summary.probed
+      ? countTable(
+          'Vermisste Teile der API',
+          'Aus dem Tiefentest (`--deep`): Eigenschaften, die Plugins an Objekten von Mycel gesucht ' +
+            'und nicht gefunden haben, auch ohne Fehlermeldung. Unscharf, weil Plugins dort auch ' +
+            'eigene Felder ablegen oder prüfen, welche Version von Obsidian läuft.',
+          summary.probed,
+          'Eigenschaft',
+        )
+      : []),
     '## Grundlinie ohne Plugin',
     '',
     'Diese Meldungen treten auch ohne Plugin auf und zählen bei keinem Plugin.',
@@ -425,8 +438,10 @@ function jsonPlugin(plugin) {
     errors: plugin.errors.map((error) => ({
       phase: error.phase,
       message: trimStack(error.message),
+      ...(error.command === undefined ? {} : { command: error.command }),
     })),
     ...(plugin.droppedErrors ? { droppedErrors: plugin.droppedErrors } : {}),
+    ...(plugin.deep ? { deep: plugin.deep } : {}),
   };
 }
 
@@ -463,6 +478,7 @@ export function parseReportJson(json) {
     errors: plugin.errors ?? [],
     missingSymbols: plugin.missingSymbols ?? [],
     ...(plugin.droppedErrors ? { droppedErrors: plugin.droppedErrors } : {}),
+    ...(plugin.deep ? { deep: plugin.deep } : {}),
     durationMs: plugin.durationMs ?? 0,
   }));
   return {

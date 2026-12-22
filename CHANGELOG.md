@@ -52,6 +52,25 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Stern, Glocke, Ebenen, Datenbank und Schraubenschlüssel. Ältere Icon-Namen, die Plugins noch
   verwenden (`home`, `filter`, `wrap-text`, `hashtag`, `sync` …), führen zum passenden Icon.
 
+- Weitere inoffizielle Teile der Plugin-API, hergeleitet aus dem öffentlichen Code der 100
+  meistgeladenen Plugins:
+  - Ziehen und Ablegen über `app.dragManager` (Kanban, Notebook Navigator, make.md) und
+    Tastenauswahl in eigenen Vorschlagslisten.
+  - Der Schnellwechsler als erweiterbarer Dialog: Quick Switcher++ öffnet seine Listen, Another
+    Quick Switcher seine Suche.
+  - Formatieren im Editor durch Plugins: Fett, Kursiv, Listen, Aufgaben, Zitate und Einrücken
+    (Editing Toolbar). Eingebettete Editoren wie in den Dialogen von TaskNotes entstehen wieder.
+  - Tabs wandern zwischen Arbeitsbereich und schwebenden Fenstern, ohne ihre Ansicht zu verlieren
+    (Hover Editor); eigene Fenster melden sich mit `window-open` und `window-close`.
+  - Suche, gespeicherte Arbeitsbereiche und Seitenvorschau lassen sich von Plugins aus öffnen.
+- Dateien, die ein Plugin direkt über `vault.adapter` schreibt, umbenennt oder löscht, kennt der
+  Vault sofort statt erst nach einem Moment. Find Unlinked Files brach daran mit „existiert
+  bereits“ ab.
+- Ansichten räumen beim Schließen in der Reihenfolge auf, die Plugins erwarten; Excalidraw meldete
+  vorher bei jedem geschlossenen Tab einen Fehler.
+- 22 weitere Icons für Plugins, darunter Bausteine, Fahne, Tacho, Stoppuhr, Pause, Fett und Kursiv.
+  Smart Connections zeigte seine Seitenleiste ohne sie gar nicht an.
+
 ## [0.1.0-beta.1] – 2026-12-20
 
 Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Windows und macOS

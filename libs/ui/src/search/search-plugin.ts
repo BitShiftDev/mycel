@@ -1,12 +1,11 @@
 import type { ComponentRef, EnvironmentInjector } from '@angular/core';
-import type { WorkspaceLeaf } from '@mycel/api-v2';
+import { SEARCH_VIEW_TYPE, type WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
 import { dockViewPlugin } from '../workspace/dock-view-plugin';
 import { SEARCH_HOVER_SOURCE } from './search-ids';
 import type { SearchPane } from './search-pane';
 
-/** View-Typ wie beim Core-Plugin `global-search`, damit `getLeavesOfType('search')` greift. */
-export const SEARCH_VIEW_TYPE = 'search';
+export { SEARCH_VIEW_TYPE };
 
 /** Befehl, der die Suche zeigt und das Suchfeld fokussiert. */
 export const SEARCH_COMMAND = 'global-search:open';

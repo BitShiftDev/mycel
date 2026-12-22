@@ -35,22 +35,26 @@ export class FileManager {
   readonly #metadataCache: MetadataCache;
   readonly #operations: FileOperations | null;
   readonly #prompts: () => FilePrompts | null;
+  readonly #open: ((file: TFile) => Promise<void>) | null;
 
   /**
    * `operations` sind dieselben Dateioperationen wie im Dateibaum; ohne sie (Unit-Tests ohne
    * Workspace) benennt `renameFile` nur um und lässt Links, wie sie sind. `prompts` liefert
-   * Löschen und Umbenennen des Dateibaums, sobald es ihn gibt.
+   * Löschen und Umbenennen des Dateibaums, sobald es ihn gibt; `open` zeigt eine
+   * neue Notiz im Workspace.
    */
   constructor(
     vault: Vault,
     metadataCache: MetadataCache,
     operations: FileOperations | null = null,
     prompts: () => FilePrompts | null = () => null,
+    open: ((file: TFile) => Promise<void>) | null = null,
   ) {
     this.#vault = vault;
     this.#metadataCache = metadataCache;
     this.#operations = operations;
     this.#prompts = prompts;
+    this.#open = open;
   }
 
   /**
@@ -100,6 +104,17 @@ export class FileManager {
     const prefix = parent.isRoot() ? '' : `${parent.path}/`;
     const base = normalizePath(`${prefix}${(name || 'Unbenannt').replace(/\.md$/i, '')}`);
     return this.#vault.create(this.#vault.getAvailablePath(base, 'md'), contents);
+  }
+
+  /** Inoffiziell (Stufe 3): wie {@link createNewMarkdownFile} und öffnet die Notiz (Tag Folder). */
+  async createAndOpenMarkdownFile(
+    folder?: TFolder | null,
+    name?: string,
+    contents = '',
+  ): Promise<TFile> {
+    const file = await this.createNewMarkdownFile(folder, name, contents);
+    await this.#open?.(file);
+    return file;
   }
 
   /**

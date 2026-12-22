@@ -2,9 +2,11 @@ import {
   chooseWithTab,
   type EditorSuggestProvider,
   type Instruction,
-  type MarkdownView as MarkdownRuntime,
+  MarkdownView as MarkdownRuntime,
 } from '@mycel/api-v2';
 import type { App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
+import { sourceOfEditor } from '../editor/codemirror-editor';
 import type { Editor, EditorPosition } from '../editor/editor';
 import type { TFile } from '../vault/files';
 import { markdownViewOf } from '../workspace/internal-view';
@@ -60,6 +62,19 @@ export abstract class EditorSuggest<T> extends PopoverSuggest<T> {
     nextGeneration(this as EditorSuggest<unknown>);
     this.context = null;
     super.close();
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): prüft den Auslöser an der Cursorstelle ohne Eingabe und
+   * zeigt die Liste, etwa für „Vorschläge zeigen“ in Various Complements. Ohne `openIfClosed` nur,
+   * wenn sie schon offen ist. Geht nur in Notizen, nicht in eingebetteten Editoren.
+   */
+  trigger(editor: Editor, _file: TFile | null, openIfClosed = false): boolean {
+    const runtime = sourceOfEditor(editor);
+    if (!(runtime instanceof MarkdownRuntime)) return false;
+    if (!openIfClosed && this.context === null) return false;
+    const provider = editorSuggestProvider(this.app, this as EditorSuggest<unknown>);
+    return workbenchOf(this.app).editorSuggests.trigger(provider, runtime);
   }
 
   abstract onTrigger(

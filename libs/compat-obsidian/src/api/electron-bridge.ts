@@ -67,6 +67,7 @@ function withRemote(electron: NativeElectron): object {
  * vorhandener Wert wird nicht überschrieben.
  */
 export function installElectronGlobal(win: object, nativeRequire: (id: string) => unknown): void {
+  bridgeWindowRequire(win);
   if ('electron' in win) return;
   let native: unknown;
   try {
@@ -78,6 +79,25 @@ export function installElectronGlobal(win: object, nativeRequire: (id: string) =
   if (bridge === native) return;
   Object.defineProperty(win, 'electron', { value: bridge, configurable: true, writable: true });
 }
+
+/**
+ * Manche Plugins holen `electron` nicht über ihr `require`, sondern über `window.require` (Reminder,
+ * Smart Connections); auch dort gehört `remote` dazu. Alles andere geht unverändert durch.
+ */
+function bridgeWindowRequire(win: object): void {
+  const { require } = win as { require?: unknown };
+  if (typeof require !== 'function' || bridgedRequires.has(require)) return;
+  const bridged = new Proxy(require, {
+    apply: (target, self, args: unknown[]) => {
+      const result: unknown = Reflect.apply(target, self, args);
+      return args[0] === 'electron' ? electronBridge(result) : result;
+    },
+  });
+  bridgedRequires.add(bridged);
+  Object.defineProperty(win, 'require', { value: bridged, configurable: true, writable: true });
+}
+
+const bridgedRequires = new WeakSet<object>();
 
 function createRemote(electron: NativeElectron): object {
   const ipc = electron.ipcRenderer!;

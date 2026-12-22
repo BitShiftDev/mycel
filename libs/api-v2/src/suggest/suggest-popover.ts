@@ -1,7 +1,7 @@
 import type { Keymap } from '../keymap/keymap';
 import { Scope } from '../keymap/scope';
 import { renderInstructions, type Instruction } from './suggest-prompt';
-import { SuggestionList } from './suggestion-list';
+import { SuggestionList, type SuggestionListOptions } from './suggestion-list';
 
 /** Stelle, an der das Popover hängt, in Fensterkoordinaten (etwa `getBoundingClientRect()`). */
 export interface AnchorRect {
@@ -20,6 +20,8 @@ export interface SuggestPopoverOptions<T> {
   readonly choose: (value: T, event: MouseEvent | KeyboardEvent) => void;
   /** Wird nach dem Schließen gerufen, auch bei Escape. */
   readonly onClose?: () => void;
+  /** Siehe `SuggestionListOptions.select`. */
+  readonly select?: SuggestionListOptions<T>['select'];
 }
 
 /** Abstand zwischen Anker und Popover sowie zum Fensterrand. */
@@ -60,14 +62,15 @@ export class SuggestPopover<T> {
       containerEl: this.suggestEl,
       render: options.render,
       choose: options.choose,
+      ...(options.select ? { select: options.select } : {}),
     });
     this.scope = new Scope(options.parentScope ?? options.keymap.rootScope);
-    this.scope.register([], 'ArrowUp', () => {
-      this.list.moveUp();
+    this.scope.register([], 'ArrowUp', (event) => {
+      this.list.moveUp(event);
       return false;
     });
-    this.scope.register([], 'ArrowDown', () => {
-      this.list.moveDown();
+    this.scope.register([], 'ArrowDown', (event) => {
+      this.list.moveDown(event);
       return false;
     });
     this.scope.register(null, 'Enter', (event) => {

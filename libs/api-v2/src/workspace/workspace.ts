@@ -138,8 +138,10 @@ export class Workspace {
   }
 
   get activeLeaf(): WorkspaceLeaf | null {
+    // Während sich das Layout ändert, kann der aktive Tab schon feststehen, ohne dass es ihn hier
+    // gibt; Zuhörer, die gerade dann fragen, bekommen `null` statt eines Fehlers.
     const model = this.layout.activeLeaf;
-    return model ? this.leafOf(model) : null;
+    return model ? (this.leaves.get(model) ?? null) : null;
   }
 
   getLeafById(id: string): WorkspaceLeaf | null {
@@ -250,12 +252,55 @@ export class Workspace {
     await leaf.whenIdle();
   }
 
+  /**
+   * Zeigt eine schon erzeugte View in einem Tab, statt sie über ihren Typ anzulegen
+   * (`WorkspaceLeaf.open` in `obsidian.d.ts`). Ist der Typ nicht angemeldet, bleibt nach einem
+   * Neustart nur der Platzhalter für fehlende Ansichten.
+   */
+  async openView(leaf: WorkspaceLeaf, view: WorkspaceView): Promise<void> {
+    await leaf.enqueue(async () => {
+      if (!this.isOpen(leaf)) return;
+      await this.closeView(leaf);
+      leaf.setView(view);
+      leaf.containerEl.replaceChildren(view.containerEl);
+      await view.open();
+      leaf.model.view = leaf.getViewState();
+      if (this.looseLeaves.has(leaf)) return;
+      this.updateHeader(leaf);
+      this.events.emit({ type: 'view-change', leaf });
+      this.events.emit({ type: 'layout-change' });
+    });
+  }
+
   detachLeaf(leaf: WorkspaceLeaf): void {
     if (this.looseLeaves.delete(leaf)) {
       this.discard(leaf);
       return;
     }
     this.layout.detachLeaf(leaf.model);
+  }
+
+  /**
+   * Löst einen Tab aus dem Layout, ohne seine View zu schließen; danach ist er frei wie einer aus
+   * {@link createLooseLeaf}. Hover Editor macht so aus einem Tab ein schwebendes Fenster.
+   */
+  releaseLeaf(leaf: WorkspaceLeaf): void {
+    if (this.leaves.get(leaf.model) !== leaf) return;
+    this.leaves.delete(leaf.model);
+    this.looseLeaves.add(leaf);
+    leaf.containerEl.remove();
+    leaf.tabHeader.el.remove();
+    this.layout.releaseLeaf(leaf.model);
+  }
+
+  /** Hängt einen freien Tab samt laufender View in die Tab-Gruppe mit der ID. */
+  adoptLeaf(leaf: WorkspaceLeaf, tabsId: string, index?: number): void {
+    if (!this.looseLeaves.has(leaf)) return;
+    const tabs = this.tabsById(tabsId);
+    this.looseLeaves.delete(leaf);
+    this.leaves.set(leaf.model, leaf);
+    this.updateHeader(leaf);
+    this.layout.adoptLeaf(leaf.model, tabs, index);
   }
 
   /** Verschiebt einen Tab in die Tab-Gruppe mit der ID, an den Index oder ans Ende. */
@@ -464,18 +509,21 @@ export class Workspace {
   }
 
   private addLeaf(model: LayoutLeaf): void {
+    // Ein freier Tab, der ins Layout zurückkehrt, bringt seine View mit.
+    if (this.leaves.has(model)) return;
     const leaf = this.createRuntimeLeaf(model);
-    leaf.containerEl.addEventListener('pointerdown', () => {
-      if (this.leaves.get(model) === leaf && this.layout.activeLeaf !== model) {
-        this.layout.setActiveLeaf(model);
-      }
-    });
     this.leaves.set(model, leaf);
     void this.mount(leaf, model.view).catch(this.onError);
   }
 
   private createRuntimeLeaf(model: LayoutLeaf): WorkspaceLeaf {
-    return new WorkspaceLeaf(this, model, this.document, this.icons);
+    const leaf = new WorkspaceLeaf(this, model, this.document, this.icons);
+    leaf.containerEl.addEventListener('pointerdown', () => {
+      if (this.leaves.get(model) === leaf && this.layout.activeLeaf !== model) {
+        this.layout.setActiveLeaf(model);
+      }
+    });
+    return leaf;
   }
 
   private removeLeaf(model: LayoutLeaf): void {

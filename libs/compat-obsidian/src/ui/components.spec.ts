@@ -79,6 +79,17 @@ describe('Setting', () => {
       '100',
     );
   });
+
+  it('macht mit setNavigable die ganze Zeile zum Weg auf eine Unterseite', () => {
+    const open = vi.fn();
+    const setting = new Setting(document.createElement('div')).setNavigable(open);
+    expect(setting.settingEl.classList.contains('mod-navigable')).toBe(true);
+    setting.nameEl.click();
+    expect(open).toHaveBeenCalledOnce();
+    const button = setting.controlEl.appendChild(document.createElement('button'));
+    button.click();
+    expect(open).toHaveBeenCalledOnce();
+  });
 });
 
 describe('SettingGroup and SettingPage', () => {
@@ -104,6 +115,13 @@ describe('SettingGroup and SettingPage', () => {
     expect(page.rootEl.contains(page.containerEl)).toBe(true);
     page.hide();
     expect(page.containerEl.textContent).toBe('');
+  });
+
+  it('gibt den Platz für Knöpfe in der Überschrift heraus', () => {
+    const el = document.createElement('div');
+    const group = new SettingGroup(el).setHeading('Verbindungen');
+    expect(el.contains(group.controlEl)).toBe(true);
+    expect(group.controlEl.className).toBe('setting-item-control');
   });
 });
 

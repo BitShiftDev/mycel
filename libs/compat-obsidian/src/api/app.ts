@@ -1,6 +1,7 @@
 import {
   FileOperations,
   Properties,
+  openSearch,
   revealInFileExplorer,
   type Keymap,
   type MetadataCache as MetadataIndex,
@@ -16,8 +17,9 @@ import { FileManager } from '../vault/file-manager';
 import { MetadataCache } from '../vault/metadata-cache';
 import { Vault } from '../vault/vault';
 import { Workspace } from '../workspace/workspace';
-import { bindWorkbench, workbenchOf } from './app-context';
+import { AppMap, bindWorkbench, workbenchOf } from './app-context';
 import { AppSetting } from './app-setting';
+import { DragManager } from '../ui/drag-manager';
 import { EmbedRegistryShim } from './embed-registry';
 import { FoldManager } from './fold-manager';
 import { HotkeyManager } from './hotkey-manager';
@@ -54,19 +56,20 @@ interface AppParts {
   readonly workspace: Workspace;
 }
 
-const services = new WeakMap<App, AppServices>();
-const parts = new WeakMap<App, AppParts>();
-const commandsByApp = new WeakMap<App, Commands>();
-const customCssByApp = new WeakMap<App, CustomCss>();
-const pluginsByApp = new WeakMap<App, Plugins>();
-const internalPluginsByApp = new WeakMap<App, InternalPlugins>();
-const typeManagers = new WeakMap<App, MetadataTypeManager>();
-const secretStorages = new WeakMap<App, SecretStorage>();
-const hotkeyManagers = new WeakMap<App, HotkeyManager>();
-const viewRegistries = new WeakMap<App, ViewRegistryShim>();
-const embedRegistries = new WeakMap<App, EmbedRegistryShim>();
-const settingsByApp = new WeakMap<App, AppSetting>();
-const foldManagers = new WeakMap<App, FoldManager>();
+const services = new AppMap<AppServices>();
+const parts = new AppMap<AppParts>();
+const commandsByApp = new AppMap<Commands>();
+const customCssByApp = new AppMap<CustomCss>();
+const pluginsByApp = new AppMap<Plugins>();
+const internalPluginsByApp = new AppMap<InternalPlugins>();
+const typeManagers = new AppMap<MetadataTypeManager>();
+const secretStorages = new AppMap<SecretStorage>();
+const hotkeyManagers = new AppMap<HotkeyManager>();
+const viewRegistries = new AppMap<ViewRegistryShim>();
+const embedRegistries = new AppMap<EmbedRegistryShim>();
+const settingsByApp = new AppMap<AppSetting>();
+const dragManagers = new AppMap<DragManager>();
+const foldManagers = new AppMap<FoldManager>();
 
 /** Präfix für `loadLocalStorage`/`saveLocalStorage`, getrennt je Vault. */
 const LOCAL_STORAGE_PREFIX = 'mycel:';
@@ -172,6 +175,11 @@ export class App extends Events {
     return once(settingsByApp, this, () => withApp(new AppSetting(workbenchOf(this)), this));
   }
 
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): Ziehen und Ablegen, siehe {@link DragManager}. */
+  get dragManager(): DragManager {
+    return once(dragManagers, this, () => new DragManager(this, workbenchOf(this).document));
+  }
+
   /** Inoffiziell (Bauplan 6.2, Stufe 3): zugeklappte Abschnitte, siehe {@link FoldManager}. */
   get foldManager(): FoldManager {
     return once(foldManagers, this, () => new FoldManager(workbenchOf(this)));
@@ -248,6 +256,12 @@ export class App extends Events {
         bookmarks: () => workbench.bookmarks,
         canvasViews: { canvas: () => createEmbeddedCanvas(this, document) },
         graphViews: createGraphViews(),
+        savedWorkspaces: () => workbench.savedWorkspaces,
+        openSearch: (query) => {
+          const runtime = services.get(this)?.workspace;
+          if (!runtime) return;
+          openSearch(runtime, query).catch((error: unknown) => console.error(error));
+        },
         revealFile: (path) => {
           const runtime = services.get(this)?.workspace;
           if (!runtime) return;
@@ -290,6 +304,27 @@ export class App extends Events {
   getAccentColor(): string {
     return workbenchOf(this).appearance.accentColor();
   }
+
+  /** Inoffiziell: setzt den Akzent als `#rrggbb`, `''` für den des Themes (Style Settings). */
+  setAccentColor(color: string): void {
+    workbenchOf(this)
+      .appearance.setAccentColor(color)
+      .catch((error: unknown) => console.error('Akzentfarbe nicht gespeichert:', error));
+  }
+
+  /** Inoffiziell: übernimmt die Schriftgröße; Mycel folgt `vault.setConfig` von selbst. */
+  updateFontSize(): void {}
+
+  /**
+   * Inoffiziell: läuft nach dem Start, sobald das Layout steht. Homepage wickelt die Methode ein,
+   * um dann die Startseite zu öffnen; ohne Plugin bleibt das wiederhergestellte Layout.
+   */
+  runOpeningBehavior(_behavior?: string): unknown {
+    return undefined;
+  }
+
+  /** Inoffiziell: Neuigkeiten nach einem Update; Mycel zeigt sie nicht in einem Tab. */
+  showReleaseNotes(_version?: string): void {}
 
   /** Dunkles Theme aktiv? Themes schalten über die Klasse `theme-dark` am `body` (Bauplan 7). */
   isDarkMode(): boolean {
@@ -344,7 +379,7 @@ function withApp<T extends object>(target: T, app: App): T {
 }
 
 /** Der Wert zu `app`, beim ersten Zugriff angelegt. */
-function once<T>(map: WeakMap<App, T>, app: App, create: () => T): T {
+function once<T>(map: AppMap<T>, app: App, create: () => T): T {
   let value = map.get(app);
   if (value === undefined) {
     value = create();
@@ -405,7 +440,13 @@ function partsOf(app: App): AppParts {
     vault: withApp(vault, app),
     metadataCache: withApp(metadataCache, app),
     fileManager: withApp(
-      new FileManager(vault, metadataCache, operations, () => workbench.filePrompts),
+      new FileManager(
+        vault,
+        metadataCache,
+        operations,
+        () => workbench.filePrompts,
+        (file) => workspace.getLeaf(false).openFile(file),
+      ),
       app,
     ),
     workspace: withApp(workspace, app),

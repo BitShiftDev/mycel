@@ -97,6 +97,7 @@ export class Vault extends Events {
     this.adapter = new FileSystemAdapter(model.adapter, model.name, options.basePath ?? '', {
       ...(options.resourceBase === undefined ? {} : { resourceBase: options.resourceBase }),
       modifiedAt: (path) => model.getFile(path)?.stat.mtime,
+      sync: (changes) => model.applyChanges(changes),
     });
     model.on((event) => this.#forward(event));
   }

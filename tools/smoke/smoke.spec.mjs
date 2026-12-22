@@ -16,6 +16,7 @@ import {
   summarize,
   trimStack,
 } from './report.mjs';
+import { installProbe, PROBE_ID } from './deep.mjs';
 import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
 
 /** @param {Partial<import('./smoke.mjs').SmokeResult>} overrides */
@@ -251,6 +252,57 @@ describe('report.json', () => {
     expect(renderMarkdown(summarize(again.results, again.baseline), again.meta)).toBe(
       renderMarkdown(summary, meta),
     );
+  });
+});
+
+describe('Tiefentest', () => {
+  it('nennt den Befehl zu einem Fehler und zählt vermisste Teile der API', () => {
+    const summary = summarize(
+      [
+        result({
+          id: 'a',
+          errors: [{ phase: 'befehle', command: 'a:los', message: 'TypeError: kaputt' }],
+          deep: { missing: ['Editor.addHighlights'], settings: null, commands: [] },
+        }),
+        result({
+          id: 'b',
+          deep: { missing: ['Editor.addHighlights'], settings: null, commands: [] },
+        }),
+      ],
+      [],
+    );
+    expect(summary.probed).toEqual([{ name: 'Editor.addHighlights', plugins: ['a', 'b'] }]);
+    const meta = { date: '2026-12-22', apiVersion: '1.16.0', source: 'x' };
+    const markdown = renderMarkdown(summary, meta);
+    expect(markdown).toContain('Vermisste Teile der API');
+    expect(markdown).toContain('| `Editor.addHighlights` | 2 | `a`, `b` |');
+    const json = renderJson(summary, meta);
+    expect(JSON.parse(json).plugins[0].errors[0].command).toBe('a:los');
+    const again = parseReportJson(json);
+    expect(renderJson(summarize(again.results, again.baseline), again.meta)).toBe(json);
+  });
+
+  it('lässt den Abschnitt ohne Tiefentest weg', () => {
+    const summary = summarize([result()], []);
+    expect(summary.probed).toBeNull();
+    const meta = { date: '2026-12-22', apiVersion: '1.16.0', source: 'x' };
+    expect(renderMarkdown(summary, meta)).not.toContain('Vermisste Teile der API');
+  });
+
+  it('lädt die Sonde vor dem geprüften Plugin', async () => {
+    const vault = await mkdtemp(path.join(tmpdir(), 'mycel-smoke-spec-'));
+    try {
+      await mkdir(path.join(vault, '.obsidian'));
+      const list = path.join(vault, '.obsidian/community-plugins.json');
+      await writeFile(list, '["demo"]');
+      await installProbe(vault);
+      expect(JSON.parse(await readFile(list, 'utf8'))).toEqual([PROBE_ID, 'demo']);
+      const dir = path.join(vault, '.obsidian/plugins', PROBE_ID);
+      expect(await readPluginManifest(dir)).toMatchObject({ id: PROBE_ID });
+      expect(await readFile(path.join(dir, 'main.js'), 'utf8')).toContain('ProbePlugin');
+    } finally {
+      await rm(vault, { recursive: true, force: true });
+    }
   });
 });
 

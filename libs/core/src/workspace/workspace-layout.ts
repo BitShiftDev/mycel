@@ -364,6 +364,27 @@ export class WorkspaceLayout {
     this.changed();
   }
 
+  /**
+   * Nimmt einen Tab aus dem Layout, ohne ihn aufzugeben: Danach verhält er sich wie einer aus
+   * {@link createLooseLeaf}. Meldet `leaf-removed`; zurück geht es mit {@link adoptLeaf}.
+   */
+  releaseLeaf(leaf: LayoutLeaf): void {
+    this.checkKnown(leaf);
+    this.removeLeaf(leaf);
+    leaf.parent = new LayoutTabs(this.createId(), this.main);
+    leaf.parent.children.push(leaf);
+    this.changed();
+  }
+
+  /** Hängt einen freien Tab in eine Tab-Gruppe; er wird dort sichtbar, aber nicht aktiv. */
+  adoptLeaf(leaf: LayoutLeaf, target: LayoutTabs, index = target.children.length): void {
+    this.checkKnownTabs(target);
+    if (this.getLeafById(leaf.id)) throw new Error(`Tab "${leaf.id}" hängt schon im Layout.`);
+    this.insertLeaf(leaf, target, index);
+    this.events.emit({ type: 'leaf-added', leaf });
+    this.changed();
+  }
+
   setPinned(leaf: LayoutLeaf, pinned: boolean): void {
     this.setViewState(leaf, { ...leaf.view, pinned });
   }

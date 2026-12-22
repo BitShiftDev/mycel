@@ -116,7 +116,7 @@ const INTERNAL_HINT =
  * des Vaults (Node-Meldung `ENOENT: no such file`) oder eine erste Einrichtung.
  */
 const SETUP =
-  /dataview (?:is not avaliable|is not available|plugin is not enabled|API)|Could not access Dataview|plugin not found|requires? the \S+ plugin|ENOENT: "[^"]+" fehlt|ENOENT: no such file or directory|Failed to read file|can't access directory|No active \w+ selected|not ready yet|not initialized/i;
+  /dataview (?:is not avaliable|is not available|plugin is not enabled|API)|Could not access Dataview|plugin not found|requires? the \S+ plugin|ENOENT: "[^"]+" fehlt|ENOENT: no such file or directory|Failed to read file|can't access directory|No active \w+ selected|not ready yet|not initialized|Cannot find the file .+ to use as the/i;
 
 /** `path.join(adapter.basePath, …)`, wenn `basePath` fehlt. */
 const PATH_UNDEFINED =

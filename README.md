@@ -31,7 +31,7 @@ kein Konto und keinen fremden Server.
 <table>
   <tr>
     <td width="25%" align="center"><b>Reines Markdown</b><br>Die Dateien bleiben deine, in einem Ordner deiner Wahl.</td>
-    <td width="25%" align="center"><b>Plugins weiter nutzen</b><br>91 der 100 meistgeladenen Community-Plugins bestehen den Test.</td>
+    <td width="25%" align="center"><b>Plugins weiter nutzen</b><br>Alle 100 meistgeladenen Community-Plugins laden, 84 bestehen den Test auch ohne Internet.</td>
     <td width="25%" align="center"><b>Graph und Canvas eingebaut</b><br>Dazu Bases, PDF, Formeln und Diagramme.</td>
     <td width="25%" align="center"><b>Läuft lokal</b><br>Ohne Konto, ohne Cloud, auch ohne Netz.</td>
   </tr>
@@ -329,12 +329,12 @@ vorher, ob du einem Vault traust.
 ### Bekannte Einschränkungen
 
 - **Nur deutsche Oberfläche.** Weitere Sprachen gibt es noch nicht.
-- **Nicht alle Plugins laufen.** Im Test mit den 100 meistgeladenen Community-Plugins bestehen
-  91. Nicht bestanden haben Copilot, Git, TagFolder, Terminal, make.md, Hover Editor, Nutstore
-  Sync, Agent Client und Media Extended: Bei den ersten vier öffnen einzelne Ansichten nicht, wenn
-  der Test sie ohne den Zustand startet, den das Plugin selbst mitgibt (ob sie im Alltag laufen, ist
-  noch nicht von Hand geprüft); bei den übrigen fehlt Mycel etwas, das sie voraussetzen. „Fehler melden“ nimmt fehlende
-  Funktionen eines Plugins in den Bericht auf.
+- **Nicht alle Plugins laufen.** Die 100 meistgeladenen Community-Plugins laden alle. Im Testlauf
+  ohne Internet bestehen 84. Weitere 12 scheitern nur daran, dass der Testumgebung etwas fehlt:
+  Internet, ein Zusatzprogramm (Agent Client, Media Extended) oder eine Einrichtung (LiveSync,
+  Homepage). Bei Copilot, Git, TagFolder und Terminal öffnen einzelne Ansichten nicht, wenn der
+  Test sie ohne den Zustand startet, den das Plugin selbst mitgibt. Von Hand geprüft ist das alles
+  noch nicht. „Fehler melden“ nimmt fehlende Funktionen eines Plugins in den Bericht auf.
 - **Bases:** `.base`-Dateien lassen sich lesen, filtern und als Tabelle ansehen. Zellen bearbeiten,
   Karten- und Listenansicht und die Plugin-Schnittstelle für Bases fehlen.
 - **Rechtschreibprüfung:** Sie prüft nur die Schreibweise, keine Grammatik. Chromium markiert
@@ -380,7 +380,8 @@ bitte privat, siehe [SECURITY.md](SECURITY.md).
 
 Mycel misst seine Kompatibilität mit einem automatischen Test über die 100 meistgeladenen
 Community-Plugins: Jedes Plugin startet in einem eigenen Test-Vault, öffnet seine Ansichten und wird
-wieder entladen. Stand Dezember 2026 bestehen **91 von 100**, von den 20 wichtigsten 18.
+wieder entladen. Stand Dezember 2026 laden alle 100. Ohne Internet bestehen **84**, 12 weitere
+scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an einzelnen Ansichten.
 
 | Phase | Inhalt | Stand |
 | --- | --- | --- |

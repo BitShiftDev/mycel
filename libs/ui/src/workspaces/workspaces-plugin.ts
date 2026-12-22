@@ -143,6 +143,7 @@ export const workspacesPlugin: CorePlugin = (() => {
       };
 
       const actions: WorkspaceActions = { save, load, remove };
+      disposables.add(workbench.provideSavedWorkspaces({ store: saved, ...actions }));
       // Der Dialog lädt erst beim ersten Aufruf; er zählt nicht zum Startbundle.
       let modal: Promise<WorkspacesModal> | null = null;
       disposables.add(() => void modal?.then((dialog) => dialog.close()));

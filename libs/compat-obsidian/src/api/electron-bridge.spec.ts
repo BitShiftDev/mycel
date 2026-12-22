@@ -1,6 +1,6 @@
 import { REMOTE_CHANNELS } from '@mycel/api-v2';
 import { describe, expect, it, vi } from 'vitest';
-import { electronBridge } from './electron-bridge';
+import { electronBridge, installElectronGlobal } from './electron-bridge';
 import { COMPAT_API_VERSION } from './version';
 
 interface Remote {
@@ -64,5 +64,21 @@ describe('electronBridge', () => {
   it('lässt ohne ipcRenderer alles, wie es ist', () => {
     const native = {};
     expect(electronBridge(native)).toBe(native);
+  });
+
+  it('ergänzt remote auch für window.require und wickelt es nur einmal ein', () => {
+    const { native, bridge } = setup();
+    const path = { sep: '/' };
+    const nativeRequire = (id: string): unknown => (id === 'electron' ? native : path);
+    const win: { require: (id: string) => unknown; electron?: unknown } = {
+      require: nativeRequire,
+    };
+    installElectronGlobal(win, nativeRequire);
+    expect(win.electron).toBe(bridge);
+    expect(win.require('electron')).toBe(bridge);
+    expect(win.require('path')).toBe(path);
+    const wrapped = win.require;
+    installElectronGlobal(win, nativeRequire);
+    expect(win.require).toBe(wrapped);
   });
 });

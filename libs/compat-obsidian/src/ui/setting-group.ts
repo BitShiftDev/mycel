@@ -12,13 +12,17 @@ export class SettingGroup {
   #groupEl: HTMLElement;
   #headingEl: HTMLElement;
   #headingTitleEl: HTMLElement;
-  #headingControlEl: HTMLElement;
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): der Platz für Knöpfe rechts in der Überschrift; Smart
+   * Connections hängt dort eigene ein.
+   */
+  controlEl: HTMLElement;
 
   constructor(containerEl: HTMLElement) {
     this.#groupEl = createChild(containerEl, 'div', 'setting-group');
     this.#headingEl = createChild(this.#groupEl, 'div', 'setting-item setting-item-heading');
     this.#headingTitleEl = createChild(this.#headingEl, 'div', 'setting-item-name');
-    this.#headingControlEl = createChild(this.#headingEl, 'div', 'setting-item-control');
+    this.controlEl = createChild(this.#headingEl, 'div', 'setting-item-control');
     this.#headingEl.hidden = true;
     this.listEl = createChild(this.#groupEl, 'div', 'setting-items');
   }
@@ -41,13 +45,13 @@ export class SettingGroup {
 
   addSearch(cb: (component: SearchComponent) => unknown): this {
     this.#headingEl.hidden = false;
-    cb(new SearchComponent(this.#headingControlEl));
+    cb(new SearchComponent(this.controlEl));
     return this;
   }
 
   addExtraButton(cb: (component: ExtraButtonComponent) => unknown): this {
     this.#headingEl.hidden = false;
-    cb(new ExtraButtonComponent(this.#headingControlEl));
+    cb(new ExtraButtonComponent(this.controlEl));
     return this;
   }
 }

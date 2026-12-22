@@ -135,4 +135,34 @@ describe('Markdown in der Kompatibilitätsschicht', () => {
     MarkdownPreviewRenderer.unregisterPostProcessor(processor);
     expect(workbench.postProcessors.list()).toHaveLength(0);
   });
+
+  it('schickt mit postProcess fertiges HTML durch die Kette, aber nie zweimal', async () => {
+    const { app, plugin } = await setup();
+    const seen: string[] = [];
+    plugin.registerMarkdownPostProcessor((el) => void seen.push(el.textContent ?? ''));
+    const component = new Component();
+    const context = (el: HTMLElement) => ({
+      docId: 'pdf',
+      sourcePath: 'Notiz.md',
+      frontmatter: {},
+      addChild: vi.fn(),
+      getSectionInfo: () => null,
+      el,
+    });
+
+    const own = document.createElement('div');
+    own.textContent = 'eigen';
+    await MarkdownRenderer.postProcess(app, context(own));
+    expect(seen).toEqual(['eigen']);
+
+    // Wie Better Export PDF: ein Objekt statt eines Elements nimmt die Blöcke entgegen.
+    seen.length = 0;
+    const target = document.createElement('div');
+    const receiver = { appendChild: (el: HTMLElement) => target.append(...el.children) };
+    await MarkdownRenderer.render(app, 'Text', receiver as never, 'Notiz.md', component);
+    const before = seen.length;
+    expect(before).toBeGreaterThan(0);
+    await MarkdownRenderer.postProcess(app, context(target));
+    expect(seen).toHaveLength(before);
+  });
 });

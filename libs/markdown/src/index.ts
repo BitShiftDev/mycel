@@ -26,6 +26,7 @@ export {
   type FoldInfo,
   type FoldRange,
 } from './editor/folding';
+export { clickableTokenAt, type ClickableToken } from './editor/clickable-token-at';
 export { internalLinkAt } from './editor/internal-link-at';
 export { mycelMarkdownLanguage } from './editor/markdown-language';
 export { tokenClassNodeProp } from './editor/token-class';

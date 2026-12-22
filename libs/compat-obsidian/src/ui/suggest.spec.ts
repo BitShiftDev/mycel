@@ -267,3 +267,53 @@ describe('PopoverSuggest', () => {
     }
   });
 });
+
+describe('chooser', () => {
+  it('zeigt Plugins die Vorschläge und lässt sie auswählen', async () => {
+    const modal = new ColorModal(app);
+    modal.open();
+    await flush();
+    expect(modal.chooser.values.map(({ item }) => item)).toEqual(['Rot', 'Grün', 'Dunkelrot']);
+    expect(modal.chooser.suggestions).toHaveLength(3);
+    expect(modal.chooser.selectedItem).toBe(0);
+    modal.chooser.setSelectedItem(-1);
+    expect(modal.chooser.selectedItem).toBe(2);
+    modal.chooser.moveDown();
+    expect(modal.chooser.selectedItem).toBe(0);
+    modal.chooser.useSelectedItem(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(modal.chosen).toEqual(['Rot']);
+  });
+
+  it('leitet Pfeiltasten über ein ersetztes setSelectedItem', async () => {
+    const modal = new ColorModal(app);
+    const { chooser } = modal;
+    const original = chooser.setSelectedItem.bind(chooser);
+    // Wie Note Toolbar: Der mittlere Eintrag ist ein Trenner.
+    chooser.setSelectedItem = (index, event) =>
+      original(index === 1 ? (chooser.selectedItem === 0 ? 2 : 0) : index, event);
+    modal.open();
+    await flush();
+    press('ArrowDown');
+    expect(chooser.selectedItem).toBe(2);
+    press('ArrowUp');
+    expect(chooser.selectedItem).toBe(0);
+  });
+
+  it('fragt beim Öffnen und Tippen über updateSuggestions, auch mit eigener Liste', async () => {
+    class ModeModal extends ColorModal {
+      override updateSuggestions(): void {
+        if (this.inputEl.value === '!') this.chooser.setSuggestions(null);
+        else super.updateSuggestions();
+      }
+    }
+    const modal = new ModeModal(app);
+    modal.open();
+    await flush();
+    expect(modal.chooser.values).toHaveLength(3);
+    type(modal.inputEl, '!');
+    await flush();
+    expect(modal.chooser.values).toEqual([]);
+    modal.chooser.addMessage('Nichts');
+    expect(modal.resultContainerEl.textContent).toContain('Nichts');
+  });
+});

@@ -1,5 +1,5 @@
 import type { Scope } from '../keymap/scope';
-import { SuggestionList } from './suggestion-list';
+import { SuggestionList, type SuggestionListOptions } from './suggestion-list';
 
 /** Ein Hinweis unter den Vorschlägen, etwa `↵` – „Öffnen“. */
 export interface Instruction {
@@ -20,6 +20,10 @@ export interface SuggestPromptOptions<T> {
   /** Ohne Vorschläge; Standard ist {@link SuggestPrompt.showEmptyState} mit `emptyStateText`. */
   readonly onNoSuggestion?: () => void;
   readonly emptyStateText?: () => string;
+  /** Statt {@link SuggestPrompt.update} nach einer Eingabe. */
+  readonly requestUpdate?: () => void;
+  /** Siehe `SuggestionListOptions.select`. */
+  readonly select?: SuggestionListOptions<T>['select'];
 }
 
 /**
@@ -81,16 +85,20 @@ export class SuggestPrompt<T> {
       containerEl: this.resultContainerEl,
       render: options.render,
       choose: options.choose,
+      ...(options.select ? { select: options.select } : {}),
     });
-    this.inputEl.addEventListener('input', () => void this.update());
+    this.inputEl.addEventListener('input', () => {
+      if (options.requestUpdate) options.requestUpdate();
+      else void this.update();
+    });
 
     const { scope } = options;
-    scope.register([], 'ArrowUp', () => {
-      this.list.moveUp();
+    scope.register([], 'ArrowUp', (event) => {
+      this.list.moveUp(event);
       return false;
     });
-    scope.register([], 'ArrowDown', () => {
-      this.list.moveDown();
+    scope.register([], 'ArrowDown', (event) => {
+      this.list.moveDown(event);
       return false;
     });
     // Alle Modifikatoren: Wer wählt, prüft selbst etwa Strg+Eingabe für „im neuen Tab“.

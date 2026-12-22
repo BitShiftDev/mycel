@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandRegistry } from '../commands/command-registry';
 import { Keymap } from '../keymap/keymap';
 import { PromptModal } from './prompt-modal';
-import { renderMatches } from './render-matches';
+import { renderMatches, renderResults } from './render-matches';
 import { SuggestPopover } from './suggest-popover';
 
 function press(keymap: Keymap, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
@@ -199,5 +199,13 @@ describe('SuggestPopover', () => {
     popover.show([], { left: 0, top: 0, bottom: 0, width: 0 });
     expect(popover.isOpen).toBe(false);
     expect(document.querySelector('.suggestion-container')).toBeNull();
+  });
+});
+
+describe('renderResults', () => {
+  it('zeigt den Text ohne Hervorhebung, wenn es kein Suchergebnis gibt', () => {
+    const el = document.createElement('div');
+    renderResults(el, 'Notiz', null);
+    expect(el.innerHTML).toBe('Notiz');
   });
 });

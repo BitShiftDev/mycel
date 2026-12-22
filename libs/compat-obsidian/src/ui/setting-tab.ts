@@ -61,10 +61,12 @@ export class SettingTab {
     if (this.settingItems.length > 0) renderDefinitions(this);
   }
 
-  /** Wird beim Verlassen des Tabs aufgerufen; leert den Inhalt. */
-  hide(): void {
-    this.containerEl.replaceChildren();
-  }
+  /**
+   * Wird beim Verlassen des Tabs aufgerufen. Leert den Inhalt nicht: Plugins rufen erst
+   * `super.hide()` und bauen danach ihre Svelte-Oberfläche ab, die ihre Elemente noch im Tab
+   * erwartet (Periodic Notes). Das Leeren übernimmt {@link hideSettingTab}.
+   */
+  hide(): void {}
 }
 
 /** Einstellungs-Tab eines Plugins; `addSettingTab()` registriert ihn unter der Plugin-ID. */
@@ -123,5 +125,6 @@ export function hideSettingTab(tab: SettingTab): void {
     tab.hide();
   } finally {
     closeDefinitions(tab);
+    tab.containerEl.replaceChildren();
   }
 }

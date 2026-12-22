@@ -1,4 +1,4 @@
-import { normalizePath, resourceUrl, type VaultAdapter } from '@mycel/api-v2';
+import { normalizePath, resourceUrl, type VaultAdapter, type VaultChange } from '@mycel/api-v2';
 import { notSupported } from '../api/not-supported';
 
 /** Was `FileSystemAdapter.readLocalFile` und `mkdir` von `fs/promises` brauchen. */
@@ -12,6 +12,14 @@ export interface LocalFiles {
  * Schicht importiert Node nicht (Bauplan 4.1), Plugins haben ohnehin vollen Zugriff darauf.
  */
 let localFiles: (() => LocalFiles) | null = null;
+
+/** Node-Module für `adapter.fs`, `fsPromises` und `path`; wie {@link provideLocalFiles}. */
+let nodeModules: ((id: string) => unknown) | null = null;
+
+/** Setzt den Zugang zu Node-Modulen; `null` nimmt ihn zurück. */
+export function provideNodeModules(load: ((id: string) => unknown) | null): void {
+  nodeModules = load;
+}
 
 /** Setzt den Zugang für `readLocalFile` und `mkdir`; `null` nimmt ihn zurück. */
 export function provideLocalFiles(files: (() => LocalFiles) | null): void {
@@ -97,6 +105,8 @@ export interface ResourceOptions {
   readonly resourceBase?: string;
   /** Änderungszeit einer Datei, soweit das Vault-Modell sie kennt. */
   readonly modifiedAt?: (path: string) => number | undefined;
+  /** Gleicht das Vault-Modell nach einer Änderung über den Adapter sofort ab. */
+  readonly sync?: (changes: readonly VaultChange[]) => Promise<void>;
 }
 
 /** Ordner für `trashLocal`, wie in der Beschreibung von `DataAdapter.trashLocal`. */
@@ -118,8 +128,9 @@ function nameOf(path: string): string {
  * Plugins prüfen `adapter instanceof FileSystemAdapter`, um an den Pfad auf der Festplatte zu
  * kommen.
  *
- * Er reicht alles an den {@link VaultAdapter} des Main-Prozesses weiter, am Vault-Modell vorbei:
- * Änderungen erreichen das Modell über den Watcher, wie bei direktem Dateizugriff. Endgültig
+ * Er reicht alles an den {@link VaultAdapter} des Main-Prozesses weiter, am Vault-Modell vorbei.
+ * Nach dem Schreiben gleicht er das Modell ab, statt auf den Watcher zu warten: Plugins schreiben
+ * über den Adapter und suchen die Datei gleich danach im Vault (Find Unlinked Files). Endgültig
  * gelöscht wird nie; `remove` und `rmdir` verschieben in den Papierkorb des Systems, weil der
  * Adapter im Main-Prozess kein Löschen kennt (Bauplan 6.4).
  *
@@ -132,8 +143,8 @@ export class FileSystemAdapter implements DataAdapter {
   readonly #basePath: string;
   readonly #resources: ResourceOptions;
   /**
-   * Wann über diesen Adapter zuletzt geschrieben wurde. Das Modell erfährt davon erst über den
-   * Watcher und von versteckten Dateien gar nicht; {@link getResourcePath} braucht die Zeit sofort.
+   * Wann über diesen Adapter zuletzt geschrieben wurde. Von versteckten Dateien weiß das Modell
+   * nichts; {@link getResourcePath} braucht ihre Zeit trotzdem.
    */
   readonly #written = new Map<string, number>();
 
@@ -160,6 +171,22 @@ export class FileSystemAdapter implements DataAdapter {
    */
   get basePath(): string {
     return this.#basePath;
+  }
+
+  /**
+   * Inoffiziell (Stufe 3): die Node-Module, mit denen Plugins am Vault vorbei auf Dateien zugreifen
+   * (Text Generator, Mind Map). `undefined` ohne Desktop-App. Mycel selbst nutzt sie nicht.
+   */
+  get fs(): unknown {
+    return nodeModules?.('fs');
+  }
+
+  get fsPromises(): unknown {
+    return (nodeModules?.('fs') as { promises?: unknown } | undefined)?.promises;
+  }
+
+  get path(): unknown {
+    return nodeModules?.('path');
   }
 
   /** Absoluter Pfad des Vault-Ordners auf der Festplatte. */
@@ -308,13 +335,20 @@ export class FileSystemAdapter implements DataAdapter {
 
   remove(normalizedPath: string): Promise<void> {
     const path = normalizePath(normalizedPath);
-    return this.#existing(path, this.#adapter.trash(path));
+    return this.#existing(path, this.#adapter.trash(path)).then(() =>
+      this.#sync([{ type: 'delete', path }]),
+    );
   }
 
-  rename(normalizedPath: string, normalizedNewPath: string): Promise<void> {
+  async rename(normalizedPath: string, normalizedNewPath: string): Promise<void> {
     const path = normalizePath(normalizedPath);
     const target = normalizePath(normalizedNewPath);
-    return this.#writing(target, this.#existing(path, this.#adapter.rename(path, target)));
+    await this.#existing(path, this.#adapter.rename(path, target));
+    this.#written.set(target, Date.now());
+    await this.#sync([
+      { type: 'delete', path },
+      { type: 'create', path: target },
+    ]);
   }
 
   /** Kopiert eine Datei; scheitert, wenn es das Ziel schon gibt. */
@@ -328,6 +362,12 @@ export class FileSystemAdapter implements DataAdapter {
   async #writing(path: string, task: Promise<void>): Promise<void> {
     await task;
     this.#written.set(path, Date.now());
+    await this.#sync([{ type: 'update', path }]);
+  }
+
+  /** Scheitert der Abgleich, ist trotzdem geschrieben; der Watcher holt ihn nach. */
+  async #sync(changes: readonly VaultChange[]): Promise<void> {
+    await this.#resources.sync?.(changes).catch((error: unknown) => console.error(error));
   }
 
   /** Reicht `task` weiter; scheitert er, weil `path` fehlt, mit `code: 'ENOENT'`. */

@@ -115,6 +115,8 @@ export class PopoutWindows {
       return null;
     }
     const document = window.document;
+    // Zuerst: Plugins brauchen ihre globalen Helfer, bevor hier etwas gezeichnet wird.
+    const attached = this.session.workbench()?.popouts.attach(snapshot.id, window);
     const stopMirroring = this.mirrorDocument(document);
     // Kürzel der Befehle gelten auch hier (Bauplan 5, P2); Dialoge öffnen im Hauptfenster.
     const keys = this.session.workbench()?.keymap.attach(document);
@@ -161,6 +163,7 @@ export class PopoutWindows {
       closing: false,
       dispose: () => {
         if (boundsTimer !== null) clearTimeout(boundsTimer);
+        attached?.dispose();
         stopMirroring();
         keys?.dispose();
         tips?.dispose();

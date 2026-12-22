@@ -1,4 +1,4 @@
-import { VaultConfig, type Bookmarks, type VaultAdapter } from '@mycel/core';
+import { VaultConfig, type Bookmarks, type SavedWorkspaces, type VaultAdapter } from '@mycel/core';
 import { Appearance } from '../appearance/appearance';
 import { CommandRegistry } from '../commands/command-registry';
 import { ActiveEditor } from '../editor/active-editor';
@@ -21,6 +21,7 @@ import { Tooltips } from '../tooltip/tooltips';
 import { ImageZoom } from '../image-viewer/image-zoom';
 import { ViewRegistry } from '../views/view-registry';
 import { ContributionList } from './contribution-list';
+import { Popouts } from './popouts';
 
 /**
  * Abschnitt der Tab-Liste im Einstellungsdialog: eigene Einstellungen der App oder die Tabs von
@@ -69,6 +70,18 @@ export interface FilePrompts {
   trash(path: string): Promise<boolean>;
   /** Zeigt den Eintrag im Dateibaum mit Eingabefeld zum Umbenennen; `false`, wenn das nicht geht. */
   rename(path: string): Promise<boolean>;
+}
+
+/**
+ * Gespeicherte Arbeitsbereiche samt den Aktionen des internen Plugins, mit denselben Hinweisen und
+ * „Rückgängig“ wie im Dialog.
+ */
+export interface SavedWorkspacesAccess {
+  readonly store: SavedWorkspaces;
+  /** Speichert das aktuelle Layout unter dem Namen. */
+  save(name: string): void;
+  load(name: string): void;
+  remove(name: string): void;
 }
 
 export interface WorkbenchOptions {
@@ -127,6 +140,8 @@ export class Workbench {
   readonly editorContextMenu: EditorContextMenu;
   /** Hover-Links für die Seitenvorschau: Quellen melden, die Vorschau hört zu. */
   readonly hoverLinks = new HoverLinks();
+  /** Offene eigene Fenster, siehe {@link Popouts}. */
+  readonly popouts = new Popouts();
   /**
    * Konfiguration des Vaults: Einstellungen, Darstellung, Typen der Eigenschaften und die
    * Einstellungen der Kern-Plugins (`daily-notes`, `templates` …).
@@ -147,6 +162,7 @@ export class Workbench {
   private renderer: MarkdownRenderService | null = null;
   private propertiesService: Properties | null = null;
   private bookmarksStore: Bookmarks | null = null;
+  private savedWorkspacesAccess: SavedWorkspacesAccess | null = null;
   private settings: SettingsDialog | null = null;
   private reporter: IssueReporter | null = null;
   private foldStore: FoldStore | null = null;
@@ -240,6 +256,22 @@ export class Workbench {
     this.bookmarksStore = bookmarks;
     return toDisposable(() => {
       if (this.bookmarksStore === bookmarks) this.bookmarksStore = null;
+    });
+  }
+
+  /**
+   * Gespeicherte Arbeitsbereiche, sobald das interne Plugin sie bereitstellt (Bauplan 5, P4); für
+   * `app.internalPlugins.getPluginById('workspaces')` der Kompatibilitätsschicht.
+   */
+  get savedWorkspaces(): SavedWorkspacesAccess | null {
+    return this.savedWorkspacesAccess;
+  }
+
+  /** Stellt die Arbeitsbereiche bereit; `dispose()` nimmt sie zurück. */
+  provideSavedWorkspaces(access: SavedWorkspacesAccess): Disposable {
+    this.savedWorkspacesAccess = access;
+    return toDisposable(() => {
+      if (this.savedWorkspacesAccess === access) this.savedWorkspacesAccess = null;
     });
   }
 

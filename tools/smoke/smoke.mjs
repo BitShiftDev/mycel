@@ -8,7 +8,8 @@ import { _electron as electron } from '@playwright/test';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { makeTempDir, removeTempDir, stopProcessTree, trackProcess } from './cleanup.mjs';
-import { createSmokeVault, readPluginManifest } from './vault.mjs';
+import { installProbe, muteSystem, openSettingsTab, readProbe, runCommands } from './deep.mjs';
+import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
 
 /**
  * Höchstens so viele Meldungen je Plugin. Eine Schleife im Plugin erzeugte im dritten Lauf über
@@ -20,8 +21,8 @@ export const MAX_ERRORS_PER_PLUGIN = 50;
 const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
 
 /**
- * @typedef {'laden' | 'notiz' | 'views' | 'entladen'} SmokePhase
- * @typedef {{ phase: SmokePhase, message: string }} SmokeError
+ * @typedef {'laden' | 'notiz' | 'views' | 'einstellungen' | 'befehle' | 'entladen'} SmokePhase
+ * @typedef {{ phase: SmokePhase, message: string, command?: string }} SmokeError
  * @typedef {{ type: string, ok: boolean, error?: string }} SmokeView
  * @typedef {{
  *   id: string,
@@ -37,12 +38,14 @@ const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
  *   errors: SmokeError[],
  *   missingSymbols: string[],
  *   droppedErrors?: number,
+ *   deep?: import('./deep.mjs').DeepResult,
  *   durationMs: number,
  * }} SmokeResult
  * @typedef {{
  *   root: string,
  *   timeoutMs: number,
  *   settleMs: number,
+ *   deep?: boolean,
  *   electronArgs?: readonly string[],
  * }} SmokeOptions
  */
@@ -279,6 +282,8 @@ export async function smokeTestPlugin(pluginDir, options) {
 
   /** @type {SmokePhase} */
   let phase = 'laden';
+  /** @type {string | undefined} Der Befehl, der gerade läuft (nur im Tiefentest). */
+  let command;
   const vaultRoot = await makeTempDir('mycel-smoke-vault-');
 
   /** @param {Awaited<ReturnType<typeof launchApp>>} session */
@@ -317,6 +322,22 @@ export async function smokeTestPlugin(pluginDir, options) {
       );
     }
 
+    if (options.deep) {
+      await muteSystem(session.app);
+      phase = 'einstellungen';
+      const settings = await openSettingsTab(window, manifest.id, options.settleMs);
+      phase = 'befehle';
+      result.deep = { missing: [], settings, commands: [] };
+      result.deep.commands = await runCommands(
+        window,
+        result.commands,
+        SMOKE_NOTES['Start.md'],
+        (id) => (command = id),
+      );
+      command = undefined;
+      result.deep.missing = await readProbe(window);
+    }
+
     phase = 'entladen';
     await window.evaluate(
       (id) => /** @type {any} */ (window).mycelDiagnostics.disablePlugin(id),
@@ -327,11 +348,13 @@ export async function smokeTestPlugin(pluginDir, options) {
 
   try {
     await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id });
+    if (options.deep) await installProbe(vaultRoot);
     await withApp(
       options,
       (message) => {
-        if (result.errors.length < MAX_ERRORS_PER_PLUGIN) result.errors.push({ phase, message });
-        else result.droppedErrors = (result.droppedErrors ?? 0) + 1;
+        if (result.errors.length < MAX_ERRORS_PER_PLUGIN) {
+          result.errors.push({ phase, message, ...(command === undefined ? {} : { command }) });
+        } else result.droppedErrors = (result.droppedErrors ?? 0) + 1;
       },
       run,
     );

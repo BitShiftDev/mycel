@@ -28,6 +28,8 @@ import { Events } from '../api/events';
 import { notSupported } from '../api/not-supported';
 import { protocolHandlersOf, type ObsidianProtocolHandler } from '../api/protocol-handlers';
 import { Tasks } from '../api/tasks';
+import { followActiveWindow } from '../dom/active-window';
+import { installDomExtensions } from '../dom/dom-extensions';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { EditorSuggests } from '../ui/editor-suggest';
 import { appendMenuEntries, Menu } from '../ui/menu';
@@ -35,6 +37,7 @@ import { entryOf, wrapEntry, type TFile } from '../vault/files';
 import { MarkdownView } from './markdown-view';
 import type { Vault } from '../vault/vault';
 import { InternalView, markdownViewOf } from './internal-view';
+import { layoutFromPlugin } from './layout-import';
 import { FileView, type View } from './view';
 import {
   bindToLayout,
@@ -53,6 +56,7 @@ import {
 } from './workspace-items';
 import { WorkspaceLeaf, type LeafOwner, type OpenViewState } from './workspace-leaf';
 import { WorkspaceRibbon } from './workspace-ribbon';
+import { PluginViewHost } from './view-host';
 
 /** Wo ein neuer Tab entsteht, wie `PaneType` in `obsidian.d.ts`. */
 export type PaneType = 'tab' | 'split' | 'window';
@@ -121,6 +125,16 @@ export class Workspace extends Events {
   readonly #tree: LayoutTree = {
     childrenOf: (node) => this.#childrenOf(node),
     parentOf: (node) => this.#parentOf(node),
+    release: (item) => {
+      if (item instanceof WorkspaceLeaf) this.#options.runtime.releaseLeaf(this.#runtimeOf(item));
+    },
+    insert: (item, tabs, index) => {
+      if (!(item instanceof WorkspaceLeaf)) return;
+      const { runtime } = this.#options;
+      const leaf = this.#runtimeOf(item);
+      if (this.#layout.getLeafById(leaf.id)) runtime.moveLeaf(leaf, tabs.id, index);
+      else runtime.adoptLeaf(leaf, tabs.id, index);
+    },
   };
   #leftRibbon: WorkspaceRibbon | null = null;
   #rightRibbon: WorkspaceRibbon | null = null;
@@ -134,8 +148,11 @@ export class Workspace extends Events {
   #pendingLayoutChange: ReturnType<typeof setTimeout> | null = null;
   readonly #editorExtensions = new Map<Extension, Disposable>();
   #lastFileKey: string | null = null;
-  #lastOpenFiles: string[] = [];
+  readonly #lastOpenFiles: string[] = [];
   #editorOverride: MarkdownFileInfo | null = null;
+  /** Dokumente eigener Fenster, auch nach dem Schließen. */
+  readonly #documents = new WeakMap<LayoutWindow, Document>();
+  readonly #openWindows = new Map<string, { item: WorkspaceWindow; release: () => void }>();
 
   constructor(options: WorkspaceOptions) {
     super();
@@ -177,6 +194,12 @@ export class Workspace extends Events {
       this.trigger('editor-menu', menu, info.editor, info);
       view.addSeparator();
       appendMenuEntries(menu, view);
+    });
+    const { popouts } = workbenchOf(options.app);
+    for (const [id, window] of popouts.list()) this.#windowOpened(id, window);
+    popouts.on(({ type, id, window }) => {
+      if (type === 'open') this.#windowOpened(id, window);
+      else this.#windowClosed(id, window);
     });
     this.#lastFileKey = this.#activeFileKey();
   }
@@ -246,6 +269,18 @@ export class Workspace extends Events {
     protocolHandlersOf(this.#options.app).delete(action);
   }
 
+  /**
+   * Inoffiziell (Stufe 3): die Tab-Gruppe mit dem aktiven Tab (Homepage, Notebook Navigator);
+   * `null`, wenn keiner aktiv ist.
+   */
+  get activeTabGroup(): WorkspaceTabs | null {
+    const parent = this.activeLeaf?.parent;
+    return parent instanceof WorkspaceTabs ? parent : null;
+  }
+
+  /** Inoffiziell (Stufe 3): Mycel zeichnet das Layout nach jeder Änderung von selbst neu. */
+  requestUpdateLayout(): void {}
+
   /** Inoffiziell (Stufe 3): Handler aus `registerObsidianProtocolHandler` nach Aktion. */
   get protocolHandlers(): Map<string, ObsidianProtocolHandler> {
     return protocolHandlersOf(this.#options.app);
@@ -253,7 +288,10 @@ export class Workspace extends Events {
 
   /** Inoffiziell (Stufe 3): die Ribbon-Leiste, siehe {@link WorkspaceRibbon}. */
   get leftRibbon(): WorkspaceRibbon {
-    this.#leftRibbon ??= new WorkspaceRibbon(workbenchOf(this.#options.app).ribbonContainerEl);
+    if (!this.#leftRibbon) {
+      const workbench = workbenchOf(this.#options.app);
+      this.#leftRibbon = new WorkspaceRibbon(workbench.ribbonContainerEl, workbench);
+    }
     return this.#leftRibbon;
   }
 
@@ -378,9 +416,24 @@ export class Workspace extends Events {
     return this.#wrapOrNull(this.#options.runtime.getLeafById(id));
   }
 
-  /** Zuletzt aktiver Tab im Hauptbereich; andere Wurzeln kennt die Schicht noch nicht. */
-  getMostRecentLeaf(_root?: unknown): WorkspaceLeaf | null {
-    return this.#wrapOrNull(this.#options.runtime.getMostRecentLeaf('main'));
+  /**
+   * Zuletzt aktiver Tab unter `root` (Hauptbereich, Seitenleiste oder eigenes Fenster), ohne
+   * Angabe im Hauptbereich.
+   */
+  getMostRecentLeaf(root?: WorkspaceItem): WorkspaceLeaf | null {
+    const { runtime } = this.#options;
+    if (root === this.leftSplit) return this.#wrapOrNull(runtime.getMostRecentLeaf('left'));
+    if (root === this.rightSplit) return this.#wrapOrNull(runtime.getMostRecentLeaf('right'));
+    if (root instanceof WorkspaceFloating) {
+      return this.#wrapOrNull(runtime.getMostRecentLeaf('window'));
+    }
+    if (root instanceof WorkspaceWindow) {
+      const recent = this.#wrapOrNull(runtime.getMostRecentLeaf('window'));
+      if (recent?.getRoot() === root) return recent;
+      const [first] = this.#layout.leaves(root.model);
+      return first ? this.#leafOfModel(first.id) : null;
+    }
+    return this.#wrapOrNull(runtime.getMostRecentLeaf('main'));
   }
 
   getLeftLeaf(split: boolean): WorkspaceLeaf {
@@ -579,7 +632,14 @@ export class Workspace extends Events {
   readonly recentFileTracker = {
     getRecentFiles: (options: RecentFileOptions = {}): string[] =>
       filterRecentFiles(this.#lastOpenFiles, options),
+    /** Die Liste selbst: Another Quick Switcher sichert sie und schreibt sie danach zurück. */
+    lastOpenFiles: this.#lastOpenFiles,
   };
+
+  /** Inoffiziell (Stufe 3): wie `recentFileTracker.getRecentFiles` (Quick Switcher++). */
+  getRecentFiles(options?: RecentFileOptions): string[] {
+    return this.recentFileTracker.getRecentFiles(options);
+  }
 
   iterateRootLeaves(callback: (leaf: WorkspaceLeaf) => unknown): void {
     const { layout } = this.#options.runtime;
@@ -624,8 +684,17 @@ export class Workspace extends Events {
     await runtime.whenIdle();
   }
 
-  setActiveLeaf(leaf: WorkspaceLeaf, _params?: unknown, _focus?: boolean): void {
+  /**
+   * Macht einen Tab aktiv; mit `{ focus: true }` (in der alten Form das dritte Argument) bekommt
+   * sein Inhalt den Fokus.
+   */
+  setActiveLeaf(leaf: WorkspaceLeaf, params?: unknown, focus?: boolean): void {
     this.#options.runtime.setActiveLeaf(this.#runtimeOf(leaf));
+    const wanted =
+      typeof params === 'object' && params !== null
+        ? (params as { focus?: unknown }).focus === true
+        : focus === true;
+    if (wanted) leaf.setEphemeralState({ focus: true });
   }
 
   /**
@@ -636,9 +705,18 @@ export class Workspace extends Events {
     linktext: string,
     sourcePath: string,
     newLeaf?: PaneType | boolean,
-    _openViewState?: OpenViewState,
+    openViewState?: OpenViewState,
   ): Promise<void> {
+    const before = this.activeLeaf;
     await this.#openLink(linktext, sourcePath, newLeaf === true ? 'tab' : (newLeaf ?? false));
+    if (!openViewState) return;
+    const leaf = this.#wrapOrNull(this.#options.runtime.getMostRecentContentLeaf());
+    if (!leaf) return;
+    const { state, eState, active } = openViewState;
+    // Die Datei steht schon im Tab; hier geht es nur noch um Angaben wie `mode`.
+    if (state) await leaf.view.setState({ ...leaf.view.getState(), ...state }, { history: false });
+    if (eState) leaf.setEphemeralState(eState);
+    if (active === false && before && before !== leaf) this.setActiveLeaf(before);
   }
 
   /** Layout als JSON, wie es in `.mycel/workspace.json` steht. */
@@ -646,8 +724,13 @@ export class Workspace extends Events {
     return this.#options.runtime.serialize() as unknown as Record<string, unknown>;
   }
 
-  changeLayout(_workspace: unknown): Promise<void> {
-    return notSupported('Workspace.changeLayout');
+  /**
+   * Ersetzt das ganze Layout; die Form von {@link getLayout} und die, die Plugins aus `ViewState`
+   * ableiten, gelten beide (Homepage, siehe {@link layoutFromPlugin}).
+   */
+  async changeLayout(workspace: unknown): Promise<void> {
+    const { runtime } = this.#options;
+    await runtime.replaceLayout(layoutFromPlugin(workspace, runtime.serialize()));
   }
 
   /**
@@ -689,6 +772,8 @@ export class Workspace extends Events {
     const callbacks = this.#readyCallbacks;
     this.#readyCallbacks = [];
     for (const callback of callbacks) runSafely(callback);
+    // Homepage wickelt die Methode ein und öffnet darin seine Startseite.
+    runSafely(() => this.#options.app.runOpeningBehavior(''));
   }
 
   get #layout() {
@@ -698,8 +783,13 @@ export class Workspace extends Events {
   #windowItem(window: LayoutWindow): WorkspaceWindow {
     let item = this.#windows.get(window);
     if (!item) {
-      // Das Dokument des Fensters kennt nur ein Tab darin; ohne Tab gilt das Hauptdokument.
+      // Bevor das Fenster offen ist, kennt nur ein Tab darin sein Dokument.
       const documentOf = () => {
+        const popout = workbenchOf(this.#options.app).popouts.list().get(window.id);
+        if (popout) return popout.document;
+        // Beim Schließen räumen Plugins nach Dokument auf; es muss noch das des Fensters sein.
+        const known = this.#documents.get(window);
+        if (known) return known;
         const [first] = this.#layout.leaves(window);
         const runtime = first ? this.#options.runtime.getLeafById(first.id) : null;
         return runtime?.containerEl.ownerDocument ?? this.#options.document;
@@ -709,6 +799,30 @@ export class Workspace extends Events {
       this.#windows.set(window, item);
     }
     return item;
+  }
+
+  /**
+   * Ein eigenes Fenster ist offen: Plugins brauchen dort dieselben globalen Helfer wie im
+   * Hauptfenster (`createDiv`, `activeDocument`) und hören auf `window-open`.
+   */
+  #windowOpened(id: string, window: Window): void {
+    const model = this.#layout.floating.find((item) => item.id === id);
+    if (!model) return;
+    installDomExtensions(window as Window & typeof globalThis);
+    const main = this.#options.document.defaultView;
+    const item = this.#windowItem(model);
+    const release = main ? followActiveWindow(main, window) : () => undefined;
+    this.#documents.set(model, window.document);
+    this.#openWindows.set(id, { item, release });
+    this.trigger('window-open', item, window);
+  }
+
+  #windowClosed(id: string, window: Window): void {
+    const open = this.#openWindows.get(id);
+    if (!open) return;
+    this.#openWindows.delete(id);
+    open.release();
+    this.trigger('window-close', open.item, window);
   }
 
   /** Die Hülle eines Knotens im Layout; innere Knoten legt sie beim ersten Zugriff an. */
@@ -803,6 +917,11 @@ export class Workspace extends Events {
       },
       rootOf: (runtime) => this.#rootOf(runtime),
       containerOf: (runtime) => this.#containerOf(runtime),
+      openView: (runtime, view) =>
+        this.#options.runtime.openView(
+          runtime,
+          new PluginViewHost(view, runtime, workbenchOf(this.#options.app).keymap),
+        ),
     };
   }
 
@@ -869,10 +988,9 @@ export class Workspace extends Events {
     this.#lastFileKey = key;
     const file = this.getActiveFile();
     if (file) {
-      this.#lastOpenFiles = [
-        file.path,
-        ...this.#lastOpenFiles.filter((path) => path !== file.path),
-      ].slice(0, LAST_OPEN_LIMIT);
+      const others = this.#lastOpenFiles.filter((path) => path !== file.path);
+      // Dieselbe Liste weiterführen: `recentFileTracker` gibt sie heraus.
+      this.#lastOpenFiles.splice(0, Infinity, file.path, ...others.slice(0, LAST_OPEN_LIMIT - 1));
     }
     this.trigger('file-open', file);
   }

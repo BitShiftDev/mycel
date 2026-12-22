@@ -4,10 +4,14 @@ import {
   graphOptionsFromJson,
   noteComposerSettingsFromJson,
   templatesSettingsFromJson,
+  type SavedWorkspacesAccess,
 } from '@mycel/api-v2';
 import type { App } from './app';
+import { AppMap } from './app-context';
 import { BookmarksInstance, type BookmarksSource } from './bookmarks-instance';
 import { Events } from './events';
+import { notSupported } from './not-supported';
+import { QuickSwitcherModal } from '../ui/quick-switcher-modal';
 import type { Plugin, PluginManifest } from './plugin';
 import type { GraphViews } from '../workspace/graph-internals';
 
@@ -29,7 +33,7 @@ export interface CommunityPluginSource {
   onChange?(listener: () => void): unknown;
 }
 
-const sources = new WeakMap<App, CommunityPluginSource>();
+const sources = new AppMap<CommunityPluginSource>();
 
 /** Verbindet `app.plugins` mit der Verwaltung der Community-Plugins; nicht Teil der Plugin-API. */
 export function attachCommunityPlugins(app: App, source: CommunityPluginSource): void {
@@ -140,6 +144,8 @@ export interface InternalPluginInstance {
    * bei jedem Zugriff aktuell; leer bei Kern-Plugins ohne Einstellungen in Mycel.
    */
   readonly options: Record<string, unknown>;
+  /** Nur bei `global-search`. */
+  openGlobalSearch?(query: string): void;
 }
 
 /** Liest die rohen Einstellungen eines Kern-Plugins, in der App aus `VaultConfig`. */
@@ -251,6 +257,7 @@ class CorePluginInstance extends Events implements InternalPluginInstance {
     if (id === 'sync') {
       Object.defineProperties(this, {
         syncStatus: { value: '' },
+        syncing: { value: false },
         deviceName: { value: '' },
         getDefaultDeviceName: { value: () => 'Mycel' },
       });
@@ -279,22 +286,7 @@ class BasesInstance extends CorePluginInstance {
   };
 }
 
-/**
- * Der Schnellwechsler mit der Klasse seines Dialogs. Hover Editor wickelt `open` ein, um dem
- * Dialog einen zweiten Weg (Popover) zu geben. Mycels Schnellwechsler ist ein eigener Dialog
- * (`switcherPlugin`) und nutzt diese Klasse nicht; Eingriffe bleiben ohne Wirkung.
- */
-class QuickSwitcherModal {
-  instructionsEl: HTMLElement | null = null;
-  chooser = { values: [] as unknown[], selectedItem: 0 };
-
-  open(): void {}
-
-  close(): void {}
-
-  setInstructions(_instructions: readonly unknown[]): void {}
-}
-
+/** Der Schnellwechsler mit der Klasse seines Dialogs, siehe {@link QuickSwitcherModal}. */
 class SwitcherInstance extends CorePluginInstance {
   readonly QuickSwitcherModal = QuickSwitcherModal;
 }
@@ -304,6 +296,9 @@ class SwitcherInstance extends CorePluginInstance {
  * Vorschau hängt an `workbench.hoverLinks`; die Methoden hier tun nichts.
  */
 class PagePreviewInstance extends CorePluginInstance {
+  /** Je Quelle, ob sie die Zusatztaste braucht; Mycel fragt es nicht ab (Quiet Outline). */
+  readonly overrides: Record<string, boolean> = {};
+
   onHoverLink(_event: unknown, ..._rest: unknown[]): void {}
 
   onLinkHover(..._args: unknown[]): void {}
@@ -323,13 +318,98 @@ class FileExplorerInstance extends CorePluginInstance {
   }
 }
 
+/** Die Suche öffnet sich mit einer Abfrage, etwa für einen Klick auf einen Tag. */
+class GlobalSearchInstance extends CorePluginInstance {
+  readonly #open: (query: string) => unknown;
+
+  constructor(name: string, open: (query: string) => unknown) {
+    super('global-search', name, () => ({}));
+    this.#open = open;
+  }
+
+  openGlobalSearch(query: string): void {
+    this.#open(query);
+  }
+}
+
+/** „Veröffentlichen“ gibt es in Mycel nicht; Excalidraw fragt trotzdem, was veröffentlicht ist. */
+class PublishInstance extends CorePluginInstance {
+  async apiList(): Promise<{ files: { path: string }[] }> {
+    return { files: [] };
+  }
+}
+
+/** Die Audioaufnahme fehlt in Mycel; wer sie auslöst, bekommt einen Fehler in Klartext. */
+class AudioRecorderInstance extends CorePluginInstance {
+  readonly recording = false;
+
+  startRecording(): never {
+    return notSupported('Audioaufnahme');
+  }
+
+  stopRecording(): void {}
+
+  saveRecording(): never {
+    return notSupported('Audioaufnahme');
+  }
+}
+
+/**
+ * Die Arbeitsbereiche mit den Aktionen des internen Plugins (Homepage, Note Toolbar, Advanced URI).
+ * `workspaces` ist bei jedem Zugriff eine Kopie: Name auf gespeichertes Layout.
+ */
+class WorkspacesInstance extends CorePluginInstance {
+  readonly #access: () => SavedWorkspacesAccess | null;
+
+  constructor(name: string, access: () => SavedWorkspacesAccess | null) {
+    super('workspaces', name, () => ({}));
+    this.#access = access;
+  }
+
+  get workspaces(): Record<string, unknown> {
+    const entries = this.#access()?.store.list() ?? [];
+    return Object.fromEntries(entries.map(({ name, layout }) => [name, layout]));
+  }
+
+  get activeWorkspace(): string {
+    return this.#access()?.store.activeName ?? '';
+  }
+
+  setActiveWorkspace(name: string): void {
+    this.#access()?.store.setActive(name);
+  }
+
+  saveWorkspace(name: string): void {
+    this.#access()?.save(name);
+  }
+
+  loadWorkspace(name: string): void {
+    this.#access()?.load(name);
+  }
+
+  deleteWorkspace(name: string): void {
+    this.#access()?.remove(name);
+  }
+}
+
 /** Weitere Quellen für Kern-Plugins mit eigener Instanz. */
 export interface InternalPluginSources {
   readonly bookmarks?: BookmarksSource;
   readonly revealFile?: (path: string) => unknown;
+  readonly openSearch?: (query: string) => unknown;
+  readonly savedWorkspaces?: () => SavedWorkspacesAccess | null;
   readonly canvasViews?: CanvasViews;
   readonly graphViews?: GraphViews;
 }
+
+/** Kern-Plugins, deren Instanz mehr kann als Name und Einstellungen. */
+const INSTANCE_CLASSES: Readonly<Record<string, typeof CorePluginInstance>> = {
+  'audio-recorder': AudioRecorderInstance,
+  bases: BasesInstance,
+  'page-preview': PagePreviewInstance,
+  publish: PublishInstance,
+  switcher: SwitcherInstance,
+};
 
 function createInstance(
   id: string,
@@ -341,15 +421,14 @@ function createInstance(
   if (id === 'file-explorer') {
     return new FileExplorerInstance(name, sources.revealFile ?? (() => undefined));
   }
+  if (id === 'global-search') {
+    return new GlobalSearchInstance(name, sources.openSearch ?? (() => undefined));
+  }
+  if (id === 'workspaces') {
+    return new WorkspacesInstance(name, sources.savedWorkspaces ?? (() => null));
+  }
   const parse = OPTION_PARSERS[id];
-  const Instance =
-    id === 'bases'
-      ? BasesInstance
-      : id === 'switcher'
-        ? SwitcherInstance
-        : id === 'page-preview'
-          ? PagePreviewInstance
-          : CorePluginInstance;
+  const Instance = INSTANCE_CLASSES[id] ?? CorePluginInstance;
   return new Instance(id, name, () => (parse ? { ...parse(source(id)) } : {}));
 }
 

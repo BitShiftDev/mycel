@@ -25,7 +25,10 @@
     "wave": 1,
     "group": "Dateien",
     "meaning": "Ordner",
-    "idea": "Ordner mit Reiter links"
+    "idea": "Ordner mit Reiter links",
+    "aliases": [
+      "folder-closed"
+    ]
   },
   "folder-open": {
     "wave": 1,
@@ -96,7 +99,10 @@
     "wave": 1,
     "group": "Dateien",
     "meaning": "Extern öffnen",
-    "idea": "offener Kasten, Pfeil nach oben rechts hinaus"
+    "idea": "offener Kasten, Pfeil nach oben rechts hinaus",
+    "aliases": [
+      "square-arrow-out-up-right"
+    ]
   },
   "link": {
     "wave": 1,
@@ -330,7 +336,8 @@
     "meaning": "Einstellungen",
     "idea": "Zahnrad mit sechs Zähnen und Nabe",
     "aliases": [
-      "gear"
+      "gear",
+      "cog"
     ]
   },
   "palette": {
@@ -438,7 +445,8 @@
     "meaning": "Neu laden",
     "idea": "zwei Halbkreise im Uhrzeigersinn mit Pfeilen",
     "aliases": [
-      "sync"
+      "sync",
+      "refresh-ccw"
     ]
   },
   "history": {
@@ -1367,5 +1375,149 @@
     "group": "Kalender",
     "meaning": "Termin abgesagt",
     "idea": "Kalenderblatt mit Kreuz"
+  },
+  "blocks": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Bausteine",
+    "idea": "drei Bausteine, einer obenauf"
+  },
+  "package": {
+    "wave": 5,
+    "group": "Dateien",
+    "meaning": "Paket",
+    "idea": "Karton von vorn mit Deckel und Klebestreifen"
+  },
+  "chart-pie": {
+    "wave": 5,
+    "group": "Status",
+    "meaning": "Anteile",
+    "idea": "Kreis mit drei Tortenstücken"
+  },
+  "crosshair": {
+    "wave": 5,
+    "group": "Bearbeiten",
+    "meaning": "Ziel, Fadenkreuz",
+    "idea": "Kreis mit Strichen nach außen und Punkt in der Mitte"
+  },
+  "flag": {
+    "wave": 5,
+    "group": "Status",
+    "meaning": "Markieren, Priorität",
+    "idea": "Mast mit eingekerbter Fahne"
+  },
+  "fold-vertical": {
+    "wave": 5,
+    "group": "Navigation",
+    "meaning": "Zusammenklappen",
+    "idea": "zwei Winkel zeigen auf eine Linie"
+  },
+  "unfold-vertical": {
+    "wave": 5,
+    "group": "Navigation",
+    "meaning": "Aufklappen",
+    "idea": "zwei Winkel zeigen von einer Linie weg"
+  },
+  "gauge": {
+    "wave": 5,
+    "group": "Status",
+    "meaning": "Leistung, Messwert",
+    "idea": "Tachobogen mit Zeiger"
+  },
+  "hand-heart": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Unterstützen",
+    "idea": "Herz über einer offenen Hand"
+  },
+  "pause": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Anhalten",
+    "idea": "zwei stehende Balken"
+  },
+  "circle-play": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Abspielen",
+    "idea": "Kreis mit Dreieck",
+    "aliases": [
+      "play-circle"
+    ]
+  },
+  "timer": {
+    "wave": 5,
+    "group": "Kalender",
+    "meaning": "Stoppuhr",
+    "idea": "Uhr mit Drücker oben"
+  },
+  "bug": {
+    "wave": 5,
+    "group": "Status",
+    "meaning": "Fehler suchen",
+    "idea": "Käfer mit Fühlern und sechs Beinen"
+  },
+  "workflow": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Ablauf",
+    "idea": "Kasten führt über einen Knick zum nächsten"
+  },
+  "brush": {
+    "wave": 5,
+    "group": "Bearbeiten",
+    "meaning": "Pinsel, Gestaltung",
+    "idea": "schräger Pinsel mit Farbtropfen"
+  },
+  "bold": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Fett",
+    "idea": "Buchstabe B",
+    "aliases": [
+      "bold-glyph"
+    ]
+  },
+  "italic": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Kursiv",
+    "idea": "schräges I mit Serifen",
+    "aliases": [
+      "italic-glyph"
+    ]
+  },
+  "log-in": {
+    "wave": 5,
+    "group": "Arbeitsbereich",
+    "meaning": "Anmelden",
+    "idea": "Pfeil in eine Tür"
+  },
+  "file-down": {
+    "wave": 5,
+    "group": "Dateien",
+    "meaning": "Datei herunterladen",
+    "idea": "Blatt mit Pfeil nach unten"
+  },
+  "file-up": {
+    "wave": 5,
+    "group": "Dateien",
+    "meaning": "Datei hochladen",
+    "idea": "Blatt mit Pfeil nach oben"
+  },
+  "forward": {
+    "wave": 5,
+    "group": "Navigation",
+    "meaning": "Weiterleiten",
+    "idea": "Pfeil in einem Bogen nach rechts"
+  },
+  "circle-pause": {
+    "wave": 5,
+    "group": "Inhalt",
+    "meaning": "Pausieren",
+    "idea": "Kreis mit zwei stehenden Strichen",
+    "aliases": [
+      "pause-circle"
+    ]
   }
 }

@@ -31,12 +31,15 @@ export function renderMatches(
   if (cursor < text.length) el.append(document.createTextNode(text.slice(cursor)));
 }
 
-/** {@link renderMatches} mit den Treffern eines Suchergebnisses. */
+/**
+ * {@link renderMatches} mit den Treffern eines Suchergebnisses. Ohne Ergebnis bleibt der Text ohne
+ * Hervorhebung; Quick Switcher++ übergibt `null`, solange niemand sucht.
+ */
 export function renderResults(
   el: HTMLElement,
   text: string,
-  result: SearchResult,
+  result: SearchResult | null,
   offset = 0,
 ): void {
-  renderMatches(el, text, result.matches, offset);
+  renderMatches(el, text, result?.matches ?? null, offset);
 }

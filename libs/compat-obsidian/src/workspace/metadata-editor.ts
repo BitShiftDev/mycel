@@ -19,6 +19,7 @@ export interface RenderedProperty {
  */
 export class MetadataEditorView {
   readonly #rows = new WeakMap<HTMLElement, RenderedProperty>();
+  readonly #detached = new Map<string, HTMLElement>();
 
   constructor(
     readonly owner: MarkdownView,
@@ -50,16 +51,16 @@ export class MetadataEditorView {
     return scope.querySelector<HTMLElement>('.metadata-container');
   }
 
-  get contentEl(): HTMLElement | null {
-    return this.#find('.metadata-content');
+  get contentEl(): HTMLElement {
+    return this.#findOrDetached('metadata-content', 'div');
   }
 
-  get propertyListEl(): HTMLElement | null {
-    return this.#find('.metadata-properties');
+  get propertyListEl(): HTMLElement {
+    return this.#findOrDetached('metadata-properties', 'div');
   }
 
-  get addPropertyButtonEl(): HTMLElement | null {
-    return this.#find('.metadata-add-button');
+  get addPropertyButtonEl(): HTMLElement {
+    return this.#findOrDetached('metadata-add-button', 'button');
   }
 
   get rendered(): RenderedProperty[] {
@@ -67,8 +68,20 @@ export class MetadataEditorView {
     return [...rows].filter((row) => row.dataset['propertyKey']).map((row) => this.#row(row));
   }
 
-  #find(selector: string): HTMLElement | null {
-    return this.containerEl?.querySelector<HTMLElement>(selector) ?? null;
+  /**
+   * Das Element mit dieser Klasse, ohne gezeichnete Eigenschaften ein loses: Plugins hängen es
+   * ungeprüft um oder hören darauf (Metadata Menu).
+   */
+  #findOrDetached(className: string, tag: 'div' | 'button'): HTMLElement {
+    const drawn = this.containerEl?.querySelector<HTMLElement>(`.${className}`);
+    if (drawn) return drawn;
+    let detached = this.#detached.get(className);
+    if (!detached) {
+      detached = this.owner.contentEl.ownerDocument.createElement(tag);
+      detached.className = className;
+      this.#detached.set(className, detached);
+    }
+    return detached;
   }
 
   #row(containerEl: HTMLElement): RenderedProperty {

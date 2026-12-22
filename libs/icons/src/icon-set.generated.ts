@@ -29,6 +29,10 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M6 10.5a6 6 0 0 1 12 0c0 5 1.5 6.5 2.5 6.5h-17C4.5 17 6 15.5 6 10.5Z"/><path d="M10 20a2.3 2.3 0 0 0 4 0"/><path d="M12 2.5v2"/>',
   'bell-off':
     '<path d="M6 10.5a6 6 0 0 1 12 0c0 5 1.5 6.5 2.5 6.5h-17C4.5 17 6 15.5 6 10.5Z"/><path d="M10 20a2.3 2.3 0 0 0 4 0"/><path d="M12 2.5v2"/><path d="M3 3l18 18"/>',
+  blocks:
+    '<rect x="8" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
+  bold:
+    '<path d="M7 4h5.5a4 4 0 0 1 0 8H7Z"/><path d="M7 12h6.5a4 4 0 0 1 0 8H7Z"/>',
   'book-open':
     '<path d="M12 6.5C10 5 7.5 4.5 3 4.5v14c4.5 0 7 .5 9 2 2-1.5 4.5-2 9-2v-14c-4.5 0-7 .5-9 2Z"/><path d="M12 6.5v14"/>',
   bookmark:
@@ -39,6 +43,10 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M8 3.5H5.5v17H8"/><path d="M16 3.5h2.5v17H16"/>',
   'bring-to-front':
     '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10.5 7V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h3"/><path d="M13.5 17v3a1.5 1.5 0 0 0 1.5 1.5h5a1.5 1.5 0 0 0 1.5-1.5v-5a1.5 1.5 0 0 0-1.5-1.5h-3"/>',
+  brush:
+    '<path d="M20.5 3.5L11 13"/><path d="M10 12.5c-2.6-.4-4.4 1-4.9 3.6-.3 1.7-1 2.9-2.4 3.6 3.6 1.7 10.2 1 10.3-4.2Z"/>',
+  bug:
+    '<path d="M12 8a5 5 0 0 1 5 5v3a5 5 0 0 1-10 0v-3a5 5 0 0 1 5-5Z"/><path d="M9.5 8.5L7.5 4"/><path d="M14.5 8.5l2-4.5"/><path d="M7 14.5H3"/><path d="M17 14.5h4"/><path d="M7.8 19l-3.3 2.5"/><path d="M16.2 19l3.3 2.5"/><path d="M12 13v8"/>',
   calendar:
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 10h18"/>',
   'calendar-check':
@@ -55,6 +63,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 10h18"/><path d="M7 15.5h10"/><path d="M7 13.5v4"/><path d="M17 13.5v4"/>',
   'calendar-x':
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 10h18"/><path d="M10 13.5l4 4"/><path d="M14 13.5l-4 4"/>',
+  'chart-pie':
+    '<circle cx="12" cy="12" r="9"/><path d="M12 3v9"/><path d="M12 12l7.4 5.1"/><path d="M12 12l-8.5 3"/>',
   check:
     '<path d="M4 12.5l5 5L20 6.5"/>',
   'check-check':
@@ -89,6 +99,10 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.25c-.7.35-1.1.9-1.1 1.65v.6"/><circle cx="12" cy="17" r="0.5"/>',
   'circle-minus':
     '<circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/>',
+  'circle-pause':
+    '<circle cx="12" cy="12" r="9"/><path d="M10 9v6"/><path d="M14 9v6"/>',
+  'circle-play':
+    '<circle cx="12" cy="12" r="9"/><path d="M10 8.2v7.6l6-3.8Z"/>',
   'circle-plus':
     '<circle cx="12" cy="12" r="9.5"/><path d="M12 8v8"/><path d="M8 12h8"/>',
   'circle-x':
@@ -119,6 +133,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M8 16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M14 11v6"/><path d="M11 14h6"/>',
   'corner-down-right':
     '<path d="M4 4v7a4 4 0 0 0 4 4h12"/><path d="M15 10l5 5-5 5"/>',
+  crosshair:
+    '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="0.5"/><path d="M12 2.5V6"/><path d="M12 18v3.5"/><path d="M2.5 12H6"/><path d="M18 12h3.5"/>',
   database:
     '<path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0"/><path d="M4 6v12a8 3 0 0 0 16 0V6"/><path d="M4 12a8 3 0 0 0 16 0"/>',
   download:
@@ -141,6 +157,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M19 10V8l-6-6H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h3"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><circle cx="16" cy="16" r="5"/><path d="M16 13.5V16l1.8 1.2"/>',
   'file-code':
     '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M10 12.5 7.75 15 10 17.5"/><path d="M14 12.5l2.25 2.5-2.25 2.5"/>',
+  'file-down':
+    '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M12 11.5v7"/><path d="M9 15.5l3 3 3-3"/>',
   'file-markdown':
     '<path d="M5 11V4a2 2 0 0 1 2-2h6l6 6v12a2 2 0 0 1-2 2h-.5"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M3 21v-7l3 3.5 3-3.5v7"/><path d="M13 14v7"/><path d="M10.75 18.75 13 21l2.25-2.25"/>',
   'file-output':
@@ -161,8 +179,14 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M9 13h6"/><path d="M9 17h6"/>',
   'file-type':
     '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M8.5 12h7"/><path d="M12 12v6.5"/>',
+  'file-up':
+    '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18.5v-7"/><path d="M9 14.5l3-3 3 3"/>',
   files:
     '<path d="M15 2.5h-5a2 2 0 0 0-2 2V16a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V8Z"/><path d="M15 2.5V7a1 1 0 0 0 1 1h4.5"/><path d="M4.5 7.5v12a2 2 0 0 0 2 2H15"/>',
+  flag:
+    '<path d="M5 3v18"/><path d="M5 4.5h14L15.5 9l3.5 4.5H5"/>',
+  'fold-vertical':
+    '<path d="M4 12h16"/><path d="M8 4l4 4 4-4"/><path d="M8 20l4-4 4 4"/>',
   folder:
     '<path d="M3 18V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   'folder-input':
@@ -175,8 +199,12 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M4 3v12.5a2 2 0 0 0 2 2h3"/><path d="M4 7.5h5"/><path d="M11 10V5a1 1 0 0 1 1-1h2.5l1.5 2h4a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1Z"/><path d="M11 20v-5a1 1 0 0 1 1-1h2.5l1.5 2h4a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1Z"/>',
   footnote:
     '<path d="M3.5 6.5h11"/><circle cx="18" cy="5" r="0.5"/><path d="M3.5 11h17"/><path d="M3.5 15.5h5"/><circle cx="4" cy="19.5" r="0.5"/><path d="M7.5 19.5h13"/>',
+  forward:
+    '<path d="M14.5 4.5l6 6-6 6"/><path d="M20.5 10.5H10a6.5 6.5 0 0 0-6.5 6.5v2.5"/>',
   funnel:
     '<path d="M3 4.5h18l-7 8.5v6l-4 2v-8Z"/>',
+  gauge:
+    '<path d="M4 18.5a9.2 9.2 0 1 1 16 0"/><path d="M12 14l4.2-4.8"/><circle cx="12" cy="14" r="0.5"/>',
   'git-branch':
     '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 8.5v7"/><path d="M18 8.5a7 7 0 0 1-7 7H8.5"/>',
   globe:
@@ -191,6 +219,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
   group:
     '<path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M13 11h3a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-3"/>',
+  'hand-heart':
+    '<path d="M12 11L8 7a2.5 2.5 0 0 1 4-3 2.5 2.5 0 0 1 4 3Z"/><path d="M3 14h4l3.5 2H14a1.5 1.5 0 0 1 0 3h-3.5"/><path d="M15 17.5l4.3-2.2a1.4 1.4 0 0 1 1.3 2.5L14 21.5H8.5L3 19.5"/>',
   'hard-drive':
     '<path d="M3 14l2.5-8.2A2 2 0 0 1 7.4 4.4h9.2a2 2 0 0 1 1.9 1.4L21 14"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="17" r="1"/><path d="M12 17h5"/>',
   hash:
@@ -211,6 +241,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/><path d="M5 3h3a4 4 0 0 1 4 4v8"/><path d="M8.5 11.5 12 15l3.5-3.5"/>',
   info:
     '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.75" r="0.5"/>',
+  italic:
+    '<path d="M10 4h8"/><path d="M6 20h8"/><path d="M14 4l-4 16"/>',
   keyboard:
     '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 9.5h1"/><path d="M9.67 9.5h1"/><path d="M13.33 9.5h1"/><path d="M17 9.5h1"/><path d="M8 14.5h8"/>',
   layers:
@@ -249,6 +281,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<circle cx="4.5" cy="5.5" r="0.5"/><path d="M8.5 5.5h12"/><circle cx="8.5" cy="12" r="0.5"/><path d="M12.5 12h8"/><circle cx="12.5" cy="18.5" r="0.5"/><path d="M16.5 18.5h4"/>',
   'loader-circle':
     '<path d="M21 12a9 9 0 1 1-9-9"/>',
+  'log-in':
+    '<path d="M13 3.5h5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-5"/><path d="M3 12h11"/><path d="M10 8l4 4-4 4"/>',
   'map-pin':
     '<path d="M12 21.5s7-6 7-11.5a7 7 0 0 0-14 0c0 5.5 7 11.5 7 11.5Z"/><circle cx="12" cy="10" r="2.5"/>',
   maximize:
@@ -265,6 +299,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M12 2.5v19"/><path d="M2.5 12h19"/><path d="M9.5 5 12 2.5 14.5 5"/><path d="M9.5 19l2.5 2.5 2.5-2.5"/><path d="M5 9.5 2.5 12 5 14.5"/><path d="M19 9.5l2.5 2.5-2.5 2.5"/>',
   network:
     '<rect x="9" y="2.5" width="6" height="5" rx="1.5"/><rect x="2.5" y="16.5" width="6" height="5" rx="1.5"/><rect x="15.5" y="16.5" width="6" height="5" rx="1.5"/><path d="M12 7.5V12"/><path d="M5.5 16.5V14a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2.5"/>',
+  package:
+    '<path d="M4 9h16v11H4Z"/><path d="M4 9l2.5-5h11L20 9"/><path d="M12 4v5"/><path d="M9 13h6"/>',
   paintbrush:
     '<path d="M20.5 3.5 15.1 8.9"/><path d="M15.56 11.56L12.44 8.44L9.94 10.94L13.06 14.06Z"/><path d="M9.94 10.94Q5.5 14 3.5 20.5Q10 19 13.06 14.06"/>',
   palette:
@@ -275,6 +311,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
   paperclip:
     '<path d="M20.33 10.35L13.9 18.01A5 5 0 0 1 6.24 11.58L11.38 5.46A3 3 0 0 1 15.98 9.31L11.16 15.06"/>',
+  pause:
+    '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
   'pen-line':
     '<path d="M4 20.5l.9-3.9L15.5 6a2.1 2.1 0 0 1 3 3L7.9 19.6Z"/><path d="M12.5 20.5h8"/>',
   pencil:
@@ -371,6 +409,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M12 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h7"/><path d="M19.5 7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5"/><path d="M16 4.5v15"/><path d="M14 4.5h4"/><path d="M14 19.5h4"/>',
   'text-wrap':
     '<path d="M3 6h18"/><path d="M3 12h14.5a3 3 0 0 1 0 6H13"/><path d="M15 16l-2 2 2 2"/><path d="M3 18h6"/>',
+  timer:
+    '<circle cx="12" cy="14" r="7.5"/><path d="M9.5 2.5h5"/><path d="M12 2.5v4"/><path d="M12 10v4l2.5 2"/>',
   trash:
     '<path d="M3.5 6h17"/><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6"/><path d="M5.5 6l1.1 14.2a2 2 0 0 0 2 1.8h6.8a2 2 0 0 0 2-1.8L18.5 6"/>',
   'trash-2':
@@ -381,10 +421,14 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M5 7V4.5h14V7"/><path d="M12 4.5v15"/><path d="M9.5 19.5h5"/>',
   'undo-2':
     '<path d="M8.5 4.5L4 9l4.5 4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  'unfold-vertical':
+    '<path d="M4 12h16"/><path d="M8 7.5l4-4 4 4"/><path d="M8 16.5l4 4 4-4"/>',
   upload:
     '<path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
   vault:
     '<rect x="3" y="3" width="18" height="16" rx="2"/><circle cx="12" cy="11" r="4"/><path d="M12 11l2.5-2.5"/><path d="M7 19v2"/><path d="M17 19v2"/>',
+  workflow:
+    '<rect x="3" y="3" width="8" height="7" rx="1.5"/><rect x="13" y="14" width="8" height="7" rx="1.5"/><path d="M7 10v7.5h6"/>',
   wrench:
     '<path d="M17.95 7.55L20.87 6.88A5 5 0 0 1 13.93 12.55L6.84 19.64A1.75 1.75 0 0 1 4.36 17.16L11.45 10.07A5 5 0 0 1 17.12 3.13L16.45 6.05"/>',
   x:
@@ -405,6 +449,7 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   'align-left': 'text-align-start',
   'align-right': 'text-align-end',
   'arrow-up-circle': 'circle-arrow-up',
+  'bold-glyph': 'bold',
   'box-select': 'square-dashed',
   'bracket-glyph': 'brackets',
   'bullet-list-glyph': 'list',
@@ -419,6 +464,7 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   'code-2': 'code-xml',
   'code-glyph': 'code',
   'code-square': 'square-code',
+  cog: 'settings',
   columns: 'columns-2',
   cross: 'x',
   'cross-in-box': 'square-x',
@@ -430,6 +476,7 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   'file-chart-pie': 'file-presentation',
   'file-plus-2': 'file-plus-corner',
   filter: 'funnel',
+  'folder-closed': 'folder',
   gear: 'settings',
   grid: 'grid-3x3',
   'grid-3-x-3': 'grid-3x3',
@@ -442,6 +489,7 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   indent: 'list-indent-increase',
   'indent-decrease': 'list-indent-decrease',
   'indent-increase': 'list-indent-increase',
+  'italic-glyph': 'italic',
   'kanban-square': 'square-kanban',
   'layers-3': 'layers',
   'link-2': 'link-horizontal',
@@ -453,20 +501,24 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   'note-glyph': 'file-text',
   'number-list-glyph': 'list-ordered',
   outdent: 'list-indent-decrease',
+  'pause-circle': 'circle-pause',
   'pen-box': 'square-pen',
   'pen-square': 'square-pen',
+  'play-circle': 'circle-play',
   'plus-circle': 'circle-plus',
   'plus-square': 'square-plus',
   'plus-with-circle': 'circle-plus',
   'price-tag-glyph': 'tag',
   'quote-glyph': 'quote',
   redo: 'redo-2',
+  'refresh-ccw': 'refresh-cw',
   reset: 'rotate-ccw',
   rows: 'rows-2',
   sidebar: 'panel-left',
   'sidebar-left': 'panel-left',
   'sidebar-right': 'panel-right',
   'sigma-square': 'square-sigma',
+  'square-arrow-out-up-right': 'external-link',
   stars: 'sparkles',
   sync: 'refresh-cw',
   'terminal-square': 'square-terminal',

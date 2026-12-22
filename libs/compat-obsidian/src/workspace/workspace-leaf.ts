@@ -1,6 +1,5 @@
 import type { WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel/api-v2';
 import type { App } from '../api/app';
-import { notSupported } from '../api/not-supported';
 import type { TFile } from '../vault/files';
 import { internalViewOf } from './internal-view';
 import { setLeafApp } from './leaf-context';
@@ -35,6 +34,8 @@ export interface LeafOwner {
   /** Wurzel des Tabs im Workspace-Baum: Hauptbereich, Seitenleiste oder eigenes Fenster. */
   rootOf(leaf: LeafRuntime): WorkspaceItem;
   containerOf(leaf: LeafRuntime): WorkspaceContainer;
+  /** Zeigt eine View, die ein Plugin selbst erzeugt hat. */
+  openView(leaf: LeafRuntime, view: View): Promise<void>;
 }
 
 /** Platzhalter, solange der Tab noch keine View hat; Plugins erwarten immer eine. */
@@ -149,7 +150,7 @@ export class WorkspaceLeaf extends WorkspaceItem {
     };
   }
 
-  async setViewState(viewState: ViewState, _eState?: unknown): Promise<void> {
+  async setViewState(viewState: ViewState, eState?: unknown): Promise<void> {
     // Plugins halten Tabs über das Schließen hinaus fest (Markmind setzt beim Entladen noch den
     // Zustand); ein geschlossener Tab nimmt nichts mehr an, statt zu werfen.
     if (!this.#leaf.workspace.isOpen(this.#leaf)) return;
@@ -162,6 +163,7 @@ export class WorkspaceLeaf extends WorkspaceItem {
     if (viewState.active && this.#leaf.workspace.isOpen(this.#leaf)) {
       this.#owner.setActiveLeaf(this);
     }
+    if (eState && this.#leaf.workspace.isOpen(this.#leaf)) this.setEphemeralState(eState);
   }
 
   /** Öffnet eine Datei in diesem Tab mit der View, die für ihre Endung registriert ist. */
@@ -174,22 +176,44 @@ export class WorkspaceLeaf extends WorkspaceItem {
     // eben angelegte Notiz muss dafür schon im Index stehen.
     const pending = this.#owner.pendingMetadata(file);
     if (pending) await pending;
-    await this.setViewState({
-      type,
-      state: { ...openState.state, file: file.path },
-      active: openState.active ?? true,
-    });
+    await this.setViewState(
+      {
+        type,
+        state: { ...openState.state, file: file.path },
+        active: openState.active ?? true,
+      },
+      openState.eState,
+    );
   }
 
-  open(_view: View): Promise<View> {
-    return notSupported('WorkspaceLeaf.open');
+  /**
+   * Zeigt eine selbst erzeugte View in diesem Tab statt über ihren registrierten Typ (Mind Map).
+   * Beim nächsten Start stellt Mycel sie über `getViewType()` wieder her.
+   */
+  async open(view: View): Promise<View> {
+    await this.#owner.openView(this.#leaf, view);
+    return view;
   }
 
+  /** Inoffiziell (Stufe 3): Breite und Höhe des Tabs. */
+  get width(): number {
+    return this.#leaf.containerEl.clientWidth;
+  }
+
+  get height(): number {
+    return this.#leaf.containerEl.clientHeight;
+  }
+
+  /**
+   * Ob die View noch nicht da ist. Mycel lädt Tabs nicht erst beim Ansehen, aber zwischen dem
+   * Anlegen des Tabs und seiner View vergeht ein Moment; Plugins, die nach der ersten echten Notiz
+   * suchen, warten dann auf das nächste `layout-change` (Media Extended).
+   */
   get isDeferred(): boolean {
-    return false;
+    return this.#leaf.isAwaitingView;
   }
 
-  /** Mycel lädt Tabs nicht verzögert; es gibt nichts nachzuladen. */
+  /** Wartet, bis die View da ist; angestoßen ist sie immer schon. */
   async loadIfDeferred(): Promise<void> {
     await this.#leaf.whenIdle();
   }

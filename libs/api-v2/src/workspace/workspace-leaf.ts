@@ -18,6 +18,7 @@ export class WorkspaceLeaf {
   private currentView: WorkspaceView | null = null;
   /** Kette der View-Wechsel dieses Tabs; es läuft nie mehr als einer gleichzeitig. */
   private queue: Promise<void> = Promise.resolve();
+  private pendingSwitches = 0;
   /** Dokument, in dem der Tab zuletzt hing; ändert sich beim Wechsel in ein anderes Fenster. */
   private document: Document;
 
@@ -94,9 +95,19 @@ export class WorkspaceLeaf {
     return this.queue;
   }
 
+  /**
+   * Ob der Tab noch auf die View wartet, die sein Zustand schon nennt: `getLeavesOfType` findet ihn
+   * bereits unter dem neuen Typ, {@link view} liefert aber noch die alte View oder keine.
+   */
+  get isAwaitingView(): boolean {
+    if (!this.currentView) return true;
+    return this.pendingSwitches > 0 && this.currentView.getViewType() !== this.model.view.type;
+  }
+
   /** Nur für den Workspace: reiht einen View-Wechsel ein. */
   enqueue(task: () => Promise<void>): Promise<void> {
-    const result = this.queue.then(task);
+    this.pendingSwitches++;
+    const result = this.queue.then(task).finally(() => this.pendingSwitches--);
     this.queue = result.catch(() => undefined);
     return result;
   }

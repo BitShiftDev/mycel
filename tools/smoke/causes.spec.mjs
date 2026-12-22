@@ -76,6 +76,7 @@ describe('causeOfMessage', () => {
     ['onload() warf: Error: dataview is not avaliable!', 'einrichtung'],
     ['Error: ENOENT: ".obsidian/plugins/x/custom.css" fehlt.', 'einrichtung'],
     ['ERROR Error: Local database is not ready yet.', 'einrichtung'],
+    ['Error: Cannot find the file "Home.md" to use as the homepage.', 'einrichtung'],
     ['Xournal++ Error:Command failed: xournalpp --version', 'extern'],
     ['Error: Quip API token has not been set', 'extern'],
     ['Das Modell konnte nicht heruntergeladen werden. Prüfe deine Internetverbindung.', 'netzwerk'],

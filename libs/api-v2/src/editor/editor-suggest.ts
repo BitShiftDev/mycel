@@ -126,19 +126,32 @@ export class EditorSuggestRegistry {
     }
     const others = typed ? this.providers().filter((provider) => provider !== current) : [];
     for (const provider of current ? [current, ...others] : others) {
-      const trigger = this.triggerOf(provider, view, selection.head);
-      if (!trigger) continue;
-      if (this.active && this.active.provider !== provider) this.active.provider.close();
-      this.active = { provider, view };
-      const context: EditorSuggestContext = { ...trigger, view };
-      try {
-        provider.open(context, () => anchorAt(view.editorView, trigger.from));
-      } catch (error) {
-        console.error('Vorschlagsliste konnte nicht öffnen:', error);
-      }
-      return;
+      if (this.openAt(provider, view, selection.head)) return;
     }
     if (current) this.close(view);
+  }
+
+  /**
+   * Fragt genau diesen Anbieter an der Cursorstelle, auch ohne Eingabe davor, etwa für einen Befehl
+   * „Vorschläge zeigen“. @returns ob er ausgelöst hat.
+   */
+  trigger(provider: EditorSuggestProvider, view: MarkdownView): boolean {
+    const { head } = view.editorView.state.selection.main;
+    return view.getMode() === 'source' && this.openAt(provider, view, head);
+  }
+
+  private openAt(provider: EditorSuggestProvider, view: MarkdownView, cursor: number): boolean {
+    const trigger = this.triggerOf(provider, view, cursor);
+    if (!trigger) return false;
+    if (this.active && this.active.provider !== provider) this.active.provider.close();
+    this.active = { provider, view };
+    const context: EditorSuggestContext = { ...trigger, view };
+    try {
+      provider.open(context, () => anchorAt(view.editorView, trigger.from));
+    } catch (error) {
+      console.error('Vorschlagsliste konnte nicht öffnen:', error);
+    }
+    return true;
   }
 
   /** Die CodeMirror-Erweiterung für einen Editor; `MarkdownView` hängt sie selbst ein. */
