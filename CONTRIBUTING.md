@@ -227,6 +227,14 @@ env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x
 
 ## Eine Version veröffentlichen
 
+1. Per Pull Request die Version in `package.json`, `package-lock.json` und README anheben, im
+   CHANGELOG den Abschnitt „Unveröffentlicht“ mit Version und Datum versehen und
+   `.github/release-notes.md` anpassen.
+2. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
+   Tags `v*` lassen sich weder verschieben noch löschen; scheitert einer, braucht es eine neue Nummer.
+3. Den Commit auf `main` taggen und nur den Tag pushen (`git push origin v0.2.0`).
+4. Den Release-Entwurf mit `npm run release:sign` signieren, dann veröffentlichen.
+
 Ein Tag `v*` baut die Pakete und legt einen Release-Entwurf an (`.github/workflows/package.yml`).
 Vor dem Veröffentlichen kommt die signierte Update-Datei dazu. Den Schlüssel dafür hat nur der
 Herausgeber auf seinem Rechner, GitHub kennt ihn nicht: Wer nur das GitHub-Konto übernimmt, kann so
