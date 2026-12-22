@@ -7,6 +7,7 @@ import {
   type VaultEntry,
   type VaultEvent,
 } from '@mycel/core';
+import { focusEditor } from '../editor/focus-editor';
 import type { HoverParent } from '../hover/hover-links';
 import { Keymap } from '../keymap/keymap';
 import { toDisposable } from '../lifecycle/disposable';
@@ -859,7 +860,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   private async createNote(folder: VaultFolder): Promise<void> {
     const file = await this.options.actions.operations.createNote(folder);
     this.reveal(file.path);
-    await this.leaf.workspace.showFile(file.path);
+    focusEditor(await this.leaf.workspace.showFile(file.path));
   }
 
   /** Seitenvorschau der Datei, wenn Strg bzw. ⌘ gedrückt ist (Bauplan 5, P2). */

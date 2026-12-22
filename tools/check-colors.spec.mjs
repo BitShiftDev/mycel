@@ -179,4 +179,29 @@ describe('mitgelieferte Themes', () => {
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  const design = customProperties(
+    readFileSync(new URL(`../${DESIGN_FILE}`, import.meta.url), 'utf8'),
+  );
+
+  // Tooltip und Fehlerleiste, wo die Flächen anders als der Akzent mit dem Modus wechseln. Die
+  // Fläche des Tooltips ist zu 90 % `--color-base-100`; mit dem Rest rechnet `resolveColor` nicht.
+  for (const mode of ['body.theme-light', 'body.theme-dark']) {
+    const vars = new Map([
+      ...palette.get('body'),
+      ...palette.get(mode),
+      ...roles.get('body'),
+      ...design.get(`${mode}:where(.mycel-design)`),
+      ...design.get('body:where(.mycel-design)'),
+    ]);
+
+    it.each([
+      ['--mycel-text-on-message', '--color-base-100'],
+      ['--mycel-text-on-error', '--background-modifier-error'],
+    ])(`neue Oberfläche, ${mode}: %s auf %s erreicht 4,5:1`, (text, background) => {
+      expect(
+        contrast(resolveColor(text, vars), resolveColor(background, vars)),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

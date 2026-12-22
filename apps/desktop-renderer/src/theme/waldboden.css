@@ -77,6 +77,8 @@ body:where(.mycel-design) {
   --text-on-accent: #1b2a21;
   /* Rot ist dagegen nur im dunklen Farbschema hell. */
   --mycel-text-on-error: var(--mono-0);
+  /* Tooltips sind im hellen Modus dunkel und umgekehrt, anders als der immer helle Bernstein. */
+  --mycel-text-on-message: var(--mono-0);
   --mycel-focus-ring-color: var(--text-accent);
 
   --radius-s: 5px;

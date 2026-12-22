@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 import {
   availableChildPath,
   childPath,
+  focusEditor,
   Keymap,
   readCurrent,
   VaultChanges,
@@ -74,7 +75,7 @@ export class FolderPageActions {
       if (script && mode === false && workspace.trailsEnabled) {
         await workspace.followFile(script.path);
       }
-      await workspace.followFile(note.path, mode);
+      focusEditor(await workspace.followFile(note.path, mode));
       this.offerUndo(context, `„${note.basename}“ angelegt.`, changes);
     });
   }

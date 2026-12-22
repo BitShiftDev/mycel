@@ -36,6 +36,7 @@ const headingLines = Array.from({ length: 6 }, (_, index) =>
 );
 const codeBlockLine = Decoration.line({ class: 'HyperMD-codeblock' });
 const quoteLine = Decoration.line({ class: 'HyperMD-quote' });
+const ruleLine = Decoration.line({ class: 'HyperMD-hr' });
 const frontmatterLine = Decoration.line({ class: 'HyperMD-frontmatter' });
 
 /** Checkbox einer Aufgabe; Klassen wie in der Leseansicht, damit Themes beide treffen. */
@@ -101,6 +102,54 @@ function addLines(
   }
 }
 
+/** Zeilen eines Zitats; in einem Zitat im Zitat zählt die Tiefe, weil die `>` verschwinden. */
+function decorateQuote(
+  state: EditorState,
+  decorations: Range<Decoration>[],
+  quote: SyntaxNode,
+): void {
+  let depth = 1;
+  for (let node = quote.parent; node; node = node.parent) {
+    if (node.name === 'Blockquote') depth++;
+  }
+  // Die Zeilenklasse des äußeren Zitats steht schon da; hier kommt nur die Tiefe dazu.
+  const line =
+    depth === 1
+      ? quoteLine
+      : Decoration.line({
+          class: 'HyperMD-quote-nested',
+          attributes: { style: `--mycel-quote-depth:${depth}` },
+        });
+  addLines(state, decorations, quote, line);
+}
+
+/** `>` samt Leerzeichen verschwindet, außer in den Zeilen, die die Auswahl berührt. */
+function decorateQuoteMark(
+  state: EditorState,
+  decorations: Range<Decoration>[],
+  mark: SyntaxNode,
+): void {
+  const line = state.doc.lineAt(mark.from);
+  if (touchesSelection(state, line.from, line.to)) return;
+  hide(decorations, mark.from, markerEnd(state, mark));
+}
+
+/**
+ * `---` wird zur Linie über die ganze Zeile. Hinter einem Listenzeichen bleibt der Text stehen, die
+ * Linie liefe sonst durch das Zeichen.
+ */
+function decorateRule(
+  state: EditorState,
+  decorations: Range<Decoration>[],
+  rule: SyntaxNode,
+): void {
+  const line = state.doc.lineAt(rule.from);
+  if (touchesSelection(state, line.from, line.to)) return;
+  if (!/^[\s>]*$/.test(state.doc.sliceString(line.from, rule.from))) return;
+  decorations.push(ruleLine.range(line.from));
+  hide(decorations, rule.from, rule.to);
+}
+
 function decorateHeading(
   state: EditorState,
   decorations: Range<Decoration>[],
@@ -149,7 +198,7 @@ function decorateTask(
   );
 }
 
-/** Ende des Listenzeichens samt dem einen Leerzeichen dahinter. */
+/** Ende eines Listen- oder Zitatzeichens samt dem einen Leerzeichen dahinter. */
 function markerEnd(state: EditorState, mark: SyntaxNode): number {
   return state.doc.sliceString(mark.to, mark.to + 1) === ' ' ? mark.to + 1 : mark.to;
 }
@@ -258,8 +307,9 @@ function decorateListMark(
 
 /**
  * Berechnet die Dekorationen der Live Preview (Bauplan 5, P1): Zeilenklassen für Überschriften,
- * Codeblöcke, Zitate und Frontmatter, dazu ausgeblendete Markierungszeichen, Punkte für
- * Aufzählungen und Checkboxen für Aufgaben. Wo die Auswahl ein Element berührt, bleibt sein Markdown sichtbar und bearbeitbar.
+ * Codeblöcke, Zitate, Trennlinien und Frontmatter, dazu ausgeblendete Markierungszeichen, Punkte
+ * für Aufzählungen und Checkboxen für Aufgaben. Wo die Auswahl ein Element berührt, bleibt sein
+ * Markdown sichtbar und bearbeitbar.
  *
  * Reine Funktion des Editorzustands, damit sie ohne DOM testbar ist.
  */
@@ -286,9 +336,19 @@ export function buildLivePreview(
         switch (name) {
           case 'FencedCode':
             addLines(state, decorations, node, codeBlockLine);
+            // Der Code selbst bleibt, wie er ist, nur die Zeichen eines Zitats darum nicht.
+            for (const mark of node.getChildren('QuoteMark')) {
+              decorateQuoteMark(state, decorations, mark);
+            }
             return false;
           case 'Blockquote':
-            addLines(state, decorations, node, quoteLine);
+            decorateQuote(state, decorations, node);
+            return;
+          case 'QuoteMark':
+            decorateQuoteMark(state, decorations, node);
+            return;
+          case 'HorizontalRule':
+            decorateRule(state, decorations, node);
             return;
           case MycelNode.Frontmatter:
             addLines(state, decorations, node, frontmatterLine);

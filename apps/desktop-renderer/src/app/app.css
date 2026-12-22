@@ -58,7 +58,7 @@
   gap: 8px;
   padding: 6px 4px 6px 12px;
   background: var(--background-modifier-error);
-  color: var(--text-on-accent);
+  color: var(--mycel-text-on-error);
 }
 
 /* Myko sitzt auf Höhe der ersten Textzeile; ohne ihn (Schalter) rückt der Text nach links. */

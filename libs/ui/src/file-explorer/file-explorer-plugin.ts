@@ -7,6 +7,7 @@ import {
   FileVisibilitySettingTab,
   HeadingRename,
   HeadingRenameSettings,
+  focusEditor,
   renameInFileExplorer,
   showNotice,
   revealInFileExplorer,
@@ -261,7 +262,7 @@ export const fileExplorerPlugin: CorePlugin = {
       async (current) => {
         const parent = activeFolder();
         const file = await actionsFor(current).operations.createNote(parent);
-        await current.showFile(file.path);
+        focusEditor(await current.showFile(file.path));
       },
       () => true,
     );

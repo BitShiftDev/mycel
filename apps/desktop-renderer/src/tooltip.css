@@ -1,8 +1,8 @@
 /*
  * Tooltips (`.tooltip`, Dienst `Tooltips` in API v2; Bauplan 9.1, Punkt 7). Sie hängen am `body`
  * des Dokuments, also auch in Popouts, und nehmen nie Mausereignisse an. Farben nur über Rollen:
- * dunkle Fläche im hellen Modus und umgekehrt, Text aus der Rolle für Schrift auf Akzentflächen,
- * die zum Hintergrund hin gedreht ist.
+ * dunkle Fläche im hellen Modus und umgekehrt, Text aus der eigenen Rolle für Schrift darauf,
+ * weil die für Akzentflächen je nach Palette in beiden Modi dunkel ist.
  */
 .tooltip {
   position: fixed;
@@ -15,7 +15,7 @@
   padding: 5px 9px;
   border-radius: var(--radius-m);
   background: var(--background-modifier-message);
-  color: var(--text-on-accent);
+  color: var(--mycel-text-on-message);
   font-size: 0.8125rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
