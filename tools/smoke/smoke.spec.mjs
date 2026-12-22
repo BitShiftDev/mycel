@@ -168,7 +168,40 @@ describe('summarize and renderMarkdown', () => {
     expect(markdown).toContain('| `Menu` | 2 | `kaputt`, `view` |');
     expect(markdown).toContain('- Fehler ohne Plugin');
     expect(markdown).toContain('| 2 | Kaputt \\| mit Strich (`kaputt`) | Nicht geladen |');
-    expect(markdown).toContain('| 3 | View (`view`) | Views öffnen nicht | 0 | 0/1 |');
+    expect(markdown).toContain(
+      '| 3 | View (`view`) | Views öffnen nicht | Laufzeitfehler ohne erkannte Ursache | 0 | 0/1 |',
+    );
+  });
+
+  it('groups the failed plugins by cause', () => {
+    const withNetwork = summarize(
+      [
+        result({ id: 'gut' }),
+        result({
+          id: 'netz',
+          errors: [{ phase: 'laden', message: 'Failed to load resource: net::ERR_FAILED' }],
+        }),
+        result({ id: 'kaputt', loaded: false, loadError: 'Error: kaputt' }),
+      ],
+      [],
+    );
+    expect(withNetwork.causes.environmentOnly).toEqual(['netz']);
+    expect(withNetwork.causes.rows.find((row) => row.cause === 'netzwerk')).toEqual({
+      cause: 'netzwerk',
+      main: ['netz'],
+      all: ['netz'],
+    });
+    const markdown = renderMarkdown(withNetwork, {
+      date: '2026-12-03',
+      apiVersion: '1.14.4',
+      source: '.cache/corpus/plugins',
+    });
+    expect(markdown).toMatch(/\| Internet \| 1 \| 1 \| `netz` \|/);
+    expect(markdown).toContain(
+      '1 Plugins scheitern nur an der Testumgebung (Internet, externe Dienste, Einrichtung); ' +
+        'ohne sie läge die Quote bei 67 %.',
+    );
+    expect(markdown).not.toContain('| Fehlende Interna |');
   });
 });
 

@@ -129,7 +129,19 @@ npm run smoke
 ```
 
 Der Bericht landet in `.cache/smoke/report.md`. Dabei läuft fremder Plugin-Code mit vollem
-Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner.
+Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner. Der Abschnitt
+„Fehlerursachen“ ordnet jedes gescheiterte Plugin einer Ursache zu (fehlende API, Interna,
+CodeMirror 5, Node, Internet, externe Dienste, View ohne Zustand …), die Regeln stehen in
+`tools/smoke/causes.mjs`.
+
+Gegen alle Plugins der Liste (rund 12.000, mehrere Stunden) lädt die Korpus-Analyse nur herunter,
+und der Smoke-Test sichert jedes Ergebnis sofort, sodass ein abgebrochener Lauf dort weitermacht:
+
+```bash
+npm run corpus -- --top 100000 --download-only --out .cache/corpus-all
+npm run build
+node tools/smoke/run.mjs --plugins .cache/corpus-all/plugins --out .cache/smoke-all --resume --concurrency 6
+```
 
 Der **Lasttest** misst gegen die Budgets aus dem Projektplan (Vault in unter 3 s nutzbar, Tippen
 unter 16 ms je Taste, Suche unter 100 ms), wie sich die App mit einem großen Vault verhält:
