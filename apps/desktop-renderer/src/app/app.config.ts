@@ -45,6 +45,7 @@ import {
   switcherPlugin,
   tagPanePlugin,
   templatesPlugin,
+  trailPlugin,
   VAULT_BRIDGE,
   vaultSwitcherPlugin,
   wordCountPlugin,
@@ -111,6 +112,8 @@ export const appConfig: ApplicationConfig = {
         // Bases für `.base`-Dateien; ebenfalls nach markdownEditorPlugin.
         basesPlugin,
         workspaceCommandsPlugin,
+        // Neue Oberfläche: Links öffnen Spalten nebeneinander.
+        trailPlugin,
         commandPalettePlugin,
         switcherPlugin,
         // Leere Tabs nennen Quick Switcher und Befehlspalette, also nach beiden.

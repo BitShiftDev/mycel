@@ -45,6 +45,7 @@ import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorContextMenu } from './editor-context-menu';
 import type { EditorSuggestRegistry } from './editor-suggest';
 import type { FoldStore } from './fold-store';
+import { linkClicks } from './link-clicks';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
 /** View-Typ für Markdown-Dateien, wie ihn Plugins mit `getLeavesOfType('markdown')` suchen. */
@@ -648,6 +649,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       this.calloutExtensions(),
       this.embedExtensions(),
       this.propertiesExtensions(),
+      this.linkExtensions(),
       this.suggestRegistry?.extensionFor(this) ?? [],
       this.contextMenu?.extensionFor(this) ?? [],
       EditorView.domEventHandlers({
@@ -687,6 +689,20 @@ export class MarkdownView extends BaseView implements HoverParent {
       renderer,
       sourcePath: () => this.currentFile?.path ?? '',
       hoverParent: this,
+    });
+  }
+
+  /**
+   * Links öffnen mit einem Klick, sobald sie als Spalte daneben aufgehen (neue Oberfläche).
+   * Klassisch setzt ein Klick den Cursor in den Link, wie bisher.
+   */
+  private linkExtensions(): Extension {
+    const renderer = this.renderer;
+    if (!renderer) return [];
+    return linkClicks({
+      renderer,
+      sourcePath: () => this.currentFile?.path ?? '',
+      enabled: () => this.leaf.workspace.trailsEnabled,
     });
   }
 

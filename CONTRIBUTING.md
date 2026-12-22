@@ -82,6 +82,11 @@ Die neue Oberfläche ordnet das DOM nur per CSS um (`apps/desktop-renderer/src/d
 `mycel-design` am `body`). Klassen und Aufbau von Workspace, Tabs und Ribbon-Leiste bleiben in beiden
 Oberflächen gleich, denn Plugins und Themes bauen darauf.
 
+Öffnet ein Klick des Nutzers eine Datei, entscheidet der Weg über die Methode am `Workspace`:
+`followFile` für alles, was von der offenen Notiz ausgeht (Links, Erwähnungen), `showFile` für
+Auswahl von außerhalb (Dateibaum, Suche). In der neuen Oberfläche bilden sie den Pfad aus Spalten,
+klassisch verhalten sich beide wie `openFileOrSystem`. Die Plugin-API nutzt immer `openFile`.
+
 ## Befehle
 
 Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketmanager ist npm.

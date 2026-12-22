@@ -32,6 +32,12 @@ export class LayoutLeaf {
   readonly type = 'leaf';
   parent: LayoutTabs;
   view: ViewState;
+  /**
+   * Kennung des Pfads, zu dem der Tab gehört, oder `null`. Tabs einer Gruppe mit derselben Kennung
+   * bilden einen Pfad: Die neue Oberfläche zeigt sie als Spalten nebeneinander, in der Reihenfolge
+   * der Tabs. Klassisch sind es gewöhnliche Tabs.
+   */
+  trail: string | null = null;
 
   constructor(
     readonly id: string,

@@ -16,8 +16,44 @@
     (dragend)="endDrag($event)"
   ></div>
 </div>
-<div class="workspace-tab-content">
+<div
+  #area
+  class="workspace-tab-content"
+  [class.mod-trail]="trail()"
+  [class.mod-trail-columns]="hasColumns()"
+  [style.--mycel-trail-share]="hasColumns() ? columnShare() : null"
+>
+  @if (trail()?.before; as leaves) {
+    @if (leaves.length > 0) {
+      <my-trail-strips
+        side="before"
+        [leaves]="leaves"
+        (click)="clickStrip($event)"
+        (auxclick)="auxClickHeader($event)"
+        (contextmenu)="openLeafMenu($event)"
+      />
+    }
+  }
   <div #content class="workspace-tab-container" [myLeafSlot]="leafIds()"></div>
+  @if (hasColumns()) {
+    <div
+      class="mycel-trail-resize-handle"
+      aria-hidden="true"
+      (pointerdown)="startColumnResize($event)"
+      (dblclick)="columnShare.set(0.5)"
+    ></div>
+  }
+  @if (trail()?.after; as leaves) {
+    @if (leaves.length > 0) {
+      <my-trail-strips
+        side="after"
+        [leaves]="leaves"
+        (click)="clickStrip($event)"
+        (auxclick)="auxClickHeader($event)"
+        (contextmenu)="openLeafMenu($event)"
+      />
+    }
+  }
   @if (dropZone(); as zone) {
     <div class="workspace-drop-overlay" [class]="'mod-' + zone"></div>
   }

@@ -11,20 +11,27 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import type { TabsSnapshot, WorkspaceLeaf } from '@mycel/api-v2';
+import { TRAIL_STRIP_CLASS, type TabsSnapshot, type WorkspaceLeaf } from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
 import { createLeafMenu } from './leaf-actions';
 import { leafMenuItems } from './leaf-menu-items';
 import { LeafSlot } from './leaf-slot';
 import { WindowControlsInset } from '../window/window-controls-inset';
 import { TabHeaderSlot } from './tab-header-slot';
+import { TrailStrips } from './trail-strips';
 import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from './tab-drag';
+
+/** So schmal lässt sich eine Spalte im Pfad ziehen. */
+const MIN_TRAIL_COLUMN_PX = 220;
 
 /**
  * Eine Tab-Gruppe: Tab-Leiste und darunter die Tabs als reines DOM. Strukturklassen wie in der
  * Theme-Doku (`workspace-tabs`, `workspace-tab-header`, `workspace-tab-container`), damit Themes
  * greifen (Bauplan 6.3); deshalb ohne View-Kapselung (Bauplan 4.1, Regel 5). Die Tab-Köpfe selbst
  * sind reines DOM aus API v2, weil Plugins sie verändern; die Gruppe hört nur auf ihre Ereignisse.
+ *
+ * In der neuen Oberfläche zeigt sie den Pfad des offenen Tabs: Spalten nebeneinander, die übrigen
+ * Tabs als Streifen daneben. Welche das sind, entscheidet der Workspace nach der Breite von hier.
  *
  * Tabs lassen sich ziehen (Bauplan 5, P1): in der Leiste umsortieren, in eine andere Gruppe legen,
  * an den Rand eines Bereichs zum Teilen und aus dem Fenster heraus in ein eigenes Fenster. Das
@@ -33,7 +40,7 @@ import { dropIndexAt, droppedOutside, dropZoneAt, TabDrag, type DropZone } from 
  */
 @Component({
   selector: 'my-tab-group',
-  imports: [LeafSlot, TabHeaderSlot, WindowControlsInset],
+  imports: [LeafSlot, TabHeaderSlot, TrailStrips, WindowControlsInset],
   templateUrl: './tab-group.html',
   styleUrl: './tab-group.css',
   encapsulation: ViewEncapsulation.None,
@@ -52,6 +59,7 @@ export class TabGroup {
 
   private readonly headerList = viewChild.required<ElementRef<HTMLElement>>('headerList');
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
+  private readonly area = viewChild.required<ElementRef<HTMLElement>>('area');
 
   /** Einfügeposition in der Leiste, solange ein Tab darüber schwebt. */
   protected readonly dropIndex = signal<number | null>(null);
@@ -59,6 +67,10 @@ export class TabGroup {
   protected readonly dropZone = signal<DropZone | null>(null);
 
   protected readonly leafIds = computed(() => this.group().leaves.map((leaf) => leaf.id));
+  protected readonly trail = computed(() => this.group().trail);
+  protected readonly hasColumns = computed(() => (this.trail()?.columns.length ?? 0) > 1);
+  /** Anteil der linken Spalte an der Breite beider. */
+  protected readonly columnShare = signal(0.5);
   protected readonly containsActiveLeaf = computed(() =>
     this.group().leaves.some((leaf) => leaf.active),
   );
@@ -67,7 +79,10 @@ export class TabGroup {
     // Die Einfügemarke sitzt an den Köpfen, die Angular nicht selbst zeichnet.
     effect(() => this.markDropPosition(this.dropIndex(), this.leafIds()));
     // Im Capture-Schritt, damit Views wie der Editor einen gezogenen Tab nicht als Text ablegen.
-    afterNextRender(() => this.listenForContentDrops());
+    afterNextRender(() => {
+      this.listenForContentDrops();
+      this.reportWidth();
+    });
   }
 
   /** Ein Klick irgendwo auf den Kopf zeigt den Tab, der Schließen-Knopf schließt ihn. */
@@ -76,6 +91,14 @@ export class TabGroup {
     if (!leaf) return;
     if (leaf.tabHeader.closeEl.contains(event.target as Node)) leaf.detach();
     else leaf.workspace.setActiveLeaf(leaf);
+  }
+
+  /** Öffnet einen Streifen; der Fokus geht mit, denn der Knopf verschwindet dabei. */
+  protected clickStrip(event: MouseEvent): void {
+    const leaf = this.leafOfEvent(event);
+    if (!leaf) return;
+    leaf.workspace.setActiveLeaf(leaf);
+    leaf.tabHeader.titleEl.focus();
   }
 
   /** Die mittlere Maustaste schließt. */
@@ -121,12 +144,14 @@ export class TabGroup {
     });
   }
 
-  /** Der Tab, zu dessen Kopf das Ziel eines Ereignisses gehört. */
+  /** Der Tab, zu dessen Kopf oder Streifen das Ziel eines Ereignisses gehört. */
   private leafOfEvent(event: Event): WorkspaceLeaf | null {
     // Ohne `instanceof`: Popouts haben eigene Konstruktoren, und Textknoten haben kein `closest`.
     const target = event.target as Node | null;
     const el = target && 'closest' in target ? (target as Element) : target?.parentElement;
-    const id = el?.closest<HTMLElement>('.workspace-tab-header')?.dataset['leafId'];
+    const id = el?.closest<HTMLElement>('.workspace-tab-header, .mycel-trail-strip')?.dataset[
+      'leafId'
+    ];
     return id ? (this.session.workspace()?.getLeafById(id) ?? null) : null;
   }
 
@@ -143,7 +168,7 @@ export class TabGroup {
     if (!this.drag.draggedLeaf(event)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    this.dropIndex.set(dropIndexAt(this.headers(), event.clientX));
+    this.dropIndex.set(this.dropIndexOf(event));
   }
 
   protected leaveHeaders(event: DragEvent): void {
@@ -162,8 +187,53 @@ export class TabGroup {
     workspace.moveLeaf(leaf, this.group().id, index);
   }
 
-  private headers(): Element[] {
-    return [...this.headerList().nativeElement.querySelectorAll(':scope > .workspace-tab-header')];
+  /** Einfügeposition unter allen Tabs; Köpfe von Streifen sind ausgeblendet und zählen nicht. */
+  private dropIndexOf(event: DragEvent): number {
+    const headers = [
+      ...this.headerList().nativeElement.querySelectorAll<HTMLElement>(
+        `:scope > .workspace-tab-header:not(.${TRAIL_STRIP_CLASS})`,
+      ),
+    ];
+    const next = headers[dropIndexAt(headers, event.clientX)]?.dataset['leafId'];
+    return next ? this.leafIds().indexOf(next) : this.leafIds().length;
+  }
+
+  /** Die Breite entscheidet, wie viele Spalten eines Pfads nebeneinander passen. */
+  private reportWidth(): void {
+    const el = this.area().nativeElement;
+    // Der Beobachter gehört zum Fenster des Elements, siehe `WindowControlsInset`.
+    const view = el.ownerDocument.defaultView;
+    if (!view?.ResizeObserver) return;
+    const observer = new view.ResizeObserver(() => {
+      const width = Math.round(el.getBoundingClientRect().width);
+      if (width > 0) this.session.workspace()?.setTabsWidth(this.group().id, width);
+    });
+    observer.observe(el);
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  /** Zieht die Grenze zwischen den beiden Spalten; ein Doppelklick macht sie gleich breit. */
+  protected startColumnResize(event: PointerEvent): void {
+    const handle = event.currentTarget as HTMLElement;
+    const { left, width } = this.content().nativeElement.getBoundingClientRect();
+    if (width === 0) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add('is-dragging');
+    const smallest = Math.min(0.5, MIN_TRAIL_COLUMN_PX / width);
+    const move = (moveEvent: PointerEvent) => {
+      const share = (moveEvent.clientX - left) / width;
+      this.columnShare.set(Math.max(smallest, Math.min(1 - smallest, share)));
+    };
+    const stop = () => {
+      handle.classList.remove('is-dragging');
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
   }
 
   private listenForContentDrops(): void {

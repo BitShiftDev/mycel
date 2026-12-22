@@ -304,6 +304,12 @@ export class MarkdownRenderService {
     return path === '' || this.metadataCache.getFirstLinkpathDest(path, sourcePath) !== null;
   }
 
+  /** Öffnet einen internen Link; Fehler landen dort, wo auch die der Leseansicht landen. */
+  openLink(linktext: string, sourcePath: string, mode: LeafMode = false): void {
+    if (!this.linkOpener) return;
+    void Promise.resolve(this.linkOpener(linktext, sourcePath, mode)).catch(this.onError);
+  }
+
   /**
    * Klicks in gerendertem Markdown: interne Links öffnen (mit Strg oder Mittelklick im neuen Tab),
    * Callouts auf- und zuklappen, Code kopieren, zu Fußnoten springen.
@@ -317,9 +323,7 @@ export class MarkdownRenderService {
       event.preventDefault();
       const linktext = internal.dataset['href'] ?? internal.getAttribute('href') ?? '';
       const mode: LeafMode = event.ctrlKey || event.metaKey || event.button === 1 ? 'tab' : false;
-      if (this.linkOpener) {
-        void Promise.resolve(this.linkOpener(linktext, sourcePath, mode)).catch(this.onError);
-      }
+      this.openLink(linktext, sourcePath, mode);
       return true;
     }
     const footnote = target.closest<HTMLAnchorElement>('a.footnote-link');

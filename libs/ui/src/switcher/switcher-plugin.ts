@@ -105,7 +105,7 @@ class SwitcherModal extends PromptModal<SwitcherItem> {
       return;
     }
     // Anhänge ohne Ansicht öffnet das Standardprogramm des Systems.
-    await this.context.workspace.openFileOrSystem(item.path, mode);
+    await this.context.workspace.showFile(item.path, mode);
   }
 
   private async createAndOpen(name: string, mode: ReturnType<typeof Keymap.isModEvent>) {
@@ -114,7 +114,7 @@ class SwitcherModal extends PromptModal<SwitcherItem> {
     try {
       const existing = vault.getFile(path);
       const file = existing ?? (await vault.create(path, ''));
-      await workspace.openFile(file.path, mode);
+      await workspace.showFile(file.path, mode);
     } catch (error) {
       report(error);
     }

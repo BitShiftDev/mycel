@@ -249,7 +249,7 @@ export const fileExplorerPlugin: CorePlugin = {
       async (current) => {
         const parent = activeFile()?.parent ?? vault.root;
         const file = await actionsFor(current).operations.createNote(parent);
-        await current.openFile(file.path);
+        await current.showFile(file.path);
       },
       () => true,
     );
@@ -280,7 +280,7 @@ export const fileExplorerPlugin: CorePlugin = {
     command('file-explorer:duplicate-file', 'Aktive Datei duplizieren', 'copy', async (current) => {
       const file = activeFile();
       const copy = file ? await actionsFor(current).duplicate(file) : null;
-      if (copy) await current.openFile(copy.path);
+      if (copy) await current.showFile(copy.path);
     });
     command('app:delete-file', 'Aktive Datei löschen', 'trash', (current) => {
       const file = activeFile();

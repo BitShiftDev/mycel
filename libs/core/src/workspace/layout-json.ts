@@ -14,6 +14,8 @@ export interface LeafJson {
   readonly id: string;
   readonly type: 'leaf';
   readonly view: ViewState;
+  /** Kennung des Pfads; fehlt bei Tabs außerhalb eines Pfads. */
+  readonly trail?: string;
 }
 
 export interface TabsJson {
@@ -135,6 +137,8 @@ export function parseLayout(json: unknown): ParsedLayout {
     for (const child of children(node)) {
       if (!isObject(child) || child['type'] !== 'leaf') throw new LayoutParseError('Tab erwartet');
       const leaf = new LayoutLeaf(id(child), result, viewState(child['view']));
+      const trail = child['trail'];
+      if (typeof trail === 'string' && trail !== '') leaf.trail = trail;
       result.children.push(leaf);
       leaves.set(leaf.id, leaf);
     }
