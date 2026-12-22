@@ -93,6 +93,30 @@ describe('Einbettung md', () => {
     expect(containerEl.children).toHaveLength(0);
   });
 
+  it('verträgt Unterklassen, deren Erweiterungen eigene Felder brauchen (TaskNotes)', async () => {
+    const app = await setup();
+    const updates = vi.fn();
+    class FieldEditor extends editorClassOf(app) {
+      options: { readonly onChange: () => void };
+      constructor(containerEl: HTMLElement) {
+        super(app, containerEl, { app, file: null });
+        this.options = { onChange: updates };
+      }
+      override buildLocalExtensions() {
+        const { onChange } = this.options;
+        return [...super.buildLocalExtensions(), EditorView.updateListener.of(onChange)];
+      }
+    }
+    const editor = new FieldEditor(document.createElement('div'));
+    editor.load();
+    expect(editor.get()).toBe('');
+    editor.set('Aufgabe');
+    expect(editor.get()).toBe('Aufgabe');
+    editor.editor.replaceRange('!', { line: 0, ch: 7 });
+    expect(updates).toHaveBeenCalled();
+    editor.unload();
+  });
+
   it('lädt die Datei in die gerenderte Einbettung', async () => {
     const app = await setup();
     const containerEl = document.createElement('div');
@@ -115,5 +139,30 @@ describe('Einbettung md', () => {
     expect(app.workspace.activeEditor).toBe(owner);
     app.workspace.activeEditor = null;
     expect(app.workspace.activeEditor).toBeNull();
+  });
+
+  it('räumt den Editor über destroy ab, auch wenn eine Unterklasse darin unload ruft', async () => {
+    const app = await setup();
+    const Base = editorClassOf(app);
+    // Wie TaskNotes: onunload → destroy → super.destroy.
+    class Field extends Base {
+      destroyed = 0;
+      override onunload(): void {
+        this.destroy();
+      }
+      override destroy(): void {
+        this.destroyed++;
+        if (this._loaded) this.unload();
+        super.destroy();
+      }
+    }
+    const containerEl = document.createElement('div');
+    const field = new Field(app, containerEl, { app, file: null, hoverPopover: null });
+    field.load();
+    expect(containerEl.childElementCount).toBe(1);
+    field.destroy();
+    expect(containerEl.childElementCount).toBe(0);
+    expect(field.destroyed).toBe(2);
+    expect(() => field.unload()).not.toThrow();
   });
 });

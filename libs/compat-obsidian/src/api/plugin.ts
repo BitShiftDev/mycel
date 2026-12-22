@@ -20,6 +20,7 @@ import { workbenchOf } from './app-context';
 import type { App } from './app';
 import { rememberSettingTab } from './app-setting';
 import type { MarkdownView } from '../workspace/markdown-view';
+import { createRibbonButton } from '../workspace/workspace-ribbon';
 import { toCommandDefinition } from './command-definition';
 import { rememberPluginCommand } from './commands';
 import { Component } from './component';
@@ -30,7 +31,6 @@ import {
   type MarkdownPostProcessor,
   type MarkdownPostProcessorContext,
 } from './markdown';
-import { setIcon } from './icons';
 import { rememberPluginView } from './view-registry';
 import { protocolHandlersOf, type ObsidianProtocolHandler } from './protocol-handlers';
 
@@ -115,12 +115,7 @@ export abstract class Plugin extends Component {
 
   addRibbonIcon(icon: string, title: string, callback: (evt: MouseEvent) => unknown): HTMLElement {
     const workbench = workbenchOf(this.app);
-    const el = createElement(workbench.document, 'div', {
-      cls: 'side-dock-ribbon-action clickable-icon',
-      attr: { 'aria-label': title, 'data-tooltip-position': 'right' },
-    });
-    setIcon(el, icon);
-    el.addEventListener('click', (evt) => callback(evt));
+    const el = createRibbonButton(workbench.document, icon, title, callback);
     registerDisposable(this, workbench.addRibbonItem(el));
     return el;
   }

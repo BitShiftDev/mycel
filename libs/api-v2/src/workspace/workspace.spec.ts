@@ -136,6 +136,28 @@ describe('Workspace', () => {
     expect(FileView.log.at(-1)).toBe('close');
   });
 
+  it('löst einen Tab aus dem Layout und hängt ihn mit derselben View zurück', async () => {
+    const { workspace, layout } = setup();
+    const leaf = workspace.getLeaf('tab');
+    await leaf.setViewState({ type: 'note', state: { file: 'eins.md' } });
+    const { view } = leaf;
+    const tabsId = layout.leaves()[0]!.parent.id;
+
+    workspace.releaseLeaf(leaf);
+    await leaf.whenIdle();
+    expect(layout.leaves()).not.toContain(leaf.model);
+    expect(workspace.isOpen(leaf)).toBe(true);
+    expect(leaf.view).toBe(view);
+
+    workspace.adoptLeaf(leaf, tabsId);
+    await leaf.whenIdle();
+    expect(layout.leaves()).toContain(leaf.model);
+    expect(workspace.getLeafById(leaf.id)).toBe(leaf);
+    expect(leaf.view).toBe(view);
+    leaf.containerEl.dispatchEvent(new Event('pointerdown'));
+    expect(workspace.activeLeaf).toBe(leaf);
+  });
+
   it('ignores detaching a leaf a second time', async () => {
     const { workspace } = setup();
     const leaf = await workspace.openFile('a.md');
@@ -321,6 +343,33 @@ describe('Workspace', () => {
     expect(errors).toEqual([]);
     expect(workspace.getActiveFile()).toBeNull();
     expect(asked).toBeGreaterThanOrEqual(before);
+  });
+
+  it('zeigt eine fertige View statt über die Registry', async () => {
+    const { workspace } = setup();
+    const leaf = await workspace.openFile('a.md');
+    const view = new FileView(leaf);
+    view.file = 'fremd.md';
+    await workspace.openView(leaf, view);
+    expect(leaf.view).toBe(view);
+    expect(leaf.containerEl.contains(view.containerEl)).toBe(true);
+    expect(leaf.getViewState()).toEqual({ type: 'note', state: { file: 'fremd.md' } });
+    expect(FileView.log).toEqual(['open', 'state a.md', 'close', 'open']);
+
+    workspace.detachLeaf(leaf);
+    const late = new FileView(leaf);
+    await workspace.openView(leaf, late);
+    expect(late.containerEl.isConnected).toBe(false);
+  });
+
+  it('hat beim Umbau des Layouts keinen aktiven Tab, statt zu werfen', async () => {
+    const { workspace, layout } = setup();
+    await workspace.openFile('a.md');
+    const seen: unknown[] = [];
+    layout.on(() => seen.push(workspace.activeLeaf));
+    await workspace.replaceLayout(WorkspaceLayout.create().toJSON());
+    expect(seen.length).toBeGreaterThan(0);
+    expect(workspace.activeLeaf).not.toBeNull();
   });
 });
 

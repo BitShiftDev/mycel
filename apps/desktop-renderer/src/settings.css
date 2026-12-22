@@ -154,11 +154,13 @@
 /*
  * Deklarative Einstellungen (seit API 1.13): anklickbare Zeilen, Unterseiten und Listen.
  */
-.setting-item.mod-clickable {
+.setting-item.mod-clickable,
+.setting-item.mod-navigable {
   cursor: pointer;
 }
 
-.setting-item.mod-clickable:hover {
+.setting-item.mod-clickable:hover,
+.setting-item.mod-navigable:hover {
   background: var(--background-modifier-hover);
 }
 
@@ -169,12 +171,14 @@
 
 .mycel-setting-value,
 .mycel-slider-value,
-.mycel-setting-chevron {
+.mycel-setting-chevron,
+.setting-item-chevron {
   color: var(--text-muted);
   font-size: 13px;
 }
 
 .mycel-setting-chevron,
+.setting-item-chevron,
 .mycel-setting-warning,
 .mycel-setting-back span:first-child,
 .mycel-setting-add button span:first-child {

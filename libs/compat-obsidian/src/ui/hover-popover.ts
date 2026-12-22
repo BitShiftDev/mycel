@@ -36,6 +36,17 @@ export interface Point {
   y: number;
 }
 
+interface PopoverParts {
+  readonly runtime?: PopoverRuntime;
+  ownState?: PopoverState;
+}
+
+/**
+ * Popover und Zustand je Instanz; außerhalb der Instanz, siehe `Component`: Hover Editor leitet
+ * seine Klasse ab, ohne den Konstruktor hier zu rufen, und baut das Fenster selbst.
+ */
+const popoverParts = new WeakMap<HoverPopover, PopoverParts>();
+
 /**
  * `HoverPopover` (Bauplan 6.2, Stufe 2): schwebende Vorschau, die ein Plugin selbst füllt, etwa
  * mit `popover.hoverEl.createDiv()`. Hülle um das Popover aus API v2; Erscheinen, Schließen und
@@ -49,8 +60,6 @@ export class HoverPopover extends Component {
   readonly hoverEl: HTMLElement;
   /** Verschachteltes Popover, etwa zu einem Link in dieser Vorschau. */
   hoverPopover: { hide(): void } | null = null;
-  readonly #runtime: PopoverRuntime;
-  #ownState: PopoverState | null = null;
 
   constructor(
     parent: HoverParent,
@@ -59,32 +68,42 @@ export class HoverPopover extends Component {
     staticPos?: Point | null,
   ) {
     super();
-    this.#runtime = new PopoverRuntime(parent, targetEl, {
+    const runtime = new PopoverRuntime(parent, targetEl, {
       ...(waitTime === undefined ? {} : { waitTime }),
       staticPos: staticPos ?? null,
       document: targetEl?.ownerDocument ?? document,
     });
+    popoverParts.set(this, { runtime });
     // Plugins erwarten diese Hülle am Elternteil, nicht das Popover aus API v2.
     parent.hoverPopover = this;
-    this.hoverEl = this.#runtime.hoverEl;
-    this.#runtime.onHide(() => {
+    this.hoverEl = runtime.hoverEl;
+    runtime.onShow(() => this.onShow());
+    runtime.onHide(() => {
       if (parent.hoverPopover === this) parent.hoverPopover = null;
       this.hoverPopover?.hide();
+      this.onHide();
       this.unload();
     });
     this.load();
   }
 
   get state(): PopoverState {
-    return this.#ownState ?? STATE_OF[this.#runtime.state];
+    const parts = popoverParts.get(this);
+    return parts?.ownState ?? STATE_OF[parts?.runtime?.state ?? 'hidden'];
   }
 
   set state(state: PopoverState) {
-    this.#ownState = state;
+    popoverParts.set(this, { ...popoverParts.get(this), ownState: state });
   }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): läuft, sobald das Popover zu sehen ist. */
+  onShow(): void {}
+
+  /** Inoffiziell (Stufe 3): läuft beim Schließen, bevor die Komponente entlädt. */
+  onHide(): void {}
 
   /** Schließt das Popover; danach ist die Komponente entladen. */
   hide(): void {
-    this.#runtime.hide();
+    popoverParts.get(this)?.runtime?.hide();
   }
 }

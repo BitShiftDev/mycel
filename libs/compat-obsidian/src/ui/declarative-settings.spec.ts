@@ -227,6 +227,25 @@ describe('deklarative Einstellungen', () => {
     expect(hide).toHaveBeenCalledOnce();
   });
 
+  it('leert einen Tab erst nach seinem hide (Periodic Notes)', async () => {
+    const { app } = await setup();
+    const parents: (Node | null)[] = [];
+    class SvelteTab extends SettingTab {
+      override display() {
+        this.containerEl.append(document.createElement('nav'));
+      }
+      override hide() {
+        super.hide();
+        parents.push(this.containerEl.firstChild?.parentNode ?? null);
+      }
+    }
+    const tab = new SvelteTab(app);
+    showSettingTab(tab);
+    hideSettingTab(tab);
+    expect(parents).toEqual([tab.containerEl]);
+    expect(tab.containerEl.childElementCount).toBe(0);
+  });
+
   it('ergänzt, entfernt und verschiebt Listeneinträge, auch per Tastatur', async () => {
     const { show } = await setup();
     const items = ['eins', 'zwei', 'drei'];

@@ -24,6 +24,7 @@ import {
   type Text,
 } from '@codemirror/state';
 import { EditorView, type Command } from '@codemirror/view';
+import { clickableTokenAt } from '@mycel/api-v2';
 import {
   Editor,
   ordered,
@@ -36,6 +37,15 @@ import {
   type EditorSelectionOrCaret,
   type EditorTransaction,
 } from './editor';
+import {
+  indentLines,
+  toggleBlockquote,
+  toggleBulletList,
+  toggleCheckList,
+  toggleFormatting,
+  toggleNumberedList,
+  type MarkdownFormatting,
+} from './editor-formatting';
 
 /** CodeMirror-Befehle hinter {@link Editor.exec}; Zustandsbefehle nehmen die View ebenso. */
 const COMMANDS: Readonly<Record<EditorCommandName, Command>> = {
@@ -58,6 +68,31 @@ const COMMANDS: Readonly<Record<EditorCommandName, Command>> = {
   unfoldAll,
 };
 
+/** Link oder Tag an einer Stelle, wie {@link CodeMirrorEditor.getClickableTokenAt} ihn liefert. */
+export interface EditorClickableToken {
+  type: 'internal-link' | 'external-link' | 'tag';
+  text: string;
+  displayText?: string;
+  start: EditorPosition;
+  end: EditorPosition;
+}
+
+/** Rechteck einer Stelle in Fensterkoordinaten. */
+export interface EditorCoords {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Zu jedem Editor, woraus er entstanden ist; für `EditorSuggest.trigger`. */
+const sources = new WeakMap<Editor, EditorViewSource>();
+
+/** Die Quelle eines Editors, in Notizen die `MarkdownView` aus API v2; nicht Teil der Plugin-API. */
+export function sourceOfEditor(editor: Editor): EditorViewSource | null {
+  return sources.get(editor) ?? null;
+}
+
 /** Woher der Editor seine CodeMirror-View bekommt; beim Wechsel ins Popout bleibt sie dieselbe. */
 export interface EditorViewSource {
   readonly editorView: EditorView;
@@ -72,15 +107,32 @@ export interface EditorViewSource {
  */
 export class CodeMirrorEditor extends Editor {
   readonly #source: EditorViewSource;
+  /**
+   * Inoffiziell (Stufe 3): die Teilansicht, der der Editor gehört; Icon Folder liest daran `file`,
+   * Metadata Menu, ob gerade eine Tabelle bearbeitet wird.
+   */
+  declare editorComponent?: unknown;
 
-  constructor(source: EditorViewSource) {
+  constructor(source: EditorViewSource, component?: unknown) {
     super();
     this.#source = source;
+    sources.set(this, source);
+    // Nicht aufzählbar: Der Verweis ist zyklisch, und Plugins kopieren Editoren.
+    Object.defineProperty(this, 'editorComponent', {
+      value: component,
+      writable: true,
+      configurable: true,
+    });
   }
 
   /** Inoffiziell (Stufe 3): die CodeMirror-View. */
   get cm(): EditorView {
     return this.#source.editorView;
+  }
+
+  /** Inoffiziell (Stufe 3): die CodeMirror-View, in die gerade getippt wird; hier immer `cm`. */
+  get activeCM(): EditorView {
+    return this.cm;
   }
 
   refresh(): void {
@@ -281,6 +333,54 @@ export class CodeMirrorEditor extends Editor {
     return range ? { from: this.offsetToPos(range.from), to: this.offsetToPos(range.to) } : null;
   }
 
+  /**
+   * Inoffiziell (Stufe 3): Rechteck einer Stelle in Fensterkoordinaten, `null` außerhalb des
+   * gezeichneten Bereichs. Editing Toolbar übergibt Zeile und Zeichen, Highlightr einen Offset.
+   */
+  coordsAtPos(pos: EditorPosition | number): EditorCoords | null {
+    const offset = typeof pos === 'number' ? pos : this.posToOffset(pos);
+    const coords = this.cm.coordsAtPos(Math.min(Math.max(offset, 0), this.#doc.length));
+    return coords && toCoords(coords);
+  }
+
+  /** Inoffiziell (Stufe 3): Link oder Tag an einer Stelle (Hover Editor, Tag Wrangler). */
+  getClickableTokenAt(pos: EditorPosition): EditorClickableToken | null {
+    const token = clickableTokenAt(this.cm.state, this.posToOffset(pos));
+    if (!token) return null;
+    const { from, to, ...rest } = token;
+    return { ...rest, start: this.offsetToPos(from), end: this.offsetToPos(to) };
+  }
+
+  /** Inoffiziell (Stufe 3): Auszeichnung an- oder ausschalten, etwa `bold` (Editing Toolbar). */
+  toggleMarkdownFormatting(type: MarkdownFormatting): void {
+    toggleFormatting(this.cm, type);
+  }
+
+  toggleBulletList(): void {
+    toggleBulletList(this.cm);
+  }
+
+  toggleNumberList(): void {
+    toggleNumberedList(this.cm);
+  }
+
+  /** Mit `cycle` hakt ein weiterer Aufruf die Aufgaben ab, statt sie zurückzunehmen. */
+  toggleCheckList(cycle?: boolean): void {
+    toggleCheckList(this.cm, cycle);
+  }
+
+  toggleBlockquote(): void {
+    toggleBlockquote(this.cm);
+  }
+
+  indentList(): void {
+    indentLines(this.cm, true);
+  }
+
+  unindentList(): void {
+    indentLines(this.cm, false);
+  }
+
   posToOffset(pos: EditorPosition): number {
     return offsetIn(this.#doc, pos);
   }
@@ -300,6 +400,10 @@ export class CodeMirrorEditor extends Editor {
     const [from, to] = ordered(change.from, change.to ?? change.from);
     return { from: this.posToOffset(from), to: this.posToOffset(to), insert: change.text };
   }
+}
+
+function toCoords({ left, right, top, bottom }: EditorCoords): EditorCoords {
+  return { left, right, top, bottom };
 }
 
 /** Offset einer Position in `doc`, begrenzt auf vorhandene Zeilen und Zeichen. */

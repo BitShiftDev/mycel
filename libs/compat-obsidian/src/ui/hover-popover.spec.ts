@@ -53,4 +53,31 @@ describe('HoverPopover', () => {
     expect(popover.state).toBe(PopoverState.Hiding);
     expect(PopoverState[PopoverState.Hiding]).toBe('Hiding');
   });
+
+  it('meldet Unterklassen Zeigen und Schließen', () => {
+    const log: string[] = [];
+    class Popover extends HoverPopover {
+      override onShow(): void {
+        log.push('zeigt');
+      }
+      override onHide(): void {
+        log.push('zu');
+      }
+    }
+    const targetEl = document.createElement('a');
+    document.body.append(targetEl);
+    const popover = new Popover({ hoverPopover: null }, targetEl);
+    vi.advanceTimersByTime(DEFAULT_WAIT_MS);
+    popover.hide();
+    expect(log).toEqual(['zeigt', 'zu']);
+  });
+
+  it('verträgt Instanzen, deren Konstruktor nicht hier gelaufen ist', () => {
+    // Hover Editor baut sein Fenster selbst und übernimmt nur den Prototyp.
+    const popover = Object.create(HoverPopover.prototype) as HoverPopover;
+    expect(popover.state).toBe(PopoverState.Hidden);
+    popover.state = PopoverState.Shown;
+    expect(popover.state).toBe(PopoverState.Shown);
+    expect(() => popover.hide()).not.toThrow();
+  });
 });

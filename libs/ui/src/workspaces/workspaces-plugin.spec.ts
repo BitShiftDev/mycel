@@ -97,6 +97,9 @@ describe('workspacesPlugin', () => {
       expect(await adapter.read('.mycel/workspaces.json')).toContain('"Schreiben"'),
     );
 
+    // Dieselben Aktionen bekommen Plugins über app.internalPlugins.
+    expect(workbench.savedWorkspaces?.store.list().map(({ name }) => name)).toEqual(['Schreiben']);
+
     await workspace.openFile('B.md');
     button('Laden: Schreiben').click();
     await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('A.md'));
@@ -106,6 +109,7 @@ describe('workspacesPlugin', () => {
     await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('B.md'));
     await workspace.dispose();
     disposables.dispose();
+    expect(workbench.savedWorkspaces).toBeNull();
   });
 
   it('benennt um und löscht mit Rückgängig', async () => {

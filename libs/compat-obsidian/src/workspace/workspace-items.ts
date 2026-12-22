@@ -18,8 +18,8 @@ import { notSupported } from '../api/not-supported';
  *
  * Der Baum ist eine Sicht auf das Layout-Modell: `children` und `parent` lesen bei jedem Zugriff
  * den aktuellen Stand, die Hüllen je Knoten bleiben dieselben. Umbauen lässt sich das Layout
- * darüber nicht (`insertChild` und Verwandte gelten nur für freie Teilungen); das Elements
- * innerer Teilungen hängt nirgends, die Oberfläche zeichnet Angular (Bauplan 4.1). Dazu kommen
+ * darüber nur in Tab-Gruppen (`insertChild` und Verwandte an {@link WorkspaceTabs}) und in freien
+ * Teilungen; das Element innerer Teilungen hängt nirgends, die Oberfläche zeichnet Angular (Bauplan 4.1). Dazu kommen
  * freie Teilungen, die Plugins selbst erzeugen und in ihr DOM hängen.
  */
 export abstract class WorkspaceItem extends Events {
@@ -44,6 +44,11 @@ export abstract class WorkspaceItem extends Events {
   set parent(value: WorkspaceParent) {
     overriddenParents.set(this, value);
   }
+
+  /** Inoffiziell (Bauplan 6.2, Stufe 3): {@link parent} unter altem Namen (Hover Editor, PDF++). */
+  get parentSplit(): WorkspaceParent {
+    return this.parent;
+  }
 }
 
 export abstract class WorkspaceParent extends WorkspaceItem {
@@ -57,6 +62,10 @@ export interface LayoutTree {
   childrenOf(node: LayoutSplit | LayoutTabs): WorkspaceItem[];
   /** Die Hülle des Elternknotens; `null` bei Wurzeln und Tabs, die nicht im Layout hängen. */
   parentOf(node: LayoutSplit | LayoutTabs | LayoutLeaf): WorkspaceParent | null;
+  /** Löst einen Tab aus dem Layout; seine View läuft weiter. */
+  release(item: WorkspaceItem): void;
+  /** Hängt einen Tab in eine Tab-Gruppe, einen freien wie einen aus einer anderen Gruppe. */
+  insert(item: WorkspaceItem, tabs: LayoutTabs, index: number): void;
 }
 
 interface Binding {
@@ -201,6 +210,28 @@ export class WorkspaceTabs extends WorkspaceParent {
   get children(): WorkspaceItem[] {
     const binding = bindings.get(this);
     return binding?.node.type === 'tabs' ? binding.tree.childrenOf(binding.node) : [];
+  }
+
+  /**
+   * Inoffiziell (Stufe 3): hängt einen Tab an die Stelle `index`, mit -1 ans Ende. Hover Editor
+   * holt damit ein schwebendes Fenster zurück in den Arbeitsbereich.
+   */
+  insertChild(index: number, child: WorkspaceItem): void {
+    const binding = bindings.get(this);
+    if (binding?.node.type !== 'tabs') return;
+    removeFromLooseSplit(child);
+    const at = index < 0 ? binding.node.children.length : index;
+    binding.tree.insert(child, binding.node, at);
+  }
+
+  /** Inoffiziell (Stufe 3): nimmt einen Tab aus der Gruppe, ohne ihn zu schließen. */
+  removeChild(child: WorkspaceItem): void {
+    if (this.children.includes(child)) bindings.get(this)?.tree.release(child);
+  }
+
+  /** Inoffiziell (Stufe 3): gestapelte Tabs gibt es in Mycel nicht (Commander, Quiet Outline). */
+  get isStacked(): boolean {
+    return false;
   }
 
   /** Inoffiziell (Stufe 3): Index des gezeigten Tabs. */

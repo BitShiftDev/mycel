@@ -20,7 +20,9 @@ import {
  * {@link onUpdate} und {@link updateBottomPadding}, deshalb laufen diese drei über die Instanz.
  *
  * Der Editor entsteht schon im Konstruktor, weil Plugins `cm` direkt danach benutzen;
- * `buildLocalExtensions` läuft also, bevor die Unterklasse ihre eigenen Felder gesetzt hat.
+ * `buildLocalExtensions` läuft also, bevor die Unterklasse ihre eigenen Felder gesetzt hat. Braucht
+ * sie die (TaskNotes liest `this.options`), gelten bis zum ersten {@link set} nur Mycels
+ * Erweiterungen; danach baut der Editor sich mit denen der Unterklasse neu auf.
  * Editor-Erweiterungen aus `registerEditorExtension` gelten hier nicht, weil sie eine
  * `MarkdownView` erwarten.
  */
@@ -31,6 +33,10 @@ export class EmbeddedMarkdownEditor extends Component {
   readonly owner: MarkdownFileInfo;
   readonly cm: EditorView;
   readonly editor: Editor;
+  /** Quelltext statt Live-Vorschau; Mycel kennt nur die Live-Vorschau. */
+  sourceMode = false;
+  readonly #release: () => void;
+  #incomplete = false;
 
   constructor(app: App, containerEl: HTMLElement, owner: MarkdownFileInfo) {
     super();
@@ -43,12 +49,28 @@ export class EmbeddedMarkdownEditor extends Component {
       parent: containerEl,
     });
     this.cm = new EditorView({ parent: this.editorEl, root: document });
-    this.editor = new CodeMirrorEditor({ editorView: this.cm });
-    this.cm.setState(this.#createState(''));
-    this.register(() => {
+    this.editor = new CodeMirrorEditor({ editorView: this.cm }, this);
+    try {
+      this.cm.setState(this.#createState(''));
+    } catch {
+      this.#incomplete = true;
+      const extensions = EmbeddedMarkdownEditor.prototype.buildLocalExtensions.call(this);
+      this.cm.setState(EditorState.create({ extensions }));
+    }
+    let released = false;
+    this.#release = () => {
+      if (released) return;
+      released = true;
       this.cm.destroy();
       this.editorEl.remove();
-    });
+    };
+    // Nicht über `destroy`: Unterklassen überschreiben es und rufen darin selbst `unload` auf.
+    this.register(this.#release);
+  }
+
+  /** Räumt den Editor ab, auch ohne `unload`; mehrfach aufrufen schadet nicht (TaskNotes). */
+  destroy(): void {
+    this.#release();
   }
 
   /** Die CodeMirror-View, in die gerade getippt wird; hier immer {@link cm}. */
@@ -67,6 +89,14 @@ export class EmbeddedMarkdownEditor extends Component {
     ];
   }
 
+  /** Erweiterungen, die eine Unterklasse zusätzlich beisteuert (Thino). */
+  getDynamicExtensions(): Extension[] {
+    return [];
+  }
+
+  /** Den Quelltext-Modus gibt es in Mycel nicht; der Editor bleibt in der Live-Vorschau. */
+  toggleSource(): void {}
+
   /** Nach jeder Änderung an Text oder Auswahl. */
   onUpdate(_update: ViewUpdate, changed: boolean): void {
     if (changed) this.app.workspace.trigger('editor-change', this.editor, this.owner);
@@ -81,8 +111,9 @@ export class EmbeddedMarkdownEditor extends Component {
 
   /** Ersetzt den Text; `clear` verwirft auch den Rückgängig-Verlauf. */
   set(data: string, clear = false): void {
-    if (clear) {
+    if (clear || this.#incomplete) {
       this.cm.setState(this.#createState(data));
+      this.#incomplete = false;
       return;
     }
     this.cm.dispatch({ changes: { from: 0, to: this.cm.state.doc.length, insert: data } });
@@ -93,6 +124,9 @@ export class EmbeddedMarkdownEditor extends Component {
   }
 
   #createState(text: string): EditorState {
-    return EditorState.create({ doc: text, extensions: this.buildLocalExtensions() });
+    return EditorState.create({
+      doc: text,
+      extensions: [this.buildLocalExtensions(), this.getDynamicExtensions()],
+    });
   }
 }

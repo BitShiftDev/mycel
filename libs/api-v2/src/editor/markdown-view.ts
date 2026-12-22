@@ -347,6 +347,16 @@ export class MarkdownView extends BaseView implements HoverParent {
     if (this.getViewData() !== this.savedText) this.scheduleSave();
   }
 
+  /** Der Text, der nach bestem Wissen auf der Festplatte steht. */
+  get lastSavedText(): string {
+    return this.savedText;
+  }
+
+  /** Ob gerade ein eigener Schreibvorgang läuft. */
+  get isSaving(): boolean {
+    return this.writesInFlight > 0;
+  }
+
   /** Ob der Editor Text enthält, der noch nicht auf der Festplatte steht. */
   hasUnsavedChanges(): boolean {
     return this.currentFile !== null && this.getViewData() !== this.savedText;

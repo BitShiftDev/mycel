@@ -5,6 +5,13 @@ export interface SuggestionListOptions<T> {
   readonly render: (value: T, el: HTMLElement) => void;
   /** Mausklick oder Eingabetaste auf einem Vorschlag. */
   readonly choose: (value: T, event: MouseEvent | KeyboardEvent) => void;
+  /**
+   * Übernimmt das Auswählen per Tasten und Maus; Standard ist {@link SuggestionList.setSelected}.
+   * `index` darf über die Enden hinauszeigen. Die Kompatibilitätsschicht leitet ihn über
+   * `chooser.setSelectedItem`, weil Plugins diese Methode ersetzen, etwa um Trenner zu
+   * überspringen.
+   */
+  readonly select?: (index: number, event?: MouseEvent | KeyboardEvent) => void;
 }
 
 /**
@@ -25,6 +32,11 @@ export class SuggestionList<T> {
 
   get values(): readonly T[] {
     return this.items.map((item) => item.value);
+  }
+
+  /** Die Elemente (`.suggestion-item`) in der Reihenfolge der Vorschläge. */
+  get elements(): readonly HTMLElement[] {
+    return this.items.map((item) => item.el);
   }
 
   get selectedIndex(): number {
@@ -49,12 +61,12 @@ export class SuggestionList<T> {
       } catch (error) {
         console.error('Vorschlag konnte nicht gezeichnet werden:', error);
       }
-      el.addEventListener('mousemove', () => {
-        if (this.selected !== index) this.setSelected(index, false);
+      el.addEventListener('mousemove', (event) => {
+        if (this.selected !== index) this.select(index, event);
       });
       el.addEventListener('mousedown', (event) => event.preventDefault());
       el.addEventListener('click', (event) => {
-        this.setSelected(index, false);
+        this.select(index, event);
         this.options.choose(value, event);
       });
       containerEl.append(el);
@@ -91,15 +103,26 @@ export class SuggestionList<T> {
   }
 
   /** Auswahl eins nach oben; vom ersten Eintrag springt sie zum letzten. */
-  moveUp(): void {
-    if (this.items.length === 0) return;
-    this.setSelected((this.selected - 1 + this.items.length) % this.items.length);
+  moveUp(event?: KeyboardEvent): void {
+    this.select(this.selected - 1, event);
   }
 
   /** Auswahl eins nach unten; vom letzten Eintrag springt sie zum ersten. */
-  moveDown(): void {
+  moveDown(event?: KeyboardEvent): void {
+    this.select(this.selected + 1, event);
+  }
+
+  /** Wählt aus wie {@link setSelected}, zählt über die Enden der Liste aber im Kreis weiter. */
+  setSelectedWrapped(index: number, scroll = true): void {
+    const count = this.items.length;
+    if (count > 0) this.setSelected(((index % count) + count) % count, scroll);
+  }
+
+  private select(index: number, event?: MouseEvent | KeyboardEvent): void {
     if (this.items.length === 0) return;
-    this.setSelected((this.selected + 1) % this.items.length);
+    if (this.options.select) this.options.select(index, event);
+    // Unter der Maus steht der Eintrag schon im Bild; scrollen würde ihn wegziehen.
+    else this.setSelectedWrapped(index, !(event && 'button' in event));
   }
 
   /**

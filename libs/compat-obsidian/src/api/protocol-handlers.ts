@@ -1,4 +1,5 @@
 import type { App } from './app';
+import { AppMap } from './app-context';
 
 /** Daten eines Protokoll-Aufrufs, wie `ObsidianProtocolData` in `obsidian.d.ts`. */
 export interface ObsidianProtocolData {
@@ -9,7 +10,7 @@ export interface ObsidianProtocolData {
 export type ObsidianProtocolHandler = (params: ObsidianProtocolData) => unknown;
 
 /** Protokoll-Handler je App und Aktion. */
-const registries = new WeakMap<App, Map<string, ObsidianProtocolHandler>>();
+const registries = new AppMap<Map<string, ObsidianProtocolHandler>>();
 
 /**
  * Alle angemeldeten Handler einer App; Plugins sehen sie inoffiziell als

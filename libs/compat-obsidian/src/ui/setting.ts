@@ -1,3 +1,4 @@
+import { setIcon } from '../api/icons';
 import { createChild, setContent } from '../dom/create-element';
 import {
   type BaseComponent,
@@ -137,6 +138,23 @@ export class Setting {
 
   then(cb: (setting: this) => unknown): this {
     cb(this);
+    return this;
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): Die ganze Zeile führt zu einer weiteren Seite; rechts
+   * steht dafür ein Pfeil (Importer).
+   */
+  setNavigable(callback: (event: MouseEvent) => unknown): this {
+    this.settingEl.classList.add('mod-navigable');
+    const icon = createChild(this.controlEl, 'div', 'setting-item-chevron');
+    setIcon(icon, 'chevron-right');
+    this.settingEl.addEventListener('click', (event) => {
+      // Knöpfe und Felder in der Zeile behalten ihre eigene Wirkung.
+      const target = event.target as Element | null;
+      const control = target?.closest?.('button, input, select, textarea, a');
+      if (!control || !this.settingEl.contains(control)) callback(event);
+    });
     return this;
   }
 

@@ -249,4 +249,19 @@ describe('EditorSuggest', () => {
     );
     expect(app.workspace.editorSuggest.suggests).toEqual([]);
   });
+
+  it('zeigt über trigger die Liste ohne Eingabe, nur auf Wunsch auch geschlossen', async () => {
+    const { app, plugin, view, type, items } = await setup();
+    const suggest = new PeopleSuggest(app);
+    type('@g');
+    plugin.registerEditorSuggest(suggest);
+    expect(suggest.trigger(view.editor, view.file)).toBe(false);
+    expect(items()).toEqual([]);
+    expect(suggest.trigger(view.editor, view.file, true)).toBe(true);
+    expect(items()).toEqual(['Grace']);
+    expect(suggest.isOpen).toBe(true);
+    expect(suggest.suggestions.values).toEqual(['Grace']);
+    suggest.close();
+    expect(suggest.isOpen).toBe(false);
+  });
 });

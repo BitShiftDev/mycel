@@ -3,17 +3,23 @@ import {
   MarkdownRenderService,
   MemoryVaultAdapter,
   Scope,
+  SEARCH_VIEW_TYPE,
   SettingsModal,
   Workbench,
   Workspace as WorkspaceRuntime,
 } from '@mycel/api-v2';
-import { MetadataCache, Vault, WorkspaceLayout } from '@mycel/core';
+import { MetadataCache, SavedWorkspaces, Vault, WorkspaceLayout } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createObsidianModule } from '../obsidian-module';
 import { SecretComponent } from '../ui/secret-component';
 import { PluginSettingTab } from '../ui/setting-tab';
-import { FileSystemAdapter, fileUrlOf, provideLocalFiles } from '../vault/data-adapter';
+import {
+  FileSystemAdapter,
+  fileUrlOf,
+  provideLocalFiles,
+  provideNodeModules,
+} from '../vault/data-adapter';
 import { App } from './app';
 import type { Tasks } from './tasks';
 import { Component } from './component';
@@ -379,5 +385,136 @@ describe('Interna: System, Plattform und ausgeschlossene Dateien', () => {
     expect(tasks.isEmpty()).toBe(true);
     tasks.addPromise(Promise.resolve(1));
     expect(tasks.isEmpty()).toBe(false);
+  });
+
+  it('lädt, speichert und löscht Arbeitsbereiche über die Hülle', async () => {
+    const { app, workbench } = await setup();
+    const { instance } = app.internalPlugins.plugins['workspaces']! as unknown as {
+      instance: {
+        workspaces: Record<string, unknown>;
+        activeWorkspace: string;
+        setActiveWorkspace(name: string): void;
+        saveWorkspace(name: string): void;
+        loadWorkspace(name: string): void;
+        deleteWorkspace(name: string): void;
+      };
+    };
+    expect(instance.workspaces).toEqual({});
+    expect(instance.activeWorkspace).toBe('');
+    expect(() => instance.loadWorkspace('fehlt')).not.toThrow();
+
+    const store = new SavedWorkspaces(new MemoryVaultAdapter({}));
+    const load = vi.fn();
+    workbench.provideSavedWorkspaces({
+      store,
+      save: (name) => void store.save(name, { version: 1 }),
+      load,
+      remove: (name) => void store.delete(name),
+    });
+    instance.saveWorkspace('Schreiben');
+    instance.saveWorkspace('Lesen');
+    expect(Object.keys(instance.workspaces)).toEqual(['Lesen', 'Schreiben']);
+    expect(instance.activeWorkspace).toBe('Lesen');
+    instance.setActiveWorkspace('Schreiben');
+    expect(instance.activeWorkspace).toBe('Schreiben');
+    instance.loadWorkspace('Lesen');
+    expect(load).toHaveBeenCalledExactlyOnceWith('Lesen');
+    instance.deleteWorkspace('Lesen');
+    expect(Object.keys(instance.workspaces)).toEqual(['Schreiben']);
+  });
+
+  it('öffnet die Suche mit einer Abfrage', async () => {
+    const { app, workbench } = await setup();
+    const queries: string[] = [];
+    workbench.views.register(SEARCH_VIEW_TYPE, () => {
+      const containerEl = document.createElement('div');
+      return {
+        containerEl,
+        getViewType: () => SEARCH_VIEW_TYPE,
+        getDisplayText: () => 'Suche',
+        getIcon: () => 'search',
+        getState: () => ({}),
+        setState: async () => undefined,
+        open: async () => undefined,
+        close: async () => undefined,
+        setQuery: (query: string) => void queries.push(query),
+        focusInput: () => undefined,
+      };
+    });
+    app.internalPlugins.getEnabledPluginById('global-search')?.openGlobalSearch?.('tag:#a');
+    await vi.waitFor(() => expect(queries).toEqual(['tag:#a']));
+  });
+
+  it('antwortet für fehlende Kern-Plugins, ohne dass Plugins scheitern', async () => {
+    const { app } = await setup();
+    const instanceOf = (id: string) =>
+      app.internalPlugins.getPluginById(id)!.instance as unknown as Record<string, never>;
+    await expect((instanceOf('publish')['apiList'] as () => unknown)()).resolves.toEqual({
+      files: [],
+    });
+    expect(instanceOf('sync')['syncing']).toBe(false);
+    expect(instanceOf('page-preview')['overrides']).toEqual({});
+    expect(() => (instanceOf('audio-recorder')['startRecording'] as () => unknown)()).toThrow(
+      'Audioaufnahme',
+    );
+  });
+
+  it('legt mit createAndOpenMarkdownFile eine Notiz an und öffnet sie', async () => {
+    const { app } = await setup();
+    const openFile = vi.fn(async () => undefined);
+    vi.spyOn(app.workspace, 'getLeaf').mockReturnValue({ openFile } as never);
+    const file = await app.fileManager.createAndOpenMarkdownFile(null, 'Neu', 'Text');
+    expect(file.path).toBe('Neu.md');
+    expect(openFile).toHaveBeenCalledExactlyOnceWith(file);
+  });
+
+  it('gibt fs, fsPromises und path nur mit nativem require heraus', async () => {
+    const { app } = await setup();
+    const adapter = app.vault.adapter as FileSystemAdapter;
+    provideNodeModules(null);
+    expect([adapter.fs, adapter.fsPromises, adapter.path]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    const promises = {};
+    const modules: Record<string, unknown> = { fs: { promises }, path: { sep: '/' } };
+    provideNodeModules((id) => modules[id]);
+    expect(adapter.fsPromises).toBe(promises);
+    expect(adapter.path).toBe(modules['path']);
+    provideNodeModules(null);
+  });
+
+  it('gibt gerendertes Markdown auch an Objekte, die nur appendChild kennen', async () => {
+    const { app } = await setup();
+    const received: Element[] = [];
+    // Wie Better Export PDF: nimmt den Behälter und bricht dann mit Absicht ab.
+    const sink = {
+      appendChild(el: Element) {
+        received.push(...el.children);
+        throw new Error('exit');
+      },
+    };
+    await expect(
+      MarkdownRenderer.render(app, 'Text', sink as unknown as HTMLElement, '', new Component()),
+    ).rejects.toThrow('exit');
+    expect(received.map((el) => el.textContent)).toEqual(['Text']);
+  });
+
+  it('setzt die Akzentfarbe und findet Einstellungen nach ID', async () => {
+    const { app, workbench, plugin } = await setup();
+    app.setAccentColor('#112233');
+    await vi.waitFor(() => expect(app.getAccentColor()).toBe('#112233'));
+    expect(app.setting.openTabById('test')).toBeNull();
+    const tab = new TestTab(app, plugin);
+    plugin.addSettingTab(tab);
+    workbench.provideSettingsDialog({
+      isOpen: false,
+      activeTabId: null,
+      open: () => undefined,
+      openTab: () => undefined,
+      close: () => undefined,
+    } as never);
+    expect(app.setting.openTabById('test')).toBe(tab);
   });
 });

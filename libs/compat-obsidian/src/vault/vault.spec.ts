@@ -184,6 +184,21 @@ describe('FileSystemAdapter', () => {
     await expect(adapter.rmdir('.obsidian/plugins', false)).rejects.toThrow(/nicht leer/);
   });
 
+  it('gleicht das Modell nach jeder Änderung sofort ab, ohne Watcher', async () => {
+    const { vault } = await setup();
+    const { adapter } = vault;
+    await adapter.write('Liste.md', 'a');
+    const file = vault.getFileByPath('Liste.md');
+    expect(file).toBeInstanceOf(TFile);
+    await adapter.append('Liste.md', 'b');
+    expect(await vault.cachedRead(file!)).toBe('ab');
+    await adapter.rename('Liste.md', 'Ordner/Liste.md');
+    expect(vault.getFileByPath('Liste.md')).toBeNull();
+    expect(vault.getFileByPath('Ordner/Liste.md')).toBeInstanceOf(TFile);
+    await adapter.remove('Ordner/Liste.md');
+    expect(vault.getFileByPath('Ordner/Liste.md')).toBeNull();
+  });
+
   it('reports missing resource paths as unsupported', async () => {
     const { vault } = await setup();
     expect(() => vault.getResourcePath(vault.getFileByPath('Ordner/Bild.png')!)).toThrow(
@@ -331,6 +346,17 @@ describe('fileManager.renameFile', () => {
 });
 
 describe('App', () => {
+  it('funktioniert auch hinter einem Proxy (Kanban)', async () => {
+    const { app } = await setup();
+    const proxied = new Proxy(app, {
+      get: (target, key, receiver) => Reflect.get(target, key, receiver) as unknown,
+    });
+    expect(proxied.vault).toBe(app.vault);
+    expect(proxied.workspace).toBe(app.workspace);
+    expect(proxied.commands).toBe(app.commands);
+    expect(proxied.keymap).toBe(app.keymap);
+  });
+
   it('returns the same wrappers on every access', async () => {
     const { app } = await setup();
     expect(app.vault).toBe(app.vault);

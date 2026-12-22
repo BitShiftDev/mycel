@@ -171,6 +171,23 @@ describe('WorkspaceLayout', () => {
     expect(layout.activeLeaf).toBe(c);
   });
 
+  it('gibt einen Tab frei und nimmt ihn wieder auf, ohne ihn zu ersetzen', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.getLeaf('tab');
+    const tabs = a!.parent;
+
+    layout.releaseLeaf(b);
+    expect(layout.leaves()).toEqual([a]);
+    expect(layout.activeLeaf).toBe(a);
+    expect(() => layout.releaseLeaf(b)).toThrow();
+
+    layout.adoptLeaf(b, tabs, 0);
+    expect(shape(layout.main)).toBe(`v([${b.id} ${a!.id}])`);
+    expect(tabs.currentLeaf).toBe(b);
+    expect(() => layout.adoptLeaf(b, tabs)).toThrow(/schon im Layout/);
+  });
+
   it('removes the emptied group when its last tab moves away', () => {
     const { layout } = setup();
     const [a] = layout.leaves();

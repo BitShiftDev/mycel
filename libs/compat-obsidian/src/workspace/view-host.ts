@@ -98,7 +98,12 @@ export class PluginViewHost implements WorkspaceView {
     this.refreshHeader();
   }
 
-  /** Entlädt erst die Datei (eine `TextFileView` speichert dabei), dann schließt die View. */
+  /**
+   * Entlädt erst die Datei (eine `TextFileView` speichert dabei), dann die Komponente, zuletzt
+   * läuft `onClose`. Die Reihenfolge der letzten beiden zeigen die Plugins selbst: Excalidraw löst
+   * in `onClose` die Verbindung zum Plugin, die sein `onunload` noch braucht, und Enhancing Mindmap
+   * rechnet in `onClose` damit, dass `onunload` schon aufgeräumt hat.
+   */
   async close(): Promise<void> {
     const view = this.#view;
     try {
@@ -107,12 +112,9 @@ export class PluginViewHost implements WorkspaceView {
       const path = view instanceof FileView ? view.file?.path : undefined;
       console.error(`Entladen von „${path ?? '?'}“ fehlgeschlagen:`, error);
     }
-    try {
-      await (view as unknown as ViewLifecycle).onClose();
-    } finally {
-      this.#detachScope?.();
-      this.#view.unload();
-    }
+    this.#detachScope?.();
+    view.unload();
+    await (view as unknown as ViewLifecycle).onClose();
   }
 
   /** Schreibt den Titel in die Kopfzeile und lässt die Shell die Tab-Leiste neu zeichnen. */

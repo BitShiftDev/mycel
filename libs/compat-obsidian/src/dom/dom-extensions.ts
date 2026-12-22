@@ -1,5 +1,6 @@
 import moment from 'moment';
 import { globalI18n } from '../api/i18n';
+import { onNodeInserted } from './node-inserted';
 import {
   createElement,
   createSvgElement,
@@ -340,6 +341,9 @@ const htmlElementMethods = {
     }
     listeners.add(listener);
     return () => listeners.delete(listener);
+  },
+  onNodeInserted(this: HTMLElement, listener: () => unknown, once?: boolean): () => void {
+    return onNodeInserted(this, listener, once);
   },
   show(this: HTMLElement) {
     this.style.removeProperty('display');

@@ -108,7 +108,9 @@ describe('popoutFeatures', () => {
 
 describe('PopoutWindows', () => {
   it('opens a window for a tab moved out and renders the tab there', async () => {
-    const { workspace, opened, open, stable, popouts } = await setup();
+    const { workspace, opened, open, stable, popouts, session } = await setup();
+    const announced: string[] = [];
+    session.workbench()?.popouts.on(({ type, id }) => announced.push(`${type} ${id}`));
     const leaf = await workspace.openFile('a.md');
     const style = document.createElement('style');
     style.textContent = '.probe { color: var(--text-normal); }';
@@ -122,6 +124,7 @@ describe('PopoutWindows', () => {
       `${POPOUT_NAME_PREFIX}${windowId}`,
       'popup,width=500,height=400',
     );
+    expect(announced).toEqual([`open ${windowId}`]);
     const popout = opened[0]!;
     expect(popouts.openWindows.get(windowId)).toBe(popout);
     const root = popout.document.querySelector('.app-container .workspace .mod-root');

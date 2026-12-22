@@ -74,8 +74,17 @@ export class FileExplorerView extends InternalView {
     this.fileItems = this.#createFileItems();
   }
 
+  /** Ob der Baum der aktiven Datei folgt; das stellt Mycel nicht über Plugins um. */
+  autoRevealFile = false;
+
   revealInFolder(file: TAbstractFile): void {
     this.#runtime.reveal(file.path);
+  }
+
+  /** Zeigt die aktive Datei im Baum. */
+  revealActiveFile(): void {
+    const file = this.app.workspace.getActiveFile();
+    if (file) this.revealInFolder(file);
   }
 
   #createFileItems(): Record<string, FileItem> {

@@ -345,6 +345,55 @@ describe('Workspace', () => {
     expect(() => workspace.createLeafInParent(workspace.leftSplit, 0)).toThrow();
   });
 
+  it('zieht einen Tab in eine freie Teilung und zurück (Hover Editor)', async () => {
+    const { workspace, runtime } = await setup();
+    const stay = workspace.getLeaf();
+    const leaf = workspace.getLeaf('tab');
+    await leaf.setViewState({ type: 'note', state: { file: 'Eins.md' } });
+    const { view } = leaf;
+    const popover = new WorkspaceSplit(workspace, 'vertical');
+
+    expect(leaf.parentSplit).toBe(leaf.parent);
+    (leaf.parentSplit as WorkspaceTabs).removeChild(leaf);
+    expect(leaf.parentSplit).toBeNull();
+    popover.insertChild(0, leaf);
+    expect(popover.containerEl.contains(leaf.containerEl)).toBe(true);
+    expect(leaf.view).toBe(view);
+
+    (leaf.parentSplit as WorkspaceSplit).removeChild(leaf);
+    (stay.parentSplit as WorkspaceTabs).insertChild(-1, leaf);
+    expect((stay.parent as WorkspaceTabs).children).toEqual([stay, leaf]);
+    expect(leaf.view).toBe(view);
+    workspace.setActiveLeaf(leaf);
+    expect(runtime.activeLeaf?.id).toBe(leaf.id);
+    // Innerhalb des Layouts verschiebt `insertChild` nur.
+    (stay.parent as WorkspaceTabs).insertChild(0, leaf);
+    expect((stay.parent as WorkspaceTabs).children).toEqual([leaf, stay]);
+  });
+
+  it('nennt einen Tab verzögert, solange seine neue View fehlt (Media Extended)', async () => {
+    const { workspace } = await setup();
+    const leaf = workspace.getLeaf();
+    await leaf.loadIfDeferred();
+    expect(leaf.isDeferred).toBe(false);
+    const opened = leaf.setViewState({ type: 'note', state: { file: 'Eins.md' } });
+    expect(workspace.getLeavesOfType('note')).toEqual([leaf]);
+    expect(leaf.isDeferred).toBe(true);
+    await opened;
+    expect(leaf.isDeferred).toBe(false);
+  });
+
+  it('führt die zuletzt geöffneten Dateien als eine Liste (Another Quick Switcher)', async () => {
+    const { workspace } = await setup();
+    const { lastOpenFiles } = workspace.recentFileTracker;
+    await workspace.openLinkText('Eins', '');
+    await workspace.openLinkText('Zwei', '');
+    expect(lastOpenFiles).toEqual(['Zwei.md', 'Eins.md']);
+    expect(workspace.getRecentFiles({ maxCount: 1 })).toEqual(['Zwei.md']);
+    lastOpenFiles.length = 0;
+    expect(workspace.getLastOpenFiles()).toEqual([]);
+  });
+
   it('geht mit iterateLeaves die Tabs unter einem Knoten durch, in beiden Reihenfolgen', async () => {
     const { workspace } = await setup();
     const first = workspace.getLeaf();
@@ -423,7 +472,7 @@ describe('Plugin views', () => {
     expect(leaf.getViewState()).toEqual({ type: 'counter', state: { count: 3 } });
 
     leaf.detach();
-    await vi.waitFor(() => expect(view?.log.slice(-2)).toEqual(['close', 'unload']));
+    await vi.waitFor(() => expect(view?.log.slice(-2)).toEqual(['unload', 'close']));
   });
 
   it('adds header actions with icons', async () => {
@@ -714,5 +763,126 @@ describe('Interna von Tab-Köpfen und Dateibaum', () => {
     expect(Date.now() - started).toBeLessThan(1000);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
+  });
+
+  it('zeigt mit leaf.open eine selbst erzeugte View und schließt sie mit dem Tab', async () => {
+    const { workspace } = await setup();
+    const leaf = workspace.getLeaf();
+    const view = new CounterView(leaf);
+    await expect(leaf.open(view)).resolves.toBe(view);
+    expect(leaf.view).toBe(view);
+    expect(leaf.getViewState().type).toBe('counter');
+    expect(view.log).toEqual(['load', 'open']);
+    leaf.detach();
+    await vi.waitFor(() => expect(view.log).toEqual(['load', 'open', 'unload', 'close']));
+  });
+
+  it('gibt eState aus openFile und setViewState an die View', async () => {
+    const { workspace, vault, plugin } = await setup();
+    const seen: unknown[] = [];
+    class Sketch extends SketchView {
+      override setEphemeralState(state: unknown): void {
+        seen.push(state);
+      }
+    }
+    plugin.registerView('sketch', (leaf) => new Sketch(leaf));
+    plugin.registerExtensions(['sketch'], 'sketch');
+    const leaf = workspace.getLeaf();
+    await leaf.openFile(vault.getFileByPath('Bild.sketch')!, { eState: { line: 3 } });
+    await leaf.setViewState({ type: 'sketch', state: { file: 'Plan.sketch' } }, { line: 4 });
+    workspace.setActiveLeaf(leaf, { focus: true });
+    workspace.setActiveLeaf(leaf);
+    expect(seen).toEqual([{ line: 3 }, { line: 4 }, { focus: true }]);
+  });
+
+  it('findet den zuletzt aktiven Tab je Bereich und die aktive Tab-Gruppe', async () => {
+    const { workspace } = await setup();
+    const main = workspace.getLeaf();
+    const left = workspace.getLeftLeaf(false);
+    const popout = workspace.openPopoutLeaf();
+    workspace.setActiveLeaf(left);
+    workspace.setActiveLeaf(main);
+    expect(workspace.getMostRecentLeaf()).toBe(main);
+    expect(workspace.getMostRecentLeaf(workspace.leftSplit)).toBe(left);
+    expect(workspace.getMostRecentLeaf(workspace.rightSplit)).toBeNull();
+    expect(workspace.getMostRecentLeaf(popout.getRoot())).toBe(popout);
+    expect(workspace.activeTabGroup).toBe(main.parent);
+    expect(workspace.activeTabGroup?.isStacked).toBe(false);
+  });
+
+  it('meldet eigene Fenster und rüstet dort die globalen Helfer nach', async () => {
+    const { workspace, workbench, runtime } = await setup();
+    const events: unknown[][] = [];
+    workspace.on('window-open', (...data: unknown[]) => events.push(['open', ...data]));
+    workspace.on('window-close', (...data: unknown[]) => events.push(['close', ...data]));
+    const popout = workspace.openPopoutLeaf();
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const window = frame.contentWindow!;
+    const attached = workbench.popouts.attach(runtime.layout.floating[0]!.id, window);
+    const item = popout.getContainer();
+    expect(events).toEqual([['open', item, window]]);
+    expect(item.doc).toBe(window.document);
+    expect('createDiv' in window.document.body).toBe(true);
+    // Excalidraw räumt beim Schließen nach `item.doc` auf; das Hauptfenster träfe es sonst mit.
+    const closed: Document[] = [];
+    workspace.on('window-close', (closing: unknown) => {
+      closed.push((closing as typeof item).doc);
+    });
+    const { document: popoutDocument } = window;
+    attached.dispose();
+    expect(events.at(-1)).toEqual(['close', item, window]);
+    expect(closed).toEqual([popoutDocument]);
+  });
+
+  it('ersetzt das Layout und öffnet Links mit Zustand', async () => {
+    const { workspace, runtime } = await setup();
+    await workspace.openLinkText('Zwei', 'Eins.md', 'tab', { active: false });
+    expect(runtime.layout.leaves(runtime.layout.main)).toHaveLength(2);
+    const layout = workspace.getLayout();
+    layout['main'] = {
+      id: 'm',
+      type: 'split',
+      children: [{ id: 'l', type: 'leaf', state: { type: 'note', state: { file: 'Eins.md' } } }],
+    };
+    layout['active'] = 'l';
+    await workspace.changeLayout(layout);
+    expect(runtime.layout.leaves(runtime.layout.main)).toHaveLength(1);
+    expect(workspace.getActiveFile()?.path).toBe('Eins.md');
+  });
+
+  it('ruft beim Start das Öffnungsverhalten, das Homepage einwickelt', async () => {
+    const { app, workspace } = await setup();
+    const log: string[] = [];
+    workspace.onLayoutReady(() => log.push('bereit'));
+    app.runOpeningBehavior = () => log.push('öffnen');
+    workspace.markLayoutReady();
+    workspace.markLayoutReady();
+    expect(log).toEqual(['bereit', 'öffnen']);
+  });
+
+  it('nimmt Knöpfe in die Ribbon-Leiste auf und wieder heraus', async () => {
+    const { workspace } = await setup();
+    const ribbon = workspace.leftRibbon;
+    const clicked = vi.fn();
+    const first = ribbon.addRibbonItemButton('cmdr:a', 'star', 'Erster', clicked);
+    first.click();
+    expect(clicked).toHaveBeenCalledOnce();
+    ribbon.addRibbonItemButton('cmdr:b', 'star', 'Zweiter', clicked);
+    expect(ribbon.items.map(({ id, title }) => [id, title])).toEqual([
+      ['cmdr:a', 'Erster'],
+      ['cmdr:b', 'Zweiter'],
+    ]);
+    ribbon.removeRibbonAction('cmdr:a');
+    // Terminal nennt den Titel statt der ID.
+    ribbon.removeRibbonAction('Zweiter');
+    ribbon.removeRibbonAction('fehlt');
+    expect(ribbon.items).toEqual([]);
+    ribbon.hide();
+    expect(ribbon.containerEl.style.display).toBe('none');
+    ribbon.show();
+    expect(ribbon.containerEl.style.display).toBe('');
+    // Die rechte Leiste gibt es nicht; ein Knopf dafür bleibt lose.
+    workspace.rightRibbon.addRibbonItemButton('x', 'star', 'X', clicked);
+    expect(workspace.rightRibbon.items).toEqual([]);
   });
 });
