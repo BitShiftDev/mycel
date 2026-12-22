@@ -386,7 +386,8 @@ test('Eigene Regeln ordnen auch Kalender mit anderem Aufbau zu', async ({
     'BEGIN:VEVENT',
     `UID:${title}`,
     `DTSTART:${day(offset)}T180000`,
-    `DTEND:${day(offset)}T211500`,
+    // Bis kurz vor Mitternacht: Die Zuordnung zeigt nur Fächer mit Terminen, die nicht vorbei sind.
+    `DTEND:${day(offset)}T235900`,
     `SUMMARY:${title}`,
     'END:VEVENT',
   ];
@@ -439,7 +440,7 @@ test('Eigene Regeln ordnen auch Kalender mit anderem Aufbau zu', async ({
 
     await window.locator('.mycel-nav-row.mod-today').click();
     const today = window.locator('.mod-root .mycel-today');
-    await expect(today.locator('.mycel-today-lesson')).toContainText('Heute, 18:00–21:15');
+    await expect(today.locator('.mycel-today-lesson')).toContainText('Heute, 18:00–23:59');
     await expect(today).toContainText('in 9 Tagen');
 
     await window.locator('.mycel-nav-row.mod-calendar').click();
