@@ -10,7 +10,7 @@ import {
   Workbench,
   Workspace,
 } from '@mycel/api-v2';
-import { HTTP_CHANNELS, SECRET_CHANNELS, WorkspaceLayout } from '@mycel/core';
+import { HTTP_CHANNELS, SECRET_CHANNELS, WorkspaceLayout, type VaultFile } from '@mycel/core';
 import type { CalendarOccurrence } from '@mycel/core/calendar';
 import { extractMetadata } from '@mycel/markdown';
 import { localDay } from '../folder-page/folder-content';
@@ -18,6 +18,7 @@ import { VAULT_BRIDGE, type VaultBridge } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
 import { CalendarActions } from './calendar-actions';
 import { agendaMonths, calendarColors, fullTimeText, timeText } from './calendar-content';
+import { draftProblem, newDraft, withMovedEnd } from './event-draft';
 import { calendarPlugin, OPEN_CALENDAR_COMMAND } from './calendar-plugin';
 
 function day(offset: number): string {
@@ -491,6 +492,167 @@ describe('Abonnierte Kalender', () => {
   });
 });
 
+describe('Eigene Termine', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    document.body.className = '';
+  });
+
+  async function start(files: Record<string, string>, bridge: VaultBridge | null = null) {
+    const app = await setup(files, 'mycel', bridge);
+    await app.open();
+    const field = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('.mycel-event-form label')]
+        .find((el) => el.textContent.trim().startsWith(label))
+        ?.querySelector<HTMLInputElement>('input, select, textarea') ??
+      document.querySelector<HTMLInputElement>(`.mycel-event-form [aria-label='${label}']`)!;
+    const fill = (label: string, value: string) => {
+      const el = field(label);
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const form = async () => {
+      await vi.waitFor(() => expect(document.querySelector('.mycel-event-form')).not.toBeNull());
+    };
+    const openEntry = async (index: number) => {
+      document.querySelectorAll<HTMLElement>('.mycel-calendar-entry')[index]!.click();
+      await vi.waitFor(() => expect(app.texts('.mycel-calendar-details')).toHaveLength(1));
+    };
+    const choose = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('.menu-item')]
+        .find((el) => el.textContent.includes(label))!
+        .click();
+    const read = (path: string) => app.vault.read(app.vault.getFile(path)!);
+    return { ...app, field, fill, form, openEntry, choose, read };
+  }
+
+  it('trägt einen Termin ein, ändert und löscht ihn, alles mit Rückgängig', async () => {
+    const app = await start({});
+    app.button('Neuer Termin').click();
+    await app.form();
+    await vi.waitFor(() => expect(document.activeElement).toBe(app.field('Titel')));
+    app.button('Speichern').click();
+    await vi.waitFor(() =>
+      expect(app.texts('.mycel-event-form [role=alert]')).toEqual(['Wie heißt der Termin?']),
+    );
+    app.fill('Titel', 'Zahnarzt');
+    app.fill('Tag des Beginns', day(2));
+    app.fill('Uhrzeit des Beginns', '08:30');
+    app.fill('Ort', 'Praxis');
+    app.button('Speichern').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Zahnarzt']));
+    // Das Ende ging mit dem Beginn mit.
+    expect(app.texts('.mycel-calendar-time')).toEqual(['08:30–09:30']);
+    expect(app.paths()).toEqual(['Kalender/Eigene Termine.ics']);
+    expect(document.body.textContent).toContain('„Zahnarzt“ eingetragen.');
+
+    await app.openEntry(0);
+    app.button('Ändern').click();
+    await app.form();
+    expect(app.field('Ort').value).toBe('Praxis');
+    app.fill('Titel', 'Zahnärztin');
+    app.button('Speichern').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Zahnärztin']));
+    expect(app.texts('.mycel-event-form')).toEqual([]);
+
+    await app.openEntry(0);
+    app.button('Löschen').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual([]));
+    [...document.querySelectorAll<HTMLElement>('.notice')]
+      .find((el) => el.textContent.includes('„Zahnärztin“ gelöscht.'))!
+      .querySelector<HTMLElement>('button')!
+      .click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Zahnärztin']));
+  });
+
+  it('fragt bei Serien, ob ein Tag oder alle gemeint sind', async () => {
+    const app = await start({
+      'Kalender/Eigene Termine.ics': calendar(
+        event('a', day(1), 'Lerngruppe', 'RRULE:FREQ=WEEKLY;COUNT=3'),
+      ),
+    });
+    await vi.waitFor(() => expect(app.texts(TITLES)).toHaveLength(3));
+    await app.openEntry(1);
+    app.button('Ändern').click();
+    app.choose('Nur diesen Termin');
+    await app.form();
+    expect(app.texts('.mycel-event-form h2')).toEqual(['Termin ändern']);
+    expect(app.texts('.mycel-event-form select')).toEqual([]);
+    app.fill('Titel', 'Ausflug');
+    app.button('Speichern').click();
+    await vi.waitFor(() =>
+      expect(app.texts(TITLES)).toEqual(['Lerngruppe', 'Ausflug', 'Lerngruppe']),
+    );
+
+    await app.openEntry(0);
+    app.button('Ändern').click();
+    app.choose('Ganze Serie');
+    await app.form();
+    expect(app.field('Wiederholen').value).toBe('keep');
+    app.button('Abbrechen').click();
+    await vi.waitFor(() => expect(app.texts('.mycel-event-form')).toEqual([]));
+
+    await vi.waitFor(() => expect(app.button('Löschen')).toBeDefined());
+    app.button('Löschen').click();
+    app.choose('Nur diesen Termin');
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Ausflug', 'Lerngruppe']));
+    await app.openEntry(0);
+    app.button('Löschen').click();
+    app.choose('Ganze Serie');
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual([]));
+  });
+
+  it('lässt Abos unberührt und zeigt einen neuen Termin auch in ferner Zukunft', async () => {
+    const server = fakeBridge();
+    const app = await start(
+      {
+        'Kalender/Eigene Termine.ics': calendar(event('a', day(1), 'Vom Server')),
+        '.mycel/calendar.json': JSON.stringify({
+          hidden: ['Kalender/Eigene Termine 1.ics'],
+          subscriptions: [{ id: 'abo-1', path: 'Kalender/Eigene Termine.ics' }],
+        }),
+        'Kalender/Eigene Termine 1.ics': calendar(),
+      },
+      server.bridge,
+    );
+    const before = await app.read('Kalender/Eigene Termine.ics');
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Vom Server']));
+    await app.openEntry(0);
+    expect(app.button('Ändern')).toBeUndefined();
+    expect(app.texts('.mycel-calendar-details')[0]).toContain(
+      'abonniert und deshalb nicht änderbar',
+    );
+
+    app.button('Neuer Termin').click();
+    await app.form();
+    app.fill('Titel', 'Bachelorarbeit abgeben');
+    app.fill('Tag des Beginns', day(300));
+    app.button('Speichern').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toContain('Bachelorarbeit abgeben'));
+    expect(await app.read('Kalender/Eigene Termine.ics')).toBe(before);
+    expect(await app.read('Kalender/Eigene Termine 1.ics')).toContain('Bachelorarbeit abgeben');
+  });
+
+  it('prüft Angaben und schiebt das Ende mit', () => {
+    const draft = { ...newDraft(new Date('2026-12-22T22:20')), title: 'Nacht' };
+    expect(draft).toMatchObject({
+      startDay: '2026-12-22',
+      startTime: '23:00',
+      endDay: '2026-12-23',
+      endTime: '00:00',
+    });
+    expect(draftProblem(draft)).toBe('');
+    expect(draftProblem({ ...draft, endDay: '2026-12-22' })).toContain('vor dem Beginn');
+    expect(draftProblem({ ...draft, allDay: true, endDay: '2026-12-22' })).toBe('');
+    expect(draftProblem({ ...draft, startTime: '' })).toContain('Uhrzeit');
+    expect(draftProblem({ ...draft, repeat: 'weekly', until: '2026-12-01' })).toContain('Serie');
+    expect(
+      withMovedEnd(draft, { ...draft, startDay: '2026-12-30', startTime: '08:15' }),
+    ).toMatchObject({ endDay: '2026-12-30', endTime: '09:15' });
+  });
+});
+
 describe('Darstellung der Termine', () => {
   const occurrence = (start: string, end: string, allDay = false): CalendarOccurrence => ({
     key: start,
@@ -501,6 +663,7 @@ describe('Darstellung der Termine', () => {
     links: [],
     cancelled: false,
     recurring: false,
+    recurrence: null,
     allDay,
     startDay: start.slice(0, 10),
     endDay: end.slice(0, 10),
@@ -530,7 +693,13 @@ describe('Darstellung der Termine', () => {
       occurrence('2026-12-23T00:00', '2026-12-23T23:59', true),
       occurrence('2026-12-01T00:00', '2027-01-06T23:59', true),
       occurrence('2027-01-02T10:00', '2027-01-02T11:00'),
-    ].map((each) => ({ id: each.key, calendar: 'A', color: '', occurrence: each }));
+    ].map((each) => ({
+      id: each.key,
+      calendar: { path: 'A.ics' } as VaultFile,
+      isReadOnly: false,
+      color: '',
+      occurrence: each,
+    }));
     const months = agendaMonths(entries, '2026-12-22').map(({ title, days }) => [
       title,
       ...days.map(({ day: date, entries: list }) => [date, ...list.map(({ id }) => id)]),

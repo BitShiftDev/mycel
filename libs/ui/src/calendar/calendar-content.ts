@@ -9,7 +9,9 @@ const COLOR_COUNT = 8;
 export interface AgendaEntry {
   /** Eindeutig über alle Kalender. */
   readonly id: string;
-  readonly calendar: string;
+  readonly calendar: VaultFile;
+  /** Aus einem Abo; dort ginge eine Änderung beim nächsten Abruf verloren. */
+  readonly isReadOnly: boolean;
   readonly color: string;
   readonly occurrence: CalendarOccurrence;
 }

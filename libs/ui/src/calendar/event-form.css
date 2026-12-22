@@ -1,0 +1,95 @@
+/* Formular für einen Termin. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.mycel-event-form {
+  display: block;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+
+  & > form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 20px;
+  }
+
+  & .mod-wide,
+  & .mod-check,
+  & h2 {
+    grid-column: 1 / -1;
+  }
+
+  & h2 {
+    margin: 0;
+  }
+
+  & :is(label, legend) {
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  & label:not(.mod-check) {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+  }
+
+  & .mod-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  & fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  & legend {
+    margin-bottom: 6px;
+  }
+
+  & :is(input:not([type='checkbox']), select, textarea) {
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--background-modifier-border-hover);
+    border-radius: var(--radius-m);
+    background-color: var(--background-primary);
+    color: var(--text-normal);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 400;
+  }
+
+  & fieldset > input[type='date'] {
+    flex: 1 1 150px;
+    width: auto;
+  }
+
+  & fieldset > input[type='time'] {
+    flex: 0 1 110px;
+    width: auto;
+  }
+
+  & textarea {
+    resize: vertical;
+  }
+
+  & .mycel-calendar-problem {
+    margin: 0;
+  }
+}
+
+@container (max-width: 640px) {
+  .mycel-event-form > form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

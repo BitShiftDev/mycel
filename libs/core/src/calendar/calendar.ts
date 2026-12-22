@@ -15,6 +15,8 @@ export interface CalendarOccurrence {
   readonly links: readonly string[];
   readonly cancelled: boolean;
   readonly recurring: boolean;
+  /** Der Tag laut Serie in Sekunden seit 1970, auch wenn er verlegt ist; sonst `null`. */
+  readonly recurrence: number | null;
   readonly allDay: boolean;
   /** Erster und letzter Tag als `JJJJ-MM-TT`. */
   readonly startDay: string;
@@ -95,20 +97,25 @@ function expand(
   index: number,
 ): CalendarOccurrence[] {
   const found: CalendarOccurrence[] = [];
-  const add = (item: ICAL.Event, start: ICAL.Time, end: ICAL.Time) => {
-    const occurrence = toOccurrence(item, start, end, event.isRecurring(), index);
+  const add = (item: ICAL.Event, start: ICAL.Time, end: ICAL.Time, day: ICAL.Time | null) => {
+    const occurrence = toOccurrence(item, start, end, {
+      recurring: event.isRecurring(),
+      recurrence: day?.toUnixTime() ?? null,
+      index,
+    });
     // Ein Termin ohne Dauer zählt an seinem Beginn.
     const last = Math.max(occurrence.end, occurrence.start + 1);
     if (occurrence.start < to && last > from) found.push(occurrence);
   };
   if (!event.isRecurring() || event.isRecurrenceException()) {
-    add(event, event.startDate, event.endDate);
+    const day = event.isRecurrenceException() ? event.recurrenceId : null;
+    add(event, event.startDate, event.endDate, day);
     return found;
   }
 
   const single = changes.filter((change) => !change.modifiesFuture());
   const changed = new Set(single.map((change) => change.recurrenceId.toUnixTime()));
-  for (const change of single) add(change, change.startDate, change.endDate);
+  for (const change of single) add(change, change.startDate, change.endDate, change.recurrenceId);
   try {
     const iterator = event.iterator();
     for (let count = 0; count < MAX_REPEATS; count++) {
@@ -117,12 +124,12 @@ function expand(
       if (!time || time.toJSDate().getTime() >= to + (changes.length > 0 ? SHIFT_MS : 0)) break;
       if (changed.has(time.toUnixTime())) continue;
       const { item, startDate, endDate } = event.getOccurrenceDetails(time);
-      add(item, startDate, endDate);
+      add(item, startDate, endDate, time);
     }
   } catch (error) {
     // Eine kaputte Regel soll nicht den ganzen Kalender kosten; der erste Termin steht fest.
     console.warn(`Serie „${event.summary}“ lässt sich nicht auflösen:`, error);
-    if (found.length === 0) add(event, event.startDate, event.endDate);
+    if (found.length === 0) add(event, event.startDate, event.endDate, null);
   }
   return found;
 }
@@ -133,8 +140,11 @@ function toOccurrence(
   event: ICAL.Event,
   start: ICAL.Time,
   end: ICAL.Time,
-  recurring: boolean,
-  index: number,
+  {
+    recurring,
+    recurrence,
+    index,
+  }: Pick<CalendarOccurrence, 'recurring' | 'recurrence'> & { readonly index: number },
 ): CalendarOccurrence {
   const text = (name: string) => event.component.getFirstPropertyValue(name)?.toString() ?? '';
   const allDay = start.isDate;
@@ -161,6 +171,7 @@ function toOccurrence(
     ]),
     cancelled: text('status').toUpperCase() === 'CANCELLED',
     recurring,
+    recurrence,
     allDay,
     startDay: dayOf(startDate),
     endDay: dayOf(last),

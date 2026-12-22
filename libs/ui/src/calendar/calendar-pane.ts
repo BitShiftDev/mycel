@@ -9,9 +9,9 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { Menu } from '@mycel/api-v2';
+import { Menu, readCurrent } from '@mycel/api-v2';
 import { describeError, type VaultFile } from '@mycel/core';
-import { parseCalendar, type Calendar } from '@mycel/core/calendar';
+import { parseCalendar, readEvent, type Calendar, type EventDraft } from '@mycel/core/calendar';
 import { localDay, longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
 import { carriesFiles, droppedFiles } from '../inbox/dropped-files';
@@ -32,8 +32,11 @@ import {
   calendarFiles,
   findCalendarFolder,
   isCalendarFile,
+  type EventPlace,
 } from './calendar-files';
 import { CalendarSubscriptions } from './calendar-subscriptions';
+import { newDraft } from './event-draft';
+import { EventForm } from './event-form';
 
 /** So viele Monate zeigt die Liste zuerst und je Klick auf „Weitere Termine“ zusätzlich. */
 const MONTHS_AHEAD = 3;
@@ -54,10 +57,19 @@ interface LinkForm {
   readonly label: string;
 }
 
+/** Das offene Formular für einen Termin. */
+interface EventEditing {
+  /** Der Termin, unter dem es steht; `null` für einen neuen, dann steht es oben. */
+  readonly entry: string | null;
+  readonly place: EventPlace | null;
+  readonly heading: string;
+  readonly draft: EventDraft;
+}
+
 /** Inhalt des Kalenders: die Kalender zum Ein- und Ausblenden und ihre Termine als Liste. */
 @Component({
   selector: 'my-calendar-pane',
-  imports: [Icon],
+  imports: [EventForm, Icon],
   templateUrl: './calendar-pane.html',
   styleUrl: './calendar-pane.css',
   encapsulation: ViewEncapsulation.None,
@@ -73,6 +85,7 @@ export class CalendarPane {
   protected readonly linkForm = signal<LinkForm | null>(null);
   protected readonly linkProblem = signal('');
   protected readonly isSubscribing = signal(false);
+  protected readonly editing = signal<EventEditing | null>(null);
   private readonly linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
   protected readonly isOver = signal(false);
   /** Termin, dessen Einzelheiten offen sind. */
@@ -101,7 +114,9 @@ export class CalendarPane {
 
   protected readonly calendars = computed(() => {
     const loaded = this.loaded() ?? [];
-    const colors = calendarColors(loaded.map(({ file }) => file));
+    // Die ältesten wählen zuerst, sonst nähme ein neuer Kalender einem vorhandenen die Farbe.
+    const byAge = loaded.map(({ file }) => file).sort((x, y) => x.stat.ctime - y.stat.ctime);
+    const colors = calendarColors(byAge);
     const subscriptions = new Map(this.subscriptions.all().map((each) => [each.path, each]));
     return loaded.map(({ file, calendar, problem }) => ({
       file,
@@ -140,11 +155,12 @@ export class CalendarPane {
   protected readonly months = computed(() => {
     const [from, to] = [midnight(this.firstDay()), midnight(this.endDay())];
     const today = this.today();
-    const entries = this.calendars().flatMap(({ file, calendar, color, isShown }) =>
+    const entries = this.calendars().flatMap(({ file, calendar, color, isShown, subscription }) =>
       calendar && isShown
         ? calendar.occurrences(from, to).map((occurrence): AgendaEntry => ({
             id: `${file.path}|${occurrence.key}`,
-            calendar: file.basename,
+            calendar: file,
+            isReadOnly: subscription !== null,
             color,
             occurrence,
           }))
@@ -199,7 +215,37 @@ export class CalendarPane {
       .catch((error: unknown) => showError(document, 'Die Auswahl ließ sich nicht merken', error));
   }
 
+  protected createEvent(): void {
+    this.linkForm.set(null);
+    this.editing.set({ entry: null, place: null, heading: 'Neuer Termin', draft: newDraft() });
+  }
+
+  /** Fragt bei Serien, ob nur dieser Tag oder alle gemeint sind. */
+  protected editEvent(entry: AgendaEntry, event: MouseEvent): void {
+    this.choosePlace(entry, event, (place, isSeries) =>
+      this.openEvent(entry.id, place, isSeries ? 'Serie ändern' : 'Termin ändern'),
+    );
+  }
+
+  protected deleteEvent(entry: AgendaEntry, event: MouseEvent): void {
+    const title = entry.occurrence.title || 'Ohne Titel';
+    this.choosePlace(entry, event, (place) => this.actions.delete(place, title));
+  }
+
+  protected closeEvent(): void {
+    this.editing.set(null);
+  }
+
+  protected async saveEvent({ place }: EventEditing, draft: EventDraft): Promise<void> {
+    const file = await this.actions.save(place, draft);
+    if (!file) return;
+    this.editing.set(null);
+    this.openEntry.set(null);
+    this.reveal(file, draft.startDay);
+  }
+
   protected toggleEntry(id: string): void {
+    this.editing.set(null);
     this.openEntry.update((open) => (open === id ? null : id));
   }
 
@@ -239,6 +285,52 @@ export class CalendarPane {
     menu.showAtMouseEvent(event);
   }
 
+  private choosePlace(
+    { calendar: file, occurrence }: AgendaEntry,
+    event: MouseEvent,
+    run: (place: EventPlace, isSeries: boolean) => unknown,
+  ): void {
+    const { uid, recurrence, recurring } = occurrence;
+    const icons = this.session.workbench()?.icons;
+    if (!recurring || recurrence === null) {
+      run({ file, uid, recurrence }, recurring);
+      return;
+    }
+    const menu = new Menu(icons);
+    menu.addItem({
+      title: 'Nur diesen Termin',
+      icon: 'calendar-days',
+      onClick: () => run({ file, uid, recurrence }, false),
+    });
+    menu.addItem({
+      title: 'Ganze Serie',
+      icon: 'calendar-range',
+      onClick: () => run({ file, uid, recurrence: null }, true),
+    });
+    menu.showAtMouseEvent(event);
+  }
+
+  private async openEvent(entry: string, place: EventPlace, heading: string): Promise<void> {
+    const vault = this.session.vault();
+    const workspace = this.session.workspace();
+    const document = this.session.workbench()?.document;
+    if (!vault || !workspace || !document) return;
+    try {
+      const draft = readEvent(await readCurrent(vault, workspace, place.file), place);
+      this.linkForm.set(null);
+      this.editing.set({ entry, place, heading, draft });
+    } catch (error) {
+      showError(document, 'Der Termin ließ sich nicht öffnen', error);
+    }
+  }
+
+  /** Zeigt einen gespeicherten Termin, auch wenn sein Kalender oder sein Monat ausgeblendet war. */
+  private reveal(file: VaultFile, day: string): void {
+    if (this.hidden().has(file.path)) this.toggleCalendar(file);
+    while (this.endDay() <= day) this.showLater();
+    while (this.firstDay() > day) this.showEarlier();
+  }
+
   protected refresh(): void {
     void this.subscriptions.refreshAll();
   }
@@ -246,6 +338,7 @@ export class CalendarPane {
   /** Öffnet das Feld für einen Link; ohne Datei für ein neues Abo. */
   protected askForLink(file?: VaultFile, id: string | null = null): void {
     this.linkProblem.set('');
+    this.editing.set(null);
     this.linkForm.set({
       id,
       label: file ? `Neuer Link für „${file.basename}“` : 'Link des Kalenders',

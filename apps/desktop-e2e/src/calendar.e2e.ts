@@ -155,3 +155,63 @@ test('Der Kalender abonniert einen Link und bleibt ohne Netz benutzbar', async (
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/** Eigene Termine in der echten App: eintragen, als Serie anlegen und einen Tag daraus löschen. */
+test('Eigene Termine lassen sich eintragen, ändern und löschen', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-calendar-'));
+  try {
+    const vaultRoot = path.join(root, 'Vault');
+    await mkdir(path.join(vaultRoot, '.mycel'), { recursive: true });
+    await writeFile(
+      path.join(vaultRoot, '.mycel/appearance.json'),
+      JSON.stringify({ mycelDesign: 'mycel' }),
+    );
+    await app.evaluate(({ BrowserWindow, dialog }, folder) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [folder],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, vaultRoot);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+
+    const calendar = window.locator('.mod-root .mycel-calendar');
+    await calendar.getByRole('button', { name: 'Neuer Termin' }).click();
+    await expect(calendar.getByLabel('Titel')).toBeFocused();
+    await calendar.getByLabel('Titel').fill('Lerngruppe');
+    const isoDay = day(1).replace(/(....)(..)(..)/, '$1-$2-$3');
+    await calendar.getByLabel('Tag des Beginns').fill(isoDay);
+    await calendar.getByLabel('Uhrzeit des Beginns').fill('16:00');
+    await expect(calendar.getByLabel('Tag des Endes')).toHaveValue(isoDay);
+    await expect(calendar.getByLabel('Uhrzeit des Endes')).toHaveValue('17:00');
+    await calendar.getByLabel('Wiederholen').selectOption('Wöchentlich');
+    const until = day(15).replace(/(....)(..)(..)/, '$1-$2-$3');
+    await calendar.getByLabel('Letzter Tag').fill(until);
+    await calendar.getByLabel('Titel').press('Enter');
+
+    const titles = calendar.locator('.mycel-calendar-title');
+    await expect(titles).toHaveText(['Lerngruppe', 'Lerngruppe', 'Lerngruppe']);
+    await calendar.locator('.mycel-calendar-entry').nth(1).click();
+    await calendar.getByRole('button', { name: 'Löschen' }).click();
+    await window.locator('.menu-item', { hasText: 'Nur diesen Termin' }).click();
+    await expect(titles).toHaveCount(2);
+    await calendar.locator('.mycel-calendar-entry').first().click();
+    await calendar.getByRole('button', { name: 'Ändern' }).click();
+    await window.locator('.menu-item', { hasText: 'Ganze Serie' }).click();
+    await calendar.getByLabel('Ort').fill('Bibliothek');
+    await calendar.getByLabel('Ort').press('Enter');
+    await expect(calendar.getByText('Bibliothek')).toHaveCount(2);
+
+    const text = await readFile(path.join(vaultRoot, 'Kalender/Eigene Termine.ics'), 'utf8');
+    expect(text).toContain('LOCATION:Bibliothek');
+    expect(text).toContain(`EXDATE:${day(8)}T160000`);
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

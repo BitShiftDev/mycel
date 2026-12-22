@@ -7,3 +7,12 @@
 export { parseCalendar, type Calendar, type CalendarOccurrence } from './calendar';
 export { mergeCalendars, sharesEvents, type CalendarMerge } from './merge-calendars';
 export { feedText, feedUrl, sameCalendar } from './calendar-feed';
+export {
+  addEvent,
+  changeEvent,
+  readEvent,
+  removeEvent,
+  type EventDraft,
+  type EventTarget,
+} from './edit-events';
+export type { Repeat } from './repeat';
