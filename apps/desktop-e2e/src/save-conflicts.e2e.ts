@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from './fixtures';
@@ -12,9 +12,15 @@ test('Speichern führt fremde Änderungen zusammen und bewahrt widersprüchliche
   const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-conflicts-'));
   const file = path.join(root, 'Notiz.md');
   const read = () => readFile(file, 'utf8');
+  const creationTime = () =>
+    window.evaluate(async () => {
+      const { app: plugins } = globalThis as unknown as {
+        app: { vault: { adapter: { stat(path: string): Promise<{ ctime: number }> } } };
+      };
+      return (await plugins.vault.adapter.stat('Notiz.md')).ctime;
+    });
   try {
     await writeFile(file, 'Oben\n\nUnten');
-    const { birthtimeMs } = await stat(file);
     await app.evaluate(({ dialog }, vaultRoot) => {
       dialog.showOpenDialog = (async () => ({
         canceled: false,
@@ -25,6 +31,8 @@ test('Speichern führt fremde Änderungen zusammen und bewahrt widersprüchliche
     const explorer = window.locator('.mod-left-split .nav-files-container');
     await explorer.locator('[data-path="Notiz.md"]').click();
     const editor = window.locator('.mod-root .markdown-source-view .cm-content');
+
+    const created = await creationTime();
 
     // Verschiedene Stellen: Beides landet in der Datei und im Editor.
     await editor.locator('.cm-line').last().click();
@@ -53,15 +61,7 @@ test('Speichern führt fremde Änderungen zusammen und bewahrt widersprüchliche
 
     // Das Austauschen der Datei hinterlässt nichts und ändert „Erstellt“ nicht.
     expect((await readdir(root)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
-    if (birthtimeMs > 0) {
-      const ctime = await window.evaluate(async () => {
-        const { app: plugins } = globalThis as unknown as {
-          app: { vault: { adapter: { stat(path: string): Promise<{ ctime: number }> } } };
-        };
-        return (await plugins.vault.adapter.stat('Notiz.md')).ctime;
-      });
-      expect(ctime).toBe(birthtimeMs);
-    }
+    expect(await creationTime()).toBe(created);
     expect(consoleErrors).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });
