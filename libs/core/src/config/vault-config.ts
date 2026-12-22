@@ -3,6 +3,7 @@ import { normalizePath } from '../vault/normalize-path';
 import type { VaultAdapter } from '../vault/vault-adapter';
 import type { VaultChange } from '../vault/vault-ipc';
 import { reservedPropertyType, type PropertyType } from '../properties/property-types';
+import { colorThemesFromJson, normalizeHexColor, type ColorTheme } from './color-themes';
 import {
   hotkeyBindingToJson,
   mergeHotkeyFiles,
@@ -27,6 +28,8 @@ export interface AppearanceSettings {
   readonly design: AppDesign;
   /** Ordnername des Themes unter `themes/`; leer für das eingebaute. */
   readonly cssTheme: string;
+  /** ID des eigenen Farbthemes ({@link VaultConfig.colorThemes}); leer für keines. */
+  readonly colorTheme: string;
   /** Namen der aktiven Snippets aus `snippets/`, ohne `.css`. */
   readonly enabledCssSnippets: readonly string[];
   /** Akzentfarbe als `#rrggbb`; leer für die des Themes. */
@@ -45,6 +48,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   // der neuen Oberfläche an (`VaultSession`).
   design: 'classic',
   cssTheme: '',
+  colorTheme: '',
   enabledCssSnippets: [],
   accentColor: '',
   baseFontSize: 16,
@@ -67,8 +71,9 @@ const MODE_TO_JSON: Record<ThemeMode, string> = {
   system: 'system',
 };
 
-/** Schlüssel in `.mycel/appearance.json`; mit Präfix, weil Obsidians Dateiformat ihn nicht kennt. */
+/** Schlüssel in `.mycel/appearance.json`; mit Präfix, weil Obsidians Dateiformat sie nicht kennt. */
 const DESIGN_KEY = 'mycelDesign';
+const COLOR_THEME_KEY = 'mycelColorTheme';
 
 type JsonObject = Record<string, unknown>;
 
@@ -87,11 +92,13 @@ interface ConfigFiles {
   hotkeys: JsonObject;
   /** `<ownDir>/hotkeys.json`: in Mycel festgelegte Kürzel; gewinnen. */
   ownHotkeys: JsonObject;
+  /** `<ownDir>/color-themes.json`: eigene Farbthemes; Obsidian kennt keine. */
+  ownColorThemes: JsonObject;
 }
 
 type ConfigFileKey = keyof ConfigFiles;
 /** Dateien, die Mycel selbst schreibt, alle im eigenen Ordner. */
-type OwnFileKey = 'ownAppearance' | 'ownTypes' | 'ownHotkeys';
+type OwnFileKey = 'ownAppearance' | 'ownTypes' | 'ownHotkeys' | 'ownColorThemes';
 
 const FILE_NAMES: Record<ConfigFileKey, readonly [inOwnDir: boolean, name: string]> = {
   app: [false, 'app.json'],
@@ -101,6 +108,7 @@ const FILE_NAMES: Record<ConfigFileKey, readonly [inOwnDir: boolean, name: strin
   ownTypes: [true, 'types.json'],
   hotkeys: [false, 'hotkeys.json'],
   ownHotkeys: [true, 'hotkeys.json'],
+  ownColorThemes: [true, 'color-themes.json'],
 };
 
 const EMPTY_FILES: ConfigFiles = {
@@ -111,6 +119,7 @@ const EMPTY_FILES: ConfigFiles = {
   ownTypes: {},
   hotkeys: {},
   ownHotkeys: {},
+  ownColorThemes: {},
 };
 
 /**
@@ -155,15 +164,6 @@ function stringOr(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
-/** `#rgb` oder `#rrggbb`, sonst leer: Ein kaputter Wert soll das Theme nicht überschreiben. */
-function normalizeHexColor(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
-  if (!match?.[1]) return '';
-  const digits = match[1].length === 3 ? [...match[1]].map((c) => c + c).join('') : match[1];
-  return `#${digits.toLowerCase()}`;
-}
-
 function modeFromJson(value: unknown): ThemeMode {
   if (value === MODE_TO_JSON.dark) return 'dark';
   if (value === MODE_TO_JSON.light) return 'light';
@@ -184,6 +184,7 @@ export function appearanceFromJson(json: JsonObject): AppearanceSettings {
     mode: modeFromJson(json['theme']),
     design: json[DESIGN_KEY] === 'mycel' ? 'mycel' : DEFAULT_APPEARANCE.design,
     cssTheme: stringOr(json['cssTheme'], ''),
+    colorTheme: stringOr(json[COLOR_THEME_KEY], ''),
     enabledCssSnippets: [...new Set(snippets)],
     accentColor: normalizeHexColor(json['accentColor']),
     baseFontSize: clampFontSize(json['baseFontSize']),
@@ -200,6 +201,7 @@ export function appearanceToJson(patch: Partial<AppearanceSettings>): JsonObject
     if (value === undefined) continue;
     if (key === 'mode') json['theme'] = MODE_TO_JSON[value as ThemeMode];
     else if (key === 'design') json[DESIGN_KEY] = value;
+    else if (key === 'colorTheme') json[COLOR_THEME_KEY] = value;
     else if (key === 'enabledCssSnippets') json[key] = [...(value as readonly string[])];
     else if (key === 'accentColor') json[key] = normalizeHexColor(value);
     else if (key === 'baseFontSize') json[key] = clampFontSize(value);
@@ -302,6 +304,22 @@ export class VaultConfig {
     };
     if (JSON.stringify(this.appearance) !== before) this.changes.emit();
     return this.writeOwn('ownAppearance');
+  }
+
+  /** Eigene Farbthemes in der Reihenfolge, in der sie angelegt wurden. */
+  get colorThemes(): readonly ColorTheme[] {
+    return colorThemesFromJson(this.files.ownColorThemes);
+  }
+
+  /** Legt eigene Farbthemes fest und schreibt sie nach `.mycel/color-themes.json`. */
+  setColorThemes(themes: readonly ColorTheme[]): Promise<void> {
+    const before = JSON.stringify(this.colorThemes);
+    this.files = {
+      ...this.files,
+      ownColorThemes: { ...this.files.ownColorThemes, themes: [...themes] },
+    };
+    if (JSON.stringify(this.colorThemes) !== before) this.changes.emit();
+    return this.writeOwn('ownColorThemes');
   }
 
   /**
@@ -407,9 +425,9 @@ export class VaultConfig {
     const before = this.files;
     const next = { ...this.files };
     for (const key of keys) next[key] = await this.readJson(this.pathOf(key));
-    const settingsChanged = (['app', 'appearance', 'ownAppearance'] as const).some(
-      (key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]),
-    );
+    const settingsChanged = (
+      ['app', 'appearance', 'ownAppearance', 'ownColorThemes'] as const
+    ).some((key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]));
     const typesBefore = JSON.stringify([...this.propertyTypes]);
     const hotkeysBefore = JSON.stringify([...this.hotkeys]);
     this.files = next;

@@ -1,4 +1,4 @@
-import { AppearanceSettingTab, MascotSetting } from '@mycel/api-v2';
+import { AppearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
 import { offerNewDesign } from './design-offer';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
 import type { NoticeHandle, Workbench } from '@mycel/api-v2';
@@ -9,6 +9,9 @@ export const TOGGLE_THEME_COMMAND = 'theme:toggle-light-dark';
 export const USE_DARK_COMMAND = 'theme:use-dark';
 export const USE_LIGHT_COMMAND = 'theme:use-light';
 export const TOGGLE_DESIGN_COMMAND = 'mycel:toggle-design';
+
+/** So lange wie bei gelöschten Dateien (`offerUndo`). */
+const UNDO_DURATION_MS = 12_000;
 
 function report(action: Promise<void>): void {
   action.catch((error: unknown) =>
@@ -56,6 +59,11 @@ export const appearancePlugin: CorePlugin = {
             workbench.document,
             workbench.document.defaultView?.localStorage ?? null,
           ),
+          (message, undo) =>
+            showNotice(workbench.document, message, {
+              duration: UNDO_DURATION_MS,
+              action: { label: 'Rückgängig', run: () => report(undo()) },
+            }),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import {
   MIN_FONT_SIZE,
   type AppDesign,
   type AppearanceSettings,
+  type ColorTheme,
   type ThemeMode,
 } from '@mycel/core';
 import type { Disposable } from '../lifecycle/disposable';
@@ -16,6 +17,7 @@ import {
 } from '../settings/setting-row';
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { Appearance, FontKind } from './appearance';
+import { ColorThemeEditor } from './color-theme-editor';
 
 export const APPEARANCE_TAB_ID = 'appearance';
 
@@ -36,6 +38,9 @@ const FONTS: readonly (readonly [FontKind, keyof AppearanceSettings, string, str
   ['monospace', 'monospaceFontFamily', 'Schrift für Code', 'Codeblöcke und Inline-Code'],
 ];
 
+/** Trennt in der Auswahl eigene Farbthemes von Ordnernamen; ein Ordner kann keinen `/` enthalten. */
+const COLOR_THEME_PREFIX = 'mycel/';
+
 function report(action: Promise<void>): void {
   action.catch((error: unknown) =>
     console.error('Darstellung konnte nicht gespeichert werden:', error),
@@ -43,9 +48,9 @@ function report(action: Promise<void>): void {
 }
 
 /**
- * Tab „Darstellung“ im Einstellungsdialog (Bauplan 5, P3): Oberfläche, Farbschema, Akzentfarbe, Schriften,
- * Theme und CSS-Snippets. Reines DOM mit den Strukturklassen der Einstellungen; zeichnet sich neu,
- * solange er sichtbar ist und sich die Darstellung ändert.
+ * Tab „Darstellung“ im Einstellungsdialog (Bauplan 5, P3): Oberfläche, Farbschema, Akzentfarbe,
+ * Schriften, Theme, eigene Farbthemes und CSS-Snippets. Reines DOM mit den Strukturklassen der
+ * Einstellungen; zeichnet sich neu, solange er sichtbar ist und sich die Darstellung ändert.
  */
 export class AppearanceSettingTab implements SettingTabContribution {
   readonly id = APPEARANCE_TAB_ID;
@@ -53,6 +58,8 @@ export class AppearanceSettingTab implements SettingTabContribution {
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private subscription: Disposable | null = null;
+  /** Offener Editor eines eigenen Farbthemes; er steht dann anstelle der Einstellungen. */
+  private editor: ColorThemeEditor | null = null;
 
   constructor(
     document: Document,
@@ -61,12 +68,17 @@ export class AppearanceSettingTab implements SettingTabContribution {
     private readonly showColorRoles: (() => void) | null = null,
     /** Schalter „Myko anzeigen“; ohne ihn fehlt die Zeile im Tab. */
     private readonly mascot: MascotSetting | null = null,
+    /** Bietet an, das Löschen eines Farbthemes zurückzunehmen. */
+    private readonly offerUndo:
+      ((message: string, undo: () => Promise<void>) => void) | null = null,
   ) {
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'vertical-tab-content mycel-appearance-settings';
   }
 
   display(): void {
+    // Immer bei der Übersicht beginnen; auch die Suche liest die Zeilen hier ab.
+    this.leaveEditor();
     this.subscription ??= this.appearance.onCssChange(() => this.render());
     this.render();
   }
@@ -74,10 +86,64 @@ export class AppearanceSettingTab implements SettingTabContribution {
   hide(): void {
     this.subscription?.dispose();
     this.subscription = null;
+    this.leaveEditor();
     this.containerEl.replaceChildren();
   }
 
+  private leaveEditor(): void {
+    if (!this.editor) return;
+    this.editor = null;
+    this.appearance.previewColorTheme(null);
+    this.appearance.previewMode(null);
+  }
+
+  private openEditor(themeId: string, isNew: boolean): void {
+    this.editor = new ColorThemeEditor({
+      document: this.containerEl.ownerDocument,
+      appearance: this.appearance,
+      themeId,
+      report,
+      onBack: () => {
+        this.leaveEditor();
+        this.render();
+        this.focus(`edit:${themeId}`);
+      },
+    });
+    this.containerEl.replaceChildren(this.editor.containerEl);
+    this.containerEl.parentElement?.scrollTo?.({ top: 0 });
+    if (isNew) this.editor.focusName();
+    else this.editor.containerEl.querySelector('button')?.focus();
+  }
+
+  private async createTheme(source?: ColorTheme): Promise<void> {
+    const id = await this.appearance.createColorTheme(source);
+    await this.appearance.whenIdle();
+    if (this.subscription) this.openEditor(id, true);
+  }
+
+  private async editTheme(id: string): Promise<void> {
+    await this.appearance.setColorTheme(id);
+    // Erst wenn das CSS gilt, zeigen die Felder die richtigen Farben.
+    await this.appearance.whenIdle();
+    if (this.subscription) this.openEditor(id, false);
+  }
+
+  private async removeTheme(theme: ColorTheme): Promise<void> {
+    const undo = await this.appearance.removeColorTheme(theme.id);
+    this.offerUndo?.(`Farbtheme „${theme.name}“ gelöscht.`, undo);
+  }
+
+  private focus(key: string): void {
+    const all = this.containerEl.querySelectorAll<HTMLElement>('[data-setting]');
+    [...all].find((el) => el.getAttribute('data-setting') === key)?.focus();
+  }
+
   private render(): void {
+    if (this.editor) {
+      // Von außen gelöscht oder abgewählt: Der Editor hätte nichts mehr zu bearbeiten.
+      if (this.appearance.colorTheme) return this.editor.update();
+      this.leaveEditor();
+    }
     const { containerEl, appearance } = this;
     const settings = appearance.settings;
     const { configDir } = appearance.config;
@@ -110,25 +176,30 @@ export class AppearanceSettingTab implements SettingTabContribution {
       onChange: (value) => report(appearance.setMode(value as ThemeMode)),
     }).setAttribute('data-setting', 'mode');
 
+    const { colorTheme } = appearance;
     const accent = createSettingRow(containerEl, {
       name: 'Akzentfarbe',
-      desc: settings.accentColor
-        ? 'Eigene Farbe für Links, Schalter und Markierungen.'
-        : 'Die Farbe des Themes. Eine eigene Farbe ersetzt sie in hell und dunkel.',
+      desc: colorTheme
+        ? `Kommt vom Farbtheme „${colorTheme.name}“ und lässt sich dort ändern.`
+        : settings.accentColor
+          ? 'Eigene Farbe für Links, Schalter und Markierungen.'
+          : 'Die Farbe des Themes. Eine eigene Farbe ersetzt sie in hell und dunkel.',
     });
-    const colorEl = accent.controlEl.ownerDocument.createElement('input');
-    colorEl.type = 'color';
-    colorEl.setAttribute('aria-label', 'Akzentfarbe');
-    colorEl.setAttribute('data-setting', 'accent');
-    colorEl.value = this.appearance.accentColor();
-    colorEl.addEventListener('change', () => report(appearance.setAccentColor(colorEl.value)));
-    accent.controlEl.append(colorEl);
-    if (settings.accentColor) {
-      addButton(accent.controlEl, {
-        text: 'Zurücksetzen',
-        label: 'Akzentfarbe des Themes verwenden',
-        onClick: () => report(appearance.setAccentColor('')),
-      });
+    if (!colorTheme) {
+      const colorEl = accent.controlEl.ownerDocument.createElement('input');
+      colorEl.type = 'color';
+      colorEl.setAttribute('aria-label', 'Akzentfarbe');
+      colorEl.setAttribute('data-setting', 'accent');
+      colorEl.value = this.appearance.accentColor();
+      colorEl.addEventListener('change', () => report(appearance.setAccentColor(colorEl.value)));
+      accent.controlEl.append(colorEl);
+      if (settings.accentColor) {
+        addButton(accent.controlEl, {
+          text: 'Zurücksetzen',
+          label: 'Akzentfarbe des Themes verwenden',
+          onClick: () => report(appearance.setAccentColor('')),
+        });
+      }
     }
 
     const size = createSettingRow(containerEl, {
@@ -163,6 +234,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
     }
 
     const themes = appearance.themes();
+    const colorThemes = appearance.colorThemes();
     const themeRow = createSettingRow(containerEl, {
       name: 'Theme',
       desc:
@@ -175,21 +247,39 @@ export class AppearanceSettingTab implements SettingTabContribution {
     addDropdown(themeRow.controlEl, {
       entries: [
         ['', 'Eingebaut'],
+        ...colorThemes.map(
+          (theme) => [`${COLOR_THEME_PREFIX}${theme.id}`, `${theme.name} (eigenes)`] as const,
+        ),
         ...themes.map((theme) => [theme.name, theme.name] as const),
         // Ein gewähltes, aber fehlendes Theme bleibt sichtbar, statt still zu verschwinden.
         ...(settings.cssTheme && !installed
           ? [[settings.cssTheme, `${settings.cssTheme} (fehlt)`] as const]
           : []),
       ],
-      value: settings.cssTheme,
+      value: colorTheme ? `${COLOR_THEME_PREFIX}${colorTheme.id}` : settings.cssTheme,
       label: 'Theme',
-      onChange: (value) => report(appearance.setTheme(value)),
+      onChange: (value) =>
+        report(
+          value.startsWith(COLOR_THEME_PREFIX)
+            ? appearance.setColorTheme(value.slice(COLOR_THEME_PREFIX.length))
+            : appearance.setTheme(value),
+        ),
     }).setAttribute('data-setting', 'theme');
     addButton(themeRow.controlEl, {
       text: 'Neu laden',
       label: 'Themes und Snippets neu einlesen',
       onClick: () => report(appearance.reload()),
     });
+
+    const own = createSettingRow(containerEl, {
+      name: 'Eigene Farbthemes',
+      desc: 'Lege für jeden Bereich der App selbst eine Farbe fest, getrennt für Hell und Dunkel.',
+    });
+    addButton(own.controlEl, {
+      text: 'Neues Farbtheme',
+      onClick: () => report(this.createTheme()),
+    }).setAttribute('data-setting', 'new-color-theme');
+    for (const theme of colorThemes) this.renderColorTheme(theme, theme.id === colorTheme?.id);
 
     if (this.showColorRoles) {
       const show = this.showColorRoles;
@@ -236,9 +326,25 @@ export class AppearanceSettingTab implements SettingTabContribution {
       }).setAttribute('data-setting', `snippet:${name}`);
     }
 
-    if (focusedKey) {
-      const all = containerEl.querySelectorAll<HTMLElement>('[data-setting]');
-      [...all].find((el) => el.getAttribute('data-setting') === focusedKey)?.focus();
-    }
+    if (focusedKey) this.focus(focusedKey);
+  }
+
+  /** Eine Zeile je eigenem Farbtheme: verwenden, bearbeiten, kopieren, löschen. */
+  private renderColorTheme(theme: ColorTheme, active: boolean): void {
+    const { settingEl, controlEl } = createSettingRow(this.containerEl, {
+      name: theme.name,
+      desc: active ? 'Wird gerade verwendet' : '',
+    });
+    settingEl.classList.add('mycel-color-theme');
+    const add = (text: string, action: string, run: () => Promise<void>) =>
+      addButton(controlEl, {
+        text,
+        label: `Farbtheme ${theme.name} ${text.toLowerCase()}`,
+        onClick: () => report(run()),
+      }).setAttribute('data-setting', `${action}:${theme.id}`);
+    if (!active) add('Verwenden', 'use', () => this.appearance.setColorTheme(theme.id));
+    add('Bearbeiten', 'edit', () => this.editTheme(theme.id));
+    add('Duplizieren', 'copy', () => this.createTheme(theme));
+    add('Löschen', 'delete', () => this.removeTheme(theme));
   }
 }

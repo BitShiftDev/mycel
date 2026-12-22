@@ -619,6 +619,25 @@ input[type='search']::-webkit-search-cancel-button {
   cursor: pointer;
 }
 
+/* Editor eigener Farbthemes: Farbcode neben dem Farbfeld, Hinweis bei zu wenig Kontrast. */
+.setting-item-control input.mycel-color-theme-hex[type='text'] {
+  width: 84px;
+  min-width: 0;
+  font-family: var(--font-monospace);
+  font-size: 13px;
+}
+
+.mycel-color-theme-editor .setting-item-control button[hidden],
+.mycel-color-theme-warning[hidden] {
+  display: none;
+}
+
+.mycel-color-theme-warning {
+  padding-top: 4px;
+  color: var(--text-warning);
+  font-size: 13px;
+}
+
 /* „Fehler melden“ (Bauplan 9.2, Zeile 5): Bericht breit genug für Tabellen und Stacktraces. */
 .modal.mycel-issue-report {
   width: min(760px, calc(100vw - 48px));

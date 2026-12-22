@@ -9,6 +9,7 @@ import {
   themesFolder,
   type AppDesign,
   type AppearanceSettings,
+  type ColorTheme,
   type ThemeInfo,
   type ThemeMode,
   type VaultAdapter,
@@ -17,6 +18,7 @@ import {
 } from '@mycel/core';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { hexToHsl, hslToHex, needsLightText } from './accent-color';
+import { colorThemeCss, hasLightNavigation } from './color-theme-css';
 
 /** Schriftfamilien, die der Nutzer überschreiben kann. */
 export type FontKind = 'interface' | 'text' | 'monospace';
@@ -34,6 +36,8 @@ export const APPEARANCE_STYLE_ATTRIBUTE = 'data-mycel-css';
 export const DESIGN_CLASS = 'mycel-design';
 /** Am `body`, wenn die eigene Akzentfarbe so dunkel ist, dass Schrift darauf hell sein muss. */
 export const DARK_ACCENT_CLASS = 'mycel-accent-dark';
+/** Am `body`, wenn ein eigenes Farbtheme die sonst dunkle Navigation hell färbt. */
+export const LIGHT_NAV_CLASS = 'mycel-nav-light';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -64,14 +68,22 @@ interface LoadedCss {
   readonly css: string;
 }
 
+/** `Name`, sonst `Name 2`, `Name 3` …, damit sich Themes in der Liste unterscheiden. */
+function uniqueName(name: string, taken: readonly ColorTheme[]): string {
+  const names = new Set(taken.map((theme) => theme.name));
+  let candidate = name;
+  for (let n = 2; names.has(candidate); n += 1) candidate = `${name} ${n}`;
+  return candidate;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 /**
  * Darstellung des geöffneten Vaults (Bauplan 5, P3; Bauplan 7, „Themes“): hell oder dunkel,
- * Akzentfarbe, Schriften, das gewählte Theme aus `themes/<name>/theme.css` und die aktiven
- * CSS-Snippets aus `snippets/`.
+ * Akzentfarbe, Schriften, das gewählte Theme aus `themes/<name>/theme.css` oder ein eigenes
+ * Farbtheme aus den Einstellungen und die aktiven CSS-Snippets aus `snippets/`.
  *
  * Themes greifen, weil die ganze Oberfläche nur über Rollenvariablen färbt; die Darstellung setzt
  * deshalb nur die Klassen `theme-light`/`theme-dark` am `body`, die Variablen der Basispalette für
@@ -97,6 +109,10 @@ export class Appearance {
   /** Nachladen nacheinander, damit eine ältere Antwort keine neuere überschreibt. */
   private cssTask: Promise<void> = Promise.resolve();
   private started = false;
+  /** Farbschema, das der Editor eines Farbthemes gerade zeigt, ohne es einzustellen. */
+  private previewedMode: 'light' | 'dark' | null = null;
+  /** Noch nicht gespeicherter Stand eines Farbthemes, etwa während der Farbwähler offen ist. */
+  private draft: ColorTheme | null = null;
 
   constructor(options: AppearanceOptions) {
     this.document = options.document;
@@ -110,6 +126,7 @@ export class Appearance {
 
   /** Ob gerade das dunkle Farbschema gilt, auch wenn es vom System kommt. */
   get isDark(): boolean {
+    if (this.previewedMode) return this.previewedMode === 'dark';
     const { mode } = this.settings;
     if (mode === 'system') return this.darkQuery?.matches ?? false;
     return mode === 'dark';
@@ -122,6 +139,19 @@ export class Appearance {
   get usesNewDesign(): boolean {
     const { design, cssTheme } = this.settings;
     return design === 'mycel' && (this.theme?.name ?? cssTheme) === '';
+  }
+
+  /** Eigene Farbthemes dieses Vaults. */
+  colorThemes(): readonly ColorTheme[] {
+    return this.config.colorThemes;
+  }
+
+  /** Das geltende eigene Farbtheme; mit einem Community-Theme keines. */
+  get colorTheme(): ColorTheme | null {
+    const { colorTheme, cssTheme } = this.settings;
+    if (!colorTheme || (this.theme?.name ?? cssTheme) !== '') return null;
+    if (this.draft?.id === colorTheme) return this.draft;
+    return this.colorThemes().find((theme) => theme.id === colorTheme) ?? null;
   }
 
   /** Installierte Themes, Stand des letzten Einlesens. */
@@ -193,9 +223,81 @@ export class Appearance {
     return this.config.updateAppearance({ design });
   }
 
-  /** Wechselt das Theme; leer für das eingebaute. */
+  /** Wechselt das Theme; leer für das eingebaute. Ein eigenes Farbtheme gilt danach nicht mehr. */
   setTheme(name: string): Promise<void> {
-    return this.config.updateAppearance({ cssTheme: name });
+    return this.config.updateAppearance({
+      cssTheme: name,
+      ...(this.settings.colorTheme ? { colorTheme: '' } : {}),
+    });
+  }
+
+  /** Wählt ein eigenes Farbtheme; es ersetzt ein Community-Theme. */
+  setColorTheme(id: string): Promise<void> {
+    return this.config.updateAppearance({ colorTheme: id, cssTheme: '' });
+  }
+
+  /** Legt ein Farbtheme an, leer oder als Kopie, und wählt es. Liefert seine ID. */
+  async createColorTheme(source?: ColorTheme): Promise<string> {
+    const themes = this.colorThemes();
+    const id = Math.random().toString(36).slice(2, 12);
+    const theme: ColorTheme = {
+      id,
+      name: uniqueName(source ? `${source.name} (Kopie)` : 'Eigenes Theme', themes),
+      light: { ...source?.light },
+      dark: { ...source?.dark },
+    };
+    await Promise.all([this.config.setColorThemes([...themes, theme]), this.setColorTheme(id)]);
+    return id;
+  }
+
+  /** Speichert ein geändertes Farbtheme; eines, das es nicht mehr gibt, bleibt gelöscht. */
+  saveColorTheme(theme: ColorTheme): Promise<void> {
+    this.draft = null;
+    return this.config.setColorThemes(
+      this.colorThemes().map((other) => (other.id === theme.id ? theme : other)),
+    );
+  }
+
+  /** Löscht ein Farbtheme. Die Funktion im Ergebnis stellt es samt Auswahl wieder her. */
+  async removeColorTheme(id: string): Promise<() => Promise<void>> {
+    const themes = this.colorThemes();
+    const at = themes.findIndex((theme) => theme.id === id);
+    const removed = themes[at];
+    if (!removed) return () => Promise.resolve();
+    const wasActive = this.settings.colorTheme === id;
+    await Promise.all([
+      this.config.setColorThemes(themes.filter((theme) => theme.id !== id)),
+      ...(wasActive ? [this.config.updateAppearance({ colorTheme: '' })] : []),
+    ]);
+    return async () => {
+      const now = this.colorThemes();
+      if (now.some((theme) => theme.id === id)) return;
+      await Promise.all([
+        this.config.setColorThemes([...now.slice(0, at), removed, ...now.slice(at)]),
+        // Wer inzwischen etwas anderes gewählt hat, behält es.
+        ...(wasActive && !this.settings.colorTheme && !this.settings.cssTheme
+          ? [this.setColorTheme(id)]
+          : []),
+      ]);
+    };
+  }
+
+  /**
+   * Zeigt einen ungespeicherten Stand des geltenden Farbthemes, solange der Nutzer im Farbwähler
+   * zieht. Meldet kein `css-change`: Canvas und Graph lesen ihre Farben erst nach dem Speichern neu.
+   */
+  previewColorTheme(theme: ColorTheme | null): void {
+    if (this.draft === theme || !this.started) return;
+    this.draft = theme;
+    this.applySync(false);
+    this.renderThemeStyle();
+  }
+
+  /** Zeigt ein Farbschema, ohne es einzustellen; `null` kehrt zum eingestellten zurück. */
+  previewMode(mode: 'light' | 'dark' | null): void {
+    if (this.previewedMode === mode) return;
+    this.previewedMode = mode;
+    if (this.started) this.applySync(true);
   }
 
   setSnippetEnabled(name: string, enabled: boolean): Promise<void> {
@@ -207,7 +309,7 @@ export class Appearance {
 
   /** Der geltende Akzent als `#rrggbb`: der eingestellte, sonst der des Themes. */
   accentColor(): string {
-    if (this.settings.accentColor) return this.settings.accentColor;
+    if (this.ownAccent) return this.ownAccent;
     const { body, defaultView } = this.document;
     const style = defaultView?.getComputedStyle(body);
     const read = (name: string) => Number.parseFloat(style?.getPropertyValue(name) ?? '');
@@ -219,6 +321,11 @@ export class Appearance {
   /** `#rrggbb`, oder leer für den Akzent des Themes. */
   setAccentColor(color: string): Promise<void> {
     return this.config.updateAppearance({ accentColor: color });
+  }
+
+  /** Die eingestellte Akzentfarbe; ein eigenes Farbtheme bringt seine selbst mit. */
+  private get ownAccent(): string {
+    return this.colorTheme ? '' : this.settings.accentColor;
   }
 
   setBaseFontSize(size: number): Promise<void> {
@@ -257,7 +364,9 @@ export class Appearance {
     for (const el of this.snippetEls.values()) el.remove();
     this.snippetEls.clear();
     const { style, classList } = this.document.body;
-    classList.remove(DARK_ACCENT_CLASS);
+    classList.remove(DARK_ACCENT_CLASS, LIGHT_NAV_CLASS);
+    this.previewedMode = null;
+    this.draft = null;
     for (const name of [
       '--accent-h',
       '--accent-s',
@@ -284,9 +393,11 @@ export class Appearance {
     body.classList.toggle('theme-dark', dark);
     body.classList.toggle('theme-light', !dark);
     body.classList.toggle(DESIGN_CLASS, this.usesNewDesign);
-    body.classList.toggle(DARK_ACCENT_CLASS, needsLightText(settings.accentColor));
+    body.classList.toggle(DARK_ACCENT_CLASS, needsLightText(this.ownAccent));
+    const colors = this.colorTheme?.[dark ? 'dark' : 'light'] ?? {};
+    body.classList.toggle(LIGHT_NAV_CLASS, hasLightNavigation(colors));
 
-    const accent = settings.accentColor ? hexToHsl(settings.accentColor) : null;
+    const accent = this.ownAccent ? hexToHsl(this.ownAccent) : null;
     this.setProperty('--accent-h', accent ? String(accent.h) : '');
     this.setProperty('--accent-s', accent ? `${accent.s}%` : '');
     this.setProperty('--accent-l', accent ? `${accent.l}%` : '');
@@ -347,10 +458,7 @@ export class Appearance {
   private renderStyles(active: readonly string[]): void {
     const themeEl = this.themeEl;
     if (!themeEl) return;
-    const themeCss = this.theme?.css ?? '';
-    if (themeEl.textContent !== themeCss) themeEl.textContent = themeCss;
-    if (this.theme?.name) themeEl.setAttribute('data-theme', this.theme.name);
-    else themeEl.removeAttribute('data-theme');
+    this.renderThemeStyle();
 
     const ordered = this.snippetList.filter((name) => active.includes(name));
     for (const [name, el] of this.snippetEls) {
@@ -378,6 +486,16 @@ export class Appearance {
       const own = [themeEl, ...ordered.map((name) => this.snippetEls.get(name)!)];
       head.append(...own);
     }
+  }
+
+  /** CSS des Community-Themes oder des eigenen Farbthemes; beide zugleich gibt es nicht. */
+  private renderThemeStyle(): void {
+    const { themeEl, colorTheme } = this;
+    if (!themeEl) return;
+    const css = colorTheme ? colorThemeCss(colorTheme) : (this.theme?.css ?? '');
+    if (themeEl.textContent !== css) themeEl.textContent = css;
+    if (this.theme?.name) themeEl.setAttribute('data-theme', this.theme.name);
+    else themeEl.removeAttribute('data-theme');
   }
 
   private createStyle(kind: 'theme' | 'snippet'): HTMLStyleElement {

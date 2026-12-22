@@ -81,6 +81,12 @@ body:where(.mycel-design) {
   --mycel-text-on-message: var(--mono-0);
   --mycel-focus-ring-color: var(--text-accent);
 
+  /* Farben auf der dunklen Navigation; `mycel-nav-light` unten kehrt sie um. */
+  --mycel-nav-scheme: dark;
+  --mycel-nav-accent: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 72%));
+  --mycel-nav-accent-hover: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 82%));
+  --mycel-nav-error: #f3a69b;
+
   --radius-s: 5px;
   --radius-m: 8px;
   --radius-l: 12px;
@@ -95,6 +101,14 @@ body:where(.mycel-design) {
 /* Eigene dunkle Akzentfarbe: helle Schrift darauf (`Appearance` misst die Helligkeit). */
 body:where(.mycel-design.mycel-accent-dark) {
   --text-on-accent: #ffffff;
+}
+
+/* Ein eigenes Farbtheme mit heller Navigation (`Appearance` misst die Helligkeit). */
+body:where(.mycel-design.mycel-nav-light) {
+  --mycel-nav-scheme: light;
+  --mycel-nav-accent: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 28%));
+  --mycel-nav-accent-hover: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 20%));
+  --mycel-nav-error: #a3271c;
 }
 
 /*
@@ -121,7 +135,7 @@ body:where(.mycel-design)
         [data-type='mycel-context']
       )
   ) {
-  color-scheme: dark;
+  color-scheme: var(--mycel-nav-scheme);
   --background-primary: var(--mycel-nav-background);
   --background-primary-alt: var(--mycel-nav-raised);
   --background-secondary: var(--mycel-nav-background);
@@ -137,9 +151,9 @@ body:where(.mycel-design)
   --text-normal: var(--mycel-nav-text);
   --text-muted: var(--mycel-nav-text);
   --text-faint: var(--mycel-nav-text-muted);
-  --text-accent: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 72%));
-  --text-accent-hover: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 82%));
-  --text-error: #f3a69b;
+  --text-accent: var(--mycel-nav-accent);
+  --text-accent-hover: var(--mycel-nav-accent-hover);
+  --text-error: var(--mycel-nav-error);
   --tag-color: var(--text-accent);
   --mycel-focus-ring-color: var(--text-accent);
   --mycel-sidebar-background: var(--mycel-nav-background);

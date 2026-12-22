@@ -62,16 +62,41 @@ export function hslToHex({ h, s, l }: AccentHsl): string {
   return `#${channel(r)}${channel(g)}${channel(b)}`;
 }
 
+type Rgb = readonly [r: number, g: number, b: number];
+
+/** Kanäle 0–255 einer Farbe `#rrggbb`. */
+export function hexToRgb(hex: string): Rgb | null {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) return null;
+  return match.slice(1).map((part) => Number.parseInt(part, 16)) as unknown as Rgb;
+}
+
+export function rgbToHex(rgb: Rgb): string {
+  return `#${rgb.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Relative Helligkeit nach WCAG, 0 (schwarz) bis 1 (weiß). */
+function luminance(rgb: Rgb): number {
+  const [r, g, b] = rgb.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as unknown as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Kontrast zweier Farben `#rrggbb` nach WCAG, 1 bis 21; `null`, wenn eine keine Farbe ist. */
+export function contrastRatio(first: string, second: string): number | null {
+  const [a, b] = [hexToRgb(first), hexToRgb(second)];
+  if (!a || !b) return null;
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
 /** Unterhalb dieser relativen Helligkeit (WCAG) ist weiße Schrift besser lesbar als dunkle. */
 const LIGHT_TEXT_BELOW = 0.2;
 
-/** Ob Schrift auf der Akzentfarbe `#rrggbb` hell sein muss, um lesbar zu bleiben. */
+/** Ob Schrift auf der Farbe `#rrggbb` hell sein muss, um lesbar zu bleiben. */
 export function needsLightText(hex: string): boolean {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-  if (!match) return false;
-  const [r, g, b] = match.slice(1).map((part) => {
-    const channel = Number.parseInt(part, 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < LIGHT_TEXT_BELOW;
+  const rgb = hexToRgb(hex);
+  return rgb !== null && luminance(rgb) < LIGHT_TEXT_BELOW;
 }

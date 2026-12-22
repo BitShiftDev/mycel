@@ -50,6 +50,7 @@ export {
   VaultFile,
   VaultFolder,
   type AppearanceSettings,
+  type ColorTheme,
   type BookmarkItem,
   type BookmarkPlace,
   type CachedMetadata,
