@@ -149,12 +149,14 @@ export class BaseViewer {
     return this.result;
   }
 
-  /** Übernimmt den Text der Datei; Ungespeichertes im Quelltext gewinnt. */
-  setText(text: string): void {
-    if (this.unsaved || (text === this.text && (this.definition || this.broken))) return;
+  /** Übernimmt den Text der Datei; `false`, wenn im Quelltext noch Ungespeichertes steht. */
+  setText(text: string): boolean {
+    if (this.unsaved) return false;
+    if (text === this.text && (this.definition || this.broken)) return true;
     this.take(text);
     if (this.sourceEl && this.sourceEl.value !== text) this.sourceEl.value = text;
     this.refresh();
+    return true;
   }
 
   selectView(name: string): void {

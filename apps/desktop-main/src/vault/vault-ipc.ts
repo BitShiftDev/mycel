@@ -9,7 +9,9 @@ import {
 } from '@mycel/core';
 import { randomUUID } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import path from 'node:path';
+import type { CreationTimes } from './creation-times';
 import { FsVaultAdapter } from './fs-vault-adapter';
 import { isInside } from './is-inside';
 import { withFolderState } from './recent-folders';
@@ -51,6 +53,10 @@ export interface VaultIpcOptions {
   readonly onWatchError?: (error: Error) => void;
   /** Merkt die geöffneten Vaults fürs nächste Mal (Bauplan 9.1, Punkt 8). */
   readonly recent?: RecentVaults;
+  /** Hält fest, wann Dateien entstanden sind; ohne sie beginnt die Zeit mit jedem Speichern neu. */
+  readonly creationTimes?: CreationTimes;
+  /** Name des Rechners; Standard ist der Hostname. */
+  readonly device?: string;
 }
 
 export interface VaultIpc {
@@ -91,7 +97,10 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     if (!entry?.isDirectory()) throw new Error(`Ordner "${root}" existiert nicht.`);
 
     await closeSession(sender.id);
-    const adapter = new FsVaultAdapter(root, { trash: options.trash });
+    const adapter = new FsVaultAdapter(root, {
+      trash: options.trash,
+      creationTimes: options.creationTimes,
+    });
     const session: VaultSession = {
       resourceId: randomUUID(),
       adapter,
@@ -117,7 +126,7 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
     await options.recent?.add(root, name).catch((error: unknown) => {
       console.error('Liste der zuletzt geöffneten Vaults ließ sich nicht schreiben:', error);
     });
-    return { root, name, resourceBase };
+    return { root, name, resourceBase, device: options.device ?? hostname() };
   }
 
   async function call(sender: VaultIpcSender, method: unknown, args: unknown): Promise<unknown> {

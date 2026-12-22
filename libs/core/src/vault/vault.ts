@@ -1,4 +1,7 @@
 import { Emitter, type Unsubscribe } from '../events/emitter';
+import { conflictPath } from '../merge/conflict-name';
+import { normalizeLineEndings } from '../merge/line-diff';
+import type { MergeResult } from '../merge/merge-text';
 import { normalizePath } from './normalize-path';
 import type { VaultAdapter, VaultEntryStat } from './vault-adapter';
 import { VaultFile, VaultFolder, type VaultEntry, type VaultFileStat } from './vault-entry';
@@ -11,9 +14,19 @@ export type VaultEvent =
   | { readonly type: 'delete'; readonly entry: VaultEntry }
   | { readonly type: 'rename'; readonly entry: VaultEntry; readonly oldPath: string };
 
+/** Zwei Fassungen einer Datei, die sich nicht ganz zusammenführen ließen. */
+export interface VaultConflict {
+  /** Die Datei mit der eigenen Fassung. */
+  readonly file: VaultFile;
+  /** Die andere Fassung, vollständig, als eigene Datei daneben. */
+  readonly copy: VaultFile;
+}
+
 export interface VaultOptions {
   /** Angezeigter Name, üblicherweise der Ordnername. */
   readonly name?: string;
+  /** Name dieses Rechners, für die Namen von Konfliktkopien. */
+  readonly device?: string;
   /** Fehler aus Listenern; Standard ist `console.error`. */
   readonly onListenerError?: (error: unknown) => void;
 }
@@ -56,16 +69,25 @@ export class Vault {
   private readonly entries = new Map<string, VaultEntry>([['/', this.root]]);
   private readonly contentCache = new Map<VaultFile, string>();
   private readonly events: Emitter<VaultEvent>;
+  private readonly conflicts: Emitter<VaultConflict>;
+  private readonly device: string;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(adapter: VaultAdapter, options: VaultOptions = {}) {
     this.adapter = adapter;
     this.name = options.name ?? '';
+    this.device = options.device ?? '';
     this.events = new Emitter(options.onListenerError);
+    this.conflicts = new Emitter(options.onListenerError);
   }
 
   on(listener: (event: VaultEvent) => void): Unsubscribe {
     return this.events.on(listener);
+  }
+
+  /** Meldet jede Konfliktkopie, die beim Speichern oder Abgleichen entsteht. */
+  onConflict(listener: (conflict: VaultConflict) => void): Unsubscribe {
+    return this.conflicts.on(listener);
   }
 
   /**
@@ -176,6 +198,30 @@ export class Vault {
     });
   }
 
+  /**
+   * Speichert, ohne Änderungen anderer Programme zu überschreiben: `merge` bekommt den Text, der
+   * jetzt auf der Festplatte steht (`null`, wenn die Datei fehlt), und liefert den neuen. Meldungen
+   * des Watchers kommen verzögert, deshalb zählt nur dieser Blick auf die Datei selbst.
+   *
+   * Bei einem Konflikt entsteht zuerst die Kopie der anderen Fassung und erst danach wird
+   * geschrieben. Scheitert die Kopie, bleibt die Datei, wie sie ist.
+   */
+  async reconcile(file: VaultFile, merge: (disk: string | null) => MergeResult): Promise<string> {
+    const { text, copy } = await this.enqueue(async () => {
+      this.checkKnown(file);
+      const disk = await this.readIfPresent(file.path);
+      const { text, conflict } = merge(disk);
+      const copy = conflict && disk !== null ? await this.writeConflictCopy(file, disk) : null;
+      const isWritten = disk === null || normalizeLineEndings(disk) !== normalizeLineEndings(text);
+      if (isWritten) await this.adapter.write(file.path, text);
+      await this.refreshFile(file, isWritten);
+      this.contentCache.set(file, isWritten ? text : disk);
+      return { text, copy };
+    });
+    if (copy) this.conflicts.emit({ file, copy });
+    return text;
+  }
+
   append(file: VaultFile, data: string): Promise<void> {
     return this.process(file, (current) => current + data).then(() => undefined);
   }
@@ -220,6 +266,29 @@ export class Vault {
         await this.syncPath(path, change.type);
       }
     });
+  }
+
+  private async readIfPresent(path: string): Promise<string | null> {
+    try {
+      return await this.adapter.read(path);
+    } catch (error) {
+      if (await this.adapter.stat(path)) throw error;
+      return null;
+    }
+  }
+
+  /** Legt die andere Fassung neben der Datei ab; dieselbe Fassung nicht ein zweites Mal. */
+  private async writeConflictCopy(file: VaultFile, data: string): Promise<VaultFile> {
+    const now = new Date();
+    for (let attempt = 1; ; attempt++) {
+      const path = conflictPath(file.path, this.device, now, attempt);
+      const stat = await this.adapter.stat(path);
+      if (stat && (stat.type !== 'file' || (await this.adapter.read(path)) !== data)) continue;
+      if (!stat) await this.adapter.write(path, data);
+      const copy = await this.syncFile(path);
+      this.contentCache.set(copy, data);
+      return copy;
+    }
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {

@@ -1,7 +1,8 @@
-import { VaultFile, type VaultEvent } from '@mycel/core';
+import { VaultFile, type MergeResult, type VaultEvent } from '@mycel/core';
 import {
   CanvasHistory,
   EMPTY_CANVAS,
+  mergeCanvas,
   parseCanvas,
   renameCanvasFiles,
   serializeCanvas,
@@ -28,8 +29,9 @@ export interface CanvasControllerOptions {
 
 /**
  * Verbindet ein Canvas mit seiner Datei: lesen, speichern, Änderungen von außen übernehmen
- * (Bauplan 1, Grundsatz 1). Wie im Editor gewinnt Ungespeichertes gegen die Festplatte, und eine
- * Datei, die sich nicht lesen lässt, wird nie überschrieben.
+ * (Bauplan 1, Grundsatz 1). Haben beide Seiten etwas geändert, führt das Speichern sie Karte für
+ * Karte zusammen; was sich widerspricht, bleibt als Konfliktkopie erhalten. Eine Datei, die sich
+ * nicht lesen lässt, wird nie ohne Kopie überschrieben.
  */
 export class CanvasController {
   readonly board: CanvasBoard;
@@ -41,6 +43,8 @@ export class CanvasController {
   private broken = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private writesInFlight = 0;
+  /** Speichern und Neuladen laufen nacheinander, wie im Editor. */
+  private diskQueue: Promise<unknown> = Promise.resolve();
   private readonly unsubscribe: (() => void)[];
 
   constructor(private readonly options: CanvasControllerOptions) {
@@ -68,6 +72,10 @@ export class CanvasController {
   /** Zeigt eine Datei; die vorige wird zuvor gespeichert. */
   async show(file: VaultFile | null): Promise<void> {
     await this.save();
+    await this.enqueue(() => this.open(file));
+  }
+
+  private async open(file: VaultFile | null): Promise<void> {
     this.file = file;
     const text = file ? await this.options.renderer.vault.read(file) : '';
     if (this.file !== file) return;
@@ -76,21 +84,25 @@ export class CanvasController {
   }
 
   /** Speichert sofort, falls sich etwas geändert hat. */
-  async save(): Promise<void> {
+  save(): Promise<void> {
     this.cancelScheduledSave();
+    return this.enqueue(() => this.writeChanges());
+  }
+
+  private async writeChanges(): Promise<void> {
     const file = this.file;
-    const next = this.history.document;
-    if (!file || this.broken || next === this.saved) return;
-    const previous = this.saved;
-    const text = serializeCanvas(next);
-    this.saved = next;
-    this.diskText = text;
+    if (!file || this.broken || this.history.document === this.saved) return;
+    let written = this.saved;
     this.writesInFlight++;
     try {
-      await this.options.renderer.vault.modify(file, text);
+      this.diskText = await this.options.renderer.vault.reconcile(file, (disk) => {
+        const merged = this.mergeWith(disk);
+        written = this.history.document;
+        return merged;
+      });
+      this.saved = written;
     } catch (error) {
-      // Beim nächsten Anlass erneut versuchen, statt den Stand als gespeichert zu führen.
-      if (this.saved === next) this.saved = previous;
+      // `saved` bleibt, wie es war: Der nächste Anlass versucht es erneut.
       console.error(`Speichern von „${file.path}“ fehlgeschlagen:`, error);
       showNotice(
         this.options.contentEl.ownerDocument,
@@ -100,6 +112,30 @@ export class CanvasController {
     } finally {
       this.writesInFlight--;
     }
+  }
+
+  /** Nimmt fremde Änderungen ins offene Canvas auf und liefert, was in die Datei gehört. */
+  private mergeWith(disk: string | null): MergeResult {
+    if (disk === null || disk === this.diskText) {
+      return { text: serializeCanvas(this.history.document), conflict: false };
+    }
+    let theirs: CanvasDocument;
+    try {
+      theirs = parseCanvas(disk);
+    } catch {
+      return { text: serializeCanvas(this.history.document), conflict: true };
+    }
+    const base = this.saved;
+    const { conflict } = mergeCanvas(base, this.history.document, theirs);
+    // Auch ältere Stände bekommen die fremden Änderungen, sonst nähme Rückgängig sie zurück.
+    this.board.rewrite((canvas) => mergeCanvas(base, canvas, theirs).canvas);
+    return { text: serializeCanvas(this.history.document), conflict };
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.diskQueue.then(task);
+    this.diskQueue = result.catch(() => undefined);
+    return result;
   }
 
   async close(): Promise<void> {
@@ -174,7 +210,7 @@ export class CanvasController {
         return;
       case 'modify':
         if (this.writesInFlight === 0)
-          void this.reload().catch((error) => this.board.report(error));
+          void this.enqueue(() => this.reload()).catch((error) => this.board.report(error));
         return;
       case 'create':
         return;
@@ -186,8 +222,11 @@ export class CanvasController {
     if (!file) return;
     const text = await this.options.renderer.vault.read(file);
     if (this.file !== file || text === this.diskText) return;
-    // Ungespeichertes im Canvas gewinnt beim nächsten Speichern.
-    if (this.history.document !== this.saved) return;
+    if (this.history.document !== this.saved) {
+      // Das nächste Speichern führt beide Fassungen zusammen.
+      if (this.saveTimer === null) this.scheduleSave();
+      return;
+    }
     this.take(text, !this.broken);
   }
 }

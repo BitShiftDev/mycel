@@ -276,6 +276,41 @@ describe('CanvasView', () => {
     expect(board.history.canUndo).toBe(false);
   });
 
+  it('führt eigene und fremde Änderungen Karte für Karte zusammen', async () => {
+    const { adapter, vault, board, saved } = await openWithForeignCard();
+    await vault.applyChanges([{ path: 'Plan.canvas' } as never]);
+    await vi.waitFor(() => expect(board.node('fremd')).not.toBeNull());
+    await vi.waitFor(async () => {
+      const ids = (await saved('Plan.canvas')).nodes.map((node: { id: string }) => node.id);
+      expect(ids).toContain('fremd');
+      expect(ids).toHaveLength(board.shown.nodes.length);
+    });
+    expect((await adapter.list('/')).files.filter((path) => path.includes('Konflikt'))).toEqual([]);
+    // Rückgängig nimmt nur die eigene Karte zurück.
+    const count = board.shown.nodes.length;
+    board.undo();
+    expect(board.shown.nodes).toHaveLength(count - 1);
+    expect(board.node('fremd')).not.toBeNull();
+  });
+
+  it('legt eine unlesbare fremde Fassung daneben, statt sie zu überschreiben', async () => {
+    const { adapter, view } = await openWithForeignCard('{ kaputt');
+    await view.controller!.save();
+    const copy = (await adapter.list('/')).files.find((path) => path.includes('Konflikt'))!;
+    expect(await adapter.read(copy)).toBe('{ kaputt');
+  });
+
+  /** Offenes Canvas mit einer eigenen, ungespeicherten Karte; die Datei ist inzwischen anders. */
+  async function openWithForeignCard(text?: string) {
+    const context = await setup({ 'Plan.canvas': CANVAS });
+    const opened = await context.open('Plan.canvas');
+    opened.board.addTextCard();
+    const canvas = JSON.parse(CANVAS);
+    canvas.nodes.push({ id: 'fremd', type: 'text', text: 'x', x: 900, y: 0, width: 9, height: 9 });
+    await context.adapter.write('Plan.canvas', text ?? JSON.stringify(canvas));
+    return { ...context, ...opened };
+  }
+
   it('zeigt eine kaputte Datei als Fehler und überschreibt sie nie', async () => {
     const { adapter, open, workspace } = await setup({ 'Kaputt.canvas': '{ "nodes": [' });
     const { view, board, find } = await open('Kaputt.canvas');

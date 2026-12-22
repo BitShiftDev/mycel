@@ -1,4 +1,4 @@
-import { VaultFile, type VaultEvent } from '@mycel/core';
+import { keepMine, VaultFile, type VaultEvent } from '@mycel/core';
 import type { BasesEnvironment } from '@mycel/core/bases';
 import type { HoverParent, PopoverHandle } from '../hover/hover-links';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
@@ -25,6 +25,8 @@ export class BaseFileView extends BaseView implements HoverParent {
   private current: BaseViewer | null = null;
   private currentFile: VaultFile | null = null;
   private requestedView: string | undefined;
+  /** Text, den die Oberfläche zuletzt von der Festplatte übernommen oder dorthin geschrieben hat. */
+  private savedText = '';
   private createViewer: (() => BaseViewer) | null = null;
   private closed = false;
 
@@ -108,7 +110,13 @@ export class BaseFileView extends BaseView implements HoverParent {
         onViewChange: (name) => (this.requestedView = name),
         save: async (text) => {
           const file = this.currentFile;
-          if (file) await env.vault.modify(file, text);
+          if (!file) return;
+          // YAML verträgt keinen Abgleich nach Zeilen; Fremdes bleibt als Konfliktkopie erhalten.
+          await env.vault.reconcile(file, (disk) => {
+            const result = keepMine(this.savedText, text, disk ?? text);
+            this.savedText = text;
+            return result;
+          });
         },
       });
     this.disposables.add(env.vault.on((event) => this.followVault(event)));
@@ -125,7 +133,7 @@ export class BaseFileView extends BaseView implements HoverParent {
     if (!file) return;
     try {
       const text = await this.options.env.vault.read(file);
-      if (this.currentFile === file) this.current?.setText(text);
+      if (this.currentFile === file && this.current?.setText(text)) this.savedText = text;
     } catch (error) {
       console.error(`„${file.path}“ ließ sich nicht lesen:`, error);
       const detail = error instanceof Error ? error.message : String(error);

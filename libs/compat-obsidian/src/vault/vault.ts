@@ -3,6 +3,7 @@ import {
   normalizePath,
   VaultFile,
   VaultFolder,
+  type MergeResult,
   type Vault as VaultModel,
   type VaultEntry,
   type VaultEvent,
@@ -64,6 +65,20 @@ function parentOf(path: string): string {
   return path.slice(0, Math.max(0, path.lastIndexOf('/')));
 }
 
+/** Das Vault-Modell hinter einem Vault, außerhalb der Instanz: Plugins sollen es nicht sehen. */
+const models = new WeakMap<Vault, VaultModel>();
+
+/** Speichert, ohne fremde Änderungen zu überschreiben (`reconcile` am Vault-Modell). */
+export async function reconcileFile(
+  vault: Vault,
+  file: TFile,
+  merge: (disk: string | null) => MergeResult,
+): Promise<void> {
+  const model = models.get(vault);
+  if (!model) throw new Error('Dieser Vault gehört nicht zu Mycel.');
+  await model.reconcile(fileEntry(file), merge);
+}
+
 /** Der Dateieintrag hinter einer Hülle; Plugins sind JavaScript, deshalb zur Laufzeit geprüft. */
 function fileEntry(file: TFile): VaultFile {
   const entry = entryOf(file as TAbstractFile);
@@ -92,6 +107,7 @@ export class Vault extends Events {
   constructor(model: VaultModel, options: VaultOptions = {}) {
     super();
     this.#model = model;
+    models.set(this, model);
     this.configDir = options.configDir ?? DEFAULT_CONFIG_DIR;
     this.#config = options.config;
     this.adapter = new FileSystemAdapter(model.adapter, model.name, options.basePath ?? '', {

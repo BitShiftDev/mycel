@@ -4,7 +4,7 @@
  * Eigene Funktionen (Dateibaum, Suche, Graph …) sind interne Plugins auf dieser API; die
  * Kompatibilitätsschicht bildet Obsidian-Aufrufe darauf ab. Ohne Angular, ohne Node.
  */
-export type { RemoteReply, RemoteTarget } from '@mycel/core';
+export type { MergeResult, RemoteReply, RemoteTarget } from '@mycel/core';
 export {
   Bookmarks,
   countNote,
@@ -23,6 +23,7 @@ export {
   readingMinutes,
   getLinkpath,
   isHiddenPath,
+  keepMine,
   MemoryVaultAdapter,
   MetadataCache,
   normalizePath,

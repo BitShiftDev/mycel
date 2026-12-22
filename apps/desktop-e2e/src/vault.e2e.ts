@@ -29,6 +29,7 @@ test('Renderer öffnet einen Vault über IPC und erfährt von Änderungen', asyn
       info: {
         root,
         name: path.basename(root),
+        device: expect.stringMatching(/./),
         resourceBase: expect.stringMatching(/^mycel-file:\/\/[0-9a-f-]{36}\/$/),
       },
       text: '# Notiz',

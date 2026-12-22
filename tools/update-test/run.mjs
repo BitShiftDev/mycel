@@ -80,7 +80,9 @@ async function main() {
   await buildMain({ outDir: join(workDir, 'main'), updateKeysFile });
 
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const [current, next] = await Promise.all([buildPackage(version), buildPackage(NEXT_VERSION)]);
+  // Nacheinander: Beide laden sonst dieselben Hilfsprogramme in denselben Cache und stören sich.
+  const current = await buildPackage(version);
+  const next = await buildPackage(NEXT_VERSION);
 
   const content = readFileSync(next);
   const [entry] = updatePackages(NEXT_VERSION).filter(({ name }) => name === basename(next));
