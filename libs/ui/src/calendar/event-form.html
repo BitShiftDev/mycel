@@ -1,4 +1,9 @@
-<form [attr.aria-label]="heading()" (submit)="save($event)" (keydown.escape)="cancelled.emit()">
+<form
+  role="form"
+  [attr.aria-label]="heading()"
+  (submit)="save($event)"
+  (keydown.escape)="cancelled.emit()"
+>
   <h2>{{ heading() }}</h2>
   <label class="mod-wide">
     Titel

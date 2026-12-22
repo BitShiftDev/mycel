@@ -128,6 +128,9 @@ body {
   --mycel-calendar-6: var(--color-purple);
   --mycel-calendar-7: var(--color-yellow);
   --mycel-calendar-8: var(--color-red);
+  /* Termine aus den Notizen: Vorlesungen und Klausuren. */
+  --mycel-calendar-lesson: var(--text-accent);
+  --mycel-calendar-exam: var(--text-error);
   --blockquote-border-color: var(--interactive-accent);
   --hr-color: var(--background-modifier-border);
   --table-border-color: var(--background-modifier-border);

@@ -5,12 +5,23 @@ import { daysBetween, localDay, shortDay } from '../folder-page/folder-content';
 /** So viele Farbrollen `--mycel-calendar-…` gibt es. */
 const COLOR_COUNT = 8;
 
-/** Ein Termin mit dem Kalender, aus dem er stammt. */
+/** Woher ein Termin stammt, der in den Notizen eines Fachs steht statt in einem Kalender. */
+export interface NoteDate {
+  readonly kind: 'lesson' | 'exam';
+  /** Pfad des Ordners, zu dem er gehört. */
+  readonly folder: string;
+  /** Pfad der Mitschrift, wenn es sie gibt. */
+  readonly lessonNotes: string | null;
+}
+
+/** Ein Termin mit dem Kalender oder dem Fach, aus dem er stammt. */
 export interface AgendaEntry {
   /** Eindeutig über alle Kalender. */
   readonly id: string;
-  readonly calendar: VaultFile;
-  /** Aus einem Abo; dort ginge eine Änderung beim nächsten Abruf verloren. */
+  /** `null` bei einem Termin aus den Notizen. */
+  readonly calendar: VaultFile | null;
+  readonly note?: NoteDate;
+  /** Aus einem Abo, dort ginge eine Änderung beim nächsten Abruf verloren, oder aus den Notizen. */
   readonly isReadOnly: boolean;
   readonly color: string;
   readonly occurrence: CalendarOccurrence;
@@ -58,19 +69,20 @@ export function agendaMonths(entries: readonly AgendaEntry[], firstDay: string):
   const months = new Map<string, AgendaDay[]>();
   for (const [day, all] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
     const month = day.slice(0, 7);
-    // Ganztägiges zuerst, danach nach Uhrzeit.
-    const sorted = all.sort(
-      ({ occurrence: a }, { occurrence: b }) =>
-        Number(b.allDay) - Number(a.allDay) || a.start - b.start || a.end - b.end,
-    );
-    months.set(month, [...(months.get(month) ?? []), { day, entries: sorted }]);
+    months.set(month, [...(months.get(month) ?? []), { day, entries: all.sort(byTime) }]);
   }
-  return [...months].map(([month, list]) => ({ title: monthTitle(month), days: list }));
+  return [...months].map(([month, list]) => ({ title: monthName(`${month}-01`), days: list }));
 }
 
-function monthTitle(month: string): string {
+/** Ganztägiges zuerst, danach nach Uhrzeit. */
+export function byTime({ occurrence: a }: AgendaEntry, { occurrence: b }: AgendaEntry): number {
+  return Number(b.allDay) - Number(a.allDay) || a.start - b.start || a.end - b.end;
+}
+
+/** „Dezember 2026“. */
+export function monthName(day: string): string {
   return new Intl.DateTimeFormat('de', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${month}-01`),
+    new Date(day),
   );
 }
 
@@ -86,7 +98,7 @@ export function dayTitle(
   };
 }
 
-function clock(time: number): string {
+export function clock(time: number): string {
   return new Date(time).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' });
 }
 
@@ -100,6 +112,16 @@ export function timeText(occurrence: CalendarOccurrence, day: string): string {
   return daysBetween(startDay, endDay) > 1
     ? `${clock(start)} bis ${shortDay(endDay, day)}`
     : `${clock(start)}–${clock(end)}`;
+}
+
+/** Was in der Zeile vor dem Titel steht. Notizen kennen nur den Tag, dann steht dort die Art. */
+export function leadText({ note, occurrence }: AgendaEntry, day: string): string {
+  if (note) return note.kind === 'exam' ? 'Klausur' : 'Vorlesung';
+  return timeText(occurrence, day);
+}
+
+export function titleText({ occurrence }: AgendaEntry): string {
+  return occurrence.title || 'Ohne Titel';
 }
 
 /** Die ganze Angabe in den Einzelheiten: „Mi., 23. Dez. 2026, 18:00–21:15“. */

@@ -1,5 +1,5 @@
 import {
-  afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   ElementRef,
@@ -34,6 +34,7 @@ export class EventForm {
   readonly saved = output<EventDraft>();
   readonly cancelled = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly titleInput = viewChild.required<ElementRef<HTMLInputElement>>('titleInput');
 
   protected readonly model = linkedSignal(() => this.draft());
@@ -46,11 +47,23 @@ export class EventForm {
   private readonly lastStart = linkedSignal(() => this.draft());
 
   constructor() {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    afterNextRender(() => {
+    // Auch wenn das offene Formular einen anderen Termin bekommt.
+    afterRenderEffect(() => {
+      this.draft();
       this.titleInput().nativeElement.focus({ preventScroll: true });
-      host.scrollIntoView?.({ block: 'nearest' });
+      this.host.scrollIntoView?.({ block: 'nearest' });
     });
+  }
+
+  /** Legt den Termin auf einen anderen Tag und lässt stehen, was schon eingetragen ist. */
+  moveTo(startDay: string, startTime: string | null): void {
+    this.model.update((draft) => ({
+      ...draft,
+      startDay,
+      startTime: startTime ?? draft.startTime,
+    }));
+    this.moveEnd();
+    this.host.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected moveEnd(): void {

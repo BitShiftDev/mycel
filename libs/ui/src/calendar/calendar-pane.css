@@ -58,6 +58,10 @@
   }
 }
 
+.mycel-calendar-content.mod-wide {
+  max-width: 1400px;
+}
+
 .mycel-calendar-header {
   display: flex;
   flex-wrap: wrap;
@@ -170,7 +174,11 @@
   align-items: center;
 }
 
-.mycel-calendar .mycel-calendar-more {
+.mycel-calendar .mycel-calendar-source > span:has(> svg) {
+  display: flex;
+}
+
+.mycel-calendar :is(.mycel-calendar-more, .mycel-calendar-note) {
   display: flex;
   height: auto;
   padding: 6px;
@@ -214,6 +222,11 @@
 
   & h3 > small {
     display: block;
+  }
+
+  /* Das Icon bündig mit dem Datum. */
+  & .mycel-calendar-note {
+    margin-inline-start: -6px;
   }
 
   &.is-today h3 > small {

@@ -1,0 +1,72 @@
+<div class="mycel-calendar-hours-days">
+  @for (column of days(); track column.day) {
+    <div [style.grid-column]="$index + 2">
+      <button
+        type="button"
+        class="mycel-calendar-weekday"
+        [class.is-today]="column.isToday"
+        [attr.aria-current]="column.isToday ? 'date' : null"
+        (click)="dayClick.emit({ day: column.day, minute: null })"
+      >
+        <span aria-hidden="true">{{ column.weekday }}</span>
+        <span class="mycel-calendar-number" aria-hidden="true">{{ column.number }}</span>
+        <span class="mycel-calendar-hidden">{{ column.name }}, neuer Termin</span>
+      </button>
+      @if (column.note; as file) {
+        <button
+          type="button"
+          class="mycel-calendar-note"
+          [attr.aria-label]="'Tagesnotiz vom ' + column.name + ' öffnen'"
+          (click)="noteClick.emit({ file, event: $event })"
+          (auxclick)="noteClick.emit({ file, event: $event })"
+        >
+          <span [myIcon]="'sticky-note'" aria-hidden="true"></span>
+        </button>
+      }
+    </div>
+  }
+</div>
+@if (bars().length > 0) {
+  <div class="mycel-calendar-hours-bars">
+    @for (bar of bars(); track bar.entry.id) {
+      <button
+        [myCalendarChip]="bar.entry"
+        [style.grid-column]="bar.column + 2 + ' / span ' + bar.span"
+        [style.grid-row]="bar.lane + 1"
+        [attr.aria-expanded]="openEntry() === bar.entry.id"
+        (chosen)="entryClick.emit($event)"
+      ></button>
+    }
+  </div>
+}
+<div class="mycel-calendar-hours-grid">
+  <div class="mycel-calendar-hours-labels" aria-hidden="true">
+    @for (label of hourLabels(); track label) {
+      <span>{{ label }}</span>
+    }
+  </div>
+  @for (column of days(); track column.day) {
+    <!-- Mit der Tastatur legt der Knopf über der Spalte einen Termin an. -->
+    <div
+      class="mycel-calendar-hours-day"
+      [class.is-today]="column.isToday"
+      (click)="clickHour(column.day, $event)"
+    >
+      @for (block of column.blocks; track block.entry.id) {
+        <button
+          [myCalendarChip]="block.entry"
+          [size]="sizeOf(block)"
+          [style.top.%]="top(block)"
+          [style.height.%]="height(block)"
+          [style.left.%]="(block.column / block.columns) * 100"
+          [style.width.%]="100 / block.columns"
+          [attr.aria-expanded]="openEntry() === block.entry.id"
+          (chosen)="entryClick.emit($event)"
+        ></button>
+      }
+      @if (column.isToday && now() !== null) {
+        <div class="mycel-calendar-now" [style.top.%]="now()"></div>
+      }
+    </div>
+  }
+</div>

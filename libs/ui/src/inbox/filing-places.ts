@@ -17,6 +17,15 @@ export interface FilingPlacesInput {
   readonly today: string;
 }
 
+/** Ändert sich mit jeder `Termine.md`; andere Notizen sagen nichts über Termine. */
+export function lessonNotesStamp(vault: Vault): string {
+  return vault
+    .markdownFiles()
+    .filter((file) => file.parent && file.path === lessonNotePath(file.parent))
+    .map(({ path, stat }) => `${path}:${stat.mtime}`)
+    .join('\n');
+}
+
 function foldersIn(folder: VaultFolder): VaultFolder[] {
   return folder.children.filter((child): child is VaultFolder => child instanceof VaultFolder);
 }

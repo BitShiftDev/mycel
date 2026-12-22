@@ -54,6 +54,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   und löschen geht für einen einzelnen Tag oder die ganze Serie, mit „Rückgängig“. Sie stehen als
   gewöhnliche Kalenderdatei in „Kalender/Eigene Termine.ics“. Abonnierte Kalender bleiben
   unverändert.
+- Kalender als Woche und Monat: Oben rechts im Kalender wechselst du zwischen Liste, Woche und Monat.
+  Ein Klick auf einen Tag oder eine Uhrzeit beginnt dort einen neuen Termin, ein Klick auf einen
+  Termin zeigt seine Einzelheiten daneben. Vorlesungen und Klausuren aus den „Termine“-Notizen der
+  Fächer und die Tagesnotizen stehen in allen drei Ansichten dabei und lassen sich wie Kalender
+  ausblenden.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.
