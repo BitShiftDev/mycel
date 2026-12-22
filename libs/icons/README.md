@@ -81,3 +81,4 @@ einen Browser nach.
 | 2 | Eigene Funktionen (P4): Typen der Eigenschaften (`clock`, `square-check`), Seitenleisten (`bookmark`, `list-tree`, `footnote`), Bases (`table`), Graph und Canvas (`layout-dashboard`, `sticky-note`, `zoom-in`, `undo-2` …) | 18 |
 | 3 | Startseite (Gate „alltagstauglich“): `hard-drive` für „läuft lokal“ | 1 |
 | 4 | Plugins: alle Lucide-Namen, die in der Korpus-Analyse der 100 meistgeladenen Plugins mindestens drei Plugins anfragen, dazu naheliegende Geschwister (Kalender, Zwischenablage, Quadrat- und Kreis-Varianten); Aliase für ältere Lucide-Namen und für alte Namen aus Obsidians früherem Icon-Satz (`hashtag`, `sync`, `checkbox-glyph` …), zugeordnet nur nach Bedeutung des Namens | 95 |
+| 5 | Plugins, zweite Runde: Namen, die im Tiefentest der 100 meistgeladenen Plugins fehlten und dort Fehler oder leere Knöpfe verursachten (`blocks`, `gauge`, `timer`, `bold` …), dazu weitere häufig angefragte Aliase | 22 |
