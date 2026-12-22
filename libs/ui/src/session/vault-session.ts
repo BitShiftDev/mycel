@@ -359,6 +359,15 @@ export class VaultSession {
     const icons = new IconRegistry(mycelIconEntries());
     const config = new VaultConfig(adapter);
     await config.load();
+    // Ein neuer Vault beginnt mit der neuen Oberfläche. Auch beim Anlegen lässt sich ein Ordner
+    // wählen, der schon ein Vault ist; der behält sein Aussehen.
+    if (
+      created &&
+      !(await adapter.stat(config.configDir)) &&
+      !(await adapter.stat(config.ownDir))
+    ) {
+      await config.updateAppearance({ design: 'mycel' }).catch(report);
+    }
     const workbench = new Workbench({
       document: this.document,
       vault: adapter,

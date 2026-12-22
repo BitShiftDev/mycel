@@ -46,6 +46,7 @@ const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
  *   timeoutMs: number,
  *   settleMs: number,
  *   deep?: boolean,
+ *   newDesign?: boolean,
  *   electronArgs?: readonly string[],
  * }} SmokeOptions
  */
@@ -182,7 +183,7 @@ export async function runBaseline(options) {
   /** @type {string[]} */
   const errors = [];
   try {
-    await createSmokeVault(vaultRoot, null);
+    await createSmokeVault(vaultRoot, null, options);
     await withApp(
       options,
       (message) => errors.push(message),
@@ -347,7 +348,7 @@ export async function smokeTestPlugin(pluginDir, options) {
   };
 
   try {
-    await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id });
+    await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id }, options);
     if (options.deep) await installProbe(vaultRoot);
     await withApp(
       options,

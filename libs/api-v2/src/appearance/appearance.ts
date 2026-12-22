@@ -7,6 +7,7 @@ import {
   snippetsFolder,
   themeCssPath,
   themesFolder,
+  type AppDesign,
   type AppearanceSettings,
   type ThemeInfo,
   type ThemeMode,
@@ -15,7 +16,7 @@ import {
   type VaultConfig,
 } from '@mycel/core';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
-import { hexToHsl, hslToHex } from './accent-color';
+import { hexToHsl, hslToHex, needsLightText } from './accent-color';
 
 /** Schriftfamilien, die der Nutzer überschreiben kann. */
 export type FontKind = 'interface' | 'text' | 'monospace';
@@ -28,6 +29,11 @@ const FONT_SETTING: Record<FontKind, keyof AppearanceSettings> = {
 
 /** Attribut an den eigenen `<style>`-Elementen; Plugin-Styles kommen davor. */
 export const APPEARANCE_STYLE_ATTRIBUTE = 'data-mycel-css';
+
+/** Am `body`, solange Farben und Schriften der neuen Oberfläche gelten (theme/waldboden.css). */
+export const DESIGN_CLASS = 'mycel-design';
+/** Am `body`, wenn die eigene Akzentfarbe so dunkel ist, dass Schrift darauf hell sein muss. */
+export const DARK_ACCENT_CLASS = 'mycel-accent-dark';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -157,6 +163,11 @@ export class Appearance {
     return this.config.updateAppearance({ mode });
   }
 
+  /** Wechselt zwischen neuer und klassischer Oberfläche. */
+  setDesign(design: AppDesign): Promise<void> {
+    return this.config.updateAppearance({ design });
+  }
+
   /** Wechselt das Theme; leer für das eingebaute. */
   setTheme(name: string): Promise<void> {
     return this.config.updateAppearance({ cssTheme: name });
@@ -219,7 +230,8 @@ export class Appearance {
     this.themeEl = null;
     for (const el of this.snippetEls.values()) el.remove();
     this.snippetEls.clear();
-    const { style } = this.document.body;
+    const { style, classList } = this.document.body;
+    classList.remove(DARK_ACCENT_CLASS);
     for (const name of [
       '--accent-h',
       '--accent-s',
@@ -245,6 +257,10 @@ export class Appearance {
     const dark = this.isDark;
     body.classList.toggle('theme-dark', dark);
     body.classList.toggle('theme-light', !dark);
+    // Maßgeblich ist das Theme, dessen CSS gerade gilt; vor dem ersten Laden das eingestellte.
+    const builtIn = (this.theme?.name ?? settings.cssTheme) === '';
+    body.classList.toggle(DESIGN_CLASS, settings.design === 'mycel' && builtIn);
+    body.classList.toggle(DARK_ACCENT_CLASS, needsLightText(settings.accentColor));
 
     const accent = settings.accentColor ? hexToHsl(settings.accentColor) : null;
     this.setProperty('--accent-h', accent ? String(accent.h) : '');

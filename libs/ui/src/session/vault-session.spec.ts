@@ -115,6 +115,20 @@ describe('VaultSession', () => {
     expect(session.info()?.name).toBe('Test');
   });
 
+  it('beginnt neue Vaults mit der neuen Oberfläche', async () => {
+    const { session, shell, picks } = setup({ 'a.md': '# A' });
+    picks.push('/vaults/Neu');
+    await session.create(shell);
+    expect(session.workbench()?.appearance.settings.design).toBe('mycel');
+  });
+
+  it('lässt einem bestehenden Vault sein Aussehen, auch wenn er beim Anlegen gewählt wird', async () => {
+    const { session, shell, picks } = setup({ '.obsidian/app.json': '{}' });
+    picks.push('/vaults/Alt');
+    await session.create(shell);
+    expect(session.workbench()?.appearance.settings.design).toBe('classic');
+  });
+
   it('saves the open note into the old vault before the next one opens', async () => {
     const { session, shell, adapter, bridge } = setup({ 'a.md': 'A' });
     await session.open(shell, '/vaults/Alt');

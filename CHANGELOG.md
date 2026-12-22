@@ -6,6 +6,14 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Oberfläche
+
+- Erster Schritt zu einer eigenständigen Oberfläche: Unter „Einstellungen → Darstellung →
+  Oberfläche“ lässt sich zwischen „Mycel (neu)“ und „Klassisch“ wählen, auch per Befehl. Die neue
+  Oberfläche bringt vorerst eigene Farben und Schriften mit (Figtree und Familjen Grotesk, beide
+  mitgeliefert), der Aufbau folgt. Neue Vaults beginnen damit, bestehende bleiben klassisch, bis man
+  umschaltet. Community-Themes sehen in beiden Fällen gleich aus.
+
 ### Schreiben und Lesen
 
 - Überschriften und Listenpunkte lassen sich im Editor zuklappen: über den Pfeil links im Rand,

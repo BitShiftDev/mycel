@@ -61,3 +61,17 @@ export function hslToHex({ h, s, l }: AccentHsl): string {
       .padStart(2, '0');
   return `#${channel(r)}${channel(g)}${channel(b)}`;
 }
+
+/** Unterhalb dieser relativen Helligkeit (WCAG) ist weiße Schrift besser lesbar als dunkle. */
+const LIGHT_TEXT_BELOW = 0.2;
+
+/** Ob Schrift auf der Akzentfarbe `#rrggbb` hell sein muss, um lesbar zu bleiben. */
+export function needsLightText(hex: string): boolean {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!match) return false;
+  const [r, g, b] = match.slice(1).map((part) => {
+    const channel = Number.parseInt(part, 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < LIGHT_TEXT_BELOW;
+}

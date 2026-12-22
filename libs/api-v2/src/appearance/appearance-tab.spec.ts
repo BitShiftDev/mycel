@@ -100,6 +100,20 @@ describe('AppearanceSettingTab', () => {
     });
   });
 
+  it('schaltet die Oberfläche um und nennt ein Theme, das sie überdeckt', async () => {
+    const { appearance, tab } = await setup();
+    cleanup = () => appearance.dispose();
+
+    const designEl = control<HTMLSelectElement>(tab, 'design');
+    expect(designEl.value).toBe('classic');
+    designEl.value = 'mycel';
+    designEl.dispatchEvent(new Event('change'));
+    await appearance.whenIdle();
+
+    expect(appearance.settings.design).toBe('mycel');
+    expect(tab.containerEl.textContent).toContain('kommen gerade vom gewählten Theme');
+  });
+
   it('stops redrawing when hidden', async () => {
     const { appearance, tab } = await setup();
     cleanup = () => appearance.dispose();

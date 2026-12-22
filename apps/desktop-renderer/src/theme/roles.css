@@ -90,6 +90,8 @@ body {
   --text-selection: color-mix(in oklab, var(--color-accent) 25%, transparent);
   --text-highlight-bg: color-mix(in oklab, var(--color-yellow) 35%, transparent);
   --caret-color: var(--text-normal);
+  /* Schrift der Überschriften in Notizen; ohne eigene Wahl die des Texts. */
+  --mycel-heading-font: inherit;
 
   /* Inhalt in Leseansicht und Editor */
   --link-color: var(--text-accent);

@@ -1,0 +1,81 @@
+/*
+ * „Waldboden“: Palette, Schriften und Radien der neuen Oberfläche. Nach der Basispalette die
+ * einzige Datei mit Farbwerten; roles.css gilt für beide Oberflächen, hier steht nur, was abweicht.
+ *
+ * `Appearance` setzt `mycel-design` am `body`, solange der Nutzer die neue Oberfläche gewählt hat
+ * und das eingebaute Theme gilt. Community-Themes sind für die klassische Palette gemacht und
+ * bekommen sie unverändert. Die Klasse steht in `:where()`, damit die Regeln nicht stärker sind als
+ * die der Basispalette: Snippets und Plugins überschreiben sie dann wie bisher.
+ */
+body.theme-light:where(.mycel-design) {
+  --color-base-00: #ffffff;
+  --color-base-05: #f8faf7;
+  --color-base-10: #f0f5ee;
+  --color-base-20: #e5ece3;
+  --color-base-25: #d9e1d9;
+  --color-base-30: #c8d3ca;
+  --color-base-35: #b1bfb4;
+  --color-base-40: #8fa396;
+  --color-base-50: #60706a;
+  --color-base-60: #57675d;
+  --color-base-70: #3c4f44;
+  --color-base-100: #17261e;
+
+  --accent-h: 38;
+  --accent-s: 77%;
+  --accent-l: 57%;
+
+  --color-gray-rgb: 111, 127, 117;
+
+  /* Der Akzent ist eine Flächenfarbe; als Text braucht er auf Weiß eine dunklere Stufe. */
+  --text-accent: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 28%));
+  --text-accent-hover: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 20%));
+}
+
+body.theme-dark:where(.mycel-design) {
+  --color-base-00: #18201b;
+  --color-base-05: #1d2620;
+  --color-base-10: #111713;
+  --color-base-20: #243029;
+  --color-base-25: #323e36;
+  --color-base-30: #3b483f;
+  --color-base-35: #48574d;
+  --color-base-40: #5d6f63;
+  --color-base-50: #8d9d92;
+  --color-base-60: #a3b2a7;
+  --color-base-70: #bfccc2;
+  --color-base-100: #e9efe6;
+
+  --accent-h: 38;
+  --accent-s: 78%;
+  --accent-l: 62%;
+
+  --color-gray-rgb: 125, 143, 132;
+
+  --text-accent: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 68%));
+  --text-accent-hover: hsl(var(--accent-h), var(--accent-s), max(var(--accent-l), 78%));
+
+  /* Der Rahmen ist hier dunkler als die Fläche; beim Überfahren wird ein Knopf trotzdem heller. */
+  --interactive-hover: var(--color-base-20);
+}
+
+body:where(.mycel-design) {
+  /* Bernstein ist in beiden Modi hell, die Schrift darauf bleibt deshalb dunkel. */
+  --text-on-accent: #1b2a21;
+  --mycel-focus-ring-color: var(--text-accent);
+
+  --radius-s: 5px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --radius-xl: 16px;
+
+  --font-interface-theme: 'Figtree Variable', var(--font-default);
+  --font-text-theme: 'Figtree Variable', var(--font-default);
+  /* Wer die Schrift des Texts selbst wählt, bekommt sie auch in den Überschriften. */
+  --mycel-heading-font: var(--font-text-override, 'Familjen Grotesk Variable', var(--font-default));
+}
+
+/* Eigene dunkle Akzentfarbe: helle Schrift darauf (`Appearance` misst die Helligkeit). */
+body:where(.mycel-design.mycel-accent-dark) {
+  --text-on-accent: #ffffff;
+}

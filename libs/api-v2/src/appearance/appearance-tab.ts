@@ -1,4 +1,10 @@
-import { MAX_FONT_SIZE, MIN_FONT_SIZE, type AppearanceSettings, type ThemeMode } from '@mycel/core';
+import {
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+  type AppDesign,
+  type AppearanceSettings,
+  type ThemeMode,
+} from '@mycel/core';
 import type { Disposable } from '../lifecycle/disposable';
 import type { MascotSetting } from '../mascot/mascot';
 import {
@@ -12,6 +18,11 @@ import type { SettingTabContribution } from '../workbench/workbench';
 import type { Appearance, FontKind } from './appearance';
 
 export const APPEARANCE_TAB_ID = 'appearance';
+
+const DESIGNS: readonly (readonly [AppDesign, string])[] = [
+  ['mycel', 'Mycel (neu)'],
+  ['classic', 'Klassisch'],
+];
 
 const MODES: readonly (readonly [ThemeMode, string])[] = [
   ['system', 'Wie das System'],
@@ -32,7 +43,7 @@ function report(action: Promise<void>): void {
 }
 
 /**
- * Tab „Darstellung“ im Einstellungsdialog (Bauplan 5, P3): Farbschema, Akzentfarbe, Schriften,
+ * Tab „Darstellung“ im Einstellungsdialog (Bauplan 5, P3): Oberfläche, Farbschema, Akzentfarbe, Schriften,
  * Theme und CSS-Snippets. Reines DOM mit den Strukturklassen der Einstellungen; zeichnet sich neu,
  * solange er sichtbar ist und sich die Darstellung ändert.
  */
@@ -73,6 +84,20 @@ export class AppearanceSettingTab implements SettingTabContribution {
     // Neuzeichnen ersetzt die Elemente; der Fokus springt danach zurück aufs gleiche Bedienelement.
     const focusedKey = containerEl.ownerDocument.activeElement?.getAttribute('data-setting');
     containerEl.replaceChildren();
+
+    const design = createSettingRow(containerEl, {
+      name: 'Oberfläche',
+      desc:
+        settings.design === 'mycel' && settings.cssTheme
+          ? 'Farben und Schriften kommen gerade vom gewählten Theme.'
+          : '„Mycel“ hat eigene Farben und Schriften und wächst mit jeder Version. „Klassisch“ sieht aus wie bisher.',
+    });
+    addDropdown(design.controlEl, {
+      entries: DESIGNS,
+      value: settings.design,
+      label: 'Oberfläche',
+      onChange: (value) => report(appearance.setDesign(value as AppDesign)),
+    }).setAttribute('data-setting', 'design');
 
     const mode = createSettingRow(containerEl, {
       name: 'Farbschema',

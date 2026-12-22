@@ -111,6 +111,7 @@ export {
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
   VaultConfig,
+  type AppDesign,
   type AppearanceSettings,
   type ThemeMode,
   type VaultConfigOptions,

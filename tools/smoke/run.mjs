@@ -4,7 +4,7 @@
 //
 // Aufruf: npm run smoke -- [--plugins .cache/corpus/plugins] [--only id,id] [--top 100]
 //                          [--concurrency 2] [--timeout 60000] [--settle 750] [--out .cache/smoke]
-//                          [--headless] [--resume] [--deep]
+//                          [--headless] [--resume] [--deep] [--new-design]
 //
 // --headless zeichnet ohne Bildschirm (`--ozone-platform=headless`), sodass nicht hundert Fenster
 // nacheinander aufgehen und der Lauf auch auf Rechnern ohne Desktop geht.
@@ -12,6 +12,8 @@
 // Mit --resume speichert der Lauf jedes Ergebnis sofort in `results.jsonl` und überspringt beim
 // nächsten Aufruf, was dort schon steht. So lassen sich auch alle rund 12.000 Plugins der Liste
 // über mehrere Stunden und Abbrüche hinweg testen (`npm run corpus -- --top 100000 --download-only`).
+//
+// Mit --new-design laufen die Plugins in der neuen Oberfläche statt in der klassischen.
 //
 // Mit --report-only startet nichts: report.md und report.json entstehen neu aus den Rohdaten
 // des letzten Laufs in --out, etwa nach einer Änderung an der Auswertung.
@@ -132,6 +134,7 @@ async function main() {
       headless: { type: 'boolean', default: false },
       resume: { type: 'boolean', default: false },
       deep: { type: 'boolean', default: false },
+      'new-design': { type: 'boolean', default: false },
     },
   });
   const outDir = path.resolve(root, values.out);
@@ -171,7 +174,14 @@ async function main() {
     // Chromium startet als root nur ohne Sandbox, etwa in Containern.
     ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
   ];
-  const options = { root, timeoutMs, settleMs, electronArgs, deep: values.deep };
+  const options = {
+    root,
+    timeoutMs,
+    settleMs,
+    electronArgs,
+    deep: values.deep,
+    newDesign: values['new-design'],
+  };
   const journal = values.resume ? await openJournal(outDir) : null;
   /** @type {string[]} */
   let baseline;

@@ -31,6 +31,16 @@
                 "output": "mascot"
               },
               {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/figtree",
+                "output": "vendor/fonts/figtree"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource-variable/familjen-grotesk",
+                "output": "vendor/fonts/familjen-grotesk"
+              },
+              {
                 "glob": "tex-chtml-full.js",
                 "input": "node_modules/mathjax/es5",
                 "output": "vendor/mathjax"
@@ -108,8 +118,13 @@
             ],
             "tsConfig": "apps/desktop-renderer/tsconfig.app.json",
             "styles": [
+              "node_modules/@fontsource-variable/figtree/wght.css",
+              "node_modules/@fontsource-variable/figtree/wght-italic.css",
+              "node_modules/@fontsource-variable/familjen-grotesk/wght.css",
+              "node_modules/@fontsource-variable/familjen-grotesk/wght-italic.css",
               "apps/desktop-renderer/src/theme/palette.css",
               "apps/desktop-renderer/src/theme/roles.css",
+              "apps/desktop-renderer/src/theme/waldboden.css",
               "apps/desktop-renderer/src/scrollbars.css",
               "apps/desktop-renderer/src/styles.css",
               "apps/desktop-renderer/src/markdown-editor.css",
@@ -142,7 +157,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "500kB",
-                  "maximumError": "1.6MB"
+                  "maximumError": "1.65MB"
                 },
                 {
                   "type": "anyComponentStyle",

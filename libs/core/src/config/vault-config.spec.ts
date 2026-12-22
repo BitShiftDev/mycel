@@ -53,6 +53,26 @@ describe('appearanceFromJson', () => {
   });
 });
 
+describe('Oberfläche', () => {
+  it('bleibt klassisch, solange nichts Gültiges gespeichert ist', () => {
+    expect(appearanceFromJson({}).design).toBe('classic');
+    expect(appearanceFromJson({ mycelDesign: 'bunt' }).design).toBe('classic');
+    expect(appearanceFromJson({ mycelDesign: 'mycel' }).design).toBe('mycel');
+  });
+
+  it('landet nur in der eigenen Datei', async () => {
+    const adapter = new MemoryVaultAdapter({ '.obsidian/appearance.json': '{"theme":"obsidian"}' });
+    const config = new VaultConfig(adapter);
+    await config.load();
+    await config.updateAppearance({ design: 'mycel' });
+
+    expect(JSON.parse(await adapter.read('.mycel/appearance.json'))).toEqual({
+      mycelDesign: 'mycel',
+    });
+    expect(await adapter.read('.obsidian/appearance.json')).toBe('{"theme":"obsidian"}');
+  });
+});
+
 describe('VaultConfig', () => {
   it('layers own appearance over the one from .obsidian and app.json below both', async () => {
     const { config } = await loaded({

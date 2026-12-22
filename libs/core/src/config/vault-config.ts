@@ -18,9 +18,13 @@ export const DEFAULT_OWN_CONFIG_DIR = '.mycel';
 /** Hell, dunkel oder wie das Betriebssystem. */
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+/** Die neue Oberfläche von Mycel oder die bisherige, an Obsidian angelehnte. */
+export type AppDesign = 'mycel' | 'classic';
+
 /** Einstellungen der Darstellung (Bauplan 5, P3: Themes, CSS-Snippets). */
 export interface AppearanceSettings {
   readonly mode: ThemeMode;
+  readonly design: AppDesign;
   /** Ordnername des Themes unter `themes/`; leer für das eingebaute. */
   readonly cssTheme: string;
   /** Namen der aktiven Snippets aus `snippets/`, ohne `.css`. */
@@ -37,6 +41,9 @@ export interface AppearanceSettings {
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   mode: 'system',
+  // Bestehende Vaults behalten ihr Aussehen, bis der Nutzer umschaltet; neue legt Mycel mit
+  // der neuen Oberfläche an (`VaultSession`).
+  design: 'classic',
   cssTheme: '',
   enabledCssSnippets: [],
   accentColor: '',
@@ -59,6 +66,9 @@ const MODE_TO_JSON: Record<ThemeMode, string> = {
   light: 'moonstone',
   system: 'system',
 };
+
+/** Schlüssel in `.mycel/appearance.json`; mit Präfix, weil Obsidians Dateiformat ihn nicht kennt. */
+const DESIGN_KEY = 'mycelDesign';
 
 type JsonObject = Record<string, unknown>;
 
@@ -171,6 +181,7 @@ export function appearanceFromJson(json: JsonObject): AppearanceSettings {
     : [];
   return {
     mode: modeFromJson(json['theme']),
+    design: json[DESIGN_KEY] === 'mycel' ? 'mycel' : DEFAULT_APPEARANCE.design,
     cssTheme: stringOr(json['cssTheme'], ''),
     enabledCssSnippets: [...new Set(snippets)],
     accentColor: normalizeHexColor(json['accentColor']),
@@ -187,6 +198,7 @@ export function appearanceToJson(patch: Partial<AppearanceSettings>): JsonObject
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     if (key === 'mode') json['theme'] = MODE_TO_JSON[value as ThemeMode];
+    else if (key === 'design') json[DESIGN_KEY] = value;
     else if (key === 'enabledCssSnippets') json[key] = [...(value as readonly string[])];
     else if (key === 'accentColor') json[key] = normalizeHexColor(value);
     else if (key === 'baseFontSize') json[key] = clampFontSize(value);
