@@ -109,11 +109,13 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   signierte Update-Datei; der Schlüssel dafür liegt nicht auf GitHub. Stimmt die Signatur nicht oder
   gilt sie für eine andere oder ältere Version, erscheint kein Hinweis, und unter „Einstellungen →
   Über Mycel“ steht eine Warnung.
-- Unter Linux aktualisiert sich die AppImage selbst: „Herunterladen“ im Hinweis oder unter „Über
+- Unter Windows und Linux aktualisiert sich Mycel selbst: „Herunterladen“ im Hinweis oder unter „Über
   Mycel“, dann „Neu starten und aktualisieren“ oder „Beim Beenden aktualisieren“. Ohne Klick lädt
   und installiert Mycel nichts. Vor dem Neustart sichert es alle Notizen; scheitert das und du gehst
-  zurück zu Mycel, entfällt das Update. Die alte Version bleibt als Datei daneben liegen, bis die
-  neue einmal gestartet ist. Unter Windows und macOS bleibt es beim Link zum Release.
+  zurück zu Mycel, entfällt das Update. Unter macOS bleibt es beim Link zum Release.
+- Unter Windows installiert der Installer nach dem Beenden ohne Fenster in denselben Ordner, das
+  dauert je nach Rechner bis zu ein paar Minuten. Unter Linux bleibt die alte AppImage daneben liegen, bis die neue
+  einmal gestartet ist.
 - Wer 0.1.0-beta.1 nutzt, muss diese Version noch einmal von Hand installieren.
 
 ### Plugins

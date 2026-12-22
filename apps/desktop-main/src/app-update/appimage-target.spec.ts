@@ -66,7 +66,7 @@ describe.skipIf(process.platform === 'win32')('AppImage', () => {
     expect((await stat(appImage)).mode & 0o777).toBe(0o755);
     expect(await readFile(path.join(dir, 'Mycel.vorher.AppImage'), 'utf8')).toBe('alt');
 
-    await target.removeBackup();
+    await target.cleanUp();
     expect((await readdir(dir)).sort()).toEqual(['.mount_Mycel', 'Mycel.AppImage']);
   });
 

@@ -57,8 +57,8 @@ Die mitgelieferten npm-Pakete stehen in `Mycel-<Version>-sbom.cdx.json` (Cyclone
   README unter „Bekannte Einschränkungen“.
 - Mycel fragt beim Start höchstens einmal am Tag die öffentliche Release-Liste auf GitHub ab
   (abschaltbar unter Einstellungen → Über Mycel). Von einer neuen Version prüft es die signierte
-  Update-Datei (`mycel-update.json`). Unter Linux lädt und installiert es sie auf deinen Klick,
-  unter Windows und macOS lädst du das Paket selbst.
+  Update-Datei (`mycel-update.json`). Unter Windows und Linux lädt und installiert es sie auf
+  deinen Klick, unter macOS lädst du das Paket selbst.
 - Die Rechtschreibprüfung ist die von Chromium. Unter Windows und Linux lädt es das Wörterbuch
   einer Sprache einmalig vom Server von Google (beim ersten Start die Systemsprache), danach prüft
   es offline; Mycel sendet keinen Text. Unter macOS prüft das System. Ausprobiert ist sie bisher nur

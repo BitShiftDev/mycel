@@ -4,9 +4,10 @@ import {
   type UpdateInstallState,
   type UpdateState,
 } from '@mycel/core';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,12 +84,18 @@ function setup(
   const target = {
     downloadPath,
     folder: dir,
+    installsAfterExit: false,
     isWritable: vi.fn(async () => true),
-    install: vi.fn(async () => {
+    requiredSpace: vi.fn<InstallTarget['requiredSpace']>((stage, bytes) =>
+      stage === 'download' ? [{ folder: dir, bytes }] : [],
+    ),
+    prepareDownload: vi.fn(async () => undefined),
+    install: vi.fn<InstallTarget['install']>(async () => {
       await writeFile(installed, await readFile(downloadPath));
       await rm(downloadPath);
+      return null;
     }),
-    removeBackup: vi.fn(async () => undefined),
+    cleanUp: vi.fn(async () => undefined),
     relaunchAfterExit: vi.fn(),
     ...targetOverrides,
   };
@@ -118,7 +125,12 @@ describe('Laden', () => {
     expect(latestPackage).toHaveBeenCalledOnce();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([PACKAGE_URL]);
     expect(phases).toEqual(['checking', 'downloading', 'ready']);
-    expect(await installer.state()).toEqual({ phase: 'ready', version: '0.2.0', onQuit: false });
+    expect(await installer.state()).toEqual({
+      phase: 'ready',
+      version: '0.2.0',
+      onQuit: false,
+      installsAfterExit: false,
+    });
     expect(await readFile(downloadPath)).toEqual(CONTENT);
     expect(await readFile(installed, 'utf8')).toBe('alt');
   });
@@ -236,7 +248,7 @@ describe('Installieren beim Beenden', () => {
 
     const next = setup({ currentVersion: '0.2.0' });
     expect(await next.installer.started()).toEqual({ kind: 'updated', version: '0.2.0' });
-    expect(next.target.removeBackup).toHaveBeenCalledOnce();
+    expect(next.target.cleanUp).toHaveBeenCalledOnce();
     expect(await next.installer.started()).toBeNull();
     expect(await setup({ currentVersion: '0.2.0' }).installer.started()).toBeNull();
   });
@@ -302,7 +314,7 @@ describe('Installieren beim Beenden', () => {
     await installer.beforeExit();
     const next = setup();
     expect(await next.installer.started()).toMatchObject({ error: { code: 'disk-full' } });
-    expect(next.target.removeBackup).not.toHaveBeenCalled();
+    expect(next.target.cleanUp).not.toHaveBeenCalled();
   });
 
   it('räumt die Sicherung nicht weg, solange die alte Version läuft', async () => {
@@ -313,9 +325,83 @@ describe('Installieren beim Beenden', () => {
     // Die neue startet nicht, also öffnet man die gesicherte alte.
     const old = setup();
     expect(await old.installer.started()).toBeNull();
-    expect(old.target.removeBackup).not.toHaveBeenCalled();
+    expect(old.target.cleanUp).not.toHaveBeenCalled();
     const updated = setup({ currentVersion: '0.2.0' });
     expect(await updated.installer.started()).toMatchObject({ kind: 'updated' });
+  });
+});
+
+describe('Installer, der erst nach dem Beenden arbeitet', () => {
+  /** Übergibt an diesen Testprozess: Der läuft, solange der Test läuft. */
+  const handOver = (pid = process.pid) => ({
+    installsAfterExit: true,
+    install: vi.fn<InstallTarget['install']>(async () => pid),
+  });
+
+  async function update(plan: 'install' | 'restart', target = handOver()) {
+    const running = setup({ target });
+    await running.installer.start();
+    running.installer.schedule(plan);
+    await running.installer.beforeExit();
+    return running;
+  }
+
+  it('überlässt ihm den Neustart und meldet den Erfolg erst in der neuen Version', async () => {
+    const { installer, target } = await update('restart');
+    expect(await installer.state()).toMatchObject({ phase: 'ready', installsAfterExit: true });
+    expect(target.install).toHaveBeenCalledWith(true);
+    expect(target.relaunchAfterExit).not.toHaveBeenCalled();
+
+    const next = setup({ currentVersion: '0.2.0' });
+    expect(await next.installer.isBeingReplaced()).toBe(false);
+    expect(await next.installer.started()).toEqual({ kind: 'updated', version: '0.2.0' });
+    expect(next.target.cleanUp).toHaveBeenCalledOnce();
+  });
+
+  it('erkennt an der alten Version, dass er nicht fertig wurde', async () => {
+    await update('install');
+    const old = setup();
+    expect(await old.installer.started()).toEqual({
+      kind: 'failed',
+      version: '0.2.0',
+      error: { code: 'interrupted' },
+    });
+    expect(await setup().installer.started()).toBeNull();
+
+    // Inzwischen von Hand auf eine noch neuere Version gewechselt.
+    await update('install');
+    expect(await setup({ currentVersion: '0.3.0' }).installer.started()).toBeNull();
+  });
+
+  it('erkennt, dass er noch läuft, wenn man die alte Version wieder öffnet', async () => {
+    expect(await setup().installer.isBeingReplaced()).toBe(false);
+    await update('install');
+    expect(await setup().installer.isBeingReplaced()).toBe(true);
+
+    // Die Nummer eines beendeten Prozesses kann längst einem anderen Programm gehören.
+    const longAgo = new Date(Date.now() - 60 * 60_000);
+    await utimes(outcomePath, longAgo, longAgo);
+    expect(await setup().installer.isBeingReplaced()).toBe(false);
+
+    const ended = spawnSync(process.execPath, ['--version']).pid;
+    await update('install', handOver(ended));
+    expect(await setup().installer.isBeingReplaced()).toBe(false);
+  });
+
+  it('prüft den Platz vor dem Start des Installers noch einmal', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const freeSpace = vi.fn(async () => 10 ** 12);
+    const { installer, target } = setup({
+      freeSpace,
+      target: { ...handOver(), requiredSpace: () => [{ folder: dir, bytes: 1000 }] },
+    });
+    await installer.start();
+    installer.schedule('restart');
+    freeSpace.mockResolvedValue(1000);
+    await installer.beforeExit();
+    expect(target.install).not.toHaveBeenCalled();
+    expect(target.relaunchAfterExit).toHaveBeenCalledOnce();
+    expect(await setup().installer.started()).toMatchObject({ error: { code: 'disk-full' } });
   });
 });
 

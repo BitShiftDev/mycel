@@ -23,6 +23,13 @@ function formatDate(timestamp: number): string {
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} um ${pad(date.getHours())}:${pad(date.getMinutes())} Uhr`;
 }
 
+/** Unter Windows installiert ein Programm ohne Fenster; ohne diesen Satz wirkt Mycel abgestürzt. */
+function describePause(install: { readonly installsAfterExit: boolean }): string {
+  return install.installsAfterExit
+    ? ' Das Installieren kann ein paar Minuten dauern, so lange bleibt Mycel geschlossen.'
+    : '';
+}
+
 /** Ein Satz zum Stand für den Tab „Über Mycel“. */
 export function describeUpdateState(state: UpdateState): string {
   const { install } = state;
@@ -32,9 +39,11 @@ export function describeUpdateState(state: UpdateState): string {
     case 'downloading':
       return `Mycel lädt Version ${install.version}: ${Math.floor(install.received / 1024 / 1024)} von ${formatMegabytes(install.total)}. Du kannst weiterarbeiten.`;
     case 'ready':
-      return install.onQuit
-        ? `Version ${install.version} ist geladen und geprüft. Mycel installiert sie beim Beenden.`
-        : `Version ${install.version} ist geladen und geprüft. Vor dem Neustart sichert Mycel deine Notizen.`;
+      return `Version ${install.version} ist geladen und geprüft. ${
+        install.onQuit
+          ? 'Mycel installiert sie beim Beenden.'
+          : 'Vor dem Neustart sichert Mycel deine Notizen.'
+      }${describePause(install)}`;
   }
   const parts: string[] = [];
   if (install.phase === 'idle' && install.error) {
@@ -174,7 +183,7 @@ export class AppUpdates {
     this.phase = install.phase;
     if (install.phase === 'ready') {
       if (install.onQuit) this.replaceNotice(null);
-      else if (before !== 'ready') this.offerInstall(install.version);
+      else if (before !== 'ready') this.offerInstall(install);
     } else if (install.phase === 'idle' && install.error && before !== 'idle') {
       const { error } = install;
       const reason =
@@ -186,8 +195,12 @@ export class AppUpdates {
     }
   }
 
-  private offerInstall(version: string): void {
-    this.replaceNotice(`Mycel ${version} ist geladen und geprüft.`, {
+  private offerInstall(install: {
+    readonly version: string;
+    readonly installsAfterExit: boolean;
+  }): void {
+    const text = `Mycel ${install.version} ist geladen und geprüft.${describePause(install)}`;
+    this.replaceNotice(text, {
       duration: 0,
       mascot: 'freude',
       action: { label: 'Neu starten und aktualisieren', run: () => void this.installNow() },

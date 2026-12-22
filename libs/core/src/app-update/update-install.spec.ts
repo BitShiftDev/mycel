@@ -15,7 +15,8 @@ describe('parseUpdateInstallState', () => {
     { phase: 'idle', error: { code: 'disk-full', needed: 5 } },
     { phase: 'checking' },
     { phase: 'downloading', version: '0.2.0', received: 1, total: 2 },
-    { phase: 'ready', version: '0.2.0', onQuit: true },
+    { phase: 'idle', error: { code: 'blocked' } },
+    { phase: 'ready', version: '0.2.0', onQuit: true, installsAfterExit: true },
   ])('lässt einen gültigen Stand unverändert: %o', (state) => {
     expect(parseUpdateInstallState(state)).toEqual(state);
   });

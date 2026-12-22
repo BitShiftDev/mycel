@@ -18,8 +18,15 @@ export type UpdateInstallState =
       readonly received: number;
       readonly total: number;
     }
-  /** Geladen und geprüft. `onQuit`: Mycel installiert die Version beim nächsten Beenden. */
-  | { readonly phase: 'ready'; readonly version: string; readonly onQuit: boolean };
+  /** Geladen und geprüft. */
+  | {
+      readonly phase: 'ready';
+      readonly version: string;
+      /** Mycel installiert die Version beim nächsten Beenden. */
+      readonly onQuit: boolean;
+      /** Nach dem Beenden arbeitet noch ein Installer, Mycel ist so lange zu (Windows). */
+      readonly installsAfterExit: boolean;
+    };
 
 export type UpdateInstallError =
   /** Signatur, Größe oder Prüfsumme stimmt nicht. */
@@ -31,6 +38,10 @@ export type UpdateInstallError =
   | { readonly code: 'network'; readonly message: string }
   | { readonly code: 'disk-full'; readonly needed: number }
   | { readonly code: 'not-writable'; readonly folder: string }
+  /** Windows startet den Installer nicht, etwa wegen Smart App Control oder Virenschutz. */
+  | { readonly code: 'blocked' }
+  /** Der Installer lief, aber danach startet noch die alte Version. */
+  | { readonly code: 'interrupted' }
   | { readonly code: 'unexpected'; readonly message: string };
 
 /** Was beim letzten Beenden geschah; Mycel sagt es nach dem Neustart einmal. */
@@ -49,6 +60,8 @@ const ERROR_CODES: readonly UpdateInstallError['code'][] = [
   'network',
   'disk-full',
   'not-writable',
+  'blocked',
+  'interrupted',
   'unexpected',
 ];
 
@@ -96,7 +109,12 @@ export function parseUpdateInstallState(value: unknown): UpdateInstallState {
       return { phase: 'downloading', version, received, total };
     case 'ready':
       if (typeof version !== 'string') break;
-      return { phase: 'ready', version, onQuit: record['onQuit'] === true };
+      return {
+        phase: 'ready',
+        version,
+        onQuit: record['onQuit'] === true,
+        installsAfterExit: record['installsAfterExit'] === true,
+      };
   }
   return { phase: 'unavailable' };
 }
@@ -136,6 +154,10 @@ export function describeUpdateInstallError(error: UpdateInstallError): string {
       return `Für das Update fehlt Speicherplatz, gebraucht werden ${formatMegabytes(error.needed)}. Schaffe Platz und versuche es noch einmal.`;
     case 'not-writable':
       return `Mycel darf in den Ordner ${error.folder} nicht schreiben. Lade die neue Version von der Seite des Release.`;
+    case 'blocked':
+      return 'Windows hat den Installer nicht gestartet, etwa wegen Smart App Control oder eines Virenschutzes. Lade die neue Version von der Seite des Release.';
+    case 'interrupted':
+      return 'Der Installer ist nicht fertig geworden. Versuche es noch einmal oder lade die neue Version von der Seite des Release.';
     case 'unexpected':
       return `Das Update ist gescheitert: ${error.message}`;
   }

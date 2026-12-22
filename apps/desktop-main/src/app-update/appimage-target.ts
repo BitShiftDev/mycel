@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { access, chmod, constants, copyFile, link, open, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { InstallTarget } from './install-target';
+import type { InstallTarget, SpaceRequirement } from './install-target';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -123,6 +123,7 @@ export class AppImageTarget implements InstallTarget {
   readonly folder: string;
   readonly downloadPath: string;
   readonly backupPath: string;
+  readonly installsAfterExit = false;
 
   constructor(
     private readonly appImage: string,
@@ -152,7 +153,16 @@ export class AppImageTarget implements InstallTarget {
     }
   }
 
-  async install(): Promise<void> {
+  /** Das Paket liegt schon im Ordner; der Tausch selbst braucht höchstens eine Kopie auf FAT. */
+  requiredSpace(stage: 'download' | 'install', packageSize: number): SpaceRequirement[] {
+    return stage === 'download' ? [{ folder: this.folder, bytes: packageSize }] : [];
+  }
+
+  async prepareDownload(): Promise<void> {
+    // Der Ordner der AppImage ist da.
+  }
+
+  async install(): Promise<null> {
     const { mode } = await stat(this.appImage);
     await chmod(this.downloadPath, (mode & 0o777) | 0o100);
     await syncPath(this.downloadPath);
@@ -160,6 +170,7 @@ export class AppImageTarget implements InstallTarget {
     await rename(this.downloadPath, this.appImage);
     // Der Tausch gilt schon; ohne dies könnte ihn höchstens ein Stromausfall zurücknehmen.
     await syncPath(this.folder).catch(() => undefined);
+    return null;
   }
 
   /** Ein zweiter Name für dieselbe Datei kostet keinen Platz; FAT und exFAT brauchen eine Kopie. */
@@ -177,7 +188,7 @@ export class AppImageTarget implements InstallTarget {
     }
   }
 
-  async removeBackup(): Promise<void> {
+  async cleanUp(): Promise<void> {
     await rm(this.backupPath, { force: true });
   }
 
