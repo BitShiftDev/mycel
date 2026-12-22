@@ -16,6 +16,9 @@ body {
   --radius-l: 10px;
   --radius-xl: 14px;
 
+  /* Ton der Schatten unter Menüs, Dialogen und Karten; das dunkle Farbschema setzt ihn selbst. */
+  --mycel-shadow-color: var(--color-base-100);
+
   /*
    * Listen im Editor: `--list-indent` (Name wie in der Entwicklerdoku, Themes setzen ihn) ist der
    * Einzug je Ebene, `--mycel-list-marker` die Breite von Punkt oder Checkbox samt Abstand zum Text.
@@ -202,6 +205,7 @@ body {
    * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
    * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.
    */
+  --mycel-text-on-error: var(--text-on-accent);
   --mycel-sync-ok: var(--text-success);
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);

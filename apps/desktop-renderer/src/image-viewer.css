@@ -28,7 +28,7 @@
   left: 0;
   max-width: none;
   transform-origin: 0 0;
-  box-shadow: 0 8px 32px color-mix(in oklab, var(--text-normal) 18%, transparent);
+  box-shadow: 0 8px 32px color-mix(in oklab, var(--mycel-shadow-color) 18%, transparent);
   cursor: zoom-in;
   user-select: none;
 }
@@ -63,7 +63,7 @@
   border-radius: var(--radius-l);
   background: var(--background-primary);
   color: var(--text-muted);
-  box-shadow: 0 6px 24px color-mix(in oklab, var(--text-normal) 16%, transparent);
+  box-shadow: 0 6px 24px color-mix(in oklab, var(--mycel-shadow-color) 16%, transparent);
   font-family: var(--font-interface);
   font-size: 13px;
 }

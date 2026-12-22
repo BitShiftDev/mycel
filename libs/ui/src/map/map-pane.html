@@ -1,0 +1,115 @@
+<header class="mycel-map-header">
+  <div class="mycel-map-heading">
+    @if (trail().at(-1); as previous) {
+      <button type="button" class="mycel-map-back" (click)="goBack()">
+        <span myIcon="arrow-left" aria-hidden="true"></span>Zurück
+      </button>
+    }
+    <h1>{{ title() }}</h1>
+    @if (summary()) {
+      <small aria-live="polite">{{ summary() }}</small>
+    }
+  </div>
+  @if (center(); as path) {
+    <div class="mycel-map-actions">
+      <div class="mycel-map-depth" role="group" aria-label="Wie weit die Karte reicht">
+        <button type="button" [attr.aria-pressed]="depth() === 1" (click)="setDepth(1)">
+          Direkt verbunden
+        </button>
+        <button type="button" [attr.aria-pressed]="depth() === 2" (click)="setDepth(2)">
+          Einen Schritt weiter
+        </button>
+      </div>
+      <button
+        type="button"
+        class="mycel-map-open"
+        (click)="open(path, $event)"
+        (auxclick)="open(path, $event)"
+      >
+        Öffnen
+      </button>
+    </div>
+  }
+</header>
+
+<div class="mycel-map-stage" #stage>
+  @if (center() === null) {
+    <div class="mycel-map-empty">
+      <img [myMascot]="'schlaeft'" [scale]="3" />
+      <p>Öffne eine Notiz, dann zeigt die Karte, womit sie verbunden ist.</p>
+    </div>
+  } @else {
+    <div
+      class="mycel-map-canvas"
+      [class.is-tracing]="hovered() !== null"
+      [class.is-roomy]="isRoomy()"
+      [style.width.px]="layout().width"
+      [style.height.px]="layout().height"
+    >
+      <svg aria-hidden="true" [attr.width]="layout().width" [attr.height]="layout().height">
+        @for (thread of threads(); track thread.key) {
+          <path
+            [attr.class]="thread.className"
+            [class.is-traced]="thread.key === hovered()"
+            [attr.d]="thread.path"
+          />
+        }
+        @for (crossing of crossings(); track crossing.key) {
+          <path [attr.class]="crossing.className" [attr.d]="crossing.path" />
+        }
+      </svg>
+      <ul aria-label="Verbundene Dateien">
+        @for (item of nodes(); track item.node.path) {
+          <li
+            class="mycel-map-node"
+            [class.mod-center]="item.side === 'center'"
+            [class.mod-left]="item.side === 'left'"
+            [class.mod-far]="item.node.level > 1"
+            [class.is-traced]="item.node.path === hovered()"
+            [style.--x.px]="item.x"
+            [style.--y.px]="item.y"
+            [style.--label-width.px]="item.labelWidth"
+          >
+            <button
+              type="button"
+              class="mycel-map-name"
+              [attr.aria-label]="item.label.name + ', ' + item.hint"
+              (click)="choose(item.node, $event)"
+              (auxclick)="choose(item.node, $event)"
+              (mouseover)="hover(item.node, $event)"
+              (mouseleave)="hovered.set(null)"
+              (focus)="hovered.set(item.node.path)"
+              (blur)="hovered.set(null)"
+            >
+              @if (item.side !== 'center') {
+                <i aria-hidden="true"></i>
+              }
+              <span>{{ breakable(item.label.name) }}</span>
+              @if (item.label.tag) {
+                <small>{{ item.label.tag }}</small>
+              }
+            </button>
+            @if (item.node.hidden > 0) {
+              <button
+                type="button"
+                class="mycel-map-expand"
+                [attr.aria-label]="
+                  item.node.hidden + ' weitere Verbindungen von ' + item.label.name + ' zeigen'
+                "
+                (click)="expand(item.node)"
+              >
+                +{{ item.node.hidden }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      @if (isLonely()) {
+        <p class="mycel-map-lonely">
+          Noch mit nichts verbunden. Schreib in einer Notiz <kbd>[[</kbd> und wähle eine andere aus,
+          dann erscheint sie hier.
+        </p>
+      }
+    </div>
+  }
+</div>

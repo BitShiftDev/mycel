@@ -14,11 +14,12 @@
 // (`--ozone-platform=headless`, wie der Smoke-Test); auf manchen Linux-Desktops stürzt Electron
 // damit außerhalb eines Käfigs ab. Braucht `socket()`, läuft also nicht in der Sandbox.
 import { _electron as electron } from '@playwright/test';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { MODULE, writeStudyModule } from './studium.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const vaultSource = path.join(import.meta.dirname, 'vault');
@@ -47,24 +48,41 @@ const work = await mkdtemp(path.join(tmpdir(), 'mycel-screenshots-'));
 const vault = path.join(work, 'Pilzgarten');
 const profile = path.join(work, 'profil');
 await cp(vaultSource, vault, { recursive: true });
-// Die README zeigt vorerst die klassische Oberfläche; ohne Wahl läge die Frage nach der neuen im Bild.
+await writeStudyModule(vault);
+// Ein Vault mit `.obsidian/` bliebe klassisch und bekäme die Frage nach der neuen Oberfläche ins Bild.
 await mkdir(path.join(vault, '.mycel'), { recursive: true });
-await writeFile(path.join(vault, '.mycel', 'appearance.json'), '{ "mycelDesign": "classic" }\n');
+await writeFile(path.join(vault, '.mycel', 'appearance.json'), '{ "mycelDesign": "mycel" }\n');
+
+// „Zuletzt bearbeitet“ soll aussehen wie nach ein paar Tagen Arbeit, nicht wie frisch kopiert.
+const RECENT_HOURS = new Map([
+  ['Projekte/Pilzzucht auf dem Balkon.md', 1],
+  [`${MODULE}/Vorlesungen/4. Vorlesung Sporen.md`, 26],
+  [`${MODULE}/Skripte/Pilzkunde_06_Mykorrhiza.pdf`, 29],
+  ['Wissen/Substrat.md', 50],
+  [`${MODULE}/Klausur/Lernzettel.md`, 74],
+  ['Pilzzucht.canvas', 99],
+]);
+for (const entry of await readdir(vault, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile()) continue;
+  const file = path.join(entry.parentPath, entry.name);
+  const hours = RECENT_HOURS.get(path.relative(vault, file).split(path.sep).join('/')) ?? 24 * 12;
+  const time = new Date(Date.now() - hours * 60 * 60 * 1000);
+  await utimes(file, time, time);
+}
 await mkdir(outDir, { recursive: true });
 
 // Der Tab „Rechtschreibung“ zeigt den Zustand des Wörterbuchs. Mit leerem Profil lädt Chromium es
 // beim Start vom Server von Google; das Bild hinge dann vom Netz ab. Deshalb kommt ein vorhandenes
 // Wörterbuch aus dem Profil des Nutzers (Linux: `~/.config/Mycel/Dictionaries`, anderswo
-// `MYCEL_SCREENSHOT_DICTIONARIES`) in das Wegwerf-Profil; ohne eines zeigt das Bild, was Chromium
-// gerade meldet.
+// `MYCEL_SCREENSHOT_DICTIONARIES`) in das Wegwerf-Profil; ohne eines bleibt das
+// vorhandene Bild stehen, statt eine Fehlermeldung zu zeigen.
 const dictionarySource =
   process.env.MYCEL_SCREENSHOT_DICTIONARIES ?? path.join(homedir(), '.config/Mycel/Dictionaries');
-if (existsSync(dictionarySource)) {
+const hasDictionary = existsSync(dictionarySource);
+if (hasDictionary) {
   await cp(dictionarySource, path.join(profile, 'Dictionaries'), { recursive: true });
 } else {
-  console.warn(
-    'Kein Wörterbuch zum Vorbelegen gefunden; der Tab „Rechtschreibung“ zeigt den Netzstand.',
-  );
+  console.warn('Kein Wörterbuch zum Vorbelegen gefunden; „rechtschreibung-…“ bleibt, wie es ist.');
 }
 
 /** Startet den letzten Build mit eigenem Profil; `env` ergänzt oder ersetzt Umgebungsvariablen. */
@@ -176,12 +194,11 @@ async function shootWelcome(state, modes) {
     await win.emulateMedia({ reducedMotion: 'reduce' });
 
     for (const mode of modes) {
-      // Ohne Vault gibt es nur das helle Schema; das dunkle setzt dieselbe Klasse wie die
-      // Darstellung nach dem Öffnen eines Vaults (`Appearance`).
-      await win.evaluate((dark) => {
-        document.body.classList.toggle('theme-dark', dark);
-        document.body.classList.toggle('theme-light', !dark);
-      }, mode === 'dunkel');
+      // Ohne Vault folgt die Startseite dem Farbschema des Systems.
+      await win.emulateMedia({
+        reducedMotion: 'reduce',
+        colorScheme: mode === 'dunkel' ? 'dark' : 'light',
+      });
       const name = `startseite-${state}-${mode}`;
       await win.waitForTimeout(900);
       await win.screenshot({ path: path.join(outDir, `${name}.png`) });
@@ -253,31 +270,69 @@ try {
   await page.waitForFunction(() => window.app?.workspace && window.app.commands);
   await page.locator('.status-bar-item', { hasText: 'Letzte Ernte' }).waitFor();
 
-  // Ordner im Dateibaum aufklappen, die gezeigt werden.
-  for (const folder of ['Projekte', 'Wissen']) {
-    await page.locator(`.mod-left-split .nav-folder-title[data-path="${folder}"]`).click();
-  }
+  const bothModes = async (name, ms = 600) => {
+    for (const mode of ['dunkel', 'hell']) {
+      await theme(mode);
+      await settle(ms);
+      await shot(`${name}-${mode}`);
+    }
+  };
+  /** Maus dorthin, wo sie nichts hervorhebt. */
+  const parkMouse = () => page.mouse.move(WIDTH / 2, HEIGHT - 8);
+  const folder = (target) =>
+    page.locator(`.mod-left-split .nav-folder-title[data-path="${target}"]`).click();
 
-  // Hauptbild: Notiz in Live Preview, rechts Gliederung.
+  // Startansicht „Heute“ mit der Vorlesung des Tages.
+  await page.locator('.mod-root .mycel-today-lesson').waitFor();
+  await parkMouse();
+  await bothModes('heute');
+
+  // Seite eines Fachs: ein Termin je Zeile.
+  await folder('Studium');
+  await folder(MODULE);
+  await page.locator('.mod-root .mycel-folder-page').getByText('Mykorrhiza').waitFor();
+  await parkMouse();
+  await bothModes('fach');
+
+  // Mitschrift und Skript nebeneinander: Der Link öffnet das PDF als Spalte.
+  await openFile(`${MODULE}/Vorlesungen/4. Vorlesung Sporen.md`);
+  await page
+    .locator('.mod-root .cm-hmd-internal-link', { hasText: 'Pilzkunde_04_Sporen' })
+    .first()
+    .click();
+  await page.locator('.mod-root .pdf-toolbar').waitFor();
+  await parkMouse();
+  await settle(1500);
+  await bothModes('nebeneinander');
+
+  // Karte mit der Umgebung der Mitschrift.
+  await openFile(`${MODULE}/Vorlesungen/4. Vorlesung Sporen.md`);
+  await run('mycel-map:open');
+  const map = page.locator('.mod-root .mycel-map');
+  await map.getByRole('button', { name: 'Einen Schritt weiter' }).click();
+  await map.locator('.mycel-map-node.mod-far').first().waitFor();
+  await parkMouse();
+  await bothModes('karte');
+  await folder(MODULE);
+  await folder('Studium');
+
+  // Ordner im Dateibaum aufklappen, die gezeigt werden.
+  for (const target of ['Projekte', 'Wissen']) await folder(target);
+
+  // Hauptbild: Notiz in Live Preview, rechts das Umfeld.
   await openFile('Projekte/Pilzzucht auf dem Balkon.md');
   await run('app:toggle-right-sidebar');
-  await run('outline:open');
   await page.locator('.cm-content').first().waitFor();
   await page.locator('.cm-table-widget').first().waitFor();
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await shot(`editor-${mode}`);
-  }
+  await page.locator('.mycel-mini-map-node').first().waitFor();
+  await parkMouse();
+  await bothModes('editor');
 
-  // Leseansicht mit Diagramm, rechts Backlinks.
+  // Leseansicht mit Diagramm.
   await openFile('Wissen/Lebenszyklus der Pilze.md');
   await run('markdown:toggle-preview');
   await page.locator('.markdown-preview-view svg').first().waitFor({ timeout: 15_000 });
-  await run('backlink:open');
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await shot(`leseansicht-${mode}`);
-  }
+  await bothModes('leseansicht');
 
   // Graph.
   await run('app:toggle-right-sidebar');
@@ -289,53 +344,36 @@ try {
     undefined,
     { timeout: 20_000 },
   );
-  await graph.getByRole('button', { name: 'Vergrößern (+)' }).click();
-  await page.mouse.move(WIDTH / 2, HEIGHT - 8);
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await settle(1500);
-    await shot(`graph-${mode}`);
-  }
+  await parkMouse();
+  await bothModes('graph', 1500);
 
   // Canvas.
   await openFile('Pilzzucht.canvas');
   await page.locator('.workspace-leaf-content[data-type="canvas"] .canvas-node').first().waitFor();
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await settle(1200);
-    await shot(`canvas-${mode}`);
-  }
+  await bothModes('canvas', 1200);
 
   // Bases.
   await openFile('Arten.base');
   await page.locator('.workspace-leaf-content[data-type="bases"] tbody tr').first().waitFor();
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await shot(`bases-${mode}`);
-  }
+  await bothModes('bases');
 
-  // Befehlspalette über der Notiz.
+  // Suchfeld über der Notiz: erst über alles, dann nur Befehle.
   await openFile('Projekte/Pilzzucht auf dem Balkon.md');
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await page.keyboard.press('Control+P');
-    await page.locator('.prompt').waitFor();
-    await page.keyboard.type('öffnen');
-    await shot(`befehlspalette-${mode}`);
-    await page.keyboard.press('Escape');
+  for (const [keys, query, name] of [
+    ['Control+Shift+O', 'myzel', 'suche'],
+    ['Control+P', 'öffnen', 'befehlspalette'],
+  ]) {
+    for (const mode of ['dunkel', 'hell']) {
+      await theme(mode);
+      await page.keyboard.press(keys);
+      await page.locator('.prompt').waitFor();
+      await page.keyboard.type(query);
+      await settle(900);
+      await shot(`${name}-${mode}`);
+      await page.keyboard.press('Escape');
+      await page.locator('.prompt').waitFor({ state: 'detached' });
+    }
   }
-
-  // Volltextsuche mit Operator in der linken Seitenleiste, daneben die Notiz.
-  await run('global-search:open');
-  const searchInput = page.locator('.mod-left-split').getByPlaceholder('Suchen …');
-  await searchInput.fill('Myzel path:Wissen');
-  await page.locator('.mod-left-split .search-result-file-matched-text').first().waitFor();
-  for (const mode of ['dunkel', 'hell']) {
-    await theme(mode);
-    await shot(`suche-${mode}`);
-  }
-  // Zurück zum Dateibaum, den die Suche in der Seitenleiste verdeckt.
-  await run('file-explorer:reveal-active-file');
 
   // Leerer Tab mit Myko und den Wegen weiter.
   await page.evaluate(() => {
@@ -349,11 +387,23 @@ try {
   }
   await run('workspace:close');
 
-  // Einstellungen: Darstellung, Community-Plugins und Rechtschreibung.
+  // Suche über alle Einstellungen.
+  for (const mode of ['dunkel', 'hell']) {
+    await theme(mode);
+    await run('app:open-settings');
+    await page.locator('.mycel-settings-search').fill('schrift');
+    await page.locator('.mycel-settings-result').first().waitFor();
+    await parkMouse();
+    await shot(`einstellungen-${mode}`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.locator('.mod-settings').waitFor({ state: 'detached' });
+  }
+
+  // Einstellungen: Community-Plugins und Rechtschreibung.
   for (const [tab, name] of [
-    ['Darstellung', 'einstellungen'],
     ['Community-Plugins', 'plugins-einstellungen'],
-    ['Rechtschreibung', 'rechtschreibung'],
+    ...(hasDictionary ? [['Rechtschreibung', 'rechtschreibung']] : []),
   ]) {
     for (const mode of ['dunkel', 'hell']) {
       await theme(mode);

@@ -2,6 +2,8 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -9,6 +11,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { applyDefaultAppearance } from '@mycel/api-v2';
 import type { RecentVault } from '@mycel/core';
 import { Icon } from '../icons/icon';
 import { MascotImage } from '../mascot/mascot-image';
@@ -145,6 +148,7 @@ export class WelcomeScreen {
   private focusedOnStart = false;
 
   constructor() {
+    this.followSystemColors();
     // Beim Start liegt der Fokus auf dem zuletzt geöffneten Vault: Eingabe öffnet ihn.
     afterRenderEffect(() => {
       if (this.starting() || this.opening() || this.focusedOnStart) return;
@@ -165,6 +169,22 @@ export class WelcomeScreen {
         .find((row) => row.dataset['path'] === pending.next)
         ?.focus();
     });
+  }
+
+  /**
+   * Die Darstellung gehört zum Vault; die Startseite folgt dem System. Beim Wechsel zwischen zwei
+   * Vaults steht sie nur kurz da und behält das Aussehen des alten; scheitert er, gilt ihr eigenes.
+   */
+  private followSystemColors(): void {
+    const { ownerDocument } = this.host.nativeElement;
+    // jsdom kennt `matchMedia` nicht.
+    const query = ownerDocument.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
+    const apply = () => applyDefaultAppearance(ownerDocument, query?.matches ?? false);
+    effect(() => {
+      if (this.starting() || !this.opening()) apply();
+    });
+    query?.addEventListener('change', apply);
+    inject(DestroyRef).onDestroy(() => query?.removeEventListener('change', apply));
   }
 
   /** „Öffnen“ einer Karte; ein fehlender Ordner nimmt es nicht an (die Karte sagt warum). */

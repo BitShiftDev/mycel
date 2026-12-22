@@ -1,6 +1,8 @@
 import { DisposableGroup } from '../lifecycle/disposable';
 import { ModalFrame } from '../modal/modal-frame';
 import type { SettingTabContribution, SettingTabGroup, Workbench } from '../workbench/workbench';
+import { readSettingRows, type SettingRowText } from './setting-rows';
+import type { SettingsSearch } from './settings-search';
 
 const GROUP_TITLES: Record<SettingTabGroup, string> = {
   app: 'Optionen',
@@ -17,13 +19,22 @@ const GROUP_ORDER: readonly SettingTabGroup[] = ['app', 'plugins'];
  * eigenes DOM (Bauplan 4.1, Tabelle). Der Dialog hängt nur `containerEl` ein und ruft beim Wechsel
  * `hide()`. Kommen Tabs hinzu oder fallen weg, während der Dialog offen ist, zeichnet er die
  * Liste neu.
+ *
+ * Über der Liste steht das Suchfeld. Solange etwas darin steht, zeigt die rechte Seite Treffer aus
+ * allen Tabs statt eines Tabs; die Suche selbst lädt erst mit dem ersten Buchstaben.
  */
 export class SettingsModal {
   private readonly frame: ModalFrame;
   private readonly headerEl: HTMLElement;
   private readonly contentContainerEl: HTMLElement;
   private readonly emptyEl: HTMLElement;
+  private readonly searchEl: HTMLInputElement;
   private active: SettingTabContribution | null = null;
+  /** Tab vor der Suche; ein leeres Suchfeld führt dorthin zurück. */
+  private beforeSearch: SettingTabContribution | null = null;
+  private search: SettingsSearch | null = null;
+  /** Zeilen der Plugin-Tabs, die schon offen waren; beim Verlassen leeren sie sich. */
+  private readonly seen = new WeakMap<SettingTabContribution, readonly SettingRowText[]>();
   private subscriptions: DisposableGroup | null = null;
 
   constructor(private readonly workbench: Workbench) {
@@ -46,8 +57,15 @@ export class SettingsModal {
     contentEl.className = 'modal-content vertical-tabs-container';
     this.headerEl = document.createElement('div');
     this.headerEl.className = 'vertical-tab-header';
-    this.headerEl.setAttribute('role', 'tablist');
-    this.headerEl.setAttribute('aria-orientation', 'vertical');
+    this.searchEl = document.createElement('input');
+    this.searchEl.type = 'search';
+    this.searchEl.className = 'mycel-settings-search';
+    this.searchEl.placeholder = 'Einstellung suchen …';
+    this.searchEl.spellcheck = false;
+    this.searchEl.setAttribute('aria-label', 'Einstellungen durchsuchen');
+    this.searchEl.addEventListener('input', () => void this.onSearch());
+    this.searchEl.addEventListener('keydown', (event) => this.onSearchKeydown(event));
+    this.headerEl.append(this.searchEl);
     this.contentContainerEl = document.createElement('div');
     this.contentContainerEl.className = 'vertical-tab-content-container';
     this.emptyEl = document.createElement('div');
@@ -72,6 +90,7 @@ export class SettingsModal {
       this.subscriptions = new DisposableGroup();
       this.subscriptions.add(this.workbench.settingTabs.onChange(() => this.onTabsChanged()));
       this.frame.open();
+      this.searchEl.focus();
     }
     const tabs = this.orderedTabs();
     this.select((tabId === undefined ? null : this.workbench.settingTabs.get(tabId)) ?? tabs[0]);
@@ -87,6 +106,8 @@ export class SettingsModal {
     if (!this.frame.isOpen) return;
     this.hideActive();
     this.active = null;
+    this.clearSearch();
+    this.search?.reset();
     this.subscriptions?.dispose();
     this.subscriptions = null;
     this.frame.close();
@@ -98,7 +119,8 @@ export class SettingsModal {
     return GROUP_ORDER.flatMap((group) => tabs.filter((tab) => (tab.group ?? 'app') === group));
   }
 
-  private select(tab: SettingTabContribution | undefined): void {
+  private select(tab: SettingTabContribution | undefined): void | Promise<void> {
+    this.clearSearch();
     if (tab === this.active && tab !== undefined) {
       this.renderHeader();
       return;
@@ -112,8 +134,9 @@ export class SettingsModal {
     }
     tab.containerEl.classList.add('vertical-tab-content');
     this.contentContainerEl.replaceChildren(tab.containerEl);
+    this.contentContainerEl.scrollTop = 0;
     try {
-      tab.display();
+      return tab.display();
     } catch (error) {
       // Ein fehlerhafter Tab eines Plugins soll den Dialog nicht unbenutzbar machen.
       console.error(`Einstellungs-Tab "${tab.id}" konnte nicht angezeigt werden:`, error);
@@ -127,6 +150,7 @@ export class SettingsModal {
   private hideActive(): void {
     const tab = this.active;
     if (!tab) return;
+    if (tab.group === 'plugins') this.seen.set(tab, readSettingRows(tab.containerEl));
     try {
       tab.hide();
     } catch (error) {
@@ -135,7 +159,58 @@ export class SettingsModal {
     tab.containerEl.remove();
   }
 
+  // --- Suche ---
+
+  private clearSearch(): void {
+    this.searchEl.value = '';
+    this.beforeSearch = null;
+  }
+
+  private async onSearch(): Promise<void> {
+    const query = this.searchEl.value.trim();
+    if (!query) {
+      if (this.beforeSearch) this.select(this.beforeSearch);
+      return;
+    }
+    const { SettingsSearch } = await import('./settings-search');
+    // Während des Nachladens geleert, weitergetippt oder geschlossen.
+    if (!this.isOpen || this.searchEl.value.trim() !== query) return;
+    this.search ??= new SettingsSearch({
+      document: this.workbench.document,
+      tabs: () => this.orderedTabs(),
+      isOpen: (tab) => tab === this.active,
+      seen: (tab) => this.seen.get(tab),
+      openTab: async (tab) => this.select(tab),
+    });
+    if (this.active) {
+      this.beforeSearch = this.active;
+      this.hideActive();
+      this.active = null;
+      this.renderHeader();
+    }
+    this.contentContainerEl.replaceChildren(this.search.containerEl);
+    await this.search.show(query);
+  }
+
+  private onSearchKeydown(event: KeyboardEvent): void {
+    if (!this.searchEl.value) return;
+    if (event.key === 'Escape') {
+      // Erst die Suche leeren, der nächste Druck schließt den Dialog.
+      event.stopPropagation();
+      event.preventDefault();
+      this.searchEl.value = '';
+      void this.onSearch();
+    } else if (event.key === 'Enter') {
+      this.search?.openFirst();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.search?.focusFirst();
+    }
+  }
+
   private onTabsChanged(): void {
+    this.search?.reset();
+    if (this.searchEl.value) void this.onSearch();
     const active = this.active;
     if (active && !this.workbench.settingTabs.get(active.id)) {
       // Das Plugin wurde entladen; sein Tab verschwindet samt Inhalt.
@@ -161,11 +236,16 @@ export class SettingsModal {
       titleEl.textContent = GROUP_TITLES[group];
       const itemsEl = document.createElement('div');
       itemsEl.className = 'vertical-tab-header-group-items';
+      itemsEl.setAttribute('role', 'tablist');
+      itemsEl.setAttribute('aria-orientation', 'vertical');
+      itemsEl.setAttribute('aria-label', GROUP_TITLES[group]);
       itemsEl.append(...items.map((tab) => this.navItem(tab)));
       groupEl.append(titleEl, itemsEl);
       return [groupEl];
     });
-    this.headerEl.replaceChildren(...groups);
+    // Das Suchfeld bleibt im Dokument, sonst verlöre es beim Tippen den Fokus.
+    while (this.searchEl.nextSibling) this.searchEl.nextSibling.remove();
+    this.headerEl.append(...groups);
   }
 
   private navItem(tab: SettingTabContribution): HTMLElement {

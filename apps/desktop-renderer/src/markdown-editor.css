@@ -160,7 +160,9 @@
  */
 .markdown-source-view .cm-line.HyperMD-list-line {
   --mycel-list-w: max(var(--mycel-list-marker), calc(var(--mycel-list-ch) * 1ch));
-  --mycel-list-start: calc((var(--mycel-list-depth) - 1) * var(--list-indent) + var(--mycel-list-w));
+  --mycel-list-start: calc(
+    (var(--mycel-list-depth) - 1) * var(--list-indent) + var(--mycel-list-w)
+  );
   padding-inline-start: calc(6px + var(--mycel-list-start));
 }
 
@@ -217,7 +219,7 @@
 }
 
 /* Pfeil aus zwei Rahmenkanten, wie im Dateibaum; zugeklappt zeigt er nach rechts. */
-.markdown-source-view .collapse-indicator::before {
+.markdown-source-view .cm-fold-indicator .collapse-indicator::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -228,7 +230,7 @@
   transition: transform 100ms ease-out;
 }
 
-.markdown-source-view .collapse-indicator.is-collapsed::before {
+.markdown-source-view .cm-fold-indicator .collapse-indicator.is-collapsed::before {
   margin-top: 0;
   margin-inline-start: -2px;
   transform: rotate(-45deg);

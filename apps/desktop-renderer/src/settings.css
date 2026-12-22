@@ -77,6 +77,96 @@
   color: var(--text-muted);
 }
 
+/* Suche über alle Einstellungen: Feld über der Liste, Treffer an der Stelle des Tabs. */
+.mycel-settings-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 14px;
+}
+
+/* Chromium zeichnet das Kreuz zum Leeren sonst in Blau. */
+input[type='search']::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+.mycel-settings-search:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
+}
+
+.mycel-settings-results-tab + .mycel-settings-results-tab {
+  margin-top: 16px;
+}
+
+.modal .mycel-settings-results .mycel-settings-result {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-align: start;
+  white-space: normal;
+}
+
+.modal .mycel-settings-results .mycel-settings-result:is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+}
+
+.mycel-settings-result > span {
+  display: block;
+}
+
+.mycel-settings-result.mod-tab > .setting-item-name {
+  font-weight: 600;
+}
+
+/* Erklärungen sind teils mehrere Sätze lang; zum Wiedererkennen reichen zwei Zeilen. */
+.mycel-settings-result > .setting-item-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mycel-settings-results-status,
+.mycel-settings-results-more {
+  margin: 4px 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mycel-settings-results-status:empty {
+  display: none;
+}
+
+.mycel-settings-results-tab + .mycel-settings-results-more {
+  margin-top: 24px;
+}
+
+/* Die gefundene Zeile hebt sich kurz ab, damit das Auge sie findet. */
+.setting-item.mycel-setting-found {
+  border-radius: var(--radius-m);
+  background: var(--text-highlight-bg);
+  box-shadow: 0 0 0 8px var(--text-highlight-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .setting-item {
+    transition:
+      background-color 400ms ease,
+      box-shadow 400ms ease;
+  }
+}
+
 /* Eine Einstellung: Beschreibung links, Bedienelemente rechts. */
 .setting-item {
   display: flex;
@@ -272,7 +362,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--background-primary);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--text-normal) 30%, transparent);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--mycel-shadow-color) 30%, transparent);
   content: '';
   transition: transform 120ms ease;
 }
@@ -335,7 +425,7 @@
 .setting-item-control button.mod-warning {
   border-color: transparent;
   background: var(--background-modifier-error);
-  color: var(--text-on-accent);
+  color: var(--mycel-text-on-error);
 }
 
 .modal button.mod-warning:hover,

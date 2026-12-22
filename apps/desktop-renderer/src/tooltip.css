@@ -20,7 +20,7 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
   pointer-events: none;
-  box-shadow: 0 2px 8px color-mix(in oklab, var(--text-normal) 20%, transparent);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--mycel-shadow-color) 20%, transparent);
   animation: mycel-tooltip-in 90ms ease-out;
 }
 

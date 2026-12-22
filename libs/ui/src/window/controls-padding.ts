@@ -39,9 +39,12 @@ export function controlsPadding(
   insets: ControlsInsets,
 ): ControlsInsets {
   if (box.width <= 0 || box.top > EDGE_TOLERANCE) return NO_INSETS;
+  // Beim Verkleinern des Fensters steht kurz ein zu großer Einzug an der Leiste und schiebt sie über
+  // den Rand hinaus. Ohne die Grenze bliebe er stehen, weil er sich selbst begründet.
+  const right = Math.min(box.right, windowWidth);
   return {
-    start: Math.max(0, Math.round(insets.start - box.left)),
-    end: Math.max(0, Math.round(box.right - (windowWidth - insets.end))),
+    start: Math.max(0, Math.round(insets.start - Math.max(0, box.left))),
+    end: Math.max(0, Math.round(right - (windowWidth - insets.end))),
   };
 }
 

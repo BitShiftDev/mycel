@@ -131,7 +131,9 @@ test('Neue Oberfläche ansehen, mit der Navigation arbeiten und zurückwechseln'
     await navigation.getByRole('button', { name: 'Ziel' }).click();
     await expect(window.locator('.workspace-tab-header.mod-active')).toContainText('Ziel');
     await expect(context.getByText('Abschnitt')).toBeVisible();
-    await expect(context.getByText('Start', { exact: true })).toBeVisible();
+    for (const section of ['my-mini-map', 'my-backlink-pane']) {
+      await expect(context.locator(section).getByText('Start', { exact: true })).toBeVisible();
+    }
 
     const graph = ribbon.locator('[aria-label="Graph öffnen"]');
     await expect(graph).toBeHidden();

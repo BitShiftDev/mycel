@@ -31,6 +31,9 @@ body.theme-light:where(.mycel-design) {
   --text-accent: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 28%));
   --text-accent-hover: hsl(var(--accent-h), var(--accent-s), min(var(--accent-l), 20%));
 
+  /* Wie ein Textmarker; aus dem dunklen Gelb der klassischen Palette gemischt wäre es Khaki. */
+  --text-highlight-bg: #fbe3ae;
+
   --mycel-nav-background: #1d3a2c;
   --mycel-nav-raised: #2b4d3c;
   --mycel-nav-text: #eef4ea;
@@ -72,6 +75,8 @@ body.theme-dark:where(.mycel-design) {
 body:where(.mycel-design) {
   /* Bernstein ist in beiden Modi hell, die Schrift darauf bleibt deshalb dunkel. */
   --text-on-accent: #1b2a21;
+  /* Rot ist dagegen nur im dunklen Farbschema hell. */
+  --mycel-text-on-error: var(--mono-0);
   --mycel-focus-ring-color: var(--text-accent);
 
   --radius-s: 5px;

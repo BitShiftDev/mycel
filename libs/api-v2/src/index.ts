@@ -322,6 +322,7 @@ export { hexToHsl, hslToHex, type AccentHsl } from './appearance/accent-color';
 export {
   Appearance,
   APPEARANCE_STYLE_ATTRIBUTE,
+  applyDefaultAppearance,
   DESIGN_CLASS,
   type AppearanceOptions,
   type FontKind,
@@ -373,6 +374,7 @@ export {
   FOLDER_PAGE_VIEW_TYPE,
   folderPageState,
   INBOX_VIEW_TYPE,
+  MAP_VIEW_TYPE,
   TODAY_VIEW_TYPE,
 } from './workspace/folder-page';
 export { Workspace, type WorkspaceEvent, type WorkspaceOptions } from './workspace/workspace';
