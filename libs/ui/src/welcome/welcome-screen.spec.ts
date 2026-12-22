@@ -1,5 +1,6 @@
 import { inputBinding, outputBinding, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DESIGN_CLASS } from '@mycel/api-v2';
 import type { RecentVault } from '@mycel/core';
 import { WelcomeScreen } from './welcome-screen';
 
@@ -54,6 +55,40 @@ function press(element: Element, key: string): KeyboardEvent {
 }
 
 describe('WelcomeScreen', () => {
+  it('uses the new design and follows the color scheme of the system', async () => {
+    let dark = true;
+    const listeners = new Set<(event: { matches: boolean }) => void>();
+    const setDark = (value: boolean) => {
+      dark = value;
+      for (const listener of listeners) listener({ matches: value });
+    };
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() {
+        return dark;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    try {
+      const { fixture, destroy } = await setup();
+      const { classList } = document.body;
+      expect(classList).toContain(DESIGN_CLASS);
+      expect(classList).toContain('theme-dark');
+
+      setDark(false);
+      expect(classList).toContain('theme-light');
+      expect(classList).not.toContain('theme-dark');
+
+      // Ist ein Vault offen, entscheidet dessen Darstellung.
+      fixture.destroy();
+      setDark(true);
+      expect(classList).not.toContain('theme-dark');
+      destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is the main area of the window and a drag surface', async () => {
     const { root, destroy } = await setup();
     expect(root.classList).toContain('workspace-split');

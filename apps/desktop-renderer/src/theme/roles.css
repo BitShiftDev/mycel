@@ -196,6 +196,7 @@ body {
    * Eigene Rollen für das, was die Entwicklerdoku nicht abdeckt. Standardwerte verweisen auf
    * bestehende Rollen, damit Themes, die sie nicht kennen, trotzdem stimmig aussehen.
    */
+  --mycel-text-on-error: var(--text-on-accent);
   --mycel-sync-ok: var(--text-success);
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);

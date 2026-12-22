@@ -425,7 +425,7 @@ input[type='search']::-webkit-search-cancel-button {
 .setting-item-control button.mod-warning {
   border-color: transparent;
   background: var(--background-modifier-error);
-  color: var(--text-on-accent);
+  color: var(--mycel-text-on-error);
 }
 
 .modal button.mod-warning:hover,
