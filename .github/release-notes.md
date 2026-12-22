@@ -35,7 +35,7 @@ die erste öffentliche Beta.
 | Linux (x64) | `Mycel-<Version>-x86_64.AppImage` |
 | Linux (arm64) | `Mycel-<Version>-arm64.AppImage` |
 
-Die Pakete sind **nicht signiert**:
+Die Pakete haben **kein Zertifikat von Microsoft oder Apple**:
 
 - **Windows:** SmartScreen warnt. „Weitere Informationen“ → „Trotzdem ausführen“.
 - **macOS:** Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
@@ -56,7 +56,8 @@ Die mitgelieferten npm-Pakete stehen in `Mycel-<Version>-sbom.cdx.json` (Cyclone
 - 91 der 100 meistgeladenen Community-Plugins bestehen den Test; die Liste der übrigen steht in der
   README unter „Bekannte Einschränkungen“.
 - Mycel fragt beim Start höchstens einmal am Tag die öffentliche Release-Liste auf GitHub ab
-  (abschaltbar unter Einstellungen → Über Mycel) und lädt nichts selbst herunter.
+  (abschaltbar unter Einstellungen → Über Mycel). Von einer neuen Version prüft es die signierte
+  Update-Datei (`mycel-update.json`); das Paket lädst du selbst.
 - Die Rechtschreibprüfung ist die von Chromium. Unter Windows und Linux lädt es das Wörterbuch
   einer Sprache einmalig vom Server von Google (beim ersten Start die Systemsprache), danach prüft
   es offline; Mycel sendet keinen Text. Unter macOS prüft das System. Ausprobiert ist sie bisher nur

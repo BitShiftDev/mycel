@@ -284,13 +284,15 @@ Vault. Verbindungen gibt es nur in diesen Fällen:
 
 | Anlass | Ziel | Wann | Abschalten |
 | --- | --- | --- | --- |
-| Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
+| Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
 | Wörterbuch der Rechtschreibprüfung (Windows, Linux) | Server von Google, über Chromium | einmal je Sprache, die erste schon beim ersten Start | Einstellungen → Rechtschreibung |
 | Plugin installieren oder nach Updates suchen | öffentliche API von GitHub | nur auf deinen Klick | – |
 | Community-Plugins | was das Plugin selbst anfragt | wenn du dem Vault vertraust | eingeschränkter Modus |
 
-Der Hinweis auf neue Versionen kommt ohne Anmeldung aus und lädt nichts herunter; er verlinkt nur
-die Seite des Release. Die Rechtschreibprüfung ist die von Chromium: Nach dem Download prüft es
+Der Hinweis auf neue Versionen kommt ohne Anmeldung aus und verlinkt nur die Seite des Release; ein
+Paket lädt Mycel nicht. Die kleine Update-Datei nennt Version und Prüfsummen und ist mit einem
+Schlüssel signiert, der nicht auf GitHub liegt. Stimmt die Signatur nicht, weist Mycel nicht auf die
+Version hin und sagt das unter „Über Mycel“. Die Rechtschreibprüfung ist die von Chromium: Nach dem Download prüft es
 offline, Mycel selbst sendet keinen Text, und deine eigenen Wörter bleiben im Profil der App.
 Unter macOS prüft das System, dort lädt Mycel nichts.
 
@@ -305,8 +307,8 @@ Nimm die Datei für dein System:
 | macOS (Apple Silicon, Intel) | `Mycel-<Version>-arm64.dmg`, `Mycel-<Version>-x64.dmg` | Die App aus dem Image nach „Programme“ ziehen. |
 | Linux (x64, arm64) | `Mycel-<Version>-x86_64.AppImage`, `Mycel-<Version>-arm64.AppImage` | Ausführbar machen (`chmod +x`) und starten. Fehlt `libfuse2`, installiere es oder starte mit `--appimage-extract-and-run`. |
 
-Die Pakete sind in der Beta **nicht signiert** und daher beim ersten Start mit einer Warnung
-versehen:
+Die Pakete haben in der Beta **kein Zertifikat von Microsoft oder Apple**. Beim ersten Start
+erscheint deshalb eine Warnung:
 
 - **Windows:** SmartScreen meldet „Der PC wurde durch Windows geschützt“. Klicke auf „Weitere
   Informationen“ und dann auf „Trotzdem ausführen“.
@@ -407,7 +409,8 @@ vorher, ob du einem Vault traust.
   für Backlinks, Suche und Graph baut sich danach im Hintergrund auf (gemessen etwa 20 Sekunden);
   bis dahin fehlen dort Treffer, und die Suche sagt das. Gemessen ist das nur unter Linux.
 - **Kein Sync, keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht.
-- **Keine automatischen Updates.** Mycel weist auf neue Versionen hin, lädt aber nichts selbst.
+- **Keine automatischen Updates.** Mycel weist auf neue Versionen hin und prüft ihre Signatur, lädt
+  und installiert sie aber nicht selbst.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
   GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
 - **`obsidian://`-Links** öffnen Mycel nicht.

@@ -14,6 +14,10 @@
 # Pakete bestehen. Er enthält Prüfsummen, eine SBOM der ausgelieferten npm-Pakete und einen
 # signierten Herkunftsnachweis (Artifact Attestation) für jedes Paket.
 #
+# Die signierte Update-Datei (`mycel-update.json` samt `.sig`) entsteht mit Absicht nicht hier: Der
+# Schlüssel dazu liegt nicht auf GitHub. `npm run release:sign` ergänzt sie vor dem Veröffentlichen
+# von Hand (CONTRIBUTING.md, „Eine Version veröffentlichen“).
+#
 # Zwischen Build und Entwurf darf niemand die Pakete ändern können: Jeder Build-Job reicht seine
 # Prüfsummen als Job-Ausgabe weiter, und `release` nimmt nur Dateien an, die dazu passen. In
 # `release`, dem einzigen Job mit Schreibrechten, läuft deshalb kein Code aus npm.
@@ -114,6 +118,16 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           if [ "v$version" != "$TAG" ]; then
             echo "::error::Tag $TAG passt nicht zur Version $version in package.json."
+            exit 1
+          fi
+
+      # Eine Version ohne eingebaute Schlüssel könnte nie ein signiertes Update annehmen.
+      - name: Update-Schlüssel prüfen
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          count="$(node -p "require('./apps/desktop-main/src/app-update/update-keys.json').length")"
+          if [ "$count" -lt 2 ]; then
+            echo "::error::In update-keys.json fehlen die öffentlichen Schlüssel (npm run release:keys)."
             exit 1
           fi
 

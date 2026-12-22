@@ -11,7 +11,14 @@ const NEWER: UpdateState = {
   current: '0.1.0-beta.1',
   enabled: true,
   lastCheck: new Date(2026, 11, 16, 9, 5).getTime(),
-  available: { version: '0.1.0-beta.2', tag: 'v0.1.0-beta.2', url: URL, prerelease: true },
+  available: {
+    version: '0.1.0-beta.2',
+    tag: 'v0.1.0-beta.2',
+    url: URL,
+    prerelease: true,
+    signature: 'valid',
+  },
+  rejected: null,
   notified: null,
   error: null,
 };
@@ -63,6 +70,19 @@ describe('AppUpdates', () => {
     expect(document.querySelectorAll('.notice')).toHaveLength(0);
   });
 
+  it('weist nicht auf eine abgelehnte Version hin, nennt sie aber in „Über Mycel“', async () => {
+    const state: UpdateState = {
+      ...NEWER,
+      available: null,
+      rejected: { version: '0.1.0-beta.2', reason: 'signature' },
+    };
+    await setup(fakeMain(state).bridge).checkOnStart();
+    expect(document.querySelector('.notice')).toBeNull();
+    expect(describeUpdateState(state)).toBe(
+      'Version 0.1.0-beta.2 auf GitHub ist nicht echt oder beschädigt. Installiere sie nicht. Zuletzt gesucht am 16.12.2026 um 09:05 Uhr.',
+    );
+  });
+
   it('zeigt nichts, wenn Mycel aktuell ist', async () => {
     const updates = setup(fakeMain({ ...NEWER, available: null }).bridge);
     await updates.checkOnStart();
@@ -88,8 +108,14 @@ describe('AppUpdates', () => {
 describe('describeUpdateState', () => {
   it('nennt neue Version, Fehler und letzte Suche', () => {
     expect(describeUpdateState(NEWER)).toBe(
-      'Version 0.1.0-beta.2 ist erschienen (Vorabversion); du nutzt 0.1.0-beta.1. Zuletzt gesucht am 16.12.2026 um 09:05 Uhr.',
+      'Version 0.1.0-beta.2 ist erschienen (Vorabversion); du nutzt 0.1.0-beta.1. Ihre Signatur ist gültig. Zuletzt gesucht am 16.12.2026 um 09:05 Uhr.',
     );
+    expect(
+      describeUpdateState({
+        ...NEWER,
+        available: { ...NEWER.available!, signature: 'missing' },
+      }),
+    ).toContain('Sie ist nicht signiert');
     expect(describeUpdateState({ ...NEWER, available: null })).toBe(
       'Mycel ist aktuell. Zuletzt gesucht am 16.12.2026 um 09:05 Uhr.',
     );

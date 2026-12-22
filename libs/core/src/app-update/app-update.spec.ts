@@ -17,7 +17,7 @@ import {
 const page = (tag: string) => `https://github.com/BitShiftDev/mycel/releases/tag/${tag}`;
 
 function release(tag: string, extra: Partial<ReleaseListEntry> = {}): ReleaseListEntry {
-  return { tag, url: page(tag), prerelease: tag.includes('-'), draft: false, ...extra };
+  return { tag, url: page(tag), prerelease: tag.includes('-'), draft: false, assets: [], ...extra };
 }
 
 describe('parseVersion', () => {
@@ -87,15 +87,18 @@ describe('parseReleaseList', () => {
   it('kürzt die Antwort der API und übergeht kaputte Einträge', () => {
     expect(
       parseReleaseList([
-        { tag_name: 'v0.2.0', html_url: page('v0.2.0'), prerelease: false, draft: false },
+        {
+          tag_name: 'v0.2.0',
+          html_url: page('v0.2.0'),
+          prerelease: false,
+          draft: false,
+          assets: [{ name: 'mycel-update.json' }, { size: 3 }, null],
+        },
         { tag_name: 'v0.3.0-beta.1', html_url: page('v0.3.0-beta.1'), prerelease: true },
         { html_url: page('x') },
         null,
       ]),
-    ).toEqual([
-      { tag: 'v0.2.0', url: page('v0.2.0'), prerelease: false, draft: false },
-      { tag: 'v0.3.0-beta.1', url: page('v0.3.0-beta.1'), prerelease: true, draft: false },
-    ]);
+    ).toEqual([release('v0.2.0', { assets: ['mycel-update.json'] }), release('v0.3.0-beta.1')]);
     expect(() => parseReleaseList({ message: 'Not Found' })).toThrow();
   });
 });
@@ -112,6 +115,7 @@ describe('pickAvailableUpdate', () => {
       tag: 'v0.1.0-beta.3',
       url: page('v0.1.0-beta.3'),
       prerelease: true,
+      assets: [],
     });
   });
 
@@ -172,7 +176,9 @@ describe('Zustand', () => {
       tag: 'v0.1.0-beta.2',
       url: page('v0.1.0-beta.2'),
       prerelease: true,
+      signature: 'valid',
     },
+    rejected: null,
     notified: null,
     error: null,
   };
@@ -185,6 +191,13 @@ describe('Zustand', () => {
 
   it('prüft die Antwort des Main-Prozesses', () => {
     expect(parseUpdateState(base)).toEqual(base);
+    // Stand von vor der Signaturprüfung.
+    expect(
+      parseUpdateState({ ...base, available: { ...base.available, signature: undefined } })
+        .available?.signature,
+    ).toBe('missing');
+    const rejected = { version: '0.2.0', reason: 'signature' } as const;
+    expect(parseUpdateState({ ...base, available: null, rejected }).rejected).toEqual(rejected);
     expect(
       parseUpdateState({ ...base, available: { ...base.available, url: 'https://example.com/' } })
         .available,
@@ -194,6 +207,7 @@ describe('Zustand', () => {
       enabled: false,
       lastCheck: null,
       available: null,
+      rejected: null,
       notified: null,
       error: null,
     });

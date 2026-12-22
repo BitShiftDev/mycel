@@ -9,7 +9,8 @@ const API = 'https://api.github.com/repos/BitShiftDev/mycel/releases?per_page=30
 /**
  * Bauplan 9.2, Zeile 6: Ein gemerkter Fund erscheint beim Start als Hinweis mit Link, ohne dass
  * Mycel GitHub erneut fragt (die letzte Abfrage ist keinen Tag her). „Jetzt suchen“ im Tab „Über
- * Mycel“ fragt die Release-Liste, der Schalter landet im Profil. `net.fetch` und
+ * Mycel“ fragt die Release-Liste, der Schalter landet im Profil. Auf ein Release mit ungültiger
+ * Signatur weist Mycel nicht hin. `net.fetch` und
  * `shell.openExternal` sind ersetzt; der Test berührt GitHub nicht.
  */
 test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“', async () => {
@@ -35,7 +36,11 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
           canceled: false,
           filePaths: [vaultRoot],
         })) as unknown as typeof dialog.showOpenDialog;
-        const state = globalThis as { opened?: string[]; requested?: string[] };
+        const state = globalThis as {
+          opened?: string[];
+          requested?: string[];
+          forged?: boolean;
+        };
         state.opened = [];
         state.requested = [];
         shell.openExternal = (async (url: string) => {
@@ -43,9 +48,24 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
         }) as typeof shell.openExternal;
         net.fetch = (async (url: string) => {
           state.requested!.push(url);
+          // Eine Signatur in der richtigen Form, aber mit keinem Schlüssel erzeugt.
+          if (url.endsWith('/v0.3.0/mycel-update.json')) return new Response('{}');
+          if (url.endsWith('/v0.3.0/mycel-update.json.sig')) {
+            return new Response(`${'A'.repeat(86)}==`);
+          }
           if (url !== api) throw new TypeError(`net::ERR_NAME_NOT_RESOLVED ${url}`);
           return new Response(
             JSON.stringify([
+              ...(state.forged
+                ? [
+                    {
+                      tag_name: 'v0.3.0',
+                      html_url: `${releases}/v0.3.0`,
+                      prerelease: false,
+                      assets: [{ name: 'mycel-update.json' }, { name: 'mycel-update.json.sig' }],
+                    },
+                  ]
+                : []),
               { tag_name: 'v0.2.0', html_url: `${releases}/v0.2.0`, prerelease: false },
               { tag_name: 'v0.1.0', html_url: `${releases}/v0.1.0`, prerelease: false },
             ]),
@@ -82,6 +102,16 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
     await expect(
       window.locator('.notice', { hasText: 'Mycel 0.2.0 ist erschienen.' }),
     ).toBeVisible();
+
+    await expect(settings).toContainText('Sie ist nicht signiert');
+
+    await app.evaluate(() => {
+      (globalThis as { forged?: boolean }).forged = true;
+    });
+    await settings.getByRole('button', { name: 'Jetzt suchen' }).click();
+    await expect(settings).toContainText('Version 0.3.0 auf GitHub ist nicht echt oder beschädigt');
+    await expect(settings.getByRole('button', { name: 'Release ansehen' })).toBeHidden();
+    await expect(window.locator('.notice', { hasText: 'Mycel 0.3.0' })).toHaveCount(0);
 
     const toggle = settings.getByRole('switch', { name: 'Beim Start nach neuen Versionen suchen' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');

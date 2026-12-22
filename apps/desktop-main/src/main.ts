@@ -17,6 +17,7 @@ import path from 'node:path';
 import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
 import { UpdateChecker } from './app-update/update-checker';
 import { registerUpdateIpc } from './app-update/update-ipc';
+import { UPDATE_KEYS } from './app-update/update-signature';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
@@ -322,13 +323,16 @@ function start(): void {
   });
 
   // Hinweis auf neue Versionen (Bauplan 9.2, Zeile 6): höchstens einmal am Tag die öffentliche
-  // Release-Liste, ohne Download. Ohne Angabe nur in Paketen an, nicht in `npm run dev` und Tests.
+  // Release-Liste und die signierte Update-Datei einer neueren Version, kein Paket. Ohne Angabe nur in Paketen an, nicht in `npm run dev` und Tests.
   registerUpdateIpc({
     ipcMain,
     checker: new UpdateChecker({
       filePath: path.join(app.getPath('userData'), 'update-check.json'),
       fetch: (url, init) => net.fetch(url, init),
       currentVersion: app.getVersion(),
+      keys: UPDATE_KEYS,
+      platform: process.platform,
+      arch: process.arch,
       enabledByDefault:
         updateCheckDefault === 'on' || (updateCheckDefault !== 'off' && app.isPackaged),
     }),

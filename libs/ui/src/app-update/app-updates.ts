@@ -1,6 +1,7 @@
 import { DOCUMENT, inject, Service } from '@angular/core';
 import { showNotice } from '@mycel/api-v2';
 import {
+  describeRejectedUpdate,
   describeUpdateCheckError,
   parseUpdateState,
   shouldNotifyUpdate,
@@ -22,10 +23,15 @@ export function describeUpdateState(state: UpdateState): string {
   if (state.available) {
     parts.push(
       `Version ${state.available.version} ist erschienen${state.available.prerelease ? ' (Vorabversion)' : ''}; du nutzt ${state.current}.`,
+      state.available.signature === 'valid'
+        ? 'Ihre Signatur ist gültig.'
+        : 'Sie ist nicht signiert, Mycel kann ihre Echtheit nicht prüfen.',
     );
   }
+  if (state.rejected) parts.push(describeRejectedUpdate(state.rejected));
   if (state.error) parts.push(describeUpdateCheckError(state.error));
-  else if (!state.available && state.lastCheck !== null) parts.push('Mycel ist aktuell.');
+  else if (!state.available && !state.rejected && state.lastCheck !== null)
+    parts.push('Mycel ist aktuell.');
   parts.push(
     state.lastCheck === null
       ? 'Bisher nicht gesucht.'

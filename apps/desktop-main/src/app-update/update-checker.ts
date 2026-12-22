@@ -4,14 +4,26 @@ import {
   isUpdateCheckDue,
   parseReleaseList,
   parseUpdateState,
+  parseVersion,
   pickAvailableUpdate,
   PROJECT_RELEASES_API,
+  releaseFileUrl,
+  selectUpdatePackage,
+  UPDATE_MANIFEST_LIMIT,
+  UPDATE_MANIFEST_NAME,
+  UPDATE_SIGNATURE_LIMIT,
+  UPDATE_SIGNATURE_NAME,
+  UpdateRejected,
   type AvailableUpdate,
+  type RejectedUpdate,
+  type UpdateCandidate,
   type UpdateCheckError,
   type UpdateState,
 } from '@mycel/core';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { readLimited } from '../http/read-limited';
+import { readSignedManifest, type UpdateKey } from './update-signature';
 
 /** `fetch` des Main-Prozesses, in Electron `net.fetch` (Proxy und Zertifikate von Chromium). */
 export type UpdateFetch = (
@@ -25,6 +37,8 @@ const API_HEADERS = {
   'User-Agent': 'Mycel',
 };
 
+const DOWNLOAD_HEADERS = { Accept: 'application/octet-stream', 'User-Agent': 'Mycel' };
+
 /** 30 Releases sind wenige Kilobyte; mehr spricht nicht für die Antwort von GitHub. */
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
@@ -35,6 +49,9 @@ interface StoredState {
   readonly enabled?: boolean;
   readonly lastCheck: number | null;
   readonly available: AvailableUpdate | null;
+  readonly rejected: RejectedUpdate | null;
+  /** Höchste Version mit gültiger Signatur; ältere nimmt Mycel danach nicht mehr an. */
+  readonly highestSeen: string | null;
   readonly notified: string | null;
   readonly error: UpdateCheckError | null;
 }
@@ -43,6 +60,8 @@ const EMPTY: StoredState = {
   version: 1,
   lastCheck: null,
   available: null,
+  rejected: null,
+  highestSeen: null,
   notified: null,
   error: null,
 };
@@ -63,6 +82,11 @@ export interface UpdateCheckerOptions {
   readonly fetch: UpdateFetch;
   /** Version der laufenden App (`app.getVersion()`). */
   readonly currentVersion: string;
+  /** Schlüssel, mit denen die Update-Datei signiert sein darf (`UPDATE_KEYS`). */
+  readonly keys: readonly UpdateKey[];
+  /** `process.platform` und `process.arch`. */
+  readonly platform: string;
+  readonly arch: string;
   /**
    * Ob die Abfrage beim Start an ist, solange niemand den Schalter umgelegt hat: in Paketen an, in
    * Entwicklungs- und Testläufen aus, damit `npm run dev`, E2E- und Smoke-Tests GitHub nicht
@@ -76,7 +100,13 @@ export interface UpdateCheckerOptions {
  * Sucht nach neuen Versionen von Mycel (Bauplan 9.2, Zeile 6). Fragt die öffentliche
  * Release-Liste des Projekts auf GitHub höchstens einmal am Tag ab und merkt sich das Ergebnis im
  * Profil, nicht im Vault, damit ein Neuladen des Fensters oder ein Neustart nicht erneut fragt.
- * Lädt nichts herunter; der Renderer zeigt nur einen Hinweis mit Link zur Seite des Release.
+ * Von einer neueren Version lädt es nur die signierte Update-Datei und prüft sie; auf eine Version
+ * mit ungültiger Signatur weist Mycel nicht hin. Pakete lädt es nicht, der Renderer zeigt einen
+ * Hinweis mit Link zur Seite des Release.
+ *
+ * Das gemerkte Ergebnis ist nur zum Anzeigen: `update-check.json` kann jedes Programm mit den
+ * Rechten des Nutzers ändern. Vor einer Installation muss die Update-Datei neu geladen und geprüft
+ * werden.
  */
 export class UpdateChecker {
   private readonly now: () => number;
@@ -123,8 +153,16 @@ export class UpdateChecker {
 
   private async query(): Promise<UpdateState> {
     try {
-      const available = pickAvailableUpdate(this.options.currentVersion, await this.fetchList());
-      this.stored = { ...(this.stored ?? EMPTY), lastCheck: this.now(), available, error: null };
+      const candidate = pickAvailableUpdate(this.options.currentVersion, await this.fetchList());
+      const outcome = candidate
+        ? await this.examine(candidate)
+        : { available: null, rejected: null };
+      this.stored = {
+        ...(this.stored ?? EMPTY),
+        lastCheck: this.now(),
+        ...outcome,
+        error: null,
+      };
     } catch (error) {
       const detail =
         error instanceof CheckFailure
@@ -142,13 +180,81 @@ export class UpdateChecker {
     return this.view(this.stored);
   }
 
+  /**
+   * Prüft die Update-Datei eines Release. Fehlt sie ganz, bleibt es beim Hinweis ohne Signatur; das
+   * gilt für Versionen von vor der Einführung.
+   */
+  private async examine(
+    candidate: UpdateCandidate,
+  ): Promise<Pick<StoredState, 'available' | 'rejected'> & Partial<StoredState>> {
+    const { assets, ...update } = candidate;
+    const { version } = update;
+    const hasManifest = assets.includes(UPDATE_MANIFEST_NAME);
+    const hasSignature = assets.includes(UPDATE_SIGNATURE_NAME);
+    if (!hasManifest && !hasSignature) {
+      return { available: { ...update, signature: 'missing' }, rejected: null };
+    }
+    try {
+      if (!hasManifest || !hasSignature) throw new UpdateRejected('incomplete');
+      const manifest = readSignedManifest(
+        await this.download(update.tag, UPDATE_MANIFEST_NAME, UPDATE_MANIFEST_LIMIT),
+        await this.download(update.tag, UPDATE_SIGNATURE_NAME, UPDATE_SIGNATURE_LIMIT),
+        this.options.keys,
+      );
+      selectUpdatePackage(manifest, {
+        current: this.options.currentVersion,
+        highestSeen: this.stored?.highestSeen ?? null,
+        release: version,
+        platform: this.options.platform,
+        arch: this.options.arch,
+      });
+    } catch (error) {
+      if (!(error instanceof UpdateRejected)) throw error;
+      if (error.reason !== 'platform') {
+        return { available: null, rejected: { version, reason: error.reason } };
+      }
+      // Echt, nur ohne Paket für dieses System (macOS): Der Hinweis mit Link hilft weiter.
+    }
+    return {
+      available: { ...update, signature: 'valid' },
+      rejected: null,
+      highestSeen: version,
+    };
+  }
+
+  /** Lädt eine der beiden kleinen Dateien; zu große gelten als nicht echt. */
+  private async download(tag: string, name: string, limit: number): Promise<Uint8Array> {
+    const response = await this.request(releaseFileUrl(tag, name), DOWNLOAD_HEADERS);
+    const bytes = await this.read(response, limit);
+    if (!bytes) throw new UpdateRejected('format');
+    return bytes;
+  }
+
   private async fetchList() {
+    const response = await this.request(PROJECT_RELEASES_API, API_HEADERS);
+    const bytes = await this.read(response, MAX_RESPONSE_BYTES);
+    if (!bytes) throw new CheckFailure({ code: 'unexpected', message: 'Antwort ist zu groß.' });
+    try {
+      return parseReleaseList(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch (error) {
+      throw new CheckFailure({ code: 'unexpected', message: messageOf(error) });
+    }
+  }
+
+  /** Bricht die Verbindung mitten im Körper ab, ist das ein Netzfehler wie ein gescheiterter Aufruf. */
+  private async read(response: Response, limit: number): Promise<Uint8Array | null> {
+    try {
+      return await readLimited(response, limit);
+    } catch (error) {
+      throw new CheckFailure({ code: 'network', message: messageOf(error) });
+    }
+  }
+
+  /** Fragt GitHub; `net.fetch` folgt Umleitungen selbst, die Antwort muss trotzdem von dort kommen. */
+  private async request(url: string, headers: Record<string, string>): Promise<Response> {
     let response: Response;
     try {
-      response = await this.options.fetch(PROJECT_RELEASES_API, {
-        method: 'GET',
-        headers: API_HEADERS,
-      });
+      response = await this.options.fetch(url, { method: 'GET', headers });
     } catch (error) {
       throw new CheckFailure({ code: 'network', message: messageOf(error) });
     }
@@ -167,19 +273,7 @@ export class UpdateChecker {
       });
     }
     if (!response.ok) throw new CheckFailure({ code: 'http', status: response.status });
-    const declared = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
-      throw new CheckFailure({ code: 'unexpected', message: 'Antwort ist zu groß.' });
-    }
-    const text = await response.text();
-    if (text.length > MAX_RESPONSE_BYTES) {
-      throw new CheckFailure({ code: 'unexpected', message: 'Antwort ist zu groß.' });
-    }
-    try {
-      return parseReleaseList(JSON.parse(text));
-    } catch (error) {
-      throw new CheckFailure({ code: 'unexpected', message: messageOf(error) });
-    }
+    return response;
   }
 
   /**
@@ -188,15 +282,14 @@ export class UpdateChecker {
    */
   private view(stored: StoredState): UpdateState {
     const current = this.options.currentVersion;
-    const available =
-      stored.available && compareVersions(stored.available.version, current) > 0
-        ? stored.available
-        : null;
+    const ifNewer = <T extends { readonly version: string }>(update: T | null): T | null =>
+      update && compareVersions(update.version, current) > 0 ? update : null;
     return {
       current,
       enabled: stored.enabled ?? this.options.enabledByDefault,
       lastCheck: stored.lastCheck,
-      available,
+      available: ifNewer(stored.available),
+      rejected: ifNewer(stored.rejected),
       notified: stored.notified,
       error: stored.error,
     };
@@ -216,6 +309,11 @@ export class UpdateChecker {
           ...(typeof raw['enabled'] === 'boolean' ? { enabled: raw['enabled'] } : {}),
           lastCheck: parsed.lastCheck,
           available: parsed.available,
+          rejected: parsed.rejected,
+          highestSeen:
+            typeof raw['highestSeen'] === 'string' && parseVersion(raw['highestSeen'])
+              ? raw['highestSeen']
+              : null,
           notified: parsed.notified,
           error: parsed.error,
         };

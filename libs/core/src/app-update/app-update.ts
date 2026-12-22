@@ -1,11 +1,13 @@
 import { PROJECT_REPOSITORY } from '../app-info/app-info';
+import type { UpdateRejection } from './update-manifest';
 
 /**
  * Hinweis auf neue Versionen von Mycel (Bauplan 9.2, Zeile 6): IPC-Vertrag, Vergleich von
  * Versionen und Auswahl des passenden Release aus der öffentlichen Release-Liste des Repos.
  *
- * Mycel lädt dabei nichts herunter und installiert nichts; der Hinweis verlinkt nur die Seite des
- * Release. Automatische Updates kommen erst mit signierten Paketen.
+ * Mycel installiert dabei nichts; der Hinweis verlinkt nur die Seite des Release. Hängt eine
+ * signierte Update-Datei am Release (`update-manifest.ts`), muss sie gültig sein, sonst weist Mycel
+ * nicht auf die Version hin.
  */
 export const UPDATE_CHANNELS = {
   /** Renderer → Main: liefert {@link UpdateState}, ohne GitHub anzufragen. */
@@ -40,6 +42,23 @@ export interface AvailableUpdate {
   /** Seite des Release auf github.com; nur Seiten unter den Releases des Projekts. */
   readonly url: string;
   readonly prerelease: boolean;
+  /**
+   * `missing`: Am Release hängt keine Update-Datei; Mycel kann nicht sagen, ob es echt ist. Eine
+   * ungültige Signatur steht nie hier, sondern in {@link UpdateState.rejected}.
+   */
+  readonly signature: 'valid' | 'missing';
+}
+
+/** Ein passendes Release, dessen Update-Datei noch zu prüfen ist. */
+export interface UpdateCandidate extends Omit<AvailableUpdate, 'signature'> {
+  /** Namen der Dateien am Release. */
+  readonly assets: readonly string[];
+}
+
+/** Eine neuere Version, die die Prüfung nicht bestanden hat. */
+export interface RejectedUpdate {
+  readonly version: string;
+  readonly reason: UpdateRejection;
 }
 
 export type UpdateCheckError =
@@ -57,6 +76,8 @@ export interface UpdateState {
   readonly lastCheck: number | null;
   /** Neueste passende Version über der laufenden, `null`, wenn Mycel aktuell ist. */
   readonly available: AvailableUpdate | null;
+  /** Gesetzt statt `available`, wenn die neueste Version die Prüfung nicht bestanden hat. */
+  readonly rejected: RejectedUpdate | null;
   /** Version, auf die der Hinweis zuletzt hingewiesen hat; jede neue Version nur einmal. */
   readonly notified: string | null;
   /** Fehler der letzten Abfrage, `null` nach Erfolg. */
@@ -129,6 +150,8 @@ export interface ReleaseListEntry {
   readonly url: string;
   readonly prerelease: boolean;
   readonly draft: boolean;
+  /** Namen der Dateien am Release. */
+  readonly assets: readonly string[];
 }
 
 /**
@@ -144,8 +167,18 @@ export function parseReleaseList(value: unknown): ReleaseListEntry[] {
     const tag = record['tag_name'];
     const url = record['html_url'];
     if (typeof tag !== 'string' || typeof url !== 'string') return [];
+    const assets = Array.isArray(record['assets']) ? record['assets'] : [];
     return [
-      { tag, url, prerelease: record['prerelease'] === true, draft: record['draft'] === true },
+      {
+        tag,
+        url,
+        prerelease: record['prerelease'] === true,
+        draft: record['draft'] === true,
+        assets: assets.flatMap((asset: unknown) => {
+          const name = (asset as { name?: unknown } | null)?.name;
+          return typeof name === 'string' ? [name] : [];
+        }),
+      },
     ];
   });
 }
@@ -179,11 +212,11 @@ export function isProjectReleasePage(url: string): boolean {
 export function pickAvailableUpdate(
   current: string,
   releases: readonly ReleaseListEntry[],
-): AvailableUpdate | null {
+): UpdateCandidate | null {
   const running = parseVersion(current);
   if (!running) return null;
   const withPrereleases = running.pre.length > 0;
-  let best: { update: AvailableUpdate; version: SemVer } | null = null;
+  let best: { update: UpdateCandidate; version: SemVer } | null = null;
   for (const release of releases) {
     if (release.draft || !isProjectReleasePage(release.url)) continue;
     const version = parseVersion(release.tag);
@@ -199,6 +232,7 @@ export function pickAvailableUpdate(
         tag: release.tag,
         url: release.url,
         prerelease,
+        assets: release.assets,
       },
     };
   }
@@ -243,14 +277,20 @@ export function parseUpdateState(value: unknown): UpdateState {
           tag: available['tag'],
           url: available['url'],
           prerelease: available['prerelease'] === true,
+          signature: available['signature'] === 'valid' ? 'valid' : 'missing',
         }
       : null;
+  const rejected = record['rejected'] as Record<string, unknown> | null | undefined;
   const error = record['error'] as Record<string, unknown> | null | undefined;
   return {
     current: typeof record['current'] === 'string' ? record['current'] : 'unbekannt',
     enabled: record['enabled'] === true,
     lastCheck: typeof record['lastCheck'] === 'number' ? record['lastCheck'] : null,
     available: update,
+    rejected:
+      rejected && typeof rejected['version'] === 'string' && typeof rejected['reason'] === 'string'
+        ? { version: rejected['version'], reason: rejected['reason'] as UpdateRejection }
+        : null,
     notified: typeof record['notified'] === 'string' ? record['notified'] : null,
     error: error && typeof error['code'] === 'string' ? (error as UpdateCheckError) : null,
   };
@@ -276,4 +316,11 @@ export function describeUpdateCheckError(error: UpdateCheckError): string {
     case 'unexpected':
       return `Die Suche nach neuen Versionen ist fehlgeschlagen: ${error.message}`;
   }
+}
+
+/** Klartext zu einer abgelehnten Version für den Tab „Über Mycel“. */
+export function describeRejectedUpdate(rejected: RejectedUpdate): string {
+  return rejected.reason === 'downgrade'
+    ? `GitHub bietet nur Version ${rejected.version} an, obwohl Mycel schon eine neuere kannte. Mycel übergeht sie und wartet auf die nächste.`
+    : `Version ${rejected.version} auf GitHub ist nicht echt oder beschädigt. Installiere sie nicht.`;
 }
