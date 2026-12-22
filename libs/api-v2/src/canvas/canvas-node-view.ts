@@ -1,15 +1,12 @@
+import { parseLinktext, resolveSubpath, type LeafMode, type VaultFile } from '@mycel/core';
 import {
   CANVAS_SIDES,
-  parseLinktext,
-  resolveSubpath,
   type CanvasFileNode,
   type CanvasGroupNode,
   type CanvasLinkNode,
   type CanvasNode,
   type CanvasTextNode,
-  type LeafMode,
-  type VaultFile,
-} from '@mycel/core';
+} from '@mycel/core/canvas';
 import type { HoverParent } from '../hover/hover-links';
 import { Keymap } from '../keymap/keymap';
 import { MarkdownPreview } from '../markdown/markdown-preview';

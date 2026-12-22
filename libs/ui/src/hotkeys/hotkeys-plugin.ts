@@ -22,13 +22,12 @@ class LazyHotkeysTab implements SettingTabContribution {
     this.containerEl.className = 'vertical-tab-content mycel-hotkey-settings';
   }
 
-  display(): void {
+  async display(): Promise<void> {
     const shown = ++this.shown;
-    void import('./hotkeys-tab').then(({ HotkeysTabView }) => {
-      if (shown !== this.shown) return;
-      this.view ??= new HotkeysTabView(this.containerEl, this.workbench);
-      this.view.show();
-    });
+    const { HotkeysTabView } = await import('./hotkeys-tab');
+    if (shown !== this.shown) return;
+    this.view ??= new HotkeysTabView(this.containerEl, this.workbench);
+    this.view.show();
   }
 
   hide(): void {

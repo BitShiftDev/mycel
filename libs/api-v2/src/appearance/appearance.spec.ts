@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { MemoryVaultAdapter, VaultConfig } from '@mycel/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Appearance, DARK_ACCENT_CLASS, DESIGN_CLASS } from './appearance';
+import { Appearance, applyDefaultAppearance, DARK_ACCENT_CLASS, DESIGN_CLASS } from './appearance';
 
 const VAULT = {
   '.obsidian/themes/Mond/theme.css': '.theme-dark { --mond: 1; }',
@@ -104,6 +104,26 @@ describe('Appearance', () => {
     expect(document.body.classList).toContain(DARK_ACCENT_CLASS);
     await appearance.setAccentColor('#ffd54a');
     expect(document.body.classList).not.toContain(DARK_ACCENT_CLASS);
+  });
+
+  it('überlässt das Dokument der Startseite nur, solange kein Vault offen ist', async () => {
+    const { classList } = document.body;
+    applyDefaultAppearance(document, true);
+    expect(classList).toContain(DESIGN_CLASS);
+    expect(classList).toContain('theme-dark');
+
+    // Klassischer Vault: Eine Startseite, die noch steht, stellt nichts mehr um.
+    const { appearance } = await started({
+      '.obsidian/appearance.json': JSON.stringify({ theme: 'moonstone' }),
+    });
+    current = appearance;
+    applyDefaultAppearance(document, true);
+    expect(classList).not.toContain(DESIGN_CLASS);
+    expect(classList).toContain('theme-light');
+
+    appearance.dispose();
+    applyDefaultAppearance(document, true);
+    expect(classList).toContain(DESIGN_CLASS);
   });
 
   it('follows the system in mode "system"', async () => {

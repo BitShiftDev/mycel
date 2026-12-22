@@ -12,6 +12,9 @@ export const INBOX_VIEW_TYPE = 'mycel-inbox';
 /** View-Typ der Startansicht „Heute“. */
 export const TODAY_VIEW_TYPE = 'mycel-today';
 
+/** View-Typ der Karte rund um eine Datei. */
+export const MAP_VIEW_TYPE = 'mycel-map';
+
 /** View-Typ des Kalenders; `calendar` heißt schon die Ansicht eines verbreiteten Plugins. */
 export const CALENDAR_VIEW_TYPE = 'mycel-calendar';
 
@@ -19,10 +22,11 @@ const PAGE_TYPES: ReadonlySet<string> = new Set([
   FOLDER_PAGE_VIEW_TYPE,
   INBOX_VIEW_TYPE,
   TODAY_VIEW_TYPE,
+  MAP_VIEW_TYPE,
   CALENDAR_VIEW_TYPE,
 ]);
 
-/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: Ordnerseite, Eingang, „Heute“, Kalender. */
+/** Ob ein Tab eine Seite zeigt, die im Pfad allein steht: Ordnerseite, „Heute“, Karte und die übrigen. */
 export function isPageState(view: ViewState): boolean {
   return PAGE_TYPES.has(view.type);
 }

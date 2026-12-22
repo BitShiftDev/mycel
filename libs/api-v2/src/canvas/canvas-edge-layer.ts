@@ -6,7 +6,7 @@ import {
   type CanvasEdge,
   type CanvasSide,
   type EdgeCurve,
-} from '@mycel/core';
+} from '@mycel/core/canvas';
 import { applyCanvasColor } from './canvas-colors';
 
 const SVG = 'http://www.w3.org/2000/svg';

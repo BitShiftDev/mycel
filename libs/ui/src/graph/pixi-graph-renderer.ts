@@ -8,7 +8,7 @@ import {
   Texture,
   type Renderer,
 } from 'pixi.js';
-import type { GraphData } from '@mycel/core';
+import type { GraphData } from '@mycel/core/graph';
 import type { GraphRenderer } from './graph-renderer';
 import {
   FADED_ALPHA,

@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
-import {
-  MemoryVaultAdapter,
-  MetadataCache,
-  parseCanvas,
-  Vault,
-  WorkspaceLayout,
-} from '@mycel/core';
+import { MemoryVaultAdapter, MetadataCache, Vault, WorkspaceLayout } from '@mycel/core';
+import { parseCanvas } from '@mycel/core/canvas';
 import { extractMetadata } from '@mycel/markdown';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CommandRegistry } from '../commands/command-registry';

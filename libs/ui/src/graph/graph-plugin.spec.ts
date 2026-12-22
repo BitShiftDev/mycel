@@ -3,12 +3,12 @@ import {
   createInlineSearchBackend,
   MemoryVaultAdapter,
   VAULT_CHANNELS,
-  type GraphData,
   type GraphLayout,
   type MetadataParser,
   type VaultAdapter,
   type VaultMethod,
 } from '@mycel/core';
+import type { GraphData } from '@mycel/core/graph';
 import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin';
 import { CORE_PLUGINS } from '../session/core-plugin';
 import { METADATA_PARSER } from '../session/metadata-parser';

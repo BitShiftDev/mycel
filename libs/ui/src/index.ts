@@ -23,6 +23,8 @@ export {
 } from './command-palette/command-palette-plugin';
 export { CONTEXT_VIEW_TYPE, contextPlugin } from './context/context-plugin';
 export { folderPagePlugin, OPEN_FOLDER_PAGE_COMMAND } from './folder-page/folder-page-plugin';
+export { mapPlugin } from './map/map-plugin';
+export { OPEN_MAP_COMMAND } from './map/map-ids';
 export { inboxPlugin, OPEN_INBOX_COMMAND } from './inbox/inbox-plugin';
 export { OPEN_TODAY_PAGE_COMMAND, todayPlugin } from './today/today-plugin';
 export { trailPlugin } from './trail/trail-plugin';

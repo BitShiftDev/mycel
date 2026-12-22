@@ -5,7 +5,7 @@
 <h1 align="center">Mycel</h1>
 
 <p align="center">
-  Freie Desktop-App für Notizen in Markdown, kompatibel mit Obsidian-Plugins.<br>
+  Freie Desktop-App für Notizen und Unterlagen, kompatibel mit Obsidian-Plugins.<br>
   Eigener Code, eigener Name, quelloffen unter der MPL 2.0.
 </p>
 
@@ -20,13 +20,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dunkel.png">
-    <img src="docs/images/editor-hell.png" alt="Mycel mit einer Notiz in der Live Preview: links der Dateibaum, in der Mitte Eigenschaften mit verlinkten Pilzarten, Überschriften und eine bearbeitbare Tabelle, rechts die Gliederung der Notiz.">
+    <img src="docs/images/editor-hell.png" alt="Mycel mit einer Notiz in der Live Preview: links die dunkelgrüne Navigation mit Suche, Heute, Kalender, Eingang, Karte und Dateibaum, in der Mitte Eigenschaften mit verlinkten Pilzarten und eine bearbeitbare Tabelle, rechts das Umfeld mit kleiner Karte, Gliederung und Erwähnungen.">
   </picture>
 </p>
 
 **Mycel** öffnet bestehende Obsidian-Vaults unverändert und führt Community-Plugins über eine eigene
 Kompatibilitätsschicht aus. Notizen bleiben normale Markdown-Dateien in einem Ordner; Mycel braucht
-kein Konto und keinen fremden Server.
+kein Konto und keinen fremden Server. PDFs, Skripte und Übungen gehören genauso dazu: Mycel ordnet
+sie Terminen zu, durchsucht ihren Text und zeigt sie neben der Notiz.
 
 <table>
   <tr>
@@ -52,6 +53,37 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
 
 ## Was Mycel kann
 
+### Den Überblick behalten
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/heute-dunkel.png">
+        <img src="docs/images/heute-hell.png" alt="Startansicht „Heute“: oben die Vorlesung des Tages mit den Knöpfen „Mitschrift beginnen“ und „Ordner öffnen“, darunter ein Feld für Gedanken, offene Aufgaben, die nächste Klausur in 37 Tagen und zuletzt bearbeitete Dateien.">
+      </picture>
+      <p><b>Heute</b> ist die Startansicht: die nächste Vorlesung, Klausuren mit den Tagen bis dahin,
+      offene Aufgaben aus allen Notizen und was du zuletzt bearbeitet hast.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/fach-dunkel.png">
+        <img src="docs/images/fach-hell.png" alt="Seite des Fachs Pilzkunde: je Termin eine Zeile mit Skript, Mitschrift, Zusammenfassung und Übung; was fehlt, lässt sich mit „Anlegen“ ergänzen. Rechts stehen offene Aufgaben.">
+      </picture>
+      <p><b>Ordner haben eine Seite.</b> Gehören Dateien zu Terminen, steht jeder Termin in einer
+      Zeile, und man sieht, was fehlt. Datum und Thema stehen lesbar in der Notiz „Termine“.</p>
+    </td>
+  </tr>
+</table>
+
+- **Eingang:** Neue Dateien ziehst du auf „Eingang“. Mycel schlägt je Datei einen Platz vor, etwa
+  „Pilzkunde, Termin 5, Skript“, und legt sie erst nach deinem Klick dort ab.
+- **Kalender:** Kalenderdateien (`.ics`), etwa aus dem Stundenplan, zieht man hinein; die Termine
+  stehen dann als Liste nach Tagen da, auch Serien und Ausfälle.
+- **Neu oder klassisch:** Die Bilder zeigen die neue Oberfläche, mit der neue Vaults beginnen.
+  Vorhandene Vaults bleiben klassisch, bis du unter Einstellungen → Darstellung umschaltest.
+  „Heute“, „Eingang“, „Karte“, Ordnerseiten und Spalten gibt es nur in der neuen.
+
 ### Schreiben
 
 Der Editor zeigt Markdown in einer **Live Preview**: Überschriften, Links, Tags, Listen, Aufgaben,
@@ -72,12 +104,20 @@ zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber e
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/leseansicht-dunkel.png">
-  <img src="docs/images/leseansicht-hell.png" alt="Leseansicht einer Notiz mit Mermaid-Diagramm, nummerierter Liste und Callout; rechts die Backlinks mit Textstelle.">
+  <img src="docs/images/leseansicht-hell.png" alt="Leseansicht einer Notiz mit Mermaid-Diagramm, nummerierter Liste und Callout; rechts das Umfeld mit kleiner Karte und den Erwähnungen samt Textstelle.">
 </picture>
 
 Die Leseansicht (<kbd>Strg</kbd>+<kbd>E</kbd>) rendert Callouts, Fußnoten, Formeln (MathJax),
-Diagramme (Mermaid), farbigen Code und eingebettete Notizen, Bilder und PDFs. Die Backlinks
-zeigen, wo eine Notiz erwähnt wird, mit der Textstelle dazu.
+Diagramme (Mermaid), farbigen Code und eingebettete Notizen, Bilder und PDFs. Das
+„Umfeld“ rechts zeigt Gliederung, Links und wo eine Notiz erwähnt wird, mit der Textstelle dazu.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/nebeneinander-dunkel.png">
+  <img src="docs/images/nebeneinander-hell.png" alt="Links die Mitschrift zur vierten Vorlesung, rechts daneben die Folien derselben Vorlesung als PDF.">
+</picture>
+
+Links öffnen sich als Spalte daneben, auch PDFs: Mitschrift und Folien stehen so nebeneinander.
+Ältere Dateien des Wegs bleiben als schmale Streifen stehen und kommen mit einem Klick zurück.
 
 ### Finden
 
@@ -86,23 +126,27 @@ zeigen, wo eine Notiz erwähnt wird, mit der Textstelle dazu.
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/suche-dunkel.png">
-        <img src="docs/images/suche-hell.png" alt="Volltextsuche in der linken Seitenleiste mit der Abfrage „Myzel path:Wissen“: zehn Treffer in sechs Dateien, jeweils mit markierter Textstelle.">
+        <img src="docs/images/suche-hell.png" alt="Suchfeld mit der Eingabe „myzel“: oben passende Dateien, darunter Treffer in Notizen mit markierter Textstelle; die Auswahl lässt sich auf Dateien, Notizen, PDFs, Ordner oder Befehle eingrenzen.">
       </picture>
-      <p><b>Volltextsuche</b> (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>) mit Operatoren
-      wie <code>path:</code>, <code>tag:</code>, <code>line:</code> und <code>task:</code>; jeder
-      Treffer zeigt seine Textstelle.</p>
+      <p><b>Ein Suchfeld für alles</b> (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>O</kbd>):
+      Dateien, Ordner, Befehle und der Text in Notizen und PDFs. Ein Treffer im PDF öffnet gleich
+      die richtige Seite.</p>
     </td>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/befehlspalette-dunkel.png">
-        <img src="docs/images/befehlspalette-hell.png" alt="Befehlspalette mit unscharfer Suche nach „öffnen“ und den Tastenkürzeln der Treffer.">
+        <img src="docs/images/befehlspalette-hell.png" alt="Dasselbe Suchfeld, auf Befehle eingestellt, mit der Eingabe „öffnen“ und den Tastenkürzeln der Treffer.">
       </picture>
       <p><b>Befehlspalette</b> (<kbd>Strg</kbd>+<kbd>P</kbd>): Jede Funktion ist ein Befehl,
-      auffindbar mit unscharfer Suche und mit <kbd>/</kbd> direkt im Editor. Dateien öffnet der
-      Quick Switcher (<kbd>Strg</kbd>+<kbd>O</kbd>).</p>
+      auffindbar mit unscharfer Suche und mit <kbd>/</kbd> direkt im Editor. Nur Dateien sucht
+      <kbd>Strg</kbd>+<kbd>O</kbd>.</p>
     </td>
   </tr>
 </table>
+
+Für genaue Abfragen gibt es weiter die **Volltextsuche** in der Seitenleiste
+(<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>) mit Operatoren wie `path:`, `tag:`, `line:` und
+`task:`.
 
 ### Verknüpfen und ordnen
 
@@ -110,13 +154,24 @@ zeigen, wo eine Notiz erwähnt wird, mit der Textstelle dazu.
   <tr>
     <td width="50%">
       <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/karte-dunkel.png">
+        <img src="docs/images/karte-hell.png" alt="Karte der Mitschrift „4. Vorlesung Sporen“: in der Mitte die Notiz, daneben verlinkte Notizen, das Skript und die Übung desselben Termins, außen deren Verbindungen.">
+      </picture>
+      <p><b>Karte</b> (<kbd>Strg</kbd>+<kbd>G</kbd>). Womit die offene Notiz verbunden ist: über
+      Links und über den gemeinsamen Termin, also auch mit Skript und Übung. Ein Klick rückt eine
+      andere Datei in die Mitte.</p>
+    </td>
+    <td width="50%">
+      <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/graph-dunkel.png">
         <img src="docs/images/graph-hell.png" alt="Graph-Ansicht: Notizen als Kreise, nach Ordnern eingefärbt, mit Linien für Links.">
       </picture>
-      <p><b>Graph</b> (<kbd>Strg</kbd>+<kbd>G</kbd>). Alle Notizen und ihre Links, gezeichnet mit
-      WebGL, Farbgruppen und Filter über die Suche. Der lokale Graph in der Seitenleiste folgt der
-      offenen Notiz.</p>
+      <p><b>Graph.</b> Alle Notizen des Vaults und ihre Links, gezeichnet mit WebGL, mit
+      Farbgruppen und Filter über die Suche. In der neuen Oberfläche liegt er unter „Mehr“, in der
+      klassischen auf <kbd>Strg</kbd>+<kbd>G</kbd>.</p>
     </td>
+  </tr>
+  <tr>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dunkel.png">
@@ -125,8 +180,6 @@ zeigen, wo eine Notiz erwähnt wird, mit der Textstelle dazu.
       <p><b>Canvas.</b> Karten mit Text, Notizen, Bildern und Weblinks auf einer freien Fläche,
       im offenen Format <a href="https://jsoncanvas.org/">JSON Canvas</a>.</p>
     </td>
-  </tr>
-  <tr>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/bases-dunkel.png">
@@ -135,20 +188,18 @@ zeigen, wo eine Notiz erwähnt wird, mit der Textstelle dazu.
       <p><b>Bases.</b> <code>.base</code>-Dateien zeigen Notizen als Tabelle, mit Filtern,
       Formeln, Sortierung, Gruppen und Zusammenfassungen.</p>
     </td>
-    <td width="50%">
-      <p><b>Und außerdem:</b></p>
-      <ul>
-        <li>Wiki-Links, Backlinks und ausgehende Links</li>
-        <li>Tags, auch verschachtelt, und alle Eigenschaften des Vaults</li>
-        <li>Gliederung mit Filter, Lesezeichen mit Gruppen</li>
-        <li>PDF-Ansicht mit Seitenlinks (<code>[[Datei.pdf#page=3]]</code>)</li>
-        <li>Tabs, Teilungen und eigene Fenster; <kbd>Strg</kbd>+<kbd>Tab</kbd> wechselt</li>
-        <li>Arbeitsbereiche zum Speichern ganzer Layouts</li>
-        <li>Dateien ohne eigene Ansicht öffnet das Standardprogramm des Systems</li>
-      </ul>
-    </td>
   </tr>
 </table>
+
+Und außerdem:
+
+- Wiki-Links, Backlinks und ausgehende Links
+- Tags, auch verschachtelt, und alle Eigenschaften des Vaults
+- Gliederung mit Filter, Lesezeichen mit Gruppen
+- PDF-Ansicht mit Seitenlinks (`[[Datei.pdf#page=3]]`)
+- Tabs, Teilungen und eigene Fenster; <kbd>Strg</kbd>+<kbd>Tab</kbd> wechselt
+- Arbeitsbereiche zum Speichern ganzer Layouts
+- Dateien ohne eigene Ansicht öffnet das Standardprogramm des Systems
 
 ### Angenehmer bedienen
 
@@ -178,6 +229,13 @@ Plugins nutzen; die Bedienung darf besser werden.
   </tr>
 </table>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/einstellungen-dunkel.png">
+  <img src="docs/images/einstellungen-hell.png" alt="Einstellungen mit der Eingabe „schrift“ im Suchfeld: Treffer aus mehreren Tabs, nach Tab gegliedert, jeweils mit Erklärung.">
+</picture>
+
+- **Einstellungen durchsuchen:** Das Suchfeld findet Einstellungen in allen Tabs, auch über ihre
+  Erklärung, und springt mit einem Klick zur richtigen Zeile.
 - **Fehler in Klartext** mit dem nächsten Schritt: Nimmt der Papierkorb eine Datei nicht an, sagt
   Mycel das und wie du sie trotzdem loswirst, statt eine technische Meldung zu zeigen.
 - **Alles per Tastatur**, mit sichtbarem Fokus; Kontraste nach WCAG AA; „Bewegung reduzieren“ des

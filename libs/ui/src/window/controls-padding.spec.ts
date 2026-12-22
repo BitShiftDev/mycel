@@ -18,6 +18,11 @@ describe('controlsPadding', () => {
     expect(controlsPadding(box(500, 950), 1000, { start: 0, end: 138 }).end).toBe(88);
   });
 
+  it('rückt nie weiter ein, als die Knöpfe breit sind, auch wenn die Leiste übersteht', () => {
+    expect(controlsPadding(box(586, 1138), 900, { start: 0, end: 113 }).end).toBe(113);
+    expect(controlsPadding(box(-40, 400), 1000, { start: 78, end: 0 }).start).toBe(78);
+  });
+
   it('lässt Leisten unberührt, die die Knöpfe nicht erreichen', () => {
     expect(controlsPadding(box(0, 600), 1000, { start: 0, end: 138 })).toEqual({
       start: 0,

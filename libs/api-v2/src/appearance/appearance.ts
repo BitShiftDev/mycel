@@ -37,6 +37,21 @@ export const DARK_ACCENT_CLASS = 'mycel-accent-dark';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
+/** Die Darstellung, die gerade über ein Dokument bestimmt; ohne offenen Vault keine. */
+const owners = new WeakMap<Document, Appearance>();
+
+/**
+ * Darstellung ohne Vault: die neue Oberfläche im Farbschema des Systems. Lässt die Darstellung eines
+ * Vaults in Ruhe, denn beim Öffnen gilt sie schon, während die Startseite noch steht.
+ */
+export function applyDefaultAppearance(document: Document, dark: boolean): void {
+  if (owners.has(document)) return;
+  const { classList } = document.body;
+  classList.toggle('theme-dark', dark);
+  classList.toggle('theme-light', !dark);
+  classList.add(DESIGN_CLASS);
+}
+
 export interface AppearanceOptions {
   readonly document: Document;
   readonly adapter: VaultAdapter;
@@ -128,6 +143,7 @@ export class Appearance {
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
+    owners.set(this.document, this);
     const view = this.document.defaultView;
     this.darkQuery = typeof view?.matchMedia === 'function' ? view.matchMedia(DARK_QUERY) : null;
     this.darkQuery?.addEventListener('change', this.onSystemChange);
@@ -232,6 +248,7 @@ export class Appearance {
   dispose(): void {
     if (!this.started) return;
     this.started = false;
+    if (owners.get(this.document) === this) owners.delete(this.document);
     this.unsubscribeConfig?.();
     this.unsubscribeConfig = null;
     this.darkQuery?.removeEventListener('change', this.onSystemChange);

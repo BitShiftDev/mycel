@@ -1,4 +1,4 @@
-import type { GraphData } from '@mycel/core';
+import type { GraphData } from '@mycel/core/graph';
 import {
   labelAlpha,
   labelledNodes,

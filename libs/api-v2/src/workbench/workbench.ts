@@ -37,7 +37,8 @@ export interface SettingTabContribution {
   readonly group?: SettingTabGroup;
   /** Wird in den Einstellungsdialog gehängt, solange der Tab sichtbar ist. */
   readonly containerEl: HTMLElement;
-  display(): void;
+  /** Füllt `containerEl`; ein Versprechen löst sich, sobald nachgeladener Inhalt steht. */
+  display(): void | Promise<void>;
   hide(): void;
 }
 
