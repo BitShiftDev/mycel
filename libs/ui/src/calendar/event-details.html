@@ -8,7 +8,7 @@
 @for (link of occurrence().links; track link) {
   <a class="external-link" [href]="link" target="_blank" rel="noopener">{{ link }}</a>
 }
-@if (links().length > 0) {
+@if (links().length > 0 || canAssign()) {
   <div class="mycel-calendar-buttons">
     @for (link of links(); track link.path) {
       <button
@@ -18,6 +18,11 @@
         (auxclick)="linkClick.emit({ link, event: $event })"
       >
         {{ link.label }}
+      </button>
+    }
+    @if (canAssign()) {
+      <button type="button" class="mycel-calendar-button" (click)="assigned.emit()">
+        {{ entry().subject ? 'Fach ändern' : 'Fach zuordnen' }}
       </button>
     }
   </div>

@@ -4,13 +4,13 @@
     <img [myMascot]="'winkt'" [scale]="2" />
   </header>
 
-  @for (card of lessons(); track card.next.module.path) {
-    <section class="mycel-today-lesson" [class.is-today]="card.next.lesson.today">
+  @for (card of lessons(); track card.key) {
+    <section class="mycel-today-lesson" [class.is-today]="card.isToday">
       <div class="mycel-today-lesson-text">
-        <small>{{ card.day }}, Termin {{ card.next.lesson.number }}</small>
+        <small [attr.title]="card.location || null">{{ card.when }}</small>
         <h2>{{ card.next.module.name }}</h2>
-        @if (card.next.lesson.topic) {
-          <span>{{ card.next.lesson.topic }}</span>
+        @if (card.next.lesson?.topic; as topic) {
+          <span>{{ topic }}</span>
         }
       </div>
       <div class="mycel-today-lesson-actions">
@@ -23,7 +23,7 @@
           >
             Mitschrift öffnen
           </button>
-        } @else if (card.next.lesson.today) {
+        } @else if (card.isToday && card.next.lesson) {
           <button
             type="button"
             class="mycel-today-button mod-cta"
@@ -54,8 +54,9 @@
   }
   @if (lacksDates()) {
     <p class="mycel-today-hint">
-      Mycel kennt noch keinen kommenden Termin. Öffne ein Fach, wähle „Termine bearbeiten“ und trag
-      dort Vorlesungen und Klausur ein, dann stehen sie hier.
+      Mycel kennt noch keinen kommenden Termin. Importiere deinen Stundenplan im Kalender und ordne
+      ihn deinen Fächern zu. Oder öffne ein Fach, wähle „Termine bearbeiten“ und trag dort
+      Vorlesungen und Klausur ein.
     </p>
   }
 
@@ -130,9 +131,9 @@
       <div class="mycel-today-column">
         @if (exams().length > 0) {
           <section aria-labelledby="mycel-today-exams">
-            <h2 id="mycel-today-exams">Klausuren</h2>
+            <h2 id="mycel-today-exams">{{ examHeading() }}</h2>
             <ul class="mycel-today-list">
-              @for (exam of exams(); track exam.module.path) {
+              @for (exam of exams(); track exam.key) {
                 <li>
                   <button
                     type="button"
@@ -142,7 +143,7 @@
                   >
                     <span class="mycel-today-row-text">
                       <strong>{{ exam.module.name }}</strong>
-                      <small>{{ exam.gaps }}</small>
+                      <small [attr.title]="exam.location || null">{{ exam.details }}</small>
                     </span>
                     <span class="mycel-today-row-end">
                       <span>{{ exam.days }}</span>

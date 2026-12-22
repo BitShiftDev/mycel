@@ -1,6 +1,7 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import { entryLabel } from '@mycel/api-v2';
 import type { VaultFile } from '@mycel/core';
+import { SubjectCalendar } from '../calendar/subject-calendar';
 import { fileIcon } from '../folder-page/file-icon';
 import { lessonNotePath, localDay } from '../folder-page/folder-content';
 import { collectPlaces } from '../inbox/filing-places';
@@ -29,6 +30,7 @@ export interface MapLabel {
 @Service()
 export class MapRelations {
   private readonly session = inject(VaultSession);
+  private readonly calendar = inject(SubjectCalendar);
   private readonly version = signal(0);
   private readonly visibilityVersion = signal(0);
   private readonly lessons = signal(NO_LESSONS);
@@ -75,6 +77,7 @@ export class MapRelations {
     effect((onCleanup) => {
       this.session.vault();
       this.lessonNotes();
+      this.calendar.version();
       let current = true;
       const wait = setTimeout(() => void this.loadLessons(() => current), 0);
       onCleanup(() => {
@@ -120,7 +123,9 @@ export class MapRelations {
     const metadataCache = this.session.metadataCache();
     if (!vault || !metadataCache) return;
     const inbox = findInboxFolder(vault);
-    const { modules } = await collectPlaces({ vault, metadataCache, inbox, today: localDay() });
+    const calendar = await this.calendar.dates();
+    const today = localDay();
+    const { modules } = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
     if (!isCurrent()) return;
     this.lessons.set(
       modules.flatMap(({ plan }) =>

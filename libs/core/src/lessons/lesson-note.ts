@@ -1,3 +1,4 @@
+import type { PendingDates } from './calendar-dates';
 import { MATERIAL_KINDS, parseDay, type MaterialKind } from './material-name';
 
 /** Name der Notiz, in der ein Ordner festhält, was Dateinamen nicht sagen. */
@@ -49,6 +50,8 @@ const COLUMN_PATTERNS: readonly (readonly [Column, RegExp])[] = [
 
 /** Steht statt einer Nummer in der Zeile für Dateien ohne Termin. */
 const NO_LESSON = '–';
+/** Die Eigenschaft mit dem Tag der Prüfung. */
+const EXAM_LINE = /^(?:klausur|prüfung)\s*:(.*)$/i;
 
 interface Table {
   /** Erste Zeile und Zeile hinter der Tabelle. */
@@ -113,7 +116,7 @@ function frontmatterEnd(lines: readonly string[]): number {
 
 function examIn(lines: readonly string[]): string | null {
   for (const line of lines.slice(1, frontmatterEnd(lines))) {
-    const match = /^(?:klausur|prüfung)\s*:(.*)$/i.exec(line.normalize('NFC'));
+    const match = EXAM_LINE.exec(line.normalize('NFC'));
     if (match) return parseDay(match[1]!);
   }
   return null;
@@ -197,16 +200,7 @@ export function assignInLessonNote(
   const lines = text.split(/\r?\n/);
   const table = findTable(lines);
   if (!table) {
-    if (!assignment) return text;
-    const gap = text === '' || text.endsWith('\n') ? '' : newline;
-    const added = createLessonNote([]).split('\n').slice(6, 8).join(newline);
-    const separator = text.trim() === '' ? '' : newline;
-    return assignInLessonNote(
-      `${text}${gap}${separator}${added}${newline}`,
-      assignment,
-      link,
-      isSame,
-    );
+    return assignment ? assignInLessonNote(withTable(text), assignment, link, isSame) : text;
   }
 
   const header = [...table.header];
@@ -242,20 +236,89 @@ export function assignInLessonNote(
       numberOf(cells[columns.get('number')!]) !== null ||
       cells.some((cell, index) => index !== columns.get('number') && cell?.trim()),
   );
+  return withRows(lines, table, header, kept).join(newline);
+}
+
+/** Hängt eine leere Tabelle für Termine an. */
+function withTable(text: string): string {
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  const gap = text === '' || text.endsWith('\n') ? '' : newline;
+  const added = createLessonNote([]).split('\n').slice(6, 8).join(newline);
+  const separator = text.trim() === '' ? '' : newline;
+  return `${text}${gap}${separator}${added}${newline}`;
+}
+
+/**
+ * Trägt Tage aus dem Kalender in `Termine.md` ein, auch über einen anderen Tag, der dort schon
+ * steht. Themen, Links und alles um die Tabelle herum bleiben.
+ */
+export function setLessonDates(text: string, { rows: dates, exam }: PendingDates): string {
+  const dated = dates.length === 0 ? text : setRowDates(text, dates);
+  return exam === null ? dated : setExam(dated, exam);
+}
+
+function setRowDates(text: string, dates: PendingDates['rows']): string {
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  const table = findTable(lines);
+  if (!table) return setRowDates(withTable(text), dates);
+  const header = [...table.header];
+  const rows = table.rows.map((cells): (string | undefined)[] => [...cells]);
+  const numberColumn = table.columns.get('number')!;
+  let column = table.columns.get('date');
+  if (column === undefined) {
+    column = header.length;
+    header.push(COLUMN_NAMES.date);
+  }
+  for (const { number, date } of dates) {
+    let row = rows.find((cells) => numberOf(cells[numberColumn]) === number);
+    if (!row) {
+      row = [];
+      row[numberColumn] = String(number);
+      rows.splice(rowIndexFor(rows, numberColumn, number), 0, row);
+    }
+    row[column] = formatDay(date);
+  }
+  return withRows(lines, table, header, rows).join(newline);
+}
+
+/** Setzt die Eigenschaft `klausur` und legt sie an, wenn sie fehlt. */
+function setExam(text: string, exam: string): string {
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  const end = frontmatterEnd(lines);
+  const line = `klausur: ${exam}`;
+  if (end === 0) return ['---', line, '---', '', ...lines].join(newline);
+  const at = lines.findIndex(
+    (each, index) => index > 0 && index < end && EXAM_LINE.test(each.normalize('NFC')),
+  );
+  if (at === -1) lines.splice(end, 0, line);
+  else lines[at] = `${lines[at]!.split(':')[0]}: ${exam}`;
+  return lines.join(newline);
+}
+
+/** Alle Zeilen der Notiz mit neuem Inhalt der Tabelle. */
+function withRows(
+  lines: readonly string[],
+  table: Table,
+  header: readonly string[],
+  rows: readonly (readonly (string | undefined)[])[],
+): string[] {
   const alignment = splitCells(lines[table.start + 1]!);
   const fill = (cells: readonly (string | undefined)[], empty: string) =>
     header.map((_, index) => cells[index]?.trim() || empty);
-  const next = [
+  return [
+    ...lines.slice(0, table.start),
     tableLine(header),
     tableLine(fill(alignment, '---')),
-    ...kept.map((cells) => tableLine(fill(cells, ''))),
+    ...rows.map((cells) => tableLine(fill(cells, ''))),
+    ...lines.slice(table.end),
   ];
-  return [...lines.slice(0, table.start), ...next, ...lines.slice(table.end)].join(newline);
 }
 
 /** Neue Zeilen kommen nach Nummer geordnet dazwischen, die ohne Nummer ans Ende. */
 function rowIndexFor(
-  rows: readonly (readonly string[])[],
+  rows: readonly (readonly (string | undefined)[])[],
   column: number,
   number: number | null,
 ): number {

@@ -49,12 +49,14 @@ import {
 } from './calendar-grid';
 import type { EntryClick } from './calendar-chip';
 import { CalendarMonth, type DayClick, type NoteClick } from './calendar-month';
-import { CalendarNotes } from './calendar-notes';
+import { CalendarNotes, mergeEntries } from './calendar-notes';
 import { CalendarSubscriptions } from './calendar-subscriptions';
 import { CalendarWeek } from './calendar-week';
 import { draftOn, newDraft } from './event-draft';
 import { EventDetails, type NoteLink } from './event-details';
 import { EventForm } from './event-form';
+import { SubjectCalendar } from './subject-calendar';
+import { SubjectForm } from './subject-form';
 
 /** So viele Monate zeigt die Liste zuerst und je Klick auf „Weitere Termine“ zusätzlich. */
 const MONTHS_AHEAD = 3;
@@ -105,7 +107,7 @@ interface EventEditing {
  */
 @Component({
   selector: 'my-calendar-pane',
-  imports: [CalendarMonth, CalendarWeek, EventDetails, EventForm, Icon],
+  imports: [CalendarMonth, CalendarWeek, EventDetails, EventForm, Icon, SubjectForm],
   providers: [CalendarNotes],
   templateUrl: './calendar-pane.html',
   styleUrls: ['./calendar-pane.css', './calendar-views.css'],
@@ -118,6 +120,7 @@ export class CalendarPane {
   private readonly subscriptions = inject(CalendarSubscriptions);
   private readonly navigation = inject(LinkNavigation);
   private readonly notes = inject(CalendarNotes);
+  private readonly subjects = inject(SubjectCalendar);
 
   protected readonly isBusy = this.actions.busy;
   protected readonly isChecking = this.subscriptions.isChecking;
@@ -223,10 +226,7 @@ export class CalendarPane {
     const hiddenNotes = this.hiddenNotes();
     const fromNotes = this.notes
       .entries()
-      .filter(
-        ({ note, occurrence: { startDay } }) =>
-          startDay >= first && startDay <= last && !hiddenNotes.has(note!.kind),
-      );
+      .filter(({ occurrence: { startDay } }) => startDay >= first && startDay <= last);
     const fromCalendars = this.calendars().flatMap(
       ({ file, calendar, color, isShown, subscription }) =>
         calendar && isShown
@@ -239,7 +239,9 @@ export class CalendarPane {
             }))
           : [],
     );
-    return [...fromNotes, ...fromCalendars];
+    return mergeEntries(fromNotes, fromCalendars, (event) => this.subjects.placeOf(event)).filter(
+      ({ note }) => !note || !hiddenNotes.has(note.kind),
+    );
   });
 
   private readonly agenda = computed(() =>
@@ -406,20 +408,31 @@ export class CalendarPane {
     void opened?.catch((error: unknown) => this.session.error.set(describeError(error)));
   }
 
-  /** Wohin ein Termin aus den Notizen führt: zur Mitschrift und zum Fach. */
-  protected linksOf({ note }: AgendaEntry): NoteLink[] {
-    if (!note) return [];
+  /** Ob sich dem Termin ein Fach zuordnen lässt; was das bewirkt, zeigt nur die neue Oberfläche. */
+  protected canAssign({ calendar, occurrence }: AgendaEntry): boolean {
+    const usesNewDesign = this.session.workbench()?.appearance.usesNewDesign ?? false;
+    return calendar !== null && usesNewDesign && this.subjects.hasSubject(occurrence);
+  }
+
+  protected askSubject({ occurrence }: AgendaEntry): void {
+    this.subjects.ask(occurrence);
+  }
+
+  /** Wohin ein Termin eines Fachs führt: zur Mitschrift und zum Fach. */
+  protected linksOf({ note, subject }: AgendaEntry): NoteLink[] {
+    const place = note ?? subject;
+    if (!place) return [];
     const links: NoteLink[] = [];
-    if (note.lessonNotes) {
-      links.push({ label: 'Mitschrift öffnen', path: note.lessonNotes, isFolder: false });
+    if (place.lessonNotes) {
+      links.push({ label: 'Mitschrift öffnen', path: place.lessonNotes, isFolder: false });
     }
     // Seiten von Ordnern gibt es nur in der neuen Oberfläche.
     if (this.session.workbench()?.appearance.usesNewDesign) {
-      links.push({ label: 'Fach öffnen', path: note.folder, isFolder: true });
+      links.push({ label: 'Fach öffnen', path: place.folder, isFolder: true });
       return links;
     }
     const vault = this.session.vault();
-    const folder = note.folder === '/' ? vault?.root : vault?.getEntry(note.folder);
+    const folder = place.folder === '/' ? vault?.root : vault?.getEntry(place.folder);
     const dates = folder instanceof VaultFolder ? vault?.getFile(lessonNotePath(folder)) : null;
     if (dates) links.push({ label: 'Termine öffnen', path: dates.path, isFolder: false });
     return links;

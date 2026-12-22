@@ -5,6 +5,13 @@
  * Wie `@mycel/core/bases` ein eigener Einstieg, damit das Startbundle der App nicht wächst:
  * Importiert wird er nur von Modulen, die erst mit der ersten Ordnerseite geladen werden.
  */
+export type {
+  CalendarDate,
+  CalendarDates,
+  CalendarPlan,
+  LooseDate,
+  PendingDates,
+} from './calendar-dates';
 export {
   prepareFiling,
   type FilingFolder,
@@ -18,6 +25,7 @@ export {
   formatDay,
   LESSON_NOTE_NAME,
   parseLessonNote,
+  setLessonDates,
   type LessonAssignment,
   type LessonNote,
 } from './lesson-note';

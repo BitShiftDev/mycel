@@ -343,6 +343,11 @@
   background: var(--background-modifier-hover);
 }
 
+.mycel-folder-date {
+  padding: 8px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
 .mycel-folder-empty {
   padding: 12px 0;
   color: var(--text-muted);

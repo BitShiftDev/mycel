@@ -16,3 +16,11 @@ export {
   type EventTarget,
 } from './edit-events';
 export type { Repeat } from './repeat';
+export {
+  matchFolder,
+  readSubject,
+  subjectKey,
+  type FolderMatch,
+  type SubjectEvent,
+  type SubjectEventKind,
+} from './subjects';

@@ -56,7 +56,7 @@ export function parseCalendar(text: string): Calendar {
     eventCount: series.length,
     occurrences: (from, to) =>
       series
-        .flatMap((each, index) => expand(each, from.getTime(), to.getTime(), index))
+        .flatMap((each, index) => expandReadable(each, from.getTime(), to.getTime(), index))
         .sort((a, b) => a.start - b.start || a.end - b.end || a.title.localeCompare(b.title)),
   };
 }
@@ -88,6 +88,16 @@ function readSeries(calendar: ICAL.Component): Series[] {
     changes: [],
   }));
   return [...series, ...alone];
+}
+
+/** Ein Termin mit unlesbarem Datum soll nicht den ganzen Kalender kosten. */
+function expandReadable(...args: Parameters<typeof expand>): CalendarOccurrence[] {
+  try {
+    return expand(...args);
+  } catch (error) {
+    console.warn('Ein Termin lässt sich nicht lesen:', error);
+    return [];
+  }
 }
 
 function expand(

@@ -302,3 +302,75 @@ test('Woche und Monat zeigen Termine und Notizen und legen Termine an', async ({
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/** Vom Stundenplan zu „Heute“ in der echten App: Fach bestätigen, Ordnerseite, „Termine“. */
+test('Der Kalender ordnet Termine einem Fach zu und zeigt sie auf „Heute“', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-calendar-'));
+  const event = (offset: number, title: string) => [
+    'BEGIN:VEVENT',
+    `UID:${title}-${offset}`,
+    `DTSTART:${day(offset)}T180000`,
+    `DTEND:${day(offset)}T211500`,
+    `SUMMARY:${title}`,
+    'LOCATION:Haus A\\, Waldweg 3\\, 12345 Moosbach\\, A/1.02',
+    'END:VEVENT',
+  ];
+  try {
+    const module = '1. Semester/Pilzkunde und Moose';
+    const files = {
+      '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+      [`${module}/Skripte/01_Hut.pdf`]: '',
+      [`${module}/Skripte/02_Stiel.pdf`]: '',
+      'Kalender/Studium.ics': [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        ...event(-90, 'Einführungswoche'),
+        ...event(-7, 'Pilzkunde & Moose'),
+        ...event(0, 'Pilzkunde & Moose'),
+        ...event(9, 'Pilzkunde & Moose Klausur'),
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    };
+    for (const [file, content] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), content);
+    }
+    await app.evaluate(({ BrowserWindow, dialog }, folder) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [folder],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    // „Heute“ öffnet sich beim Start von selbst und käme sonst über den Kalender.
+    await expect(window.locator('.mod-root .mycel-today')).toBeVisible();
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+
+    const form = window.locator('.mycel-subject-form');
+    await expect(form.getByLabel('Pilzkunde & Moose')).toHaveValue(module);
+    await form.getByRole('button', { name: 'Zuordnen' }).click();
+    await expect(form.locator('form')).toHaveCount(0);
+
+    await window.locator('.mycel-nav-row.mod-today').click();
+    const lesson = window.locator('.mod-root .mycel-today-lesson');
+    await expect(lesson).toContainText('Heute, 18:00–21:15, A/1.02, Termin 2');
+    await lesson.getByRole('button', { name: 'Ordner öffnen' }).click();
+
+    const page = window.locator('.mod-root .mycel-folder-page');
+    await expect(page.locator('.mycel-folder-summary')).toContainText('noch 9 Tage');
+    await page.getByRole('button', { name: 'In Termine übernehmen' }).click();
+    const note = path.join(root, module, 'Termine.md');
+    const today = day(0).replace(/(\d{4})(\d{2})(\d{2})/, '$3.$2.$1');
+    await expect.poll(() => readFile(note, 'utf8').catch(() => '')).toContain(`| 2 | ${today} |`);
+    await expect(page.getByRole('button', { name: 'In Termine übernehmen' })).toHaveCount(0);
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

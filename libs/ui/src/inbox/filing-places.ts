@@ -1,6 +1,7 @@
 import { VaultFile, VaultFolder, type MetadataCache, type Vault } from '@mycel/core';
 import {
   isMaterialFolder,
+  type CalendarDates,
   type FilingFolder,
   type FilingModule,
   type FilingPlaces,
@@ -15,6 +16,8 @@ export interface FilingPlacesInput {
   /** Der Eingang selbst ist kein Ziel. */
   readonly inbox: VaultFolder | null;
   readonly today: string;
+  /** Was der Kalender je Ordner sagt, siehe `SubjectCalendar`. */
+  readonly calendar?: ReadonlyMap<string, CalendarDates>;
 }
 
 /** Ändert sich mit jeder `Termine.md`; andere Notizen sagen nichts über Termine. */
@@ -51,12 +54,13 @@ export async function collectPlaces(input: FilingPlacesInput): Promise<FilingPla
     const direct = folder.children.filter((child) => child instanceof VaultFile);
     const hasMaterial = children.some((child) => isMaterialFolder(child.name));
     const noteFile = vault.getFile(lessonNotePath(folder));
+    const calendar = input.calendar?.get(folder.path) ?? null;
     let isModule = false;
     // Nur was nach Terminen aussieht, wird ausgewertet; in einem großen Vault ist das wenig.
-    if (hasMaterial || noteFile || (direct.length > 1 && folder.path !== '/')) {
+    if (hasMaterial || noteFile || calendar || (direct.length > 1 && folder.path !== '/')) {
       const files = filesUnder(folder, showAll);
       const note = noteFile ? await vault.cachedRead(noteFile).catch(() => null) : null;
-      const plan = folderPlan({ folder, files, note, metadataCache, today });
+      const plan = folderPlan({ folder, files, note, metadataCache, today, calendar });
       isModule = plan !== null || hasMaterial;
       if (isModule) {
         modules.push({

@@ -59,6 +59,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Termin zeigt seine Einzelheiten daneben. Vorlesungen und Klausuren aus den „Termine“-Notizen der
   Fächer und die Tagesnotizen stehen in allen drei Ansichten dabei und lassen sich wie Kalender
   ausblenden.
+- Neue Oberfläche: Der Kalender kennt deine Fächer. Er schlägt zu jedem Fach aus dem Stundenplan
+  einen Ordner vor, du bestätigst einmal. Danach stehen Vorlesungen mit Uhrzeit und Raum, Klausuren
+  und Abgaben auf „Heute“ und auf der Seite des Fachs. Einträge in der Notiz „Termine“ gehen vor;
+  geändert wird sie erst mit „In Termine übernehmen“, auch das lässt sich rückgängig machen. Steht
+  eine Vorlesung in beiden, zeigt der Kalender sie nur noch einmal.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.

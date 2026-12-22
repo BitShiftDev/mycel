@@ -1,10 +1,18 @@
 import { inject, Service } from '@angular/core';
-import { availableChildPath, childPath, Keymap, VaultChanges, type Workbench } from '@mycel/api-v2';
+import {
+  availableChildPath,
+  childPath,
+  Keymap,
+  readCurrent,
+  VaultChanges,
+  type Workbench,
+} from '@mycel/api-v2';
 import { VaultFolder, type VaultFile } from '@mycel/core';
 import {
   createLessonNote,
   newNotePlace,
   readMaterialName,
+  setLessonDates,
   type Lesson,
   type LessonAssignment,
   type LessonPlan,
@@ -12,7 +20,7 @@ import {
 } from '@mycel/core/lessons';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
-import { asMaterial, lessonNotePath } from './folder-content';
+import { asMaterial, counted, lessonNotePath } from './folder-content';
 import { writeAssignment, type LessonNoteContext } from './lesson-assignment';
 
 interface Context extends LessonNoteContext {
@@ -106,6 +114,33 @@ export class FolderPageActions {
       if (!vault.getFile(path)) await changes.create(path, createLessonNote(plan?.lessons ?? []));
       await workspace.followFile(path, mode);
       if (!changes.isEmpty) this.offerUndo(context, '„Termine“ angelegt.', changes);
+    });
+  }
+
+  /** Schreibt die Tage aus dem Kalender in `Termine.md`; vorher ändert der Kalender keine Notiz. */
+  adoptDates(folder: VaultFolder, plan: LessonPlan): Promise<void> {
+    return this.run('Die Termine ließen sich nicht übernehmen', async (context) => {
+      const { vault, workspace } = context;
+      const pending = plan.calendar?.pending;
+      if (!pending) return;
+      const path = lessonNotePath(folder);
+      const note = vault.getFile(path);
+      const text = note
+        ? await readCurrent(vault, workspace, note)
+        : createLessonNote(plan.lessons);
+      const changes = new VaultChanges(vault, workspace);
+      const next = setLessonDates(text, pending);
+      if (note) await changes.modify(note, next);
+      else await changes.create(path, next);
+      const adopted = [
+        pending.rows.length > 0 ? counted(pending.rows.length, 'Termin', 'Termine') : '',
+        pending.exam === null ? '' : 'Klausur',
+      ];
+      this.offerUndo(
+        context,
+        `In „Termine“ übernommen: ${adopted.filter(Boolean).join(' und ')}.`,
+        changes,
+      );
     });
   }
 

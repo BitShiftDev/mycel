@@ -38,6 +38,16 @@
         <div class="mycel-folder-heading">
           <h1>{{ title() }}</h1>
           <div class="mycel-folder-actions">
+            @if (canAdopt()) {
+              <button
+                type="button"
+                class="mycel-folder-button"
+                title="Schreibt die Tage aus dem Kalender in die Notiz „Termine“"
+                (click)="adoptDates()"
+              >
+                In Termine übernehmen
+              </button>
+            }
             @if (plan()) {
               <button type="button" class="mycel-folder-button" (click)="editLessons($event)">
                 Termine bearbeiten
@@ -88,83 +98,103 @@
       <div class="mycel-folder-body" [class.has-tasks]="tasks().length > 0">
         <div class="mycel-folder-main">
           @if (!showsFileList()) {
-            <div class="mycel-lessons-scroll">
-              <table class="mycel-lessons">
-                <thead>
-                  <tr>
-                    <th scope="col">Termin</th>
-                    @for (name of kindNames; track name) {
-                      <th scope="col">{{ name }}</th>
-                    }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of lessonRows(); track row.lesson.number) {
-                    <tr
-                      [class.is-today]="row.lesson.today"
-                      [class.is-future]="row.lesson.state === 'future'"
-                    >
-                      <th scope="row">
-                        <span class="mycel-lesson">
-                          <span class="mycel-lesson-number">{{ row.lesson.number }}</span>
-                          <span>
-                            {{ row.lesson.topic || 'Termin ' + row.lesson.number }}
-                            @if (row.day) {
-                              <small>{{ row.day }}</small>
-                            }
-                          </span>
-                        </span>
-                      </th>
-                      @for (cell of row.cells; track cell.kind) {
-                        <td>
-                          @if (cell.files.length > 0) {
-                            <button
-                              type="button"
-                              class="mycel-lesson-cell"
-                              [attr.aria-label]="
-                                cell.name + ' zu Termin ' + row.lesson.number + ': ' + cell.label
-                              "
-                              [attr.title]="cell.files.length === 1 ? cell.files[0].basename : null"
-                              [attr.aria-haspopup]="cell.files.length > 1 ? 'menu' : null"
-                              (click)="openCell(cell, $event)"
-                              (auxclick)="openCell(cell, $event)"
-                              (contextmenu)="showCellMenu(cell, $event)"
-                            >
-                              <span
-                                class="mycel-folder-icon"
-                                [myIcon]="cell.icon"
-                                aria-hidden="true"
-                              ></span>
-                              {{ cell.label }}
-                            </button>
-                          } @else if (cell.offersNote) {
-                            <button
-                              type="button"
-                              class="mycel-lesson-cell mod-new"
-                              [class.is-missing]="cell.isMissing"
-                              [attr.aria-label]="
-                                cell.name + ' zu Termin ' + row.lesson.number + ' anlegen'
-                              "
-                              (click)="createNote(row.lesson, cell.kind, $event)"
-                              (auxclick)="createNote(row.lesson, cell.kind, $event)"
-                            >
-                              <span
-                                class="mycel-folder-icon"
-                                myIcon="plus"
-                                aria-hidden="true"
-                              ></span>
-                              Anlegen
-                            </button>
-                          } @else if (cell.isMissing) {
-                            <span class="mycel-lesson-gap">fehlt noch</span>
-                          }
-                        </td>
+            @if (lessonRows().length > 0) {
+              <div class="mycel-lessons-scroll">
+                <table class="mycel-lessons">
+                  <thead>
+                    <tr>
+                      <th scope="col">Termin</th>
+                      @for (name of kindNames; track name) {
+                        <th scope="col">{{ name }}</th>
                       }
                     </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of lessonRows(); track row.lesson.number) {
+                      <tr
+                        [class.is-today]="row.lesson.today"
+                        [class.is-future]="row.lesson.state === 'future'"
+                      >
+                        <th scope="row">
+                          <span class="mycel-lesson">
+                            <span class="mycel-lesson-number">{{ row.lesson.number }}</span>
+                            <span>
+                              {{ row.lesson.topic || 'Termin ' + row.lesson.number }}
+                              @if (row.when) {
+                                <small [attr.title]="row.location || null">{{ row.when }}</small>
+                              }
+                            </span>
+                          </span>
+                        </th>
+                        @for (cell of row.cells; track cell.kind) {
+                          <td>
+                            @if (cell.files.length > 0) {
+                              <button
+                                type="button"
+                                class="mycel-lesson-cell"
+                                [attr.aria-label]="
+                                  cell.name + ' zu Termin ' + row.lesson.number + ': ' + cell.label
+                                "
+                                [attr.title]="
+                                  cell.files.length === 1 ? cell.files[0].basename : null
+                                "
+                                [attr.aria-haspopup]="cell.files.length > 1 ? 'menu' : null"
+                                (click)="openCell(cell, $event)"
+                                (auxclick)="openCell(cell, $event)"
+                                (contextmenu)="showCellMenu(cell, $event)"
+                              >
+                                <span
+                                  class="mycel-folder-icon"
+                                  [myIcon]="cell.icon"
+                                  aria-hidden="true"
+                                ></span>
+                                {{ cell.label }}
+                              </button>
+                            } @else if (cell.offersNote) {
+                              <button
+                                type="button"
+                                class="mycel-lesson-cell mod-new"
+                                [class.is-missing]="cell.isMissing"
+                                [attr.aria-label]="
+                                  cell.name + ' zu Termin ' + row.lesson.number + ' anlegen'
+                                "
+                                (click)="createNote(row.lesson, cell.kind, $event)"
+                                (auxclick)="createNote(row.lesson, cell.kind, $event)"
+                              >
+                                <span
+                                  class="mycel-folder-icon"
+                                  myIcon="plus"
+                                  aria-hidden="true"
+                                ></span>
+                                Anlegen
+                              </button>
+                            } @else if (cell.isMissing) {
+                              <span class="mycel-lesson-gap">fehlt noch</span>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @if (looseRows().length > 0) {
+              <section>
+                <h2>Weitere Vorlesungen im Kalender</h2>
+                <ul class="mycel-folder-list">
+                  @for (row of looseRows(); track row.key) {
+                    <li class="mycel-folder-date" [attr.title]="row.location || null">
+                      {{ row.when }}
+                      @if (row.hint) {
+                        <small>{{ row.hint }}</small>
+                      }
+                    </li>
                   }
-                </tbody>
-              </table>
-            </div>
+                </ul>
+              </section>
+            }
 
             @if (unplaced().length > 0) {
               <section>

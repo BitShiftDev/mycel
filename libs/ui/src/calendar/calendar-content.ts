@@ -14,6 +14,9 @@ export interface NoteDate {
   readonly lessonNotes: string | null;
 }
 
+/** Das Fach, dem ein Termin aus einem Kalender zugeordnet ist. */
+export type EntrySubject = Pick<NoteDate, 'folder' | 'lessonNotes'>;
+
 /** Ein Termin mit dem Kalender oder dem Fach, aus dem er stammt. */
 export interface AgendaEntry {
   /** Eindeutig über alle Kalender. */
@@ -21,6 +24,7 @@ export interface AgendaEntry {
   /** `null` bei einem Termin aus den Notizen. */
   readonly calendar: VaultFile | null;
   readonly note?: NoteDate;
+  readonly subject?: EntrySubject;
   /** Aus einem Abo, dort ginge eine Änderung beim nächsten Abruf verloren, oder aus den Notizen. */
   readonly isReadOnly: boolean;
   readonly color: string;

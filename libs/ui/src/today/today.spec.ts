@@ -157,6 +157,46 @@ describe('Heute', () => {
     expect(texts('[aria-labelledby="mycel-today-recent"] li')).toHaveLength(3);
   });
 
+  it('nimmt Vorlesungen, Klausuren und Abgaben aus dem Kalender dazu', async () => {
+    const event = (days: number, title: string, time: string, ...lines: string[]) =>
+      [
+        'BEGIN:VEVENT',
+        `UID:${title}${days}`,
+        `DTSTART${time ? '' : ';VALUE=DATE'}:${inDays(days).replaceAll('-', '')}${time}`,
+        `SUMMARY:${title}`,
+        ...lines,
+        'END:VEVENT',
+      ].join('\n');
+    const { show, texts } = await setup({
+      ...MODULE,
+      'Uni/Bodenkunde/Skripte/Karte.pdf': '',
+      '.mycel/calendar.json': JSON.stringify({
+        subjects: [
+          { title: 'Pilzkunde', folder: 'Uni/Pilzkunde' },
+          { title: 'Bodenkunde', folder: 'Uni/Bodenkunde' },
+        ],
+      }),
+      'Kalender/Studium.ics': [
+        'BEGIN:VCALENDAR',
+        event(0, 'Pilzkunde', 'T180000', 'LOCATION:Raum 3'),
+        event(0, 'Bodenkunde', 'T083000'),
+        event(9, 'Pilzkunde Klausur', 'T100000'),
+        event(20, 'Bodenkunde schriftliche Abgabe', ''),
+        'END:VCALENDAR',
+      ].join('\n'),
+    });
+    await show();
+    // Bodenkunde hat keine Nummer: Der Kalender beginnt erst mit dieser Vorlesung.
+    expect(texts('.mycel-today-lesson-text')).toEqual([
+      'Heute, 08:30Bodenkunde',
+      'Heute, 18:00, Raum 3, Termin 2PilzkundeStiel',
+    ]);
+    expect(texts('#mycel-today-exams')).toEqual(['Klausuren und Abgaben']);
+    const [exam, submission] = texts('[aria-labelledby="mycel-today-exams"] li');
+    expect(exam).toMatch(/^Pilzkunde10:00, .*in 9 Tagen/);
+    expect(submission).toMatch(/^BodenkundeAbgabein 20 Tagen/);
+  });
+
   it('sagt, wo Termine einzutragen sind, wenn keiner mehr kommt', async () => {
     const { show, texts } = await setup({
       'Uni/Pilzkunde/Skripte/Pilzkunde_01_Hut.pdf': '',
