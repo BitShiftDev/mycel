@@ -1,6 +1,7 @@
 <div
   class="mycel-calendar-content"
   [class.is-over]="isOver()"
+  [class.mod-wide]="view() !== 'list'"
   (dragover)="dragOver($event)"
   (dragleave)="dragLeave($event)"
   (drop)="drop($event)"
@@ -68,10 +69,11 @@
   }
 
   @if (editing(); as form) {
-    @if (form.entry === null) {
+    @if (form.entry === null || view() !== 'list') {
       <my-event-form
         [draft]="form.draft"
         [heading]="form.heading"
+        [canRepeat]="form.place === null || form.place.recurrence === null"
         [isBusy]="isBusy()"
         (saved)="saveEvent(form, $event)"
         (cancelled)="closeEvent()"
@@ -79,7 +81,7 @@
     }
   }
 
-  @if (calendars().length > 0) {
+  @if (hasDates()) {
     <ul class="mycel-calendar-sources" aria-label="Kalender ein- und ausblenden">
       @for (source of calendars(); track source.file) {
         <li>
@@ -103,6 +105,24 @@
               <span [myIcon]="'more-horizontal'" aria-hidden="true"></span>
             </button>
           }
+        </li>
+      }
+      @for (source of noteSources(); track source.id) {
+        <li>
+          <button
+            type="button"
+            class="mycel-calendar-source"
+            [attr.aria-pressed]="source.isShown"
+            [style.--mycel-calendar-color]="source.color"
+            (click)="toggleNotes(source.id)"
+          >
+            @if (source.id === 'daily') {
+              <span [myIcon]="'sticky-note'" aria-hidden="true"></span>
+            } @else {
+              <span class="mycel-calendar-dot" aria-hidden="true"></span>
+            }
+            {{ source.label }}
+          </button>
         </li>
       }
     </ul>
@@ -149,109 +169,190 @@
       </p>
     }
 
-    <button type="button" class="mycel-calendar-button" (click)="showEarlier()">
-      Frühere Termine anzeigen
-    </button>
-    @for (month of months(); track month.title) {
-      <section [attr.aria-label]="month.title">
-        <h2>{{ month.title }}</h2>
-        @for (day of month.days; track day.day) {
-          <div class="mycel-calendar-day" [class.is-today]="day.hint === 'Heute'">
-            <h3>
-              {{ day.date }}
-              @if (day.hint) {
-                <small>{{ day.hint }}</small>
-              }
-            </h3>
-            <ul class="mycel-calendar-entries">
-              @for (entry of day.entries; track entry.id) {
-                <li
-                  [class.is-cancelled]="entry.occurrence.cancelled"
-                  [style.--mycel-calendar-color]="entry.color"
-                >
-                  <button
-                    type="button"
-                    class="mycel-calendar-entry"
-                    [attr.aria-expanded]="openEntry() === entry.id"
-                    (click)="toggleEntry(entry.id)"
-                  >
-                    <span class="mycel-calendar-time">{{ entry.time }}</span>
-                    <span class="mycel-calendar-text">
-                      <span class="mycel-calendar-title">{{
-                        entry.occurrence.title || 'Ohne Titel'
-                      }}</span>
-                      @if (entry.occurrence.cancelled) {
-                        <small>Abgesagt</small>
-                      }
-                      @if (entry.occurrence.location) {
-                        <small>{{ entry.occurrence.location }}</small>
-                      }
-                    </span>
-                  </button>
-                  @let form = editing();
-                  @if (form && form.entry === entry.id) {
-                    <my-event-form
-                      [draft]="form.draft"
-                      [heading]="form.heading"
-                      [canRepeat]="form.place?.recurrence === null"
-                      [isBusy]="isBusy()"
-                      (saved)="saveEvent(form, $event)"
-                      (cancelled)="closeEvent()"
-                    />
-                  } @else if (openEntry() === entry.id) {
-                    <div class="mycel-calendar-details">
-                      <p>
-                        {{ fullTime(entry.occurrence)
-                        }}{{ entry.occurrence.recurring ? ', wiederholt sich' : '' }}
-                      </p>
-                      <p>
-                        <small
-                          >Kalender „{{ entry.calendar.basename }}“{{
-                            entry.isReadOnly ? ', abonniert und deshalb nicht änderbar' : ''
-                          }}</small
-                        >
-                      </p>
-                      @if (entry.occurrence.description) {
-                        <p class="mycel-calendar-description">{{ entry.occurrence.description }}</p>
-                      }
-                      @for (link of entry.occurrence.links; track link) {
-                        <a class="external-link" [href]="link" target="_blank" rel="noopener">{{
-                          link
-                        }}</a>
-                      }
-                      @if (!entry.isReadOnly) {
-                        <div class="mycel-calendar-buttons">
-                          <button
-                            type="button"
-                            class="mycel-calendar-button"
-                            (click)="editEvent(entry, $event)"
-                          >
-                            Ändern
-                          </button>
-                          <button
-                            type="button"
-                            class="mycel-calendar-button"
-                            (click)="deleteEvent(entry, $event)"
-                          >
-                            Löschen
-                          </button>
-                        </div>
-                      }
-                    </div>
-                  }
-                </li>
-              }
-            </ul>
-          </div>
+    <div class="mycel-calendar-toolbar">
+      @if (view() !== 'list') {
+        <h2 aria-live="polite">
+          {{ periodName() }}
+          @if (periodHint()) {
+            <small>{{ periodHint() }}</small>
+          }
+        </h2>
+        <div class="mycel-calendar-buttons">
+          <button
+            type="button"
+            class="mycel-calendar-button"
+            [attr.aria-label]="view() === 'week' ? 'Vorherige Woche' : 'Vorheriger Monat'"
+            (click)="turn(-1)"
+          >
+            <span [myIcon]="'chevron-left'" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="mycel-calendar-button" (click)="showToday()">Heute</button>
+          <button
+            type="button"
+            class="mycel-calendar-button"
+            [attr.aria-label]="view() === 'week' ? 'Nächste Woche' : 'Nächster Monat'"
+            (click)="turn(1)"
+          >
+            <span [myIcon]="'chevron-right'" aria-hidden="true"></span>
+          </button>
+        </div>
+      } @else {
+        <button type="button" class="mycel-calendar-button" (click)="showEarlier()">
+          Frühere Termine anzeigen
+        </button>
+      }
+      <div class="mycel-calendar-views" role="group" aria-label="Ansicht">
+        @for (each of views; track each.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="view() === each.id"
+            (click)="showView(each.id)"
+          >
+            {{ each.label }}
+          </button>
         }
-      </section>
-    } @empty {
-      <p class="mycel-calendar-empty">Keine Termine bis {{ until() }}.</p>
+      </div>
+    </div>
+
+    @switch (view()) {
+      @case ('month') {
+        <div class="mycel-calendar-scroll">
+          <my-calendar-month
+            [day]="shownDay()"
+            [today]="today()"
+            [entries]="entries()"
+            [dailyNotes]="dailyNotes()"
+            [openEntry]="openEntry()"
+            (entryClick)="showCard($event)"
+            (dayClick)="pickDay($event)"
+            (noteClick)="openNote($event)"
+            (moreClick)="showWeek($event)"
+          />
+        </div>
+      }
+      @case ('week') {
+        <div class="mycel-calendar-scroll">
+          <my-calendar-week
+            [day]="shownDay()"
+            [today]="today()"
+            [minute]="minute()"
+            [entries]="entries()"
+            [dailyNotes]="dailyNotes()"
+            [openEntry]="openEntry()"
+            (entryClick)="showCard($event)"
+            (dayClick)="pickDay($event)"
+            (noteClick)="openNote($event)"
+          />
+        </div>
+      }
+      @default {
+        @for (month of months(); track month.title) {
+          <section [attr.aria-label]="month.title">
+            <h2>{{ month.title }}</h2>
+            @for (day of month.days; track day.day) {
+              <div class="mycel-calendar-day" [class.is-today]="day.hint === 'Heute'">
+                <h3>
+                  {{ day.date }}
+                  @if (day.hint) {
+                    <small>{{ day.hint }}</small>
+                  }
+                  @if (day.note; as file) {
+                    <button
+                      type="button"
+                      class="mycel-calendar-note"
+                      [attr.aria-label]="'Tagesnotiz vom ' + day.date + ' öffnen'"
+                      (click)="openNote({ file, event: $event })"
+                      (auxclick)="openNote({ file, event: $event })"
+                    >
+                      <span [myIcon]="'sticky-note'" aria-hidden="true"></span>
+                    </button>
+                  }
+                </h3>
+                <ul class="mycel-calendar-entries">
+                  @for (entry of day.entries; track entry.id) {
+                    <li
+                      [class.is-cancelled]="entry.occurrence.cancelled"
+                      [style.--mycel-calendar-color]="entry.color"
+                    >
+                      <button
+                        type="button"
+                        class="mycel-calendar-entry"
+                        [attr.aria-expanded]="openEntry() === entry.id"
+                        (click)="toggleEntry(entry.id)"
+                      >
+                        <span class="mycel-calendar-time">{{ entry.time }}</span>
+                        <span class="mycel-calendar-text">
+                          <span class="mycel-calendar-title">{{ title(entry) }}</span>
+                          @if (entry.occurrence.cancelled) {
+                            <small>Abgesagt</small>
+                          }
+                          @if (entry.occurrence.location) {
+                            <small>{{ entry.occurrence.location }}</small>
+                          }
+                        </span>
+                      </button>
+                      @let form = editing();
+                      @if (form && form.entry === entry.id) {
+                        <my-event-form
+                          [draft]="form.draft"
+                          [heading]="form.heading"
+                          [canRepeat]="form.place?.recurrence === null"
+                          [isBusy]="isBusy()"
+                          (saved)="saveEvent(form, $event)"
+                          (cancelled)="closeEvent()"
+                        />
+                      } @else if (openEntry() === entry.id) {
+                        <my-event-details
+                          [entry]="entry"
+                          [links]="linksOf(entry)"
+                          (changed)="editEvent(entry, $event)"
+                          (deleted)="deleteEvent(entry, $event)"
+                          (linkClick)="openLink($event.link, $event.event)"
+                        />
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </section>
+        } @empty {
+          <p class="mycel-calendar-empty">Keine Termine bis {{ until() }}.</p>
+        }
+        <button type="button" class="mycel-calendar-button" (click)="showLater()">
+          Weitere Termine anzeigen
+        </button>
+      }
     }
-    <button type="button" class="mycel-calendar-button" (click)="showLater()">
-      Weitere Termine anzeigen
-    </button>
-  } @else if (isReady()) {
+    <div
+      #card
+      popover
+      class="mycel-calendar-card"
+      role="dialog"
+      aria-label="Einzelheiten des Termins"
+      (toggle)="cardToggled(card, $event)"
+    >
+      @if (cardEntry(); as entry) {
+        <h3 [style.--mycel-calendar-color]="entry.color">
+          <span class="mycel-calendar-dot" aria-hidden="true"></span>
+          <span [class.is-cancelled]="entry.occurrence.cancelled">{{ title(entry) }}</span>
+        </h3>
+        @if (entry.occurrence.cancelled) {
+          <p><small>Abgesagt</small></p>
+        }
+        @if (entry.occurrence.location) {
+          <p>{{ entry.occurrence.location }}</p>
+        }
+        <my-event-details
+          [entry]="entry"
+          [links]="linksOf(entry)"
+          (changed)="editEvent(entry, $event)"
+          (deleted)="deleteEvent(entry, $event)"
+          (linkClick)="closeCard(); openLink($event.link, $event.event)"
+        />
+      }
+    </div>
+  } @else if (hasDates() === false) {
     <div class="mycel-calendar-start">
       <span [myIcon]="'calendar-days'" aria-hidden="true"></span>
       <strong>Noch kein Kalender</strong>

@@ -18,7 +18,7 @@ import { VAULT_BRIDGE, type VaultBridge } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
 import { CalendarActions } from './calendar-actions';
 import { agendaMonths, calendarColors, fullTimeText, timeText } from './calendar-content';
-import { draftProblem, newDraft, withMovedEnd } from './event-draft';
+import { draftOn, draftProblem, newDraft, withMovedEnd } from './event-draft';
 import { calendarPlugin, OPEN_CALENDAR_COMMAND } from './calendar-plugin';
 
 function day(offset: number): string {
@@ -109,15 +109,21 @@ async function setup(
   });
   workspace.setTrailsEnabled(design === 'mycel');
 
+  await metadataCache.initialize();
   const treeVersion = signal(0);
+  const metadataVersion = signal(0);
   vault.on((change) => change.type !== 'modify' && treeVersion.update((count) => count + 1));
+  metadataCache.on(() => metadataVersion.update((count) => count + 1));
   const info = { name: 'Test', root: '/test' };
   const session = {
     info: signal(info),
     vault: signal(vault),
     workspace: signal(workspace),
     workbench: signal(workbench),
+    metadataCache: signal(metadataCache),
     treeVersion,
+    metadataVersion,
+    error: signal<string | null>(null),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -643,6 +649,16 @@ describe('Eigene Termine', () => {
       endTime: '00:00',
     });
     expect(draftProblem(draft)).toBe('');
+    const evening = new Date('2026-12-22T23:20');
+    expect(draftOn('2026-12-22', null, evening)).toMatchObject({
+      startDay: '2026-12-22',
+      startTime: '09:00',
+    });
+    expect(draftOn('2026-12-24', 23 * 60 + 30, evening)).toMatchObject({
+      startTime: '23:30',
+      endDay: '2026-12-25',
+      endTime: '00:30',
+    });
     expect(draftProblem({ ...draft, endDay: '2026-12-22' })).toContain('vor dem Beginn');
     expect(draftProblem({ ...draft, allDay: true, endDay: '2026-12-22' })).toBe('');
     expect(draftProblem({ ...draft, startTime: '' })).toContain('Uhrzeit');
@@ -650,6 +666,144 @@ describe('Eigene Termine', () => {
     expect(
       withMovedEnd(draft, { ...draft, startDay: '2026-12-30', startTime: '08:15' }),
     ).toMatchObject({ endDay: '2026-12-30', endTime: '09:15' });
+  });
+});
+
+describe('Woche und Monat', () => {
+  const CHIP_TITLES = '.mycel-calendar-chip-title';
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    document.body.className = '';
+  });
+
+  const german = (date: string) => date.split('-').reverse().join('.');
+
+  async function start(files: Record<string, string>, design = 'mycel') {
+    const app = await setup(files, design);
+    await app.open();
+    const chip = (title: string) =>
+      [...document.querySelectorAll<HTMLElement>('.mycel-calendar-chip')].find((el) =>
+        el.textContent.includes(title),
+      )!;
+    const field = (label: string) =>
+      document.querySelector<HTMLInputElement>(`.mycel-event-form [aria-label='${label}']`)!;
+    const labelled = (label: string) =>
+      document.querySelector<HTMLElement>(`.mycel-calendar [aria-label='${label}']`)!;
+    return { ...app, chip, field, labelled };
+  }
+
+  it('wechselt die Ansicht, merkt sie sich und blättert', async () => {
+    const app = await start({
+      'Kalender/A.ics': calendar(event('a', day(0), 'Heute'), event('b', day(7), 'Nächste')),
+    });
+    expect(app.button('Liste').getAttribute('aria-pressed')).toBe('true');
+    app.button('Woche').click();
+    await vi.waitFor(() => expect(app.texts(CHIP_TITLES)).toEqual(['Heute']));
+    expect(app.config.pluginOptions('calendar')).toEqual({ view: 'week' });
+    expect(app.texts('.mycel-calendar-toolbar h2')[0]).toMatch(/ KW \d+$/);
+    app.labelled('Nächste Woche').click();
+    await vi.waitFor(() => expect(app.texts(CHIP_TITLES)).toEqual(['Nächste']));
+    [...document.querySelectorAll<HTMLElement>('.mycel-calendar-toolbar button')]
+      .find((el) => el.textContent.trim() === 'Heute')!
+      .click();
+    await vi.waitFor(() => expect(app.texts(CHIP_TITLES)).toEqual(['Heute']));
+    app.button('Monat').click();
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-week').length).toBeGreaterThan(3));
+    expect(app.texts('.mycel-calendar-cell.is-today')).toHaveLength(1);
+  });
+
+  it('zeigt Einzelheiten neben dem Termin und ändert ihn von dort', async () => {
+    const app = await start({
+      'Kalender/A.ics': calendar(event('a', day(0), 'Pilzkunde', 'LOCATION:Raum 3')),
+      '.mycel/calendar.json': JSON.stringify({ view: 'month' }),
+    });
+    await vi.waitFor(() => expect(app.texts(CHIP_TITLES)).toEqual(['Pilzkunde']));
+    app.chip('Pilzkunde').click();
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-card h3')).toEqual(['Pilzkunde']));
+    expect(app.texts('.mycel-calendar-card')[0]).toContain('Raum 3');
+    expect(app.chip('Pilzkunde').getAttribute('aria-expanded')).toBe('true');
+    app.button('Ändern').click();
+    await vi.waitFor(() => expect(app.texts('.mycel-event-form h2')).toEqual(['Termin ändern']));
+    expect(app.texts('.mycel-calendar-card h3')).toEqual([]);
+  });
+
+  it('legt am angeklickten Tag einen Termin an und rückt ein offenes Formular dorthin', async () => {
+    const app = await start({
+      'Kalender/A.ics': calendar(event('a', day(0), 'Pilzkunde')),
+      '.mycel/calendar.json': JSON.stringify({ view: 'month' }),
+    });
+    const cell = (index: number) =>
+      document.querySelectorAll<HTMLElement>('.mycel-calendar-cell')[index]!;
+    await vi.waitFor(() => expect(cell(0)).toBeDefined());
+    cell(0).click();
+    await vi.waitFor(() => expect(app.texts('.mycel-event-form h2')).toEqual(['Neuer Termin']));
+    const first = app.field('Tag des Beginns').value;
+    const title = document.querySelector<HTMLInputElement>('.mycel-event-form input')!;
+    title.value = 'Ausflug';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    cell(2).click();
+    await vi.waitFor(() => expect(app.field('Tag des Beginns').value).not.toBe(first));
+    expect(app.field('Tag des Endes').value).toBe(app.field('Tag des Beginns').value);
+    expect(document.querySelector<HTMLInputElement>('.mycel-event-form input')!.value).toBe(
+      'Ausflug',
+    );
+  });
+
+  const MODULE = {
+    'Hydrologie/Vorlesungen/1. Vorlesung.md': '',
+    'Hydrologie/Termine.md': [
+      '---',
+      `klausur: ${german(day(0))}`,
+      '---',
+      '',
+      '| Termin | Datum | Thema |',
+      '| --- | --- | --- |',
+      `| 1 | ${german(day(0))} | Moore |`,
+      '',
+    ].join('\n'),
+  };
+
+  it('zeigt Vorlesungen, Klausuren und Tagesnotizen und blendet sie aus', async () => {
+    const app = await start({ ...MODULE, [`${day(0)}.md`]: '' });
+    await vi.waitFor(() =>
+      expect(app.texts('.mycel-calendar-time')).toEqual(['Vorlesung', 'Klausur']),
+    );
+    expect(app.texts('.mycel-calendar-source')).toEqual([
+      'Vorlesungen',
+      'Klausuren',
+      'Tagesnotizen',
+    ]);
+    app.button('Monat').click();
+    await vi.waitFor(() => expect(app.texts(CHIP_TITLES)).toEqual(['Hydrologie', 'Hydrologie']));
+    expect(app.texts('.mycel-calendar-week .mycel-calendar-note')).toHaveLength(1);
+    app.chip('Vorlesung').click();
+    await vi.waitFor(() =>
+      expect(app.texts('.mycel-calendar-card button')).toEqual([
+        'Mitschrift öffnen',
+        'Fach öffnen',
+      ]),
+    );
+    expect(app.texts('.mycel-calendar-card')[0]).toContain('Termin 1: Moore');
+
+    app.button('Vorlesungen').click();
+    app.button('Tagesnotizen').click();
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-chip-time')).toEqual(['Klausur']));
+    expect(app.texts('.mycel-calendar-week .mycel-calendar-note')).toEqual([]);
+    expect(app.config.pluginOptions('calendar')).toMatchObject({
+      hiddenNotes: ['lesson', 'daily'],
+    });
+    // Ausgeblendetes bleibt in der Auswahl.
+    expect(app.texts('.mycel-calendar-source')).toHaveLength(3);
+  });
+
+  it('führt klassisch zu „Termine“, weil es dort keine Seiten von Ordnern gibt', async () => {
+    const app = await start(MODULE, 'classic');
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-entry')).toHaveLength(2));
+    document.querySelectorAll<HTMLElement>('.mycel-calendar-entry')[1]!.click();
+    await vi.waitFor(() =>
+      expect(app.texts('.mycel-calendar-details button')).toEqual(['Termine öffnen']),
+    );
   });
 });
 

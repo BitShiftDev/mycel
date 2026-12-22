@@ -79,8 +79,9 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
 - **Eingang:** Neue Dateien ziehst du auf „Eingang“. Mycel schlägt je Datei einen Platz vor, etwa
   „Pilzkunde, Termin 5, Skript“, und legt sie erst nach deinem Klick dort ab.
 - **Kalender:** Kalenderdateien (`.ics`), etwa aus dem Stundenplan, zieht man hinein; die Termine
-  stehen dann als Liste nach Tagen da, auch Serien und Ausfälle. Über einen webcal-Link abonniert,
-  bleibt ein Kalender von selbst aktuell. Eigene Termine und Serien trägst du dort auch ein.
+  stehen dann als Liste, Woche oder Monat da, auch Serien und Ausfälle, zusammen mit Klausuren und
+  Vorlesungen aus deinen Notizen. Über einen webcal-Link abonniert, bleibt ein Kalender von selbst
+  aktuell. Eigene Termine und Serien trägst du dort auch ein.
 - **Neu oder klassisch:** Die Bilder zeigen die neue Oberfläche, mit der neue Vaults beginnen.
   Vorhandene Vaults bleiben klassisch, bis du unter Einstellungen → Darstellung umschaltest.
   „Heute“, „Eingang“, „Karte“, Ordnerseiten und Spalten gibt es nur in der neuen.

@@ -1,0 +1,125 @@
+/* Wochenansicht: links die Uhrzeiten, daneben eine Spalte je Tag. */
+.mycel-calendar-hours {
+  --hour-height: 46px;
+
+  display: block;
+  min-width: 680px;
+}
+
+.mycel-calendar-hours-days,
+.mycel-calendar-hours-bars,
+.mycel-calendar-hours-grid {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+}
+
+.mycel-calendar-hours-days {
+  padding-bottom: 6px;
+
+  & > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding-inline-end: 5px;
+  }
+}
+
+.mycel-calendar .mycel-calendar-weekday {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  &:not(.is-today) > .mycel-calendar-number {
+    color: var(--text-normal);
+  }
+}
+
+.mycel-calendar-hours-bars {
+  gap: 2px 0;
+  padding-bottom: 6px;
+
+  & > .mycel-calendar-chip {
+    margin-inline: 1px 4px;
+  }
+}
+
+.mycel-calendar-hours-grid {
+  border-block: 1px solid var(--background-modifier-border);
+}
+
+.mycel-calendar-hours-labels > span {
+  display: block;
+  height: var(--hour-height);
+  padding: 2px 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.mycel-calendar-hours-day {
+  position: relative;
+  height: calc(var(--hours) * var(--hour-height));
+  border-inline-start: 1px solid var(--background-modifier-border);
+  background-image: linear-gradient(var(--background-modifier-border) 1px, transparent 1px);
+  background-position: 0 -1px;
+  background-size: 100% var(--hour-height);
+  cursor: pointer;
+
+  &.is-today {
+    background-color: var(--background-secondary);
+  }
+}
+
+.mycel-calendar .mycel-calendar-hours-day > .mycel-calendar-chip {
+  position: absolute;
+  /* Die Lücke zum nächsten Termin und zur Linie. */
+  border-block: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+.mycel-calendar .mycel-calendar-chip.mod-block {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-inline: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+
+  & > * {
+    flex: none;
+    max-width: 100%;
+  }
+
+  & > .mycel-calendar-chip-time {
+    white-space: nowrap;
+  }
+}
+
+.mycel-calendar-chip-place {
+  color: var(--text-muted);
+}
+
+.mycel-calendar-now {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px solid var(--text-error);
+  pointer-events: none;
+}

@@ -11,18 +11,11 @@ import {
 import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
 import { VaultFolder, type VaultFile } from '@mycel/core';
 import type { MaterialFile } from '@mycel/core/lessons';
-import {
-  counted,
-  fileIcon,
-  lessonNotePath,
-  localDay,
-  longDay,
-  shortDay,
-} from '../folder-page/folder-content';
+import { counted, fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
 import { FolderPageActions } from '../folder-page/folder-page-actions';
 import { firstTasks, openTaskPlaces, taskText, type OpenTask } from '../folder-page/open-tasks';
 import { Icon } from '../icons/icon';
-import { collectPlaces } from '../inbox/filing-places';
+import { collectPlaces, lessonNotesStamp } from '../inbox/filing-places';
 import { findInboxFolder } from '../inbox/inbox-folder';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
@@ -176,14 +169,11 @@ export class TodayPane {
     return more > 0 ? `${counted(more, 'weitere', 'weitere')} anzeigen` : '';
   });
 
-  /** Ändert sich mit jeder `Termine.md`; andere Notizen sagen nichts über Termine. */
   private readonly lessonNotes = computed(() => {
     this.session.treeVersion();
     this.session.metadataVersion();
-    const notes = (this.session.vault()?.markdownFiles() ?? []).filter(
-      (file) => file.parent && file.path === lessonNotePath(file.parent),
-    );
-    return notes.map(({ path, stat }) => `${path}:${stat.mtime}`).join('\n');
+    const vault = this.session.vault();
+    return vault ? lessonNotesStamp(vault) : '';
   });
 
   constructor() {

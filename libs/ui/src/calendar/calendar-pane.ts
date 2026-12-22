@@ -5,16 +5,18 @@ import {
   effect,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { Menu, readCurrent } from '@mycel/api-v2';
-import { describeError, type VaultFile } from '@mycel/core';
+import { Keymap, Menu, readCurrent } from '@mycel/api-v2';
+import { describeError, VaultFolder, type VaultFile } from '@mycel/core';
 import { parseCalendar, readEvent, type Calendar, type EventDraft } from '@mycel/core/calendar';
-import { localDay, longDay } from '../folder-page/folder-content';
+import { lessonNotePath, localDay, longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
 import { carriesFiles, droppedFiles } from '../inbox/dropped-files';
+import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { showError } from '../workspace/offer-undo';
 import { CalendarActions } from './calendar-actions';
@@ -23,8 +25,9 @@ import {
   calendarColors,
   checkedText,
   dayTitle,
-  fullTimeText,
-  timeText,
+  leadText,
+  monthName,
+  titleText,
   type AgendaEntry,
 } from './calendar-content';
 import {
@@ -34,13 +37,43 @@ import {
   isCalendarFile,
   type EventPlace,
 } from './calendar-files';
+import {
+  addDays,
+  midnight,
+  minuteOf,
+  monthWeeks,
+  shiftMonths,
+  weekDays,
+  weekName,
+  weekNumber,
+} from './calendar-grid';
+import type { EntryClick } from './calendar-chip';
+import { CalendarMonth, type DayClick, type NoteClick } from './calendar-month';
+import { CalendarNotes } from './calendar-notes';
 import { CalendarSubscriptions } from './calendar-subscriptions';
-import { newDraft } from './event-draft';
+import { CalendarWeek } from './calendar-week';
+import { draftOn, newDraft } from './event-draft';
+import { EventDetails, type NoteLink } from './event-details';
 import { EventForm } from './event-form';
 
 /** So viele Monate zeigt die Liste zuerst und je Klick auf „Weitere Termine“ zusätzlich. */
 const MONTHS_AHEAD = 3;
 const MINUTE_MS = 60_000;
+
+const VIEWS = [
+  { id: 'list', label: 'Liste' },
+  { id: 'week', label: 'Woche' },
+  { id: 'month', label: 'Monat' },
+] as const;
+type CalendarMode = (typeof VIEWS)[number]['id'];
+
+/** Was aus den Notizen kommt und sich wie ein Kalender ausblenden lässt. */
+const NOTE_SOURCES = [
+  { id: 'lesson', label: 'Vorlesungen' },
+  { id: 'exam', label: 'Klausuren' },
+  { id: 'daily', label: 'Tagesnotizen' },
+] as const;
+type NoteSource = (typeof NOTE_SOURCES)[number]['id'];
 
 /** Eine gelesene Datei; `calendar` fehlt, wenn sie sich nicht lesen lässt. */
 interface LoadedCalendar {
@@ -66,12 +99,16 @@ interface EventEditing {
   readonly draft: EventDraft;
 }
 
-/** Inhalt des Kalenders: die Kalender zum Ein- und Ausblenden und ihre Termine als Liste. */
+/**
+ * Inhalt des Kalenders: die Kalender zum Ein- und Ausblenden und ihre Termine als Liste, Woche oder
+ * Monat, dazu Vorlesungen, Klausuren und tägliche Notizen aus dem Vault.
+ */
 @Component({
   selector: 'my-calendar-pane',
-  imports: [EventForm, Icon],
+  imports: [CalendarMonth, CalendarWeek, EventDetails, EventForm, Icon],
+  providers: [CalendarNotes],
   templateUrl: './calendar-pane.html',
-  styleUrl: './calendar-pane.css',
+  styleUrls: ['./calendar-pane.css', './calendar-views.css'],
   encapsulation: ViewEncapsulation.None,
   host: { class: 'mycel-calendar' },
 })
@@ -79,6 +116,8 @@ export class CalendarPane {
   private readonly session = inject(VaultSession);
   private readonly actions = inject(CalendarActions);
   private readonly subscriptions = inject(CalendarSubscriptions);
+  private readonly navigation = inject(LinkNavigation);
+  private readonly notes = inject(CalendarNotes);
 
   protected readonly isBusy = this.actions.busy;
   protected readonly isChecking = this.subscriptions.isChecking;
@@ -87,10 +126,22 @@ export class CalendarPane {
   protected readonly isSubscribing = signal(false);
   protected readonly editing = signal<EventEditing | null>(null);
   private readonly linkInput = viewChild<ElementRef<HTMLInputElement>>('linkInput');
+  private readonly eventForm = viewChild(EventForm);
+  private readonly card = viewChild<ElementRef<HTMLElement>>('card');
   protected readonly isOver = signal(false);
   /** Termin, dessen Einzelheiten offen sind. */
   protected readonly openEntry = signal<string | null>(null);
-  private readonly today = signal(localDay());
+  protected readonly today = signal(localDay());
+  /** Die Uhrzeit in Minuten seit Mitternacht. */
+  protected readonly minute = signal(minuteOf(new Date()));
+  protected readonly views = VIEWS;
+  protected readonly view = linkedSignal<CalendarMode>(() => {
+    const stored = this.subscriptions.options()['view'];
+    return VIEWS.find(({ id }) => id === stored)?.id ?? 'list';
+  });
+  /** Der Tag, dessen Woche oder Monat zu sehen ist; `null` folgt dem heutigen. */
+  private readonly chosenDay = signal<string | null>(null);
+  protected readonly shownDay = computed(() => this.chosenDay() ?? this.today());
   private readonly monthsAhead = signal(MONTHS_AHEAD);
   private readonly monthsBack = signal(0);
   /** Zählt Änderungen am Inhalt von Kalenderdateien; der Dateibaum meldet nur neue und gelöschte. */
@@ -100,7 +151,11 @@ export class CalendarPane {
   /** Dasselbe ohne Signal, damit das Lesen sich nicht selbst anstößt. */
   private lastLoaded: readonly LoadedCalendar[] = [];
 
-  protected readonly isReady = computed(() => this.loaded() !== null);
+  /** Ob es etwas zu zeigen gibt; `null`, solange das noch offen ist. */
+  protected readonly hasDates = computed(() => {
+    if (this.calendars().length > 0 || this.notes.entries().length > 0) return true;
+    return this.loaded() !== null && this.notes.isReady() ? false : null;
+  });
   protected readonly folderName = computed(() => {
     this.session.treeVersion();
     const vault = this.session.vault();
@@ -108,8 +163,10 @@ export class CalendarPane {
   });
 
   private readonly hidden = computed<ReadonlySet<string>>(() => {
-    const value = this.subscriptions.options()['hidden'];
-    return new Set(Array.isArray(value) ? value.filter((path) => typeof path === 'string') : []);
+    return textSet(this.subscriptions.options()['hidden']);
+  });
+  private readonly hiddenNotes = computed<ReadonlySet<string>>(() => {
+    return textSet(this.subscriptions.options()['hiddenNotes']);
   });
 
   protected readonly calendars = computed(() => {
@@ -152,35 +209,97 @@ export class CalendarPane {
   private readonly endDay = computed(() => shiftMonths(this.today(), this.monthsAhead()));
   protected readonly until = computed(() => longDay(this.endDay()));
 
-  protected readonly months = computed(() => {
-    const [from, to] = [midnight(this.firstDay()), midnight(this.endDay())];
-    const today = this.today();
-    const entries = this.calendars().flatMap(({ file, calendar, color, isShown, subscription }) =>
-      calendar && isShown
-        ? calendar.occurrences(from, to).map((occurrence): AgendaEntry => ({
-            id: `${file.path}|${occurrence.key}`,
-            calendar: file,
-            isReadOnly: subscription !== null,
-            color,
-            occurrence,
-          }))
-        : [],
+  /** Die Tage in Woche und Monat; leer in der Liste, die nur Tage mit Terminen hat. */
+  private readonly gridDays = computed<readonly string[]>(() => {
+    if (this.view() === 'list') return [];
+    return this.view() === 'week' ? weekDays(this.shownDay()) : monthWeeks(this.shownDay()).flat();
+  });
+
+  protected readonly entries = computed<readonly AgendaEntry[]>(() => {
+    const days = this.gridDays();
+    const first = days[0] ?? this.firstDay();
+    const last = days.at(-1) ?? addDays(this.endDay(), -1);
+    const [from, to] = [midnight(first), midnight(addDays(last, 1))];
+    const hiddenNotes = this.hiddenNotes();
+    const fromNotes = this.notes
+      .entries()
+      .filter(
+        ({ note, occurrence: { startDay } }) =>
+          startDay >= first && startDay <= last && !hiddenNotes.has(note!.kind),
+      );
+    const fromCalendars = this.calendars().flatMap(
+      ({ file, calendar, color, isShown, subscription }) =>
+        calendar && isShown
+          ? calendar.occurrences(from, to).map((occurrence): AgendaEntry => ({
+              id: `${file.path}|${occurrence.key}`,
+              calendar: file,
+              isReadOnly: subscription !== null,
+              color,
+              occurrence,
+            }))
+          : [],
     );
-    return agendaMonths(entries, this.firstDay()).map(({ title, days }) => ({
+    return [...fromNotes, ...fromCalendars];
+  });
+
+  private readonly agenda = computed(() =>
+    this.view() === 'list' ? agendaMonths(this.entries(), this.firstDay()) : [],
+  );
+  protected readonly months = computed(() => {
+    const today = this.today();
+    const notes = this.dailyNotes();
+    return this.agenda().map(({ title, days }) => ({
       title,
-      days: days.map(({ day, entries: list }) => ({
+      days: days.map(({ day, entries }) => ({
         day,
         ...dayTitle(day, today),
-        entries: list.map((entry) => ({ ...entry, time: timeText(entry.occurrence, day) })),
+        note: notes.get(day) ?? null,
+        entries: entries.map((entry) => ({ ...entry, time: leadText(entry, day) })),
       })),
     }));
   });
 
-  protected readonly fullTime = fullTimeText;
+  /** Tägliche Notizen der gezeigten Tage, auch wenn sie ausgeblendet sind. */
+  private readonly foundNotes = computed(() => {
+    const listed = this.agenda().flatMap(({ days }) => days.map(({ day }) => day));
+    return this.notes.dailyNotes(this.view() === 'list' ? listed : this.gridDays());
+  });
+  protected readonly dailyNotes = computed<ReadonlyMap<string, VaultFile>>(() =>
+    this.hiddenNotes().has('daily') ? new Map() : this.foundNotes(),
+  );
+
+  /** Nur was es gibt, lässt sich ausblenden. */
+  protected readonly noteSources = computed(() => {
+    const kinds = new Set<NoteSource>(this.notes.entries().map(({ note }) => note!.kind));
+    if (this.foundNotes().size > 0) kinds.add('daily');
+    return NOTE_SOURCES.filter(({ id }) => kinds.has(id)).map((source) => ({
+      ...source,
+      color: source.id === 'daily' ? '' : `var(--mycel-calendar-${source.id})`,
+      isShown: !this.hiddenNotes().has(source.id),
+    }));
+  });
+
+  protected readonly periodName = computed(() =>
+    this.view() === 'week' ? weekName(this.shownDay()) : monthName(this.shownDay()),
+  );
+  protected readonly periodHint = computed(() =>
+    this.view() === 'week' ? `KW ${weekNumber(this.shownDay())}` : '',
+  );
+
+  /** Der Termin, dessen Einzelheiten in Woche und Monat neben ihm stehen. */
+  protected readonly cardEntry = computed(() => {
+    const id = this.view() === 'list' ? null : this.openEntry();
+    return this.entries().find((entry) => entry.id === id) ?? null;
+  });
+
+  protected readonly title = titleText;
 
   constructor() {
     // Um Mitternacht beginnt auf der offenen Seite ein neuer Tag.
-    const timer = setInterval(() => this.today.set(localDay()), MINUTE_MS);
+    const timer = setInterval(() => {
+      this.today.set(localDay());
+      this.minute.set(minuteOf(new Date()));
+    }, MINUTE_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     effect(() => {
       const input = this.linkInput()?.nativeElement;
@@ -204,20 +323,114 @@ export class CalendarPane {
   }
 
   protected toggleCalendar(file: VaultFile): void {
-    const document = this.session.workbench()?.document;
-    if (!document) return;
     const hidden = new Set(this.hidden());
     if (!hidden.delete(file.path)) hidden.add(file.path);
     // Pfade, die es nicht mehr gibt, sammeln sich sonst an.
     const known = this.calendars().map(({ file: { path } }) => path);
-    this.subscriptions
-      .updateOptions({ hidden: known.filter((path) => hidden.has(path)) })
-      .catch((error: unknown) => showError(document, 'Die Auswahl ließ sich nicht merken', error));
+    this.keep({ hidden: known.filter((path) => hidden.has(path)) });
   }
 
-  protected createEvent(): void {
+  protected toggleNotes(source: NoteSource): void {
+    const hidden = new Set(this.hiddenNotes());
+    if (!hidden.delete(source)) hidden.add(source);
+    this.keep({ hiddenNotes: NOTE_SOURCES.map(({ id }) => id).filter((id) => hidden.has(id)) });
+  }
+
+  protected showView(view: CalendarMode): void {
+    this.openEntry.set(null);
+    this.view.set(view);
+    this.keep({ view });
+  }
+
+  protected showWeek(day: string): void {
+    this.chosenDay.set(day);
+    this.showView('week');
+  }
+
+  /** Blättert um eine Woche oder einen Monat. */
+  protected turn(direction: 1 | -1): void {
+    this.openEntry.set(null);
+    const day = this.shownDay();
+    this.chosenDay.set(
+      this.view() === 'week' ? addDays(day, 7 * direction) : shiftMonths(day, direction),
+    );
+  }
+
+  protected showToday(): void {
+    this.openEntry.set(null);
+    this.chosenDay.set(null);
+  }
+
+  protected createEvent(draft = newDraft()): void {
     this.linkForm.set(null);
-    this.editing.set({ entry: null, place: null, heading: 'Neuer Termin', draft: newDraft() });
+    this.editing.set({ entry: null, place: null, heading: 'Neuer Termin', draft });
+  }
+
+  /** Legt am angeklickten Tag einen Termin an; ist schon ein Formular offen, rückt es dorthin. */
+  protected pickDay({ day, minute }: DayClick): void {
+    const draft = draftOn(day, minute);
+    const form = this.eventForm();
+    if (form) form.moveTo(day, minute === null ? null : draft.startTime);
+    else this.createEvent(draft);
+  }
+
+  /** Zeigt die Einzelheiten eines Termins neben ihm. */
+  protected showCard({ entry, source }: EntryClick): void {
+    this.openEntry.set(entry.id);
+    // Den Platz neben dem Knopf sucht das CSS über den Anker, den `source` setzt.
+    this.card()?.nativeElement.showPopover?.({ source });
+  }
+
+  protected closeCard(): void {
+    this.card()?.nativeElement.hidePopover?.();
+    if (this.view() !== 'list') this.openEntry.set(null);
+  }
+
+  /** Ein Klick daneben oder Escape schließt die Karte; dabei kann schon die nächste offen sein. */
+  protected cardToggled(card: HTMLElement, event: ToggleEvent): void {
+    if (event.newState === 'closed' && !card.matches(':popover-open')) this.closeCard();
+  }
+
+  protected openNote({ file, event }: NoteClick): void {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    this.navigation.followFile(file.path, event);
+  }
+
+  protected openLink({ path, isFolder }: NoteLink, event: MouseEvent): void {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    if (!isFolder) {
+      this.navigation.followFile(path, event);
+      return;
+    }
+    const opened = this.session.workspace()?.showFolder(path, Keymap.isModEvent(event));
+    void opened?.catch((error: unknown) => this.session.error.set(describeError(error)));
+  }
+
+  /** Wohin ein Termin aus den Notizen führt: zur Mitschrift und zum Fach. */
+  protected linksOf({ note }: AgendaEntry): NoteLink[] {
+    if (!note) return [];
+    const links: NoteLink[] = [];
+    if (note.lessonNotes) {
+      links.push({ label: 'Mitschrift öffnen', path: note.lessonNotes, isFolder: false });
+    }
+    // Seiten von Ordnern gibt es nur in der neuen Oberfläche.
+    if (this.session.workbench()?.appearance.usesNewDesign) {
+      links.push({ label: 'Fach öffnen', path: note.folder, isFolder: true });
+      return links;
+    }
+    const vault = this.session.vault();
+    const folder = note.folder === '/' ? vault?.root : vault?.getEntry(note.folder);
+    const dates = folder instanceof VaultFolder ? vault?.getFile(lessonNotePath(folder)) : null;
+    if (dates) links.push({ label: 'Termine öffnen', path: dates.path, isFolder: false });
+    return links;
+  }
+
+  private keep(options: Record<string, unknown>): void {
+    const document = this.session.workbench()?.document;
+    if (!document) return;
+    this.subscriptions
+      .updateOptions(options)
+      .catch((error: unknown) => showError(document, 'Die Auswahl ließ sich nicht merken', error));
   }
 
   /** Fragt bei Serien, ob nur dieser Tag oder alle gemeint sind. */
@@ -290,6 +503,9 @@ export class CalendarPane {
     event: MouseEvent,
     run: (place: EventPlace, isSeries: boolean) => unknown,
   ): void {
+    if (!file) return;
+    // Karte und Menü lägen sonst übereinander.
+    this.closeCard();
     const { uid, recurrence, recurring } = occurrence;
     const icons = this.session.workbench()?.icons;
     if (!recurring || recurrence === null) {
@@ -329,6 +545,7 @@ export class CalendarPane {
     if (this.hidden().has(file.path)) this.toggleCalendar(file);
     while (this.endDay() <= day) this.showLater();
     while (this.firstDay() > day) this.showEarlier();
+    this.chosenDay.set(day);
   }
 
   protected refresh(): void {
@@ -415,13 +632,6 @@ export class CalendarPane {
   }
 }
 
-function midnight(day: string): Date {
-  return new Date(`${day}T00:00`);
-}
-
-/** Derselbe Tag einige Monate später oder früher; den 31. gibt es nicht überall. */
-function shiftMonths(day: string, months: number): string {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  const lastDay = new Date(year, month + months, 0).getDate();
-  return localDay(new Date(year, month - 1 + months, Math.min(date, lastDay)));
+function textSet(value: unknown): ReadonlySet<string> {
+  return new Set(Array.isArray(value) ? value.filter((each) => typeof each === 'string') : []);
 }

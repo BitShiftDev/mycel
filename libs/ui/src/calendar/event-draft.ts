@@ -25,6 +25,22 @@ export function newDraft(now = new Date()): EventDraft {
   };
 }
 
+/** Ein leerer Termin an einem Tag, eine Stunde lang; ohne Uhrzeit heute bald und sonst ab 9 Uhr. */
+export function draftOn(day: string, minute: number | null, now = new Date()): EventDraft {
+  // Nach 23 Uhr läge die nächste volle Stunde schon am nächsten Tag.
+  if (minute === null && day === localDay(now) && now.getHours() < 23) return newDraft(now);
+  const start = new Date(`${day}T00:00`);
+  start.setMinutes(minute ?? 9 * 60);
+  const end = new Date(start.getTime() + HOUR_MS);
+  return {
+    ...newDraft(now),
+    startDay: day,
+    startTime: clock(start),
+    endDay: localDay(end),
+    endTime: clock(end),
+  };
+}
+
 /** Was am Termin noch nicht stimmt; leer, wenn er sich speichern lässt. */
 export function draftProblem(draft: EventDraft): string {
   const { title, allDay, startDay, startTime, endDay, endTime, until } = draft;

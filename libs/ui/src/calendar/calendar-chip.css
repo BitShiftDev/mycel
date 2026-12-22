@@ -1,0 +1,71 @@
+.mycel-calendar .mycel-calendar-chip {
+  display: flex;
+  justify-content: flex-start;
+  gap: 5px;
+  height: auto;
+  min-width: 0;
+  padding: 2px 6px;
+  overflow: hidden;
+  border: none;
+  border-inline-start: 3px solid var(--mycel-calendar-color);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--mycel-calendar-color) 14%, var(--background-primary));
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--mycel-calendar-color) 28%, var(--background-primary));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text-normal);
+    outline-offset: -2px;
+  }
+}
+
+.mycel-calendar .mycel-calendar-chip.mod-lesson {
+  border: 1px solid var(--mycel-calendar-color);
+  border-inline-start-width: 3px;
+  background: var(--background-primary);
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--background-modifier-hover);
+  }
+}
+
+/* Klausuren sollen unter allen anderen Terminen auffallen. */
+.mycel-calendar .mycel-calendar-chip.mod-exam {
+  background: var(--mycel-calendar-color);
+  color: var(--background-primary);
+}
+
+.mycel-calendar-chip-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.mycel-calendar-chip-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+
+  .is-cancelled > & {
+    color: var(--text-muted);
+    text-decoration: line-through;
+  }
+}
+
+/* In schmalen Spalten zählt das Fach; dass es eine Vorlesung ist, zeigt der Rahmen. */
+@container (max-width: 860px) {
+  .mod-lesson > .mycel-calendar-chip-time {
+    display: none;
+  }
+}

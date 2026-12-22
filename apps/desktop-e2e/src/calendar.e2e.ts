@@ -215,3 +215,90 @@ test('Eigene Termine lassen sich eintragen, ändern und löschen', async ({
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/** Woche und Monat in der echten App: Klick auf eine Stunde, Karte neben dem Termin, Notizen. */
+test('Woche und Monat zeigen Termine und Notizen und legen Termine an', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-calendar-'));
+  try {
+    const vaultRoot = path.join(root, 'Vault');
+    const module = path.join(vaultRoot, 'Hydrologie');
+    await mkdir(path.join(vaultRoot, '.mycel'), { recursive: true });
+    await mkdir(module);
+    await writeFile(
+      path.join(vaultRoot, '.mycel/appearance.json'),
+      JSON.stringify({ mycelDesign: 'mycel' }),
+    );
+    const isoToday = day(0).replace(/(....)(..)(..)/, '$1-$2-$3');
+    await writeFile(path.join(vaultRoot, `${isoToday}.md`), 'Heute war Regen.\n');
+    const germanToday = isoToday.split('-').reverse().join('.');
+    await writeFile(
+      path.join(module, 'Termine.md'),
+      `---\nklausur: ${germanToday}\n---\n\n| Termin | Datum | Thema |\n| --- | --- | --- |\n| 1 | | Moore |\n`,
+    );
+    await app.evaluate(({ BrowserWindow, dialog }, folder) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [folder],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, vaultRoot);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+
+    const calendar = window.locator('.mod-root .mycel-calendar');
+    const chips = calendar.locator('.mycel-calendar-chip');
+    await calendar.getByRole('button', { name: 'Woche', exact: true }).click();
+    await expect(chips).toHaveText(['KlausurHydrologie']);
+
+    // 46 Pixel je Stunde, die Woche beginnt um 8 Uhr.
+    await calendar
+      .locator('.mycel-calendar-hours-day.is-today')
+      .click({ position: { x: 30, y: 46 * 2 + 30 } });
+    await expect(calendar.getByLabel('Titel')).toBeFocused();
+    await expect(calendar.getByLabel('Tag des Beginns')).toHaveValue(isoToday);
+    await expect(calendar.getByLabel('Uhrzeit des Beginns')).toHaveValue('10:30');
+    await calendar.getByLabel('Titel').fill('Lerngruppe');
+    await calendar.getByLabel('Wiederholen').selectOption('Täglich');
+    await calendar.getByLabel('Letzter Tag').fill(isoToday);
+    await calendar.getByLabel('Titel').press('Enter');
+
+    const group = chips.filter({ hasText: 'Lerngruppe' });
+    await expect(group).toHaveCount(1);
+    const card = calendar.locator('.mycel-calendar-card');
+    await group.click();
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('10:30–11:30');
+    const [chipBox, cardBox] = [await group.boundingBox(), await card.boundingBox()];
+    const gap = Math.max(
+      cardBox!.x - (chipBox!.x + chipBox!.width),
+      chipBox!.x - (cardBox!.x + cardBox!.width),
+    );
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(20);
+    await window.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    await expect(group).toHaveAttribute('aria-expanded', 'false');
+
+    await calendar.getByRole('button', { name: 'Monat', exact: true }).click();
+    await group.click();
+    await card.getByRole('button', { name: 'Löschen' }).click();
+    await window.locator('.menu-item', { hasText: 'Ganze Serie' }).click();
+    await expect(group).toHaveCount(0);
+
+    await chips.filter({ hasText: 'Klausur' }).click();
+    await card.getByRole('button', { name: 'Fach öffnen' }).click();
+    await expect(window.locator('.mycel-folder-main')).toContainText('Moore');
+
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+    await expect(calendar.locator('.mycel-calendar-week').first()).toBeVisible();
+    await calendar.getByRole('button', { name: /^Tagesnotiz vom/ }).click();
+    await expect(window.locator('.workspace-split.mod-root')).toContainText('Heute war Regen.');
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
