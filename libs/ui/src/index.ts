@@ -116,7 +116,7 @@ export {
   slashCommandsPlugin,
 } from './slash-commands/slash-commands-plugin';
 export { conflictsPlugin, SHOW_CONFLICTS_COMMAND } from './sync/conflicts-plugin';
-export { SYNC_COMMAND, syncPlugin } from './sync/sync-plugin';
+export { SYNC_COMMAND, SYNC_SETUP_COMMAND, syncPlugin } from './sync/sync-plugin';
 export { SWITCHER_COMMAND, switcherPlugin } from './switcher/switcher-plugin';
 export { SplitPane } from './workspace/split-pane';
 export { TAG_VIEW_TYPE, tagPanePlugin } from './tags/tag-pane-plugin';

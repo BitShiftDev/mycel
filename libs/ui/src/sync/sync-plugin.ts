@@ -8,6 +8,7 @@ import { SyncController } from './sync-controller';
 import { SyncSettingTab } from './sync-setting-tab';
 
 export const SYNC_COMMAND = 'sync:run';
+export const SYNC_SETUP_COMMAND = 'sync:setup';
 
 /** Knopf in der Ribbon-Leiste und Stand in der Statusleiste; `run` für Klicks auf beide. */
 function addControls({ workbench, disposables }: CorePluginContext, run: () => void) {
@@ -64,6 +65,21 @@ export const syncPlugin: CorePlugin = (() => {
         reportCloseProgress: () => bridge.reportCloseProgress?.(),
       });
       controller = active;
+      const showControls = () => {
+        if (render || controller !== active) return;
+        render = addControls(context, () => active.run());
+        render(...status);
+      };
+      const loadSetup = async () =>
+        (await import('./sync-setup-actions')).createSyncSetupActions({
+          workbench,
+          vaultName: info.name,
+          invoke: bridge.invoke,
+          onConnected: (address) => {
+            showControls();
+            void active.connected(address);
+          },
+        });
       // Nur nachsehen, ob es ein Repository gibt; Git selbst läuft hier nicht.
       const hasRepository = async () => (await vault.adapter.stat('.git')) !== null;
 
@@ -77,9 +93,17 @@ export const syncPlugin: CorePlugin = (() => {
         }),
       );
       disposables.add(
+        workbench.commands.register({
+          id: SYNC_SETUP_COMMAND,
+          name: 'Vault mit einem Git-Repository verbinden …',
+          icon: 'refresh-cw',
+          run: () => void loadSetup().then((setup) => setup.connect()),
+        }),
+      );
+      disposables.add(
         workbench.settingTabs.add(
           new SyncSettingTab(document, {
-            hasRepository: () => hasRepository().catch(() => false),
+            loadSetup,
             isAutomatic: () => active.isAutomatic,
             setAutomatic: (value) => active.setAutomatic(value),
           }),
@@ -87,9 +111,7 @@ export const syncPlugin: CorePlugin = (() => {
       );
       void hasRepository()
         .then((isRepository) => {
-          if (!isRepository || controller !== active) return;
-          render = addControls(context, () => active.run());
-          render(...status);
+          if (isRepository) showControls();
         })
         .catch((error: unknown) => console.error('Git-Repository nicht prüfbar:', error));
       disposables.add(() => {

@@ -12,8 +12,10 @@ import { saveOpenViews } from '../session/save-open-views';
 import { waitForSync } from './closing-sync';
 import { showConflicts } from './show-conflicts';
 import type { SyncConsent } from './sync-consent';
-import { describeConflicts, describeKept, describeReport, describeSkipped } from './sync-messages';
 import { SyncSchedule } from './sync-schedule';
+
+/** Texte zum Ergebnis; sie laden erst mit dem ersten Abgleich, um das Startbundle zu schonen. */
+type SyncMessages = typeof import('./sync-messages');
 
 /** Länger als üblich: Wer auf einen Fehler wartet, schaut nicht immer gerade hin. */
 const LONG_NOTICE_MS = 15_000;
@@ -99,6 +101,21 @@ export class SyncController {
     if (this.canRun) void this.sync('manual');
   }
 
+  /**
+   * Der Vault ist frisch verbunden. Der Assistent hat `address` gezeigt und gesagt, was dorthin
+   * geht; nur wenn Git wirklich dorthin zeigt, zählt das als Zustimmung.
+   */
+  async connected(address: string): Promise<void> {
+    try {
+      const target = await this.transport.target();
+      if (this.isClosed) return;
+      if (target.address === address) this.options.consent.give(target);
+      await this.sync('manual', true);
+    } catch (error) {
+      if (!this.isClosed) this.showFailure(error, 'manual');
+    }
+  }
+
   /** Schaltet den automatischen Sync um; liefert, was danach gilt. */
   async setAutomatic(value: boolean): Promise<boolean> {
     const { consent, context } = this.options;
@@ -164,9 +181,9 @@ export class SyncController {
   }
 
   /** Ein Abgleich; Fehler zeigt er selbst und wirft nie. */
-  private sync(mode: 'manual' | 'automatic'): Promise<void> {
+  private sync(mode: 'manual' | 'automatic', isNew = false): Promise<void> {
     if (this.running) return this.running;
-    const running = this.attempt(mode)
+    const running = this.attempt(mode, isNew)
       .catch((error: unknown) => {
         if (!this.isClosed) this.showFailure(error, mode);
       })
@@ -178,7 +195,7 @@ export class SyncController {
     return running;
   }
 
-  private async attempt(mode: 'manual' | 'automatic'): Promise<void> {
+  private async attempt(mode: 'manual' | 'automatic', isNew: boolean): Promise<void> {
     const { context, consent, show } = this.options;
     const { workspace } = this;
     if (!workspace) return;
@@ -207,10 +224,12 @@ export class SyncController {
         isCancelled: () => this.isClosed,
         isUnattended: mode === 'automatic',
       });
-      if (!report || this.isClosed) return;
+      if (!report) return;
       isDone = true;
-      this.showReport(workspace, report, mode);
-      if (mode === 'manual' && isFirstTime && !this.isAutomatic) this.offerAutomatic();
+      const messages = await import('./sync-messages');
+      if (this.isClosed) return;
+      this.showReport(workspace, report, mode, messages);
+      if (mode === 'manual' && (isFirstTime || isNew) && !this.isAutomatic) this.offerAutomatic();
       // Nach „Sync angehalten“ hat der Klick das neue Ziel bestätigt.
       if (mode === 'manual' && this.isAutomatic && !this.isFinished) this.schedule.start();
     } catch (error) {
@@ -278,7 +297,12 @@ export class SyncController {
     });
   }
 
-  private showReport(workspace: Workspace, report: SyncReport, mode: 'manual' | 'automatic'): void {
+  private showReport(
+    workspace: Workspace,
+    report: SyncReport,
+    mode: 'manual' | 'automatic',
+    { describeConflicts, describeKept, describeReport, describeSkipped }: SyncMessages,
+  ): void {
     const { context, show } = this.options;
     const { workbench, vault } = context;
     const { document } = workbench;

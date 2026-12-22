@@ -203,6 +203,15 @@ export { normalizeLineEndings, textChanges, type TextChange } from './merge/line
 export { keepMine, mergeText, type MergeResult } from './merge/merge-text';
 export { openConflicts, type OpenConflict } from './merge/open-conflicts';
 export { sideBySide, takeChange, type SideChange, type SideRow } from './merge/side-by-side';
+export { parseRepositoryAddress, type RepositoryAddress } from './sync/repository-address';
+export {
+  IpcVaultSyncSetup,
+  SYNC_SETUP_CHANNELS,
+  type GitHubDeviceCode,
+  type SyncProbe,
+  type SyncSetupStatus,
+  type VaultSyncSetup,
+} from './sync/sync-setup';
 export { syncVault, type SyncOptions, type SyncReport } from './sync/sync-vault';
 export {
   IpcVaultSync,

@@ -10,6 +10,15 @@ const MIN_VERSION = [2, 38] as const;
 /** So lange darf eine Übertragung dauern; danach gilt sie als hängengeblieben. */
 export const NETWORK_TIMEOUT_MS = 15 * 60_000;
 
+/** Einstellung in `.git/config`: Dieser Vault nutzt die Anmeldung bei GitHub in Mycel. */
+export const GITHUB_LOGIN_SETTING = 'mycel.githubLogin';
+
+/**
+ * Einstellung in `.git/config`: Der Vault ist frisch verbunden, und der erste Abgleich darf ihn mit
+ * dem Stand auf dem Server zusammenführen, obwohl beide keinen gemeinsamen Anfang haben.
+ */
+export const JOIN_SETTING = 'mycel.joinHistories';
+
 /** Variablen, die Git in ein anderes Repository oder einen anderen Index lenken würden. */
 const REDIRECTING = [
   'GIT_DIR',
@@ -71,7 +80,11 @@ function gitEnvironment(extra: Readonly<Record<string, string>> = {}): NodeJS.Pr
 export class Git {
   private program: string | null = null;
 
-  constructor(private readonly root: string) {}
+  constructor(
+    private readonly root: string,
+    /** Zugangsdaten für Vaults mit {@link GITHUB_LOGIN_SETTING}. */
+    private readonly gitHubCredentials?: () => Promise<Record<string, string>>,
+  ) {}
 
   /** Wie {@link run}, liefert aber die Ausgabe als Text ohne Umbruch am Ende. */
   async text(args: readonly string[], call: GitCall = {}): Promise<string> {
@@ -148,9 +161,15 @@ export class Git {
     Record<string, string>
   > {
     const { env } = process;
-    const quiet: Record<string, string> = isUnattended ? { GCM_INTERACTIVE: 'never' } : {};
+    const setting = (key: string) => this.text(['config', '--get', key], { okCodes: [0, 1] });
+    const usesGitHubLogin =
+      this.gitHubCredentials !== undefined && (await setting(GITHUB_LOGIN_SETTING)) === 'true';
+    const quiet: Record<string, string> = {
+      ...(isUnattended ? { GCM_INTERACTIVE: 'never' } : {}),
+      ...(usesGitHubLogin ? await this.gitHubCredentials!() : {}),
+    };
     if (env['GIT_SSH_COMMAND'] || env['GIT_SSH'] || env['SSH_ASKPASS']) return quiet;
-    const own = await this.text(['config', '--get', 'core.sshCommand'], { okCodes: [0, 1] });
+    const own = await setting('core.sshCommand');
     return own === ''
       ? { ...quiet, GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=20' }
       : quiet;

@@ -17,6 +17,7 @@ export interface SyncIpcOptions {
   /** Der offene Vault eines Fensters. Der Renderer nennt nie selbst einen Ordner. */
   readonly vaultOf: (senderId: number) => FsVaultAdapter | null;
   readonly creationTimes?: CreationTimes;
+  readonly gitHubCredentials?: () => Promise<Record<string, string>>;
   /** Austauschbar für Tests. */
   readonly create?: (root: string) => VaultSyncTransport;
 }
@@ -29,7 +30,12 @@ export function registerSyncIpc(options: SyncIpcOptions): void {
   const create =
     options.create ??
     ((root: string) =>
-      new GitSync({ root, device: hostname(), creationTimes: options.creationTimes }));
+      new GitSync({
+        root,
+        device: hostname(),
+        creationTimes: options.creationTimes,
+        gitHubCredentials: options.gitHubCredentials,
+      }));
   const running = new WeakMap<FsVaultAdapter, VaultSyncTransport>();
   const syncOf = (senderId: number): VaultSyncTransport => {
     const vault = options.vaultOf(senderId);

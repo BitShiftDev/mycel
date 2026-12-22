@@ -9,11 +9,19 @@ import {
   Workbench,
   Workspace,
 } from '@mycel/api-v2';
-import { SYNC_CHANNELS, SYNC_OFFLINE, WorkspaceLayout, type SyncPrepared } from '@mycel/core';
+import {
+  SYNC_CHANNELS,
+  SYNC_OFFLINE,
+  SYNC_SETUP_CHANNELS,
+  WorkspaceLayout,
+  type SyncPrepared,
+  type SyncProbe,
+  type SyncSetupStatus,
+} from '@mycel/core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFLICTS_VIEW_TYPE } from './show-conflicts';
 import { SYNC_AUTOMATIC_KEY, SYNC_CONSENT_KEY } from './sync-consent';
-import { SYNC_COMMAND, syncPlugin } from './sync-plugin';
+import { SYNC_COMMAND, SYNC_SETUP_COMMAND, syncPlugin } from './sync-plugin';
 
 beforeAll(() => {
   // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
@@ -41,7 +49,41 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
   const steps: unknown[] = [];
   const progress = vi.fn();
   const target = { address: 'https://example.org/notizen.git', branch: 'main' };
+  const setupState = {
+    status: {
+      repository: '.git/HEAD' in files ? 'linked' : 'none',
+      usesGitHubLogin: false,
+      isSignedIn: false,
+    } as SyncSetupStatus,
+    probes: [] as (SyncProbe | Error)[],
+    finishLogin: async () => true,
+    calls: [] as string[],
+  };
+  const invokeSetup = async (channel: string, address: unknown): Promise<unknown> => {
+    const step = channel.replace('mycel:sync-setup:', '');
+    if (step !== 'status') setupState.calls.push(step);
+    switch (channel) {
+      case SYNC_SETUP_CHANNELS.status:
+        return setupState.status;
+      case SYNC_SETUP_CHANNELS.probe: {
+        const probe = setupState.probes.shift()!;
+        if (probe instanceof Error) throw probe;
+        return probe;
+      }
+      case SYNC_SETUP_CHANNELS.connect:
+        target.address = address as string;
+        setupState.status = { ...setupState.status, repository: 'linked' };
+        return undefined;
+      case SYNC_SETUP_CHANNELS.startLogin:
+        return { userCode: 'WDJB-MJHT', verificationUrl: 'https://github.com/login/device' };
+      case SYNC_SETUP_CHANNELS.finishLogin:
+        return setupState.finishLogin();
+      default:
+        return undefined;
+    }
+  };
   const invoke = async (channel: string, options?: unknown): Promise<unknown> => {
+    if (channel.startsWith('mycel:sync-setup:')) return invokeSetup(channel, options);
     if (channel === SYNC_CHANNELS.prepare) steps.push(options);
     calls.push(channel.replace('mycel:sync:', ''));
     if (channel === SYNC_CHANNELS.target) return target;
@@ -81,6 +123,7 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
     progress,
     disposables,
     target,
+    setupState,
     workbench,
     workspace,
     button: () => ribbonEl.querySelector<HTMLElement>('[aria-label="Synchronisieren"]'),
@@ -292,5 +335,102 @@ describe('syncPlugin', () => {
     expect(localStorage.getItem(SYNC_AUTOMATIC_KEY)).toContain('true');
     toggle().click();
     await vi.waitFor(() => expect(localStorage.getItem(SYNC_AUTOMATIC_KEY)).toContain('false'));
+  });
+
+  describe('Vault verbinden', () => {
+    const address = 'https://github.com/name/notizen.git';
+    const modal = () => document.querySelector<HTMLElement>('.mycel-sync-setup');
+    const click = (label: string) =>
+      [...modal()!.querySelectorAll('button')].find((el) => el.textContent === label)!.click();
+    const title = () => modal()?.querySelector('.modal-title')?.textContent;
+    const open = async (probes: (SyncProbe | Error)[]) => {
+      const context = await setup({ 'Notiz.md': '' }, async () => NOTHING);
+      context.setupState.probes = probes;
+      context.workbench.commands.execute(SYNC_SETUP_COMMAND);
+      await vi.waitFor(() => expect(modal()).not.toBeNull());
+      return context;
+    };
+
+    it('meldet Fehler im Dialog, verbindet und zeigt danach Knopf und Stand', async () => {
+      const { button, status, calls, setupState } = await open([
+        new Error("Error invoking remote method 'x': Error: Die Adresse fehlt."),
+        { status: 'ready', address, branch: null },
+      ]);
+      click('Weiter');
+      await vi.waitFor(() =>
+        expect(modal()!.querySelector('[role="alert"]')!.textContent).toBe('Die Adresse fehlt.'),
+      );
+      click('Weiter');
+      await vi.waitFor(() => expect(title()).toBe('Vault hochladen?'));
+      expect(modal()!.textContent).toContain(address);
+      expect(button()).toBeNull();
+      expect(setupState.calls).toEqual(['probe', 'probe']);
+      click('Verbinden und synchronisieren');
+      await vi.waitFor(() => expect(status()?.textContent).toMatch(/^Synchronisiert um /));
+      expect(button()).not.toBeNull();
+      // Der Assistent hat das Ziel gezeigt; dieselbe Frage kommt nicht noch einmal.
+      expect(modal()).toBeNull();
+      expect(confirmButton()).toBeNull();
+      expect(calls).toEqual(['target', 'target', 'prepare', 'apply', 'publish']);
+      expect(notices()[1]).toContain('künftig von selbst');
+    });
+
+    it('führt über Anmeldung und Freigabe bei GitHub', async () => {
+      const browse = vi.spyOn(window, 'open').mockReturnValue(null);
+      const grantUrl = 'https://github.com/apps/mycel/installations/new';
+      const context = await open([
+        { status: 'login' },
+        { status: 'access', repo: 'name/notizen', grantUrl },
+        { status: 'ready', address, branch: 'main' },
+      ]);
+      let confirm: (value: boolean) => void = () => undefined;
+      context.setupState.finishLogin = () => new Promise((resolve) => (confirm = resolve));
+      click('Weiter');
+      await vi.waitFor(() => expect(modal()!.textContent).toContain('WDJB-MJHT'));
+      click('Code kopieren und GitHub öffnen');
+      await vi.waitFor(() =>
+        expect(browse.mock.lastCall?.[0]).toBe('https://github.com/login/device'),
+      );
+      confirm(true);
+      await vi.waitFor(() => expect(title()).toBe('Zugriff freigeben'));
+      click('Auf GitHub freigeben');
+      expect(browse.mock.lastCall?.[0]).toBe(grantUrl);
+      click('Erneut prüfen');
+      await vi.waitFor(() => expect(title()).toBe('Vault zusammenführen?'));
+      expect(context.setupState.calls).not.toContain('connect');
+    });
+
+    it('bricht mit dem Dialog auch die Anmeldung ab und ändert nichts', async () => {
+      const { button, setupState } = await open([{ status: 'login' }]);
+      let confirm: (value: boolean) => void = () => undefined;
+      setupState.finishLogin = () => new Promise((resolve) => (confirm = resolve));
+      click('Weiter');
+      await vi.waitFor(() => expect(modal()!.textContent).toContain('WDJB-MJHT'));
+      click('Abbrechen');
+      await vi.waitFor(() => expect(setupState.calls.at(-1)).toBe('cancel-login'));
+      confirm(false);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(modal()).toBeNull();
+      expect(button()).toBeNull();
+      expect(setupState.calls).not.toContain('connect');
+    });
+
+    it('bietet in den Einstellungen Verbinden, Anmelden und Abmelden an', async () => {
+      const { workbench, setupState } = await setup({}, async () => NOTHING);
+      const tab = workbench.settingTabs.list().find(({ id }) => id === 'sync')!;
+      const labels = () =>
+        [...tab.containerEl.querySelectorAll('button')].map((b) => b.textContent);
+      tab.display();
+      await vi.waitFor(() => expect(labels()).toEqual(['Verbinden …']));
+      setupState.status = { repository: 'linked', usesGitHubLogin: true, isSignedIn: false };
+      tab.display();
+      await vi.waitFor(() => expect(labels()).toEqual(['Anmelden …']));
+      tab.containerEl.querySelector('button')!.click();
+      setupState.status = { ...setupState.status, isSignedIn: true };
+      await vi.waitFor(() => expect(labels()).toEqual(['Abmelden']));
+      expect(modal()).toBeNull();
+      tab.containerEl.querySelector('button')!.click();
+      await vi.waitFor(() => expect(setupState.calls.at(-1)).toBe('logout'));
+    });
   });
 });

@@ -15,7 +15,7 @@ import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isTemporaryName, TEMPORARY_PREFIX, TEMPORARY_SUFFIX } from '../vault/atomic-write';
 import type { CreationTimes } from '../vault/creation-times';
-import { Git, NETWORK_TIMEOUT_MS } from './git';
+import { Git, JOIN_SETTING, NETWORK_TIMEOUT_MS } from './git';
 import { GitError, withoutCredentials } from './git-errors';
 import { mergeContents } from './merge-contents';
 import { checkInside, entryAt, isUntouched, moveIntoPlace, removeFile } from './replace-file';
@@ -49,6 +49,8 @@ export interface GitSyncOptions {
   /** Name dieses Rechners. */
   readonly device: string;
   readonly creationTimes?: CreationTimes | undefined;
+  /** Zugangsdaten aus der Anmeldung bei GitHub in Mycel, als Umgebung für Git. */
+  readonly gitHubCredentials?: (() => Promise<Record<string, string>>) | undefined;
   /** Austauschbar für Tests. */
   readonly maxFileBytes?: number;
 }
@@ -109,7 +111,7 @@ export class GitSync implements VaultSyncTransport {
   private isBusy = false;
 
   constructor(private readonly options: GitSyncOptions) {
-    this.git = new Git(options.root);
+    this.git = new Git(options.root, options.gitHubCredentials);
   }
 
   target(): Promise<SyncTarget> {
@@ -160,7 +162,10 @@ export class GitSync implements VaultSyncTransport {
   publish(options: SyncStepOptions = {}): Promise<'published' | 'outdated'> {
     return this.exclusive(async () => {
       const { place, target, remote } = this.requirePrepared();
-      if (target === null || target === remote) return 'published';
+      if (target === null || target === remote) {
+        await this.endJoining();
+        return 'published';
+      }
       const upstream = place.hasUpstream ? [] : ['--set-upstream'];
       // Mit `--set-upstream` braucht Git den Branch statt des Commits; beide sind hier gleich.
       const source = place.hasUpstream ? target : `refs/heads/${place.branch}`;
@@ -169,6 +174,7 @@ export class GitSync implements VaultSyncTransport {
           ['push', '--porcelain', ...upstream, place.remote, `${source}:${place.remoteRef}`],
           { env: await this.git.networkEnvironment(options), timeout: NETWORK_TIMEOUT_MS },
         );
+        await this.endJoining();
         return 'published';
       } catch (error) {
         if (
@@ -182,6 +188,12 @@ export class GitSync implements VaultSyncTransport {
         throw error;
       }
     });
+  }
+
+  /** Ab jetzt gibt es einen gemeinsamen Stand; fremde Repositorys mischt Mycel nicht mehr dazu. */
+  private async endJoining(): Promise<void> {
+    // 5: Die Einstellung gab es nicht.
+    await this.git.run(['config', '--local', '--unset-all', JOIN_SETTING], { okCodes: [0, 5] });
   }
 
   private requirePrepared(): Prepared {
@@ -235,7 +247,7 @@ export class GitSync implements VaultSyncTransport {
     if (remote === undefined || (remotes.length > 1 && remote !== 'origin')) {
       throw new Error(
         remotes.length === 0
-          ? 'Dieses Git-Repository kennt noch keinen Server. Verbinde es im Terminal mit „git remote add origin <Adresse>“.'
+          ? 'Dieses Git-Repository kennt noch keinen Server. Verbinde es unter „Einstellungen → Synchronisierung“.'
           : 'Dieses Git-Repository kennt mehrere Server. Lege im Terminal mit „git branch --set-upstream-to“ fest, welcher gilt.',
       );
     }
@@ -487,8 +499,12 @@ export class GitSync implements VaultSyncTransport {
     remote: string,
   ): Promise<{ tree: string; conflicts: SyncConflict[]; kept: string[] }> {
     const { git } = this;
+    const isJoining =
+      (await git.text(['config', '--local', '--get', JOIN_SETTING], { okCodes: [0, 1] })) ===
+      'true';
+    const join = isJoining ? ['--allow-unrelated-histories'] : [];
     const result = await git.run(
-      [...MERGE_SETTINGS, 'merge-tree', '--write-tree', '-z', local, remote],
+      [...MERGE_SETTINGS, 'merge-tree', '--write-tree', '-z', ...join, local, remote],
       { okCodes: [0, 1] },
     );
     const parts = result.stdout.toString('utf8').split('\0');
