@@ -33,6 +33,7 @@
     "test:renderer": "ng test --watch=false",
     "test:e2e": "npm run build && node tools/e2e.mjs",
     "test:e2e:headed": "npm run build && node tools/e2e.mjs --headed",
+    "test:update": "npm run build:renderer && node tools/update-test/run.mjs",
     "typecheck": "tsc -p apps/desktop-main/tsconfig.json --noEmit && tsc -p tsconfig.libs.json --noEmit && tsc -p tsconfig.libs.spec.json --noEmit && tsc -p apps/desktop-e2e/tsconfig.json",
     "check:boundaries": "node tools/check-boundaries.mjs",
     "check:colors": "node tools/check-colors.mjs",

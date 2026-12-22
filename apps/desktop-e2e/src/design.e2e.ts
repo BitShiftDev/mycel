@@ -143,6 +143,8 @@ test('Neue Oberfläche ansehen, mit der Navigation arbeiten und zurückwechseln'
     await expect(graph).toBeHidden();
 
     await navigation.getByRole('button', { name: 'Suchen' }).click();
+    // Das Suchfeld wird beim ersten Öffnen nachgeladen; vorher getippte Zeichen kämen nicht an.
+    await expect(window.locator('.mycel-search-field .prompt-input')).toBeFocused();
     await window.keyboard.type('Willkommen');
     await expect(
       window.locator('.mycel-search-field .suggestion-item', { hasText: 'Start' }).first(),

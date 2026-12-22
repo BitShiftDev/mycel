@@ -5,7 +5,12 @@ import { guardWindowClose, type GuardedWindow } from './window-close';
 type ReadyListener = (event: { sender: { id: number } }, report?: CloseReport) => void;
 
 /** Nachbau von Fenster und `ipcMain`; `requestClose` verhält sich wie `window.close()` von außen. */
-function setup(options: { confirmDiscard?: (error: string) => Promise<boolean> } = {}) {
+function setup(
+  options: {
+    confirmDiscard?: (error: string) => Promise<boolean>;
+    onKeepOpen?: () => void;
+  } = {},
+) {
   let ready: ReadyListener | null = null;
   let closeListener: ((event: { preventDefault(): void }) => void) | null = null;
   const sent: string[] = [];
@@ -121,11 +126,13 @@ describe('guardWindowClose', () => {
 
   it('asks before closing when saving failed, and keeps the window on "no"', async () => {
     const confirmDiscard = vi.fn().mockResolvedValue(false);
-    const { requestClose, answer, state, sent } = setup({ confirmDiscard });
+    const onKeepOpen = vi.fn();
+    const { requestClose, answer, state, sent } = setup({ confirmDiscard, onKeepOpen });
     requestClose();
 
     answer({ error: 'Platte voll' });
     await vi.waitFor(() => expect(confirmDiscard).toHaveBeenCalledWith('Platte voll'));
+    await vi.waitFor(() => expect(onKeepOpen).toHaveBeenCalledOnce());
 
     expect(state.closed).toBe(0);
     // Der nächste Versuch beginnt von vorn.

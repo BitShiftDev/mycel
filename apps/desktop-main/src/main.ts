@@ -15,8 +15,10 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
-import { UpdateChecker } from './app-update/update-checker';
+import { AppImageTarget } from './app-update/appimage-target';
+import { UpdateChecker, type UpdateFetch } from './app-update/update-checker';
 import { registerUpdateIpc } from './app-update/update-ipc';
+import { UpdateInstaller } from './app-update/update-installer';
 import { UPDATE_KEYS } from './app-update/update-signature';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
@@ -91,6 +93,9 @@ let quitRequested = false;
  */
 let mainWindow: BrowserWindow | null = null;
 
+/** Lädt neue Versionen und setzt sie beim Beenden ein. */
+let updateInstaller: UpdateInstaller | null = null;
+
 function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -128,6 +133,10 @@ function createMainWindow(): BrowserWindow {
         cancelId: 0,
       });
       return response === 1;
+    },
+    onKeepOpen: () => {
+      quitRequested = false;
+      updateInstaller?.unschedule();
     },
   });
   // Cmd+Q und Beenden über das Menü brechen ab, wenn ein Fenster das Schließen anhält; nach dem
@@ -322,20 +331,45 @@ function start(): void {
     }),
   });
 
-  // Hinweis auf neue Versionen (Bauplan 9.2, Zeile 6): höchstens einmal am Tag die öffentliche
-  // Release-Liste und die signierte Update-Datei einer neueren Version, kein Paket. Ohne Angabe nur in Paketen an, nicht in `npm run dev` und Tests.
+  // Neue Versionen (Bauplan 9.2, Zeile 6): beim Start höchstens einmal am Tag die öffentliche
+  // Release-Liste und die signierte Update-Datei einer neueren Version. Ein Paket lädt Mycel nur
+  // auf Klick. Ohne Angabe fragt es nur in Paketen, nicht in `npm run dev` und Tests.
+  const updateFetch: UpdateFetch = (url, init) => net.fetch(url, init);
+  const checker = new UpdateChecker({
+    filePath: path.join(app.getPath('userData'), 'update-check.json'),
+    fetch: updateFetch,
+    currentVersion: app.getVersion(),
+    keys: UPDATE_KEYS,
+    platform: process.platform,
+    arch: process.arch,
+    enabledByDefault:
+      updateCheckDefault === 'on' || (updateCheckDefault !== 'off' && app.isPackaged),
+  });
+  const installer = new UpdateInstaller({
+    checker,
+    fetch: updateFetch,
+    target:
+      process.platform === 'linux' && app.isPackaged
+        ? AppImageTarget.detect({
+            env: process.env,
+            execPath: process.execPath,
+            args: process.argv.slice(1),
+            pid: process.pid,
+            ppid: process.ppid,
+          })
+        : null,
+    outcomePath: path.join(app.getPath('userData'), 'update-install.json'),
+    currentVersion: app.getVersion(),
+  });
+  updateInstaller = installer;
   registerUpdateIpc({
     ipcMain,
-    checker: new UpdateChecker({
-      filePath: path.join(app.getPath('userData'), 'update-check.json'),
-      fetch: (url, init) => net.fetch(url, init),
-      currentVersion: app.getVersion(),
-      keys: UPDATE_KEYS,
-      platform: process.platform,
-      arch: process.arch,
-      enabledByDefault:
-        updateCheckDefault === 'on' || (updateCheckDefault !== 'off' && app.isPackaged),
-    }),
+    checker,
+    installer,
+    send: (channel, state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, state);
+    },
+    quit: () => app.quit(),
   });
 
   // `window.electron.remote` der Plugins, auf eine feste Liste von Aufrufen beschränkt.
@@ -355,6 +389,14 @@ function start(): void {
 
   app.on('before-quit', () => {
     quitRequested = true;
+  });
+
+  // Alle Fenster sind zu und haben gesichert: Erst jetzt ersetzt Mycel sich, wenn man das wollte.
+  app.on('will-quit', (event) => {
+    const pending = installer.beforeExit();
+    if (!pending) return;
+    event.preventDefault();
+    void pending.finally(() => app.quit());
   });
 
   app.on('window-all-closed', () => {

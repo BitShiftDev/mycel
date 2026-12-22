@@ -18,7 +18,8 @@ import {
   type RejectedUpdate,
   type UpdateCandidate,
   type UpdateCheckError,
-  type UpdateState,
+  type UpdateCheckState,
+  type UpdatePackage,
 } from '@mycel/core';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -28,7 +29,7 @@ import { readSignedManifest, type UpdateKey } from './update-signature';
 /** `fetch` des Main-Prozesses, in Electron `net.fetch` (Proxy und Zertifikate von Chromium). */
 export type UpdateFetch = (
   url: string,
-  init: { method: 'GET'; headers: Record<string, string> },
+  init: { method: 'GET'; headers: Record<string, string>; signal?: AbortSignal },
 ) => Promise<Response>;
 
 const API_HEADERS = {
@@ -37,7 +38,7 @@ const API_HEADERS = {
   'User-Agent': 'Mycel',
 };
 
-const DOWNLOAD_HEADERS = { Accept: 'application/octet-stream', 'User-Agent': 'Mycel' };
+export const DOWNLOAD_HEADERS = { Accept: 'application/octet-stream', 'User-Agent': 'Mycel' };
 
 /** 30 Releases sind wenige Kilobyte; mehr spricht nicht für die Antwort von GitHub. */
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -66,14 +67,54 @@ const EMPTY: StoredState = {
   error: null,
 };
 
-class CheckFailure extends Error {
+export class CheckFailure extends Error {
   constructor(readonly detail: UpdateCheckError) {
     super(detail.code);
   }
 }
 
-function messageOf(error: unknown): string {
+/** Ein Paket, dessen Größe und Prüfsumme aus einer eben geprüften Update-Datei stammen. */
+export interface VerifiedPackage extends UpdatePackage {
+  readonly version: string;
+  readonly tag: string;
+}
+
+export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Fragt GitHub; `net.fetch` folgt Umleitungen selbst, die Antwort muss trotzdem von dort kommen.
+ * @throws CheckFailure
+ */
+export async function requestGitHub(
+  fetch: UpdateFetch,
+  url: string,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(url, { method: 'GET', headers, ...(signal ? { signal } : {}) });
+  } catch (error) {
+    throw new CheckFailure({ code: 'network', message: messageOf(error) });
+  }
+  if (response.url && !isGitHubHostUrl(response.url)) {
+    throw new CheckFailure({
+      code: 'unexpected',
+      message: `Antwort von ${new URL(response.url).hostname} statt von GitHub.`,
+    });
+  }
+  const remaining = response.headers.get('x-ratelimit-remaining');
+  if (response.status === 429 || (response.status === 403 && remaining === '0')) {
+    const reset = Number(response.headers.get('x-ratelimit-reset'));
+    throw new CheckFailure({
+      code: 'rate-limited',
+      resetAt: Number.isFinite(reset) && reset > 0 ? reset * 1000 : null,
+    });
+  }
+  if (!response.ok) throw new CheckFailure({ code: 'http', status: response.status });
+  return response;
 }
 
 export interface UpdateCheckerOptions {
@@ -101,25 +142,25 @@ export interface UpdateCheckerOptions {
  * Release-Liste des Projekts auf GitHub höchstens einmal am Tag ab und merkt sich das Ergebnis im
  * Profil, nicht im Vault, damit ein Neuladen des Fensters oder ein Neustart nicht erneut fragt.
  * Von einer neueren Version lädt es nur die signierte Update-Datei und prüft sie; auf eine Version
- * mit ungültiger Signatur weist Mycel nicht hin. Pakete lädt es nicht, der Renderer zeigt einen
- * Hinweis mit Link zur Seite des Release.
+ * mit ungültiger Signatur weist Mycel nicht hin. Pakete lädt erst der `UpdateInstaller`.
  *
  * Das gemerkte Ergebnis ist nur zum Anzeigen: `update-check.json` kann jedes Programm mit den
- * Rechten des Nutzers ändern. Vor einer Installation muss die Update-Datei neu geladen und geprüft
- * werden.
+ * Rechten des Nutzers ändern. Für eine Installation zählt nur {@link latestPackage}.
  */
 export class UpdateChecker {
   private readonly now: () => number;
   private stored: StoredState | null = null;
   private loading: Promise<StoredState> | null = null;
-  private running: Promise<UpdateState> | null = null;
+  private running: Promise<UpdateCheckState> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Ergebnis der letzten Abfrage in diesem Lauf; steht mit Absicht nie in der Datei. */
+  private verified: VerifiedPackage | null = null;
 
   constructor(private readonly options: UpdateCheckerOptions) {
     this.now = options.now ?? Date.now;
   }
 
-  async status(): Promise<UpdateState> {
+  async status(): Promise<UpdateCheckState> {
     return this.view(await this.load());
   }
 
@@ -128,7 +169,7 @@ export class UpdateChecker {
    * Antwort mindestens einen Tag her); sonst bleibt es beim gemerkten Stand. Gleichzeitige Aufrufe
    * teilen sich eine Anfrage.
    */
-  async check(force: boolean): Promise<UpdateState> {
+  async check(force: boolean): Promise<UpdateCheckState> {
     const state = this.view(await this.load());
     if (!force && !isUpdateCheckDue(state, this.now())) return state;
     this.running ??= this.query().finally(() => {
@@ -137,21 +178,34 @@ export class UpdateChecker {
     return this.running;
   }
 
-  async setEnabled(enabled: boolean): Promise<UpdateState> {
+  /**
+   * Fragt GitHub jetzt und liefert das Paket der neuesten Version für dieses System, wenn dessen
+   * Update-Datei gültig signiert ist. Ein zurückgezogenes Release gibt es danach nicht mehr.
+   */
+  async latestPackage(): Promise<{
+    readonly state: UpdateCheckState;
+    readonly package: VerifiedPackage | null;
+  }> {
+    const state = await this.check(true);
+    return { state, package: state.error ? null : this.verified };
+  }
+
+  async setEnabled(enabled: boolean): Promise<UpdateCheckState> {
     await this.load();
     this.stored = { ...(this.stored ?? EMPTY), enabled };
     await this.persist();
     return this.view(this.stored);
   }
 
-  async markNotified(version: string): Promise<UpdateState> {
+  async markNotified(version: string): Promise<UpdateCheckState> {
     await this.load();
     this.stored = { ...(this.stored ?? EMPTY), notified: version };
     await this.persist();
     return this.view(this.stored);
   }
 
-  private async query(): Promise<UpdateState> {
+  private async query(): Promise<UpdateCheckState> {
+    this.verified = null;
     try {
       const candidate = pickAvailableUpdate(this.options.currentVersion, await this.fetchList());
       const outcome = candidate
@@ -192,8 +246,9 @@ export class UpdateChecker {
     const hasManifest = assets.includes(UPDATE_MANIFEST_NAME);
     const hasSignature = assets.includes(UPDATE_SIGNATURE_NAME);
     if (!hasManifest && !hasSignature) {
-      return { available: { ...update, signature: 'missing' }, rejected: null };
+      return { available: { ...update, signature: 'missing', size: null }, rejected: null };
     }
+    let size: number | null = null;
     try {
       if (!hasManifest || !hasSignature) throw new UpdateRejected('incomplete');
       const manifest = readSignedManifest(
@@ -201,13 +256,15 @@ export class UpdateChecker {
         await this.download(update.tag, UPDATE_SIGNATURE_NAME, UPDATE_SIGNATURE_LIMIT),
         this.options.keys,
       );
-      selectUpdatePackage(manifest, {
+      const file = selectUpdatePackage(manifest, {
         current: this.options.currentVersion,
         highestSeen: this.stored?.highestSeen ?? null,
         release: version,
         platform: this.options.platform,
         arch: this.options.arch,
       });
+      this.verified = { ...file, version, tag: update.tag };
+      size = file.size;
     } catch (error) {
       if (!(error instanceof UpdateRejected)) throw error;
       if (error.reason !== 'platform') {
@@ -216,7 +273,7 @@ export class UpdateChecker {
       // Echt, nur ohne Paket für dieses System (macOS): Der Hinweis mit Link hilft weiter.
     }
     return {
-      available: { ...update, signature: 'valid' },
+      available: { ...update, signature: 'valid', size },
       rejected: null,
       highestSeen: version,
     };
@@ -224,14 +281,18 @@ export class UpdateChecker {
 
   /** Lädt eine der beiden kleinen Dateien; zu große gelten als nicht echt. */
   private async download(tag: string, name: string, limit: number): Promise<Uint8Array> {
-    const response = await this.request(releaseFileUrl(tag, name), DOWNLOAD_HEADERS);
+    const response = await requestGitHub(
+      this.options.fetch,
+      releaseFileUrl(tag, name),
+      DOWNLOAD_HEADERS,
+    );
     const bytes = await this.read(response, limit);
     if (!bytes) throw new UpdateRejected('format');
     return bytes;
   }
 
   private async fetchList() {
-    const response = await this.request(PROJECT_RELEASES_API, API_HEADERS);
+    const response = await requestGitHub(this.options.fetch, PROJECT_RELEASES_API, API_HEADERS);
     const bytes = await this.read(response, MAX_RESPONSE_BYTES);
     if (!bytes) throw new CheckFailure({ code: 'unexpected', message: 'Antwort ist zu groß.' });
     try {
@@ -250,37 +311,11 @@ export class UpdateChecker {
     }
   }
 
-  /** Fragt GitHub; `net.fetch` folgt Umleitungen selbst, die Antwort muss trotzdem von dort kommen. */
-  private async request(url: string, headers: Record<string, string>): Promise<Response> {
-    let response: Response;
-    try {
-      response = await this.options.fetch(url, { method: 'GET', headers });
-    } catch (error) {
-      throw new CheckFailure({ code: 'network', message: messageOf(error) });
-    }
-    if (response.url && !isGitHubHostUrl(response.url)) {
-      throw new CheckFailure({
-        code: 'unexpected',
-        message: `Antwort von ${new URL(response.url).hostname} statt von GitHub.`,
-      });
-    }
-    const remaining = response.headers.get('x-ratelimit-remaining');
-    if (response.status === 429 || (response.status === 403 && remaining === '0')) {
-      const reset = Number(response.headers.get('x-ratelimit-reset'));
-      throw new CheckFailure({
-        code: 'rate-limited',
-        resetAt: Number.isFinite(reset) && reset > 0 ? reset * 1000 : null,
-      });
-    }
-    if (!response.ok) throw new CheckFailure({ code: 'http', status: response.status });
-    return response;
-  }
-
   /**
    * Der Stand für den Renderer. Eine gemerkte Version, die nicht mehr neuer ist (man hat
    * inzwischen aktualisiert), fällt weg.
    */
-  private view(stored: StoredState): UpdateState {
+  private view(stored: StoredState): UpdateCheckState {
     const current = this.options.currentVersion;
     const ifNewer = <T extends { readonly version: string }>(update: T | null): T | null =>
       update && compareVersions(update.version, current) > 0 ? update : null;

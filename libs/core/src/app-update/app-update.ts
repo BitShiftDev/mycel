@@ -1,13 +1,17 @@
 import { PROJECT_REPOSITORY } from '../app-info/app-info';
+import { parseUpdateInstallState, type UpdateInstallState } from './update-install';
 import type { UpdateRejection } from './update-manifest';
 
 /**
  * Hinweis auf neue Versionen von Mycel (Bauplan 9.2, Zeile 6): IPC-Vertrag, Vergleich von
  * Versionen und Auswahl des passenden Release aus der öffentlichen Release-Liste des Repos.
  *
- * Mycel installiert dabei nichts; der Hinweis verlinkt nur die Seite des Release. Hängt eine
- * signierte Update-Datei am Release (`update-manifest.ts`), muss sie gültig sein, sonst weist Mycel
- * nicht auf die Version hin.
+ * Hängt eine signierte Update-Datei am Release (`update-manifest.ts`), muss sie gültig sein, sonst
+ * weist Mycel nicht auf die Version hin. Laden und installieren (`update-install.ts`) lässt sich nur
+ * eine signierte Version und nur auf Klick; sonst verlinkt der Hinweis die Seite des Release.
+ *
+ * Kein Kanal nimmt Adresse, Pfad oder Version an: Ein Plugin kann höchstens auslösen, was auch ein
+ * Klick auslöst.
  */
 export const UPDATE_CHANNELS = {
   /** Renderer → Main: liefert {@link UpdateState}, ohne GitHub anzufragen. */
@@ -21,6 +25,21 @@ export const UPDATE_CHANNELS = {
   setEnabled: 'mycel:update:set-enabled',
   /** Renderer → Main: Version, auf die der Hinweis schon hingewiesen hat. */
   markNotified: 'mycel:update:mark-notified',
+  /** Renderer → Main: lädt und prüft die neueste Version. Antwortet sofort, siehe {@link changed}. */
+  download: 'mycel:update:download',
+  /** Renderer → Main: bricht den Download ab und löscht das Geladene. */
+  cancelDownload: 'mycel:update:cancel-download',
+  /** Renderer → Main: sichern, schließen, installieren, neu starten. */
+  installNow: 'mycel:update:install-now',
+  /** Renderer → Main: installieren, wenn man Mycel das nächste Mal beendet. */
+  installOnQuit: 'mycel:update:install-on-quit',
+  /**
+   * Renderer → Main: Die Oberfläche steht. Damit gilt der Start als gelungen, und die Sicherung der
+   * alten Version entfällt. Antwort: `UpdateOutcome` des letzten Beendens oder `null`.
+   */
+  started: 'mycel:update:started',
+  /** Main → Renderer: neuer {@link UpdateState}, etwa Fortschritt beim Laden. */
+  changed: 'mycel:update:changed',
 } as const;
 
 /** Höchstens eine Abfrage beim Start je Tag. */
@@ -47,10 +66,12 @@ export interface AvailableUpdate {
    * ungültige Signatur steht nie hier, sondern in {@link UpdateState.rejected}.
    */
   readonly signature: 'valid' | 'missing';
+  /** Größe des Pakets für dieses System in Bytes; `null` ohne ein solches Paket. */
+  readonly size: number | null;
 }
 
 /** Ein passendes Release, dessen Update-Datei noch zu prüfen ist. */
-export interface UpdateCandidate extends Omit<AvailableUpdate, 'signature'> {
+export interface UpdateCandidate extends Omit<AvailableUpdate, 'signature' | 'size'> {
   /** Namen der Dateien am Release. */
   readonly assets: readonly string[];
 }
@@ -82,7 +103,11 @@ export interface UpdateState {
   readonly notified: string | null;
   /** Fehler der letzten Abfrage, `null` nach Erfolg. */
   readonly error: UpdateCheckError | null;
+  readonly install: UpdateInstallState;
 }
+
+/** Der Teil von {@link UpdateState}, den die Suche allein kennt. */
+export type UpdateCheckState = Omit<UpdateState, 'install'>;
 
 interface SemVer {
   readonly major: number;
@@ -278,6 +303,7 @@ export function parseUpdateState(value: unknown): UpdateState {
           url: available['url'],
           prerelease: available['prerelease'] === true,
           signature: available['signature'] === 'valid' ? 'valid' : 'missing',
+          size: typeof available['size'] === 'number' ? available['size'] : null,
         }
       : null;
   const rejected = record['rejected'] as Record<string, unknown> | null | undefined;
@@ -293,7 +319,19 @@ export function parseUpdateState(value: unknown): UpdateState {
         : null,
     notified: typeof record['notified'] === 'string' ? record['notified'] : null,
     error: error && typeof error['code'] === 'string' ? (error as UpdateCheckError) : null,
+    install: parseUpdateInstallState(record['install']),
   };
+}
+
+/** Ob Mycel die gefundene Version selbst laden kann; sonst bleibt der Link zum Release. */
+export function canDownloadUpdate(state: UpdateState): state is UpdateState & {
+  readonly available: AvailableUpdate & { readonly size: number };
+} {
+  return (
+    state.install.phase === 'idle' &&
+    state.available?.signature === 'valid' &&
+    state.available.size !== null
+  );
 }
 
 function formatTime(timestamp: number): string {

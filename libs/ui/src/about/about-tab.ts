@@ -7,7 +7,15 @@ import {
   setMascotPose,
   type SettingTabContribution,
 } from '@mycel/api-v2';
-import { describeSystem, PROJECT_URL, type AppInfo, type UpdateState } from '@mycel/core';
+import {
+  canDownloadUpdate,
+  describeSystem,
+  formatMegabytes,
+  PROJECT_URL,
+  type AppInfo,
+  type Unsubscribe,
+  type UpdateState,
+} from '@mycel/core';
 import { describeUpdateState } from '../app-update/app-updates';
 
 /** Der Teil von `AppUpdates`, den der Tab braucht. */
@@ -16,6 +24,11 @@ export interface AboutTabUpdates {
   checkNow(): Promise<UpdateState | null>;
   setEnabled(enabled: boolean): Promise<UpdateState | null>;
   openRelease(url: string): void;
+  download(): Promise<UpdateState | null>;
+  cancelDownload(): Promise<UpdateState | null>;
+  installNow(): Promise<UpdateState | null>;
+  installOnQuit(): Promise<UpdateState | null>;
+  onChange(listener: (state: UpdateState) => void): Unsubscribe;
 }
 
 export const ABOUT_TAB_ID = 'about';
@@ -42,6 +55,7 @@ export class AboutSettingTab implements SettingTabContribution {
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private shown = 0;
+  private stopUpdates: Unsubscribe | null = null;
 
   constructor(
     document: Document,
@@ -53,6 +67,7 @@ export class AboutSettingTab implements SettingTabContribution {
 
   display(): void {
     const shown = ++this.shown;
+    this.stopUpdates?.();
     this.containerEl.replaceChildren();
     const mascot = this.hero();
     const version = this.row('Version', 'Wird gelesen …');
@@ -102,44 +117,87 @@ export class AboutSettingTab implements SettingTabContribution {
   private displayUpdates(updates: AboutTabUpdates, shown: number, mascot: HTMLImageElement): void {
     const toggle = createSettingRow(this.containerEl, {
       name: 'Beim Start nach neuen Versionen suchen',
-      desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Von einer neuen Version lädt Mycel nur die signierte Update-Datei und prüft sie, dann zeigt ein Hinweis mit Link zur Seite des Release. Mycel sendet nichts über dich oder deinen Vault.',
+      desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Von einer neuen Version lädt Mycel nur die signierte Update-Datei und prüft sie, dann zeigt es einen Hinweis. Die Version selbst lädt es erst auf deinen Klick. Mycel sendet nichts über dich oder deinen Vault.',
     });
     const status = createSettingRow(this.containerEl, {
       name: 'Neue Versionen',
       desc: 'Wird gelesen …',
     });
+    const progressEl = this.containerEl.ownerDocument.createElement('div');
+    progressEl.className = 'mycel-update-progress';
+    progressEl.setAttribute('role', 'progressbar');
+    progressEl.setAttribute('aria-label', 'Download der neuen Version');
+    const progressBarEl = this.containerEl.ownerDocument.createElement('span');
+    progressEl.append(progressBarEl);
+    progressEl.hidden = true;
+    status.descEl.after(progressEl);
+
     let current: UpdateState | null = null;
-    const release = addButton(status.controlEl, {
-      text: 'Release ansehen',
-      onClick: () => {
-        if (current?.available) updates.openRelease(current.available.url);
-      },
+    const button = (text: string, run: () => void): HTMLButtonElement => {
+      const buttonEl = addButton(status.controlEl, { text, onClick: run });
+      buttonEl.hidden = true;
+      return buttonEl;
+    };
+    const release = button('Release ansehen', () => {
+      if (current?.available) updates.openRelease(current.available.url);
     });
-    release.hidden = true;
-    const check = addButton(status.controlEl, {
-      text: 'Jetzt suchen',
-      onClick: () => {
-        check.disabled = true;
-        check.textContent = 'Sucht …';
-        void updates.checkNow().then(show);
-      },
+    const cancel = button('Abbrechen', () => void updates.cancelDownload().then(show));
+    const onQuit = button('Beim Beenden aktualisieren', () => {
+      void updates.installOnQuit().then(show);
     });
+    const check = button('Jetzt suchen', () => {
+      check.disabled = true;
+      check.textContent = 'Sucht …';
+      void updates.checkNow().then(show);
+    });
+    const download = button('Herunterladen', () => void updates.download().then(show));
+    const install = button('Neu starten und aktualisieren', () => {
+      void updates.installNow().then(show);
+    });
+    for (const primary of [download, install]) primary.classList.add('mod-cta');
+
     const show = (state: UpdateState | null) => {
       if (shown !== this.shown) return;
       current = state;
       status.descEl.textContent = state
         ? describeUpdateState(state)
         : 'Nur in der Desktop-App verfügbar.';
-      release.hidden = !state?.available;
-      // Myko schaut auf die neue Version, sonst blinzelt er ruhig.
-      setMascotPose(mascot, {
-        pose: state?.available ? 'schaut' : 'ruhig',
-        scale: 3,
-        animate: !prefersReducedMotion(mascot.ownerDocument),
-      });
+      const phase = state?.install.phase ?? 'unavailable';
+      const isLoading = phase === 'checking' || phase === 'downloading';
+      const focused = status.controlEl.contains(this.containerEl.ownerDocument.activeElement);
+
+      release.hidden = !state?.available || isLoading || phase === 'ready';
+      release.textContent = phase === 'unavailable' ? 'Release ansehen' : 'Was ist neu';
+      cancel.hidden = !isLoading;
+      onQuit.hidden = state?.install.phase !== 'ready' || state.install.onQuit;
+      install.hidden = phase !== 'ready';
+      download.hidden = !state || !canDownloadUpdate(state);
+      if (state && canDownloadUpdate(state)) {
+        download.textContent = `Herunterladen (${formatMegabytes(state.available.size)})`;
+      }
+      check.hidden = isLoading || phase === 'ready';
       check.disabled = !state;
       check.textContent = 'Jetzt suchen';
+      // Der geklickte Knopf kann verschwunden sein; per Tastatur geht es sonst von vorn los.
+      const visible = [cancel, install, download, check].find((buttonEl) => !buttonEl.hidden);
+      if (focused && (this.containerEl.ownerDocument.activeElement as HTMLElement).hidden) {
+        visible?.focus();
+      }
+
+      progressEl.hidden = state?.install.phase !== 'downloading';
+      if (state?.install.phase === 'downloading') {
+        const percent = Math.floor((state.install.received / state.install.total) * 100);
+        progressEl.setAttribute('aria-valuenow', String(percent));
+        progressBarEl.style.width = `${percent}%`;
+      }
+      // Myko schaut auf die neue Version, sonst blinzelt er ruhig. Nur beim Wechsel umstellen, sonst
+      // beginnt sein Blinzeln mit jeder Meldung zum Fortschritt von vorn.
+      const pose = state?.available ? 'schaut' : 'ruhig';
+      if (mascot.dataset['pose'] === pose) return;
+      const animate = !prefersReducedMotion(mascot.ownerDocument);
+      setMascotPose(mascot, { pose, scale: 3, animate });
     };
+    this.stopUpdates = updates.onChange(show);
 
     void updates.status().then((state) => {
       if (shown !== this.shown) return;
@@ -155,6 +213,8 @@ export class AboutSettingTab implements SettingTabContribution {
 
   hide(): void {
     this.shown++;
+    this.stopUpdates?.();
+    this.stopUpdates = null;
     this.containerEl.replaceChildren();
   }
 

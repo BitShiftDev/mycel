@@ -1,5 +1,6 @@
-import { UPDATE_CHANNELS } from '@mycel/core';
+import { UPDATE_CHANNELS, type UpdateCheckState, type UpdateState } from '@mycel/core';
 import type { UpdateChecker } from './update-checker';
+import type { UpdateInstaller } from './update-installer';
 
 /** Der Teil von `ipcMain`, den die Brücke braucht. */
 export interface UpdateIpcMain {
@@ -16,24 +17,55 @@ function versionArgument(value: unknown): string {
 
 /**
  * Beantwortet {@link UPDATE_CHANNELS} (Bauplan 9.2, Zeile 6). Der Renderer bestimmt nur, ob
- * gefragt wird, nie wohin: Die Adresse der Release-Liste steht in `@mycel/core` fest.
+ * gefragt, geladen oder installiert wird, nie was: Die Adresse der Release-Liste steht in
+ * `@mycel/core` fest, und das Paket wählt der Main-Prozess aus der signierten Update-Datei.
  */
 export function registerUpdateIpc(options: {
   ipcMain: UpdateIpcMain;
   checker: UpdateChecker;
+  installer: UpdateInstaller;
+  /** Schickt eine Nachricht an das Hauptfenster, wenn es eines gibt. */
+  send: (channel: string, state: UpdateState) => void;
+  /** Beendet die App wie ein Klick auf „Beenden“: Die Fenster sichern vorher. */
+  quit: () => void;
 }): void {
-  const { ipcMain, checker } = options;
-  ipcMain.handle(UPDATE_CHANNELS.status, () => checker.status());
+  const { ipcMain, checker, installer, send, quit } = options;
+  const complete = async (state: Promise<UpdateCheckState>): Promise<UpdateState> => ({
+    ...(await state),
+    install: await installer.state(),
+  });
+  const status = () => complete(checker.status());
+  installer.onChange(() => void status().then((state) => send(UPDATE_CHANNELS.changed, state)));
+
+  ipcMain.handle(UPDATE_CHANNELS.status, status);
   ipcMain.handle(UPDATE_CHANNELS.check, (_event, value) => {
     const force =
       typeof value === 'object' && value !== null && (value as { force?: unknown }).force === true;
-    return checker.check(force);
+    return complete(checker.check(force));
   });
   ipcMain.handle(UPDATE_CHANNELS.setEnabled, (_event, value) => {
     if (typeof value !== 'boolean') throw new Error('Angabe zum Einschalten fehlt.');
-    return checker.setEnabled(value);
+    return complete(checker.setEnabled(value));
   });
   ipcMain.handle(UPDATE_CHANNELS.markNotified, (_event, value) =>
-    checker.markNotified(versionArgument(value)),
+    complete(checker.markNotified(versionArgument(value))),
   );
+  ipcMain.handle(UPDATE_CHANNELS.download, () => {
+    void installer.start();
+    return status();
+  });
+  ipcMain.handle(UPDATE_CHANNELS.cancelDownload, () => {
+    installer.cancel();
+    return status();
+  });
+  ipcMain.handle(UPDATE_CHANNELS.installOnQuit, () => {
+    installer.schedule('install');
+    return status();
+  });
+  ipcMain.handle(UPDATE_CHANNELS.installNow, () => {
+    // Erst nach der Antwort beenden, sonst bleibt der Aufruf im Renderer offen.
+    if (installer.schedule('restart')) setImmediate(quit);
+    return status();
+  });
+  ipcMain.handle(UPDATE_CHANNELS.started, () => installer.started());
 }

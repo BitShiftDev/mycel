@@ -32,6 +32,8 @@ export interface WindowCloseGuardOptions {
    * behalten. Ohne Angabe schließt das Fenster.
    */
   readonly confirmDiscard?: (error: string) => Promise<boolean>;
+  /** Das Fenster bleibt nach der Rückfrage offen; ein begonnenes Beenden ist damit abgesagt. */
+  readonly onKeepOpen?: () => void;
   readonly onTimeout?: () => void;
 }
 
@@ -65,8 +67,9 @@ export function guardWindowClose(window: GuardedWindow, options: WindowCloseGuar
     const error = report?.error;
     if (!error || !options.confirmDiscard) return finish();
     void options.confirmDiscard(error).then((discard) => {
-      if (discard) finish();
-      else state = 'open';
+      if (discard) return finish();
+      state = 'open';
+      options.onKeepOpen?.();
     });
   };
 

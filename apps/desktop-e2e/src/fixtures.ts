@@ -31,13 +31,14 @@ interface AppFixtures {
 export async function launchMycel(
   userDataDir: string,
   env: Record<string, string> = {},
+  executable: string | undefined = packagedApp,
 ): Promise<ElectronApplication> {
-  if (!existsSync(packagedApp ?? mainEntry)) {
-    throw new Error(`${packagedApp ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
+  if (!existsSync(executable ?? mainEntry)) {
+    throw new Error(`${executable ?? mainEntry} fehlt. Vorher bauen oder paketieren.`);
   }
   const app = await electron.launch({
-    ...(packagedApp
-      ? { executablePath: path.resolve(root, packagedApp), args: [] }
+    ...(executable
+      ? { executablePath: path.resolve(root, executable), args: [] }
       : { args: [root] }),
     cwd: root,
     // Ohne Suche nach neuen Versionen, auch im Paket: Tests fragen GitHub nicht an.

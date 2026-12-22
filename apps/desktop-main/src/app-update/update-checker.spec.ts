@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpdateChecker, type UpdateFetch } from './update-checker';
+import { UpdateInstaller } from './update-installer';
 import { registerUpdateIpc } from './update-ipc';
 
 const page = (tag: string) => `https://github.com/BitShiftDev/mycel/releases/tag/${tag}`;
@@ -137,6 +138,7 @@ describe('Prüfung der Update-Datei', () => {
       url: page('v0.1.0-beta.2'),
       prerelease: true,
       signature: 'valid',
+      size: 1000,
     });
     expect(state.rejected).toBeNull();
     // Liste, Update-Datei, Signatur; kein Paket.
@@ -267,6 +269,45 @@ describe('Prüfung der Update-Datei', () => {
   });
 });
 
+describe('latestPackage', () => {
+  it('fragt jedes Mal neu und liefert das Paket aus der signierten Update-Datei', async () => {
+    const fetch = signedRelease('0.2.0');
+    const instance = checker(fetch);
+    await instance.check(true);
+    const { package: file } = await instance.latestPackage();
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(file).toEqual({
+      version: '0.2.0',
+      tag: 'v0.2.0',
+      platform: 'linux',
+      arch: 'x64',
+      name: 'Mycel-0.2.0-x86_64.AppImage',
+      size: 1000,
+      sha512: 'a'.repeat(128),
+    });
+  });
+
+  it('liefert nichts, was nur in der Datei im Profil steht oder die Prüfung nicht besteht', async () => {
+    await checker(signedRelease('0.2.0')).check(true);
+    const offline = checker(async () => {
+      throw new TypeError('net::ERR_INTERNET_DISCONNECTED');
+    });
+    expect(await offline.latestPackage()).toMatchObject({
+      state: { available: { version: '0.2.0' }, error: { code: 'network' } },
+      package: null,
+    });
+    const forged = checker(signedRelease('0.2.0', { key: foreign }));
+    expect((await forged.latestPackage()).package).toBeNull();
+    const withdrawn = checker(async () => releases('v0.1.0-beta.1'));
+    expect((await withdrawn.latestPackage()).package).toBeNull();
+    const mac = checker(signedRelease('0.2.0'), { platform: 'darwin' });
+    expect(await mac.latestPackage()).toMatchObject({
+      state: { available: { size: null } },
+      package: null,
+    });
+  });
+});
+
 describe('UpdateChecker', () => {
   it('fragt die Release-Liste des Projekts ab und merkt sich die neue Version', async () => {
     const fetch = vi.fn<UpdateFetch>(async () => releases('v0.1.0-beta.2', 'v0.1.0-beta.1'));
@@ -394,9 +435,19 @@ describe('registerUpdateIpc', () => {
   it('beantwortet die Kanäle und prüft die Argumente', async () => {
     const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
     const fetch = vi.fn<UpdateFetch>(async () => releases('v0.1.0-beta.2'));
+    const instance = checker(fetch, { enabled: false });
     registerUpdateIpc({
       ipcMain: { handle: (channel, listener) => handlers.set(channel, listener) },
-      checker: checker(fetch, { enabled: false }),
+      checker: instance,
+      installer: new UpdateInstaller({
+        checker: instance,
+        fetch,
+        target: null,
+        outcomePath: path.join(dir, 'update-install.json'),
+        currentVersion: '0.1.0-beta.1',
+      }),
+      send: () => undefined,
+      quit: () => undefined,
     });
     // `ipcMain.handle` macht aus einer Ausnahme eine abgelehnte Antwort.
     const call = async (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args);

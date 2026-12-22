@@ -668,6 +668,21 @@ input[type='search']::-webkit-search-cancel-button {
   user-select: text;
 }
 
+/* Fortschritt beim Laden einer neuen Version. */
+.mycel-update-progress {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+  overflow: hidden;
+
+  & > span {
+    display: block;
+    height: 100%;
+    background: var(--interactive-accent);
+  }
+}
+
 /* Kopf von „Über Mycel“ mit Myko (66 px), Name und einem Satz. */
 .mycel-about-hero {
   display: flex;
