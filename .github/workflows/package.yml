@@ -1,7 +1,7 @@
 # Pakete der Desktop-App bauen (`npm run package`; Abschnitt „Pakete“ der Entwicklernotizen):
 # AppImage für Linux, Installer (.exe) für Windows, DMG und ZIP für macOS.
 #
-# Von Hand (workflow_dispatch) landen die Pakete nur als Artefakte am Durchgang. Ein Tag `v*`
+# Von Hand (workflow_dispatch) landen Pakete und SBOM nur als Artefakte am Durchgang. Ein Tag `v*`
 # (etwa `v0.1.0`) baut dieselben Pakete und legt daraus einen **Entwurf** eines GitHub-Release an;
 # veröffentlicht wird er erst von Hand. Der Tag muss zur Version in package.json passen.
 #
@@ -13,6 +13,10 @@
 # Bei einem Tag läuft daneben die ganze CI (`ci.yml`); der Entwurf entsteht nur, wenn sie und alle
 # Pakete bestehen. Er enthält Prüfsummen, eine SBOM der ausgelieferten npm-Pakete und einen
 # signierten Herkunftsnachweis (Artifact Attestation) für jedes Paket.
+#
+# Zwischen Build und Entwurf darf niemand die Pakete ändern können: Jeder Build-Job reicht seine
+# Prüfsummen als Job-Ausgabe weiter, und `release` nimmt nur Dateien an, die dazu passen. In
+# `release`, dem einzigen Job mit Schreibrechten, läuft deshalb kein Code aus npm.
 name: Paket
 
 on:
@@ -44,6 +48,14 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # Je System eine eigene Ausgabe, weil sich die Jobs einer Matrix gleichnamige überschreiben. Ein
+    # neues System braucht hier eine Zeile; fehlt sie, bricht `release` ab.
+    outputs:
+      linux-x64: ${{ steps.checksums.outputs.linux-x64 }}
+      linux-arm64: ${{ steps.checksums.outputs.linux-arm64 }}
+      windows-x64: ${{ steps.checksums.outputs.windows-x64 }}
+      macos-arm64: ${{ steps.checksums.outputs.macos-arm64 }}
+      macos-x64: ${{ steps.checksums.outputs.macos-x64 }}
     strategy:
       # Ein scheiterndes System soll die anderen nicht abbrechen; ein Release entsteht trotzdem nur,
       # wenn alle bestehen (`needs` im Job `release`).
@@ -162,6 +174,28 @@ jobs:
           BUILDER_ARGS: ${{ steps.mac-signing.outputs.builder-args }}
         run: npm run package -- $BUILDER_ARGS
 
+      # Dieselben Dateien wie im Upload darunter. Git Bash unter Windows setzt vor den Namen ein `*`
+      # (Binärmodus); ohne es sieht SHA256SUMS.txt auf allen Systemen gleich aus.
+      - name: Prüfsummen festhalten
+        id: checksums
+        working-directory: release
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          shopt -s nullglob
+          files=(Mycel-*.AppImage Mycel-*.exe Mycel-*.dmg Mycel-*.zip)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::Kein Paket in release/ gefunden."
+            exit 1
+          fi
+          sums="$(sha256sum "${files[@]}" | sed 's/ \*/  /')"
+          echo "$sums"
+          {
+            echo "$ARTIFACT<<SUMS_EOF"
+            echo "$sums"
+            echo "SUMS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       # Nur die Pakete selbst: electron-builder legt daneben entpackte Ordner, Blockmaps und unter
       # Windows den Deinstaller als eigene .exe ab.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -175,24 +209,20 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  release:
-    name: Release-Entwurf
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ci, package]
+  # Eigener Job ohne Schreibrechte, weil `npx` das Werkzeug samt Abhängigkeiten frisch aus npm lädt.
+  # Erst nach den Paketen, damit es ihnen auch keinen Cache unterschieben kann. Das eingebaute
+  # `npm sbom` wäre einfacher, lässt mit `--omit dev` aber ausgelieferte Pakete weg (npm 12.2.3: 53
+  # von 201, darunter @angular/core).
+  sbom:
+    name: SBOM
+    needs: package
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      # Herkunftsnachweis signieren (OIDC) und speichern.
-      id-token: write
-      attestations: write
+    timeout-minutes: 10
     steps:
-      # Nur Text des Release und Lockfile für die SBOM; gebaut wird hier nichts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
-            .github/release-notes.md
             package.json
             package-lock.json
           sparse-checkout-cone-mode: false
@@ -201,24 +231,79 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # Nur was ausgeliefert wird (`--omit dev`), gelesen aus package-lock.json ohne Installation.
+      # Die Datei heißt wie die Pakete.
+      - name: SBOM schreiben (CycloneDX)
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --package-lock-only --omit dev \
+            --output-format JSON --output-file "Mycel-$version-sbom.cdx.json"
+
+      # Der Name beginnt absichtlich nicht mit `mycel-`: So holt `release` die SBOM getrennt von den
+      # Paketen.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: Mycel-*-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Release-Entwurf
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ci, package, sbom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      # Herkunftsnachweis signieren (OIDC) und speichern.
+      id-token: write
+      attestations: write
+    steps:
+      # Nur der Text des Release; gebaut wird hier nichts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+
+      - name: Pakete holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mycel-*
           merge-multiple: true
           path: release
 
-      # Nur was ausgeliefert wird (`--omit dev`), gelesen aus package-lock.json ohne Installation.
-      # Die Datei heißt wie die Pakete, damit sie in SHA256SUMS.txt steht.
-      - name: SBOM schreiben (CycloneDX)
+      - name: SBOM holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
+
+      # Jeder Job dieses Laufs könnte Artefakte ersetzen, die Ausgaben eines anderen Jobs aber nicht.
+      # `diff` findet, was zusätzlich in release/ liegt; `sha256sum --check` sähe das nicht.
+      - name: Pakete gegen die Prüfsummen aus dem Build prüfen
+        shell: bash
+        working-directory: release
+        env:
+          CHECKSUMS: ${{ toJSON(needs.package.outputs) }}
+        run: |
+          jq -r '.[]' <<< "$CHECKSUMS" | sort -k 2 > "$RUNNER_TEMP/packages.sha256"
+          sha256sum --check --strict "$RUNNER_TEMP/packages.sha256"
+          if ! diff <(cut -c 67- "$RUNNER_TEMP/packages.sha256" | sort) <(find . -mindepth 1 -printf '%P\n' | sort); then
+            echo "::error::In release/ liegen andere Dateien, als die Build-Jobs gemeldet haben."
+            exit 1
+          fi
+
+      # Aus dem Artefakt der SBOM zählt nur die eine erwartete Datei.
+      - name: SHA256SUMS.txt schreiben
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --package-lock-only --omit dev \
-            --output-format JSON --output-file "release/Mycel-${TAG#v}-sbom.cdx.json"
-
-      - name: Prüfsummen schreiben
-        working-directory: release
-        run: sha256sum Mycel-* > SHA256SUMS.txt
+          sbom="Mycel-${TAG#v}-sbom.cdx.json"
+          cp "sbom/$sbom" release/
+          cd release
+          { cat "$RUNNER_TEMP/packages.sha256"; sha256sum "$sbom"; } > SHA256SUMS.txt
 
       # Signierter Nachweis, dass die Pakete aus diesem Workflow und Commit stammen. Prüfen lässt er
       # sich mit `gh attestation verify <Datei> --repo BitShiftDev/mycel`.
