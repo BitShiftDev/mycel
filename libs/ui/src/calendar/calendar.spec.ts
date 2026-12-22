@@ -10,10 +10,11 @@ import {
   Workbench,
   Workspace,
 } from '@mycel/api-v2';
-import { WorkspaceLayout } from '@mycel/core';
+import { HTTP_CHANNELS, SECRET_CHANNELS, WorkspaceLayout } from '@mycel/core';
 import type { CalendarOccurrence } from '@mycel/core/calendar';
 import { extractMetadata } from '@mycel/markdown';
 import { localDay } from '../folder-page/folder-content';
+import { VAULT_BRIDGE, type VaultBridge } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
 import { CalendarActions } from './calendar-actions';
 import { agendaMonths, calendarColors, fullTimeText, timeText } from './calendar-content';
@@ -44,7 +45,41 @@ function calendar(...parts: string[]): string {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', ...parts, 'END:VCALENDAR', ''].join('\r\n');
 }
 
-async function setup(files: Record<string, string>, design = 'mycel') {
+/** Ersatz für den Main-Prozess: ein Server mit Kalendern und ein Schlüsselbund. */
+function fakeBridge(persistent = true) {
+  const feeds = new Map<string, string | number>();
+  const secrets = new Map<string, string>();
+  const requests: string[] = [];
+  const invoke = async (channel: string, ...args: unknown[]): Promise<unknown> => {
+    if (channel === HTTP_CHANNELS.request) {
+      const { url } = args[0] as { url: string };
+      requests.push(url);
+      const answer = feeds.get(url);
+      if (answer === undefined) throw new Error(`net::ERR_INTERNET_DISCONNECTED ${url}`);
+      const status = typeof answer === 'number' ? answer : 200;
+      return { status, headers: {}, body: new TextEncoder().encode(String(answer)) };
+    }
+    if (channel === SECRET_CHANNELS.load) {
+      const prefix = `${args[0] as string}|`;
+      const own = [...secrets].filter(([key]) => key.startsWith(prefix));
+      return {
+        persistent,
+        secrets: Object.fromEntries(own.map(([key, value]) => [key.slice(prefix.length), value])),
+      };
+    }
+    const { vault, id, value } = args[0] as { vault: string; id: string; value: string | null };
+    if (value === null) secrets.delete(`${vault}|${id}`);
+    else if (persistent) secrets.set(`${vault}|${id}`, value);
+    return undefined;
+  };
+  return { feeds, secrets, requests, bridge: { invoke } as unknown as VaultBridge };
+}
+
+async function setup(
+  files: Record<string, string>,
+  design = 'mycel',
+  bridge: VaultBridge | null = null,
+) {
   const adapter = new MemoryVaultAdapter({
     ...files,
     '.mycel/appearance.json': JSON.stringify({ mycelDesign: design }),
@@ -75,21 +110,29 @@ async function setup(files: Record<string, string>, design = 'mycel') {
 
   const treeVersion = signal(0);
   vault.on((change) => change.type !== 'modify' && treeVersion.update((count) => count + 1));
+  const info = { name: 'Test', root: '/test' };
   const session = {
+    info: signal(info),
     vault: signal(vault),
     workspace: signal(workspace),
     workbench: signal(workbench),
     treeVersion,
   };
-  TestBed.configureTestingModule({ providers: [{ provide: VaultSession, useValue: session }] });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: VaultSession, useValue: session },
+      { provide: VAULT_BRIDGE, useValue: bridge },
+    ],
+  });
+  const disposables = new DisposableGroup();
   calendarPlugin.load({
-    info: { name: 'Test', root: '/test' },
+    info,
     workbench,
     vault,
     metadataCache,
     search: null,
     injector: TestBed.inject(EnvironmentInjector),
-    disposables: new DisposableGroup(),
+    disposables,
   });
   await calendarPlugin.onLayoutReady?.(workspace);
 
@@ -115,7 +158,31 @@ async function setup(files: Record<string, string>, design = 'mycel') {
   const add = (...sources: File[]) =>
     TestBed.inject(CalendarActions).import({ files: sources, folders: 0 });
   const paths = () => vault.files().map(({ path }) => path);
-  return { vault, workspace, config, ribbonEl, open, texts, button, add, paths };
+  const subscribe = async (link: string) => {
+    if (!document.querySelector('.mycel-calendar-link')) button('Kalender abonnieren').click();
+    await vi.waitFor(() => expect(document.querySelector('.mycel-calendar-link')).not.toBeNull());
+    const input = document.querySelector<HTMLInputElement>('.mycel-calendar-link input')!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+    input.value = link;
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(submit().disabled).toBe(false));
+    submit().click();
+  };
+  const submit = () =>
+    document.querySelector<HTMLButtonElement>('.mycel-calendar-link [type=submit]')!;
+  return {
+    vault,
+    workspace,
+    config,
+    ribbonEl,
+    open,
+    texts,
+    button,
+    add,
+    paths,
+    subscribe,
+    disposables,
+  };
 }
 
 const TITLES = '.mycel-calendar-title';
@@ -234,6 +301,193 @@ describe('Kalender', () => {
     ribbonEl.querySelector<HTMLElement>('.mycel-ribbon-calendar')!.click();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(workspace.getLeavesOfType(CALENDAR_VIEW_TYPE)).toHaveLength(1);
+  });
+});
+
+describe('Abonnierte Kalender', () => {
+  const LINK = 'webcal://uni.example/ical?token=geheim';
+  const URL = 'https://uni.example/ical?token=geheim';
+  let setups: { disposables: DisposableGroup }[] = [];
+
+  async function start(files: Record<string, string>, server = fakeBridge()) {
+    const app = await setup(files, 'mycel', server.bridge);
+    setups.push(app);
+    await app.open();
+    const menu = async (label: string) => {
+      document.querySelector<HTMLElement>('.mycel-calendar-more')!.click();
+      const item = [...document.querySelectorAll<HTMLElement>('.menu-item')].find((el) =>
+        el.textContent.includes(label),
+      );
+      item!.click();
+    };
+    const read = (path: string) => app.vault.read(app.vault.getFile(path)!);
+    return { ...app, ...server, menu, read };
+  }
+
+  afterEach(() => {
+    for (const { disposables } of setups) disposables.dispose();
+    setups = [];
+    localStorage.clear();
+    document.body.replaceChildren();
+    document.body.className = '';
+  });
+
+  it('abonniert über webcal, hält den Link aus dem Vault heraus und aktualisiert', async () => {
+    const app = await start({ 'Notiz.md': '' });
+    app.feeds.set(
+      URL,
+      calendar('X-WR-CALNAME:Studium', `SOURCE:${URL}`, event('a', day(1), 'Pilzkunde')),
+    );
+    await app.subscribe(LINK);
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Pilzkunde']));
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-link')).toEqual([]));
+    expect(document.body.textContent).toContain('„Studium“ abonniert: 1 Termin.');
+    expect(app.texts('.mycel-calendar-checked small')[0]).toMatch(/^Stand der Abos: heute, /);
+
+    const [stored] = app.config.pluginOptions('calendar')['subscriptions'] as { path: string }[];
+    expect(stored!.path).toBe('Kalender/Studium.ics');
+    expect(JSON.stringify(app.config.pluginOptions('calendar'))).not.toContain('geheim');
+    expect(await app.read('Kalender/Studium.ics')).not.toContain('geheim');
+    expect([...app.secrets]).toEqual([[expect.stringMatching(/^kalender:\/test\|abo-/), URL]]);
+
+    // Was in der Quelle fehlt, verschwindet auch hier.
+    app.feeds.set(URL, calendar(event('b', day(2), 'Bodenkunde')));
+    app.button('Jetzt aktualisieren').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Bodenkunde']));
+  });
+
+  it('schreibt nichts, wenn sich nur Zeitstempel ändern', async () => {
+    const app = await start({});
+    const feed = (stamp: string) => calendar(event('a', day(1), 'Gleich', `DTSTAMP:${stamp}`));
+    app.feeds.set(URL, feed('20260101T000000Z'));
+    await app.subscribe(LINK);
+    await vi.waitFor(() => expect(app.paths()).toEqual(['Kalender/uni.example.ics']));
+    const before = await app.read('Kalender/uni.example.ics');
+    app.feeds.set(URL, feed('20260102T000000Z'));
+    await vi.waitFor(() => expect(app.button('Jetzt aktualisieren')).toBeDefined());
+    app.button('Jetzt aktualisieren').click();
+    await vi.waitFor(() => expect(app.requests).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await app.read('Kalender/uni.example.ics')).toBe(before);
+  });
+
+  it('zeigt ohne Netz den letzten Stand und verrät den Link in keiner Meldung', async () => {
+    const app = await start({});
+    app.feeds.set(URL, calendar(event('a', day(1), 'Bleibt')));
+    await app.subscribe(LINK);
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Bleibt']));
+    app.feeds.delete(URL);
+    app.button('Jetzt aktualisieren').click();
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-problem')).toHaveLength(1));
+    expect(app.texts('.mycel-calendar-problem')[0]).toMatch(
+      /Keine Verbindung zu uni\.example\. Du siehst den Stand von heute, \d\d:\d\d\.$/,
+    );
+    expect(app.texts(TITLES)).toEqual(['Bleibt']);
+    app.feeds.set(URL, 403);
+    app.button('Jetzt aktualisieren').click();
+    await vi.waitFor(() =>
+      expect(app.texts('.mycel-calendar-problem')[0]).toContain('verweigert den Zugriff'),
+    );
+    expect(document.body.textContent).not.toContain('geheim');
+  });
+
+  it('nennt im Formular, warum ein Link nicht geht, und legt dann nichts an', async () => {
+    const app = await start({});
+    const problem = async (link: string, text: string) => {
+      await app.subscribe(link);
+      await vi.waitFor(() => expect(app.texts('.mycel-calendar-link [role=alert]')[0]).toBe(text));
+    };
+    await problem(
+      'irgendwas',
+      'Das ist kein vollständiger Link. Er beginnt mit webcal:// oder https://.',
+    );
+    app.feeds.set(URL, '<html>Anmelden</html>');
+    await problem(LINK, 'uni.example liefert unter diesem Link keinen Kalender.');
+    expect(app.paths()).toEqual([]);
+    expect(app.secrets.size).toBe(0);
+  });
+
+  it('macht aus einem importierten Kalender ein Abo und nimmt das zurück', async () => {
+    const imported = calendar(event('a', day(1), 'Alt'));
+    const app = await start({ 'Kalender/Uni.ics': imported });
+    app.feeds.set(URL, calendar(event('a', day(1), 'Neu')));
+    await app.subscribe(LINK);
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Neu']));
+    expect(app.paths()).toEqual(['Kalender/Uni.ics']);
+    // Ein Import ginge beim nächsten Abruf verloren.
+    await app.add(new File([imported], 'Uni.ics'));
+    expect(document.body.textContent).toContain(
+      '„Uni“ ist abonniert und bleibt von selbst aktuell',
+    );
+    app.button('Rückgängig').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Alt']));
+    expect(app.config.pluginOptions('calendar')['subscriptions']).toEqual([]);
+    expect(app.secrets.size).toBe(0);
+  });
+
+  it('folgt einer Umbenennung und behält beim Beenden die Termine', async () => {
+    const app = await start({});
+    app.feeds.set(URL, calendar('X-WR-CALNAME:Studium', event('a', day(1), 'Pilzkunde')));
+    await app.subscribe(LINK);
+    await vi.waitFor(() => expect(app.paths()).toEqual(['Kalender/Studium.ics']));
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-more')).toHaveLength(1));
+    await app.vault.rename(app.vault.getFile('Kalender/Studium.ics')!, 'Kalender/FOM.ics');
+    await vi.waitFor(() =>
+      expect(app.config.pluginOptions('calendar')['subscriptions']).toMatchObject([
+        { path: 'Kalender/FOM.ics' },
+      ]),
+    );
+    await app.menu('Abo beenden');
+    await vi.waitFor(() => expect(app.secrets.size).toBe(0));
+    await vi.waitFor(() => expect(app.texts('.mycel-calendar-more')).toEqual([]));
+    expect(app.paths()).toEqual(['Kalender/FOM.ics']);
+    expect(app.texts(TITLES)).toEqual(['Pilzkunde']);
+  });
+
+  it('ruft beim Start ab, fragt nach einem fehlenden Link und räumt gelöschte Abos auf', async () => {
+    const server = fakeBridge();
+    server.feeds.set(URL, calendar(event('a', day(1), 'Frisch')));
+    server.secrets.set('kalender:/test|abo-1', URL);
+    server.secrets.set('kalender:/test|abo-3', 'https://uni.example/weg');
+    const app = await start(
+      {
+        'Kalender/A.ics': calendar(event('a', day(1), 'Alt')),
+        'Kalender/B.ics': calendar(event('b', day(2), 'Vom anderen Rechner')),
+        '.mycel/calendar.json': JSON.stringify({
+          subscriptions: [
+            { id: 'abo-1', path: 'Kalender/A.ics' },
+            { id: 'abo-2', path: 'Kalender/B.ics' },
+            { id: 'abo-3', path: 'Kalender/Gelöscht.ics' },
+            { id: 'KAPUTT', path: 1 },
+          ],
+        }),
+      },
+      server,
+    );
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Frisch', 'Vom anderen Rechner']));
+    expect(server.requests).toEqual([URL]);
+    expect([...server.secrets.keys()]).toEqual(['kalender:/test|abo-1']);
+
+    await vi.waitFor(() => expect(app.button('Link eintragen')).toBeDefined());
+    app.button('Link eintragen').click();
+    await vi.waitFor(() =>
+      expect(app.texts('.mycel-calendar-link label')).toEqual(['Neuer Link für „B“']),
+    );
+    server.feeds.set('https://uni.example/b', calendar(event('c', day(3), 'Neues Semester')));
+    await app.subscribe('https://uni.example/b');
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Frisch', 'Neues Semester']));
+    expect(app.paths()).toEqual(['Kalender/A.ics', 'Kalender/B.ics']);
+  });
+
+  it('sagt ohne Schlüsselbund, dass der Link nur bis zum Beenden gilt', async () => {
+    const app = await start({}, fakeBridge(false));
+    app.feeds.set(URL, calendar(event('a', day(1), 'Eins')));
+    await app.subscribe(LINK);
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Kein Schlüsselbund'));
+    app.feeds.set(URL, calendar(event('a', day(1), 'Zwei')));
+    await vi.waitFor(() => expect(app.button('Jetzt aktualisieren')).toBeDefined());
+    app.button('Jetzt aktualisieren').click();
+    await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Zwei']));
   });
 });
 

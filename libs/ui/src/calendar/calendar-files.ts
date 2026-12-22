@@ -48,6 +48,7 @@ export async function importCalendar(
   workspace: Workspace,
   changes: VaultChanges,
   source: File,
+  isSubscribed: (file: VaultFile) => boolean = () => false,
 ): Promise<CalendarImport> {
   const text = await source.text();
   const { name, eventCount } = parseCalendar(text);
@@ -57,22 +58,37 @@ export async function importCalendar(
   const fileName = name ?? source.name.replace(/\.[^.]*$/, '').replace(/ ?\(\d+\)$/, '');
   const { base } = nameInVault(`${fileName}.ics`);
 
-  const existing = await findSameCalendar(vault, workspace, text, base);
+  const existing = await findSameCalendar(vault, workspace, text, base, isSubscribed);
   if (existing) {
+    if (isSubscribed(existing.file)) {
+      throw new Error(`„${existing.file.basename}“ ist abonniert und bleibt von selbst aktuell.`);
+    }
     const merged = mergeCalendars(existing.text, text);
     await changes.modify(existing.file, merged.text);
     return { ...merged, file: existing.file, created: false };
   }
-  const folder = findCalendarFolder(vault) ?? (await changes.createFolder(CALENDAR_FOLDER_NAME));
-  const file = await changes.create(availableChildPath(folder, base, '.ics'), text);
+  const file = await createCalendar(vault, changes, base, text);
   return { file, created: true, added: eventCount, changed: 0 };
 }
 
-async function findSameCalendar(
+/** Legt einen Kalender unter dem nächsten freien Namen an. */
+export async function createCalendar(
+  vault: Vault,
+  changes: VaultChanges,
+  base: string,
+  text: string,
+): Promise<VaultFile> {
+  const folder = findCalendarFolder(vault) ?? (await changes.createFolder(CALENDAR_FOLDER_NAME));
+  return changes.create(availableChildPath(folder, base, '.ics'), text);
+}
+
+/** Der Kalender, der mit `text` einen Termin teilt; sonst einer dieses Namens ohne Abo. */
+export async function findSameCalendar(
   vault: Vault,
   workspace: Workspace,
   text: string,
-  base: string,
+  base: string | null,
+  isSubscribed: (file: VaultFile) => boolean,
 ): Promise<{ readonly file: VaultFile; readonly text: string } | null> {
   let sameName: { file: VaultFile; text: string } | null = null;
   for (const file of calendarFiles(vault)) {
@@ -83,7 +99,9 @@ async function findSameCalendar(
       // Eine beschädigte Datei bleibt, wie sie ist; der Kalender nennt sie dem Nutzer.
       continue;
     }
-    if (file.basename.toLowerCase() === base.toLowerCase()) sameName = { file, text: current };
+    const hasName = file.basename.toLowerCase() === base?.toLowerCase();
+    // Ein Abo ersetzt seine Datei beim nächsten Abruf; dort ginge ein Import verloren.
+    if (hasName && !isSubscribed(file)) sameName = { file, text: current };
   }
   return sameName;
 }

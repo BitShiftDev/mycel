@@ -37,12 +37,21 @@ class CalendarView extends AngularView<CalendarPane> {
  */
 export const calendarPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
+  let startSubscriptions: () => void = () => {};
 
   return {
     id: CALENDAR_VIEW_TYPE,
     load({ workbench, injector, disposables }) {
       workspace = null;
       disposables.add(() => (workspace = null));
+      startSubscriptions = () =>
+        void import('./calendar-subscriptions')
+          .then(({ CalendarSubscriptions }) => {
+            if (!disposables.isDisposed) {
+              disposables.add(injector.get(CalendarSubscriptions).start());
+            }
+          })
+          .catch((error: unknown) => console.error('Kalender-Abos starten nicht:', error));
       const open = () => {
         if (!workspace) return;
         const opened = workbench.appearance.usesNewDesign
@@ -77,6 +86,7 @@ export const calendarPlugin: CorePlugin = (() => {
     },
     onLayoutReady(current) {
       workspace = current;
+      startSubscriptions();
     },
   };
 })();

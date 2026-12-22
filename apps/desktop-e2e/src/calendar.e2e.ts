@@ -1,4 +1,6 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from './fixtures';
@@ -73,6 +75,83 @@ test('Der Kalender importiert eine .ics-Datei und zeigt ihre Termine', async ({
     await expect(entries).toHaveCount(0);
     expect(consoleErrors).toEqual([]);
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+/** Abo in der echten App: Abruf über den Main-Prozess, ohne Netz, und kein Link im Vault. */
+test('Der Kalender abonniert einen Link und bleibt ohne Netz benutzbar', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-calendar-'));
+  let title = 'Pilzkunde';
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/calendar' });
+    response.end(
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'X-WR-CALNAME:Studium',
+        'BEGIN:VEVENT',
+        'UID:a',
+        `DTSTART:${day(1)}T180000`,
+        `DTEND:${day(1)}T211500`,
+        `SUMMARY:${title}`,
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    );
+  });
+  try {
+    const vaultRoot = path.join(root, 'Vault');
+    await mkdir(path.join(vaultRoot, '.mycel'), { recursive: true });
+    await writeFile(
+      path.join(vaultRoot, '.mycel/appearance.json'),
+      JSON.stringify({ mycelDesign: 'mycel' }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const link = `http://127.0.0.1:${(server.address() as AddressInfo).port}/ical?token=geheim`;
+    await app.evaluate(({ BrowserWindow, dialog }, folder) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [folder],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, vaultRoot);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+
+    const calendar = window.locator('.mod-root .mycel-calendar');
+    await calendar.getByRole('button', { name: 'Kalender abonnieren' }).click();
+    const field = calendar.getByLabel('Link des Kalenders');
+    await expect(field).toBeFocused();
+    await field.fill(link);
+    await field.press('Enter');
+    const titles = calendar.locator('.mycel-calendar-title');
+    await expect(titles).toHaveText(['Pilzkunde']);
+
+    title = 'Bodenkunde';
+    const refresh = calendar.getByRole('button', { name: 'Jetzt aktualisieren' });
+    await refresh.click();
+    await expect(titles).toHaveText(['Bodenkunde']);
+
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await refresh.click();
+    await expect(calendar.locator('.mycel-calendar-problem')).toContainText('Keine Verbindung');
+    await expect(titles).toHaveText(['Bodenkunde']);
+
+    const files = (await readdir(vaultRoot, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name));
+    expect(files).toContain(path.join(vaultRoot, 'Kalender/Studium.ics'));
+    for (const file of files) expect(await readFile(file, 'utf8')).not.toContain('geheim');
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    server.close();
     await rm(root, { recursive: true, force: true });
   }
 });

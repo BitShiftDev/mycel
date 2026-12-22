@@ -352,8 +352,8 @@ vorher, ob du einem Vault traust.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
   GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
 - **`obsidian://`-Links** öffnen Mycel nicht.
-- **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins (`safeStorage`
-  braucht dort einen Schlüsselbunddienst) und sagt es einmal.
+- **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins und keine Links
+  abonnierter Kalender (`safeStorage` braucht dort einen Schlüsselbunddienst) und sagt es.
 
 Fehler und Wünsche meldest du in der App (Befehl „Fehler melden …“, auch unter Einstellungen →
 Über Mycel). Der Bericht entsteht lokal, du siehst ihn vorher und bearbeitest ihn; Mycel sendet

@@ -47,6 +47,9 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Termine, in deiner Zeitzone. Kalenderdateien (.ics) wählt man aus oder zieht sie hinein; Mycel
   legt eine Kopie in den Ordner „Kalender“. Ein zweiter Import derselben Quelle ergänzt neue und
   ersetzt geänderte Termine, statt sie zu verdoppeln, und „Rückgängig“ nimmt ihn zurück.
+- Kalender abonnieren: Unter „Kalender abonnieren“ einen Link mit webcal:// oder https:// einfügen.
+  Mycel ruft die Termine beim Start, danach stündlich und auf Knopfdruck ab; ohne Netz siehst du den
+  letzten Stand. Der Link bleibt im Schlüsselbund des Geräts und kommt nicht in den Vault.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.

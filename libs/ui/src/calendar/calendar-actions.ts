@@ -1,15 +1,18 @@
 import { inject, Service, signal } from '@angular/core';
 import { showNotice, VaultChanges } from '@mycel/api-v2';
+import type { VaultFile } from '@mycel/core';
 import { counted } from '../folder-page/folder-content';
 import type { DroppedFiles } from '../inbox/dropped-files';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { importCalendar, type CalendarImport } from './calendar-files';
+import { CalendarSubscriptions } from './calendar-subscriptions';
 
 /** Was man im Kalender tut. Änderungen an Dateien lassen sich zurücknehmen. */
 @Service()
 export class CalendarActions {
   private readonly session = inject(VaultSession);
+  private readonly subscriptions = inject(CalendarSubscriptions);
   /** Solange importiert wird. */
   readonly busy = signal(false);
 
@@ -23,10 +26,11 @@ export class CalendarActions {
     this.busy.set(true);
     try {
       const changes = new VaultChanges(vault, workspace);
+      const isSubscribed = (file: VaultFile) => this.subscriptions.isSubscribed(file);
       const done: CalendarImport[] = [];
       for (const file of files) {
         try {
-          done.push(await importCalendar(vault, workspace, changes, file));
+          done.push(await importCalendar(vault, workspace, changes, file, isSubscribed));
         } catch (error) {
           showError(document, `„${file.name}“ ließ sich nicht importieren`, error);
         }
