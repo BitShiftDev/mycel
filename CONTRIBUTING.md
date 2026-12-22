@@ -134,6 +134,16 @@ Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner. Der Abs
 CodeMirror 5, Node, Internet, externe Dienste, View ohne Zustand …), die Regeln stehen in
 `tools/smoke/causes.mjs`.
 
+Ob ein Plugin lädt, sagt noch nicht, ob seine Funktionen gehen. Der **Tiefentest** öffnet deshalb
+zusätzlich seine Einstellungen und führt jeden seiner Befehle in einer Notiz mit markiertem Wort
+aus. Der Bericht nennt zu jedem Fehler den Befehl und listet unter „Vermisste Teile der API“, welche
+Eigenschaften Plugins an Mycels Objekten gesucht und nicht gefunden haben:
+
+```bash
+npm run smoke -- --deep
+npm run smoke -- --deep --only dataview,tasknotes
+```
+
 Gegen alle Plugins der Liste (rund 12.000, mehrere Stunden) lädt die Korpus-Analyse nur herunter,
 und der Smoke-Test sichert jedes Ergebnis sofort, sodass ein abgebrochener Lauf dort weitermacht:
 
