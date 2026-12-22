@@ -64,6 +64,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   und Abgaben auf „Heute“ und auf der Seite des Fachs. Einträge in der Notiz „Termine“ gehen vor;
   geändert wird sie erst mit „In Termine übernehmen“, auch das lässt sich rückgängig machen. Steht
   eine Vorlesung in beiden, zeigt der Kalender sie nur noch einmal.
+- Fächer lassen sich für jeden Kalender selbst zuordnen, gleich wie er aufgebaut ist. Nach dem
+  Hinzufügen und später über „Fächer zuordnen“ legst du je Titel den Ordner fest und ob es Vorlesung,
+  Klausur, Abgabe oder ein anderer Termin ist. Lauten die Titel jede Woche anders, helfen eigene
+  Regeln wie „Titel enthält BIO-204“ oder „jeder Termin in diesem Kalender“; Mycel zeigt gleich, auf
+  wie viele Termine sie passen.
 - Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
   (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
   Befehle eingestellt; Tab wechselt die Auswahl.

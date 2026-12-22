@@ -127,6 +127,13 @@
           </button>
         </li>
       }
+      @if (design.isNew() && calendars().length > 0) {
+        <li>
+          <button type="button" class="mycel-calendar-button" (click)="askSubjects()">
+            Fächer zuordnen
+          </button>
+        </li>
+      }
     </ul>
     @for (source of problems(); track source.file) {
       <p class="mycel-calendar-problem">

@@ -25,6 +25,7 @@ function entry(id: string, start: string, end: string, allDay = false): AgendaEn
       title: id,
       location: '',
       description: '',
+      categories: [],
       links: [],
       cancelled: false,
       recurring: false,

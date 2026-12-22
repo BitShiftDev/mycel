@@ -14,12 +14,14 @@ import {
   type EventPlace,
 } from './calendar-files';
 import { CalendarSubscriptions } from './calendar-subscriptions';
+import { SubjectCalendar } from './subject-calendar';
 
 /** Was man im Kalender tut. Änderungen an Dateien lassen sich zurücknehmen. */
 @Service()
 export class CalendarActions {
   private readonly session = inject(VaultSession);
   private readonly subscriptions = inject(CalendarSubscriptions);
+  private readonly subjects = inject(SubjectCalendar);
   /** Solange importiert oder gespeichert wird. */
   readonly busy = signal(false);
 
@@ -87,6 +89,7 @@ export class CalendarActions {
         }
       }
       if (done.length === 0) return;
+      this.subjects.askAboutNew(done.filter(({ created }) => created).map(({ file }) => file.path));
       const message = done.map(importMessage).join(' ');
       if (changes.isEmpty) showNotice(document, message);
       else offerUndo(document, message, changes);

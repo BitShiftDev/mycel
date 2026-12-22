@@ -20,6 +20,12 @@ describe('readSubject', () => {
     expect(read('Klausur: Pilzkunde')).toEqual(['Pilzkunde', 'exam']);
     expect(read('Pilzkunde (Prüfung)')).toEqual(['Pilzkunde', 'exam']);
     expect(read('Klausur')).toEqual(['', 'exam']);
+    expect(read('VL: Pilzkunde')).toEqual(['Pilzkunde', 'lesson']);
+    expect(read('Pilzkunde (Vorlesung)', 'Prüfung')).toEqual(['Pilzkunde', 'exam']);
+    expect(read('BIO-204 Lecture')).toEqual(['BIO-204', 'lesson']);
+    expect(read('BIO-204 – Final Exam')).toEqual(['BIO-204', 'exam']);
+    expect(read('Pilzkunde Nachklausur')).toEqual(['Pilzkunde', 'exam']);
+    expect(read('Abgabefrist: Pilzkunde')).toEqual(['Pilzkunde', 'submission']);
   });
 
   it('erkennt eine Prüfung an der Beschreibung, aber nicht an einem Wort darin', () => {

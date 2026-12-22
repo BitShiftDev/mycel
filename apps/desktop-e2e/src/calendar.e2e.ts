@@ -374,3 +374,82 @@ test('Der Kalender ordnet Termine einem Fach zu und zeigt sie auf „Heute“', 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/** Ein Kalender mit Kursnummern statt Fächern: nach dem Import eine eigene Regel, dann „Heute“. */
+test('Eigene Regeln ordnen auch Kalender mit anderem Aufbau zu', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-calendar-'));
+  const event = (offset: number, title: string) => [
+    'BEGIN:VEVENT',
+    `UID:${title}`,
+    `DTSTART:${day(offset)}T180000`,
+    `DTEND:${day(offset)}T211500`,
+    `SUMMARY:${title}`,
+    'END:VEVENT',
+  ];
+  try {
+    const vaultRoot = path.join(root, 'Vault');
+    const source = path.join(root, 'campus.ics');
+    const module = 'Studium/Pilze';
+    await mkdir(path.join(vaultRoot, module, 'Skripte'), { recursive: true });
+    await mkdir(path.join(vaultRoot, '.mycel'));
+    await writeFile(path.join(vaultRoot, module, 'Skripte/01_Hut.pdf'), '');
+    await writeFile(
+      path.join(vaultRoot, '.mycel/appearance.json'),
+      JSON.stringify({ mycelDesign: 'mycel' }),
+    );
+    await writeFile(
+      source,
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'X-WR-CALNAME:Campus',
+        ...event(0, 'BIO-204: Week 2 Spores'),
+        ...event(7, 'BIO-204: Week 3 Caps'),
+        ...event(9, 'BIO-204 Quiz'),
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    );
+    await app.evaluate(({ BrowserWindow, dialog }, folder) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [folder],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, vaultRoot);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await expect(window.locator('.mod-root .mycel-today')).toBeVisible();
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+    await window.locator('.mod-root .mycel-calendar input[type=file]').setInputFiles(source);
+
+    const form = window.locator('.mycel-subject-form');
+    await expect(form.locator('li')).toHaveCount(3);
+    await form.getByLabel('Art von „BIO-204 Quiz“').selectOption('Klausur');
+    await form.getByRole('button', { name: 'Regel hinzufügen' }).click();
+    await expect(form.getByLabel('Gesuchter Text')).toBeFocused();
+    await window.keyboard.type('bio-204');
+    await expect(form.locator('fieldset')).toContainText('Passt auf 3 Termine');
+    await form.getByLabel('Ordner', { exact: true }).selectOption(module);
+    await form.getByRole('button', { name: 'Speichern' }).click();
+    await expect(form.locator('form')).toHaveCount(0);
+
+    await window.locator('.mycel-nav-row.mod-today').click();
+    const today = window.locator('.mod-root .mycel-today');
+    await expect(today.locator('.mycel-today-lesson')).toContainText('Heute, 18:00–21:15');
+    await expect(today).toContainText('in 9 Tagen');
+
+    await window.locator('.mycel-nav-row.mod-calendar').click();
+    await window.getByRole('button', { name: 'Fächer zuordnen' }).click();
+    await expect(form.getByLabel('Gesuchter Text')).toHaveValue('bio-204');
+    await expect(form.locator('li').first().locator('select').first()).toContainText(
+      'Laut Regel: Pilze',
+    );
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -17,7 +17,7 @@ import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { fetchFeed } from './calendar-feed';
 import { createCalendar, findSameCalendar } from './calendar-files';
-import { CALENDAR_CONFIG_ID, storedAssignments, withRenamedFolder } from './subject-assignments';
+import { CALENDAR_CONFIG_ID, withRenamedPath } from './subject-assignments';
 
 /** So oft fragt Mycel nach neuen Terminen. */
 const REFRESH_MS = 60 * 60_000;
@@ -165,16 +165,16 @@ export class CalendarSubscriptions {
   /**
    * Abonniert den Kalender unter diesem Link; mit `id` bekommt ein vorhandenes Abo den neuen Link.
    * Gibt es den Kalender schon, erkennbar an einem gemeinsamen Termin, wird er zum Abo. Wirft mit
-   * Klartext, wenn der Link nicht geht.
+   * Klartext, wenn der Link nicht geht. Liefert die Datei eines neuen Kalenders, sonst `null`.
    */
-  async subscribe(input: string, id?: string): Promise<void> {
+  async subscribe(input: string, id?: string): Promise<VaultFile | null> {
     const host = this.host();
     const document = this.session.workbench()?.document;
-    if (!host || !document) return;
+    if (!host || !document) return null;
     const attemptedAt = Date.now();
     const url = feedUrl(input);
     const { text, name, eventCount } = await this.fetch(url);
-    if (!this.isCurrent(host)) return;
+    if (!this.isCurrent(host)) return null;
 
     const { vault, workspace } = host;
     const changes = new VaultChanges(vault, workspace);
@@ -206,7 +206,7 @@ export class CalendarSubscriptions {
     const title = `„${file.basename}“`;
     if (before) {
       showNotice(document, `${title} nutzt jetzt den neuen Link.`);
-      return;
+      return null;
     }
     const message = known
       ? `${title} ist jetzt ein Abo und bleibt von selbst aktuell.`
@@ -217,6 +217,7 @@ export class CalendarSubscriptions {
         return changes.undo();
       },
     });
+    return known ? null : file;
   }
 
   /** Beendet ein Abo; seine Termine bleiben als gewöhnlicher Kalender im Vault. */
@@ -308,7 +309,7 @@ export class CalendarSubscriptions {
   private followRename(from: string, to: string): void {
     const subscriptions = this.stored();
     const hidden = this.options()['hidden'];
-    const patch: Record<string, unknown> = {};
+    const patch: Record<string, unknown> = { ...withRenamedPath(this.options(), from, to) };
     if (subscriptions.some(({ path }) => path === from)) {
       patch['subscriptions'] = subscriptions.map((each) =>
         each.path === from ? { ...each, path: to } : each,
@@ -317,8 +318,6 @@ export class CalendarSubscriptions {
     if (Array.isArray(hidden) && hidden.includes(from)) {
       patch['hidden'] = hidden.map((path: unknown) => (path === from ? to : path));
     }
-    const subjects = withRenamedFolder(storedAssignments(this.options()), from, to);
-    if (subjects) patch['subjects'] = subjects;
     if (Object.keys(patch).length === 0) return;
     this.updateOptions(patch).catch((error: unknown) =>
       console.error('Der neue Name eines Kalenders ließ sich nicht merken:', error),
