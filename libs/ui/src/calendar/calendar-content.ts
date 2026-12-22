@@ -1,5 +1,5 @@
 import type { VaultFile } from '@mycel/core';
-import type { CalendarOccurrence } from '@mycel/core/calendar';
+import type { AssignedKind, CalendarOccurrence, SubjectText } from '@mycel/core/calendar';
 import { daysBetween, localDay, shortDay } from '../folder-page/folder-content';
 
 /** So viele Farbrollen `--mycel-calendar-…` gibt es. */
@@ -15,7 +15,17 @@ export interface NoteDate {
 }
 
 /** Das Fach, dem ein Termin aus einem Kalender zugeordnet ist. */
-export type EntrySubject = Pick<NoteDate, 'folder' | 'lessonNotes'>;
+export interface EntrySubject extends Pick<NoteDate, 'folder' | 'lessonNotes'> {
+  readonly kind: AssignedKind;
+}
+
+/** So heißen die Arten in der Oberfläche. */
+export const KIND_NAMES: Readonly<Record<AssignedKind, string>> = {
+  lesson: 'Vorlesung',
+  exam: 'Klausur',
+  submission: 'Abgabe',
+  other: 'Anderer Termin',
+};
 
 /** Ein Termin mit dem Kalender oder dem Fach, aus dem er stammt. */
 export interface AgendaEntry {
@@ -29,6 +39,11 @@ export interface AgendaEntry {
   readonly isReadOnly: boolean;
   readonly color: string;
   readonly occurrence: CalendarOccurrence;
+}
+
+/** Woran sich ablesen lässt, zu welchem Fach der Termin gehört. */
+export function subjectText({ calendar, occurrence }: AgendaEntry): SubjectText {
+  return { ...occurrence, calendar: calendar?.path ?? '' };
 }
 
 export interface AgendaDay {

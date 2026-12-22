@@ -24,3 +24,15 @@ export {
   type SubjectEvent,
   type SubjectEventKind,
 } from './subjects';
+export {
+  groupKey,
+  isCompleteRule,
+  matchesRule,
+  subjectDecider,
+  type AssignedKind,
+  type RuleScope,
+  type SubjectAssignment,
+  type SubjectDecision,
+  type SubjectRule,
+  type SubjectText,
+} from './subject-rules';

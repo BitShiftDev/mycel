@@ -814,6 +814,7 @@ describe('Darstellung der Termine', () => {
     title: start,
     location: '',
     description: '',
+    categories: [],
     links: [],
     cancelled: false,
     recurring: false,

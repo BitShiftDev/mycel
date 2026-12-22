@@ -13,6 +13,7 @@ import {
 import { Keymap, Menu, readCurrent } from '@mycel/api-v2';
 import { describeError, VaultFolder, type VaultFile } from '@mycel/core';
 import { parseCalendar, readEvent, type Calendar, type EventDraft } from '@mycel/core/calendar';
+import { ActiveDesign } from '../appearance/active-design';
 import { lessonNotePath, localDay, longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
 import { carriesFiles, droppedFiles } from '../inbox/dropped-files';
@@ -27,6 +28,7 @@ import {
   dayTitle,
   leadText,
   monthName,
+  subjectText,
   titleText,
   type AgendaEntry,
 } from './calendar-content';
@@ -121,6 +123,7 @@ export class CalendarPane {
   private readonly navigation = inject(LinkNavigation);
   private readonly notes = inject(CalendarNotes);
   private readonly subjects = inject(SubjectCalendar);
+  protected readonly design = inject(ActiveDesign);
 
   protected readonly isBusy = this.actions.busy;
   protected readonly isChecking = this.subscriptions.isChecking;
@@ -239,9 +242,9 @@ export class CalendarPane {
             }))
           : [],
     );
-    return mergeEntries(fromNotes, fromCalendars, (event) => this.subjects.placeOf(event)).filter(
-      ({ note }) => !note || !hiddenNotes.has(note.kind),
-    );
+    return mergeEntries(fromNotes, fromCalendars, (entry) =>
+      this.subjects.placeOf(subjectText(entry)),
+    ).filter(({ note }) => !note || !hiddenNotes.has(note.kind));
   });
 
   private readonly agenda = computed(() =>
@@ -409,13 +412,18 @@ export class CalendarPane {
   }
 
   /** Ob sich dem Termin ein Fach zuordnen lässt; was das bewirkt, zeigt nur die neue Oberfläche. */
-  protected canAssign({ calendar, occurrence }: AgendaEntry): boolean {
+  protected canAssign(entry: AgendaEntry): boolean {
     const usesNewDesign = this.session.workbench()?.appearance.usesNewDesign ?? false;
-    return calendar !== null && usesNewDesign && this.subjects.hasSubject(occurrence);
+    return entry.calendar !== null && usesNewDesign && this.subjects.hasSubject(subjectText(entry));
   }
 
-  protected askSubject({ occurrence }: AgendaEntry): void {
-    this.subjects.ask(occurrence);
+  protected askSubject(entry: AgendaEntry): void {
+    this.subjects.ask(subjectText(entry));
+  }
+
+  /** Öffnet alle Zuordnungen und Regeln, mit `calendar` nur für dessen Termine. */
+  protected askSubjects(calendar: string | null = null): void {
+    this.subjects.asked.set({ scope: 'all', calendar });
   }
 
   /** Wohin ein Termin eines Fachs führt: zur Mitschrift und zum Fach. */
@@ -507,6 +515,14 @@ export class CalendarPane {
       });
       menu.addSeparator();
     }
+    if (this.design.isNew()) {
+      menu.addItem({
+        title: 'Fächer zuordnen …',
+        icon: 'folder-open',
+        onClick: () => this.askSubjects(file.path),
+      });
+      menu.addSeparator();
+    }
     workbench.fileMenus.contribute(menu, { entry: file, source: 'file-explorer-context-menu' });
     menu.showAtMouseEvent(event);
   }
@@ -586,7 +602,8 @@ export class CalendarPane {
     this.isSubscribing.set(true);
     this.linkProblem.set('');
     try {
-      await this.subscriptions.subscribe(link, form.id ?? undefined);
+      const added = await this.subscriptions.subscribe(link, form.id ?? undefined);
+      if (added) this.subjects.askAboutNew([added.path]);
       if (this.linkForm() === form) this.linkForm.set(null);
     } catch (error) {
       this.linkProblem.set(describeError(error));

@@ -10,7 +10,7 @@ import { VaultSession } from '../session/vault-session';
 import { plannedModules, type PlannedModule } from '../today/today-content';
 import type { AgendaEntry, NoteDate } from './calendar-content';
 import { addDays, midnight } from './calendar-grid';
-import type { SubjectPlace, SubjectText } from './subject-calendar';
+import type { SubjectPlace } from './subject-calendar';
 
 /** Mehrere Änderungen kurz nacheinander, etwa beim Kopieren eines Ordners, zählen einmal. */
 const SETTLE_MS = 60;
@@ -126,6 +126,7 @@ function noteEntry(
       title,
       location: topic,
       description: '',
+      categories: [],
       links: [],
       cancelled: false,
       recurring: false,
@@ -146,7 +147,7 @@ function noteEntry(
 export function mergeEntries(
   fromNotes: readonly AgendaEntry[],
   fromCalendars: readonly AgendaEntry[],
-  placeOf: (event: SubjectText) => SubjectPlace | null,
+  placeOf: (entry: AgendaEntry) => SubjectPlace | null,
 ): AgendaEntry[] {
   const keyOf = (day: string, folder: string, kind: string) => `${day}|${kind}|${folder}`;
   const keyOfNote = ({ note, occurrence }: AgendaEntry) =>
@@ -157,11 +158,11 @@ export function mergeEntries(
   const known = new Set<string>();
   const connected = fromCalendars.map((entry): AgendaEntry => {
     const { occurrence } = entry;
-    const place = placeOf(occurrence);
+    const place = placeOf(entry);
     if (!place) return entry;
     const key = keyOf(occurrence.startDay, place.folder, place.kind);
     known.add(key);
-    const subject = { folder: place.folder, lessonNotes: lessonNotes.get(key) ?? null };
+    const subject = { ...place, lessonNotes: lessonNotes.get(key) ?? null };
     return { ...entry, subject };
   });
   return [...fromNotes.filter((entry) => !known.has(keyOfNote(entry))), ...connected];

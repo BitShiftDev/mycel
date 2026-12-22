@@ -1,5 +1,5 @@
 import { Component, computed, input, output, ViewEncapsulation } from '@angular/core';
-import { fullTimeText, type AgendaEntry } from './calendar-content';
+import { fullTimeText, KIND_NAMES, type AgendaEntry } from './calendar-content';
 
 /** Wohin ein Termin aus den Notizen führt. */
 export interface NoteLink {
@@ -31,7 +31,9 @@ export class EventDetails {
     const { calendar, note, subject, isReadOnly } = this.entry();
     if (!calendar) return `${note?.kind === 'exam' ? 'Klausur' : 'Vorlesung'} laut deinen Notizen`;
     const suffix = isReadOnly ? ', abonniert und deshalb nicht änderbar' : '';
-    const folder = subject ? `. Fach „${subject.folder.split('/').at(-1)}“` : '';
+    const folder = subject
+      ? `. ${KIND_NAMES[subject.kind]} im Fach „${subject.folder.split('/').at(-1)}“`
+      : '';
     return `Kalender „${calendar.basename}“${suffix}${folder}`;
   });
 }

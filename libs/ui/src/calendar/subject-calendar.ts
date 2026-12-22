@@ -1,13 +1,18 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import type { VaultFile } from '@mycel/core';
 import {
+  groupKey,
   matchFolder,
   parseCalendar,
   readSubject,
+  subjectDecider,
   subjectKey,
+  type AssignedKind,
   type Calendar,
-  type CalendarOccurrence,
-  type SubjectEventKind,
+  type SubjectAssignment,
+  type SubjectDecision,
+  type SubjectRule,
+  type SubjectText,
 } from '@mycel/core/calendar';
 import type { CalendarDate, CalendarDates } from '@mycel/core/lessons';
 import { fileIcon, localDay } from '../folder-page/folder-content';
@@ -18,8 +23,8 @@ import { calendarFiles, findCalendarFolder, isCalendarFile } from './calendar-fi
 import {
   CALENDAR_CONFIG_ID,
   storedAssignments,
+  storedRules,
   withAssignments,
-  type SubjectAssignment,
 } from './subject-assignments';
 
 const DAY_MS = 86_400_000;
@@ -40,64 +45,72 @@ export interface SubjectFolders {
   readonly others: readonly SubjectFolder[];
 }
 
-/** Ein Fach aus dem Kalender. */
+/** Ein Termin mit dem, woran Zuordnungen und Regeln ihn erkennen. */
+export interface SubjectEvent extends SubjectText {
+  readonly startDay: string;
+  readonly end: number;
+}
+
+/** Termine, die zusammen zugeordnet werden, weil ihre Titel dasselbe Fach nennen. */
 export interface Subject {
+  /** Leer, wenn der Titel kein Wort enthält; solche Termine erreichen nur Regeln. */
   readonly key: string;
   readonly title: string;
+  readonly events: readonly SubjectEvent[];
   readonly dates: CalendarDates;
-  /** Der zugeordnete Ordner, sonst der, der so heißt; `null` ohne eindeutigen. */
-  readonly folder: string | null;
-  /** Ob jemand entschieden hat, wohin es gehört. */
-  readonly isDecided: boolean;
+  /** Was für den Titel festgelegt ist. Ein Ordner, den es nicht mehr gibt, zählt nicht. */
+  readonly assignment: SubjectAssignment | null;
+  /** Der Ordner, der so heißt; `null` ohne eindeutigen. */
+  readonly suggestion: string | null;
   /** Ob ein Ordner ähnlich heißt; sonst ist es eher ein Arzttermin als ein Fach. */
   readonly isLikely: boolean;
 }
 
-/** Was von einem Termin sagt, um welches Fach es geht. */
-export type SubjectText = Pick<CalendarOccurrence, 'title' | 'description'>;
+/** Wonach das Formular gerade fragt. */
+export type SubjectQuestion =
+  /** Nach den Terminen, die so heißen wie der angeklickte. */
+  | { readonly scope: 'event'; readonly key: string }
+  /** Nach allem, auch schon Zugeordnetem; in einem Kalender oder mit `null` in allen. */
+  | { readonly scope: 'all'; readonly calendar: string | null }
+  /** Nach allem, was in gerade hinzugefügten Kalendern noch offen ist. */
+  | { readonly scope: 'new'; readonly calendars: readonly string[] };
 
 export interface SubjectPlace {
   readonly folder: string;
-  readonly kind: SubjectEventKind;
+  readonly kind: AssignedKind;
 }
 
 /** Sammelt die Termine eines Fachs, während die Kalender durchlaufen werden. */
 interface Collected {
-  title: string;
-  readonly dates: Map<string, { readonly kind: SubjectEventKind; readonly date: CalendarDate }>;
+  readonly title: string;
+  readonly events: SubjectEvent[];
+  readonly dates: Map<string, { readonly kind: AssignedKind; readonly date: CalendarDate }>;
   hasStart: boolean;
 }
 
 /**
- * Verbindet den Kalender mit den Fächern: Welcher Ordner zu welchem Fach gehört, bestätigt man
- * einmal; danach liefert der Dienst je Ordner Vorlesungen, Klausuren und Abgaben.
+ * Verbindet den Kalender mit den Fächern: Welche Termine zu welchem Ordner gehören, legt man je
+ * Titel oder mit eigenen Regeln fest; danach liefert der Dienst je Ordner Vorlesungen, Klausuren und
+ * Abgaben.
  */
 @Service()
 export class SubjectCalendar {
   private readonly session = inject(VaultSession);
-  /** Das Fach, nach dem jemand aus einem Termin heraus fragt; das Formular zeigt dann nur dieses. */
-  readonly asked = signal<string | null>(null);
+  /** Wonach jemand gefragt hat; ohne Frage fragt das Formular nur nach naheliegenden Fächern. */
+  readonly asked = signal<SubjectQuestion | null>(null);
   /** Fächer, nach denen Mycel erst beim nächsten Start wieder fragt. */
   readonly postponed = signal<ReadonlySet<string>>(new Set());
   private readonly configVersion = signal(0);
   private readonly contentVersion = signal(0);
   private readonly read = new WeakMap<VaultFile, { mtime: number; calendar: Calendar | null }>();
 
-  private readonly assignments = computed(() => {
+  private readonly options = computed(() => {
     this.configVersion();
-    const config = this.session.workbench()?.config;
-    return storedAssignments(config?.pluginOptions(CALENDAR_CONFIG_ID) ?? {});
+    return this.session.workbench()?.config.pluginOptions(CALENDAR_CONFIG_ID) ?? {};
   });
-
-  /** Zugeordneter Ordner je Fach. */
-  private readonly folders = computed<ReadonlyMap<string, string>>(
-    () =>
-      new Map(
-        this.assignments().flatMap(({ title, folder }) =>
-          folder === null ? [] : [[subjectKey(title), folder] as const],
-        ),
-      ),
-  );
+  private readonly assignments = computed(() => storedAssignments(this.options()));
+  readonly rules = computed(() => storedRules(this.options()));
+  private readonly decide = computed(() => subjectDecider(this.assignments(), this.rules()));
 
   /** Ändert sich, wenn sich Termine oder Zuordnungen geändert haben können. */
   readonly version = computed(
@@ -121,26 +134,29 @@ export class SubjectCalendar {
 
   /** Zu welchem Ordner ein Termin gehört und was er dort ist; `null` ohne Zuordnung. */
   placeOf(event: SubjectText): SubjectPlace | null {
-    const { subject, kind } = readSubject(event);
-    const folder = this.folders().get(subjectKey(subject));
+    const { folder, kind } = this.decide()(event);
     return folder && this.session.vault()?.getFolder(folder) ? { folder, kind } : null;
   }
 
-  /** Ob der Titel überhaupt ein Fach nennt; „Klausur“ allein tut es nicht. */
+  /** Ob der Titel ein Wort enthält, unter dem sich der Termin zuordnen lässt. */
   hasSubject(event: SubjectText): boolean {
-    return subjectKey(readSubject(event).subject) !== '';
+    return groupKey(event) !== '';
   }
 
   /** Öffnet die Frage nach dem Fach für diesen Termin. */
   ask(event: SubjectText): void {
-    this.asked.set(subjectKey(readSubject(event).subject));
+    this.asked.set({ scope: 'event', key: groupKey(event) });
+  }
+
+  /** Öffnet die Frage nach allem, was in diesen neuen Kalendern steht. */
+  askAboutNew(calendars: readonly string[]): void {
+    if (calendars.length > 0) this.asked.set({ scope: 'new', calendars });
   }
 
   /** Was der Kalender je zugeordnetem Ordner sagt. */
   async dates(): Promise<ReadonlyMap<string, CalendarDates>> {
-    const folders = this.folders();
-    if (folders.size === 0) return new Map();
-    const collected = await this.collect((key) => folders.get(key) ?? null);
+    if (this.assignments().length === 0 && this.rules().length === 0) return new Map();
+    const collected = await this.collect((_, { folder }) => folder ?? null);
     return new Map([...collected].map(([folder, each]) => [folder, datesOf(each)]));
   }
 
@@ -151,31 +167,35 @@ export class SubjectCalendar {
   }> {
     const folders = await this.choices();
     const paths = new Set([...folders.modules, ...folders.others].map(({ path }) => path));
-    const decided = new Map(
-      this.assignments()
+    const assignments = new Map(
+      this.assignments().map((each) => {
         // Ist der Ordner weg, ist die Frage wieder offen.
-        .filter(({ folder }) => folder === null || paths.has(folder))
-        .map(({ title, folder }) => [subjectKey(title), folder]),
+        const isGone = typeof each.folder === 'string' && !paths.has(each.folder);
+        return [subjectKey(each.title), isGone ? { ...each, folder: undefined } : each];
+      }),
     );
-    const collected = await this.collect((key) => key);
-    const subjects = [...collected].map(([key, each]): Subject => {
+    const collected = await this.collect(groupKey);
+    // Was nur weit zurückliegt, muss niemand mehr zuordnen.
+    const recent = [...collected].filter(([, { events }]) => events.length > 0);
+    const subjects = recent.map(([key, each]): Subject => {
+      // „Klausur“ allein nennt kein Fach, auch wenn ein Ordner so heißt.
+      const subject = readSubject({ title: each.title, description: '' }).subject;
       // Bilder liegen oft in Ordnern, die wie die Fächer heißen; die mit Unterlagen gehen vor.
-      const inModules = matchFolder(each.title, folders.modules);
-      const match = inModules.isKnown ? inModules : matchFolder(each.title, folders.others);
+      const inModules = matchFolder(subject, folders.modules);
+      const match = inModules.isKnown ? inModules : matchFolder(subject, folders.others);
       return {
         key,
         title: each.title,
+        events: each.events,
         dates: datesOf(each),
-        folder: decided.has(key) ? decided.get(key)! : (match.best?.path ?? null),
-        isDecided: decided.has(key),
+        assignment: assignments.get(key) ?? null,
+        suggestion: match.best?.path ?? null,
         isLikely: match.isKnown,
       };
     });
     const now = Date.now();
-    const next = ({ dates: { lessons, exams, submissions } }: Subject) =>
-      Math.min(
-        ...[...lessons, ...exams, ...submissions].map(({ end }) => (end < now ? Infinity : end)),
-      );
+    const next = ({ events }: Subject) =>
+      events.reduce((first, { end }) => (end < now ? first : Math.min(first, end)), Infinity);
     const sorted = subjects
       .map((subject) => ({ subject, at: next(subject) }))
       .sort((a, b) =>
@@ -184,20 +204,28 @@ export class SubjectCalendar {
     return { subjects: sorted.map(({ subject }) => subject), folders };
   }
 
-  async assign(added: readonly SubjectAssignment[]): Promise<void> {
+  /** Speichert Zuordnungen und, wenn angegeben, alle Regeln. */
+  async assign(
+    added: readonly SubjectAssignment[],
+    rules: readonly SubjectRule[] = this.rules(),
+  ): Promise<void> {
     const config = this.session.workbench()?.config;
     if (!config) return;
     const before = storedAssignments(config.pluginOptions(CALENDAR_CONFIG_ID));
     await config.updatePluginOptions(CALENDAR_CONFIG_ID, {
       subjects: withAssignments(before, added),
+      rules,
     });
   }
 
-  /** Termine aller Kalender, zusammengefasst nach dem, was `groupOf` zum Fach liefert. */
-  private async collect(groupOf: (key: string) => string | null): Promise<Map<string, Collected>> {
+  /** Termine aller Kalender, zusammengefasst nach dem, was `groupOf` liefert. */
+  private async collect(
+    groupOf: (event: SubjectText, decision: SubjectDecision) => string | null,
+  ): Promise<Map<string, Collected>> {
     const groups = new Map<string, Collected>();
     const vault = this.session.vault();
     if (!vault) return groups;
+    const decide = this.decide();
     const now = Date.now();
     const [first, last] = [now - RANGE_DAYS * DAY_MS, now + RANGE_DAYS * DAY_MS];
     for (const file of calendarFiles(vault)) {
@@ -207,11 +235,17 @@ export class SubjectCalendar {
       const seen = new Set<string>();
       for (const occurrence of occurrences) {
         if (occurrence.cancelled) continue;
-        const { subject, kind } = readSubject(occurrence);
-        const key = subjectKey(subject);
-        const group = key === '' ? null : groupOf(key);
+        const event: SubjectEvent = { ...occurrence, calendar: file.path };
+        const decision = decide(event);
+        const { kind } = decision;
+        const group = groupOf(event, decision);
         if (group === null) continue;
-        const known = groups.get(group) ?? { title: subject, dates: new Map(), hasStart: false };
+        const known: Collected = groups.get(group) ?? {
+          title: readSubject(event).subject || event.title,
+          events: [],
+          dates: new Map(),
+          hasStart: false,
+        };
         groups.set(group, known);
         if (kind === 'lesson' && !seen.has(group)) {
           seen.add(group);
@@ -219,6 +253,7 @@ export class SubjectCalendar {
         }
         const { start, end, allDay, location, startDay: day } = occurrence;
         if (end < first) continue;
+        known.events.push(event);
         // Derselbe Termin kann in zwei Kalendern stehen, etwa als Abo und als alter Import.
         known.dates.set(`${kind}|${start}|${end}`, {
           kind,
@@ -266,7 +301,6 @@ export class SubjectCalendar {
 
 function datesOf({ dates, hasStart }: Collected): CalendarDates {
   const all = [...dates.values()].sort((a, b) => a.date.start - b.date.start);
-  const of = (kind: SubjectEventKind) =>
-    all.flatMap((each) => (each.kind === kind ? each.date : []));
+  const of = (kind: AssignedKind) => all.flatMap((each) => (each.kind === kind ? each.date : []));
   return { lessons: of('lesson'), exams: of('exam'), submissions: of('submission'), hasStart };
 }

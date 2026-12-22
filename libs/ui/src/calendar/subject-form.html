@@ -1,4 +1,30 @@
-@if (rows().length > 0) {
+<ng-template #folderOptions let-choice="choice" let-empty="empty">
+  @if (empty) {
+    <option value="" [selected]="choice === ''">{{ empty }}</option>
+  }
+  @for (folder of folders().modules; track folder.path) {
+    <option [value]="folder.path" [selected]="choice === folder.path">{{ folder.path }}</option>
+  }
+  @if (folders().others.length > 0) {
+    <optgroup label="Andere Ordner">
+      @for (folder of folders().others; track folder.path) {
+        <option [value]="folder.path" [selected]="choice === folder.path">
+          {{ folder.path }}
+        </option>
+      }
+    </optgroup>
+  }
+  <option [value]="noSubject" [selected]="choice === noSubject">Kein Fach</option>
+</ng-template>
+
+<ng-template #kindOptions let-choice="choice" let-empty="empty">
+  <option value="" [selected]="choice === ''">{{ empty }}</option>
+  @for (kind of kinds; track kind.id) {
+    <option [value]="kind.id" [selected]="choice === kind.id">{{ kind.label }}</option>
+  }
+</ng-template>
+
+@if (isOpenForm()) {
   <form aria-labelledby="mycel-subject-heading" (submit)="save($event)" (keydown.escape)="close()">
     <h2 id="mycel-subject-heading">Zu welchem Fach gehören diese Termine?</h2>
     <p>
@@ -7,46 +33,146 @@
     </p>
     <ul>
       @for (row of rows(); track row.key) {
-        <li>
+        <li [class.mod-kind]="question()">
           <label [for]="'mycel-subject-' + $index">
             {{ row.title }}
             <small>{{ row.summary }}</small>
           </label>
           <select
-            #select
+            #folder
             class="dropdown"
             [id]="'mycel-subject-' + $index"
-            (change)="choose(row.key, select.value)"
+            (change)="choose(row.key, { folder: folder.value })"
           >
-            @if (row.choice === '') {
-              <option value="" selected>Ordner wählen …</option>
-            }
-            @for (folder of folders().modules; track folder.path) {
-              <option [value]="folder.path" [selected]="row.choice === folder.path">
-                {{ folder.path }}
-              </option>
-            }
-            @if (folders().others.length > 0) {
-              <optgroup label="Andere Ordner">
-                @for (folder of folders().others; track folder.path) {
-                  <option [value]="folder.path" [selected]="row.choice === folder.path">
-                    {{ folder.path }}
-                  </option>
-                }
-              </optgroup>
-            }
-            <option [value]="noSubject" [selected]="row.choice === noSubject">Kein Fach</option>
+            <ng-container
+              [ngTemplateOutlet]="folderOptions"
+              [ngTemplateOutletContext]="{ choice: row.folder, empty: row.folderHint }"
+            />
           </select>
+          @if (question()) {
+            <select
+              #kind
+              class="dropdown"
+              [attr.aria-label]="'Art von „' + row.title + '“'"
+              (change)="choose(row.key, { kind: $any(kind.value) })"
+            >
+              <ng-container
+                [ngTemplateOutlet]="kindOptions"
+                [ngTemplateOutletContext]="{ choice: row.kind, empty: row.kindHint }"
+              />
+            </select>
+          }
         </li>
       }
     </ul>
+    @if (hiddenCount() > 0) {
+      <div>
+        <button type="button" class="mycel-calendar-button" (click)="showsAll.set(true)">
+          {{ hiddenCount() }} weitere anzeigen
+        </button>
+      </div>
+    }
+
+    @if (isFull()) {
+      <section aria-labelledby="mycel-subject-rules">
+        <h3 id="mycel-subject-rules">Eigene Regeln</h3>
+        <p>
+          <small>
+            Für Kalender, deren Titel jede Woche anders lauten oder nur eine Kursnummer nennen. Was
+            oben für einen Titel gewählt ist, geht vor; sonst gilt die Regel mit dem längeren Text.
+          </small>
+        </p>
+        @for (rule of ruleRows(); track rule.id) {
+          <fieldset>
+            <legend>Regel {{ $index + 1 }}</legend>
+            <select
+              #where
+              class="dropdown"
+              aria-label="Bedingung"
+              (change)="changeRule(rule.id, { where: $any(where.value) })"
+            >
+              @for (scope of scopes; track scope.id) {
+                <option [value]="scope.id" [selected]="rule.where === scope.id">
+                  {{ scope.label }}
+                </option>
+              }
+            </select>
+            @if (rule.where !== 'every') {
+              <input
+                #text
+                type="text"
+                autocomplete="off"
+                aria-label="Gesuchter Text"
+                placeholder="etwa BIO-204"
+                [value]="rule.text"
+                (input)="changeRule(rule.id, { text: text.value })"
+              />
+            }
+            <select
+              #source
+              class="dropdown"
+              aria-label="Kalender"
+              (change)="changeRule(rule.id, { calendar: source.value })"
+            >
+              <option value="" [selected]="rule.calendar === ''">in allen Kalendern</option>
+              @for (each of calendars(); track each.path) {
+                <option [value]="each.path" [selected]="rule.calendar === each.path">
+                  in „{{ each.name }}“
+                </option>
+              }
+            </select>
+            <select
+              #folder
+              class="dropdown"
+              aria-label="Ordner"
+              (change)="changeRule(rule.id, { folder: folder.value })"
+            >
+              <ng-container
+                [ngTemplateOutlet]="folderOptions"
+                [ngTemplateOutletContext]="{ choice: rule.folder, empty: 'Ordner nicht festlegen' }"
+              />
+            </select>
+            <select
+              #kind
+              class="dropdown"
+              aria-label="Art"
+              (change)="changeRule(rule.id, { kind: $any(kind.value) })"
+            >
+              <ng-container
+                [ngTemplateOutlet]="kindOptions"
+                [ngTemplateOutletContext]="{ choice: rule.kind, empty: 'Art automatisch' }"
+              />
+            </select>
+            <p>
+              <small aria-live="polite">{{ rule.hint }}</small>
+              <button type="button" class="mycel-calendar-button" (click)="removeRule(rule.id)">
+                Regel entfernen
+              </button>
+            </p>
+          </fieldset>
+        }
+        <button type="button" class="mycel-calendar-button" (click)="addRule()">
+          Regel hinzufügen
+        </button>
+      </section>
+    }
+
     <div class="mycel-calendar-buttons">
       <button type="submit" class="mycel-calendar-button mod-cta" [disabled]="!canSave()">
-        Zuordnen
+        {{ question() ? 'Speichern' : 'Zuordnen' }}
       </button>
       <button type="button" class="mycel-calendar-button" (click)="close()">
-        {{ asked() === null ? 'Später' : 'Abbrechen' }}
+        {{ question() === null || question()?.scope === 'new' ? 'Später' : 'Abbrechen' }}
       </button>
+      @if (question() === null) {
+        <button type="button" class="mycel-calendar-button" (click)="showEverything()">
+          Alle Termine und Regeln
+        </button>
+      } @else if (question()?.scope === 'event') {
+        <button type="button" class="mycel-calendar-button" (click)="addRule()">
+          Stattdessen eine Regel anlegen
+        </button>
+      }
     </div>
   </form>
 }

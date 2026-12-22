@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MemoryVaultAdapter, MetadataCache, Vault, VaultConfig, Workbench } from '@mycel/api-v2';
+import type { SubjectText } from '@mycel/core/calendar';
 import type { CalendarDate } from '@mycel/core/lessons';
 import { extractMetadata } from '@mycel/markdown';
 import { localDay } from '../folder-page/folder-content';
@@ -8,7 +9,12 @@ import { VaultSession } from '../session/vault-session';
 import type { AgendaEntry } from './calendar-content';
 import { mergeEntries } from './calendar-notes';
 import { shortPlace, whenAndWhere } from './date-text';
-import { storedAssignments, withAssignments, withRenamedFolder } from './subject-assignments';
+import {
+  storedAssignments,
+  storedRules,
+  withAssignments,
+  withRenamedPath,
+} from './subject-assignments';
 import { SubjectCalendar } from './subject-calendar';
 import { SubjectForm } from './subject-form';
 
@@ -35,6 +41,15 @@ function event(offset: number, title: string, ...lines: string[]): string {
 
 const calendar = (...events: string[]) =>
   ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR', ''].join('\r\n');
+
+const text = (title: string, more: Partial<SubjectText> = {}): SubjectText => ({
+  title,
+  description: '',
+  location: '',
+  categories: [],
+  calendar: 'Kalender/Studium.ics',
+  ...more,
+});
 
 const FILES = {
   'Kalender/Studium.ics': calendar(
@@ -94,7 +109,22 @@ async function setup(design = 'mycel', files: Record<string, string> = FILES) {
       (el) => el.textContent.trim() === label,
     )!;
   const stored = () => storedAssignments(config.pluginOptions('calendar'));
-  return { subjects, fixture, labels, select, button, stored };
+  const rules = () => storedRules(config.pluginOptions('calendar'));
+  /** Wählt oder tippt im `index`-ten Feld, das so heißt. */
+  const fill = (label: string, value: string, index = 0) => {
+    const fields = document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+      `.mycel-subject-form [aria-label='${label}']`,
+    );
+    const field = fields[index]!;
+    field.value = value;
+    field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input'));
+    return fixture.whenStable();
+  };
+  const hints = () =>
+    [...document.querySelectorAll('.mycel-subject-form fieldset small')].map((el) =>
+      el.textContent.trim(),
+    );
+  return { subjects, fixture, labels, select, button, stored, rules, fill, hints };
 }
 
 describe('Fächer im Kalender', () => {
@@ -126,20 +156,108 @@ describe('Fächer im Kalender', () => {
     await vi.waitFor(() => expect(labels()).toEqual([]));
     expect(stored()).toEqual([]);
 
-    subjects.ask({ title: 'Zahnarzt', description: '' });
-    await vi.waitFor(() => expect(labels()).toEqual(['Zahnarzt 1 Vorlesung']));
+    subjects.ask(text('Zahnarzt'));
+    await vi.waitFor(() =>
+      expect(labels()).toEqual([expect.stringMatching(/^Zahnarzt 1 Termin, nächster am /)]),
+    );
     expect(select().value).toBe('');
     select().value = 'Uni/Bodenkunde';
     select().dispatchEvent(new Event('change'));
-    await vi.waitFor(() => expect((button('Zuordnen') as HTMLButtonElement).disabled).toBe(false));
-    button('Zuordnen').click();
+    button('Speichern').click();
     await vi.waitFor(() =>
       expect(stored()).toEqual([{ title: 'Zahnarzt', folder: 'Uni/Bodenkunde' }]),
     );
-    expect(subjects.placeOf({ title: 'Zahnarzt Klausur', description: '' })).toEqual({
+    expect(subjects.placeOf(text('Zahnarzt Klausur'))).toEqual({
       folder: 'Uni/Bodenkunde',
       kind: 'exam',
     });
+  });
+
+  it('fragt nach einem neuen Kalender auch ohne ähnlichen Ordner und nimmt eigene Regeln an', async () => {
+    const lab = 'CATEGORIES:Moor';
+    const { subjects, fixture, labels, select, button, stored, rules, fill, hints } = await setup(
+      'mycel',
+      {
+        ...FILES,
+        'Kalender/Campus.ics': calendar(
+          event(3, 'BIO-204: Week 1, Spores', 'LOCATION:Hall 3'),
+          event(10, 'BIO-204: Week 2, Caps'),
+          event(20, 'BIO-204 Quiz'),
+          event(4, 'Hausaufgabe 3 ist fällig', lab),
+        ),
+      },
+    );
+    subjects.askAboutNew(['Kalender/Campus.ics']);
+    await vi.waitFor(() => expect(labels()).toHaveLength(4));
+    expect(labels()[0]).toMatch(/^BIO-204: Week 1, Spores 1 Termin, nächster am /);
+
+    button('Regel hinzufügen').click();
+    await fixture.whenStable();
+    expect((button('Speichern') as HTMLButtonElement).disabled).toBe(true);
+    await fill('Gesuchter Text', 'bio-204');
+    expect(hints()).toEqual([
+      'Passt auf 3 Termine, etwa „BIO-204: Week 1, Spores“. Wähle einen Ordner oder eine Art.',
+    ]);
+    await fill('Ordner', 'Uni/Pilzkunde und Moose');
+    // Die Zeilen bleiben stehen und zeigen, was die Regel für sie bedeutet.
+    expect(labels()).toHaveLength(4);
+    expect(select().value).toBe('');
+    expect(select().selectedOptions[0]?.textContent).toBe('Laut Regel: Pilzkunde und Moose');
+    button('Regel hinzufügen').click();
+    await fixture.whenStable();
+    await fill('Gesuchter Text', 'Quiz', 1);
+    await fill('Art', 'exam', 1);
+    button('Regel hinzufügen').click();
+    await fixture.whenStable();
+    await fill('Bedingung', 'anywhere', 2);
+    await fill('Gesuchter Text', 'moor', 2);
+    await fill('Ordner', 'Uni/Bodenkunde', 2);
+    await fill('Art', 'submission', 2);
+    button('Speichern').click();
+    await vi.waitFor(() => expect(rules()).toHaveLength(3));
+    const from = { calendar: 'Kalender/Campus.ics' };
+    expect(rules()).toEqual([
+      { ...from, where: 'title', text: 'bio-204', folder: 'Uni/Pilzkunde und Moose' },
+      { ...from, where: 'title', text: 'Quiz', kind: 'exam' },
+      { ...from, where: 'anywhere', text: 'moor', folder: 'Uni/Bodenkunde', kind: 'submission' },
+    ]);
+    expect(stored()).toEqual([]);
+
+    const dates = await subjects.dates();
+    const days = (list: readonly CalendarDate[] = []) => list.map((date) => date.day);
+    const mushrooms = dates.get('Uni/Pilzkunde und Moose');
+    expect(days(mushrooms?.lessons)).toEqual([day(3), day(10)]);
+    expect(days(mushrooms?.exams)).toEqual([day(20)]);
+    expect(days(dates.get('Uni/Bodenkunde')?.submissions)).toEqual([day(4)]);
+  });
+
+  it('ändert später Ordner und Art eines Titels und hebt beides wieder auf', async () => {
+    const { subjects, fixture, labels, button, stored, fill } = await setup();
+    const change = async (folder: string, kind: string) => {
+      subjects.asked.set({ scope: 'all', calendar: null });
+      await vi.waitFor(() => expect(labels().length).toBeGreaterThan(2));
+      const label = [...document.querySelectorAll<HTMLLabelElement>('li > label')].find((el) =>
+        el.textContent.trim().startsWith('Bodenkunde Exkursion'),
+      )!;
+      const select = document.getElementById(label.htmlFor) as HTMLSelectElement;
+      select.value = folder;
+      select.dispatchEvent(new Event('change'));
+      await fill('Art von „Bodenkunde Exkursion“', kind);
+      button('Speichern').click();
+      await vi.waitFor(() => expect(labels()).toEqual([]));
+      await fixture.whenStable();
+    };
+    const own = () => stored().find(({ title }) => title === 'Bodenkunde Exkursion');
+    await change('Uni/Bodenkunde', 'other');
+    expect(own()).toEqual({
+      title: 'Bodenkunde Exkursion',
+      folder: 'Uni/Bodenkunde',
+      kind: 'other',
+    });
+    expect(subjects.placeOf(text('Bodenkunde Exkursion'))?.kind).toBe('other');
+    await change('', '');
+    expect(own()).toBeUndefined();
+    expect(subjects.placeOf(text('Bodenkunde Exkursion'))).toBeNull();
   });
 
   it('fragt in der klassischen Oberfläche nicht, dort gibt es „Heute“ nicht', async () => {
@@ -160,9 +278,21 @@ it('hält je Fach nur die letzte Zuordnung und zieht umbenannte Ordner nach', ()
     { title: 'Zahnarzt', folder: null },
     { title: 'Moose und Flechten', folder: 'Uni/Moose' },
   ]);
-  expect(withRenamedFolder(after, 'Uni/Moose', 'Moose')?.[1]?.folder).toBe('Moose');
-  expect(withRenamedFolder(after, 'Uni', 'Studium')).toBeNull();
-  expect(storedAssignments({ subjects: [{ title: 3 }, null, ...before] })).toEqual(before);
+  expect(withAssignments(after, [{ title: 'Moose & Flechten' }])).toEqual([before[1]]);
+  expect(storedAssignments({ subjects: [{ title: 3 }, null, { title: 'x' }, ...before] })).toEqual(
+    before,
+  );
+
+  const rule = { calendar: 'Kalender/Uni.ics', where: 'every', text: '', folder: 'Uni/Moose' };
+  const options = { subjects: after, rules: [rule, { where: 'neu', text: 'x', folder: 'x' }] };
+  expect(withRenamedPath(options, 'Uni/Moose', 'Moose')).toEqual({
+    subjects: [after[0], { ...after[1], folder: 'Moose' }],
+    rules: [{ ...rule, folder: 'Moose' }],
+  });
+  expect(withRenamedPath(options, 'Kalender/Uni.ics', 'Kalender/FH.ics')).toEqual({
+    rules: [{ ...rule, calendar: 'Kalender/FH.ics' }],
+  });
+  expect(withRenamedPath(options, 'Uni', 'Studium')).toEqual({});
 });
 
 it('nennt Uhrzeit und Raum ohne Anschrift', () => {
@@ -192,10 +322,14 @@ it('zeigt eine Vorlesung aus Kalender und Notizen einmal, mit dem Weg zur Mitsch
     entry('Klausur', '2026-12-08', { note: { ...lesson, kind: 'exam', lessonNotes: null } }),
   ];
   const calendars = [entry('Pilzkunde', '2026-12-08'), entry('Zahnarzt', '2026-12-15')];
-  const merged = mergeEntries(notes, calendars, ({ title }) =>
-    title === 'Pilzkunde' ? { folder: 'Uni/Pilzkunde', kind: 'lesson' } : null,
+  const merged = mergeEntries(notes, calendars, ({ occurrence }) =>
+    occurrence.title === 'Pilzkunde' ? { folder: 'Uni/Pilzkunde', kind: 'lesson' } : null,
   );
   expect(merged.map(({ id }) => id)).toEqual(['nur Notiz', 'Klausur', 'Pilzkunde', 'Zahnarzt']);
-  expect(merged[2]?.subject).toEqual({ folder: 'Uni/Pilzkunde', lessonNotes: 'Mitschrift.md' });
+  expect(merged[2]?.subject).toEqual({
+    folder: 'Uni/Pilzkunde',
+    kind: 'lesson',
+    lessonNotes: 'Mitschrift.md',
+  });
   expect(merged[3]?.subject).toBeUndefined();
 });

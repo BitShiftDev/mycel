@@ -10,10 +10,14 @@ export interface SubjectEvent {
   readonly kind: SubjectEventKind;
 }
 
-const EXAM = String.raw`klausur|prüfung|exam`;
-const SUBMISSION = String.raw`(?:schriftliche\s+)?abgabe`;
-const AT_END = new RegExp(String.raw`(?:^|[\s:–(-]+)(${EXAM}|${SUBMISSION})\)?\s*$`, 'iu');
-const AT_START = new RegExp(String.raw`^(${EXAM}|${SUBMISSION})(?:\s+in)?[\s:–-]+`, 'iu');
+const EXAM = String.raw`(?:nach|abschluss)?(?:klausur|prüfung)|(?:(?:final|midterm)\s+)?exam|midterm`;
+const SUBMISSION = String.raw`(?:schriftliche\s+)?abgabe(?:termin|frist)?|deadline|submission`;
+const LESSON = String.raw`vorlesung|vl|lecture`;
+const KIND = `${EXAM}|${SUBMISSION}|${LESSON}`;
+const AT_END = new RegExp(String.raw`(?:^|[\s:–(-]+)(${KIND})\)?\s*$`, 'iu');
+const AT_START = new RegExp(String.raw`^(${KIND})(?:\s+in)?[\s:–-]+`, 'iu');
+const IS_SUBMISSION = new RegExp(String.raw`^(?:${SUBMISSION})$`, 'iu');
+const IS_LESSON = new RegExp(String.raw`^(?:${LESSON})$`, 'iu');
 /** Steht das allein in einer Zeile der Beschreibung, ist es die Art des Termins. */
 const EXAM_LINE = new RegExp(String.raw`^(?:${EXAM})$`, 'iu');
 
@@ -25,16 +29,16 @@ export function readSubject({
   const text = title.normalize('NFC').trim();
   const atEnd = AT_END.exec(text);
   const match = atEnd ?? AT_START.exec(text);
-  if (match) {
-    const kind = /abgabe$/i.test(match[1]!) ? 'submission' : 'exam';
-    const subject = atEnd ? text.slice(0, atEnd.index) : text.slice(match[0].length);
-    return { subject: subject.trim(), kind };
+  const rest = atEnd ? text.slice(0, atEnd.index) : text.slice(match?.[0].length ?? 0);
+  const subject = rest.trim();
+  if (match && !IS_LESSON.test(match[1]!)) {
+    return { subject, kind: IS_SUBMISSION.test(match[1]!) ? 'submission' : 'exam' };
   }
   const isExam = description
     .normalize('NFC')
     .split('\n')
     .some((line) => EXAM_LINE.test(line.trim()));
-  return { subject: text, kind: isExam ? 'exam' : 'lesson' };
+  return { subject, kind: isExam ? 'exam' : 'lesson' };
 }
 
 /** Verbindet Wörter nur; „&“ im Kalender heißt im Ordner oft „und“. */

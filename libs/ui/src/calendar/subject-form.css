@@ -31,6 +31,58 @@
     gap: 4px 20px;
   }
 
+  & li.mod-kind {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 3fr);
+  }
+
+  & section {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--background-modifier-border);
+  }
+
+  & h3 {
+    padding: 0;
+  }
+
+  & fieldset {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+
+    & > :is(select, input) {
+      grid-column: span 2;
+    }
+
+    /* Ordner und Art füllen die zweite Zeile. */
+    & > select:nth-last-of-type(-n + 2) {
+      grid-column: span 3;
+    }
+
+    & > p {
+      display: flex;
+      flex-wrap: wrap;
+      grid-column: 1 / -1;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+    }
+  }
+
+  & legend {
+    padding: 0 4px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
   & label {
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -40,7 +92,7 @@
     display: block;
   }
 
-  & select {
+  & :is(select, input) {
     width: 100%;
     height: auto;
     min-width: 0;
@@ -56,7 +108,11 @@
 }
 
 @container (max-width: 640px) {
-  .mycel-subject-form > form li {
+  .mycel-subject-form > form :is(li, li.mod-kind, fieldset) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mycel-subject-form > form fieldset > :is(select, input):nth-child(n) {
+    grid-column: 1 / -1;
   }
 }

@@ -12,6 +12,8 @@ export interface CalendarOccurrence {
   readonly location: string;
   /** Einfacher Text, Zeilen mit `\n` getrennt. */
   readonly description: string;
+  /** Schlagwörter; Lernplattformen nennen hier oft den Kurs. */
+  readonly categories: readonly string[];
   readonly links: readonly string[];
   readonly cancelled: boolean;
   readonly recurring: boolean;
@@ -172,6 +174,9 @@ function toOccurrence(
     title: plainText(text('summary')),
     location,
     description: plainText(description),
+    categories: event.component
+      .getAllProperties('categories')
+      .flatMap((property) => property.getValues().map((value) => plainText(String(value)))),
     links: linksIn([
       text('url'),
       text('conference'),
