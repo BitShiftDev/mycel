@@ -1,12 +1,13 @@
-// Prüft das Update unter Linux mit zwei echten AppImages: baut die aktuelle und eine neuere Version
-// mit einem Wegwerf-Schlüssel, signiert die neuere wie `npm run release:sign` und startet
-// Playwright. Die Tests stehen in apps/desktop-e2e/src/appimage-update.e2e.ts.
+// Prüft das Update mit zwei echten Paketen, unter Linux AppImages, unter Windows Installer: baut die
+// aktuelle und eine neuere Version mit einem Wegwerf-Schlüssel, signiert die neuere wie
+// `npm run release:sign` und startet Playwright. Die Tests stehen in apps/desktop-e2e/src/
+// (appimage-update.e2e.ts und windows-update.e2e.ts).
 // Aufruf: npm run test:update [-- <Argumente für Playwright>]   (vorher `npm run build:renderer`)
 import { spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { buildMain } from '../build-main.mjs';
@@ -29,7 +30,7 @@ function run(command, args, env = process.env) {
 }
 
 /** Aufbau wie in electron-builder.yml, nur mit dem Main-Prozess, der den Testschlüssel kennt. */
-async function buildAppImage(version) {
+async function buildPackage(version) {
   const config = parse(readFileSync(join(root, 'electron-builder.yml'), 'utf8'));
   const output = join(workDir, version);
   const configPath = join(workDir, `electron-builder-${version}.json`);
@@ -52,13 +53,20 @@ async function buildAppImage(version) {
   const builder = createRequire(import.meta.url).resolve('electron-builder/cli.js');
   await run(process.execPath, [builder, '--config', configPath, '--publish', 'never']);
   const { name } = updatePackages(version).find(
-    (entry) => entry.platform === 'linux' && entry.arch === process.arch,
+    (entry) => entry.platform === process.platform && entry.arch === process.arch,
   );
   return join(output, name);
 }
 
 async function main() {
-  if (process.platform !== 'linux') throw new Error('AppImages gibt es nur unter Linux.');
+  const tests = { linux: 'appimage-update', win32: 'windows-update' }[process.platform];
+  if (!tests) throw new Error('Selbst aktualisiert sich Mycel nur unter Linux und Windows.');
+  if (process.platform === 'win32' && !process.env['CI']) {
+    throw new Error(
+      'Unter Windows installiert der Test Mycel wirklich und ersetzt eine vorhandene Installation ' +
+        'samt Profil. Er läuft deshalb nur in der CI (Umgebungsvariable CI).',
+    );
+  }
   if (!existsSync(join(root, 'dist/desktop-renderer/browser/index.html'))) {
     throw new Error('Der Renderer fehlt. Vorher `npm run build:renderer` ausführen.');
   }
@@ -72,10 +80,10 @@ async function main() {
   await buildMain({ outDir: join(workDir, 'main'), updateKeysFile });
 
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const [current, next] = await Promise.all([buildAppImage(version), buildAppImage(NEXT_VERSION)]);
+  const [current, next] = await Promise.all([buildPackage(version), buildPackage(NEXT_VERSION)]);
 
   const content = readFileSync(next);
-  const [entry] = updatePackages(NEXT_VERSION).filter(({ name }) => next.endsWith(`/${name}`));
+  const [entry] = updatePackages(NEXT_VERSION).filter(({ name }) => name === basename(next));
   const { bytes, signature } = signManifest(
     {
       schema: 1,
@@ -96,14 +104,10 @@ async function main() {
   writeFileSync(join(release, MANIFEST_NAME), bytes);
   writeFileSync(join(release, SIGNATURE_NAME), signature);
 
-  await run(
-    process.execPath,
-    [join(root, 'tools/e2e.mjs'), 'appimage-update', ...process.argv.slice(2)],
-    {
-      ...process.env,
-      MYCEL_UPDATE_TEST: JSON.stringify({ current, next, release, version: NEXT_VERSION }),
-    },
-  );
+  await run(process.execPath, [join(root, 'tools/e2e.mjs'), tests, ...process.argv.slice(2)], {
+    ...process.env,
+    MYCEL_UPDATE_TEST: JSON.stringify({ current, next, release, version: NEXT_VERSION }),
+  });
 }
 
 await main().catch((error) => {

@@ -16,10 +16,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
 import { AppImageTarget } from './app-update/appimage-target';
+import type { InstallTarget } from './app-update/install-target';
 import { UpdateChecker, type UpdateFetch } from './app-update/update-checker';
 import { registerUpdateIpc } from './app-update/update-ipc';
 import { UpdateInstaller } from './app-update/update-installer';
 import { UPDATE_KEYS } from './app-update/update-signature';
+import { isRegisteredInstallation, WindowsTarget } from './app-update/windows-target';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
@@ -271,6 +273,42 @@ function remoteTarget(call: { target: string }, sender: unknown): object | null 
   }
 }
 
+/** Wie sich dieses Mycel selbst ersetzt; `null` aus dem Quelltext und unter macOS. */
+function installTarget(): InstallTarget | null {
+  if (!app.isPackaged) return null;
+  switch (process.platform) {
+    case 'linux':
+      return AppImageTarget.detect({
+        env: process.env,
+        execPath: process.execPath,
+        args: process.argv.slice(1),
+        pid: process.pid,
+        ppid: process.ppid,
+      });
+    case 'win32':
+      return WindowsTarget.detect({
+        execPath: process.execPath,
+        localAppData: process.env['LOCALAPPDATA'] ?? '',
+        tempFolder: os.tmpdir(),
+        isRegistered: isRegisteredInstallation,
+        relaunch: () => app.relaunch(),
+      });
+    default:
+      return null;
+  }
+}
+
+/** Sagt, warum Mycel gleich wieder zugeht. Kurz, weil ein offenes Mycel den Installer aufhält. */
+async function explainRunningInstaller(): Promise<void> {
+  await dialog.showMessageBox({
+    type: 'info',
+    title: 'Mycel',
+    message: 'Mycel wird gerade aktualisiert.',
+    detail: 'Öffne es in ein paar Minuten noch einmal.',
+    signal: AbortSignal.timeout(3000),
+  });
+}
+
 function start(): void {
   if (userDataDir) app.setPath('userData', userDataDir);
   if (!app.requestSingleInstanceLock()) {
@@ -348,16 +386,7 @@ function start(): void {
   const installer = new UpdateInstaller({
     checker,
     fetch: updateFetch,
-    target:
-      process.platform === 'linux' && app.isPackaged
-        ? AppImageTarget.detect({
-            env: process.env,
-            execPath: process.execPath,
-            args: process.argv.slice(1),
-            pid: process.pid,
-            ppid: process.ppid,
-          })
-        : null,
+    target: installTarget(),
     outcomePath: path.join(app.getPath('userData'), 'update-install.json'),
     currentVersion: app.getVersion(),
   });
@@ -408,6 +437,11 @@ function start(): void {
   });
 
   void app.whenReady().then(async () => {
+    if (await installer.isBeingReplaced()) {
+      await explainRunningInstaller();
+      app.quit();
+      return;
+    }
     // Menü und Fensterknöpfe (Bauplan 9.1, Punkt 4): Unter Windows und Linux fällt das Menü ganz
     // weg, macOS bekommt ein deutsches. Muss vor dem ersten Fenster stehen, sonst blitzt es auf.
     const template = applicationMenuTemplate(process.platform, 'Mycel');

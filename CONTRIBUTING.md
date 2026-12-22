@@ -101,7 +101,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run package` | App bauen, dann Paket des laufenden Systems nach `release/` |
 | `npm test` | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer |
 | `npm run test:e2e` | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern) |
-| `npm run test:update` | zwei AppImages bauen und von der einen auf die andere aktualisieren (nur Linux) |
+| `npm run test:update` | zwei Pakete bauen und vom einen auf das andere aktualisieren (Linux, unter Windows nur in der CI) |
 | `npm run check` | Schichtgrenzen, Farbrollen, Radien, Icons, Typprüfung und alle Unit-Tests |
 | `npm run corpus` | die 100 meistgeladenen Community-Plugins laden und auswerten |
 | `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
@@ -135,8 +135,9 @@ unsichtbar in einem X-Server ohne Bildschirm (`xvfb-run`, Paket `xvfb`, unter Ar
 Argumente gehen an Playwright weiter, etwa `npm run test:e2e -- welcome-screen`. Diese Tests
 laufen nicht in `npm test`, weil sie deutlich langsamer sind.
 
-Der **Update-Test** baut unter Linux zwei AppImages, die aktuelle Version und eine höhere, signiert
-die höhere mit einem Wegwerf-Schlüssel und aktualisiert von der einen auf die andere:
+Der **Update-Test** baut zwei Pakete, die aktuelle Version und eine höhere, signiert die höhere mit
+einem Wegwerf-Schlüssel und aktualisiert vom einen auf das andere, unter Linux mit AppImages, unter
+Windows mit Installern:
 
 ```bash
 npm run test:update
@@ -145,7 +146,9 @@ npm run test:update
 Den Testschlüssel setzt nur dieses Skript beim Bauen ein. Im fertigen Paket lassen sich die Schlüssel
 nicht austauschen, auch nicht über eine Umgebungsvariable. Der Test zur vollen Platte läuft nur, wenn
 `MYCEL_UPDATE_SMALL_DISK` auf ein eigenes Dateisystem mit rund 330 MB zeigt, etwa ein `tmpfs`; in der
-CI ist das so. Ohne FUSE (`libfuse2`) hilft `APPIMAGE_EXTRACT_AND_RUN=1`.
+CI ist das so. Ohne FUSE (`libfuse2`) hilft `APPIMAGE_EXTRACT_AND_RUN=1`. Unter Windows installiert der
+Test Mycel wirklich und ersetzt dabei Installation und Profil; er startet deshalb nur, wenn die
+Variable `CI` gesetzt ist.
 
 Der **Smoke-Test** über die meistgeladenen Community-Plugins misst, wie viele davon in Mycel
 laufen. Er braucht vorher die Korpus-Analyse, die die Plugins herunterlädt:

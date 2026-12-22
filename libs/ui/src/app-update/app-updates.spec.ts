@@ -50,7 +50,7 @@ function fakeMain(initial: UpdateState, outcome: UpdateOutcome | null = null) {
     if (channel === UPDATE_CHANNELS.download) push({ phase: 'checking' });
     if (channel === UPDATE_CHANNELS.cancelDownload) push({ phase: 'idle', error: null });
     if (channel === UPDATE_CHANNELS.installOnQuit) {
-      push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: true });
+      push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: true, installsAfterExit: false });
     }
     return state;
   });
@@ -157,8 +157,8 @@ describe('Laden und Installieren', () => {
     expect(main.calls).toContainEqual([UPDATE_CHANNELS.download, undefined]);
     expect(notices()).toEqual([expect.stringContaining('Einstellungen → Über Mycel')]);
 
-    main.push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: false });
-    main.push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: false });
+    main.push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: false, installsAfterExit: false });
+    main.push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: false, installsAfterExit: false });
     expect(notices()).toEqual([expect.stringContaining('ist geladen und geprüft')]);
     click('Neu starten und aktualisieren');
     expect(main.calls.at(-1)?.[0]).toBe(UPDATE_CHANNELS.installNow);
@@ -298,12 +298,22 @@ describe('Tab „Über Mycel“', () => {
     expect(main.calls).toContainEqual([UPDATE_CHANNELS.cancelDownload, undefined]);
     expect(progress.hidden).toBe(true);
 
-    main.push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: false });
+    main.push({ phase: 'ready', version: '0.1.0-beta.2', onQuit: false, installsAfterExit: false });
     expect(buttons()).toEqual(['Beim Beenden aktualisieren', 'Neu starten und aktualisieren']);
     click('Beim Beenden aktualisieren');
     await settle();
     expect(buttons()).toEqual(['Neu starten und aktualisieren']);
     expect(row.textContent).toContain('installiert sie beim Beenden');
+    expect(row.textContent).not.toContain('ein paar Minuten');
+
+    // Unter Windows arbeitet danach ein Installer ohne Fenster.
+    main.push({
+      phase: 'ready',
+      version: '0.1.0-beta.2',
+      onQuit: true,
+      installsAfterExit: true,
+    });
+    expect(row.textContent).toContain('ein paar Minuten');
   });
 
   it('sagt ohne Electron, dass es die Suche nur in der App gibt', async () => {
