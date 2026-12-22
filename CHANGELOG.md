@@ -6,13 +6,18 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+## [0.1.0-beta.2] – 2026-12-22
+
+Die zweite Beta bringt eine eigene Oberfläche, einen Kalender, eine Suche auch in PDFs und Updates
+in der App unter Linux. Wer 0.1.0-beta.1 nutzt, installiert diese Version noch einmal von Hand.
+
 ### Oberfläche
 
-- Erster Schritt zu einer eigenständigen Oberfläche: Unter „Einstellungen → Darstellung →
-  Oberfläche“ lässt sich zwischen „Mycel (neu)“ und „Klassisch“ wählen, auch per Befehl. Die neue
-  Oberfläche bringt eigene Farben und Schriften mit (Figtree und Familjen Grotesk, beide
-  mitgeliefert). Neue Vaults beginnen damit, bestehende bleiben klassisch, bis man umschaltet;
-  Mycel bietet das in jedem Vault einmal an. Community-Themes sehen in beiden Fällen gleich aus.
+- Mycel hat eine eigenständige Oberfläche: Unter „Einstellungen → Darstellung → Oberfläche“ lässt
+  sich zwischen „Mycel (neu)“ und „Klassisch“ wählen, auch per Befehl. Die neue Oberfläche bringt
+  eigene Farben und Schriften mit (Figtree und Familjen Grotesk, beide mitgeliefert). Neue Vaults
+  beginnen damit, bestehende bleiben klassisch, bis man umschaltet; Mycel bietet das in jedem Vault
+  einmal an. Community-Themes sehen in beiden Fällen gleich aus.
 - Neue Oberfläche: Links steht eine dunkelgrüne Navigation mit Text statt nur mit Symbolen. Sie
   vereint Vault-Wechsel, Suche, neue Notiz, „Heute“, die ersten sechs Lesezeichen als „Angeheftet“,
   den Dateibaum und die Knöpfe der Plugins. Mycels seltenere Knöpfe wie Graph und Canvas liegen
@@ -42,6 +47,30 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   beginnen“, Klausuren mit den Tagen bis dahin und fehlenden Unterlagen, offene Aufgaben aus allen
   Notizen zum Abhaken, die Tagesnotiz und zuletzt bearbeitete Dateien. Ein Gedanke im Feld oben
   landet in der Tagesnotiz. Waren beim letzten Mal Dateien offen, kommen stattdessen diese wieder.
+- Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
+  (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
+  Befehle eingestellt; Tab wechselt die Auswahl.
+- Neue Oberfläche: Die „Karte“ (Strg+G) zeigt, womit die offene Notiz verbunden ist: über Links und
+  über den gemeinsamen Termin, also auch Skripte und Übungen als PDF. Ein Klick rückt eine Datei in
+  die Mitte, „+3“ klappt ihre übrigen Verbindungen aus, „Einen Schritt weiter“ zeigt die Umgebung
+  aller Nachbarn. Eine kleine Karte steht im „Umfeld“ unter „Verbunden mit“. Der Graph über den
+  ganzen Vault bleibt unter „Mehr“.
+- Die Einstellungen haben ein Suchfeld über der Liste. Es findet Einstellungen in allen Tabs, auch
+  über ihre Erklärung oder die Auswahl einer Liste, und Befehle unter „Tastenkürzel“. Ein Klick
+  öffnet den Tab und hebt die Zeile hervor. Einstellungen eines Plugins findet es, sobald dessen Tab
+  einmal offen war.
+- Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
+  setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
+- Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
+- Feinschliff: Links in Tabellen haben im Editor die Farbe der übrigen Links statt Blau. Im dunklen
+  Farbschema leuchten Dialoge und Menüs nicht mehr am Rand. Vor „Eigenschaften“ steht nur noch ein
+  Pfeil, und die Tab-Leiste rechts bleibt stehen, wenn man das Fenster verkleinert. Die neue
+  Oberfläche unterstreicht Links auch im Editor und markiert Textstellen in einem hellen Gelb.
+- Die Startseite hat die Farben und Schriften der neuen Oberfläche und folgt dem hellen oder dunklen
+  Farbschema des Systems.
+
+### Kalender
+
 - Neuer Kalender, links unter „Heute“, klassisch über den Knopf in der Leiste oder den Befehl
   „Kalender öffnen“. Er zeigt Termine als Liste nach Tagen, auch Serien, Ausfälle und verlegte
   Termine, in deiner Zeitzone. Kalenderdateien (.ics) wählt man aus oder zieht sie hinein; Mycel
@@ -69,27 +98,6 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Klausur, Abgabe oder ein anderer Termin ist. Lauten die Titel jede Woche anders, helfen eigene
   Regeln wie „Titel enthält BIO-204“ oder „jeder Termin in diesem Kalender“; Mycel zeigt gleich, auf
   wie viele Termine sie passen.
-- Neue Oberfläche: Ein Suchfeld findet Dateien, Ordner, Befehle und Text in Notizen und PDFs
-  (Knopf „Suchen“ oder Strg+Umschalt+O). Strg+O und Strg+P öffnen dasselbe Feld, auf Dateien oder
-  Befehle eingestellt; Tab wechselt die Auswahl.
-- Neue Oberfläche: Die „Karte“ (Strg+G) zeigt, womit die offene Notiz verbunden ist: über Links und
-  über den gemeinsamen Termin, also auch Skripte und Übungen als PDF. Ein Klick rückt eine Datei in
-  die Mitte, „+3“ klappt ihre übrigen Verbindungen aus, „Einen Schritt weiter“ zeigt die Umgebung
-  aller Nachbarn. Eine kleine Karte steht im „Umfeld“ unter „Verbunden mit“. Der Graph über den
-  ganzen Vault bleibt unter „Mehr“.
-- Die Einstellungen haben ein Suchfeld über der Liste. Es findet Einstellungen in allen Tabs, auch
-  über ihre Erklärung oder die Auswahl einer Liste, und Befehle unter „Tastenkürzel“. Ein Klick
-  öffnet den Tab und hebt die Zeile hervor. Einstellungen eines Plugins findet es, sobald dessen Tab
-  einmal offen war.
-- Neue Oberfläche: Links lassen sich im Editor anklicken, auch in Tabellen. Zum Ändern eines Links
-  setzt man den Cursor daneben und geht mit den Pfeiltasten hinein.
-- Neuer Befehl „Neue Notiz“, noch ohne Tastenkürzel.
-- Feinschliff: Links in Tabellen haben im Editor die Farbe der übrigen Links statt Blau. Im dunklen
-  Farbschema leuchten Dialoge und Menüs nicht mehr am Rand. Vor „Eigenschaften“ steht nur noch ein
-  Pfeil, und die Tab-Leiste rechts bleibt stehen, wenn man das Fenster verkleinert. Die neue
-  Oberfläche unterstreicht Links auch im Editor und markiert Textstellen in einem hellen Gelb.
-- Die Startseite hat die Farben und Schriften der neuen Oberfläche und folgt dem hellen oder dunklen
-  Farbschema des Systems.
 
 ### Schreiben und Lesen
 
@@ -114,7 +122,6 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   und installiert Mycel nichts. Vor dem Neustart sichert es alle Notizen; scheitert das und du gehst
   zurück zu Mycel, entfällt das Update. Die alte Version bleibt als Datei daneben liegen, bis die
   neue einmal gestartet ist. Unter Windows und macOS bleibt es beim Link zum Release.
-- Wer 0.1.0-beta.1 nutzt, muss diese Version noch einmal von Hand installieren.
 
 ### Plugins
 
@@ -154,7 +161,6 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Platzhalters: unter anderem Filter, Textmarker, Radierer, Zwischenablage, Kalender-Varianten,
   Stern, Glocke, Ebenen, Datenbank und Schraubenschlüssel. Ältere Icon-Namen, die Plugins noch
   verwenden (`home`, `filter`, `wrap-text`, `hashtag`, `sync` …), führen zum passenden Icon.
-
 - Weitere inoffizielle Teile der Plugin-API, hergeleitet aus dem öffentlichen Code der 100
   meistgeladenen Plugins:
   - Ziehen und Ablegen über `app.dragManager` (Kanban, Notebook Navigator, make.md) und
@@ -173,6 +179,9 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   vorher bei jedem geschlossenen Tab einen Fehler.
 - 22 weitere Icons für Plugins, darunter Bausteine, Fahne, Tacho, Stoppuhr, Pause, Fett und Kursiv.
   Smart Connections zeigte seine Seitenleiste ohne sie gar nicht an.
+- Der Test über die 100 meistgeladenen Plugins läuft jetzt ohne Internet und zählt deshalb anders als
+  bei 0.1.0-beta.1 (damals 91): Alle 100 laden, 84 bestehen, 12 weitere scheitern nur an der
+  Testumgebung und 4 an einzelnen Ansichten.
 
 ## [0.1.0-beta.1] – 2026-12-20
 
@@ -255,5 +264,6 @@ Oberfläche, neun der 100 getesteten Plugins bestehen den Test nicht, Bases ohne
 Plugin-Schnittstelle, Rechtschreibprüfung nur im Editor der Notizen und nur unter Linux
 ausprobiert, Messungen mit 10.000 Notizen nur unter Linux.
 
-[Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.1...HEAD
+[Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.2...HEAD
+[0.1.0-beta.2]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.1...v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/BitShiftDev/mycel/releases/tag/v0.1.0-beta.1

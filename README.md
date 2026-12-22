@@ -39,7 +39,7 @@ sie Terminen zu, durchsucht ihren Text und zeigt sie neben der Notiz.
 </table>
 
 > [!WARNING]
-> Mycel ist in der **Beta** (Version 0.1.0-beta.1). Es schreibt in deine Notizen und benennt
+> Mycel ist in der **Beta** (Version 0.1.0-beta.2). Es schreibt in deine Notizen und benennt
 > Dateien um, auch wenn Links mitziehen. Mach vor dem ersten Öffnen eines Vaults ein Backup, siehe
 > [Installieren](#installieren) und [Was Mycel in deinem Vault schreibt](#was-mycel-in-deinem-vault-schreibt).
 
