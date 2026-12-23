@@ -1,3 +1,4 @@
+import { formatDate, formatDateRange } from '@mycel/i18n';
 import { daysBetween, localDay } from '../folder-page/folder-content';
 import { byTime, type AgendaEntry } from './calendar-content';
 
@@ -167,13 +168,13 @@ export function minuteOf(time: number | Date): number {
 /** „21.–27. Dezember 2026“, über einen Monats- oder Jahreswechsel hinweg mit beiden Monaten. */
 export function weekName(day: string): string {
   const days = weekDays(day);
-  return new Intl.DateTimeFormat('de', { dateStyle: 'long', timeZone: 'UTC' }).formatRange(
-    new Date(days[0]!),
-    new Date(days[6]!),
-  );
+  return formatDateRange(new Date(days[0]!), new Date(days[6]!), {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  });
 }
 
 /** „Mo“, „Di“ … */
 export function weekdayName(day: string): string {
-  return new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date(day));
+  return formatDate(new Date(day), { weekday: 'short', timeZone: 'UTC' });
 }

@@ -7,6 +7,8 @@ import { attachments } from './attachments';
 import { baseErrors } from './base-errors';
 import { bases } from './bases';
 import { bookmarks } from './bookmarks';
+import { calendar } from './calendar';
+import { calendarErrors } from './calendar-errors';
 import { canvas } from './canvas';
 import { colorRoles } from './color-roles';
 import { colorThemes } from './color-themes';
@@ -15,25 +17,31 @@ import { commandPalette } from './command-palette';
 import { commands } from './commands';
 import { common } from './common';
 import { dailyNotes } from './daily-notes';
+import { days } from './days';
 import { dialogs } from './dialogs';
 import { drawio } from './drawio';
 import { editor } from './editor';
 import { editorMenu } from './editor-menu';
 import { errors } from './errors';
+import { eventForm } from './event-form';
 import { fileActions } from './file-actions';
 import { fileRecovery } from './file-recovery';
 import { fileTree } from './file-tree';
 import { files } from './files';
 import { find } from './find';
+import { folderPage } from './folder-page';
 import { graph } from './graph';
 import { hotkeys } from './hotkeys';
 import { imageViewer } from './image-viewer';
+import { inbox } from './inbox';
 import { keys } from './keys';
+import { lessons } from './lessons';
 import { links } from './links';
 import { map } from './map';
 import { menu } from './menu';
 import { navigation } from './navigation';
 import { noteComposer } from './note-composer';
+import { openTasks } from './open-tasks';
 import { outline } from './outline';
 import { pagePreview } from './page-preview';
 import { panes } from './panes';
@@ -47,12 +55,15 @@ import { searchField } from './search-field';
 import { session } from './session';
 import { settings } from './settings';
 import { spellcheck } from './spellcheck';
+import { study } from './study';
+import { subjects } from './subjects';
 import { switcher } from './switcher';
 import { sync } from './sync';
 import { table } from './table';
 import { tabs } from './tabs';
 import { taskSettings } from './task-settings';
 import { templates } from './templates';
+import { today } from './today';
 import { views } from './views';
 import { welcome } from './welcome';
 import { wordCount } from './word-count';
@@ -66,6 +77,8 @@ export const en: TranslationOf<typeof de> = {
   baseErrors,
   bases,
   bookmarks,
+  calendar,
+  calendarErrors,
   canvas,
   colorRoles,
   colorThemes,
@@ -74,25 +87,31 @@ export const en: TranslationOf<typeof de> = {
   commands,
   common,
   dailyNotes,
+  days,
   dialogs,
   drawio,
   editor,
   editorMenu,
   errors,
+  eventForm,
   fileActions,
   fileRecovery,
   fileTree,
   files,
   find,
+  folderPage,
   graph,
   hotkeys,
   imageViewer,
+  inbox,
   keys,
+  lessons,
   links,
   map,
   menu,
   navigation,
   noteComposer,
+  openTasks,
   outline,
   pagePreview,
   panes,
@@ -106,12 +125,15 @@ export const en: TranslationOf<typeof de> = {
   session,
   settings,
   spellcheck,
+  study,
+  subjects,
   switcher,
   sync,
   table,
   tabs,
   taskSettings,
   templates,
+  today,
   views,
   welcome,
   wordCount,

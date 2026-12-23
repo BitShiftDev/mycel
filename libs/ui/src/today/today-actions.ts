@@ -10,6 +10,7 @@ import {
   type Workspace,
 } from '@mycel/api-v2';
 import type { Vault, VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import moment from 'moment';
 import { DAILY_NOTES_ID } from '../daily-notes/daily-notes-plugin';
 import { taskText, type OpenTask } from '../folder-page/open-tasks';
@@ -40,34 +41,34 @@ export class TodayActions {
 
   /** Öffnet die Tagesnotiz und legt sie vorher aus der Vorlage an, wenn sie fehlt. */
   openDailyNote(event: MouseEvent): Promise<boolean> {
-    return this.run('Die Tagesnotiz ließ sich nicht öffnen', async (context) => {
+    return this.run(t('today.dailyNoteFailed'), async (context) => {
       this.navigation.followFile((await ensureDailyNote(context)).path, event);
     });
   }
 
   /** Hängt einen Gedanken an die Tagesnotiz an; `false`, wenn es nicht gelang. */
   keepThought(thought: string): Promise<boolean> {
-    return this.run('Der Gedanke ließ sich nicht festhalten', async (context) => {
+    return this.run(t('today.thoughtFailed'), async (context) => {
       const { vault, workspace, workbench } = context;
       const note = await ensureDailyNote(context);
       const changes = new VaultChanges(vault, workspace);
       await changes.modify(note, withThought(await readCurrent(vault, workspace, note), thought));
-      offerUndo(workbench.document, `In „${note.basename}“ festgehalten.`, changes);
+      offerUndo(workbench.document, t('today.thoughtKept', { name: note.basename }), changes);
     });
   }
 
   completeTask(task: OpenTask): Promise<boolean> {
-    return this.run('Die Aufgabe ließ sich nicht abhaken', async (context) => {
+    return this.run(t('today.taskFailed'), async (context) => {
       const { vault, workspace, workbench } = context;
       const text = await readCurrent(vault, workspace, task.file);
       // Der Index hinkt dem Editor kurz hinterher; abgehakt wird nur, was auch dasteht.
       if (taskText(text.slice(task.from, task.to)) !== task.text) {
-        throw new Error('Die Notiz hat sich eben geändert. Versuch es gleich noch einmal.');
+        throw new Error(t('today.noteChanged'));
       }
       const line = text.slice(0, task.from).split('\n').length - 1;
       const changes = new VaultChanges(vault, workspace);
       await changes.modify(task.file, toggleTaskInText(text, line));
-      offerUndo(workbench.document, `„${task.text}“ erledigt.`, changes);
+      offerUndo(workbench.document, t('today.taskDone', { task: task.text }), changes);
     });
   }
 

@@ -1,4 +1,5 @@
 import ICAL from 'ical.js';
+import { t } from '@mycel/i18n';
 import { plainText } from './event-text';
 import { readComponents, uidOf } from './components';
 import { startsWithin, type Repeat, repeatOf, ruleFor } from './repeat';
@@ -124,7 +125,7 @@ function find(calendars: readonly ICAL.Component[], { uid, recurrence }: EventTa
     const time = main ? timeInSeries(main, recurrence) : null;
     if (component || time) return { series, component, time };
   }
-  throw new Error('Den Termin gibt es in der Datei nicht mehr.');
+  throw new Error(t('calendarErrors.eventGone'));
 }
 
 function timeInSeries(main: ICAL.Component, recurrence: number): ICAL.Time | null {

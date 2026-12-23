@@ -10,13 +10,15 @@
       >
         <span aria-hidden="true">{{ column.weekday }}</span>
         <span class="mycel-calendar-number" aria-hidden="true">{{ column.number }}</span>
-        <span class="mycel-calendar-hidden">{{ column.name }}, neuer Termin</span>
+        <span class="mycel-calendar-hidden">{{
+          t('calendar.newEventOn', { date: column.name })
+        }}</span>
       </button>
       @if (column.note; as file) {
         <button
           type="button"
           class="mycel-calendar-note"
-          [attr.aria-label]="'Tagesnotiz vom ' + column.name + ' öffnen'"
+          [attr.aria-label]="t('calendar.openDailyNote', { date: column.name })"
           (click)="noteClick.emit({ file, event: $event })"
           (auxclick)="noteClick.emit({ file, event: $event })"
         >

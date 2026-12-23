@@ -22,8 +22,9 @@ import {
   type SubjectAssignment,
   type SubjectRule,
 } from '@mycel/core/calendar';
+import { t } from '@mycel/i18n';
 import { ActiveDesign } from '../appearance/active-design';
-import { counted, localDay, longDay } from '../folder-page/folder-content';
+import { localDay, longDay } from '../folder-page/folder-content';
 import { VaultSession } from '../session/vault-session';
 import { showError } from '../workspace/offer-undo';
 import { KIND_NAMES } from './calendar-content';
@@ -36,9 +37,9 @@ const ROWS_AT_FIRST = 8;
 
 const KINDS = Object.entries(KIND_NAMES).map(([id, label]) => ({ id: id as AssignedKind, label }));
 const SCOPES: readonly { readonly id: RuleScope; readonly label: string }[] = [
-  { id: 'title', label: 'Titel enthält' },
-  { id: 'anywhere', label: 'Titel oder Details enthalten' },
-  { id: 'every', label: 'Jeder Termin' },
+  { id: 'title', label: t('subjects.titleContains') },
+  { id: 'anywhere', label: t('subjects.anywhereContains') },
+  { id: 'every', label: t('subjects.everyEvent') },
 ];
 
 /** Was in einer Zeile gewählt ist; leer heißt: nichts festlegen. */
@@ -82,6 +83,7 @@ interface RuleDraft extends Choice {
   host: { class: 'mycel-subject-form' },
 })
 export class SubjectForm {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly calendar = inject(SubjectCalendar);
   private readonly design = inject(ActiveDesign);
@@ -262,16 +264,13 @@ export class SubjectForm {
       }));
       await this.calendar.assign(assignments, this.edited() ? this.rules() : undefined);
       const count = chosen.filter(({ folder }) => folder && folder !== NO_SUBJECT).length;
-      const subjects = counted(count, 'Fach', 'Fächer');
       showNotice(
         document,
-        isSimple && count > 0
-          ? `${subjects} zugeordnet. Die Termine stehen jetzt auf „Heute“.`
-          : 'Zuordnung gespeichert.',
+        isSimple && count > 0 ? t('subjects.assigned', { count }) : t('subjects.saved'),
       );
       this.close();
     } catch (error) {
-      showError(document, 'Die Zuordnung ließ sich nicht speichern', error);
+      showError(document, t('subjects.saveFailed'), error);
     } finally {
       this.isSaving.set(false);
     }
@@ -299,10 +298,10 @@ export class SubjectForm {
       folder: chosen?.folder ?? (stored.folder || (isRuled ? '' : (suggestion ?? ''))),
       kind: chosen?.kind ?? stored.kind,
       folderHint: !isRuled
-        ? 'Nicht zugeordnet'
+        ? t('subjects.notAssigned')
         : ruled.length > 1
-          ? 'Laut Regel, je nach Termin'
-          : `Laut Regel: ${ruled[0] ? nameOf(ruled[0]) : 'Kein Fach'}`,
+          ? t('subjects.byRuleVaries')
+          : t('subjects.byRuleNamed', { name: ruled[0] ? nameOf(ruled[0]) : t('subjects.none') }),
       kindHint: kindHint(
         decisions.map(({ kind }) => kind),
         events.map((event) => readSubject(event).kind),
@@ -351,22 +350,25 @@ function likelyFirst(subjects: readonly Subject[]): Subject[] {
 
 /** „Passt auf 12 Termine, etwa „BIO-204 Woche 3“.“, oder was der Regel noch fehlt. */
 function ruleHint(rule: SubjectRule, hits: readonly { readonly title: string }[]): string {
-  if (rule.where !== 'every' && rule.text === '') return 'Gib an, was im Termin stehen muss.';
-  const example = hits[0]?.title ? `, etwa „${hits[0].title}“` : '';
+  if (rule.where !== 'every' && rule.text === '') return t('subjects.needsText');
+  const count = hits.length;
+  const example = hits[0]?.title;
   const found =
-    hits.length === 0
-      ? 'Passt auf keinen Termin.'
-      : `Passt auf ${counted(hits.length, 'Termin', 'Termine')}${example}.`;
-  return isCompleteRule(rule) ? found : `${found} Wähle einen Ordner oder eine Art.`;
+    count === 0
+      ? t('subjects.matchesNone')
+      : example
+        ? t('subjects.matchesLike', { count, example })
+        : t('subjects.matches', { count });
+  return isCompleteRule(rule) ? found : t('subjects.needsOutcome', { found });
 }
 
 /** Welche Art ohne eigene Wahl gilt; sind es mehrere, nennt sie schon die Zusammenfassung. */
 function kindHint(decided: readonly AssignedKind[], read: readonly AssignedKind[]): string {
-  const source = decided.every((kind, index) => kind === read[index])
-    ? 'Automatisch'
-    : 'Laut Regel';
+  const isAutomatic = decided.every((kind, index) => kind === read[index]);
   const [kind, ...more] = new Set(decided);
-  return kind && more.length === 0 ? `${source}: ${KIND_NAMES[kind]}` : source;
+  if (!kind || more.length > 0) return t(isAutomatic ? 'subjects.automatic' : 'subjects.byRule');
+  const name = KIND_NAMES[kind];
+  return t(isAutomatic ? 'subjects.automaticNamed' : 'subjects.byRuleNamed', { name });
 }
 
 function summaryOf(subject: Subject): string {
@@ -376,17 +378,18 @@ function summaryOf(subject: Subject): string {
   const { lessons, exams, submissions } = subject.dates;
   const [exam, submission] = [exams, submissions].map((list) => next(list.map(({ day }) => day)));
   const parts = [
-    lessons.length > 0 ? counted(lessons.length, 'Vorlesung', 'Vorlesungen') : '',
-    exam ? `Klausur am ${longDay(exam)}` : '',
-    submission ? `Abgabe am ${longDay(submission)}` : '',
+    lessons.length > 0 ? t('subjects.lectures', { count: lessons.length }) : '',
+    exam ? t('subjects.examOn', { date: longDay(exam) }) : '',
+    submission ? t('subjects.submissionOn', { date: longDay(submission) }) : '',
   ].filter(Boolean);
   // Ein Zahnarzttermin soll nicht als Vorlesung dastehen, bevor ihn jemand dazu macht.
   if ((isLikely || assignment?.folder) && parts.length > 0) return parts.join(', ');
   const days = events.map(({ startDay }) => startDay).sort();
   const day = next(days);
-  const when =
-    day === undefined ? '' : `, ${day >= today ? 'nächster' : 'letzter'} am ${longDay(day)}`;
-  return `${counted(events.length, 'Termin', 'Termine')}${when}`;
+  const count = t('subjects.events', { count: events.length });
+  if (day === undefined) return count;
+  const key = day >= today ? 'subjects.nextOn' : 'subjects.lastOn';
+  return t(key, { events: count, date: longDay(day) });
 }
 
 function nameOf(path: string): string {

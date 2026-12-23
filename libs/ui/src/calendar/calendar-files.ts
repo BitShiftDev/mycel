@@ -10,21 +10,26 @@ import {
   type EventDraft,
   type EventTarget,
 } from '@mycel/core/calendar';
+import { inEveryLanguage, newVaultWords, t } from '@mycel/i18n';
 import { filesUnder } from '../folder-page/folder-content';
 import { nameInVault } from '../inbox/inbox-import';
 
-/** So heißt der Ordner, den Mycel für Kalender anlegt. */
-export const CALENDAR_FOLDER_NAME = 'Kalender';
+/** So heißt der Ordner, den Mycel für Kalender anlegt, je Sprache einer. */
+const OWN_FOLDER_NAMES = inEveryLanguage(({ calendarFolder }) => calendarFolder);
 /** Kalender, in den Mycel eigene Termine schreibt; belegt ein Abo den Namen, folgt eine Nummer. */
-const OWN_CALENDAR_NAME = 'Eigene Termine';
-const OWN_CALENDAR = new RegExp(`^${OWN_CALENDAR_NAME}(?: \\d+)?$`, 'i');
+const OWN_CALENDAR = new RegExp(
+  `^(?:${inEveryLanguage(({ ownCalendar }) => ownCalendar).join('|')})(?: \\d+)?$`,
+  'i',
+);
 /** Ordner, die schon Kalender enthalten können, auch nummerierte wie „03 Kalender“. */
 const CALENDAR_NAMES = /^(?:\d{1,3}[\s._-]*)?(?:kalender|calendars?)$/i;
 
 /** Der Ordner oben im Vault, dessen `.ics`-Dateien der Kalender zeigt; `null`, wenn er fehlt. */
 export function findCalendarFolder(vault: Vault): VaultFolder | null {
-  const own = vault.getFolder(CALENDAR_FOLDER_NAME);
-  if (own) return own;
+  for (const name of OWN_FOLDER_NAMES) {
+    const own = vault.getFolder(name);
+    if (own) return own;
+  }
   return (
     vault.root.children.find(
       (child): child is VaultFolder =>
@@ -64,7 +69,7 @@ export async function importCalendar(
 ): Promise<CalendarImport> {
   const text = await source.text();
   const { name, eventCount } = parseCalendar(text);
-  if (eventCount === 0) throw new Error('Darin stehen keine Termine.');
+  if (eventCount === 0) throw new Error(t('calendarErrors.noEvents'));
   // Der Name aus der Datei sagt mehr als „basic.ics“; beim zweiten Herunterladen hängt der Browser
   // eine Nummer an.
   const fileName = name ?? source.name.replace(/\.[^.]*$/, '').replace(/ ?\(\d+\)$/, '');
@@ -73,7 +78,7 @@ export async function importCalendar(
   const existing = await findSameCalendar(vault, workspace, text, base, isSubscribed);
   if (existing) {
     if (isSubscribed(existing.file)) {
-      throw new Error(`„${existing.file.basename}“ ist abonniert und bleibt von selbst aktuell.`);
+      throw new Error(t('calendarErrors.isSubscribed', { name: existing.file.basename }));
     }
     const merged = mergeCalendars(existing.text, text);
     await changes.modify(existing.file, merged.text);
@@ -90,7 +95,8 @@ export async function createCalendar(
   base: string,
   text: string,
 ): Promise<VaultFile> {
-  const folder = findCalendarFolder(vault) ?? (await changes.createFolder(CALENDAR_FOLDER_NAME));
+  const folder =
+    findCalendarFolder(vault) ?? (await changes.createFolder(newVaultWords().calendarFolder));
   return changes.create(availableChildPath(folder, base, '.ics'), text);
 }
 
@@ -140,7 +146,9 @@ export async function saveEvent(
   const own = calendarFiles(vault).find(
     (file) => OWN_CALENDAR.test(file.basename) && !isSubscribed(file),
   );
-  if (!own) return createCalendar(vault, changes, OWN_CALENDAR_NAME, addEvent(null, draft));
+  if (!own) {
+    return createCalendar(vault, changes, newVaultWords().ownCalendar, addEvent(null, draft));
+  }
   await changes.modify(own, addEvent(await readCurrent(vault, workspace, own), draft));
   return own;
 }

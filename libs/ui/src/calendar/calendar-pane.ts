@@ -13,6 +13,7 @@ import {
 import { Keymap, Menu, readCurrent } from '@mycel/api-v2';
 import { describeError, VaultFolder, type VaultFile } from '@mycel/core';
 import { parseCalendar, readEvent, type Calendar, type EventDraft } from '@mycel/core/calendar';
+import { newVaultWords, t } from '@mycel/i18n';
 import { ActiveDesign } from '../appearance/active-design';
 import { lessonNotePath, localDay, longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
@@ -33,7 +34,6 @@ import {
   type AgendaEntry,
 } from './calendar-content';
 import {
-  CALENDAR_FOLDER_NAME,
   calendarFiles,
   findCalendarFolder,
   isCalendarFile,
@@ -65,17 +65,17 @@ const MONTHS_AHEAD = 3;
 const MINUTE_MS = 60_000;
 
 const VIEWS = [
-  { id: 'list', label: 'Liste' },
-  { id: 'week', label: 'Woche' },
-  { id: 'month', label: 'Monat' },
+  { id: 'list', label: t('calendar.list') },
+  { id: 'week', label: t('calendar.week') },
+  { id: 'month', label: t('calendar.month') },
 ] as const;
 type CalendarMode = (typeof VIEWS)[number]['id'];
 
 /** Was aus den Notizen kommt und sich wie ein Kalender ausblenden lässt. */
 const NOTE_SOURCES = [
-  { id: 'lesson', label: 'Vorlesungen' },
-  { id: 'exam', label: 'Klausuren' },
-  { id: 'daily', label: 'Tagesnotizen' },
+  { id: 'lesson', label: t('calendar.lectures') },
+  { id: 'exam', label: t('calendar.exams') },
+  { id: 'daily', label: t('calendar.dailyNotes') },
 ] as const;
 type NoteSource = (typeof NOTE_SOURCES)[number]['id'];
 
@@ -117,6 +117,7 @@ interface EventEditing {
   host: { class: 'mycel-calendar' },
 })
 export class CalendarPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly actions = inject(CalendarActions);
   private readonly subscriptions = inject(CalendarSubscriptions);
@@ -165,7 +166,7 @@ export class CalendarPane {
   protected readonly folderName = computed(() => {
     this.session.treeVersion();
     const vault = this.session.vault();
-    return (vault && findCalendarFolder(vault)?.name) ?? CALENDAR_FOLDER_NAME;
+    return (vault && findCalendarFolder(vault)?.name) ?? newVaultWords().calendarFolder;
   });
 
   private readonly hidden = computed<ReadonlySet<string>>(() => {
@@ -288,7 +289,7 @@ export class CalendarPane {
     this.view() === 'week' ? weekName(this.shownDay()) : monthName(this.shownDay()),
   );
   protected readonly periodHint = computed(() =>
-    this.view() === 'week' ? `KW ${weekNumber(this.shownDay())}` : '',
+    this.view() === 'week' ? t('calendar.weekNumber', { number: weekNumber(this.shownDay()) }) : '',
   );
 
   /** Der Termin, dessen Einzelheiten in Woche und Monat neben ihm stehen. */
@@ -368,7 +369,7 @@ export class CalendarPane {
 
   protected createEvent(draft = newDraft()): void {
     this.linkForm.set(null);
-    this.editing.set({ entry: null, place: null, heading: 'Neuer Termin', draft });
+    this.editing.set({ entry: null, place: null, heading: t('calendar.newEvent'), draft });
   }
 
   /** Legt am angeklickten Tag einen Termin an; ist schon ein Formular offen, rückt es dorthin. */
@@ -432,17 +433,17 @@ export class CalendarPane {
     if (!place) return [];
     const links: NoteLink[] = [];
     if (place.lessonNotes) {
-      links.push({ label: 'Mitschrift öffnen', path: place.lessonNotes, isFolder: false });
+      links.push({ label: t('calendar.openNotes'), path: place.lessonNotes, isFolder: false });
     }
     // Seiten von Ordnern gibt es nur in der neuen Oberfläche.
     if (this.session.workbench()?.appearance.usesNewDesign) {
-      links.push({ label: 'Fach öffnen', path: place.folder, isFolder: true });
+      links.push({ label: t('calendar.openCourse'), path: place.folder, isFolder: true });
       return links;
     }
     const vault = this.session.vault();
     const folder = place.folder === '/' ? vault?.root : vault?.getEntry(place.folder);
     const dates = folder instanceof VaultFolder ? vault?.getFile(lessonNotePath(folder)) : null;
-    if (dates) links.push({ label: 'Termine öffnen', path: dates.path, isFolder: false });
+    if (dates) links.push({ label: t('calendar.openSessions'), path: dates.path, isFolder: false });
     return links;
   }
 
@@ -451,18 +452,18 @@ export class CalendarPane {
     if (!document) return;
     this.subscriptions
       .updateOptions(options)
-      .catch((error: unknown) => showError(document, 'Die Auswahl ließ sich nicht merken', error));
+      .catch((error: unknown) => showError(document, t('calendar.selectionFailed'), error));
   }
 
   /** Fragt bei Serien, ob nur dieser Tag oder alle gemeint sind. */
   protected editEvent(entry: AgendaEntry, event: MouseEvent): void {
     this.choosePlace(entry, event, (place, isSeries) =>
-      this.openEvent(entry.id, place, isSeries ? 'Serie ändern' : 'Termin ändern'),
+      this.openEvent(entry.id, place, t(isSeries ? 'calendar.editSeries' : 'calendar.editEvent')),
     );
   }
 
   protected deleteEvent(entry: AgendaEntry, event: MouseEvent): void {
-    const title = entry.occurrence.title || 'Ohne Titel';
+    const title = titleText(entry);
     this.choosePlace(entry, event, (place) => this.actions.delete(place, title));
   }
 
@@ -499,17 +500,17 @@ export class CalendarPane {
     if (subscription) {
       const { id } = subscription;
       menu.addItem({
-        title: 'Jetzt aktualisieren',
+        title: t('calendar.refresh'),
         icon: 'refresh-cw',
         onClick: () => this.subscriptions.refresh(id),
       });
       menu.addItem({
-        title: 'Link ändern …',
+        title: t('calendar.changeLink'),
         icon: 'link',
         onClick: () => this.askForLink(file, id),
       });
       menu.addItem({
-        title: 'Abo beenden',
+        title: t('calendar.endSubscription'),
         icon: 'calendar-x',
         onClick: () => this.subscriptions.end(id),
       });
@@ -517,7 +518,7 @@ export class CalendarPane {
     }
     if (this.design.isNew()) {
       menu.addItem({
-        title: 'Fächer zuordnen …',
+        title: t('calendar.assignCoursesMenu'),
         icon: 'folder-open',
         onClick: () => this.askSubjects(file.path),
       });
@@ -543,12 +544,12 @@ export class CalendarPane {
     }
     const menu = new Menu(icons);
     menu.addItem({
-      title: 'Nur diesen Termin',
+      title: t('calendar.onlyThis'),
       icon: 'calendar-days',
       onClick: () => run({ file, uid, recurrence }, false),
     });
     menu.addItem({
-      title: 'Ganze Serie',
+      title: t('calendar.wholeSeries'),
       icon: 'calendar-range',
       onClick: () => run({ file, uid, recurrence: null }, true),
     });
@@ -565,7 +566,7 @@ export class CalendarPane {
       this.linkForm.set(null);
       this.editing.set({ entry, place, heading, draft });
     } catch (error) {
-      showError(document, 'Der Termin ließ sich nicht öffnen', error);
+      showError(document, t('calendar.openFailed'), error);
     }
   }
 
@@ -587,7 +588,7 @@ export class CalendarPane {
     this.editing.set(null);
     this.linkForm.set({
       id,
-      label: file ? `Neuer Link für „${file.basename}“` : 'Link des Kalenders',
+      label: file ? t('calendar.newLinkFor', { name: file.basename }) : t('calendar.link'),
     });
   }
 

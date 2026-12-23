@@ -10,7 +10,7 @@ import {
   type VaultFile,
 } from '@mycel/core';
 import { feedText, feedUrl, parseCalendar, sameCalendar } from '@mycel/core/calendar';
-import { counted } from '../folder-page/folder-content';
+import { t } from '@mycel/i18n';
 import { nameInVault } from '../inbox/inbox-import';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
@@ -203,14 +203,14 @@ export class CalendarSubscriptions {
     this.markChecked(subscriptionId, attemptedAt);
     this.setProgress(subscriptionId, { ...IDLE, attemptedAt });
 
-    const title = `„${file.basename}“`;
+    const { basename } = file;
     if (before) {
-      showNotice(document, `${title} nutzt jetzt den neuen Link.`);
+      showNotice(document, t('calendar.usesNewLink', { name: basename }));
       return null;
     }
     const message = known
-      ? `${title} ist jetzt ein Abo und bleibt von selbst aktuell.`
-      : `${title} abonniert: ${counted(eventCount, 'Termin', 'Termine')}.`;
+      ? t('calendar.nowSubscribed', { name: basename })
+      : t('calendar.subscribed', { name: basename, count: eventCount });
     offerUndo(document, message, {
       undo: async () => {
         await this.remove(host, subscriptionId);
@@ -229,7 +229,7 @@ export class CalendarSubscriptions {
     try {
       const url = await this.linkOf(host, id);
       await this.remove(host, id);
-      const message = `„${file.basename}“ wird nicht mehr aktualisiert. Die Termine bleiben.`;
+      const message = t('calendar.ended', { name: file.basename });
       offerUndo(document, message, {
         undo: async () => {
           if (host.vault.getFile(file.path) !== file) return [file.path];
@@ -239,7 +239,7 @@ export class CalendarSubscriptions {
         },
       });
     } catch (error) {
-      showError(document, 'Das Abo ließ sich nicht beenden', error);
+      showError(document, t('calendar.endFailed'), error);
     }
   }
 
@@ -266,7 +266,7 @@ export class CalendarSubscriptions {
   private async fetch(
     url: string,
   ): Promise<{ readonly text: string; readonly name: string | null; readonly eventCount: number }> {
-    if (!this.bridge) throw new Error('Abos gibt es nur in der installierten App.');
+    if (!this.bridge) throw new Error(t('calendarErrors.appOnly'));
     const answer = await fetchFeed(this.bridge.invoke, url);
     try {
       const text = feedText(answer, url);
@@ -274,7 +274,7 @@ export class CalendarSubscriptions {
       return { text, name, eventCount };
     } catch {
       // Meist die Anmeldeseite, zu der ein abgelaufener Link führt.
-      throw new Error(`${new URL(url).host} liefert unter diesem Link keinen Kalender.`);
+      throw new Error(t('calendarErrors.noCalendarAtLink', { host: new URL(url).host }));
     }
   }
 
@@ -346,11 +346,7 @@ export class CalendarSubscriptions {
     )) as SecretSnapshot;
     const document = this.session.workbench()?.document;
     if (persistent || !document) return;
-    showNotice(
-      document,
-      'Kein Schlüsselbund gefunden: Mycel kennt den Link nur, bis du es beendest. ' +
-        'Unter Linux hilft ein Schlüsselbund wie GNOME Keyring oder KWallet.',
-    );
+    showNotice(document, t('calendar.noKeychain'));
   }
 
   private setProgress(id: string, progress: Progress): void {

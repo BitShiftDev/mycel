@@ -16,7 +16,8 @@ import {
   type DeckCounts,
   type QuizMode,
 } from '@mycel/core/study';
-import { counted, localDay } from '../folder-page/folder-content';
+import { t } from '@mycel/i18n';
+import { localDay } from '../folder-page/folder-content';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { showError } from '../workspace/offer-undo';
@@ -38,9 +39,9 @@ interface ModuleGroup {
 
 const MODES: readonly { readonly mode: QuizMode; readonly label: string; readonly hint: string }[] =
   [
-    { mode: 'due', label: 'Fällige', hint: 'Fällige und neue Karten' },
-    { mode: 'weak', label: 'Fach 1–2', hint: 'Neue und unsichere Karten, auch vor der Zeit' },
-    { mode: 'all', label: 'Alle', hint: 'Jede Karte, unabhängig vom Lernstand' },
+    { mode: 'due', label: t('study.modeDue'), hint: t('study.modeDueHint') },
+    { mode: 'weak', label: t('study.modeWeak'), hint: t('study.modeWeakHint') },
+    { mode: 'all', label: t('study.modeAll'), hint: t('study.modeAllHint') },
   ];
 
 /** Übersicht aller Stapel und die Abfrage selbst. */
@@ -53,6 +54,7 @@ const MODES: readonly { readonly mode: QuizMode; readonly label: string; readonl
   host: { class: 'mycel-flashcards', '(keydown)': 'onKey($event)' },
 })
 export class FlashcardsPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly library = inject(StudyLibrary);
   private readonly navigation = inject(LinkNavigation);
@@ -74,7 +76,7 @@ export class FlashcardsPane {
   protected readonly box = computed(() => {
     const card = this.card();
     const progress = card && progressOf(this.library.progress(), card.question);
-    return progress ? `Fach ${progress.box}` : 'Neu';
+    return progress ? t('study.box', { number: progress.box }) : t('study.newCard');
   });
   protected readonly missed = computed(() => {
     const quiz = this.quiz();
@@ -82,7 +84,7 @@ export class FlashcardsPane {
   });
   protected readonly summary = computed(() => {
     const total = this.quiz()?.answered.length ?? 0;
-    return `${total - this.missed().length} von ${counted(total, 'Karte', 'Karten')} gewusst.`;
+    return t('study.summary', { count: total, known: total - this.missed().length });
   });
 
   protected readonly groups = computed<readonly ModuleGroup[]>(() => {
@@ -99,7 +101,7 @@ export class FlashcardsPane {
       modules.set(deck.module, [...(modules.get(deck.module) ?? []), deck]);
     }
     return [...modules].map(([name, decks]) => ({
-      name: name || 'Ohne Fach',
+      name: name || t('study.noCourse'),
       rows: decks.map((deck) => ({ deck, counts: count([deck]) })),
       counts: count(decks),
     }));
@@ -142,9 +144,9 @@ export class FlashcardsPane {
 
   protected countText({ total, due, fresh }: DeckCounts): string {
     return [
-      counted(total, 'Karte', 'Karten'),
-      due > 0 ? `${due.toLocaleString('de')} fällig` : '',
-      fresh > 0 ? `${fresh.toLocaleString('de')} neu` : '',
+      t('study.cardCount', { count: total }),
+      due > 0 ? t('study.due', { count: due }) : '',
+      fresh > 0 ? t('study.fresh', { count: fresh }) : '',
     ]
       .filter(Boolean)
       .join(', ');
@@ -267,7 +269,7 @@ export class FlashcardsPane {
       await action();
     } catch (error) {
       const document = this.session.workbench()?.document;
-      if (document) showError(document, 'Der Lernstand ließ sich nicht speichern', error);
+      if (document) showError(document, t('study.saveFailed'), error);
     } finally {
       this.isSaving = false;
     }

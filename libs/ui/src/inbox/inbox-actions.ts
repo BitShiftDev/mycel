@@ -10,7 +10,7 @@ import {
 } from '@mycel/api-v2';
 import { describeError, VaultFolder, type VaultFile } from '@mycel/core';
 import type { FilingSuggestion, LessonPlan } from '@mycel/core/lessons';
-import { counted } from '../folder-page/folder-content';
+import { t } from '@mycel/i18n';
 import { writeAssignment, type LessonNoteContext } from '../folder-page/lesson-assignment';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
@@ -54,27 +54,26 @@ export class InboxActions {
 
   /** Kopiert Dateien in den Eingang. */
   add({ files, folders }: DroppedFiles): Promise<void> {
-    return this.run('Die Dateien ließen sich nicht hinzufügen', async (context) => {
+    return this.run(t('inbox.addFailed'), async (context) => {
       const { document } = context.workbench;
       if (folders > 0) {
-        showNotice(document, 'Ordner nimmt der Eingang nicht an. Zieh die Dateien daraus hinein.');
+        showNotice(document, t('inbox.noFolders'));
       }
       if (files.length === 0) return;
       const changes = new VaultChanges(context.vault, context.workspace);
       const { added, failed } = await importFiles(context.vault, changes, files);
       if (added > 0) {
-        const verb = added === 1 ? 'liegt' : 'liegen';
-        offerUndo(document, `${counted(added, 'Datei', 'Dateien')} ${verb} im Eingang.`, changes);
+        offerUndo(document, t('inbox.added', { count: added }), changes);
       }
       for (const { name, error } of failed) {
-        showError(document, `„${name}“ ließ sich nicht kopieren`, error);
+        showError(document, t('inbox.copyFailed', { name }), error);
       }
     });
   }
 
   /** Legt Dateien dorthin, wo Mycel sie vorschlägt; „Rückgängig“ nimmt alle zusammen zurück. */
   file(filings: readonly Filing[]): Promise<void> {
-    return this.run('Ablegen ist gescheitert', async (context) => {
+    return this.run(t('inbox.fileFailed'), async (context) => {
       const done: VaultChanges[] = [];
       let failure: string | null = null;
       for (const filing of filings) {
@@ -82,7 +81,7 @@ export class InboxActions {
           done.push(await this.fileOne(context, filing));
         } catch (error) {
           console.error('Ablegen ist gescheitert:', error);
-          failure = `„${filing.file.name}“ bleibt im Eingang: ${describeError(error)}`;
+          failure = t('inbox.stays', { name: filing.file.name, reason: describeError(error) });
           break;
         }
       }
@@ -90,8 +89,11 @@ export class InboxActions {
       if (done.length > 0 && first) {
         const message =
           filings.length === 1
-            ? `„${first.file.name}“ liegt jetzt in „${placeName(first.suggestion)}“.`
-            : `${counted(done.length, 'Datei', 'Dateien')} abgelegt.`;
+            ? t('inbox.filedIn', {
+                name: first.file.name,
+                folder: placeName(first.suggestion),
+              })
+            : t('inbox.filed', { count: done.length });
         this.offerUndo(context, message, done);
       }
       if (failure !== null) showNotice(context.workbench.document, failure);
@@ -109,13 +111,17 @@ export class InboxActions {
     // Gleiche Namen sind kein Hindernis, die Datei bekommt dann eine Nummer.
     const operations = {
       moveProblem: (_entry: unknown, folder: VaultFolder) =>
-        isInInbox(folder) ? 'Dort liegt die Datei schon.' : null,
+        isInInbox(folder) ? t('inbox.alreadyThere') : null,
     };
     void new MoveTargetModal(workbench, vault, operations, [file], (folder) =>
-      this.run('Ablegen ist gescheitert', async (context) => {
+      this.run(t('inbox.fileFailed'), async (context) => {
         const { changes } = await this.operations(context).moveTo(file, targetPath(folder, file));
-        const where = folder.path === '/' ? 'oben im Vault' : `in „${folder.name}“`;
-        this.offerUndo(context, `„${file.name}“ liegt jetzt ${where}.`, [changes]);
+        const { name } = file;
+        const message =
+          folder.path === '/'
+            ? t('inbox.filedAtTop', { name })
+            : t('inbox.filedIn', { name, folder: folder.name });
+        this.offerUndo(context, message, [changes]);
       }),
     ).open();
   }
@@ -126,7 +132,7 @@ export class InboxActions {
   ): Promise<VaultChanges> {
     const { vault } = context;
     const folder = vault.getFolder(suggestion.folder);
-    if (!folder) throw new Error(`Den Ordner „${suggestion.folder}“ gibt es nicht mehr.`);
+    if (!folder) throw new Error(t('inbox.folderGone', { name: suggestion.folder }));
     const { changes } = await this.operations(context).moveTo(file, targetPath(folder, file));
     const { needsEntry, kind, number } = suggestion;
     const module = suggestion.module === null ? null : vault.getFolder(suggestion.module);

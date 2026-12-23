@@ -1,27 +1,46 @@
 import { VaultFile, VaultFolder, type MetadataCache } from '@mycel/core';
 import {
   buildLessonPlan,
-  LESSON_NOTE_NAME,
+  LESSON_NOTE_NAMES,
+  newLessonNoteName,
   parseLessonNote,
   type CalendarDates,
   type LessonPlan,
   type MaterialFile,
   type MaterialKind,
 } from '@mycel/core/lessons';
+import { formatDate, t } from '@mycel/i18n';
 import { childPath, sortedChildren } from '@mycel/api-v2';
 
 export { fileIcon } from './file-icon';
 
 export const KIND_NAMES: Readonly<Record<MaterialKind, string>> = {
-  script: 'Skript',
-  notes: 'Mitschrift',
-  summary: 'Zusammenfassung',
-  exercise: 'Übung',
+  script: t('lessons.script'),
+  notes: t('lessons.notes'),
+  summary: t('lessons.summary'),
+  exercise: t('lessons.exercise'),
 };
 
-/** Pfad der Notiz, in der ein Ordner seine Termine festhält; es muss sie nicht geben. */
+/**
+ * Pfad der Notiz, in der ein Ordner seine Termine festhält: die vorhandene, egal in welcher Sprache
+ * sie heißt, sonst der Pfad für eine neue.
+ */
 export function lessonNotePath(folder: VaultFolder): string {
-  return childPath(folder, LESSON_NOTE_NAME);
+  const known = LESSON_NOTE_NAMES.find((name) =>
+    folder.children.some((child) => child instanceof VaultFile && child.name === name),
+  );
+  return childPath(folder, known ?? newLessonNoteName());
+}
+
+/** Ob ein Ordner in dieser Notiz seine Termine festhält. */
+export function isLessonNote({ name, path, parent }: VaultFile): boolean {
+  // Der Name zuerst: Sonst liefe die Suche im Ordner für jede Notiz des Vaults.
+  return LESSON_NOTE_NAMES.includes(name) && parent !== null && path === lessonNotePath(parent);
+}
+
+/** Name dieser Notiz, wie er in Texten steht: „Termine“ oder „Sessions“. */
+export function lessonNoteTitle(folder: VaultFolder): string {
+  return lessonNotePath(folder).split('/').at(-1)!.replace(/\.md$/, '');
 }
 
 /** Alle sichtbaren Dateien unter einem Ordner in der Reihenfolge des Dateibaums. */
@@ -87,29 +106,22 @@ export function daysBetween(from: string, to: string): number {
 
 /** „8. Dez.“, in einem anderen Jahr als `today` mit Jahr; mit `weekday` „Di., 8. Dez.“. */
 export function shortDay(day: string, today: string, { weekday = false } = {}): string {
-  return new Intl.DateTimeFormat('de', {
+  return formatDate(new Date(day), {
     ...(weekday ? { weekday: 'short' } : {}),
     day: 'numeric',
     month: 'short',
     ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
     timeZone: 'UTC',
-  }).format(new Date(day));
+  });
 }
 
 /** „11. Februar 2027“. */
 export function longDay(day: string): string {
-  return new Intl.DateTimeFormat('de', { dateStyle: 'long', timeZone: 'UTC' }).format(
-    new Date(day),
-  );
-}
-
-/** Eine Anzahl mit dem passenden Wort: „1 Datei“, „3 Dateien“. */
-export function counted(count: number, one: string, many: string): string {
-  return `${count.toLocaleString('de')} ${count === 1 ? one : many}`;
+  return formatDate(new Date(day), { dateStyle: 'long', timeZone: 'UTC' });
 }
 
 /** Art einer Datei in einem Wort: „Notiz“, „PDF“. */
 export function fileType(extension: string): string {
-  if (extension === 'md') return 'Notiz';
-  return extension === '' ? 'Datei' : extension.toUpperCase();
+  if (extension === 'md') return t('folderPage.note');
+  return extension === '' ? t('folderPage.file') : extension.toUpperCase();
 }

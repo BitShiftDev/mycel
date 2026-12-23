@@ -14,6 +14,7 @@ import {
   type QuizMode,
   type StudyUnit,
 } from '@mycel/core/study';
+import { textComparer } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 
 /** Der Lernstand steht in `.mycel/flashcards.json`, je Frage ein Eintrag. */
@@ -21,12 +22,12 @@ const PROGRESS_ID = 'flashcards';
 
 /** Ordner, die in jedem Fach gleich heißen und deshalb kein Fach benennen. */
 const GENERIC_FOLDER =
-  /^(?:_?archiv|klausur(?:vorbereitung)?|lernen|lern(?:material|plan|pläne)|karteikarten)$/i;
+  /^(?:_?archiv|klausur(?:vorbereitung)?|lernen|lern(?:material|plan|pläne)|karteikarten|archive|exams?(?: prep(?:aration)?)?|study(?: (?:material|plan)s?)?|flashcards)$/i;
 
 /** Eine Datei mit Karteikarten. */
 export interface Deck {
   readonly file: VaultFile;
-  /** „Termin 01 – Grundlagen“, ohne „Karteikarten“ und den Namen des Fachs. */
+  /** „Termin 01 – Grundlagen“, ohne „Karteikarten“ oder „Flashcards“ und den Namen des Fachs. */
   readonly name: string;
   readonly module: string;
   readonly cards: readonly Flashcard[];
@@ -53,7 +54,7 @@ export function moduleOf(file: VaultFile): string {
 }
 
 function deckName(file: VaultFile, module: string): string {
-  const name = file.basename.replace(/^Karteikarten[ _-]*/i, '');
+  const name = file.basename.replace(/^(?:Karteikarten|Flashcards)[ _-]*/i, '');
   const short = module !== '' && name.startsWith(module) ? name.slice(module.length).trim() : name;
   return short || name || file.basename;
 }
@@ -98,7 +99,7 @@ export class StudyLibrary {
           return { file, module, name: deckName(file, module), cards: parseDeck(file.path, text) };
         }),
     );
-    const compare = new Intl.Collator('de', { numeric: true }).compare;
+    const compare = textComparer();
     return decks
       .filter(({ cards }) => cards.length > 0)
       .sort((a, b) => compare(a.module, b.module) || compare(a.name, b.name));

@@ -2,21 +2,23 @@
   @if (quiz(); as round) {
     <header class="mycel-flashcards-bar">
       <progress
-        aria-label="Fortschritt der Runde"
+        [attr.aria-label]="t('study.progress')"
         [value]="round.answered.length"
         [max]="round.cards.length"
       ></progress>
-      <span>{{ round.answered.length }} von {{ round.cards.length }}</span>
+      <span>{{
+        t('study.position', { done: round.answered.length, total: round.cards.length })
+      }}</span>
       <button
         type="button"
         class="mycel-flashcards-button"
         [disabled]="round.answered.length === 0"
         (click)="undo()"
       >
-        Rückgängig
+        {{ t('common.undo') }}
       </button>
       <button type="button" class="mycel-flashcards-button" (click)="finish()">
-        {{ card() ? 'Runde beenden' : 'Zur Übersicht' }}
+        {{ t(card() ? 'study.endRound' : 'study.toOverview') }}
       </button>
     </header>
     <section #stage class="mycel-flashcards-stage" tabindex="-1">
@@ -40,44 +42,46 @@
         <div class="mycel-flashcards-actions">
           @if (isRevealed()) {
             <button type="button" class="mycel-flashcards-button" (click)="answer(false)">
-              Nicht gewusst <kbd>←</kbd>
+              {{ t('study.notKnown') }} <kbd>←</kbd>
             </button>
             <button type="button" class="mycel-flashcards-button mod-cta" (click)="answer(true)">
-              Gewusst <kbd>→</kbd>
+              {{ t('study.known') }} <kbd>→</kbd>
             </button>
           } @else {
             <button type="button" class="mycel-flashcards-button mod-cta" (click)="reveal()">
-              Antwort zeigen <kbd>Leertaste</kbd>
+              {{ t('study.reveal') }} <kbd>{{ t('study.space') }}</kbd>
             </button>
           }
         </div>
       } @else {
         <article class="mycel-flashcard mod-summary">
-          <h1>Runde geschafft</h1>
+          <h1>{{ t('study.roundDone') }}</h1>
           <p>{{ summary() }}</p>
           @if (missed().length > 0) {
             <button type="button" class="mycel-flashcards-button mod-cta" (click)="repeatMissed()">
-              Nicht gewusste wiederholen
+              {{ t('study.repeatMissed') }}
             </button>
           }
         </article>
       }
     </section>
   } @else if (decks() === null) {
-    <p class="mycel-flashcards-hint">Mycel liest deine Karteikarten.</p>
+    <p class="mycel-flashcards-hint">{{ t('study.reading') }}</p>
   } @else if (groups().length === 0) {
-    <h1>Karteikarten</h1>
+    <h1>{{ t('study.cards') }}</h1>
     <p class="mycel-flashcards-hint">
-      Mycel findet Notizen und CSV-Dateien, die mit „Karteikarten“ beginnen oder in einem Ordner
-      „Karteikarten“ liegen. In einer Notiz steht jede Frage im Titel eines Callouts
-      <code>[!question]</code> und die Antwort in einem Callout darin, in einer CSV-Datei die Frage
-      in der ersten und die Antwort in der zweiten Spalte.
+      {{ t('study.introBefore') }}
+      <code>[!question]</code> {{ t('study.introAfter') }}
     </p>
   } @else {
-    <h1>Karteikarten</h1>
+    <h1>{{ t('study.cards') }}</h1>
     <p class="mycel-flashcards-hint">{{ countText(totals()) }}</p>
     <div class="mycel-flashcards-start">
-      <div class="mycel-flashcards-modes" role="radiogroup" aria-label="Welche Karten">
+      <div
+        class="mycel-flashcards-modes"
+        role="radiogroup"
+        [attr.aria-label]="t('study.whichCards')"
+      >
         @for (each of modes; track each.mode) {
           <label [title]="each.hint">
             <input
@@ -96,7 +100,7 @@
         [disabled]="matching(totals()) === 0"
         (click)="beginAll()"
       >
-        Alle Fächer abfragen
+        {{ t('study.studyAll') }}
       </button>
     </div>
     @for (group of groups(); track group.name) {
@@ -106,11 +110,11 @@
           <button
             type="button"
             class="mycel-flashcards-button"
-            [attr.aria-label]="group.name + ' abfragen'"
+            [attr.aria-label]="t('study.studyNamed', { name: group.name })"
             [disabled]="matching(group.counts) === 0"
             (click)="beginDecks(group.rows)"
           >
-            Abfragen
+            {{ t('study.study') }}
           </button>
         </header>
         <ul>
@@ -119,7 +123,7 @@
               <button
                 type="button"
                 class="mycel-flashcards-deck"
-                title="Datei öffnen"
+                [title]="t('study.openFile')"
                 (click)="openDeck(row.deck, $event)"
                 (auxclick)="openDeck(row.deck, $event)"
               >
@@ -129,7 +133,7 @@
               @if (row.counts.known > 0) {
                 <meter
                   [attr.aria-label]="
-                    row.counts.known + ' von ' + row.counts.total + ' im letzten Fach'
+                    t('study.inLastBox', { known: row.counts.known, total: row.counts.total })
                   "
                   [value]="row.counts.known"
                   [max]="row.counts.total"
@@ -138,11 +142,11 @@
               <button
                 type="button"
                 class="mycel-flashcards-button"
-                [attr.aria-label]="row.deck.name + ' abfragen'"
+                [attr.aria-label]="t('study.studyNamed', { name: row.deck.name })"
                 [disabled]="matching(row.counts) === 0"
                 (click)="beginDecks([row])"
               >
-                Abfragen
+                {{ t('study.study') }}
               </button>
             </li>
           }

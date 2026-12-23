@@ -1,4 +1,5 @@
 import type { EventDraft } from '@mycel/core/calendar';
+import { t } from '@mycel/i18n';
 import { localDay } from '../folder-page/folder-content';
 
 const HOUR_MS = 60 * 60_000;
@@ -44,14 +45,14 @@ export function draftOn(day: string, minute: number | null, now = new Date()): E
 /** Was am Termin noch nicht stimmt; leer, wenn er sich speichern lässt. */
 export function draftProblem(draft: EventDraft): string {
   const { title, allDay, startDay, startTime, endDay, endTime, until } = draft;
-  if (title.trim() === '') return 'Wie heißt der Termin?';
-  if (!startDay || !endDay) return 'Beginn und Ende brauchen einen Tag.';
-  if (!allDay && (!startTime || !endTime)) return 'Beginn und Ende brauchen eine Uhrzeit.';
+  if (title.trim() === '') return t('eventForm.needsTitle');
+  if (!startDay || !endDay) return t('eventForm.needsDays');
+  if (!allDay && (!startTime || !endTime)) return t('eventForm.needsTimes');
   if (endDay < startDay || (!allDay && `${endDay}${endTime}` < `${startDay}${startTime}`)) {
-    return 'Das Ende liegt vor dem Beginn.';
+    return t('eventForm.endsTooEarly');
   }
   if (repeats(draft) && until && until < startDay) {
-    return 'Die Serie endet vor dem ersten Termin.';
+    return t('eventForm.seriesTooShort');
   }
   return '';
 }

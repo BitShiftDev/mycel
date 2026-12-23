@@ -11,9 +11,10 @@ import {
 import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
 import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
 import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
+import { formatTime, t } from '@mycel/i18n';
 import { whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar } from '../calendar/subject-calendar';
-import { counted, fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
+import { fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
 import { FolderPageActions } from '../folder-page/folder-page-actions';
 import type { OpenTask } from '../folder-page/open-tasks';
 import { TaskList } from '../folder-page/task-list';
@@ -79,6 +80,7 @@ interface RecentRow {
   host: { class: 'mycel-today' },
 })
 export class TodayPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly actions = inject(TodayActions);
@@ -116,7 +118,7 @@ export class TodayPane {
     const today = this.today();
     return nextLessons(this.modules() ?? [], today).map((next) => {
       const { module, day, time, lesson } = next;
-      const number = lesson ? `Termin ${lesson.number}` : '';
+      const number = lesson ? t('lessons.session', { number: lesson.number }) : '';
       return {
         key: `${module.path}|${number}|${time?.start ?? ''}`,
         next,
@@ -139,7 +141,7 @@ export class TodayPane {
       isSubmission,
       location: time?.location ?? '',
       details: [
-        isSubmission ? 'Abgabe' : '',
+        isSubmission ? t('today.submission') : '',
         whenAndWhere(time),
         isSubmission ? '' : gapsText(module.plan),
       ]
@@ -148,7 +150,9 @@ export class TodayPane {
     }));
   });
   protected readonly examHeading = computed(() =>
-    this.exams().some(({ isSubmission }) => isSubmission) ? 'Klausuren und Abgaben' : 'Klausuren',
+    this.exams().some(({ isSubmission }) => isSubmission)
+      ? t('today.examsAndSubmissions')
+      : t('today.exams'),
   );
 
   /** Es gibt Fächer, aber keinen Termin, der noch kommt: Dann fehlen die Daten wahrscheinlich. */
@@ -179,7 +183,7 @@ export class TodayPane {
 
   protected readonly moreTasks = computed(() => {
     const more = this.tasks.more();
-    return more > 0 ? `${counted(more, 'weitere', 'weitere')} anzeigen` : '';
+    return more > 0 ? t('openTasks.showMore', { count: more }) : '';
   });
 
   private readonly lessonNotes = computed(() => {
@@ -299,8 +303,9 @@ export class TodayPane {
 
 function gapsText({ expected, missing }: LessonPlan): string {
   if (expected === 0) return '';
-  if (missing === 0) return 'Unterlagen vollständig';
-  return missing === 1 ? '1 Unterlage fehlt' : `${missing} Unterlagen fehlen`;
+  return missing === 0
+    ? t('today.materialsComplete')
+    : t('today.materialsMissing', { count: missing });
 }
 
 /** „14:05 Uhr“ für heute, sonst der Tag. */
@@ -308,5 +313,5 @@ function lastChange(file: VaultFile, today: string): string {
   const changed = new Date(file.stat.mtime);
   const day = localDay(changed);
   if (day !== today) return shortDay(day, today);
-  return `${changed.toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+  return t('today.changedAt', { time: formatTime(changed) });
 }

@@ -1,6 +1,7 @@
 import { availableChildPath, type VaultChanges } from '@mycel/api-v2';
+import { newVaultWords } from '@mycel/i18n';
 import type { Vault } from '@mycel/core';
-import { findInboxFolder, INBOX_FOLDER_NAME } from './inbox-folder';
+import { findInboxFolder } from './inbox-folder';
 
 /** In Dateinamen auf einem der Systeme nicht erlaubt; macOS und Linux lassen einiges davon zu. */
 const FORBIDDEN_IN_NAMES = /[\\/:*?"<>|]/g;
@@ -15,7 +16,7 @@ export function nameInVault(name: string): { readonly base: string; readonly suf
   if (suffix.toLowerCase() === '.md') base = base.replace(FORBIDDEN_IN_NOTES, '-');
   // Mit einem Punkt am Anfang bliebe die Datei im Vault unsichtbar.
   base = base.replace(/^[.\s]+|[.\s]+$/g, '');
-  return { base: base === '' ? 'Datei' : base, suffix };
+  return { base: base === '' ? newVaultWords().file : base, suffix };
 }
 
 export interface ImportResult {
@@ -37,7 +38,8 @@ export async function importFiles(
   for (const file of files) {
     try {
       const data = await file.arrayBuffer();
-      const folder = findInboxFolder(vault) ?? (await changes.createFolder(INBOX_FOLDER_NAME));
+      const folder =
+        findInboxFolder(vault) ?? (await changes.createFolder(newVaultWords().inboxFolder));
       const { base, suffix } = nameInVault(file.name);
       await changes.createBinary(availableChildPath(folder, base, suffix), data);
       added++;

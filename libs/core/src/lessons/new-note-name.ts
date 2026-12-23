@@ -1,3 +1,4 @@
+import { LANGUAGES, newVaultWords, VAULT_WORDS } from '@mycel/i18n';
 import { formatDay } from './lesson-note';
 import type { Lesson, LessonPlan } from './lesson-plan';
 import {
@@ -19,10 +20,6 @@ export interface NewNotePlace {
   readonly name: string;
 }
 
-const DEFAULT_NAMES: Readonly<Record<NoteKind, string>> = {
-  notes: 'Mitschrift',
-  summary: 'Zusammenfassung',
-};
 /** Auf einem der Systeme oder in Links nicht erlaubt. */
 const FORBIDDEN = /[\\/:*?"<>|#^[\]]/g;
 
@@ -37,7 +34,8 @@ export function mostFrequent<T>(items: readonly T[], keyOf: (item: T) => string)
 /**
  * Ordner und Name für eine neue Notiz zu einem Termin, passend zu dem, was schon da ist: Heißen die
  * anderen „3. Vorlesung 03.11.2026“, heißt die nächste „4. Vorlesung 10.11.2026“. Ohne Vorbild
- * entsteht „Mitschrift 4 Sporen“.
+ * entsteht „Mitschrift 4 Sporen“, auf Englisch „Notes 4 Sporen“; gibt es schon solche Namen, gilt deren
+ * Sprache.
  */
 export function newNotePlace(
   plan: LessonPlan,
@@ -55,7 +53,10 @@ export function newNotePlace(
     ) ??
     subfolders.find((name) => isFolderFor(name, kind)) ??
     '';
-  return { folder, name: nameLikeSiblings(siblings, lesson) ?? defaultName(lesson, kind) };
+  return {
+    folder,
+    name: nameLikeSiblings(siblings, lesson) ?? defaultName(siblings, lesson, kind),
+  };
 }
 
 /** Ob Dateien dieser Art in den Unterordner gehören, etwa Mitschriften in „Vorlesungen“. */
@@ -87,8 +88,11 @@ function nameLikeSiblings(siblings: readonly MaterialFile[], lesson: Lesson): st
   );
 }
 
-function defaultName(lesson: Lesson, kind: NoteKind): string {
-  return clean(`${DEFAULT_NAMES[kind]} ${lesson.number} ${lesson.topic}`);
+function defaultName(siblings: readonly MaterialFile[], lesson: Lesson, kind: NoteKind): string {
+  const used = LANGUAGES.map((language) => VAULT_WORDS[language].newNotes[kind]).find((word) =>
+    siblings.some(({ basename }) => basename.startsWith(`${word} `)),
+  );
+  return clean(`${used ?? newVaultWords().newNotes[kind]} ${lesson.number} ${lesson.topic}`);
 }
 
 function clean(name: string): string {

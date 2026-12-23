@@ -1,7 +1,8 @@
+import { inEveryLanguage } from '@mycel/i18n';
 import { VaultFile, VaultFolder, type Vault, type VaultEntry } from '@mycel/core';
 
-/** So heißt der Ordner, den Mycel für den Eingang anlegt. */
-export const INBOX_FOLDER_NAME = 'Eingang';
+/** So heißt der Ordner, den Mycel für den Eingang anlegt, je Sprache einer. */
+const OWN_NAMES = inEveryLanguage(({ inboxFolder }) => inboxFolder);
 /** Ordner, die schon als Eingang dienen, auch nummerierte wie „00 Inbox“. */
 const INBOX_NAMES = /^(?:\d{1,3}[\s._-]*)?(?:eingang|inbox)$/i;
 
@@ -10,8 +11,10 @@ const INBOX_NAMES = /^(?:\d{1,3}[\s._-]*)?(?:eingang|inbox)$/i;
  * Vault: Was dort liegt, steht im Eingang, egal, wie es hineinkam.
  */
 export function findInboxFolder(vault: Vault): VaultFolder | null {
-  const own = vault.getFolder(INBOX_FOLDER_NAME);
-  if (own) return own;
+  for (const name of OWN_NAMES) {
+    const own = vault.getFolder(name);
+    if (own) return own;
+  }
   return (
     vault.root.children.find(
       (child): child is VaultFolder => child instanceof VaultFolder && INBOX_NAMES.test(child.name),

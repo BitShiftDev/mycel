@@ -1,3 +1,4 @@
+import { textComparer } from '@mycel/i18n';
 import {
   currentExam,
   numberDates,
@@ -72,8 +73,6 @@ export interface LessonPlanInput {
 const MAX_NUMBER_GAP = 5;
 /** Ab so vielen Skripten ist ein Wort, das in allen steht, ein Kürzel des Fachs. */
 const MIN_SCRIPTS_FOR_COMMON_WORDS = 3;
-
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
 interface Draft {
   date: string | null;
@@ -158,6 +157,7 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
   fillGaps([...drafts.keys()], draftOf);
   addTopics(drafts, input.folderName);
 
+  const compareFiles = fileComparer();
   const usedKinds = new Set(
     MATERIAL_KINDS.filter((kind) => [...drafts.values()].some((d) => d.files[kind].length > 0)),
   );
@@ -238,8 +238,10 @@ function addCalendar(
   };
 }
 
-function compareFiles(a: MaterialFile, b: MaterialFile): number {
-  return collator.compare(a.basename, b.basename) || collator.compare(a.path, b.path);
+/** Vergleicht Dateien nach Name, dann Pfad. Einmal je Plan holen, denn das Anlegen kostet. */
+function fileComparer(): (a: MaterialFile, b: MaterialFile) => number {
+  const compare = textComparer();
+  return (a, b) => compare(a.basename, b.basename) || compare(a.path, b.path);
 }
 
 /** Termine, zu denen noch gar nichts da ist, sollen auffallen. */

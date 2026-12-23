@@ -6,7 +6,7 @@
     <option [value]="folder.path" [selected]="choice === folder.path">{{ folder.path }}</option>
   }
   @if (folders().others.length > 0) {
-    <optgroup label="Andere Ordner">
+    <optgroup [label]="t('subjects.otherFolders')">
       @for (folder of folders().others; track folder.path) {
         <option [value]="folder.path" [selected]="choice === folder.path">
           {{ folder.path }}
@@ -14,7 +14,7 @@
       }
     </optgroup>
   }
-  <option [value]="noSubject" [selected]="choice === noSubject">Kein Fach</option>
+  <option [value]="noSubject" [selected]="choice === noSubject">{{ t('subjects.none') }}</option>
 </ng-template>
 
 <ng-template #kindOptions let-choice="choice" let-empty="empty">
@@ -26,11 +26,8 @@
 
 @if (isOpenForm()) {
   <form aria-labelledby="mycel-subject-heading" (submit)="save($event)" (keydown.escape)="close()">
-    <h2 id="mycel-subject-heading">Zu welchem Fach gehören diese Termine?</h2>
-    <p>
-      Vorlesungen und Klausuren stehen dann auf „Heute“ und auf der Seite des Fachs. Deine Notizen
-      ändert Mycel dabei nicht.
-    </p>
+    <h2 id="mycel-subject-heading">{{ t('subjects.heading') }}</h2>
+    <p>{{ t('subjects.hint') }}</p>
     <ul>
       @for (row of rows(); track row.key) {
         <li [class.mod-kind]="question()">
@@ -53,7 +50,7 @@
             <select
               #kind
               class="dropdown"
-              [attr.aria-label]="'Art von „' + row.title + '“'"
+              [attr.aria-label]="t('subjects.kindOf', { title: row.title })"
               (change)="choose(row.key, { kind: $any(kind.value) })"
             >
               <ng-container
@@ -68,27 +65,24 @@
     @if (hiddenCount() > 0) {
       <div>
         <button type="button" class="mycel-calendar-button" (click)="showsAll.set(true)">
-          {{ hiddenCount() }} weitere anzeigen
+          {{ t('subjects.showMore', { count: hiddenCount() }) }}
         </button>
       </div>
     }
 
     @if (isFull()) {
       <section aria-labelledby="mycel-subject-rules">
-        <h3 id="mycel-subject-rules">Eigene Regeln</h3>
+        <h3 id="mycel-subject-rules">{{ t('subjects.rules') }}</h3>
         <p>
-          <small>
-            Für Kalender, deren Titel jede Woche anders lauten oder nur eine Kursnummer nennen. Was
-            oben für einen Titel gewählt ist, geht vor; sonst gilt die Regel mit dem längeren Text.
-          </small>
+          <small>{{ t('subjects.rulesHint') }}</small>
         </p>
         @for (rule of ruleRows(); track rule.id) {
           <fieldset>
-            <legend>Regel {{ $index + 1 }}</legend>
+            <legend>{{ t('subjects.rule', { number: $index + 1 }) }}</legend>
             <select
               #where
               class="dropdown"
-              aria-label="Bedingung"
+              [attr.aria-label]="t('subjects.condition')"
               (change)="changeRule(rule.id, { where: $any(where.value) })"
             >
               @for (scope of scopes; track scope.id) {
@@ -102,8 +96,8 @@
                 #text
                 type="text"
                 autocomplete="off"
-                aria-label="Gesuchter Text"
-                placeholder="etwa BIO-204"
+                [attr.aria-label]="t('subjects.searchedText')"
+                [placeholder]="t('subjects.textExample')"
                 [value]="rule.text"
                 (input)="changeRule(rule.id, { text: text.value })"
               />
@@ -111,66 +105,72 @@
             <select
               #source
               class="dropdown"
-              aria-label="Kalender"
+              [attr.aria-label]="t('subjects.calendar')"
               (change)="changeRule(rule.id, { calendar: source.value })"
             >
-              <option value="" [selected]="rule.calendar === ''">in allen Kalendern</option>
+              <option value="" [selected]="rule.calendar === ''">
+                {{ t('subjects.inAllCalendars') }}
+              </option>
               @for (each of calendars(); track each.path) {
                 <option [value]="each.path" [selected]="rule.calendar === each.path">
-                  in „{{ each.name }}“
+                  {{ t('subjects.inCalendar', { name: each.name }) }}
                 </option>
               }
             </select>
             <select
               #folder
               class="dropdown"
-              aria-label="Ordner"
+              [attr.aria-label]="t('subjects.folder')"
               (change)="changeRule(rule.id, { folder: folder.value })"
             >
               <ng-container
                 [ngTemplateOutlet]="folderOptions"
-                [ngTemplateOutletContext]="{ choice: rule.folder, empty: 'Ordner nicht festlegen' }"
+                [ngTemplateOutletContext]="{ choice: rule.folder, empty: t('subjects.noFolder') }"
               />
             </select>
             <select
               #kind
               class="dropdown"
-              aria-label="Art"
+              [attr.aria-label]="t('subjects.kind')"
               (change)="changeRule(rule.id, { kind: $any(kind.value) })"
             >
               <ng-container
                 [ngTemplateOutlet]="kindOptions"
-                [ngTemplateOutletContext]="{ choice: rule.kind, empty: 'Art automatisch' }"
+                [ngTemplateOutletContext]="{ choice: rule.kind, empty: t('subjects.noKind') }"
               />
             </select>
             <p>
               <small aria-live="polite">{{ rule.hint }}</small>
               <button type="button" class="mycel-calendar-button" (click)="removeRule(rule.id)">
-                Regel entfernen
+                {{ t('subjects.removeRule') }}
               </button>
             </p>
           </fieldset>
         }
         <button type="button" class="mycel-calendar-button" (click)="addRule()">
-          Regel hinzufügen
+          {{ t('subjects.addRule') }}
         </button>
       </section>
     }
 
     <div class="mycel-calendar-buttons">
       <button type="submit" class="mycel-calendar-button mod-cta" [disabled]="!canSave()">
-        {{ question() ? 'Speichern' : 'Zuordnen' }}
+        {{ question() ? t('common.save') : t('subjects.assign') }}
       </button>
       <button type="button" class="mycel-calendar-button" (click)="close()">
-        {{ question() === null || question()?.scope === 'new' ? 'Später' : 'Abbrechen' }}
+        {{
+          question() === null || question()?.scope === 'new'
+            ? t('subjects.later')
+            : t('common.cancel')
+        }}
       </button>
       @if (question() === null) {
         <button type="button" class="mycel-calendar-button" (click)="showEverything()">
-          Alle Termine und Regeln
+          {{ t('subjects.showAll') }}
         </button>
       } @else if (question()?.scope === 'event') {
         <button type="button" class="mycel-calendar-button" (click)="addRule()">
-          Stattdessen eine Regel anlegen
+          {{ t('subjects.ruleInstead') }}
         </button>
       }
     </div>

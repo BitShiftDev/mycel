@@ -4,15 +4,12 @@
   (dragleave)="dragLeave($event)"
   (drop)="drop($event)"
 >
-  <h1>Eingang</h1>
-  <p class="mycel-inbox-intro">
-    Hier landet alles, was noch keinen Platz hat. Mycel schlägt einen Ort vor, abgelegt wird erst
-    mit deinem Klick.
-  </p>
+  <h1>{{ t('views.inbox') }}</h1>
+  <p class="mycel-inbox-intro">{{ t('inbox.intro') }}</p>
   <div class="mycel-inbox-drop" [class.is-over]="isOver()">
     <span class="mycel-inbox-drop-text">
-      <strong>{{ isBusy() ? 'Einen Moment …' : 'Dateien hierher ziehen' }}</strong>
-      <small>Mycel legt Kopien in den Ordner „{{ folderName() }}“, die Originale bleiben.</small>
+      <strong>{{ t(isBusy() ? 'inbox.busy' : 'inbox.drop') }}</strong>
+      <small>{{ t('inbox.dropHint', { folder: folderName() }) }}</small>
     </span>
     <button
       type="button"
@@ -20,19 +17,19 @@
       [disabled]="isBusy()"
       (click)="fileInput.click()"
     >
-      Dateien auswählen
+      {{ t('inbox.choose') }}
     </button>
     <input #fileInput type="file" multiple hidden (change)="pick(fileInput)" />
   </div>
 
   @if (rows().length === 0) {
-    <p class="mycel-inbox-empty">Der Eingang ist leer.</p>
+    <p class="mycel-inbox-empty">{{ t('inbox.empty') }}</p>
   } @else {
     <div class="mycel-inbox-heading">
       <h2>{{ countText() }}</h2>
       @if (suggested().length > 1) {
         <button type="button" class="mycel-inbox-button" [disabled]="isBusy()" (click)="fileAll()">
-          Alle {{ suggested().length }} Vorschläge annehmen
+          {{ t('inbox.acceptAll', { count: suggested().length }) }}
         </button>
       }
     </div>
@@ -42,7 +39,7 @@
           <button
             type="button"
             class="mycel-inbox-file"
-            [attr.aria-label]="'„' + row.file.name + '“ ansehen'"
+            [attr.aria-label]="t('inbox.view', { name: row.file.name })"
             (click)="open(row.file, $event)"
             (auxclick)="open(row.file, $event)"
           >
@@ -55,7 +52,7 @@
           <div class="mycel-inbox-place">
             @if (row.place; as place) {
               <span
-                >Nach <strong>{{ place.label }}</strong></span
+                >{{ t('inbox.to') }} <strong>{{ place.label }}</strong></span
               >
               @if (place.path) {
                 <small>{{ place.path }}</small>
@@ -64,8 +61,8 @@
                 <small>{{ note }}</small>
               }
             } @else if (isReady()) {
-              <span>Kein Vorschlag</span>
-              <small>Der Name passt zu keinem Ordner eindeutig.</small>
+              <span>{{ t('inbox.noSuggestion') }}</span>
+              <small>{{ t('inbox.noSuggestionHint') }}</small>
             }
           </div>
           <div class="mycel-inbox-actions">
@@ -74,21 +71,21 @@
               class="mycel-inbox-button"
               [disabled]="isBusy()"
               [attr.aria-label]="
-                (row.place ? 'Anderen Ort' : 'Ort') + ' für „' + row.file.name + '“ wählen'
+                t(row.place ? 'inbox.otherPlaceFor' : 'inbox.placeFor', { name: row.file.name })
               "
               (click)="chooseFolder(row.file)"
             >
-              {{ row.place ? 'Anderer Ort' : 'Ort wählen' }}
+              {{ t(row.place ? 'inbox.otherPlace' : 'inbox.choosePlace') }}
             </button>
             @if (row.filing; as filing) {
               <button
                 type="button"
                 class="mycel-inbox-button mod-cta"
                 [disabled]="isBusy()"
-                [attr.aria-label]="'„' + row.file.name + '“ ablegen'"
+                [attr.aria-label]="t('inbox.fileNamed', { name: row.file.name })"
                 (click)="fileOne(filing)"
               >
-                Ablegen
+                {{ t('inbox.file') }}
               </button>
             }
           </div>
@@ -97,7 +94,7 @@
     </ul>
     @if (hiddenCount() > 0) {
       <button type="button" class="mycel-inbox-button" (click)="showsAll.set(true)">
-        {{ hiddenCount() }} weitere anzeigen
+        {{ t('inbox.showMore', { count: hiddenCount() }) }}
       </button>
     }
   }

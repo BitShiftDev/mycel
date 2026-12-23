@@ -1,8 +1,5 @@
+import { formatTime, formatTimeRange } from '@mycel/i18n';
 import type { CalendarDate } from '@mycel/core/lessons';
-
-function clock(time: number): string {
-  return new Date(time).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' });
-}
 
 /**
  * Der Raum ohne die Anschrift davor: „Haus A, Waldweg 3, 12345 Moosbach, A/1.02“ wird zu „A/1.02“.
@@ -25,6 +22,6 @@ export function shortPlace(location: string): string {
 export function whenAndWhere(date: CalendarDate | null): string {
   if (!date) return '';
   const { allDay, start, end, location } = date;
-  const time = allDay ? '' : start === end ? clock(start) : `${clock(start)}–${clock(end)}`;
+  const time = allDay ? '' : start === end ? formatTime(start) : formatTimeRange(start, end);
   return [time, shortPlace(location)].filter(Boolean).join(', ');
 }
