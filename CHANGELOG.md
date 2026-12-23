@@ -109,6 +109,10 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
   markiert oder zu Code, die Zeile zu Überschrift, Liste, Aufgabe oder Zitat; ein zweiter nimmt es
   zurück. Dazu kommen Link, Bild, Tabelle, Formel und Trennlinie. Was am Cursor gilt, ist
   hervorgehoben, was dort nicht geht, gesperrt. In schmalen Fenstern steht der Rest unter „Mehr“.
+- Unter „Einstellungen → Formatierungsleiste“ bestimmst du, ob die Leiste fest über oder unter der
+  Notiz steht, am markierten Text schwebt oder ganz fehlt. Knöpfe lassen sich ausblenden, per Ziehen
+  oder mit den Pfeiltasten sortieren und mit Trennern gliedern, dazu gibt es die Vorlagen „Schlank“
+  und „Alles“. Die Wahl gilt für alle Vaults auf dem Gerät.
 - Alles aus der Leiste gibt es auch als Befehl, etwa „Überschrift 2“ oder „Aufgabenliste“: in der
   Befehlspalette, nach `/` und mit eigenem Tastenkürzel. Bilder und andere Dateien lassen sich vom
   Computer auswählen, statt sie hineinzuziehen.

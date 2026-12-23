@@ -75,6 +75,7 @@ import { tabs } from './tabs';
 import { taskSettings } from './task-settings';
 import { templates } from './templates';
 import { today } from './today';
+import { toolbarSettings } from './toolbar-settings';
 import { updates } from './updates';
 import { views } from './views';
 import { welcome } from './welcome';
@@ -157,6 +158,7 @@ export const en: TranslationOf<typeof de> = {
   taskSettings,
   templates,
   today,
+  toolbarSettings,
   updates,
   views,
   welcome,
