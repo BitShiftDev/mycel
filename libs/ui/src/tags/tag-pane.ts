@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal, ViewEncapsulation } from '@angular/core';
 import { getAllTags } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 import { GlobalSearch } from '../search/global-search';
 import { buildTagTree, type TagNode } from './tag-tree';
@@ -19,6 +20,7 @@ import { buildTagTree, type TagNode } from './tag-tree';
   host: { class: 'tag-container link-pane' },
 })
 export class TagPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly globalSearch = inject(GlobalSearch);
 

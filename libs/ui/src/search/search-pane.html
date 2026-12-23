@@ -5,8 +5,8 @@
       type="search"
       enterkeyhint="search"
       spellcheck="false"
-      placeholder="Suchen …"
-      aria-label="Suchbegriff"
+      [attr.placeholder]="t('search.placeholder')"
+      [attr.aria-label]="t('search.term')"
       [value]="query()"
       (input)="updateQuery($event)"
       (keydown.enter)="searchNow()"
@@ -15,7 +15,7 @@
       <button
         type="button"
         class="search-input-clear-button clickable-icon"
-        aria-label="Suche leeren"
+        [attr.aria-label]="t('search.clear')"
         (click)="clearQuery()"
         [myIcon]="'x'"
       ></button>
@@ -24,8 +24,8 @@
   <button
     type="button"
     class="clickable-icon"
-    aria-label="Groß- und Kleinschreibung beachten"
-    title="Groß- und Kleinschreibung beachten"
+    [attr.aria-label]="t('search.matchCase')"
+    [attr.title]="t('search.matchCase')"
     [class.is-active]="matchCase()"
     [attr.aria-pressed]="matchCase()"
     (click)="toggleMatchCase()"
@@ -34,46 +34,51 @@
 </div>
 
 @if (!available()) {
-  <div class="search-empty-state">Die Suche steht erst in der Desktop-App zur Verfügung.</div>
+  <div class="search-empty-state">{{ t('search.desktopOnly') }}</div>
 } @else if (error(); as message) {
   <div class="search-empty-state search-error" role="alert">{{ message }}</div>
 } @else if (query().trim() === '') {
   <div class="search-help">
-    <div class="link-pane-header">Operatoren</div>
+    <div class="link-pane-header">{{ t('search.operators') }}</div>
     @for (hint of operatorHints; track hint.operator) {
       <button type="button" class="search-help-item" (click)="insertOperator(hint.operator)">
         <code>{{ hint.operator }}</code> {{ hint.description }}
       </button>
     }
     <div class="search-help-note">
-      Wörter nebeneinander müssen alle vorkommen; <code>OR</code>, <code>-</code>,
-      <code>"Phrase"</code>, <code>/Ausdruck/</code> und Klammern verknüpfen.
+      {{ t('search.helpWords') }} <code>OR</code>, <code>-</code>,
+      <code>{{ t('search.helpPhrase') }}</code>, <code>{{ t('search.helpExpression') }}</code>
+      {{ t('search.helpCombine') }}
     </div>
   </div>
 } @else {
   <div class="search-results-info">
     <span class="search-results-result-count" aria-live="polite">
       @if (searching() && results().length === 0) {
-        Suche läuft …
+        {{ t('search.running') }}
       } @else {
-        {{ total() }} Treffer in {{ results().length }}
-        {{ results().length === 1 ? 'Datei' : 'Dateien' }}
+        {{
+          t('search.inFiles', {
+            hits: t('search.hits', { count: total() }),
+            count: results().length,
+          })
+        }}
       }
     </span>
     <span class="search-results-buttons">
       <button
         type="button"
         class="clickable-icon"
-        aria-label="Sortierung ändern"
-        title="Sortierung ändern"
+        [attr.aria-label]="t('search.changeSort')"
+        [attr.title]="t('search.changeSort')"
         (click)="showSortMenu($event)"
         [myIcon]="'arrow-up-down'"
       ></button>
       <button
         type="button"
         class="clickable-icon"
-        aria-label="Alle Treffer ein- oder ausklappen"
-        title="Alle Treffer ein- oder ausklappen"
+        [attr.aria-label]="t('search.toggleAll')"
+        [attr.title]="t('search.toggleAll')"
         (click)="toggleAll()"
         [myIcon]="'chevrons-down-up'"
       ></button>
@@ -82,13 +87,12 @@
   @if (indexing()) {
     <div class="search-index-note">
       <img [myMascot]="'denkt'" [scale]="1" />
-      <span>Der Index wird noch aufgebaut, Treffer können fehlen.</span>
+      <span>{{ t('search.indexing') }}</span>
     </div>
   } @else if (waitingPdfs(); as count) {
     <div class="search-index-note">
       <span>
-        {{ count === 1 ? 'Ein PDF wird' : count + ' PDFs werden' }} noch gelesen, Treffer darin
-        können fehlen.
+        {{ t('search.waitingPdfs', { count }) }}
       </span>
     </div>
   }
@@ -108,7 +112,7 @@
             class="tree-item-icon collapse-icon clickable-icon"
             [class.is-collapsed]="isCollapsed(item)"
             [attr.aria-expanded]="!isCollapsed(item)"
-            [attr.aria-label]="isCollapsed(item) ? 'Treffer zeigen' : 'Treffer verbergen'"
+            [attr.aria-label]="isCollapsed(item) ? t('panes.showMatches') : t('panes.hideMatches')"
             [disabled]="item.excerpts.length === 0"
             (click)="toggle(item)"
           ></button>
@@ -142,7 +146,9 @@
                 (auxclick)="revealExcerpt(item, excerpt, $event)"
               >
                 @if (excerpt.page) {
-                  <span class="search-result-page">Seite {{ excerpt.page }}</span>
+                  <span class="search-result-page">{{
+                    t('search.page', { page: excerpt.page })
+                  }}</span>
                 }
                 <!-- Jedes Stück als Span, damit zwischen den Stücken kein Leerraum entsteht. -->
                 @for (part of excerpt.parts; track $index) {
@@ -152,7 +158,7 @@
             }
             @if (item.hiddenMatches > 0) {
               <div class="search-result-file-match search-result-more">
-                {{ item.hiddenMatches }} weitere Treffer in der Datei
+                {{ t('search.moreInFile', { count: item.hiddenMatches }) }}
               </div>
             }
           </div>
@@ -165,16 +171,16 @@
           @if (!indexing()) {
             <img [myMascot]="'staunt'" [scale]="2" />
           }
-          <p class="mycel-pane-empty-title">Keine Treffer.</p>
+          <p class="mycel-pane-empty-title">{{ t('common.noMatches') }}</p>
           @if (indexing()) {
-            <p>Vielleicht ist die Notiz noch nicht im Index; die Liste füllt sich von selbst.</p>
+            <p>{{ t('search.notIndexedYet') }}</p>
           } @else if (matchCase()) {
-            <p>Groß- und Kleinschreibung wird beachtet.</p>
+            <p>{{ t('search.caseMatters') }}</p>
             <button type="button" class="mycel-search-nothing-action" (click)="toggleMatchCase()">
-              Schreibweise nicht beachten
+              {{ t('search.ignoreCase') }}
             </button>
           } @else {
-            <p>Eine andere Schreibweise, weniger Wörter oder ein Teilwort finden oft mehr.</p>
+            <p>{{ t('search.tryOther') }}</p>
           }
         </div>
       }

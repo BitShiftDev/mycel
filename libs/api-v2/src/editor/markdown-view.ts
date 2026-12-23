@@ -532,7 +532,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     const button = this.modeButton;
     if (!button) return;
     const reading = this.mode === 'preview';
-    const label = reading ? 'Bearbeiten (Strg+E)' : 'Leseansicht (Strg+E)';
+    const label = reading ? t('editor.switchToEditing') : t('editor.switchToReading');
     button.setAttribute('aria-label', label);
     button.title = label;
     const icon = this.renderer?.icons?.createElement(

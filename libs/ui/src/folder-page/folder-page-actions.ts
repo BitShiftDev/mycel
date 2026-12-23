@@ -19,6 +19,7 @@ import {
   type LessonPlan,
   type NoteKind,
 } from '@mycel/core/lessons';
+import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { asMaterial, counted, lessonNotePath } from './folder-content';
@@ -149,7 +150,10 @@ export class FolderPageActions {
   createUntitled(folder: VaultFolder, event: MouseEvent): Promise<void> {
     const mode = Keymap.isModEvent(event);
     return this.run('Die Notiz ließ sich nicht anlegen', async ({ vault, workspace }) => {
-      const note = await vault.create(availableChildPath(folder, 'Unbenannt', '.md'), '');
+      const note = await vault.create(
+        availableChildPath(folder, t('fileActions.untitled'), '.md'),
+        '',
+      );
       await workspace.followFile(note.path, mode);
     });
   }

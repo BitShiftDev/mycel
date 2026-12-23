@@ -4,7 +4,7 @@
     [ngTemplateOutletContext]="{ $implicit: tree(), depth: 0 }"
   />
   @if (tree().length === 0) {
-    <div class="search-empty-state">Keine Tags im Vault.</div>
+    <div class="search-empty-state">{{ t('panes.noTags') }}</div>
   }
 </div>
 
@@ -18,7 +18,7 @@
             class="tree-item-icon collapse-icon clickable-icon"
             [class.is-collapsed]="!isExpanded(node)"
             [attr.aria-expanded]="isExpanded(node)"
-            [attr.aria-label]="isExpanded(node) ? 'Zuklappen' : 'Aufklappen'"
+            [attr.aria-label]="isExpanded(node) ? t('panes.collapse') : t('panes.expand')"
             (click)="toggle(node)"
           ></button>
         } @else {
@@ -28,7 +28,7 @@
           type="button"
           class="tree-item-inner is-clickable"
           [attr.data-tag]="node.tag"
-          [attr.title]="'Notizen mit ' + node.tag"
+          [attr.title]="t('panes.notesWithTag', { tag: node.tag })"
           (click)="showNotes(node)"
         >
           <span class="tree-item-inner-text tag-pane-tag-text">{{ node.name }}</span>

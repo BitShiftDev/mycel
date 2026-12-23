@@ -9,6 +9,7 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import type { HoverParent, OutgoingLink, VaultFile } from '@mycel/api-v2';
+import { t, textComparer } from '@mycel/i18n';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { OUTGOING_LINK_HOVER_SOURCE } from './outgoing-link-ids';
@@ -21,7 +22,7 @@ interface OutgoingItem {
   readonly link: OutgoingLink;
 }
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 function toItem(link: OutgoingLink): OutgoingItem {
   const target = link.target;
@@ -48,6 +49,7 @@ function toItem(link: OutgoingLink): OutgoingItem {
   host: { class: 'outgoing-link-pane link-pane' },
 })
 export class OutgoingLinkPane implements OnDestroy {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly hoverParent: HoverParent = { hoverPopover: null };
@@ -66,7 +68,7 @@ export class OutgoingLinkPane implements OnDestroy {
     const file = this.activeFile();
     const index = this.session.metadataCache();
     const items = file && index ? index.getOutgoingLinks(file).map(toItem) : [];
-    return items.sort((a, b) => collator.compare(a.name, b.name));
+    return items.sort((a, b) => compareNames(a.name, b.name));
   });
 
   protected readonly resolved = computed(() => this.links().filter((item) => item.link.target));

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { Keymap } from '../keymap/keymap';
 import { ModalFrame } from '../modal/modal-frame';
@@ -42,7 +43,7 @@ export function imageName(img: HTMLImageElement): string {
   } catch {
     // Keine gültige Adresse: unten der allgemeine Name.
   }
-  return 'Bild';
+  return t('imageViewer.image');
 }
 
 /**
@@ -99,14 +100,14 @@ export class ImageViewer implements OpenImageViewer {
     this.toolbarEl = document.createElement('div');
     this.toolbarEl.className = 'mycel-image-viewer-toolbar';
     this.toolbarEl.setAttribute('role', 'toolbar');
-    this.toolbarEl.setAttribute('aria-label', 'Bildwerkzeuge');
+    this.toolbarEl.setAttribute('aria-label', t('imageViewer.tools'));
     if (this.images.length > 1) {
-      this.previousButton = this.button('chevron-left', '‹', 'Vorheriges Bild (←)', () =>
+      this.previousButton = this.button('chevron-left', '‹', t('imageViewer.previous'), () =>
         this.go(-1),
       );
       this.countEl = document.createElement('span');
       this.countEl.className = 'mycel-image-viewer-count';
-      this.nextButton = this.button('chevron-right', '›', 'Nächstes Bild (→)', () => this.go(1));
+      this.nextButton = this.button('chevron-right', '›', t('imageViewer.next'), () => this.go(1));
       this.toolbarEl.append(this.previousButton, this.countEl, this.nextButton, this.separator());
     }
     this.nameEl = document.createElement('span');
@@ -114,18 +115,18 @@ export class ImageViewer implements OpenImageViewer {
     this.scaleButton = document.createElement('button');
     this.scaleButton.type = 'button';
     this.scaleButton.className = 'mycel-image-viewer-scale';
-    this.scaleButton.setAttribute('aria-label', 'Originalgröße oder eingepasst (1, 0)');
+    this.scaleButton.setAttribute('aria-label', t('imageViewer.toggleSize'));
     this.scaleButton.dataset['tooltipPosition'] = 'top';
     this.scaleButton.addEventListener('click', () => this.toggleCenter());
     this.toolbarEl.append(
       this.nameEl,
       this.separator(),
-      this.button('zoom-out', '−', 'Verkleinern (−)', () => this.zoomBy(1 / ZOOM_STEP)),
+      this.button('zoom-out', '−', t('imageViewer.zoomOut'), () => this.zoomBy(1 / ZOOM_STEP)),
       this.scaleButton,
-      this.button('zoom-in', '+', 'Vergrößern (+)', () => this.zoomBy(ZOOM_STEP)),
-      this.button('maximize', '⤢', 'Einpassen (0)', () => this.fit()),
+      this.button('zoom-in', '+', t('imageViewer.zoomIn'), () => this.zoomBy(ZOOM_STEP)),
+      this.button('maximize', '⤢', t('imageViewer.fit'), () => this.fit()),
       this.separator(),
-      this.button('x', '×', 'Schließen (Esc)', () => this.close()),
+      this.button('x', '×', `${t('common.close')} (Esc)`, () => this.close()),
     );
     root.append(this.stageEl, this.toolbarEl);
 
@@ -170,8 +171,12 @@ export class ImageViewer implements OpenImageViewer {
     this.imageEl.style.width = `${this.size.width}px`;
     this.imageEl.style.height = `${this.size.height}px`;
     this.nameEl.textContent = name;
-    this.frame.modalEl.setAttribute('aria-label', `Bildansicht: ${name}`);
-    if (this.countEl) this.countEl.textContent = `${this.index + 1} von ${this.images.length}`;
+    this.frame.modalEl.setAttribute('aria-label', t('imageViewer.titleNamed', { name }));
+    if (this.countEl)
+      this.countEl.textContent = t('imageViewer.position', {
+        index: this.index + 1,
+        total: this.images.length,
+      });
     this.fit();
   }
 

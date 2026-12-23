@@ -56,17 +56,17 @@ Jede eigene Funktion ist ein internes Plugin auf der eigenen API (API v2); Commu
 nur die Kompatibilitätsschicht darüber. Bibliotheken werden über `@mycel/<name>` importiert, und
 `npm run check:boundaries` prüft, wer was importieren darf:
 
-| Projekt | darf importieren | Angular | electron | Node |
-| --- | --- | --- | --- | --- |
-| `i18n` | – | nein | nein | nein |
-| `core` | i18n | nein | nein | nein |
-| `markdown` | i18n, core | nein | nein | nein |
-| `api-v2` | i18n, core, markdown | nein | nein | nein |
-| `compat-obsidian` | i18n, api-v2 | nein | nein | nein |
-| `worker` | i18n, core, markdown | nein | nein | ja |
-| `icons` | – | nein | nein | nein |
-| `ui` | i18n, core, api-v2, icons | ja | nein | nein |
-| `desktop-main` | i18n, core | nein | ja | ja |
+| Projekt           | darf importieren          | Angular | electron | Node |
+| ----------------- | ------------------------- | ------- | -------- | ---- |
+| `i18n`            | –                         | nein    | nein     | nein |
+| `core`            | i18n                      | nein    | nein     | nein |
+| `markdown`        | i18n, core                | nein    | nein     | nein |
+| `api-v2`          | i18n, core, markdown      | nein    | nein     | nein |
+| `compat-obsidian` | i18n, api-v2              | nein    | nein     | nein |
+| `worker`          | i18n, core, markdown      | nein    | nein     | ja   |
+| `icons`           | –                         | nein    | nein     | nein |
+| `ui`              | i18n, core, api-v2, icons | ja      | nein     | nein |
+| `desktop-main`    | i18n, core                | nein    | ja       | ja   |
 
 Kommentare verweisen in der Form `(Bauplan 6.1, Schritt 3)` auf den internen Projektplan, der
 nicht im Repository liegt. Der Verweis nennt nur, aus welcher Überlegung eine Entscheidung stammt;
@@ -114,8 +114,9 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   `textComparer`, nie über ein festes `'de'`.
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
-- **In `libs/core` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden des Moduls: Der
-  Main-Prozess lädt die Texte beim Start neben sich her, und der Worker hat noch keine.
+- **In `libs/core`, `libs/markdown` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden
+  des Moduls: Main-Prozess und Index-Worker laden die Texte beim Start neben sich her. Die Sprache
+  steht im Namen des Workers (`app/index-worker.ts`); der Graph-Worker hat keine Texte.
 - **Kommentare und Meldungen, die nur in der Konsole stehen**, bleiben deutsch.
 
 `npm run check:texts` zählt die Texte, die noch fest im Code stehen, und vergleicht sie je Datei mit
@@ -129,20 +130,20 @@ Eine Sprachwahl gibt es erst, wenn alles übersetzt ist. Zum Testen startet Myce
 
 Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketmanager ist npm.
 
-| Befehl | Wirkung |
-| --- | --- |
-| `npm run dev` | Renderer und Main-Prozess im Watch-Modus, dann Electron |
-| `npm run build` | Renderer nach `dist/desktop-renderer`, Main-Prozess nach `dist/desktop-main` |
-| `npm run package` | App bauen, dann Paket des laufenden Systems nach `release/` |
-| `npm test` | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer |
-| `npm run test:e2e` | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern) |
-| `npm run test:update` | zwei Pakete bauen und vom einen auf das andere aktualisieren (Linux, unter Windows nur in der CI) |
-| `npm run check` | Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typprüfung und alle Unit-Tests |
-| `npm run corpus` | die 100 meistgeladenen Community-Plugins laden und auswerten |
-| `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
-| `npm run load` | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
-| `npm run screenshots` | App bauen, dann die Bilder für README und Doku neu aufnehmen |
-| `npm run release:sign -- <Tag>` | Release-Entwurf prüfen und seine Update-Datei signieren, siehe „Eine Version veröffentlichen“ |
+| Befehl                          | Wirkung                                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                   | Renderer und Main-Prozess im Watch-Modus, dann Electron                                                              |
+| `npm run build`                 | Renderer nach `dist/desktop-renderer`, Main-Prozess nach `dist/desktop-main`                                         |
+| `npm run package`               | App bauen, dann Paket des laufenden Systems nach `release/`                                                          |
+| `npm test`                      | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer                                                     |
+| `npm run test:e2e`              | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern)             |
+| `npm run test:update`           | zwei Pakete bauen und vom einen auf das andere aktualisieren (Linux, unter Windows nur in der CI)                    |
+| `npm run check`                 | Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typprüfung und alle Unit-Tests                               |
+| `npm run corpus`                | die 100 meistgeladenen Community-Plugins laden und auswerten                                                         |
+| `npm run smoke`                 | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/`                                                 |
+| `npm run load`                  | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
+| `npm run screenshots`           | App bauen, dann die Bilder für README und Doku neu aufnehmen                                                         |
+| `npm run release:sign -- <Tag>` | Release-Entwurf prüfen und seine Update-Datei signieren, siehe „Eine Version veröffentlichen“                        |
 
 ## Tests
 

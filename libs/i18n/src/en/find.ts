@@ -1,0 +1,30 @@
+import type { de } from '../de';
+import type { TranslationOf } from '../translator';
+
+export const find: TranslationOf<typeof de>['find'] = {
+  goToLine: 'Go to line',
+  go: 'Go',
+  currentMatch: 'Current match',
+  onLine: 'on line',
+  replacedOnLine: 'Replaced match on line $',
+  replacedMatches: 'Replaced $ matches',
+  findInNote: 'Find in note',
+  showReplace: 'Show replace',
+  hideReplace: 'Hide replace',
+  find: 'Find',
+  previous: 'Previous match (Shift+Enter)',
+  next: 'Next match (Enter)',
+  word: 'Word',
+  wholeWords: 'Whole words only',
+  regularExpression: 'Regular expression',
+  replaceWith: 'Replace with',
+  replace: 'Replace',
+  replaceAll: 'Replace all',
+  selectAll: 'Select all',
+  invalid: 'Invalid',
+  over: 'over {{number}}',
+  none: 'No matches',
+  position: '{{current}} of {{total}}',
+  matches_one: '{{number}} match',
+  matches_other: '{{number}} matches',
+};

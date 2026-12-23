@@ -23,4 +23,6 @@ export const workspaces: TranslationOf<typeof de>['workspaces'] = {
   newNameFor: 'New name for {{name}}',
   nameTaken: '“{{name}}” already exists.',
   nameEmpty: 'The name cannot be empty.',
+  nameMissing: 'The workspace needs a name.',
+  fileUnreadable: '{{path}} is unreadable. Please repair or remove the file.',
 };

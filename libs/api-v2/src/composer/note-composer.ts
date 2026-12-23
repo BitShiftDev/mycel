@@ -1,4 +1,5 @@
 import { normalizePath, type MetadataCache, type Vault, type VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import moment from 'moment';
 import { readCurrent, saveOpenEditors, VaultChanges } from '../editor/vault-changes';
@@ -76,7 +77,7 @@ export function mergeNotes(
   options: { readonly prepend?: boolean } = {},
 ): Promise<ComposeResult> {
   if (source === target) {
-    return Promise.reject(new Error('Eine Notiz lässt sich nicht mit sich selbst zusammenführen.'));
+    return Promise.reject(new Error(t('noteComposer.mergeWithItself')));
   }
   const { metadataCache, vault, workspace } = host;
   return transaction(host, async (changes) => {
@@ -152,9 +153,9 @@ export function extractSelection(
   return transaction(host, async (changes) => {
     const text = await readCurrent(vault, workspace, source);
     const selected = text.slice(range.from, range.to);
-    if (selected.trim() === '') throw new Error('Es ist nichts ausgewählt.');
+    if (selected.trim() === '') throw new Error(t('noteComposer.nothingSelected'));
     const existing = 'file' in destination ? destination.file : null;
-    if (existing === source) throw new Error('Die Auswahl steht schon in dieser Notiz.');
+    if (existing === source) throw new Error(t('noteComposer.alreadyInNote'));
     const targetPath =
       existing?.path ?? extractedNotePath((destination as { name: string }).name, source);
 
@@ -180,7 +181,7 @@ export function extractSelection(
       const title = targetPath.slice(targetPath.lastIndexOf('/') + 1, -'.md'.length);
       const template = findTemplateFile(vault, options.settings.template);
       if (!template && options.settings.template !== '') {
-        throw new Error(`Die Vorlage „${options.settings.template}“ fehlt.`);
+        throw new Error(t('noteComposer.templateMissing', { template: options.settings.template }));
       }
       const data = template
         ? applyComposerTemplate(await vault.cachedRead(template), content, source.basename, {

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Keymap } from '../keymap/keymap';
 import { ModalFrame } from './modal-frame';
 
@@ -46,7 +47,7 @@ export function confirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
     confirm.textContent = options.confirmLabel;
     confirm.addEventListener('click', () => answer(true));
     const cancel = document.createElement('button');
-    cancel.textContent = 'Abbrechen';
+    cancel.textContent = t('common.cancel');
     cancel.addEventListener('click', () => answer(false));
     buttonsEl.append(confirm, cancel);
     frame.modalEl.append(titleEl, contentEl, buttonsEl);

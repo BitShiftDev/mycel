@@ -7,6 +7,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import type { VaultFile } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 import { footnoteList, nextReference, type FootnoteEntry } from './footnote-list';
 
@@ -23,6 +24,7 @@ import { footnoteList, nextReference, type FootnoteEntry } from './footnote-list
   host: { class: 'footnotes link-pane' },
 })
 export class FootnotesPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
 
   /** Teil von „Umfeld“: eigene Überschrift, ohne Hinweise für den leeren Zustand. */
@@ -50,6 +52,6 @@ export class FootnotesPane {
   }
 
   protected referenceLabel(count: number): string {
-    return count === 1 ? 'Zum Verweis springen' : `Zum nächsten von ${count} Verweisen springen`;
+    return t('links.goToReference', { count });
   }
 }

@@ -49,6 +49,7 @@ const WORDS = [
   'violett vollbild voriger vorheriges wechseln weitere widerrufen wiederholen zahl zeichen',
   'zentriert zoomen zugriff zuletzt beachten dienste endung festgelegt geht neuem nie rosa',
   'seitenbreite skript thema weblink',
+  'dupliziert existiert',
   'zeilen zeit ziel zitat zitieren synchronisieren synchronisierung trennen wiederherstellen',
 ]
   .join(' ')

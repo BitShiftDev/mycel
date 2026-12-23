@@ -1,4 +1,5 @@
 import { normalizePath, resourceUrl, type VaultAdapter, type VaultChange } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { notSupported } from '../api/not-supported';
 
 /** Was `FileSystemAdapter.readLocalFile` und `mkdir` von `fs/promises` brauchen. */
@@ -27,7 +28,7 @@ export function provideLocalFiles(files: (() => LocalFiles) | null): void {
 }
 
 function requireLocalFiles(): LocalFiles {
-  if (!localFiles) throw new Error('Dateien außerhalb des Vaults gibt es nur in der Desktop-App.');
+  if (!localFiles) throw new Error(t('files.outsideNeedsDesktop'));
   return localFiles();
 }
 
@@ -328,7 +329,7 @@ export class FileSystemAdapter implements DataAdapter {
     const path = normalizePath(normalizedPath);
     if (!recursive) {
       const { files, folders } = await this.list(path);
-      if (files.length + folders.length > 0) throw new Error(`Ordner "${path}" ist nicht leer.`);
+      if (files.length + folders.length > 0) throw new Error(t('files.folderNotEmpty', { path }));
     }
     await this.remove(path);
   }
@@ -354,7 +355,7 @@ export class FileSystemAdapter implements DataAdapter {
   /** Kopiert eine Datei; scheitert, wenn es das Ziel schon gibt. */
   async copy(normalizedPath: string, normalizedNewPath: string): Promise<void> {
     const target = normalizePath(normalizedNewPath);
-    if (await this.exists(target)) throw new Error(`"${target}" existiert bereits.`);
+    if (await this.exists(target)) throw new Error(t('files.exists', { path: target }));
     const data = await this.readBinary(normalizedPath);
     await this.writeBinary(target, data);
   }
@@ -376,7 +377,7 @@ export class FileSystemAdapter implements DataAdapter {
       return await task;
     } catch (error) {
       if ((await this.#adapter.stat(path)) !== null) throw error;
-      throw Object.assign(new Error(`ENOENT: "${path}" fehlt.`, { cause: error }), {
+      throw Object.assign(new Error(`ENOENT: ${t('files.missing', { path })}`, { cause: error }), {
         code: 'ENOENT',
       });
     }

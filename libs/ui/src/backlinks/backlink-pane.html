@@ -1,7 +1,7 @@
 @if (activeFile(); as file) {
   <div class="link-pane-header">
     <span class="link-pane-header-title">{{
-      embedded() ? 'Erwähnt in' : 'Verknüpfte Erwähnungen'
+      embedded() ? t('links.mentionedIn') : t('links.linkedMentions')
     }}</span>
     <span class="tree-item-flair">{{ total() }}</span>
   </div>
@@ -14,7 +14,7 @@
             class="tree-item-icon collapse-icon clickable-icon"
             [class.is-collapsed]="isCollapsed(item)"
             [attr.aria-expanded]="!isCollapsed(item)"
-            [attr.aria-label]="isCollapsed(item) ? 'Treffer zeigen' : 'Treffer verbergen'"
+            [attr.aria-label]="isCollapsed(item) ? t('panes.showMatches') : t('panes.hideMatches')"
             (click)="toggle(item)"
           ></button>
           <button
@@ -50,15 +50,17 @@
               </button>
             }
             @for (key of item.properties; track key) {
-              <div class="search-result-file-match mod-property">Eigenschaft „{{ key }}“</div>
+              <div class="search-result-file-match mod-property">
+                {{ t('links.property', { name: key }) }}
+              </div>
             }
           </div>
         }
       </div>
     } @empty {
-      <div class="search-empty-state">Keine Notiz verweist auf „{{ file.basename }}“.</div>
+      <div class="search-empty-state">{{ t('links.noBacklinks', { name: file.basename }) }}</div>
     }
   </div>
 } @else if (!embedded()) {
-  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+  <div class="search-empty-state">{{ t('panes.noNote') }}</div>
 }

@@ -1,10 +1,5 @@
 import { readingMinutes, type TextCounts } from '@mycel/api-v2';
-
-const number = new Intl.NumberFormat('de');
-
-function plural(count: number, one: string, many: string): string {
-  return `${number.format(count)} ${count === 1 ? one : many}`;
-}
+import { formatNumber, t } from '@mycel/i18n';
 
 export interface WordCountLabel {
   /** Kurzer Text in der Statusleiste. */
@@ -18,21 +13,23 @@ export interface WordCountLabel {
  * nennt das Ganze dazu, statt wie Obsidian die Gesamtzahl einfach zu ersetzen.
  */
 export function wordCountLabel(note: TextCounts, selection: TextCounts | null): WordCountLabel {
-  const words = plural(note.words, 'Wort', 'Wörter');
-  const characters = plural(note.characters, 'Zeichen', 'Zeichen');
-  const total =
-    `${words}, ${characters} (${number.format(note.charactersWithoutSpaces)} ohne Leerzeichen), ` +
-    `Lesezeit etwa ${plural(readingMinutes(note.words), 'Minute', 'Minuten')}`;
+  const words = t('wordCount.words', { count: note.words });
+  const characters = t('wordCount.characters', { count: note.characters });
+  const total = t('wordCount.total', {
+    words,
+    characters,
+    withoutSpaces: formatNumber(note.charactersWithoutSpaces),
+    minutes: t('wordCount.minutes', { count: readingMinutes(note.words) }),
+  });
   if (!selection) {
     return { text: `${words} · ${characters}`, detail: total };
   }
-  const selected = `${plural(selection.words, 'Wort', 'Wörter')} · ${plural(
-    selection.characters,
-    'Zeichen',
-    'Zeichen',
+  const selected = `${t('wordCount.words', { count: selection.words })} · ${t(
+    'wordCount.characters',
+    { count: selection.characters },
   )}`;
   return {
-    text: `Auswahl: ${selected} von ${number.format(note.words)}`,
-    detail: `Auswahl: ${selected}. Ganze Notiz: ${total}`,
+    text: t('wordCount.selection', { selected, words: formatNumber(note.words) }),
+    detail: t('wordCount.selectionDetail', { selected, total }),
   };
 }

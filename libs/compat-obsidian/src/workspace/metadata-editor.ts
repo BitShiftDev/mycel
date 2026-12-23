@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Notice } from '../ui/notice';
 import type { MarkdownView } from './markdown-view';
 
@@ -39,9 +40,7 @@ export class MetadataEditorView {
       }
     });
     if (!applied) {
-      new Notice(
-        'Die Eigenschaften ließen sich nicht einfügen. Bitte die Frontmatter der Notiz prüfen.',
-      );
+      new Notice(t('properties.notInserted'));
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Scope } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { Component } from '../api/component';
 import { setIcon } from '../api/icons';
@@ -13,7 +14,7 @@ export interface ViewStateResult {
 }
 
 /** Text im Tab, wenn eine Datei-View noch keine Datei hat. */
-const NO_FILE_TEXT = 'Keine Datei';
+const NO_FILE_TEXT = t('tabs.noFileTitle');
 
 /**
  * Basis aller Views von Plugins (Bauplan 6.2, Stufe 1). Reines DOM mit der Strukturklasse

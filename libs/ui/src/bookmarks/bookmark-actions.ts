@@ -5,6 +5,7 @@ import {
   type Bookmarks,
   type NewBookmark,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { bookmarkTitle } from './bookmark-display';
 
 /**
@@ -16,12 +17,17 @@ export function removeBookmark(bookmarks: Bookmarks, document: Document, item: B
   const place = bookmarks.remove(item);
   if (!place) return;
   const count = isGroupBookmark(item) ? item.items.length : 0;
-  const what = isGroupBookmark(item)
-    ? `Gruppe „${item.title}“${count > 0 ? ` mit ${count} ${count === 1 ? 'Eintrag' : 'Einträgen'}` : ''}`
-    : `„${bookmarkTitle(item)}“`;
-  showNotice(document, `${what} aus den Lesezeichen entfernt.`, {
+  let what = t('common.quoted', { name: bookmarkTitle(item) });
+  if (isGroupBookmark(item)) {
+    const { title } = item;
+    what =
+      count > 0
+        ? t('bookmarks.groupWithItems', { title, count })
+        : t('bookmarks.groupNamed', { title });
+  }
+  showNotice(document, t('bookmarks.removed', { what }), {
     action: {
-      label: 'Rückgängig',
+      label: t('common.undo'),
       run: () => {
         const group = place.group && bookmarks.placeOf(place.group) ? place.group : null;
         bookmarks.add(item, group, group === place.group ? place.index : undefined);
@@ -33,8 +39,8 @@ export function removeBookmark(bookmarks: Bookmarks, document: Document, item: B
 /** Setzt ein Lesezeichen und meldet es kurz, mit Rückgängig. */
 export function addBookmark(bookmarks: Bookmarks, document: Document, item: NewBookmark): void {
   const added = bookmarks.add(item);
-  showNotice(document, `„${bookmarkTitle(added)}“ zu den Lesezeichen hinzugefügt.`, {
-    action: { label: 'Rückgängig', run: () => bookmarks.remove(added) },
+  showNotice(document, t('bookmarks.added', { title: bookmarkTitle(added) }), {
+    action: { label: t('common.undo'), run: () => bookmarks.remove(added) },
   });
 }
 

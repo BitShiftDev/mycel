@@ -6,6 +6,7 @@ import {
   type PropertyType,
 } from '@mycel/api-v2';
 
+import { t } from '@mycel/i18n';
 import { Events } from './events';
 
 export type { PropertyType };
@@ -39,9 +40,10 @@ export class MetadataTypeManager extends Events {
    * Eigenschaften-Editor zeichnet vorerst nur seine eigenen Typen.
    */
   readonly registeredTypeWidgets: Record<string, TypeWidget> = Object.fromEntries(
-    [...PROPERTY_TYPE_INFO, { type: 'unknown', name: 'Unbekannt', icon: 'file-question' }].map(
-      ({ type, name, icon }) => [type, { type, icon, name: () => name }],
-    ),
+    [
+      ...PROPERTY_TYPE_INFO,
+      { type: 'unknown', name: t('properties.unknown'), icon: 'file-question' },
+    ].map(({ type, name, icon }) => [type, { type, icon, name: () => name }]),
   );
   readonly #properties: Properties;
 

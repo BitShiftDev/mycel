@@ -1,5 +1,6 @@
 import { showNotice, type MarkdownView, type NoticeHandle } from '@mycel/api-v2';
 import { describeError, type VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 
 /** Wie lange der Hinweis steht; länger als üblich, weil ungespeicherter Text auf dem Spiel steht. */
 export const SAVE_ERROR_NOTICE_MS = 15_000;
@@ -17,10 +18,10 @@ export function saveErrorNotices(): (error: unknown, file: VaultFile, view: Mark
     if (visible.get(file.path)?.containerEl.isConnected) return;
     const notice = showNotice(
       view.contentEl.ownerDocument,
-      `„${file.basename}“ wurde nicht gespeichert. ${describeError(error)}`,
+      t('session.notSaved', { name: file.basename, reason: describeError(error) }),
       {
         duration: SAVE_ERROR_NOTICE_MS,
-        action: { label: 'Erneut versuchen', run: () => void view.save() },
+        action: { label: t('common.retry'), run: () => void view.save() },
       },
     );
     visible.set(file.path, notice);

@@ -604,16 +604,16 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     buttonsEl.className = 'nav-buttons-container';
     const actions: [string, string, () => void][] = [
       [
-        'Neue Notiz',
+        t('commands.newNote'),
         'file-plus',
         () => void this.createNote(this.targetFolder()).catch(this.options.onError),
       ],
       [
-        'Neuer Ordner',
+        t('commands.newFolder'),
         'folder-plus',
         () => void this.createFolder(this.targetFolder()).catch(this.options.onError),
       ],
-      ['Alle Ordner zuklappen', 'chevrons-down-up', () => this.collapseAll()],
+      [t('menu.collapseFolders'), 'chevrons-down-up', () => this.collapseAll()],
     ];
     for (const [label, icon, run] of actions) {
       const button = document.createElement('button');
@@ -663,33 +663,25 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   }
 
   private emptyVaultHint(): HTMLElement {
-    const button = this.hintButton('Neue Notiz', () => {
+    const button = this.hintButton(t('commands.newNote'), () => {
       void this.createNote(this.options.vault.root).catch(this.options.onError);
     });
-    return this.hint(
-      'schlaeft',
-      'Der Vault ist noch leer.',
-      'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.',
-      button,
-    );
+    return this.hint('schlaeft', t('tabs.vaultEmpty'), t('tabs.noteIsMarkdown'), button);
   }
 
   private hiddenFilesHint(files: readonly VaultFile[]): HTMLElement {
     const extensions = new Set(files.map((file) => file.extension.toLowerCase()));
     const formats = extensionSummary(files);
-    const title =
-      files.length === 1
-        ? 'Eine Datei ist ausgeblendet.'
-        : `${files.length} Dateien sind ausgeblendet.`;
+    const title = t('fileActions.allHidden', { count: files.length });
     // „Selbst“, weil „Mit Standardprogramm öffnen“ sie trotzdem öffnen kann, sobald sie sichtbar sind.
     const text =
       extensions.size > 1
-        ? `Im Vault liegen nur Formate, die Mycel nicht selbst öffnet: ${formats}.`
-        : `Im Vault liegen nur Dateien im Format ${formats}, das Mycel nicht selbst öffnet.`;
+        ? t('fileActions.onlyFormats', { formats })
+        : t('fileActions.onlyFormat', { format: formats });
     // Ohne Einstellungsdialog (Tests, eingebettete Nutzung) fehlt der Knopf statt ins Leere zu gehen.
     const dialog = this.options.workbench.settingsDialog;
     const button = dialog
-      ? this.hintButton('Formate einblenden …', () => {
+      ? this.hintButton(t('fileActions.showFormats'), () => {
           if (dialog.isOpen) dialog.openTab(FILE_VISIBILITY_TAB_ID);
           else dialog.open(FILE_VISIBILITY_TAB_ID);
         })
@@ -931,7 +923,10 @@ function extensionSummary(files: readonly VaultFile[]): string {
   if (labels.length <= 3) {
     return labels.length === 1
       ? labels[0]!
-      : `${labels.slice(0, -1).join(', ')} und ${labels.at(-1)}`;
+      : t('fileActions.listAnd', { list: labels.slice(0, -1).join(', '), last: labels.at(-1)! });
   }
-  return `${labels.slice(0, 3).join(', ')} und ${labels.length - 3} weitere`;
+  return t('fileActions.listAndMore', {
+    list: labels.slice(0, 3).join(', '),
+    count: labels.length - 3,
+  });
 }

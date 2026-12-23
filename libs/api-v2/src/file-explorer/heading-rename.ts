@@ -1,4 +1,5 @@
 import type { Unsubscribe, VaultConfig, VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { ActiveEditor } from '../editor/active-editor';
 import type { MarkdownView } from '../editor/markdown-view';
 import type { Workspace } from '../workspace/workspace';
@@ -114,7 +115,7 @@ export class HeadingRename {
       const key = `${path}\n${name}`;
       if (this.refused !== key) {
         this.refused = key;
-        options.notify(`„${file.basename}“ behält den Namen: ${problem}`);
+        options.notify(t('fileActions.keepsName', { name: file.basename, reason: problem }));
       }
       return;
     }

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { CachedMetadata } from '../metadata/cached-metadata';
 import type { MessageEndpoint } from '../metadata/metadata-protocol';
 import { SearchEngine, type SearchHit, type SearchOptions } from './search-engine';
@@ -70,7 +71,7 @@ export class WorkerSearchBackend implements SearchBackend {
   }
 
   search(query: string, options: SearchOptions = {}): Promise<SearchHit[]> {
-    if (this.closed) return Promise.reject(new Error('Der Index-Worker ist beendet.'));
+    if (this.closed) return Promise.reject(new Error(t('search.indexStopped')));
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
@@ -82,7 +83,7 @@ export class WorkerSearchBackend implements SearchBackend {
   dispose(): void {
     this.closed = true;
     this.endpoint.removeEventListener('message', this.listener);
-    const error = new Error('Der Index-Worker ist beendet.');
+    const error = new Error(t('search.indexStopped'));
     for (const { reject } of this.pending.values()) reject(error);
     this.pending.clear();
   }
@@ -98,6 +99,6 @@ export class WorkerSearchBackend implements SearchBackend {
     this.pending.delete(response.id);
     if (response.kind === 'mycel:search-result') request.resolve(response.hits);
     else if (response.syntax) request.reject(new SearchQueryError(response.error));
-    else request.reject(new Error(`Suche fehlgeschlagen: ${response.error}`));
+    else request.reject(new Error(t('search.failed', { reason: response.error })));
   }
 }

@@ -6,6 +6,7 @@ import {
   isUrlBookmark,
   type BookmarkItem,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 
 function baseName(path: string): string {
   const name = path.slice(path.lastIndexOf('/') + 1);
@@ -24,7 +25,7 @@ function folderOf(path: string): string {
  */
 export function bookmarkTitle(item: BookmarkItem): string {
   if (typeof item.title === 'string' && item.title) return item.title;
-  if (isGroupBookmark(item)) return 'Gruppe';
+  if (isGroupBookmark(item)) return t('bookmarks.group');
   if (isFileBookmark(item)) {
     const subpath = item.subpath?.replace(/^#/, '') ?? '';
     return subpath ? subpath : baseName(item.path);

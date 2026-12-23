@@ -11,6 +11,7 @@ import {
   type VaultFile,
   type Workbench,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 
 export interface NoteMatch {
   readonly file: VaultFile;
@@ -50,14 +51,14 @@ export class MergeTargetModal extends PromptModal<NoteMatch> {
     private readonly merge: (target: VaultFile, prepend: boolean) => unknown,
   ) {
     super(workbench);
-    this.setPlaceholder(`„${source.basename}“ zusammenführen mit …`);
-    this.emptyStateText = 'Keine andere Notiz gefunden.';
-    const shift = workbench.keymap.isMac ? '⇧↵' : 'Umschalt+↵';
+    this.setPlaceholder(t('noteComposer.mergeNamedWith', { name: source.basename }));
+    this.emptyStateText = t('noteComposer.noOtherNote');
+    const shift = workbench.keymap.isMac ? '⇧↵' : `${t('keys.shift')}+↵`;
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Ans Ende hängen' },
-      { command: shift, purpose: 'An den Anfang stellen' },
-      { command: 'Esc', purpose: 'Abbrechen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('noteComposer.append') },
+      { command: shift, purpose: t('noteComposer.prepend') },
+      { command: 'Esc', purpose: t('common.cancel') },
     ]);
   }
 
@@ -99,11 +100,11 @@ export class ExtractModal extends PromptModal<ExtractItem> {
     private readonly extract: (target: ExtractTarget) => unknown,
   ) {
     super(workbench);
-    this.setPlaceholder('Name der neuen Notiz oder vorhandene wählen …');
+    this.setPlaceholder(t('noteComposer.extractPlaceholder'));
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Auslagern' },
-      { command: 'Esc', purpose: 'Abbrechen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('noteComposer.extractAction') },
+      { command: 'Esc', purpose: t('common.cancel') },
     ]);
   }
 
@@ -117,7 +118,7 @@ export class ExtractModal extends PromptModal<ExtractItem> {
 
   protected getSuggestions(query: string): ExtractItem[] {
     this.emptyStateText =
-      noteNameProblem(query.trim().replace(/\.md$/i, '')) ?? 'Keine Notiz gefunden.';
+      noteNameProblem(query.trim().replace(/\.md$/i, '')) ?? t('noteComposer.noNote');
     return extractItems(this.vault, this.source, query);
   }
 
@@ -126,14 +127,14 @@ export class ExtractModal extends PromptModal<ExtractItem> {
       renderNote(item, el);
       const auxEl = el.ownerDocument.createElement('div');
       auxEl.className = 'suggestion-aux';
-      auxEl.textContent = 'anhängen';
+      auxEl.textContent = t('noteComposer.appendHint');
       el.append(auxEl);
       return;
     }
     el.classList.add('mod-create');
     const titleEl = el.ownerDocument.createElement('div');
     titleEl.className = 'suggestion-title';
-    titleEl.textContent = `Neue Notiz „${item.name}“ anlegen`;
+    titleEl.textContent = t('noteComposer.createNamed', { name: item.name });
     el.append(titleEl);
   }
 

@@ -1,6 +1,7 @@
 import { redo, undo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
+import { t } from '@mycel/i18n';
 import { isSpellcheckEnabled, MarkdownDocument } from '@mycel/markdown';
 import {
   columnCount,
@@ -37,9 +38,9 @@ type PendingFocus = { row: number; column: number; caret: Caret } | 'root' | nul
 const STATUS_MS = 8000;
 
 const ALIGNMENTS: readonly { align: TableAlign; label: string }[] = [
-  { align: 'left', label: 'Linksbündig' },
-  { align: 'center', label: 'Zentriert' },
-  { align: 'right', label: 'Rechtsbündig' },
+  { align: 'left', label: t('table.alignLeft') },
+  { align: 'center', label: t('table.alignCenter') },
+  { align: 'right', label: t('table.alignRight') },
 ];
 
 /** Zelleninhalt als Markdown darstellen, soweit es Fließtext ist; sonst als reiner Text. */
@@ -59,10 +60,6 @@ function renderCell(target: HTMLElement, text: string): void {
     }
   }
   target.textContent = text;
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** Stelle einer Tabelle im Dokument: ganze Zeilen vom Kopf bis zur letzten Zeile. */
@@ -108,7 +105,7 @@ export class TableController {
     this.toolbar = this.doc.createElement('div');
     this.toolbar.className = 'table-toolbar';
     this.toolbar.setAttribute('role', 'toolbar');
-    this.toolbar.setAttribute('aria-label', 'Tabelle bearbeiten');
+    this.toolbar.setAttribute('aria-label', t('table.edit'));
     this.toolbar.hidden = true;
     this.dom.append(this.wrapper);
     this.dom.addEventListener('keydown', (event) => this.onKeyDown(event));
@@ -233,7 +230,9 @@ export class TableController {
     input.spellcheck = isSpellcheckEnabled(this.view.state);
     input.setAttribute(
       'aria-label',
-      row === 0 ? `Kopf ${column + 1}` : `Zeile ${row}, Spalte ${column + 1}`,
+      row === 0
+        ? t('table.headerCell', { column: column + 1 })
+        : t('table.cell', { row, column: column + 1 }),
     );
     input.dataset['row'] = String(row);
     input.dataset['column'] = String(column);
@@ -258,20 +257,20 @@ export class TableController {
     if (row === 0) {
       cell.append(
         this.handle('column', column),
-        this.addButton('column', column + 1, 'Spalte rechts einfügen'),
+        this.addButton('column', column + 1, t('table.insertColumnRight')),
       );
       if (column === 0) {
         cell.append(
-          this.addButton('column', 0, 'Spalte links einfügen', 'mod-before'),
+          this.addButton('column', 0, t('table.insertColumnLeft'), 'mod-before'),
           this.cornerButton(),
         );
       }
     } else if (column === 0) {
       cell.append(
         this.handle('row', row),
-        this.addButton('row', row + 1, 'Zeile darunter einfügen'),
+        this.addButton('row', row + 1, t('table.insertRowBelow')),
       );
-      if (row === 1) cell.append(this.addButton('row', 1, 'Zeile darüber einfügen', 'mod-before'));
+      if (row === 1) cell.append(this.addButton('row', 1, t('table.insertRowAbove'), 'mod-before'));
     }
     return cell;
   }
@@ -316,7 +315,10 @@ export class TableController {
   }
 
   private handle(kind: 'row' | 'column', index: number): HTMLButtonElement {
-    const label = kind === 'column' ? `Spalte ${index + 1} markieren` : `Zeile ${index} markieren`;
+    const label =
+      kind === 'column'
+        ? t('table.selectColumn', { column: index + 1 })
+        : t('table.selectRow', { row: index });
     const button = this.button(
       `table-${kind === 'column' ? 'col' : 'row'}-handle`,
       label,
@@ -343,7 +345,7 @@ export class TableController {
   }
 
   private cornerButton(): HTMLButtonElement {
-    const button = this.button('table-corner-handle', 'Ganze Tabelle markieren', () => {
+    const button = this.button('table-corner-handle', t('table.selectAll'), () => {
       const all = new Set(this.model.align.map((_, index) => index));
       this.selection = { kind: 'column', items: all, anchor: 0 };
       this.afterSelectionChange();
@@ -352,13 +354,13 @@ export class TableController {
   }
 
   private sourceButton(): HTMLButtonElement {
-    const button = this.button('table-source-btn', 'Quelltext der Tabelle bearbeiten', () => {
+    const button = this.button('table-source-btn', t('table.editSource'), () => {
       const range = this.range();
       if (!range) return;
       this.view.dispatch({ selection: { anchor: range.from } });
       this.view.focus();
     });
-    button.textContent = 'Quelltext';
+    button.textContent = t('table.source');
     return button;
   }
 
@@ -424,13 +426,13 @@ export class TableController {
     const count = selection.items.size;
     this.selection = null;
     if (selection.kind === 'row') {
-      this.setStatus(`${plural(count, 'Zeile', 'Zeilen')} gelöscht`);
+      this.setStatus(t('table.rowsDeleted', { count }));
       this.apply(deleteRows(this.model, selection.items), 'delete.table', 'root');
       return;
     }
     const next = deleteColumns(this.model, selection.items);
     if (next) {
-      this.setStatus(`${plural(count, 'Spalte', 'Spalten')} gelöscht`);
+      this.setStatus(t('table.columnsDeleted', { count }));
       this.apply(next, 'delete.table', 'root');
     } else this.deleteTable();
   }
@@ -566,7 +568,7 @@ export class TableController {
       text.textContent = this.status;
       toolbar.append(
         text,
-        this.toolbarButton('Rückgängig', () => {
+        this.toolbarButton(t('common.undo'), () => {
           undo(this.view);
           this.clearStatus();
         }),
@@ -579,10 +581,10 @@ export class TableController {
     const label = this.doc.createElement('span');
     label.className = 'table-toolbar-label';
     label.textContent = wholeTable
-      ? 'Ganze Tabelle markiert'
+      ? t('table.allSelected')
       : selection.kind === 'column'
-        ? `${plural(count, 'Spalte', 'Spalten')} markiert`
-        : `${plural(count, 'Zeile', 'Zeilen')} markiert`;
+        ? t('table.columnsSelected', { count })
+        : t('table.rowsSelected', { count });
     toolbar.append(label);
     const sorted = [...selection.items].sort((a, b) => a - b);
     const first = sorted[0]!;
@@ -590,8 +592,8 @@ export class TableController {
     if (this.editable && !wholeTable) {
       if (selection.kind === 'column') {
         toolbar.append(
-          this.toolbarButton('Links einfügen', () => this.insert('column', first, count)),
-          this.toolbarButton('Rechts einfügen', () => this.insert('column', last + 1, count)),
+          this.toolbarButton(t('table.insertLeft'), () => this.insert('column', first, count)),
+          this.toolbarButton(t('table.insertRight'), () => this.insert('column', last + 1, count)),
         );
         for (const { align, label: text } of ALIGNMENTS) {
           const same = sorted.every((index) => this.model.align[index] === align);
@@ -601,15 +603,15 @@ export class TableController {
         }
       } else {
         toolbar.append(
-          this.toolbarButton('Oberhalb einfügen', () => this.insert('row', first, count)),
-          this.toolbarButton('Unterhalb einfügen', () => this.insert('row', last + 1, count)),
+          this.toolbarButton(t('table.insertAbove'), () => this.insert('row', first, count)),
+          this.toolbarButton(t('table.insertBelow'), () => this.insert('row', last + 1, count)),
         );
       }
       if (count === 1) {
         const lastIndex =
           selection.kind === 'column' ? columnCount(this.model) - 1 : rowCount(this.model) - 1;
-        const before = selection.kind === 'column' ? 'Nach links' : 'Nach oben';
-        const after = selection.kind === 'column' ? 'Nach rechts' : 'Nach unten';
+        const before = selection.kind === 'column' ? t('table.moveLeft') : t('panes.moveUp');
+        const after = selection.kind === 'column' ? t('table.moveRight') : t('panes.moveDown');
         const min = selection.kind === 'column' ? 0 : 1;
         const up = this.toolbarButton(before, () => this.moveSelected(-1));
         const down = this.toolbarButton(after, () => this.moveSelected(1));
@@ -621,13 +623,13 @@ export class TableController {
     if (this.editable) {
       toolbar.append(
         this.toolbarButton(
-          wholeTable ? 'Tabelle löschen' : 'Löschen',
+          wholeTable ? t('table.deleteTable') : t('common.delete'),
           () => this.deleteSelected(),
           'mod-warning',
         ),
       );
     }
-    toolbar.append(this.toolbarButton('Fertig', () => this.clearSelection()));
+    toolbar.append(this.toolbarButton(t('table.done'), () => this.clearSelection()));
   }
 
   private clearSelection(): void {

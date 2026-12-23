@@ -9,6 +9,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
+import { t } from '@mycel/i18n';
 import { MycelNode } from '../syntax/mycel-syntax';
 
 /** Bereich im Dokument, für den Dekorationen berechnet werden (üblicherweise der sichtbare). */
@@ -54,7 +55,7 @@ class TaskCheckbox extends WidgetType {
     input.type = 'checkbox';
     input.className = 'task-list-item-checkbox';
     input.checked = this.checked;
-    input.setAttribute('aria-label', this.checked ? 'Aufgabe erledigt' : 'Aufgabe offen');
+    input.setAttribute('aria-label', this.checked ? t('editor.taskDone') : t('editor.taskOpen'));
     return input;
   }
 

@@ -4,6 +4,7 @@ import {
   type FileOperations,
   type FilePrompts,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import type { DataWriteOptions } from './data-adapter';
 import { entryOf, type TAbstractFile, type TFile, type TFolder } from './files';
 import type { MetadataCache } from './metadata-cache';
@@ -18,8 +19,6 @@ export interface NewNoteOptions {
   /** Name oder Pfad; Standard „Unbenannt“. */
   name?: string;
 }
-
-const UNTITLED = 'Unbenannt';
 
 /** Eine Endung am Namen, etwa `.canvas`; „Fassung 1.2“ oder „z. B. Notizen“ haben keine. */
 const EXTENSION = /\.([a-z][a-z0-9]{0,7})$/i;
@@ -81,7 +80,9 @@ export class FileManager {
    * fehlende Ordner entstehen. Gibt es den Namen schon, bekommt er einen Zähler.
    */
   async createNewNote(options: NewNoteOptions = {}): Promise<TFile> {
-    const name = normalizePath(options.name?.trim() || UNTITLED).replace(/^\//, '') || UNTITLED;
+    const name =
+      normalizePath(options.name?.trim() || t('fileActions.untitled')).replace(/^\//, '') ||
+      t('fileActions.untitled');
     const parent =
       options.parent ??
       (name.includes('/')
@@ -102,7 +103,9 @@ export class FileManager {
   ): Promise<TFile> {
     const parent = folder ?? this.getNewFileParent('');
     const prefix = parent.isRoot() ? '' : `${parent.path}/`;
-    const base = normalizePath(`${prefix}${(name || 'Unbenannt').replace(/\.md$/i, '')}`);
+    const base = normalizePath(
+      `${prefix}${(name || t('fileActions.untitled')).replace(/\.md$/i, '')}`,
+    );
     return this.#vault.create(this.#vault.getAvailablePath(base, 'md'), contents);
   }
 
@@ -154,7 +157,7 @@ export class FileManager {
    */
   async promptForFileRename(file: TAbstractFile): Promise<void> {
     const shown = await this.#prompts()?.rename(entryOf(file).path);
-    if (!shown) throw new Error(`„${file.name}“ lässt sich hier nicht umbenennen.`);
+    if (!shown) throw new Error(t('fileActions.cannotRenameHere', { name: file.name }));
   }
 
   /**

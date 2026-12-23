@@ -1,4 +1,5 @@
 import { convertPropertyValue, isListPropertyType, type PropertyType } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { propertyTypeInfo, SELECTABLE_PROPERTY_TYPES, type Properties } from './properties';
@@ -139,7 +140,7 @@ export class PropertiesEditor {
     this.appendIcon(indicator, 'chevron-down');
     const title = doc.createElement('div');
     title.className = 'metadata-properties-title';
-    title.textContent = 'Eigenschaften';
+    title.textContent = t('properties.title');
     heading.append(indicator, title);
     heading.addEventListener('click', () => this.toggleCollapsed());
     heading.addEventListener('keydown', (event) => {
@@ -160,7 +161,7 @@ export class PropertiesEditor {
     this.appendIcon(addButton, 'plus', 'text-button-icon');
     const addLabel = doc.createElement('span');
     addLabel.className = 'text-button-label';
-    addLabel.textContent = 'Eigenschaft hinzufügen';
+    addLabel.textContent = t('commands.addProperty');
     addButton.append(addLabel);
     addButton.addEventListener('click', () => this.addProperty());
     addButton.addEventListener('keydown', (event) => {
@@ -285,7 +286,7 @@ export class PropertiesEditor {
     } else {
       // Ein Wert, der nicht zum Typ passt, bleibt lesbar und änderbar, statt verloren zu gehen.
       valueEl.classList.add('is-invalid');
-      valueEl.title = `Der Wert passt nicht zum Typ „${propertyTypeInfo(type).name}“.`;
+      valueEl.title = t('properties.wrongType', { type: propertyTypeInfo(type).name });
       valueEl.append(this.textInput(key, value));
     }
     row.append(valueEl);
@@ -297,7 +298,7 @@ export class PropertiesEditor {
     row.classList.add('is-pending');
     const keyInput = row.querySelector<HTMLInputElement>('.metadata-property-key-input');
     if (keyInput) {
-      keyInput.placeholder = 'Name';
+      keyInput.placeholder = t('properties.name');
       const finish = () => this.commitPending(keyInput.value);
       keyInput.addEventListener('change', finish);
       keyInput.addEventListener('blur', finish);
@@ -328,8 +329,8 @@ export class PropertiesEditor {
     const info = propertyTypeInfo(type);
     const iconEl = doc.createElement('span');
     iconEl.className = 'metadata-property-icon clickable-icon';
-    iconEl.setAttribute('aria-label', `Typ: ${info.name}`);
-    iconEl.title = `Typ: ${info.name}`;
+    iconEl.setAttribute('aria-label', t('properties.typeNamed', { type: info.name }));
+    iconEl.title = t('properties.typeNamed', { type: info.name });
     this.appendIcon(iconEl, info.icon);
     if (key !== '' && !this.readOnly) {
       iconEl.tabIndex = 0;
@@ -350,7 +351,7 @@ export class PropertiesEditor {
     keyInput.autocomplete = 'off';
     keyInput.spellcheck = false;
     keyInput.readOnly = this.readOnly;
-    keyInput.setAttribute('aria-label', 'Name der Eigenschaft');
+    keyInput.setAttribute('aria-label', t('properties.nameLabel'));
     keyInput.setAttribute('list', this.datalistEl.id);
     keyInput.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
@@ -382,7 +383,7 @@ export class PropertiesEditor {
   private textInput(key: string, value: unknown): HTMLInputElement {
     const input = this.input('text', 'metadata-input metadata-input-text');
     input.value = textOf(value);
-    input.placeholder = 'Leer';
+    input.placeholder = t('properties.empty');
     input.addEventListener('change', () => {
       const text = input.value.trim();
       this.update(setValue(key, text === '' ? null : text));
@@ -393,7 +394,7 @@ export class PropertiesEditor {
   private numberInput(key: string, value: unknown): HTMLInputElement {
     const input = this.input('number', 'metadata-input metadata-input-number');
     input.value = textOf(value);
-    input.placeholder = 'Leer';
+    input.placeholder = t('properties.empty');
     input.addEventListener('change', () => {
       const number = input.value.trim() === '' ? NaN : Number(input.value);
       this.update(setValue(key, Number.isFinite(number) ? number : null));
@@ -437,7 +438,7 @@ export class PropertiesEditor {
       this.appendText(content, item);
       const remove = doc.createElement('div');
       remove.className = 'multi-select-pill-remove-button clickable-icon';
-      remove.setAttribute('aria-label', `„${item}“ entfernen`);
+      remove.setAttribute('aria-label', t('properties.removeItem', { item }));
       this.appendIcon(remove, 'x');
       const removeItem = () => commit(items.filter((_, i) => i !== index));
       remove.addEventListener('click', (event) => {
@@ -459,7 +460,7 @@ export class PropertiesEditor {
 
     // Eingabe legt einen Eintrag an und bleibt im Feld, damit weitere folgen können.
     const input = this.input('text', 'multi-select-input', false);
-    input.placeholder = items.length === 0 ? 'Leer' : '';
+    input.placeholder = items.length === 0 ? t('properties.empty') : '';
     const add = () => {
       const added = input.value
         .split(',')
@@ -607,7 +608,7 @@ export class PropertiesEditor {
     const menu = new Menu(this.icons ?? undefined);
     const current = this.properties.typeOf(key, this.data[key]);
     const changeable = this.properties.canChangeType(key);
-    menu.addItem({ title: 'Eigenschaftstyp', label: true, onClick: () => undefined });
+    menu.addItem({ title: t('properties.type'), label: true, onClick: () => undefined });
     for (const info of SELECTABLE_PROPERTY_TYPES) {
       menu.addItem({
         title: info.name,
@@ -621,7 +622,7 @@ export class PropertiesEditor {
     this.properties.contributeMenu(menu, [key], 'property-editor');
     menu.addSeparator();
     menu.addItem({
-      title: 'Entfernen',
+      title: t('common.remove'),
       icon: 'trash-2',
       warning: true,
       onClick: () =>

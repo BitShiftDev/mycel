@@ -7,23 +7,17 @@
       [disabled]="activePath() === null"
       [attr.aria-pressed]="activeBookmarked()"
       [attr.aria-label]="
-        activeBookmarked()
-          ? 'Lesezeichen der aktiven Datei entfernen'
-          : 'Aktive Datei als Lesezeichen'
+        activeBookmarked() ? t('bookmarks.removeActive') : t('bookmarks.addActive')
       "
-      [attr.title]="
-        activeBookmarked()
-          ? 'Lesezeichen der aktiven Datei entfernen'
-          : 'Aktive Datei als Lesezeichen'
-      "
+      [attr.title]="activeBookmarked() ? t('bookmarks.removeActive') : t('bookmarks.addActive')"
       myIcon="bookmark"
       (click)="toggleActive()"
     ></button>
     <button
       type="button"
       class="clickable-icon nav-action-button"
-      aria-label="Neue Gruppe"
-      title="Neue Gruppe"
+      [attr.aria-label]="t('bookmarks.newGroup')"
+      [attr.title]="t('bookmarks.newGroup')"
       myIcon="folder-plus"
       (click)="addGroup()"
     ></button>
@@ -31,8 +25,8 @@
       <button
         type="button"
         class="clickable-icon nav-action-button"
-        [attr.aria-label]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
-        [attr.title]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+        [attr.aria-label]="allCollapsed() ? t('panes.expandAll') : t('panes.collapseAll')"
+        [attr.title]="allCollapsed() ? t('panes.expandAll') : t('panes.collapseAll')"
         [myIcon]="allCollapsed() ? 'chevrons-up-down' : 'chevrons-down-up'"
         (click)="toggleAll()"
       ></button>
@@ -71,7 +65,7 @@
               class="tree-item-icon collapse-icon clickable-icon"
               [class.is-collapsed]="isCollapsed(item)"
               [attr.aria-expanded]="!isCollapsed(item)"
-              [attr.aria-label]="isCollapsed(item) ? 'Aufklappen' : 'Zuklappen'"
+              [attr.aria-label]="isCollapsed(item) ? t('panes.expand') : t('panes.collapse')"
               (click)="toggle(item)"
             ></button>
           } @else {
@@ -82,7 +76,9 @@
               type="text"
               class="bookmark-rename"
               spellcheck="false"
-              [attr.aria-label]="isGroup(item) ? 'Name der Gruppe' : 'Titel des Lesezeichens'"
+              [attr.aria-label]="
+                isGroup(item) ? t('bookmarks.groupName') : t('bookmarks.bookmarkTitle')
+              "
               [attr.placeholder]="isGroup(item) ? '' : title(item)"
               [value]="item.title ?? ''"
               (keydown.enter)="commitRename(item, $event)"
@@ -94,7 +90,7 @@
               type="button"
               class="tree-item-inner is-clickable"
               [class.is-unresolved]="isMissing(item)"
-              [attr.title]="isMissing(item) ? 'Nicht mehr vorhanden' : title(item)"
+              [attr.title]="isMissing(item) ? t('bookmarks.gone') : title(item)"
               (click)="open(item, $event)"
               (auxclick)="open(item, $event)"
               (mouseover)="preview(item, $event)"
@@ -119,10 +115,9 @@
       <!-- Myko schaut; der Satz darunter nennt die Wege zum ersten Lesezeichen. -->
       <div class="search-empty-state mycel-pane-empty">
         <img [myMascot]="'schaut'" [scale]="2" />
-        <p class="mycel-pane-empty-title">Noch keine Lesezeichen.</p>
+        <p class="mycel-pane-empty-title">{{ t('bookmarks.empty') }}</p>
         <p>
-          Der Knopf oben merkt sich die aktive Notiz; Überschriften lassen sich über das Kontextmenü
-          der Gliederung merken.
+          {{ t('bookmarks.emptyHint') }}
         </p>
       </div>
     }
@@ -133,5 +128,5 @@
     ></div>
   </div>
 } @else {
-  <div class="search-empty-state">Lesezeichen werden geladen …</div>
+  <div class="search-empty-state">{{ t('bookmarks.loading') }}</div>
 }

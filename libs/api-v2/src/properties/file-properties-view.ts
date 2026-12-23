@@ -64,7 +64,7 @@ export class FilePropertiesView extends BaseView {
     });
     this.emptyEl = document.createElement('div');
     this.emptyEl.className = 'pane-empty';
-    this.emptyEl.textContent = 'Keine Notiz geöffnet.';
+    this.emptyEl.textContent = t('panes.noNote');
     this.contentEl.classList.add('file-properties-view');
     this.contentEl.append(this.editor.containerEl, this.emptyEl);
 

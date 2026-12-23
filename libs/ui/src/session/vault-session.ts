@@ -179,7 +179,7 @@ export class VaultSession {
     if (this.error()) return;
     const unsaved = await this.saveEditors();
     if (unsaved) {
-      this.error.set(`${unsaved} Der Vault bleibt geöffnet.`);
+      this.error.set(t('session.vaultStaysOpen', { problem: unsaved }));
       return;
     }
     await this.disposeCurrent();
@@ -470,7 +470,7 @@ export class VaultSession {
       await open.vault.adapter.write(LAYOUT_FILE, json);
       this.lastSaved = json;
     } catch (error) {
-      this.error.set(`Layout konnte nicht gespeichert werden: ${messageOf(error)}`);
+      this.error.set(t('session.layoutNotSaved', { reason: messageOf(error) }));
     }
   }
 
@@ -506,7 +506,7 @@ export class VaultSession {
 
   private requireOpen(): OpenVault {
     const open = this.current();
-    if (!open) throw new Error('Kein Vault geöffnet.');
+    if (!open) throw new Error(t('files.noVault'));
     return open;
   }
 }

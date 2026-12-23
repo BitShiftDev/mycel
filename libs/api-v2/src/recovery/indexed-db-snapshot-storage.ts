@@ -1,4 +1,5 @@
 import type { Snapshot, SnapshotKey, SnapshotStorage } from '@mycel/core';
+import { t } from '@mycel/i18n';
 
 const STORE = 'snapshots';
 const BY_PATH = 'path';
@@ -6,13 +7,13 @@ const BY_PATH = 'path';
 function result<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB-Anfrage gescheitert.'));
+    request.onerror = () => reject(request.error ?? new Error(t('fileRecovery.requestFailed')));
   });
 }
 
 function done(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
-    const fail = () => reject(transaction.error ?? new Error('IndexedDB-Transaktion abgebrochen.'));
+    const fail = () => reject(transaction.error ?? new Error(t('fileRecovery.transactionAborted')));
     transaction.oncomplete = () => resolve();
     transaction.onerror = fail;
     transaction.onabort = fail;
@@ -71,7 +72,7 @@ export class IndexedDbSnapshotStorage implements SnapshotStorage {
   }
 
   private async store(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-    if (this.closed) throw new Error('Die Snapshot-Ablage ist geschlossen.');
+    if (this.closed) throw new Error(t('fileRecovery.storageClosed'));
     this.database ??= this.openDatabase();
     return (await this.database).transaction(STORE, mode).objectStore(STORE);
   }

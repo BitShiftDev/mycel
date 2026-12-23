@@ -159,7 +159,10 @@ function actionButton(
 
 /** Legt „Unbenannt.md“ (oder mit Zähler) im Stamm an und öffnet sie in diesem Tab. */
 async function createNote(vault: Vault, leaf: WorkspaceLeaf): Promise<void> {
-  const file = await vault.create(availableChildPath(vault.root, 'Unbenannt', '.md'), '');
+  const file = await vault.create(
+    availableChildPath(vault.root, t('fileActions.untitled'), '.md'),
+    '',
+  );
   leaf.workspace.setActiveLeaf(leaf);
   focusEditor(await leaf.workspace.openFile(file.path));
 }

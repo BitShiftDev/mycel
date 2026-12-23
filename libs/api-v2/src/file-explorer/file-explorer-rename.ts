@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { FileExplorerItem } from './file-explorer-item';
 
 export interface InlineRenameOptions {
@@ -30,7 +31,7 @@ export function startInlineRename(
   inputEl.type = 'text';
   inputEl.spellcheck = false;
   inputEl.value = options.value;
-  inputEl.setAttribute('aria-label', 'Neuer Name');
+  inputEl.setAttribute('aria-label', t('fileActions.newName'));
   const errorEl = document.createElement('div');
   errorEl.className = 'nav-rename-error';
   errorEl.setAttribute('role', 'alert');

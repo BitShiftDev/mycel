@@ -1,4 +1,5 @@
 import { ModalFrame, type Scope } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
 import { createChild, setContent } from '../dom/create-element';
@@ -36,7 +37,7 @@ export class Modal {
     this.modalEl = frame.modalEl;
     const closeButtonEl = createChild(this.modalEl, 'div', {
       cls: 'modal-close-button',
-      attr: { role: 'button', 'aria-label': 'Schließen' },
+      attr: { role: 'button', 'aria-label': t('common.close') },
     });
     const headerEl = createChild(this.modalEl, 'div', 'modal-header');
     this.titleEl = createChild(headerEl, 'div', 'modal-title');

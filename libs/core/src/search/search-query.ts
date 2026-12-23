@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Abfragesprache der Volltextsuche (Bauplan 5, P2: „Volltextsuche mit Operatoren“). Die Syntax
  * folgt der öffentlichen Hilfe zur Suche, damit gewohnte Abfragen und Plugins, die die Suche mit
@@ -201,7 +203,7 @@ class QueryParser {
       new RegExp(source, 'u');
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new SearchQueryError(`Ungültiger regulärer Ausdruck /${source}/: ${reason}`);
+      throw new SearchQueryError(t('search.invalidExpression', { source, reason }));
     }
     this.pos = end + 1;
     return { kind: 'regex', source };

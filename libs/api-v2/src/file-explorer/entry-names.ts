@@ -1,4 +1,5 @@
 import { VaultFile, VaultFolder, type VaultEntry } from '@mycel/core';
+import { t } from '@mycel/i18n';
 
 /** In Dateinamen auf einem der Zielsysteme nicht erlaubt. */
 const FORBIDDEN_IN_NAMES = /[\\/:*?"<>|]/;
@@ -17,16 +18,16 @@ export function isLinkable(entry: VaultEntry): boolean {
  * samt Endung. Die Meldungen sagen, was zu ändern ist, weil sie im Eingabefeld stehen.
  */
 export function entryNameProblem(name: string, linkable: boolean): string | null {
-  if (name.trim() === '') return 'Der Name darf nicht leer sein.';
+  if (name.trim() === '') return t('fileActions.nameEmpty');
   if (name.startsWith('.')) {
-    return 'Namen mit „.“ am Anfang blendet der Vault aus; beginne mit einem anderen Zeichen.';
+    return t('fileActions.nameHidden');
   }
-  if (/[. ]$/.test(name)) return 'Der Name darf nicht mit „.“ oder Leerzeichen enden.';
+  if (/[. ]$/.test(name)) return t('fileActions.nameEnd');
   const forbidden =
     FORBIDDEN_IN_NAMES.exec(name)?.[0] ??
     (linkable ? FORBIDDEN_IN_LINKS.exec(name)?.[0] : undefined);
-  if (forbidden) return `„${forbidden}“ ist in Namen nicht erlaubt.`;
-  if (new TextEncoder().encode(name).length > MAX_NAME_BYTES) return 'Der Name ist zu lang.';
+  if (forbidden) return t('fileActions.nameForbidden', { character: forbidden });
+  if (new TextEncoder().encode(name).length > MAX_NAME_BYTES) return t('fileActions.nameTooLong');
   return null;
 }
 
@@ -58,8 +59,9 @@ export function nameProblemIn(
   if (problem) return problem;
   const clash = childNamed(folder, name, ignore);
   if (!clash) return null;
-  const kind = clash instanceof VaultFolder ? 'einen Ordner' : 'eine Datei';
-  return `Im Ordner gibt es schon ${kind} „${clash.name}“.`;
+  return clash instanceof VaultFolder
+    ? t('fileActions.folderExists', { name: clash.name })
+    : t('fileActions.fileExists', { name: clash.name });
 }
 
 /**

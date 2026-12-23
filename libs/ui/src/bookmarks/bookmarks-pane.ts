@@ -18,6 +18,7 @@ import {
   type GroupBookmark,
   type HoverParent,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
@@ -57,6 +58,7 @@ interface DropTarget {
   host: { class: 'bookmarks link-pane' },
 })
 export class BookmarksPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly opener = inject(BookmarkOpener);
@@ -170,7 +172,7 @@ export class BookmarksPane {
   protected addGroup(): void {
     const store = this.store();
     if (!store) return;
-    const group = store.add({ type: 'group', title: 'Neue Gruppe', items: [] });
+    const group = store.add({ type: 'group', title: t('bookmarks.newGroup'), items: [] });
     this.editing.set(group);
   }
 
@@ -216,30 +218,34 @@ export class BookmarksPane {
     const index = siblings.indexOf(item);
     const menu = new Menu(workbench.icons);
     if (!isGroupBookmark(item)) {
-      menu.addItem({ title: 'Öffnen', icon: 'arrow-right', onClick: (e) => this.open(item, e) });
+      menu.addItem({
+        title: t('common.open'),
+        icon: 'arrow-right',
+        onClick: (e) => this.open(item, e),
+      });
     }
     menu
       .addItem({
-        title: isGroupBookmark(item) ? 'Gruppe umbenennen' : 'Titel ändern',
+        title: isGroupBookmark(item) ? t('bookmarks.renameGroup') : t('bookmarks.changeTitle'),
         icon: 'pencil',
         onClick: () => this.editing.set(item),
       })
       .addSeparator()
       .addItem({
-        title: 'Nach oben',
+        title: t('panes.moveUp'),
         icon: 'arrow-up',
         disabled: index <= 0,
         onClick: () => store.move(item, parent, index - 1),
       })
       .addItem({
-        title: 'Nach unten',
+        title: t('panes.moveDown'),
         icon: 'arrow-down',
         disabled: index >= siblings.length - 1,
         onClick: () => store.move(item, parent, index + 2),
       });
     if (parent) {
       menu.addItem({
-        title: 'Aus der Gruppe nehmen',
+        title: t('bookmarks.takeOut'),
         icon: 'arrow-left',
         onClick: () => store.move(item, null),
       });
@@ -248,7 +254,7 @@ export class BookmarksPane {
       if (group === parent || group === item) continue;
       if (isGroupBookmark(item) && containsBookmark(item, group)) continue;
       menu.addItem({
-        title: `In „${bookmarkTitle(group)}“ verschieben`,
+        title: t('bookmarks.moveInto', { group: bookmarkTitle(group) }),
         icon: 'folder',
         onClick: () => store.move(item, group),
       });
@@ -256,7 +262,7 @@ export class BookmarksPane {
     menu
       .addSeparator()
       .addItem({
-        title: isGroupBookmark(item) ? 'Gruppe entfernen' : 'Lesezeichen entfernen',
+        title: isGroupBookmark(item) ? t('bookmarks.removeGroup') : t('menu.removeBookmark'),
         icon: 'trash-2',
         warning: true,
         onClick: () => this.remove(item),

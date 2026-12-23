@@ -21,6 +21,7 @@ import {
   type ViewRegistry,
   type EditorExtensionRegistry,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { workbenchOf } from '../api/app-context';
 import { debounce, type Debouncer } from '../api/debounce';
@@ -537,7 +538,7 @@ export class Workspace extends Events {
   moveLeafToPopout(leaf: WorkspaceLeaf, data?: WorkspaceWindowInitData): WorkspaceWindow {
     const id = this.#options.runtime.moveLeafToWindow(this.#runtimeOf(leaf), windowBounds(data));
     const window = this.#layout.floating.find((item) => item.id === id);
-    if (!window) throw new Error('Das Fenster ließ sich nicht öffnen.');
+    if (!window) throw new Error(t('tabs.windowNotOpened'));
     return this.#windowItem(window);
   }
 
@@ -569,9 +570,9 @@ export class Workspace extends Events {
         console.error(`„${linktext}“ ließ sich nicht öffnen:`, error),
       );
     const items: [string, string, PaneType][] = [
-      ['In neuem Tab öffnen', 'file-plus', 'tab'],
-      ['Rechts daneben öffnen', 'columns-2', 'split'],
-      ['In neuem Fenster öffnen', 'external-link', 'window'],
+      [t('menu.openInNewTab'), 'file-plus', 'tab'],
+      [t('menu.openBeside'), 'columns-2', 'split'],
+      [t('menu.openInNewWindow'), 'external-link', 'window'],
     ];
     for (const [title, icon, where] of items) {
       menu.addItem((item) =>

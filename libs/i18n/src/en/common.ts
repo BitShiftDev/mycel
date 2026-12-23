@@ -18,4 +18,6 @@ export const common: TranslationOf<typeof de>['common'] = {
   retry: 'Try again',
   unknownError: 'unknown error',
   noMatches: 'No matches.',
+  undo: 'Undo',
+  quoted: '“{{name}}”',
 };

@@ -5,6 +5,7 @@ import {
   type Vault,
   type VaultEntry,
 } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { Workspace } from '../workspace/workspace';
 import { MARKDOWN_VIEW_TYPE, MarkdownView } from './markdown-view';
 
@@ -51,7 +52,7 @@ async function write(
   await view.save();
   // `save` meldet Fehler selbst; wer danach etwa eine Quelle löscht, muss sich darauf verlassen.
   if (normalizeLineEndings(await vault.read(file)) !== view.getViewData()) {
-    throw new Error(`„${file.path}“ ließ sich nicht speichern.`);
+    throw new Error(t('editor.notSaved', { path: file.path }));
   }
 }
 

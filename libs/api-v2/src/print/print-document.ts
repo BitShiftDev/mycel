@@ -1,3 +1,4 @@
+import { currentLanguage, t } from '@mycel/i18n';
 import { sanitizeSvg } from '@mycel/markdown';
 import type { ExternalLibraries } from '../libraries/external-libraries';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
@@ -79,7 +80,7 @@ async function blobToDataUrl(url: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('Das Bild ließ sich nicht lesen.'));
+    reader.onerror = () => reject(reader.error ?? new Error(t('files.imageUnreadable')));
     reader.readAsDataURL(blob);
   });
 }
@@ -94,7 +95,7 @@ async function detach(root: HTMLElement): Promise<void> {
   for (const embed of root.querySelectorAll('.pdf-embed, audio, video')) {
     const holder = embed.closest('.internal-embed') ?? embed;
     const name = document.createElement('p');
-    const source = holder.getAttribute('src') ?? holder.getAttribute('alt') ?? 'Datei';
+    const source = holder.getAttribute('src') ?? holder.getAttribute('alt') ?? t('files.file');
     name.textContent = `[${decodeURI(source)}]`;
     holder.replaceWith(name);
   }
@@ -155,7 +156,7 @@ export async function buildPrintDocument(options: PrintDocumentOptions): Promise
     const classes = [...document.body.classList].filter((name) => name !== 'theme-dark');
     return [
       '<!doctype html>',
-      `<html lang="${escapeAttribute(document.documentElement.lang || 'de')}"><head>`,
+      `<html lang="${escapeAttribute(document.documentElement.lang || currentLanguage())}"><head>`,
       '<meta charset="utf-8">',
       // Die Seite braucht keine Skripte und soll auch keine ausführen.
       `<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'">`,

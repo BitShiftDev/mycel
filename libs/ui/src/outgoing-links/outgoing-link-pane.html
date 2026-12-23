@@ -29,7 +29,7 @@
 
   @if (resolved().length > 0 || !embedded()) {
     <div class="link-pane-header">
-      <span class="link-pane-header-title">Links</span>
+      <span class="link-pane-header-title">{{ t('links.links') }}</span>
       <span class="tree-item-flair">{{ resolved().length }}</span>
     </div>
     @if (resolved().length > 0) {
@@ -38,13 +38,13 @@
         [ngTemplateOutletContext]="{ $implicit: resolved() }"
       />
     } @else {
-      <div class="search-empty-state">„{{ file.basename }}“ verweist auf keine Datei.</div>
+      <div class="search-empty-state">{{ t('links.noLinks', { name: file.basename }) }}</div>
     }
   }
 
   @if (unresolved().length > 0) {
     <div class="link-pane-header">
-      <span class="link-pane-header-title">Noch nicht angelegt</span>
+      <span class="link-pane-header-title">{{ t('links.notCreated') }}</span>
       <span class="tree-item-flair">{{ unresolved().length }}</span>
     </div>
     <ng-container
@@ -53,5 +53,5 @@
     />
   }
 } @else if (!embedded()) {
-  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+  <div class="search-empty-state">{{ t('panes.noNote') }}</div>
 }

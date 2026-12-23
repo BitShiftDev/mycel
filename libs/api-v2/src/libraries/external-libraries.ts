@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { sanitizeSvg, type CodeToken, type RichRenderer } from '@mycel/markdown';
 import { toDisposable, type Disposable } from '../lifecycle/disposable';
 import { codeTokens, type PrismToken } from './code-tokens';
@@ -148,7 +149,7 @@ export class ExternalLibraries implements RichRenderer {
     const fail = (error: unknown) => {
       el.textContent = source;
       el.classList.add('mod-error');
-      el.title = 'Die Formel ließ sich nicht darstellen.';
+      el.title = t('rendering.mathFailed');
       this.onError(error);
     };
     // Synchron, sobald geladen: `renderMath` liefert dann ein fertiges Element.
@@ -233,7 +234,7 @@ export class ExternalLibraries implements RichRenderer {
     el.classList.add('mermaid');
     el.dataset['source'] = source;
     this.diagramDocuments.add(el.ownerDocument);
-    if (!el.firstChild) el.textContent = 'Diagramm wird gezeichnet …';
+    if (!el.firstChild) el.textContent = t('rendering.drawingDiagram');
     const next = this.diagramQueue.then(async () => {
       try {
         const api = await this.loadMermaid();
@@ -254,7 +255,7 @@ export class ExternalLibraries implements RichRenderer {
     const message = document.createElement('div');
     message.className = 'mermaid-error-message';
     const reason = error instanceof Error ? error.message : String(error);
-    message.textContent = `Das Diagramm ließ sich nicht zeichnen: ${reason}`;
+    message.textContent = t('rendering.diagramFailed', { reason });
     const code = document.createElement('pre');
     code.textContent = source;
     el.replaceChildren(message, code);
@@ -340,7 +341,7 @@ export class ExternalLibraries implements RichRenderer {
     await this.loadScript(url, { module: true });
     // Ein Modul, das beim Ausführen scheitert, meldet trotzdem `load`.
     const api = this.window.pdfjsLib as PdfJsApi | undefined;
-    if (!api) throw new Error('PDF.js ließ sich nicht starten.');
+    if (!api) throw new Error(t('rendering.pdfFailed'));
     api.GlobalWorkerOptions.workerSrc = `${this.baseUrl}pdfjs/pdf.worker.min.mjs`;
     return api;
   }

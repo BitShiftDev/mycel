@@ -4,6 +4,7 @@ import {
   type MetadataParser,
   type SearchBackend,
 } from '@mycel/core';
+import { currentLanguage } from '@mycel/i18n';
 
 let worker: Worker | null = null;
 
@@ -17,7 +18,8 @@ let worker: Worker | null = null;
 function indexWorker(): Worker {
   worker ??= new Worker(new URL('../index.worker', import.meta.url), {
     type: 'module',
-    name: 'mycel-index',
+    // Der Worker liest daraus seine Sprache, denn Startargumente hat er nicht.
+    name: `mycel-index:${currentLanguage()}`,
   });
   return worker;
 }
