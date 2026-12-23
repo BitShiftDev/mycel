@@ -16,6 +16,19 @@
   pointer-events: none;
 }
 
+/*
+ * In den Einstellungen stehen Auswahllisten und Schalter am rechten Rand, oben steht das Kreuz zum
+ * Schließen. Hinweise kommen dort deshalb unten in die Mitte, sonst verdecken sie, was man gerade
+ * bedient.
+ */
+body:has(> .modal-container > .mod-settings) > .notice-container {
+  inset-block: auto 16px;
+  inset-inline: 0;
+  width: fit-content;
+  margin-inline: auto;
+  align-items: center;
+}
+
 .notice {
   display: flex;
   align-items: center;
