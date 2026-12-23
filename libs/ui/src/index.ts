@@ -110,6 +110,7 @@ export {
   ERROR_LOG,
   IssueReporting,
 } from './issue-report/issue-reporting';
+export { editorToolsPlugin } from './editor-tools/editor-tools-plugin';
 export {
   findSlashTrigger,
   SlashCommandSuggest,

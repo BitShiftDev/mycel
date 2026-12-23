@@ -63,7 +63,7 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
         <img src="docs/images/heute-hell.png" alt="Startansicht „Heute“: oben die Vorlesung des Tages mit den Knöpfen „Mitschrift beginnen“ und „Ordner öffnen“, darunter ein Feld für Gedanken, offene Aufgaben, die nächste Klausur in 37 Tagen und zuletzt bearbeitete Dateien.">
       </picture>
       <p><b>Heute</b> ist die Startansicht: die nächste Vorlesung, Klausuren mit den Tagen bis dahin,
-      was der Lernplan heute vorsieht, offene Aufgaben aus allen Notizen und was du zuletzt
+      was der Lernplan heute vorsieht, offene Aufgaben nach Fälligkeit und was du zuletzt
       bearbeitet hast.</p>
     </td>
     <td width="50%">
@@ -96,6 +96,10 @@ Der Editor zeigt Markdown in einer **Live Preview**: Überschriften, Links, Tags
 Callouts, Formeln, Diagramme und eingebettete Bilder erscheinen formatiert, der Quelltext kommt
 zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber ein.
 
+- **Vorschläge beim Tippen:** <kbd>[[</kbd> bietet Notizen und ihre Überschriften an, <kbd>#</kbd>
+  die Tags des Vaults.
+- **Bilder** fügst du aus der Zwischenablage ein oder ziehst sie in die Notiz. Den Ordner dafür
+  legst du unter Einstellungen → Anhänge fest, auf Wunsch getrennt nach Semester und Fach.
 - **Tabellen** bearbeitest du direkt in den Zellen, mit sichtbaren Griffen für Zeilen und Spalten
   und Knöpfen zum Ergänzen.
 - **Eigenschaften** aus dem Frontmatter stehen als Formular über der Notiz; Links darin lassen sich

@@ -11,6 +11,7 @@ import {
   renameInFileExplorer,
   showNotice,
   revealInFileExplorer,
+  type Hotkey,
   type Workspace,
 } from '@mycel/api-v2';
 import { describeError, isExecutableFile, VaultFile, VaultFolder } from '@mycel/core';
@@ -209,12 +210,14 @@ export const fileExplorerPlugin: CorePlugin = {
       icon: string,
       run: (current: Workspace) => void | Promise<unknown>,
       enabled: () => boolean = hasActiveFile,
+      hotkeys?: readonly Hotkey[],
     ) =>
       disposables.add(
         workbench.commands.register({
           id,
           name,
           icon,
+          hotkeys,
           isEnabled: () => workspace !== null && enabled(),
           run: () => {
             if (workspace) void Promise.resolve(run(workspace)).catch(onError);
@@ -265,6 +268,7 @@ export const fileExplorerPlugin: CorePlugin = {
         focusEditor(await current.showFile(file.path));
       },
       () => true,
+      [{ modifiers: ['Mod'], key: 'N' }],
     );
     command(
       'file-explorer:new-folder',

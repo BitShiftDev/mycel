@@ -56,9 +56,36 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Neue Ansicht „Konflikte“: Die Statusleiste zählt Dateien mit zwei Fassungen, ein Klick zeigt beide
   nebeneinander. Einzelne Stellen oder die ganze andere Fassung lassen sich übernehmen, jeweils mit
   „Rückgängig“.
+- Vor dem ersten Commit oder ohne aktiven Branch steht der Grund oben in „Einstellungen →
+  Synchronisierung“, und „Jetzt synchronisieren“ ist gesperrt statt anklickbar und wirkungslos.
+- Bleibt nach einem Absturz eine Sperre von Git liegen, bietet Mycel an, sie zu entfernen, sobald sie
+  älter als fünf Minuten ist.
+- Einstellungen in `.mycel/` und `.obsidian/` führt der Sync Eintrag für Eintrag zusammen. Nur wenn
+  zwei Geräte denselben Eintrag geändert haben, entsteht ein Konflikt; die Ansicht „Konflikte“ zeigt
+  auch diese.
+- Kalender-Abos geraten nicht mehr in Konflikt, wenn sich nur ihr Zeitstempel unterscheidet.
+
+### Schreiben
+
+- Vorschläge beim Tippen: Nach `[[` erscheinen Notizen, Aliasse und andere Dateien, nach
+  `[[Notiz#` deren Überschriften und nach `#` die Tags des Vaults.
+- Fett (Strg+B), Kursiv (Strg+I), Markieren, Link (Strg+K) und Link zu einer Notiz gibt es als
+  Befehle. Strg+N legt eine neue Notiz an, Strg+W schließt den Tab.
+- Bilder, Audio, Video und PDFs aus der Zwischenablage oder dem Dateimanager landen im Vault und
+  stehen eingebettet in der Notiz. Den Ordner bestimmt „Einstellungen → Anhänge“; Platzhalter
+  richten ihn nach der Notiz, `images/{1}/{2}` etwa nach Semester und Fach.
+- Suchen und Ersetzen in der Notiz (Strg+F) ist deutsch, passt zur App und zählt die Treffer.
 
 ### Oberfläche
 
+- „Heute“ und die Ordnerseiten ordnen offene Aufgaben nach Fälligkeit: überfällig, heute, demnächst,
+  ohne Datum. Das Datum steht am Anfang der Aufgabe, hinter 📅 oder nach „bis“. Aufgaben aus
+  `_Archiv`, Feynman-Aufträgen und Probeklausuren sind ausgeblendet; „Einstellungen → Aufgaben“ und
+  ein Rechtsklick auf eine Aufgabe ändern das. „Weitere anzeigen“ klappt die Liste auf, statt die
+  Suche zu öffnen.
+- Neue Oberfläche: In den Seitenleisten zeigt nur der aktive Tab seinen Namen, die übrigen ihr
+  Symbol mit Tooltip. Abgeschnittene Namen wie „Lesezeich…“ gibt es nicht mehr.
+- Diagramme zeichnet Mermaid 13.
 - Eigene Farbthemes: Unter „Einstellungen → Darstellung“ legt man Themes an und wählt für 24 Bereiche
   selbst eine Farbe, etwa Hintergrund, Navigation, Text, Links und Akzent, getrennt für Hell und
   Dunkel. Die App färbt sich beim Auswählen sofort um. Was man nicht festlegt, bleibt wie eingebaut,
@@ -69,6 +96,7 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ### Behoben
 
+- Treffer in PDFs mit Formeln zeigen keine Kästchen mehr für Zeichen, die keine Schrift kennt.
 - Neue Oberfläche: Tooltips sind im hellen Modus wieder lesbar, ebenso die Schrift auf der roten
   Fehlerleiste.
 - Nach „Neu“, „Neue Notiz“ und „Anlegen“ steht der Cursor in der Notiz, man kann gleich
@@ -84,6 +112,20 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   einen halben Stand, und nach einem Absturz ist die alte Fassung noch da.
 - Löscht ein anderes Programm eine Notiz, in der gerade ungespeicherter Text steht, speichert Mycel
   sie wieder, statt den Tab zu schließen und den Text zu verlieren.
+- Notizen in älteren Kodierungen (Windows-1252, Latin-1, UTF-16) behalten ihre Umlaute. Beim nächsten
+  Speichern werden sie zu UTF-8.
+- Windows-Zeilenenden bleiben beim Bearbeiten erhalten, und Notizen mit BOM zeigen ihre
+  Eigenschaften.
+- Ein Vault öffnet auch, wenn darin Namen mit zerlegten Umlauten (etwa von einem Mac), nicht lesbare
+  Ordner oder Links auf sich selbst liegen.
+- „Neue Notiz“ und „Anlegen“ überschreiben keine Datei mehr, die ein anderes Programm gerade erst
+  angelegt hat.
+- Konfliktkopien zählen in „Heute“, auf Ordnerseiten, im Eingang und im Kalender nicht mehr doppelt.
+- Der Editor zeigt auch Bilder in der Schreibweise `![Text](Bild.png)`, und mehrzeilige Callouts haben
+  keine Leerzeilen mehr zwischen ihren Zeilen.
+- Nach dem Öffnen einer Notiz steht der Cursor im Text. Strg+E und Strg+G wirken unabhängig davon, wo
+  der Fokus liegt; im Text sucht F3 weiter.
+- Neue Oberfläche: Suchtreffer in der Seitenleiste sind im hellen Modus lesbar.
 
 ## [0.1.0-beta.2] – 2026-12-22
 

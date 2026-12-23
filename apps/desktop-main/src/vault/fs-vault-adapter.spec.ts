@@ -1,7 +1,8 @@
-import { link, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Vault } from '@mycel/core';
 import { FsVaultAdapter, isCaseOnlyRename } from './fs-vault-adapter';
 
 let root: string;
@@ -60,6 +61,91 @@ describe('FsVaultAdapter', () => {
     await symlink(path.join(root, 'Ziel'), path.join(root, 'Link'));
     await symlink(path.join(root, 'weg.md'), path.join(root, 'tot.md'));
     await expect(vault.list('/')).resolves.toEqual({ files: [], folders: ['Link', 'Ziel'] });
+  });
+
+  it('liest alte Kodierungen und schreibt UTF-8, ohne Umlaute zu verlieren', async () => {
+    const file = path.join(root, 'Alt.md');
+    await writeFile(file, Buffer.from('Grüße aus Köln', 'latin1'));
+    await vault.write('Alt.md', `${await vault.read('Alt.md')}!`);
+    expect(await readFile(file, 'utf8')).toBe('Grüße aus Köln!');
+  });
+
+  it('zeigt die Startmarke nicht und lässt sie in der Datei', async () => {
+    const file = path.join(root, 'Marke.md');
+    await writeFile(file, '\uFEFF---\na: 1\n---\n');
+    expect(await vault.read('Marke.md')).toBe('---\na: 1\n---\n');
+    await vault.write('Marke.md', 'neu');
+    expect(await readFile(file, 'utf8')).toBe('\uFEFFneu');
+  });
+
+  // macOS sieht beide Schreibweisen als denselben Namen.
+  describe.skipIf(process.platform === 'darwin')('mit anders gespeicherten Namen', () => {
+    const FOLDER = 'Übungen'.normalize('NFD');
+    const NOTE = 'Lösung\u00a01.md'.normalize('NFD');
+
+    it('öffnet Ordner und Dateien und behält ihre Namen auf der Festplatte', async () => {
+      await mkdir(path.join(root, FOLDER));
+      await writeFile(path.join(root, FOLDER, NOTE), 'a');
+      const model = new Vault(vault);
+      await model.load();
+      const note = model.getFile('Übungen/Lösung 1.md')!;
+      expect(await model.read(note)).toBe('a');
+      await model.modify(note, 'b');
+      await model.create('Übungen/Neu.md', '');
+      expect((await readdir(path.join(root, FOLDER))).sort()).toEqual([NOTE, 'Neu.md'].sort());
+      expect(await readFile(path.join(root, FOLDER, NOTE), 'utf8')).toBe('b');
+      expect(vault.resolve(note.path)).toBe(path.join(root, FOLDER, NOTE));
+    });
+
+    it('benennt um und löscht', async () => {
+      await mkdir(path.join(root, FOLDER));
+      await writeFile(path.join(root, FOLDER, NOTE), 'a');
+      const model = new Vault(vault);
+      await model.load();
+      await model.rename(model.getFolder('Übungen')!, 'Üben');
+      expect(await readdir(root)).toEqual(['Üben']);
+      expect(await model.read(model.getFile('Üben/Lösung 1.md')!)).toBe('a');
+      await model.trash(model.getFile('Üben/Lösung 1.md')!);
+      expect(await readdir(path.join(root, 'Üben'))).toEqual([]);
+    });
+
+    it('findet, was ein anderes Programm nach dem Laden anlegt oder umbenennt', async () => {
+      const model = new Vault(vault);
+      await model.load();
+      await mkdir(path.join(root, FOLDER));
+      await writeFile(path.join(root, FOLDER, NOTE), 'a');
+      await model.applyChanges([{ type: 'create', path: 'Übungen/Lösung 1.md' }]);
+      expect(await model.read(model.getFile('Übungen/Lösung 1.md')!)).toBe('a');
+      await rm(path.join(root, FOLDER), { recursive: true });
+      await vault.write('Übungen/Lösung 1.md', 'c');
+      expect(await readdir(root)).toEqual(['Übungen']);
+    });
+
+    it('zeigt von zwei gleichen Namen den üblichen und übergeht Backslashes', async () => {
+      await writeFile(path.join(root, 'Übung.md'), 'üblich');
+      await writeFile(path.join(root, 'Übung.md'.normalize('NFD')), 'zerlegt');
+      if (process.platform !== 'win32') await mkdir(path.join(root, 'a\\b'));
+      expect(await vault.list('/')).toEqual({ files: ['Übung.md'], folders: [] });
+      expect(await vault.read('Übung.md')).toBe('üblich');
+    });
+  });
+
+  it('übergeht Links, die im Kreis führen', async () => {
+    await vault.write('a/x.md', '');
+    await vault.write('b/y.md', '');
+    await symlink(path.join(root, 'selbst'), path.join(root, 'selbst'));
+    await symlink(root, path.join(root, 'a/oben'));
+    await symlink(path.join(root, 'b'), path.join(root, 'a/b'));
+    await symlink(path.join(root, 'a'), path.join(root, 'b/a'));
+    const model = new Vault(vault);
+    await model.load();
+    expect(await vault.stat('selbst')).toBeNull();
+    expect(
+      model
+        .files()
+        .map((file) => file.path)
+        .sort(),
+    ).toEqual(['a/b/y.md', 'a/x.md', 'b/a/x.md', 'b/y.md']);
   });
 
   it('renames files and folders and refuses to overwrite', async () => {

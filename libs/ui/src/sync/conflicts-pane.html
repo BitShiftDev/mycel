@@ -53,17 +53,19 @@
           Kopie entfernen
         </button>
       }
-      <button
-        type="button"
-        [disabled]="isBusy()"
-        title="Die andere Fassung wird eine eigene Datei mit neuem Namen."
-        (click)="keepBoth(conflict)"
-      >
-        Beide behalten
-      </button>
-      <button type="button" (click)="openBoth(conflict)">
-        {{ conflict.original ? 'Beide öffnen' : 'Öffnen' }}
-      </button>
+      @if (!isSettings()) {
+        <button
+          type="button"
+          [disabled]="isBusy()"
+          title="Die andere Fassung wird eine eigene Datei mit neuem Namen."
+          (click)="keepBoth(conflict)"
+        >
+          Beide behalten
+        </button>
+        <button type="button" (click)="openBoth(conflict)">
+          {{ conflict.original ? 'Beide öffnen' : 'Öffnen' }}
+        </button>
+      }
     </div>
 
     @if (!conflict.original) {
@@ -103,24 +105,26 @@
                       } @else {
                         <p class="mycel-conflicts-detail">Hier steht nichts.</p>
                       }
-                      <div class="mycel-conflicts-take">
-                        <button
-                          type="button"
-                          [disabled]="isBusy()"
-                          (click)="take(conflict, shown, row.index, 'replace')"
-                        >
-                          {{ row.theirs.length > 0 ? 'Stelle übernehmen' : 'Auch hier löschen' }}
-                        </button>
-                        @if (row.mine.length > 0 && row.theirs.length > 0) {
+                      @if (!isSettings()) {
+                        <div class="mycel-conflicts-take">
                           <button
                             type="button"
                             [disabled]="isBusy()"
-                            (click)="take(conflict, shown, row.index, 'append')"
+                            (click)="take(conflict, shown, row.index, 'replace')"
                           >
-                            Unter meine setzen
+                            {{ row.theirs.length > 0 ? 'Stelle übernehmen' : 'Auch hier löschen' }}
                           </button>
-                        }
-                      </div>
+                          @if (row.mine.length > 0 && row.theirs.length > 0) {
+                            <button
+                              type="button"
+                              [disabled]="isBusy()"
+                              (click)="take(conflict, shown, row.index, 'append')"
+                            >
+                              Unter meine setzen
+                            </button>
+                          }
+                        </div>
+                      }
                     </div>
                   }
                 }

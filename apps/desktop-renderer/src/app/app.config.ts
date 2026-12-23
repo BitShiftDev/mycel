@@ -60,6 +60,7 @@ import {
   wordCountPlugin,
   workspaceCommandsPlugin,
   workspacesPlugin,
+  editorToolsPlugin,
 } from '@mycel/ui';
 import { createCommunityPluginsPlugin } from './community-plugins-plugin';
 import { createElectronSpellcheckBridge } from './electron-spellcheck-bridge';
@@ -162,6 +163,9 @@ export const appConfig: ApplicationConfig = {
         conflictsPlugin,
         // „Über Mycel“ als letzter eigener Tab vor den Community-Plugins.
         issueReportPlugin,
+        // Formatbefehle, Suche in der Notiz, Vorschläge für Links und Tags, eingefügte Bilder. Lädt
+        // nach dem Start nach; erst hier, damit „Heute“ nicht darauf wartet.
+        editorToolsPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,

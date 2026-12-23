@@ -39,6 +39,17 @@
     font-size: 1.0625rem;
   }
 
+  & h3 {
+    margin: 12px 0 2px;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+
+    &.is-overdue {
+      color: var(--text-error);
+    }
+  }
+
   & :is(small, .mycel-folder-parents, .mycel-folder-summary) {
     color: var(--text-muted);
   }

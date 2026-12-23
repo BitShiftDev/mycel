@@ -268,6 +268,16 @@ describe('Kalender', () => {
     ]);
   });
 
+  it('zeigt Termine aus Konfliktkopien nicht doppelt', async () => {
+    const text = calendar(event('a', day(3), 'Bald'));
+    const { open, texts } = await setup({
+      'Kalender/A.ics': text,
+      'Kalender/A (Konflikt, Handy, 2026-12-22).ics': text,
+    });
+    await open();
+    await vi.waitFor(() => expect(texts(TITLES)).toEqual(['Bald']));
+  });
+
   it('blendet Kalender aus, merkt sich das und zeigt auf Wunsch mehr', async () => {
     const { open, texts, button, config } = await setup({
       'Kalender/A.ics': calendar(event('a', day(3), 'Bald'), event('b', day(-10), 'Vorbei')),

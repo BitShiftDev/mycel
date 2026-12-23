@@ -166,6 +166,17 @@
   }
 }
 
+.mycel-today h3 {
+  margin: 12px 0 2px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+
+  &.is-overdue {
+    color: var(--text-error);
+  }
+}
+
 .mycel-today .mycel-today-task {
   display: flex;
   align-items: flex-start;

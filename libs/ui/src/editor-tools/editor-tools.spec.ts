@@ -1,0 +1,266 @@
+import type { EnvironmentInjector } from '@angular/core';
+import { openSearchPanel } from '@codemirror/search';
+import {
+  DisposableGroup,
+  MARKDOWN_VIEW_TYPE,
+  MarkdownView,
+  MemoryVaultAdapter,
+  MetadataCache,
+  Vault,
+  Workbench,
+  Workspace,
+} from '@mycel/api-v2';
+import { extractMetadata } from '@mycel/markdown';
+import { WorkspaceLayout } from '@mycel/core';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { RecentChoices } from '../search-field/recent-choices';
+import { editorToolsPlugin } from './editor-tools-plugin';
+import { findLinkTrigger, linkRest } from './link-suggest';
+import { findTagTrigger, rankTags } from './tag-suggest';
+
+beforeAll(() => {
+  // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
+  const empty = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+  Range.prototype.getClientRects ??= empty as unknown as () => DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+});
+
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+  document.body.replaceChildren();
+});
+
+async function setup(text = '') {
+  const adapter = new MemoryVaultAdapter({
+    'Uni/Mathe/Notiz.md': text,
+    'Uni/Statistik.md':
+      '---\naliases: [Stochastik]\n---\n# Mittelwert\n\n## Median\n\n#klausur #klausur/ws',
+    'Uni/Bild.png': '',
+  });
+  const vault = new Vault(adapter);
+  await vault.load();
+  const metadataCache = new MetadataCache(vault, {
+    parser: { parse: async (source) => extractMetadata(source) },
+  });
+  await metadataCache.initialize();
+  await metadataCache.whenIdle();
+  const workbench = new Workbench({
+    document,
+    vault: adapter,
+    ribbonEl: document.createElement('div'),
+    statusBarEl: document.createElement('div'),
+    isMac: false,
+  });
+  workbench.views.register(
+    MARKDOWN_VIEW_TYPE,
+    (leaf) =>
+      new MarkdownView(leaf, vault, {
+        suggests: workbench.editorSuggests,
+        extensions: workbench.editorExtensions,
+      }),
+  );
+  workbench.views.registerExtensions(['md'], MARKDOWN_VIEW_TYPE);
+  const disposables = new DisposableGroup();
+  const recent = new RecentChoices();
+  const context = {
+    info: { name: 'Test', root: '/test' },
+    workbench,
+    vault,
+    metadataCache,
+    search: null,
+    injector: { get: () => recent } as unknown as EnvironmentInjector,
+    disposables,
+  };
+  editorToolsPlugin.load(context);
+  const workspace = new Workspace({
+    document,
+    layout: WorkspaceLayout.create(),
+    views: workbench.views,
+  });
+  document.body.append(workspace.getLeaf().containerEl);
+  disposables.add(workbench.activeEditor.connect(workspace));
+  const leaf = await workspace.openFile('Uni/Mathe/Notiz.md');
+  await editorToolsPlugin.onLayoutReady?.(workspace);
+  disposables.add(workbench.keymap.attach(document));
+  cleanups.push(() => disposables.dispose());
+  const cm = (leaf.view as MarkdownView).editorView;
+  cm.focus();
+  cm.dispatch({ selection: { anchor: cm.state.doc.length } });
+
+  const type = (insert: string) => {
+    const { head } = cm.state.selection.main;
+    cm.dispatch({
+      changes: { from: head, insert },
+      selection: { anchor: head + insert.length },
+      userEvent: 'input.type',
+    });
+  };
+  const press = (key: string, init: KeyboardEventInit = {}) =>
+    (document.activeElement ?? cm.contentDOM).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+    );
+  const titles = () =>
+    [...document.querySelectorAll('.suggestion-container .suggestion-title')].map(
+      (el) => el.textContent,
+    );
+  const content = () => cm.state.doc.toString();
+  return { workbench, vault, disposables, cm, type, press, titles, content };
+}
+
+describe('Vorschläge für Links', () => {
+  it('erkennt den Auslöser und was hinter dem Cursor zum Link gehört', () => {
+    expect(findLinkTrigger('siehe [[Mat')).toEqual({ offset: 8, query: 'Mat' });
+    expect(findLinkTrigger('![[')).toEqual({ offset: 3, query: '' });
+    expect(findLinkTrigger('[[Mathe]] und')).toBeNull();
+    expect(findLinkTrigger('[[Mathe|Al')).toBeNull();
+    expect(linkRest('he]] Text')).toEqual({ length: 4, hasAlias: false });
+    expect(linkRest('he|Alias]]')).toEqual({ length: 2, hasAlias: true });
+    expect(linkRest(' Text')).toEqual({ length: 0, hasAlias: false });
+  });
+
+  it('verlinkt Notizen und Aliasse', async () => {
+    const { type, press, titles, content } = await setup('siehe ');
+    type('[[Statis');
+    expect(titles()).toEqual(['Statistik']);
+    press('Enter');
+    expect(content()).toBe('siehe [[Statistik]]');
+    type(' und [[Stoch');
+    expect(titles()).toEqual(['Stochastik']);
+    press('Enter');
+    expect(content()).toBe('siehe [[Statistik]] und [[Statistik|Stochastik]]');
+  });
+
+  it('bietet hinter # die Überschriften an, auch die der eigenen Notiz', async () => {
+    const { type, press, titles, content } = await setup('# Eigene\n\n');
+    type('[[Statistik#');
+    expect(titles()).toEqual(['Mittelwert', 'Median']);
+    type('med');
+    press('Enter');
+    type(' [[#');
+    expect(titles()).toEqual(['Eigene']);
+    press('Enter');
+    expect(content()).toBe('# Eigene\n\n[[Statistik#Median]] [[#Eigene]]');
+  });
+
+  it('schweigt in Code', async () => {
+    const { type, titles } = await setup('```sh\nif ');
+    type('[[ ');
+    expect(titles()).toEqual([]);
+  });
+});
+
+describe('Vorschläge für Tags', () => {
+  it('unterscheidet Tags von Überschriften', () => {
+    expect(findTagTrigger('#')).toBeNull();
+    expect(findTagTrigger('##')).toBeNull();
+    expect(findTagTrigger('#kl')).toEqual({ offset: 1, query: 'kl' });
+    expect(findTagTrigger('Text #')).toEqual({ offset: 6, query: '' });
+    expect(findTagTrigger('a#b')).toBeNull();
+  });
+
+  it('zeigt nichts mehr, wenn nur der fertige Tag passt', () => {
+    expect(rankTags({ '#a': 1, '#b': 3 }, '').map(({ tag }) => tag)).toEqual(['b', 'a']);
+    expect(rankTags({ '#klausur': 1 }, 'klausur')).toEqual([]);
+  });
+
+  it('fügt den gewählten Tag mit Leerzeichen ein', async () => {
+    const { type, press, titles, content, cm } = await setup('Text ');
+    type('#kl');
+    expect(titles()).toEqual(['klausur', 'klausur/ws']);
+    press('Enter');
+    expect(content()).toBe('Text #klausur ');
+    expect(cm.state.selection.main.head).toBe(content().length);
+  });
+});
+
+describe('Formatbefehle', () => {
+  it('formatieren per Kürzel, aber nicht aus einem anderen Feld heraus', async () => {
+    const { press, content, workbench, cm } = await setup('Wort');
+    press('b', { ctrlKey: true, code: 'KeyB' });
+    expect(content()).toBe('**Wort**');
+    press('i', { ctrlKey: true, code: 'KeyI' });
+    expect(content()).toBe('***Wort***');
+    const inputEl = document.body.appendChild(document.createElement('input'));
+    inputEl.focus();
+    press('b', { ctrlKey: true, code: 'KeyB' });
+    expect(content()).toBe('***Wort***');
+    cm.focus();
+    workbench.commands.execute('editor:toggle-highlight');
+    expect(content()).toContain('==');
+  });
+});
+
+describe('Suchen und Ersetzen', () => {
+  it('ist deutsch, zählt Treffer und ersetzt', async () => {
+    const { cm, content, press } = await setup('Test eins, test zwei');
+    cm.dispatch({ selection: { anchor: 0 } });
+    openSearchPanel(cm);
+    const panel = cm.dom.querySelector<HTMLElement>('.cm-search')!;
+    const field = (name: string) => panel.querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+    const button = (label: string) =>
+      panel.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!;
+    const count = () => panel.querySelector('.mycel-find-count')!.textContent;
+    const enter = (el: HTMLInputElement, value: string) => {
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    expect(panel.textContent).not.toMatch(/match|replace|next/i);
+    expect(document.activeElement).toBe(field('search'));
+    enter(field('search'), 'test');
+    expect(count()).toBe('2 Treffer');
+    press('Enter');
+    expect(count()).toMatch(/^[12] von 2$/);
+    button('Groß- und').click();
+    expect(count()).toMatch(/^1 (?:von 1|Treffer)$/);
+    button('Groß- und').click();
+    button('Regulärer').click();
+    enter(field('search'), '(');
+    expect(count()).toBe('Ungültig');
+    button('Regulärer').click();
+    enter(field('search'), 'test');
+    button('Ersetzen einblenden').click();
+    enter(field('replace'), 'Probe');
+    button('Alle ersetzen').click();
+    expect(content()).toBe('Probe eins, Probe zwei');
+    expect(count()).toBe('Keine Treffer');
+    button('Schließen').click();
+    expect(cm.dom.querySelector('.cm-search')).toBeNull();
+  });
+});
+
+describe('Bilder einfügen', () => {
+  const paste = (el: HTMLElement, files: File[], text = '') => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: { files, items: [], types: [], getData: () => text } });
+    el.dispatchEvent(event);
+    return event;
+  };
+
+  it('legt das Bild im eingestellten Ordner ab und bettet es an der Stelle ein', async () => {
+    const { cm, vault, workbench, type, content } = await setup('Vorher ');
+    await workbench.config.updatePluginOptions('attachments', { folder: 'images/{1}/{2}' });
+    const file = new File(['x'], 'image.png', { type: 'image/png' });
+    expect(paste(cm.contentDOM, [file]).defaultPrevented).toBe(true);
+    // Weitertippen, während die Datei noch geschrieben wird, verschiebt die Stelle nicht.
+    cm.dispatch({ selection: { anchor: 0 } });
+    type('>> ');
+    await vi.waitFor(() =>
+      expect(content()).toMatch(/^>> Vorher !\[\[Eingefügt [\d-]+ \d{6}\.png\]\]$/),
+    );
+    const added = vault.files().find((each) => each.name.startsWith('Eingefügt'));
+    expect(added?.parent?.path).toBe('images/Uni/Mathe');
+  });
+
+  it('behält Namen, macht sie einmalig und überlässt Text dem Editor', async () => {
+    const { cm, vault, content } = await setup('');
+    paste(cm.contentDOM, [new File(['x'], 'Bild.png', { type: 'image/png' })]);
+    await vi.waitFor(() => expect(content()).toBe('![[Bild 1.png]]'));
+    expect(vault.getFile('Uni/Mathe/Bild 1.png')).not.toBeNull();
+    const before = vault.files().length;
+    paste(cm.contentDOM, [new File(['x'], 'a.png', { type: 'image/png' })], 'Text');
+    paste(cm.contentDOM, [new File(['x'], 'a.exe')]);
+    await Promise.resolve();
+    expect(vault.files().length).toBe(before);
+  });
+});

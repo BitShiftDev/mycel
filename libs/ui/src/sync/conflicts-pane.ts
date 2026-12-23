@@ -9,7 +9,9 @@ import {
   model,
   resource,
   signal,
+  untracked,
   ViewEncapsulation,
+  type Signal,
 } from '@angular/core';
 import {
   IMAGE_TYPES,
@@ -21,18 +23,21 @@ import {
 import {
   openConflicts,
   resourceUrl,
-  sideBySide,
-  takeChange,
   type OpenConflict,
   type Vault,
   type VaultFile,
 } from '@mycel/core';
+import { sideBySide, takeChange } from '@mycel/core/merge';
 import { MascotImage } from '../mascot/mascot-image';
 import { offerUndo, showError } from '../workspace/offer-undo';
+import { isSettingsPath, SettingsChanges } from './settings-conflicts';
 import { titleOf } from './sync-messages';
 
 export interface ConflictsContext {
   readonly vault: Vault;
+  /** Konflikte bei Einstellungen, zuletzt gesucht mit {@link findSettings}. */
+  readonly settings: Signal<readonly OpenConflict[]>;
+  findSettings(): Promise<void>;
   /** Anfang der Ressourcen-URLs für Bilder; fehlt ohne Main-Prozess. */
   readonly resourceBase?: string | undefined;
   workspace(): Workspace | null;
@@ -81,13 +86,20 @@ export class ConflictsPane {
 
   protected readonly conflicts = computed(() => {
     this.version();
-    return openConflicts(this.context().vault);
+    const { vault, settings } = this.context();
+    return [...openConflicts(vault), ...settings()];
   });
 
   protected readonly selected = computed<OpenConflict | null>(() => {
     const all = this.conflicts();
     return all.find(({ copy }) => copy.path === this.path()) ?? all[0] ?? null;
   });
+
+  /**
+   * Einstellungen gelten nur als Ganzes: Einzelne Zeilen ergäben leicht eine kaputte Datei, und eine
+   * zweite Datei daneben hätte keine Wirkung.
+   */
+  protected readonly isSettings = computed(() => isSettingsPath(this.selected()?.copy.path ?? ''));
 
   protected readonly kind = computed<'text' | 'image' | 'other'>(() => {
     const extension = this.selected()?.copy.extension.toLowerCase() ?? '';
@@ -138,6 +150,10 @@ export class ConflictsPane {
     effect((onCleanup) => {
       onCleanup(this.context().vault.on(() => this.version.update((version) => version + 1)));
     });
+    effect(() => {
+      const context = this.context();
+      untracked(() => void context.findSettings());
+    });
   }
 
   protected folder(file: VaultFile): string {
@@ -163,6 +179,12 @@ export class ConflictsPane {
 
   /** Die eigene Fassung bleibt, die Kopie geht in den Papierkorb. */
   protected keepMine({ copy, original }: OpenConflict): Promise<void> {
+    if (isSettingsPath(copy.path)) {
+      return this.resolveSettings(async (changes) => {
+        await changes.trash(copy);
+        return `Deine Fassung von „${titleOf(original?.path ?? copy.path)}“ bleibt.`;
+      });
+    }
     return this.resolve(async (changes) => {
       const canUndo = await changes.trashEntry(copy);
       return {
@@ -174,6 +196,14 @@ export class ConflictsPane {
 
   /** Die andere Fassung ersetzt die eigene. */
   protected takeTheirs({ copy, original }: OpenConflict): Promise<void> {
+    if (isSettingsPath(copy.path)) {
+      return this.resolveSettings(async (changes) => {
+        if (!original) throw new Error('Die Datei mit deiner Fassung fehlt.');
+        await changes.replace(original, await this.context().vault.readBinary(copy));
+        await changes.trash(copy);
+        return `„${titleOf(original.path)}“ hat jetzt die andere Fassung.`;
+      });
+    }
     return this.resolve(async (changes, workspace) => {
       if (!original) throw new Error('Die Datei mit deiner Fassung fehlt.');
       const { path } = original;
@@ -235,6 +265,31 @@ export class ConflictsPane {
       await workspace.openFileOrSystem(copy.path, original ? 'split' : 'tab');
     } catch (error) {
       showError(this.document, 'Die Dateien ließen sich nicht öffnen', error);
+    }
+  }
+
+  private async resolveSettings(
+    action: (changes: SettingsChanges) => Promise<string>,
+  ): Promise<void> {
+    if (this.isBusy()) return;
+    this.isBusy.set(true);
+    const { vault, findSettings } = this.context();
+    const changes = new SettingsChanges(vault.adapter);
+    const undoable = {
+      undo: async () => {
+        const skipped = await changes.undo();
+        await findSettings();
+        return skipped;
+      },
+    };
+    try {
+      offerUndo(this.document, await action(changes), undoable);
+    } catch (error) {
+      showError(this.document, 'Das hat nicht geklappt', error);
+      if (!changes.isEmpty) offerUndo(this.document, 'Ein Teil ist schon geändert.', undoable);
+    } finally {
+      await findSettings();
+      this.isBusy.set(false);
     }
   }
 

@@ -463,7 +463,7 @@ input[type='search']::-webkit-search-cancel-button {
 
 /* Gesperrt sieht man, sonst klickt man ins Leere (etwa vor dem Häkchen einer Bestätigung). */
 .modal button:disabled,
-.setting-item-control button:disabled {
+.setting-item-control button:is(:disabled, [aria-disabled='true']) {
   opacity: 0.5;
   cursor: default;
 }

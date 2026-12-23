@@ -1,5 +1,6 @@
 import { type EnvironmentInjector } from '@angular/core';
 import { type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
+import { isConflictCopy } from '@mycel/core';
 import { isDeckPath } from '@mycel/core/study';
 import type { CorePluginContext } from '../session/core-plugin';
 import { AngularView } from '../workspace/angular-view';
@@ -41,7 +42,7 @@ export function registerFlashcards(
   const quiz = (path: string) => void openFlashcards(injector, { paths: [path], mode: 'all' });
   const activeDeck = () => {
     const path = workspaceOf()?.getActiveFile() ?? '';
-    return isDeckPath(path) ? path : null;
+    return isDeckPath(path) && !isConflictCopy({ path }) ? path : null;
   };
   disposables.add(
     workbench.views.register(FLASHCARDS_VIEW_TYPE, (leaf) => new FlashcardsView(leaf, injector)),
@@ -69,7 +70,7 @@ export function registerFlashcards(
   );
   disposables.add(
     workbench.fileMenus.add((menu, { entry }) => {
-      if (!isDeckPath(entry.path)) return;
+      if (!isDeckPath(entry.path) || isConflictCopy(entry)) return;
       menu.addItem({
         title: 'Karteikarten abfragen',
         icon: 'layers',

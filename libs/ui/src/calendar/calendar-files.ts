@@ -1,5 +1,5 @@
 import { availableChildPath, readCurrent, type VaultChanges, type Workspace } from '@mycel/api-v2';
-import { VaultFile, VaultFolder, type Vault } from '@mycel/core';
+import { isConflictCopy, VaultFile, VaultFolder, type Vault } from '@mycel/core';
 import {
   addEvent,
   changeEvent,
@@ -37,10 +37,10 @@ export function isCalendarFile(file: VaultFile): boolean {
   return file.extension.toLowerCase() === 'ics';
 }
 
-/** Alle Kalender in der Reihenfolge des Dateibaums; jede Datei ist einer. */
+/** Alle Kalender in der Reihenfolge des Dateibaums; jede Datei außer Konfliktkopien ist einer. */
 export function calendarFiles(vault: Vault): VaultFile[] {
   const folder = findCalendarFolder(vault);
-  return folder ? filesUnder(folder, isCalendarFile) : [];
+  return folder ? filesUnder(folder, (file) => isCalendarFile(file) && !isConflictCopy(file)) : [];
 }
 
 export interface CalendarImport {

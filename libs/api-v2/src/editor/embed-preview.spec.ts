@@ -89,6 +89,19 @@ describe('Einbettungen in der Live Preview', () => {
     ]);
   });
 
+  it('zeigt auch Bilder in Markdown-Schreibweise', async () => {
+    const context = await contextOf({ 'Notiz.md': '', 'Bild.png': '' });
+    const text = '|Text\n\n![Alt](Bild.png)\n![[Bild.png]]\n\nSiehe ![Alt](Bild.png) hier';
+    expect(previews(stateOf(text), context)).toEqual(['![Alt](Bild.png)\n![[Bild.png]]']);
+    const view = editorWith('Text\n\n![Alt](Bild.png)', context);
+    await vi.waitFor(() =>
+      expect(view.dom.querySelector('.cm-preview-embed img')?.getAttribute('src')).toBe(
+        'test://Bild.png',
+      ),
+    );
+    view.destroy();
+  });
+
   it('zeigt beim Bearbeiten den Quelltext und die Darstellung darunter', async () => {
     const context = await contextOf();
     const text = 'Text\n\n![[Bi|ld.png]]';

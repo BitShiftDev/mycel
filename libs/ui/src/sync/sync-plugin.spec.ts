@@ -14,6 +14,7 @@ import {
   SYNC_INFO_CHANNELS,
   SYNC_OFFLINE,
   SYNC_SETUP_CHANNELS,
+  SYNC_STALE_LOCK,
   WorkspaceLayout,
   type SyncPrepared,
   type SyncProbe,
@@ -56,6 +57,7 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
   const infoState = {
     device: 'Laptop',
     calls: [] as string[],
+    placeError: null as Error | null,
     statistics: {
       files: 1234,
       bytes: 310_000_000,
@@ -107,6 +109,7 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
       infoState.calls.push(channel.replace('mycel:sync-info:', ''));
       if (channel === SYNC_INFO_CHANNELS.statistics) return infoState.statistics;
       if (channel === SYNC_INFO_CHANNELS.setDevice) return (infoState.device = options as string);
+      if (infoState.placeError) throw infoState.placeError;
       return { target: { ...target }, device: infoState.device };
     }
     if (channel === SYNC_CHANNELS.prepare) steps.push(options);
@@ -252,6 +255,24 @@ describe('syncPlugin', () => {
     await vi.waitFor(() => expect(status()!.textContent).toMatch(/^Synchronisiert um /));
   });
 
+  it('bietet bei einer alten Sperre an, sie zu entfernen, und gleicht danach ab', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    enableAutomatic();
+    let isLocked = true;
+    const { status, calls } = await setup({ '.git/HEAD': '' }, async () => {
+      if (isLocked) throw new Error(`Error invoking remote method: ${SYNC_STALE_LOCK}`);
+      return NOTHING;
+    });
+    await vi.waitFor(() => expect(notices()).toHaveLength(1));
+    const action = document.querySelector<HTMLButtonElement>('.notice-action')!;
+    expect(action.textContent).toBe('Sperre entfernen');
+    isLocked = false;
+    calls.length = 0;
+    action.click();
+    await vi.waitFor(() => expect(status()!.textContent).toMatch(/^Synchronisiert um /));
+    expect(calls).toEqual(['unlock', 'target', 'prepare', 'apply', 'publish']);
+  });
+
   it('zeigt ohne Git-Repository keinen Knopf', async () => {
     const { button, status, calls } = await setup({ 'Notiz.md': '' }, async () => NOTHING);
     expect(button()).toBeNull();
@@ -392,6 +413,25 @@ describe('syncPlugin', () => {
       expect(el.textContent).toContain('Laptop (dieses Gerät)');
       expect(el.textContent).toContain('02.01.2020, 03:04');
       expect(el.textContent).not.toContain('noch nicht bestätigt');
+    });
+
+    it('nennt oben, was den Abgleich verhindert, und sperrt solange den Knopf', async () => {
+      const context = await setup({ '.git/HEAD': '' }, async () => NOTHING);
+      context.infoState.placeError = new Error('Im Repository ist gerade kein Branch aktiv.');
+      const tab = context.workbench.settingTabs.list().find(({ id }) => id === 'sync')!;
+      await tab.display();
+      const el = tab.containerEl;
+      const button = () => el.querySelector<HTMLButtonElement>('button.mod-cta')!;
+      await vi.waitFor(() => expect(button()?.getAttribute('aria-disabled')).toBe('true'));
+      const [first] = el.querySelectorAll('.setting-item');
+      expect(first?.textContent).toContain('Im Repository ist gerade kein Branch aktiv.');
+      button().click();
+      expect(context.calls).toEqual([]);
+
+      context.infoState.placeError = null;
+      [...el.querySelectorAll('button')].find((b) => b.textContent === 'Erneut prüfen')!.click();
+      await vi.waitFor(() => expect(button()?.getAttribute('aria-disabled')).toBe('false'));
+      expect(el.textContent).toContain('Noch nicht synchronisiert');
     });
 
     it('hält auch gescheiterte Abgleiche im Verlauf fest', async () => {

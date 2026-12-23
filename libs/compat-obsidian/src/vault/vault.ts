@@ -287,7 +287,7 @@ export class Vault extends Events {
     const hidden = hiddenPath(path);
     if (hidden) return this.#createHiddenFile(hidden, (to) => this.#model.adapter.write(to, data));
     this.#checkUnknown(path, FILE_EXISTS);
-    return wrapEntry(await this.#model.create(path, data), this);
+    return wrapEntry(await this.#createInModel(path, () => this.#model.create(path, data)), this);
   }
 
   async createBinary(path: string, data: ArrayBuffer, _options?: DataWriteOptions): Promise<TFile> {
@@ -296,7 +296,8 @@ export class Vault extends Events {
       return this.#createHiddenFile(hidden, (to) => this.#model.adapter.writeBinary(to, data));
     }
     this.#checkUnknown(path, FILE_EXISTS);
-    return wrapEntry(await this.#model.createBinary(path, data), this);
+    const file = await this.#createInModel(path, () => this.#model.createBinary(path, data));
+    return wrapEntry(file, this);
   }
 
   async createFolder(path: string): Promise<TFolder> {
@@ -384,6 +385,16 @@ export class Vault extends Events {
       await this.copy(this.#wrap(child), `${folder.path}/${child.name}`);
     }
     return wrapEntry(folder, this) as TAbstractFile as T;
+  }
+
+  /** Liegt die Datei schon auf der Festplatte, kennt das Modell sie erst nach dem Versuch. */
+  async #createInModel(path: string, create: () => Promise<VaultFile>): Promise<VaultFile> {
+    try {
+      return await create();
+    } catch (error) {
+      this.#checkUnknown(path, FILE_EXISTS);
+      throw error;
+    }
   }
 
   /*

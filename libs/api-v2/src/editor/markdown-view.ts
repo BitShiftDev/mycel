@@ -102,6 +102,11 @@ interface PropertiesParts {
 /** Kennzeichnet Änderungen, die von der Festplatte kommen und nicht gespeichert werden müssen. */
 const fromDisk = Annotation.define<boolean>();
 
+/** Strg+G gehört im Text der Karte oder dem Graphen; weitersuchen geht dort mit F3. */
+const SEARCH_KEYMAP = searchKeymap.map((binding) =>
+  binding.key === 'Mod-g' ? { ...binding, scope: 'search-panel' } : binding,
+);
+
 /**
  * Editor für Markdown-Dateien mit CodeMirror 6 und Live Preview (Bauplan 5, P1).
  *
@@ -200,12 +205,6 @@ export class MarkdownView extends BaseView implements HoverParent {
       this.preview.headerEl.append(this.propertiesParts.preview.containerEl);
       this.syncProperties();
     }
-    this.preview.previewEl.addEventListener('keydown', (event) => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'e') {
-        event.preventDefault();
-        void this.toggleMode();
-      }
-    });
     this.modeButton = this.addAction('', () => void this.toggleMode());
     this.updateModeButton();
     this.disposables.add(
@@ -278,13 +277,17 @@ export class MarkdownView extends BaseView implements HoverParent {
     this.leaf.updateHeader();
     if (mode === 'preview') {
       await this.renderPreview();
-      preview.previewEl.focus({ preventScroll: true });
-    } else {
-      this.editorView.focus();
     }
+    this.focus();
   }
 
-  /** Strg+E: zwischen Bearbeiten und Lesen umschalten. */
+  /** Setzt den Fokus in den Text, je nach Modus in den Editor oder die Leseansicht. */
+  focus(): void {
+    if (this.mode === 'source') this.editorView.focus();
+    else this.preview?.previewEl.focus({ preventScroll: true });
+  }
+
+  /** Zwischen Bearbeiten und Lesen umschalten; das Kürzel Strg+E gehört zum Befehl dafür. */
   toggleMode(): Promise<void> {
     return this.setMode(this.mode === 'source' ? 'preview' : 'source');
   }
@@ -663,14 +666,10 @@ export class MarkdownView extends BaseView implements HoverParent {
       EditorView.lineWrapping,
       keymap.of([
         { key: 'Mod-s', run: () => (void this.save(), true), preventDefault: true },
-        {
-          key: 'Mod-e',
-          run: () => this.preview !== null && (void this.toggleMode(), true),
-          preventDefault: true,
-        },
-        ...defaultKeymap,
+        // Strg+I gehört „Kursiv“; CodeMirror wählte damit den umgebenden Knoten aus.
+        ...defaultKeymap.filter(({ key }) => key !== 'Mod-i'),
         ...historyKeymap,
-        ...searchKeymap,
+        ...SEARCH_KEYMAP,
         indentWithTab,
       ]),
       markdown,

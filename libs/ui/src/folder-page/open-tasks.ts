@@ -1,42 +1,41 @@
-import type { MetadataCache, VaultFile } from '@mycel/core';
+import type { CachedMetadata, MetadataCache, Vault, VaultConfig, VaultFile } from '@mycel/core';
 
-/** Eine offene Aufgabe (`- [ ]`) in einer Notiz des Ordners. */
+/** Eine offene Aufgabe (`- [ ]`) in einer Notiz. */
 export interface OpenTask {
   readonly file: VaultFile;
   readonly text: string;
+  /** Tag, bis zu dem sie erledigt sein soll (`2026-10-25`); `null`, wenn keiner dabeisteht. */
+  readonly due: string | null;
   /** Bereich des Listenpunkts in der Notiz. */
   readonly from: number;
   readonly to: number;
 }
 
-export type TaskPlace = Omit<OpenTask, 'text'>;
-
-/** Wo im Index offene Aufgaben stehen, ohne die Notizen zu lesen. */
-export function openTaskPlaces(
-  files: readonly VaultFile[],
-  metadataCache: MetadataCache,
-): TaskPlace[] {
-  return files.flatMap((file) =>
-    (metadataCache.getFileCache(file)?.listItems ?? [])
-      .filter((item) => item.task === ' ')
-      .map(({ position }) => ({ file, from: position.start.offset, to: position.end.offset })),
-  );
+/** Aufgaben einer Fälligkeit, in der Reihenfolge, in der man sie angeht. */
+export interface TaskGroup {
+  readonly name: 'Überfällig' | 'Heute' | 'Demnächst' | 'Ohne Datum';
+  readonly tasks: readonly OpenTask[];
 }
 
-/** Die ersten Aufgaben, je Notiz nur wenige: Eine lange Checkliste verdeckte sonst alle anderen. */
-export function firstTasks(
-  places: readonly TaskPlace[],
-  { total, perNote }: { readonly total: number; readonly perNote: number },
-): TaskPlace[] {
-  const counts = new Map<VaultFile, number>();
-  return places
-    .filter(({ file }) => {
-      const count = (counts.get(file) ?? 0) + 1;
-      counts.set(file, count);
-      return count <= perNote;
-    })
-    .slice(0, total);
-}
+/** Einstellungsdatei der Aufgabenlisten: `.mycel/tasks.json`. */
+export const TASKS_CONFIG_ID = 'tasks';
+/**
+ * Solange nichts eingestellt ist: Archiviertes sowie Probeklausuren und Lernfragen, deren Kästchen
+ * man beim Lernen immer wieder abhakt. Sie verdeckten sonst alles, was wirklich ansteht.
+ */
+export const DEFAULT_EXCLUDED: readonly string[] = ['_Archiv', 'Feynman-Aufträge', 'Probeklausur'];
+
+/** Wie viele Notizen gleichzeitig gelesen werden. */
+const BATCH = 16;
+/** Wie viele Aufgaben je Gruppe zuerst zu sehen sind; der Rest kommt auf Wunsch. */
+const FIRST: Readonly<Record<TaskGroup['name'], number>> = {
+  Überfällig: 3,
+  Heute: 8,
+  Demnächst: 4,
+  'Ohne Datum': 6,
+};
+/** Ohne Datum je Notiz nur wenige: Eine lange Checkliste verdeckte sonst alle anderen. */
+const FIRST_PER_NOTE = 3;
 
 /** Der Text eines Listenpunkts ohne Kästchen und Auszeichnung, nur die erste Zeile. */
 export function taskText(source: string): string {
@@ -48,4 +47,147 @@ export function taskText(source: string): string {
     .replace(/\*\*|==|~~|`/g, '')
     .replace(/\s+\^[\w-]+\s*$/, '')
     .trim();
+}
+
+const DAY = String.raw`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)[a-zäöü]*[.,]*\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4})(?!\d)`;
+/** Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“. */
+const DUE = [
+  new RegExp(`📅\\s*${DAY}`, 'u'),
+  new RegExp(`\\bdue::\\s*${DAY}`, 'iu'),
+  new RegExp(`^${DAY}`, 'u'),
+  new RegExp(
+    `(?:^|[^\\p{L}])(?:bis|fällig|Frist|Abgabe)(?:\\s+(?:spätestens|zum|am))*:?\\s+${DAY}`,
+    'iu',
+  ),
+];
+
+/** Fälligkeit aus dem Text einer Aufgabe; andere Daten darin („Klausur vom …“) zählen nicht. */
+export function dueDay(text: string): string | null {
+  for (const pattern of DUE) {
+    const found = pattern.exec(text)?.[1];
+    if (!found) continue;
+    const day = found.includes('-')
+      ? found
+      : found
+          .split('.')
+          .map((part) => part.trim().padStart(2, '0'))
+          .reverse()
+          .join('-');
+    if (!Number.isNaN(Date.parse(day))) return day;
+  }
+  return null;
+}
+
+/** Was die Aufgabenlisten auslassen, aus der Einstellungsdatei. */
+export function excludedTasks(config: VaultConfig): readonly string[] {
+  const { excluded } = config.pluginOptions(TASKS_CONFIG_ID);
+  if (!Array.isArray(excluded)) return DEFAULT_EXCLUDED;
+  return excluded.filter((entry): entry is string => typeof entry === 'string' && entry !== '');
+}
+
+/**
+ * Ob eine Notiz ausgelassen wird. Ein Eintrag ohne `/` trifft jeden Ordner und jede Notiz, deren
+ * Name damit beginnt; mit `/` ist er ein Pfad ab dem Stamm.
+ */
+export function isExcluded(path: string, excluded: readonly string[]): boolean {
+  const lower = path.toLowerCase();
+  const names = lower.split('/');
+  return excluded.some((entry) => {
+    const wanted = entry.toLowerCase().replace(/\/+$/, '');
+    if (!entry.includes('/')) return names.some((name) => name.startsWith(wanted));
+    const own = wanted.replace(/^\/+/, '');
+    return lower === own || lower.startsWith(`${own}/`);
+  });
+}
+
+/**
+ * Liest offene Aufgaben aus Notizen. Wo sie stehen, sagt der Index; ihr Text kommt aus der Datei,
+ * und solange der Index eine Notiz nicht neu einliest, nur einmal.
+ */
+export class TaskReader {
+  private readonly known = new WeakMap<CachedMetadata, readonly OpenTask[]>();
+
+  /** Alle Aufgaben in der Reihenfolge der Notizen; `null`, wenn der Aufruf überholt ist. */
+  async read(
+    files: readonly VaultFile[],
+    vault: Vault,
+    metadataCache: MetadataCache,
+    isCurrent: () => boolean,
+  ): Promise<readonly OpenTask[] | null> {
+    const notes = files.flatMap((file) => {
+      const metadata = metadataCache.getFileCache(file);
+      return metadata?.listItems?.some((item) => item.task === ' ') ? [{ file, metadata }] : [];
+    });
+    const tasks: OpenTask[] = [];
+    for (let start = 0; start < notes.length; start += BATCH) {
+      const batch = notes.slice(start, start + BATCH);
+      const found = await Promise.all(
+        batch.map(({ file, metadata }) => this.tasksOf(file, metadata, vault)),
+      );
+      if (!isCurrent()) return null;
+      tasks.push(...found.flat());
+    }
+    return tasks;
+  }
+
+  private async tasksOf(
+    file: VaultFile,
+    metadata: CachedMetadata,
+    vault: Vault,
+  ): Promise<readonly OpenTask[]> {
+    const known = this.known.get(metadata);
+    if (known) return known;
+    // Eine unlesbare Notiz fehlt in der Liste, bis sie sich lesen lässt.
+    const source = await vault.cachedRead(file).catch(() => null);
+    if (source === null) return [];
+    const tasks = (metadata.listItems ?? []).flatMap(({ task, position }): OpenTask[] => {
+      if (task !== ' ') return [];
+      const { start, end } = position;
+      const text = taskText(source.slice(start.offset, end.offset));
+      if (text === '') return [];
+      return [{ file, text, due: dueDay(text), from: start.offset, to: end.offset }];
+    });
+    this.known.set(metadata, tasks);
+    return tasks;
+  }
+}
+
+/** Ordnet nach Fälligkeit: Überfälliges vom Jüngsten an, Kommendes vom Nächsten an. */
+export function groupTasks(tasks: readonly OpenTask[], today: string): TaskGroup[] {
+  const dated = tasks
+    .filter((task): task is OpenTask & { readonly due: string } => task.due !== null)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const groups: TaskGroup[] = [
+    { name: 'Überfällig', tasks: dated.filter(({ due }) => due < today).reverse() },
+    { name: 'Heute', tasks: dated.filter(({ due }) => due === today) },
+    { name: 'Demnächst', tasks: dated.filter(({ due }) => due > today) },
+    { name: 'Ohne Datum', tasks: tasks.filter(({ due }) => due === null) },
+  ];
+  return groups.filter((group) => group.tasks.length > 0);
+}
+
+/** Was von den Gruppen zu sehen ist; `extra` zählt, wie viele man je Gruppe dazugeholt hat. */
+export function shownTasks(
+  groups: readonly TaskGroup[],
+  extra: number,
+): { readonly groups: readonly TaskGroup[]; readonly more: number } {
+  const shown = groups.map(({ name, tasks }) => ({
+    name,
+    tasks: (name === 'Ohne Datum' && extra === 0 ? fewPerNote(tasks) : tasks).slice(
+      0,
+      FIRST[name] + extra,
+    ),
+  }));
+  const count = (all: readonly TaskGroup[]) =>
+    all.reduce((sum, each) => sum + each.tasks.length, 0);
+  return { groups: shown, more: count(groups) - count(shown) };
+}
+
+function fewPerNote(tasks: readonly OpenTask[]): OpenTask[] {
+  const counts = new Map<VaultFile, number>();
+  return tasks.filter(({ file }) => {
+    const count = (counts.get(file) ?? 0) + 1;
+    counts.set(file, count);
+    return count <= FIRST_PER_NOTE;
+  });
 }

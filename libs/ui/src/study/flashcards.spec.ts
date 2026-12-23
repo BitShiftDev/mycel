@@ -16,6 +16,7 @@ const FILES = {
   ),
   'Uni/IT/Klausur/Lernen/Karteikarten/Karteikarten IT Termin 01.csv': 'A?,x\nB?,y',
   'Uni/PM/Klausur/Karteikarten V1.csv': 'C?,"1. c\n2. d"',
+  'Uni/PM/Klausur/Karteikarten V1 (Konflikt, Laptop, 2026-12-01).csv': 'C?,c',
   'Uni/PM/_Archiv/Karteikarten alt.md': card('Alt?'),
 };
 

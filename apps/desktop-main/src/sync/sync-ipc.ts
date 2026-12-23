@@ -44,7 +44,7 @@ export function registerSyncIpc(options: SyncIpcOptions): void {
     running.set(vault, sync);
     return sync;
   };
-  for (const step of ['target', 'prepare', 'apply', 'publish'] as const) {
+  for (const step of ['target', 'prepare', 'apply', 'publish', 'unlock'] as const) {
     options.ipcMain.handle(SYNC_CHANNELS[step], async ({ sender }, options) => {
       try {
         const isUnattended = (options as SyncStepOptions | null | undefined)?.isUnattended === true;

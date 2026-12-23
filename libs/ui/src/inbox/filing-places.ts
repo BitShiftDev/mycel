@@ -1,4 +1,10 @@
-import { VaultFile, VaultFolder, type MetadataCache, type Vault } from '@mycel/core';
+import {
+  isConflictCopy,
+  VaultFile,
+  VaultFolder,
+  type MetadataCache,
+  type Vault,
+} from '@mycel/core';
 import {
   isMaterialFolder,
   type CalendarDates,
@@ -8,7 +14,7 @@ import {
 } from '@mycel/core/lessons';
 import { asMaterial, filesUnder, folderPlan, lessonNotePath } from '../folder-page/folder-content';
 
-const showAll = () => true;
+const isMaterial = (file: VaultFile) => !isConflictCopy(file);
 
 export interface FilingPlacesInput {
   readonly vault: Vault;
@@ -58,7 +64,7 @@ export async function collectPlaces(input: FilingPlacesInput): Promise<FilingPla
     let isModule = false;
     // Nur was nach Terminen aussieht, wird ausgewertet; in einem großen Vault ist das wenig.
     if (hasMaterial || noteFile || calendar || (direct.length > 1 && folder.path !== '/')) {
-      const files = filesUnder(folder, showAll);
+      const files = filesUnder(folder, isMaterial);
       const note = noteFile ? await vault.cachedRead(noteFile).catch(() => null) : null;
       const plan = folderPlan({ folder, files, note, metadataCache, today, calendar });
       isModule = plan !== null || hasMaterial;

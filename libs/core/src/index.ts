@@ -198,11 +198,15 @@ export {
   type SearchRegion,
 } from './search/search-query';
 export { isPdf, VaultSearch } from './search/vault-search';
-export { conflictPath, parseConflictPath, type ConflictName } from './merge/conflict-name';
+export {
+  conflictPath,
+  isConflictCopy,
+  parseConflictPath,
+  type ConflictName,
+} from './merge/conflict-name';
 export { normalizeLineEndings, textChanges, type TextChange } from './merge/line-diff';
 export { keepMine, mergeText, type MergeResult } from './merge/merge-text';
 export { openConflicts, type OpenConflict } from './merge/open-conflicts';
-export { sideBySide, takeChange, type SideChange, type SideRow } from './merge/side-by-side';
 export { parseRepositoryAddress, type RepositoryAddress } from './sync/repository-address';
 export {
   IpcVaultSyncInfo,
@@ -225,8 +229,10 @@ export { syncVault, type SyncOptions, type SyncReport } from './sync/sync-vault'
 export {
   IpcVaultSync,
   isOfflineError,
+  isStaleLockError,
   SYNC_CHANNELS,
   SYNC_OFFLINE,
+  SYNC_STALE_LOCK,
   type SyncApplied,
   type SyncConflict,
   type SyncPrepared,

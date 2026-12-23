@@ -10,10 +10,9 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { getLinkpath } from '@mycel/api-v2';
-import type { Vault } from '@mycel/core';
 import { countCards, isStudyPlanPath, isStudyTask } from '@mycel/core/study';
 import { counted, daysBetween, shortDay } from '../folder-page/folder-content';
-import { taskText, type TaskPlace } from '../folder-page/open-tasks';
+import { taskText, type OpenTask } from '../folder-page/open-tasks';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { TodayActions } from '../today/today-actions';
@@ -41,19 +40,9 @@ export function duration(minutes: number): string {
   return `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;
 }
 
-/** Offene Aufgaben ohne die Einheiten der Lernpläne; die stehen schon unter „Heute lernen“. */
-export async function withoutStudyUnits(
-  vault: Vault,
-  places: readonly TaskPlace[],
-): Promise<TaskPlace[]> {
-  const isKept = await Promise.all(
-    places.map(async ({ file, from, to }) => {
-      if (!isStudyPlanPath(file.path)) return true;
-      const text = await vault.cachedRead(file).catch(() => '');
-      return !isStudyTask(taskText(text.slice(from, to)));
-    }),
-  );
-  return places.filter((_, index) => isKept[index]);
+/** Einheiten der Lernpläne stehen schon unter „Heute lernen“, nicht noch einmal als Aufgabe. */
+export function isStudyUnit({ file, text }: OpenTask): boolean {
+  return isStudyPlanPath(file.path) && isStudyTask(text);
 }
 
 /**
@@ -156,8 +145,8 @@ export class StudyToday {
   }
 
   protected async complete({ unit, text }: UnitRow, box: HTMLInputElement): Promise<void> {
-    const { file, from, to } = unit;
-    if (!(await this.actions.completeTask({ file, from, to, text }))) box.checked = false;
+    const { file, from, to, day: due } = unit;
+    if (!(await this.actions.completeTask({ file, from, to, text, due }))) box.checked = false;
   }
 
   protected openUnit({ unit }: UnitRow, event: MouseEvent): void {

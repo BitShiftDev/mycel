@@ -1,5 +1,12 @@
 import { type Injector } from '@angular/core';
-import { Keymap, PromptModal, renderMatches, type Workbench, type Workspace } from '@mycel/api-v2';
+import {
+  focusEditor,
+  Keymap,
+  PromptModal,
+  renderMatches,
+  type Workbench,
+  type Workspace,
+} from '@mycel/api-v2';
 import {
   parseFrontMatterAliases,
   VaultFolder,
@@ -213,7 +220,7 @@ class SearchFieldModal extends PromptModal<Entry> {
           // Wie im Quick Switcher: Umschalt legt an, auch wenn etwas Ähnliches gefunden ist.
           else if (event.shiftKey && this.inputEl.value.trim() !== '') {
             await this.create(this.inputEl.value, mode);
-          } else await workspace.showFile(item.item.path, mode);
+          } else focusEditor(await workspace.showFile(item.item.path, mode));
           return;
         case 'folder':
           await workspace.showFolder(item.path, mode);
@@ -238,7 +245,7 @@ class SearchFieldModal extends PromptModal<Entry> {
   private async openText(item: TextItem, event: MouseEvent | KeyboardEvent): Promise<void> {
     const navigation = this.context.injector.get(LinkNavigation);
     if (item.page === null) {
-      await navigation.revealRange(item.path, item.from, item.to, event);
+      await navigation.revealRange(item.path, item.from, item.to, event, { focus: true });
     } else {
       navigation.openFile(item.path, event, `#page=${item.page}`);
     }
@@ -248,7 +255,7 @@ class SearchFieldModal extends PromptModal<Entry> {
     const { vault, workspace } = this.context;
     const path = newNotePath(name);
     const file = vault.getFile(path) ?? (await vault.create(path, ''));
-    await workspace.showFile(file.path, mode);
+    focusEditor(await workspace.showFile(file.path, mode));
   }
 
   /** Sucht im Worker und zeigt die Treffer, wenn die Eingabe dann noch dieselbe ist. */

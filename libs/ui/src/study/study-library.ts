@@ -1,5 +1,5 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import { VaultFolder, type VaultFile } from '@mycel/core';
+import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
 import {
   answerCard,
   cardKey,
@@ -86,7 +86,9 @@ export class StudyLibrary {
   async decks(files: readonly VaultFile[]): Promise<Deck[]> {
     const vault = this.session.vault();
     if (!vault) return [];
-    const wanted = new Set(deckPaths(files.map(({ path }) => path)));
+    const wanted = new Set(
+      deckPaths(files.map(({ path }) => path).filter((path) => !isConflictCopy({ path }))),
+    );
     const decks = await Promise.all(
       files
         .filter(({ path }) => wanted.has(path))
@@ -108,7 +110,7 @@ export class StudyLibrary {
     if (!vault) return [];
     const plans = await Promise.all(
       files
-        .filter(({ path }) => isStudyPlanPath(path))
+        .filter((file) => isStudyPlanPath(file.path) && !isConflictCopy(file))
         .map(async (file) => {
           const text = await vault.cachedRead(file).catch(() => '');
           const module = moduleOf(file) || file.basename;
