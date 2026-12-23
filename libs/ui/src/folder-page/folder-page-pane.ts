@@ -43,11 +43,11 @@ import {
   shortDay,
 } from './folder-content';
 import { FolderPageActions } from './folder-page-actions';
-import { firstTasks, openTaskPlaces, taskText, type OpenTask } from './open-tasks';
+import type { OpenTask } from './open-tasks';
+import { TaskList } from './task-list';
 
 /** Längere Listen zeigen den Rest erst auf Wunsch. */
 const MAX_FILES = 200;
-const TASK_LIMITS = { total: 8, perNote: 3 };
 const MINUTE_MS = 60_000;
 
 /** Eine Datei als Zeile. */
@@ -112,6 +112,7 @@ interface LoadedNotes {
 @Component({
   selector: 'my-folder-page-pane',
   imports: [Icon, NgTemplateOutlet],
+  providers: [TaskList],
   templateUrl: './folder-page-pane.html',
   styleUrl: './folder-page-pane.css',
   encapsulation: ViewEncapsulation.None,
@@ -126,15 +127,13 @@ export class FolderPagePane {
   private readonly actions = inject(FolderPageActions);
   private readonly calendar = inject(SubjectCalendar);
 
+  protected readonly tasks = inject(TaskList);
+
   private readonly visibilityVersion = signal(0);
   private readonly today = signal(localDay());
   private readonly notes = signal<LoadedNotes | null>(null);
   /** Was der Kalender je Ordner sagt; `null`, bis er gelesen ist. */
   private readonly dates = signal<ReadonlyMap<string, CalendarDates> | null>(null);
-  private readonly taskList = signal<{
-    readonly items: readonly OpenTask[];
-    readonly more: number;
-  }>({ items: [], more: 0 });
   protected readonly kindNames = MATERIAL_KINDS.map((kind) => KIND_NAMES[kind]);
 
   /** Bei jedem Ordner beginnt die Seite mit seinen Terminen und einer kurzen Liste. */
@@ -290,8 +289,7 @@ export class FolderPagePane {
   protected readonly hiddenRows = computed(() => this.listed().length - this.fileRows().length);
   protected readonly showsFileList = computed(() => this.plan() === null || this.showsFiles());
 
-  protected readonly tasks = computed(() => (this.isReady() ? this.taskList().items : []));
-  protected readonly moreTasks = computed(() => this.taskList().more);
+  protected readonly taskGroups = computed(() => (this.isReady() ? this.tasks.groups() : []));
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -307,6 +305,10 @@ export class FolderPagePane {
       let current = true;
       onCleanup(() => (current = false));
       void this.loadNotes(() => current);
+    });
+    effect(() => {
+      this.path();
+      this.tasks.collapse();
     });
     effect((onCleanup) => {
       let current = true;
@@ -572,23 +574,9 @@ export class FolderPagePane {
     );
   }
 
-  /** Liest die ersten offenen Aufgaben; wie viele es sind, sagt schon der Index. */
   private async loadTasks(isCurrent: () => boolean): Promise<void> {
-    this.session.metadataVersion();
-    const vault = this.session.vault();
-    const metadataCache = this.session.metadataCache();
-    const files = this.files();
-    // Während der Index entsteht, änderte sich die Liste mit jeder Notiz.
-    if (!vault || !metadataCache || this.session.indexing()) return;
-    const places = openTaskPlaces(files, metadataCache);
-    const items: OpenTask[] = [];
-    const shown = firstTasks(places, TASK_LIMITS);
-    for (const place of shown) {
-      const source = await vault.cachedRead(place.file).catch(() => '');
-      const text = taskText(source.slice(place.from, place.to));
-      if (text !== '') items.push({ ...place, text });
-    }
-    if (isCurrent()) this.taskList.set({ items, more: places.length - shown.length });
+    const tasks = await this.tasks.read(this.files(), isCurrent);
+    if (tasks) this.tasks.set(tasks);
   }
 }
 

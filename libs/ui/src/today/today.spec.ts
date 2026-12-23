@@ -17,7 +17,6 @@ import { WorkspaceLayout } from '@mycel/core';
 import { extractMetadata } from '@mycel/markdown';
 import moment from 'moment';
 import { localDay } from '../folder-page/folder-content';
-import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
 import { OPEN_TODAY_PAGE_COMMAND, todayPlugin } from './today-plugin';
 
@@ -207,16 +206,41 @@ describe('Heute', () => {
     expect(texts('.mycel-today-lesson')).toEqual([]);
   });
 
-  it('zeigt nur die ersten Aufgaben und führt zu den übrigen in die Suche', async () => {
+  it('zeigt je Notiz nur die ersten Aufgaben und holt den Rest auf Wunsch dazu', async () => {
     const tasks = (name: string) => [1, 2, 3, 4].map((n) => `- [ ] ${name} ${n}`).join('\n');
-    const { show, texts, workspace } = await setup({ 'a.md': tasks('a'), 'b.md': tasks('b') });
-    const open = vi.spyOn(TestBed.inject(GlobalSearch), 'open').mockResolvedValue();
+    const { show, texts } = await setup({ 'a.md': tasks('a'), 'b.md': tasks('b') });
     await show();
     await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(6));
+    expect(texts('.mycel-today h3')).toEqual([]);
     expect(texts('.mycel-today-more')).toEqual(['2 weitere anzeigen']);
     document.querySelector<HTMLElement>('.mycel-today-more')!.click();
-    expect(open).toHaveBeenCalledWith('task-todo:/.+/');
-    expect(workspace.getLeavesOfType(TODAY_VIEW_TYPE)).toHaveLength(1);
+    await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(8));
+    expect(texts('.mycel-today-more')).toEqual([]);
+  });
+
+  it('ordnet nach Fälligkeit und blendet Notizen auf Wunsch aus', async () => {
+    const { show, texts, workbench } = await setup({
+      'Plan.md': `- [ ] ${inDays(3)} Hut\n- [ ] **${inDays(0)}** Stiel\n- [ ] ${inDays(-2)} Sporen`,
+      'Uni/Liste.md': '- [ ] irgendwann',
+      'Uni/_Archiv/Alt.md': '- [ ] längst vorbei',
+      'Uni/Probeklausur Pilzkunde.md': '- [ ] Aufgabe 1',
+    });
+    await show();
+    const labels = () => texts('.mycel-today-task span');
+    await vi.waitFor(() => expect(labels()).toHaveLength(4));
+    expect(texts('.mycel-today h3')).toEqual(['Überfällig', 'Heute', 'Demnächst', 'Ohne Datum']);
+    expect(labels().map((label) => label.split(' ').at(-1))).toEqual([
+      'Sporen',
+      'Stiel',
+      'Hut',
+      'irgendwann',
+    ]);
+    const row = [...document.querySelectorAll('.mycel-today-task')].at(-1)!;
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const items = [...document.querySelectorAll<HTMLElement>('.menu .menu-item')];
+    items.find((el) => el.textContent.includes('Ordner „Uni“'))!.click();
+    await vi.waitFor(() => expect(labels()).toHaveLength(3));
+    expect(workbench.config.pluginOptions('tasks')['excluded']).toContain('/Uni');
   });
 
   it('hakt eine Aufgabe in ihrer Notiz ab', async () => {

@@ -15,13 +15,13 @@ import { whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar } from '../calendar/subject-calendar';
 import { counted, fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
 import { FolderPageActions } from '../folder-page/folder-page-actions';
-import { firstTasks, openTaskPlaces, taskText, type OpenTask } from '../folder-page/open-tasks';
+import type { OpenTask } from '../folder-page/open-tasks';
+import { TaskList } from '../folder-page/task-list';
 import { Icon } from '../icons/icon';
 import { collectPlaces, lessonNotesStamp } from '../inbox/filing-places';
 import { findInboxFolder } from '../inbox/inbox-folder';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
-import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
 import { TEMPLATES_ID } from '../templates/templates-plugin';
 import { TodayActions } from './today-actions';
@@ -38,9 +38,6 @@ import {
   type PlannedModule,
 } from './today-content';
 
-const TASK_LIMITS = { total: 8, perNote: 3 };
-/** Jede offene Aufgabe mit irgendeinem Text. */
-const ALL_TASKS_QUERY = 'task-todo:/.+/';
 const MAX_RECENT = 6;
 const MAX_NOTE_LINES = 5;
 const MINUTE_MS = 60_000;
@@ -74,6 +71,7 @@ interface RecentRow {
 @Component({
   selector: 'my-today-pane',
   imports: [Icon, MascotImage],
+  providers: [TaskList],
   templateUrl: './today-pane.html',
   styleUrl: './today-pane.css',
   encapsulation: ViewEncapsulation.None,
@@ -84,17 +82,14 @@ export class TodayPane {
   private readonly navigation = inject(LinkNavigation);
   private readonly actions = inject(TodayActions);
   private readonly folderActions = inject(FolderPageActions);
-  private readonly search = inject(GlobalSearch);
   private readonly calendar = inject(SubjectCalendar);
+
+  protected readonly tasks = inject(TaskList);
 
   private readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
   /** Fächer mit Terminen; `null`, bis sie zum ersten Mal ausgewertet sind. */
   private readonly modules = signal<readonly PlannedModule[] | null>(null);
-  private readonly taskList = signal<{
-    readonly items: readonly OpenTask[];
-    readonly count: number;
-  } | null>(null);
   protected readonly noteLines = signal<readonly string[]>([]);
   protected readonly hasThought = signal(false);
 
@@ -179,10 +174,8 @@ export class TodayPane {
       }));
   });
 
-  protected readonly tasks = computed(() => this.taskList()?.items ?? []);
-  protected readonly hasTaskList = computed(() => this.taskList() !== null);
   protected readonly moreTasks = computed(() => {
-    const more = (this.taskList()?.count ?? 0) - this.tasks().length;
+    const more = this.tasks.more();
     return more > 0 ? `${counted(more, 'weitere', 'weitere')} anzeigen` : '';
   });
 
@@ -257,11 +250,6 @@ export class TodayPane {
     if (!(await this.actions.completeTask(task))) box.checked = false;
   }
 
-  /** Die Suche listet alle offenen Aufgaben mit ihren Notizen. */
-  protected showAllTasks(): void {
-    void this.search.open(ALL_TASKS_QUERY);
-  }
-
   protected openDailyNote(event: MouseEvent): void {
     if (event.type === 'auxclick' && event.button !== 1) return;
     void this.actions.openDailyNote(event);
@@ -288,25 +276,13 @@ export class TodayPane {
 
   /** Aufgaben aus allen Notizen, die zuletzt geänderten zuerst; Vorlagen enthalten keine echten. */
   private async loadTasks(isCurrent: () => boolean): Promise<void> {
-    this.session.metadataVersion();
     const files = this.files();
-    const vault = this.session.vault();
-    const metadataCache = this.session.metadataCache();
     const config = this.session.workbench()?.config;
-    // Während der Index entsteht, änderte sich die Liste mit jeder Notiz.
-    if (!vault || !metadataCache || !config || this.session.indexing()) return;
+    if (!config) return;
     const { folder } = templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
-    const notes = files.filter(
-      ({ path }) => path.endsWith('.md') && (folder === '' || !path.startsWith(`${folder}/`)),
-    );
-    const places = openTaskPlaces(byLastChange(notes), metadataCache);
-    const items: OpenTask[] = [];
-    for (const place of firstTasks(places, TASK_LIMITS)) {
-      const source = await vault.cachedRead(place.file).catch(() => '');
-      const text = taskText(source.slice(place.from, place.to));
-      if (text !== '') items.push({ ...place, text });
-    }
-    if (isCurrent()) this.taskList.set({ items, count: places.length });
+    const notes = files.filter(({ path }) => folder === '' || !path.startsWith(`${folder}/`));
+    const tasks = await this.tasks.read(byLastChange(notes), isCurrent);
+    if (tasks) this.tasks.set(tasks);
   }
 
   private async loadDailyNote(isCurrent: () => boolean): Promise<void> {

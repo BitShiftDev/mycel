@@ -95,7 +95,7 @@
         }
       </header>
 
-      <div class="mycel-folder-body" [class.has-tasks]="tasks().length > 0">
+      <div class="mycel-folder-body" [class.has-tasks]="taskGroups().length > 0">
         <div class="mycel-folder-main">
           @if (!showsFileList()) {
             @if (lessonRows().length > 0) {
@@ -317,26 +317,34 @@
           }
         </div>
 
-        @if (tasks().length > 0) {
+        @if (taskGroups().length > 0) {
           <aside class="mycel-folder-tasks" aria-label="Offene Aufgaben">
             <h2>Offene Aufgaben</h2>
-            <ul class="mycel-folder-list">
-              @for (task of tasks(); track task.file.path + task.from) {
-                <li>
-                  <button
-                    type="button"
-                    class="mycel-folder-task"
-                    (click)="openTask(task, $event)"
-                    (auxclick)="openTask(task, $event)"
-                  >
-                    {{ task.text }}
-                    <small>{{ task.file.basename }}</small>
-                  </button>
-                </li>
+            @for (group of taskGroups(); track group.name) {
+              @if (taskGroups().length > 1 || group.name !== 'Ohne Datum') {
+                <h3 [class.is-overdue]="group.name === 'Überfällig'">{{ group.name }}</h3>
               }
-            </ul>
-            @if (moreTasks() > 0) {
-              <p class="mycel-folder-empty">und {{ moreTasks() }} weitere</p>
+              <ul class="mycel-folder-list">
+                @for (task of group.tasks; track task.file.path + task.from) {
+                  <li>
+                    <button
+                      type="button"
+                      class="mycel-folder-task"
+                      (click)="openTask(task, $event)"
+                      (auxclick)="openTask(task, $event)"
+                      (contextmenu)="tasks.showMenu(task, $event)"
+                    >
+                      {{ task.text }}
+                      <small>{{ task.file.basename }}</small>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            @if (tasks.more(); as more) {
+              <button type="button" class="mycel-folder-button" (click)="tasks.showMore()">
+                {{ more }} weitere anzeigen
+              </button>
             }
           </aside>
         }
