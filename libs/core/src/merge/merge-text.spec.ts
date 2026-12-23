@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { conflictPath, parseConflictPath } from './conflict-name';
 import { diffLines, textChanges } from './line-diff';
 import { keepMine, mergeText } from './merge-text';
+import { restoreLineEndings } from './restore-line-endings';
 
 const BASE = 'eins\nzwei\ndrei\nvier\nfünf';
 
@@ -172,5 +173,19 @@ describe('parseConflictPath', () => {
     for (const path of ['Notiz.md', 'Der (Konflikt, damals).md', 'Notiz (Konflikt, PC, bald).md']) {
       expect(parseConflictPath(path)).toBeNull();
     }
+  });
+});
+
+describe('restoreLineEndings', () => {
+  it('gibt dem Text die Zeilenenden der Datei zurück', () => {
+    expect(restoreLineEndings('a\nneu\nb\n', 'a\r\nb\r\n')).toBe('a\r\nneu\r\nb\r\n');
+    expect(restoreLineEndings('a\nb', 'a\nc')).toBe('a\nb');
+    expect(restoreLineEndings('', 'a\r\n')).toBe('');
+  });
+
+  it('lässt bei gemischten Zeilenenden unveränderte Zeilen, wie sie sind', () => {
+    const file = 'a\r\nb\nc\r\nd\r\ne';
+    expect(restoreLineEndings('a\nb\nc\nd\ne', file)).toBe(file);
+    expect(restoreLineEndings('a\nb\nneu\nd\ne\nf', file)).toBe('a\r\nb\nneu\r\nd\r\ne\r\nf');
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryVaultAdapter } from './memory-vault-adapter';
 import { Vault, type VaultEvent } from './vault';
 import { VaultFile, VaultFolder } from './vault-entry';
@@ -71,6 +71,51 @@ describe('Vault', () => {
     expect(await vault.cachedRead(file)).toBe('# Hallo');
     await expect(vault.create('Neu/Unter/Notiz.md', '')).rejects.toThrow(/existiert bereits/);
     await expect(vault.createFolder('Neu')).rejects.toThrow(/existiert bereits/);
+  });
+
+  it('überschreibt beim Anlegen nichts, was nur auf der Festplatte steht', async () => {
+    const { adapter, vault } = await setup();
+    await adapter.write('Neu.md', 'von nebenan');
+    await adapter.write('Bild.png', 'Bild');
+    await expect(vault.create('Neu.md', '')).rejects.toThrow('existiert bereits');
+    await expect(vault.createBinary('Bild.png', new ArrayBuffer(0))).rejects.toThrow('existiert');
+    expect(await adapter.read('Neu.md')).toBe('von nebenan');
+    expect(await adapter.read('Bild.png')).toBe('Bild');
+    // Danach kennt der Vault die Datei, der Nutzer findet sie im Dateibaum.
+    expect(vault.getFile('Neu.md')).not.toBeNull();
+  });
+
+  it('öffnet trotz unlesbarer Ordner und Dateien', async () => {
+    const adapter = new MemoryVaultAdapter({ 'a.md': '', 'Zu/b.md': '', 'c.md': '' });
+    const list = adapter.list.bind(adapter);
+    const stat = adapter.stat.bind(adapter);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    adapter.list = async (folder) => {
+      if (folder === 'Zu') throw new Error('EACCES');
+      return list(folder);
+    };
+    adapter.stat = async (path) => {
+      if (path === 'c.md') throw new Error('EACCES');
+      return stat(path);
+    };
+    const vault = new Vault(adapter);
+    await vault.load();
+    expect(vault.allEntries().map((entry) => entry.path)).toEqual(['Zu', 'a.md']);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+    adapter.list = async () => {
+      throw new Error('EACCES');
+    };
+    await expect(new Vault(adapter).load()).rejects.toThrow('EACCES');
+  });
+
+  it('behält beim Speichern Windows-Zeilenenden', async () => {
+    const { adapter, vault } = await setup({ 'a.md': 'eins\r\nzwei\r\n' });
+    const file = vault.getFile('a.md')!;
+    const text = await vault.reconcile(file, () => ({ text: 'eins\nneu\n', conflict: false }));
+    expect(text).toBe('eins\nneu\n');
+    expect(await adapter.read('a.md')).toBe('eins\r\nneu\r\n');
+    expect(await vault.cachedRead(file)).toBe('eins\r\nneu\r\n');
   });
 
   it('modifies files and reports it once', async () => {
