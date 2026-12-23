@@ -32,6 +32,10 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Neue Ansicht „Konflikte“: Die Statusleiste zählt Dateien mit zwei Fassungen, ein Klick zeigt beide
   nebeneinander. Einzelne Stellen oder die ganze andere Fassung lassen sich übernehmen, jeweils mit
   „Rückgängig“.
+- Einstellungen in `.mycel/` und `.obsidian/` führt der Sync Eintrag für Eintrag zusammen. Nur wenn
+  zwei Geräte denselben Eintrag geändert haben, entsteht ein Konflikt; die Ansicht „Konflikte“ zeigt
+  auch diese.
+- Kalender-Abos geraten nicht mehr in Konflikt, wenn sich nur ihr Zeitstempel unterscheidet.
 
 ### Oberfläche
 
@@ -60,6 +64,20 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   einen halben Stand, und nach einem Absturz ist die alte Fassung noch da.
 - Löscht ein anderes Programm eine Notiz, in der gerade ungespeicherter Text steht, speichert Mycel
   sie wieder, statt den Tab zu schließen und den Text zu verlieren.
+- Notizen in älteren Kodierungen (Windows-1252, Latin-1, UTF-16) behalten ihre Umlaute. Beim nächsten
+  Speichern werden sie zu UTF-8.
+- Windows-Zeilenenden bleiben beim Bearbeiten erhalten, und Notizen mit BOM zeigen ihre
+  Eigenschaften.
+- Ein Vault öffnet auch, wenn darin Namen mit zerlegten Umlauten (etwa von einem Mac), nicht lesbare
+  Ordner oder Links auf sich selbst liegen.
+- „Neue Notiz“ und „Anlegen“ überschreiben keine Datei mehr, die ein anderes Programm gerade erst
+  angelegt hat.
+- Konfliktkopien zählen in „Heute“, auf Ordnerseiten, im Eingang und im Kalender nicht mehr doppelt.
+- Der Editor zeigt auch Bilder in der Schreibweise `![Text](Bild.png)`, und mehrzeilige Callouts haben
+  keine Leerzeilen mehr zwischen ihren Zeilen.
+- Nach dem Öffnen einer Notiz steht der Cursor im Text. Strg+E und Strg+G wirken unabhängig davon, wo
+  der Fokus liegt; im Text sucht F3 weiter.
+- Neue Oberfläche: Suchtreffer in der Seitenleiste sind im hellen Modus lesbar.
 
 ## [0.1.0-beta.2] – 2026-12-22
 
