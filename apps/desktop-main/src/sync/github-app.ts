@@ -8,9 +8,7 @@ export interface GitHubApp {
 
 /**
  * Rechte der App: „Contents“ und „Workflows“, beide lesen und schreiben. Ohne „Workflows“ lehnt
- * GitHub jeden Push ab, der etwas unter `.github/workflows` ändert.
- *
- * `null`, solange die App nicht registriert ist. Dann bietet Mycel die eigene Anmeldung nicht an
- * und nutzt nur die von Git; unter Windows öffnet dafür der Git Credential Manager den Browser.
+ * GitHub jeden Push ab, der etwas unter `.github/workflows` ändert. „Enable Device Flow“ muss an
+ * sein, sonst gibt GitHub keinen Code für die Anmeldung aus.
  */
-export const GITHUB_APP: GitHubApp | null = null;
+export const GITHUB_APP: GitHubApp = { clientId: 'Iv23licKWEpbWTyJF5Hy', slug: 'mycel-sync' };
