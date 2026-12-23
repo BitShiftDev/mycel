@@ -12,14 +12,35 @@ const root = fileURLToPath(new URL('..', import.meta.url));
  * angular/electron/node: ob @angular/*, electron und Node-Builtins importiert werden dürfen.
  */
 const rules = {
-  'libs/core': { deps: [], angular: false, electron: false, node: false },
-  'libs/markdown': { deps: ['core'], angular: false, electron: false, node: false },
-  'libs/api-v2': { deps: ['core', 'markdown'], angular: false, electron: false, node: false },
-  'libs/compat-obsidian': { deps: ['api-v2'], angular: false, electron: false, node: false },
-  'libs/worker': { deps: ['core', 'markdown'], angular: false, electron: false, node: true },
+  'libs/i18n': { deps: [], angular: false, electron: false, node: false },
+  'libs/core': { deps: ['i18n'], angular: false, electron: false, node: false },
+  'libs/markdown': { deps: ['i18n', 'core'], angular: false, electron: false, node: false },
+  'libs/api-v2': {
+    deps: ['i18n', 'core', 'markdown'],
+    angular: false,
+    electron: false,
+    node: false,
+  },
+  'libs/compat-obsidian': {
+    deps: ['i18n', 'api-v2'],
+    angular: false,
+    electron: false,
+    node: false,
+  },
+  'libs/worker': {
+    deps: ['i18n', 'core', 'markdown'],
+    angular: false,
+    electron: false,
+    node: true,
+  },
   'libs/icons': { deps: [], angular: false, electron: false, node: false },
-  'libs/ui': { deps: ['core', 'api-v2', 'icons'], angular: true, electron: false, node: false },
-  'apps/desktop-main': { deps: ['core'], angular: false, electron: true, node: true },
+  'libs/ui': {
+    deps: ['i18n', 'core', 'api-v2', 'icons'],
+    angular: true,
+    electron: false,
+    node: false,
+  },
+  'apps/desktop-main': { deps: ['i18n', 'core'], angular: false, electron: true, node: true },
 };
 
 const nodeBuiltins = new Set(builtinModules);

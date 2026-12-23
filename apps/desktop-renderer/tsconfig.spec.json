@@ -3,11 +3,10 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "types": [
-      "vitest/globals"
-    ]
+    "types": ["vitest/globals"]
   },
   "include": [
+    "../../tools/testing/load-german.ts",
     "src/**/*.d.ts",
     "src/**/*.spec.ts",
     "src/**/*.testing.ts",

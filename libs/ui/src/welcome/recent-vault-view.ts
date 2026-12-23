@@ -1,4 +1,5 @@
 import type { RecentVault } from '@mycel/core';
+import { currentLanguage, formatDate, formatRelativeTime, t } from '@mycel/i18n';
 
 /** Wie viele Töne es für Vault-Avatare gibt: `--mycel-vault-tint-1` bis `-6` in `roles.css`. */
 export const VAULT_TINT_COUNT = 6;
@@ -30,13 +31,6 @@ export interface RecentVaultView {
 }
 
 /**
- * Was eine Karte mit fehlendem Ordner sagt: der Befund und der nächste Schritt in einem Satz
- * (Bauplan 9.1, Punkt 8; Fehler in Klartext mit nächstem Schritt).
- */
-export const MISSING_FOLDER_MESSAGE =
-  'Ordner nicht gefunden. Entfernen oder den Ordner wieder bereitstellen.';
-
-/**
  * Der Eintrag für einen Ordner, der aufgeht, aber nicht in der Liste steht (der Nutzer hat ihn
  * im Dialog gewählt): Name aus dem letzten Teil des Pfads, geöffnet „jetzt“.
  */
@@ -54,17 +48,16 @@ export interface RecentVaultContext {
   readonly now: number;
   /** Heimatordner des Nutzers; leer, solange unbekannt (dann bleibt der Pfad, wie er ist). */
   readonly home: string;
-  readonly locale?: string;
 }
 
 /**
  * Der erste Buchstabe oder die erste Ziffer des Namens in Großschrift; ein Name, der nur aus
  * Zeichen wie `.` oder `_` besteht, nimmt sein erstes Zeichen.
  */
-export function vaultInitial(name: string, locale = 'de'): string {
+export function vaultInitial(name: string): string {
   const trimmed = name.trim();
   const letter = /[\p{L}\p{N}]/u.exec(trimmed)?.[0] ?? Array.from(trimmed)[0];
-  return letter ? letter.toLocaleUpperCase(locale) : '?';
+  return letter ? letter.toLocaleUpperCase(currentLanguage()) : '?';
 }
 
 /** Wählt den Ton des Avatars aus dem Namen; derselbe Name hat immer denselben Ton. */
@@ -100,34 +93,30 @@ export function shortenPath(path: string, home: string, maxLength = PATH_MAX_LEN
  * „vor 2 Tagen“, „gestern“, „letzte Woche“: grob und ohne Sekundenzähler. Eine Uhr, die vor dem
  * Zeitpunkt steht (ein anderes Gerät, ein Zeitsprung), zählt als „gerade eben“.
  */
-export function describeOpened(openedAt: number, now: number, locale = 'de'): string {
+export function describeOpened(openedAt: number, now: number): string {
   const elapsed = now - openedAt;
-  if (elapsed < MINUTE) return 'gerade eben';
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  if (elapsed < HOUR) return format.format(-Math.floor(elapsed / MINUTE), 'minute');
-  if (elapsed < DAY) return format.format(-Math.floor(elapsed / HOUR), 'hour');
+  if (elapsed < MINUTE) return t('welcome.justNow');
+  if (elapsed < HOUR) return formatRelativeTime(-Math.floor(elapsed / MINUTE), 'minute');
+  if (elapsed < DAY) return formatRelativeTime(-Math.floor(elapsed / HOUR), 'hour');
   const days = Math.floor(elapsed / DAY);
-  if (days < 7) return format.format(-days, 'day');
-  if (days < 30) return format.format(-Math.floor(days / 7), 'week');
-  if (days < 365) return format.format(-Math.floor(days / 30), 'month');
-  return format.format(-Math.floor(days / 365), 'year');
+  if (days < 7) return formatRelativeTime(-days, 'day');
+  if (days < 30) return formatRelativeTime(-Math.floor(days / 7), 'week');
+  if (days < 365) return formatRelativeTime(-Math.floor(days / 30), 'month');
+  return formatRelativeTime(-Math.floor(days / 365), 'year');
 }
 
 export function describeRecentVault(
   vault: RecentVault,
-  { now, home, locale = 'de' }: RecentVaultContext,
+  { now, home }: RecentVaultContext,
 ): RecentVaultView {
   return {
     path: vault.path,
     name: vault.name,
-    initial: vaultInitial(vault.name, locale),
+    initial: vaultInitial(vault.name),
     tint: vaultTint(vault.name),
     shortPath: shortenPath(vault.path, home),
-    opened: describeOpened(vault.openedAt, now, locale),
-    openedExact: new Date(vault.openedAt).toLocaleString(locale, {
-      dateStyle: 'long',
-      timeStyle: 'short',
-    }),
+    opened: describeOpened(vault.openedAt, now),
+    openedExact: formatDate(vault.openedAt, { dateStyle: 'long', timeStyle: 'short' }),
     missing: vault.exists === false,
   };
 }

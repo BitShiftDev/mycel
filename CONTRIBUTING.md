@@ -41,6 +41,7 @@ apps/
   desktop-renderer/   Angular-App (zoneless): Shell, Standard-Theme, Web Worker
   desktop-e2e/        End-to-End-Tests mit Playwright (Electron)
 libs/
+  i18n/               Texte der Oberfläche je Sprache, Formate für Zahlen und Daten
   core/               Vault, Metadaten-Index, Workspace-Modell, Suche, Graph-Daten, Bases
   markdown/           Lezer-Grammatik, Live Preview, Renderer der Leseansicht
   api-v2/             eigene Plugin-API: Views, Editor, Dateibaum, Canvas, PDF, Dialoge
@@ -57,20 +58,21 @@ nur die Kompatibilitätsschicht darüber. Bibliotheken werden über `@mycel/<nam
 
 | Projekt | darf importieren | Angular | electron | Node |
 | --- | --- | --- | --- | --- |
-| `core` | – | nein | nein | nein |
-| `markdown` | core | nein | nein | nein |
-| `api-v2` | core, markdown | nein | nein | nein |
-| `compat-obsidian` | api-v2 | nein | nein | nein |
-| `worker` | core, markdown | nein | nein | ja |
+| `i18n` | – | nein | nein | nein |
+| `core` | i18n | nein | nein | nein |
+| `markdown` | i18n, core | nein | nein | nein |
+| `api-v2` | i18n, core, markdown | nein | nein | nein |
+| `compat-obsidian` | i18n, api-v2 | nein | nein | nein |
+| `worker` | i18n, core, markdown | nein | nein | ja |
 | `icons` | – | nein | nein | nein |
-| `ui` | core, api-v2, icons | ja | nein | nein |
-| `desktop-main` | core | nein | ja | ja |
+| `ui` | i18n, core, api-v2, icons | ja | nein | nein |
+| `desktop-main` | i18n, core | nein | ja | ja |
 
 Kommentare verweisen in der Form `(Bauplan 6.1, Schritt 3)` auf den internen Projektplan, der
 nicht im Repository liegt. Der Verweis nennt nur, aus welcher Überlegung eine Entscheidung stammt;
 das Warum steht im Kommentar selbst.
 
-Zwei Regeln, die leicht übersehen werden:
+Drei Regeln, die leicht übersehen werden:
 
 - **Angular rendert nie in DOM, das ein Plugin bekommt** (`containerEl`, Modal, Menü, Einstellungen
   …). Dort bleibt es reines DOM mit den Klassen, die Themes und Plugins erwarten.
@@ -78,6 +80,7 @@ Zwei Regeln, die leicht übersehen werden:
   `--radius-*`. Feste Werte stehen allein in den Paletten `theme/palette.css` (klassische Oberfläche)
   und `theme/waldboden.css` (neue Oberfläche) und in den mitgelieferten Farbthemes
   (`libs/api-v2/src/appearance/preset-themes.ts`); `npm run check` scheitert sonst.
+- **Texte der Oberfläche stehen in `libs/i18n`**, nicht im Code, siehe „Texte und Sprachen“.
 
 Die neue Oberfläche ordnet das DOM nur per CSS um (`apps/desktop-renderer/src/design.css`, Klasse
 `mycel-design` am `body`). Klassen und Aufbau von Workspace, Tabs und Ribbon-Leiste bleiben in beiden
@@ -91,6 +94,35 @@ von Ordnern öffnet `showFolder`, den Eingang `showInbox`, die Startansicht „H
 Karte `showMap`; alle gibt es nur in der neuen Oberfläche. Den Kalender zeigt dort `showCalendar`,
 klassisch steht er in einem eigenen Tab.
 
+## Texte und Sprachen
+
+Mycel wird schrittweise zweisprachig, Deutsch und Englisch. Jeder Bereich hat je Sprache eine Datei,
+etwa `libs/i18n/src/de/welcome.ts` und `libs/i18n/src/en/welcome.ts`. Deutsch ist die Vorlage: Fehlt
+ein Schlüssel auf Englisch, scheitert die Typprüfung. Der Code holt Texte mit `t()`:
+
+```ts
+import { formatDate, t } from '@mycel/i18n';
+
+t('welcome.open'); // Vault öffnen …
+t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
+```
+
+- **Mehrzahl** entscheidet die Sprache, nicht der Code: `notes_one: 'Eine Notiz'` und
+  `notes_other: '{{count, number}} Notizen'` ergeben `t('….notes', { count })`. `number` setzt die
+  Trennzeichen der Sprache.
+- **Zahlen, Daten und Sortierung** laufen über `formatNumber`, `formatDate`, `formatRelativeTime` und
+  `textComparer`, nie über ein festes `'de'`.
+- **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
+  beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
+- **Kommentare und Meldungen, die nur in der Konsole stehen**, bleiben deutsch.
+
+`npm run check:texts` zählt die Texte, die noch fest im Code stehen, und vergleicht sie je Datei mit
+`tools/texts-baseline.json`. Die Zahl darf nur sinken, neue Dateien beginnen bei null. Wer Texte
+umzieht, hält den neuen Stand mit `npm run texts:update` fest.
+
+Eine Sprachwahl gibt es erst, wenn alles übersetzt ist. Zum Testen startet Mycel mit
+`MYCEL_LANGUAGE=en npm run dev` auf Englisch.
+
 ## Befehle
 
 Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketmanager ist npm.
@@ -103,7 +135,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm test` | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer |
 | `npm run test:e2e` | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern) |
 | `npm run test:update` | zwei Pakete bauen und vom einen auf das andere aktualisieren (Linux, unter Windows nur in der CI) |
-| `npm run check` | Schichtgrenzen, Farbrollen, Radien, Icons, Typprüfung und alle Unit-Tests |
+| `npm run check` | Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typprüfung und alle Unit-Tests |
 | `npm run corpus` | die 100 meistgeladenen Community-Plugins laden und auswerten |
 | `npm run smoke` | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/` |
 | `npm run load` | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
@@ -265,7 +297,7 @@ neue Schlüssel mitbringt.
 npm run check
 ```
 
-Das prüft Schichtgrenzen, Farbrollen, Radien, Icons, Typen und alle Unit-Tests; für die
+Das prüft Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typen und alle Unit-Tests; für die
 Icon-Prüfung braucht es Python 3. Wer an Main-Prozess oder App-Start arbeitet, lässt zusätzlich
 `npm run test:e2e` laufen. Wer die Oberfläche sichtbar ändert, nimmt die Bilder neu auf.
 

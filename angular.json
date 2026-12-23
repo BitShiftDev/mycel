@@ -174,8 +174,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1.7MB"
+                  "maximumWarning": "200kB",
+                  "maximumError": "250kB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -183,7 +183,8 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "namedChunks": true
             },
             "development": {
               "optimization": false,
@@ -209,7 +210,8 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "include": ["**/*.spec.ts", "../../../libs/ui/src/**/*.spec.ts"],
-            "isolate": true
+            "isolate": true,
+            "setupFiles": ["tools/testing/load-german.ts"]
           }
         }
       }

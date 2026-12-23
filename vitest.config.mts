@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
  * Unit-Tests der Kern-Bibliotheken, des Main-Prozesses und der Werkzeuge. Angular-Code (Renderer,
  * libs/ui) testet `ng test`.
  */
-const libs = ['core', 'markdown', 'api-v2', 'compat-obsidian', 'worker', 'icons'];
+const libs = ['i18n', 'core', 'markdown', 'api-v2', 'compat-obsidian', 'worker', 'icons'];
 /** Eigene Einstiege, die nicht Teil der Barrel-Datei sind: Name → Ordner. */
 const subEntries = [
   ['api-v2/editor-tools', 'api-v2/src/editor-tools'],
@@ -35,5 +35,6 @@ export default defineConfig({
       'tools/**/*.spec.mjs',
     ],
     environment: 'node',
+    setupFiles: ['tools/testing/load-german.ts'],
   },
 });

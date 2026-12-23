@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, languageArgument, parseLanguage } from '@mycel/i18n';
 import { RESOURCE_SCHEME, SPELLCHECK_CHANNELS } from '@mycel/core';
 import {
   app,
@@ -69,6 +70,12 @@ const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
  */
 const updateCheckDefault = process.env['MYCEL_UPDATE_CHECK'];
 
+/**
+ * Sprache der Oberfläche. Bis alle Texte übersetzt sind, lässt sie sich nur zum Testen mit
+ * `MYCEL_LANGUAGE=en` umstellen.
+ */
+const language = parseLanguage(process.env['MYCEL_LANGUAGE']) ?? DEFAULT_LANGUAGE;
+
 /** Name, unter dem der Renderer Popout-Fenster öffnet (`POPOUT_NAME_PREFIX` in @mycel/ui). */
 const POPOUT_NAME_PREFIX = 'mycel-popout-';
 
@@ -122,6 +129,7 @@ function createMainWindow(): BrowserWindow {
       nodeIntegration: true,
       contextIsolation: false,
       sandbox: false,
+      additionalArguments: [languageArgument(language)],
     },
   });
 

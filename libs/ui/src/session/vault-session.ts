@@ -22,6 +22,7 @@ import {
   VaultSearch,
   WorkspaceLayout,
 } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { mycelIconEntries } from '@mycel/icons';
 import { conflictNotices } from './conflict-notices';
 import { CORE_PLUGINS } from './core-plugin';
@@ -139,7 +140,7 @@ export class VaultSession {
   ): Promise<void> {
     const bridge = this.bridge;
     if (!bridge) {
-      this.error.set('Vaults lassen sich nur in der Desktop-App öffnen.');
+      this.error.set(t('app.vaultsDesktopOnly'));
       return;
     }
     if (this.opening()) return;
@@ -151,7 +152,7 @@ export class VaultSession {
       this.openingPath.set(target);
       await this.switchTo(bridge, target, shell, mode === 'create');
     } catch (error) {
-      this.error.set(`Vault konnte nicht geöffnet werden: ${messageOf(error)}`);
+      this.error.set(t('app.vaultOpenFailed', { reason: messageOf(error) }));
     } finally {
       this.opening.set(false);
       this.openingPath.set(null);
@@ -241,13 +242,13 @@ export class VaultSession {
 
   private offerRestore(entry: RecentVault): void {
     if (!this.bridge?.restoreRecent) return;
-    showNotice(this.document, `„${entry.name}“ aus der Liste entfernt.`, {
+    showNotice(this.document, t('welcome.forgotten', { name: entry.name }), {
       duration: 12_000,
       action: {
-        label: 'Rückgängig',
+        label: t('app.undo'),
         run: () =>
           void this.restoreRecent(entry).catch((error: unknown) =>
-            this.error.set(`Eintrag nicht wiederhergestellt: ${messageOf(error)}`),
+            this.error.set(t('welcome.restoreFailed', { reason: messageOf(error) })),
           ),
       },
     });

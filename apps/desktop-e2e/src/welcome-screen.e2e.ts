@@ -13,7 +13,7 @@ const VAULTS = ['Pilzzucht', 'Studium', 'Archiv'].map((name, index) => ({
   openedAt: Date.now() - (index + 1) * DAY,
 }));
 
-async function startWithRecentList(): Promise<{
+async function startWithRecentList(env: Record<string, string> = {}): Promise<{
   app: ElectronApplication;
   window: Page;
   profile: string;
@@ -24,7 +24,7 @@ async function startWithRecentList(): Promise<{
     JSON.stringify({ version: 1, vaults: VAULTS }),
     'utf8',
   );
-  const app = await launchMycel(profile);
+  const app = await launchMycel(profile, env);
   const window = await app.firstWindow();
   await expect(window.locator('.mycel-recent-name')).toHaveCount(VAULTS.length);
   return { app, window, profile };
@@ -324,4 +324,66 @@ test('beim Start zeigt die Seite erst einen Platzhalter, dann die Karte des Vaul
     await rm(vault, { recursive: true, force: true });
     await rm(profile, { recursive: true, force: true });
   }
+});
+
+test.describe('auf Englisch', () => {
+  /** Umlaute, deutsche Anführungszeichen und Wörter, die im Englischen nicht vorkommen. */
+  const GERMAN = /[äöüßÄÖÜ„]|\b(?:der|und|nicht|wird|Ordner|Vor|Entfernen|gestern)\b/;
+
+  /** Alles, was die Seite sagt: sichtbarer Text, Tooltips und Beschriftungen für Screenreader. */
+  const said = (window: Page): Promise<string> =>
+    window
+      .locator('.app-container')
+      .evaluate((root) =>
+        [
+          root.textContent,
+          ...[...root.querySelectorAll('[title], [aria-label]')].flatMap((el) => [
+            el.getAttribute('title'),
+            el.getAttribute('aria-label'),
+          ]),
+        ].join('\n'),
+      );
+
+  test('steht der Erststart ganz auf Englisch', async () => {
+    const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-welcome-profile-'));
+    const app = await launchMycel(profile, { MYCEL_LANGUAGE: 'en' });
+    try {
+      const window = await app.firstWindow();
+      await expect(window.locator('.mycel-welcome-card-title')).toHaveText([
+        'Open vault …',
+        'Create new vault …',
+      ]);
+      await expect(window.locator('html')).toHaveAttribute('lang', 'en');
+      expect(await said(window)).not.toMatch(GERMAN);
+      // Die Sprache gilt auch nach dem Neuladen des Fensters.
+      await window.reload();
+      await expect(window.locator('.mycel-welcome-card-title').first()).toHaveText('Open vault …');
+    } finally {
+      await app.close();
+      await rm(profile, { recursive: true, force: true });
+    }
+  });
+
+  test('stehen Liste, Zeitangaben und Hinweise auf Englisch', async () => {
+    const { app, window, profile } = await startWithRecentList({ MYCEL_LANGUAGE: 'en' });
+    try {
+      await expect(window.locator('.mycel-recent-time').first()).toHaveText('yesterday');
+      await expect(window.locator('.mycel-recent-problem').first()).toContainText(
+        'Folder not found.',
+      );
+      expect(await said(window)).not.toMatch(GERMAN);
+
+      await window.getByRole('button', { name: 'Remove “Studium” from the list' }).click();
+      const notice = window.locator('.notice', { hasText: 'Removed “Studium” from the list.' });
+      await notice.getByRole('button', { name: 'Undo' }).click();
+      await expect(window.locator('.mycel-recent-name')).toHaveText([
+        'Pilzzucht',
+        'Studium',
+        'Archiv',
+      ]);
+    } finally {
+      await app.close();
+      await rm(profile, { recursive: true, force: true });
+    }
+  });
 });

@@ -14,9 +14,9 @@
     <!-- Beim Start unsichtbar, aber da, damit der Kopf beim Wechsel nicht springt. -->
     <p class="mycel-welcome-tagline" [class.is-quiet]="starting()">
       @if (hasRecent() || starting()) {
-        Willkommen zurück.
+        {{ t('welcome.back') }}
       } @else {
-        Deine Notizen bleiben Markdown-Dateien in einem Ordner, dem Vault.
+        {{ t('welcome.tagline') }}
       }
     </p>
   </header>
@@ -26,7 +26,7 @@
       [class.is-waiting]="waiting()"
       aria-labelledby="mycel-recent-title"
     >
-      <h2 id="mycel-recent-title">Zuletzt geöffnet</h2>
+      <h2 id="mycel-recent-title">{{ t('welcome.recent') }}</h2>
       <ul>
         @if (waiting()) {
           <li class="mycel-recent-item is-latest is-placeholder" aria-hidden="true">
@@ -71,7 +71,7 @@
                 <span class="mycel-recent-path">{{ vault.shortPath }}</span>
                 @if (vault.missing) {
                   <span class="mycel-recent-problem" [id]="'mycel-missing-' + index">{{
-                    missingMessage
+                    t('welcome.missingFolder')
                   }}</span>
                 }
               </span>
@@ -79,7 +79,7 @@
                 @if (vault.path === openingPath()) {
                   <!-- Gesagt wird es von der Region oben; hier nur zum Sehen. -->
                   <span class="mycel-recent-opening" aria-hidden="true"
-                    ><span class="mycel-recent-spinner"></span>Wird geöffnet …</span
+                    ><span class="mycel-recent-spinner"></span>{{ t('welcome.opening') }}</span
                   >
                 } @else {
                   <span class="mycel-recent-time" [attr.title]="vault.openedExact">{{
@@ -87,7 +87,8 @@
                   }}</span>
                   @if (first && !vault.missing) {
                     <span class="mycel-recent-cta"
-                      >Öffnen <span class="mycel-recent-cta-icon" myIcon="arrow-right"></span
+                      >{{ t('welcome.openRecent') }}
+                      <span class="mycel-recent-cta-icon" myIcon="arrow-right"></span
                     ></span>
                   }
                 }
@@ -97,14 +98,14 @@
               type="button"
               class="mycel-recent-forget"
               [attr.tabindex]="index === activeIndex() ? 0 : -1"
-              [attr.aria-label]="'„' + vault.name + '“ aus der Liste entfernen'"
-              [attr.title]="'Aus der Liste entfernen (der Ordner bleibt)'"
+              [attr.aria-label]="t('welcome.forgetNamed', { name: vault.name })"
+              [attr.title]="t('welcome.forgetHint')"
               [disabled]="opening()"
               (click)="drop(index)"
             >
               <span class="mycel-recent-forget-icon" myIcon="x"></span>
               @if (vault.missing) {
-                <span class="mycel-recent-forget-label">Entfernen</span>
+                <span class="mycel-recent-forget-label">{{ t('welcome.forget') }}</span>
               }
             </button>
           </li>
@@ -116,9 +117,11 @@
     @if (canOpen()) {
       @if (hasRecent()) {
         <div class="mycel-welcome-actions">
-          <button type="button" [disabled]="opening()" (click)="open.emit()">Vault öffnen …</button>
+          <button type="button" [disabled]="opening()" (click)="open.emit()">
+            {{ t('welcome.open') }}
+          </button>
           <button type="button" [disabled]="opening()" (click)="create.emit()">
-            Neuen Vault anlegen …
+            {{ t('welcome.create') }}
           </button>
         </div>
       } @else {
@@ -130,9 +133,9 @@
             (click)="open.emit()"
           >
             <span class="mycel-welcome-card-icon" myIcon="folder-open"></span>
-            <span class="mycel-welcome-card-title">Vault öffnen …</span>
+            <span class="mycel-welcome-card-title">{{ t('welcome.open') }}</span>
             <span class="mycel-welcome-card-text">
-              Ein Ordner mit Markdown-Dateien, auch ein bestehender Vault.
+              {{ t('welcome.openText') }}
             </span>
           </button>
           <button
@@ -142,18 +145,20 @@
             (click)="create.emit()"
           >
             <span class="mycel-welcome-card-icon" myIcon="folder-plus"></span>
-            <span class="mycel-welcome-card-title">Neuen Vault anlegen …</span>
-            <span class="mycel-welcome-card-text">Legt einen leeren Ordner an.</span>
+            <span class="mycel-welcome-card-title">{{ t('welcome.create') }}</span>
+            <span class="mycel-welcome-card-text">{{ t('welcome.createText') }}</span>
           </button>
         </div>
       }
     } @else {
-      <p class="mycel-welcome-hint">Vaults lassen sich nur in der Desktop-App öffnen.</p>
+      <p class="mycel-welcome-hint">{{ t('app.vaultsDesktopOnly') }}</p>
     }
     @if (!hasRecent()) {
       <ul class="mycel-welcome-facts">
         @for (fact of facts; track fact.icon) {
-          <li><span class="mycel-welcome-fact-icon" [myIcon]="fact.icon"></span>{{ fact.text }}</li>
+          <li>
+            <span class="mycel-welcome-fact-icon" [myIcon]="fact.icon"></span>{{ t(fact.key) }}
+          </li>
         }
       </ul>
     }

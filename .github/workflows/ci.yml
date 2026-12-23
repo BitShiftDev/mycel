@@ -52,7 +52,7 @@ jobs:
 
       - run: npm ci
 
-      # Schichtgrenzen, Farbrollen, Radien, Icons (Python 3 aus dem Runner, nur Standardbibliothek),
+      # Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons (Python 3 aus dem Runner, nur Standardbibliothek),
       # Typprüfung und alle Unit-Tests.
       - run: npm run check
 
