@@ -6,6 +6,7 @@ import {
   type LessonAssignment,
   type LessonPlan,
 } from '@mycel/core/lessons';
+import { t } from '@mycel/i18n';
 import { lessonNotePath } from './folder-content';
 
 /** In einem Wiki-Link nicht unterzubringen; Notizen heißen nie so, andere Dateien schon. */
@@ -33,9 +34,7 @@ export async function writeAssignment(
   const link = metadataCache.fileToLinktext(file, path, true);
   const broken = assignment && BREAKS_LINKS.exec(link)?.[0];
   if (broken) {
-    throw new Error(
-      `Der Name enthält „${broken}“, das in Links nicht geht. Benenne die Datei zuerst um.`,
-    );
+    throw new Error(t('folderPage.breaksLinks', { character: broken }));
   }
   const note = vault.getFile(path);
   const text = note

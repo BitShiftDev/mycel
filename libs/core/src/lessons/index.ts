@@ -22,8 +22,8 @@ export {
 export {
   assignInLessonNote,
   createLessonNote,
-  formatDay,
-  LESSON_NOTE_NAME,
+  LESSON_NOTE_NAMES,
+  newLessonNoteName,
   parseLessonNote,
   setLessonDates,
   type LessonAssignment,

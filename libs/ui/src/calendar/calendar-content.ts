@@ -1,5 +1,6 @@
 import type { VaultFile } from '@mycel/core';
 import type { AssignedKind, CalendarOccurrence, SubjectText } from '@mycel/core/calendar';
+import { formatDate, formatTime, formatTimeRange, t } from '@mycel/i18n';
 import { daysBetween, localDay, shortDay } from '../folder-page/folder-content';
 
 /** So viele Farbrollen `--mycel-calendar-…` gibt es. */
@@ -21,10 +22,10 @@ export interface EntrySubject extends Pick<NoteDate, 'folder' | 'lessonNotes'> {
 
 /** So heißen die Arten in der Oberfläche. */
 export const KIND_NAMES: Readonly<Record<AssignedKind, string>> = {
-  lesson: 'Vorlesung',
-  exam: 'Klausur',
-  submission: 'Abgabe',
-  other: 'Anderer Termin',
+  lesson: t('calendar.lecture'),
+  exam: t('calendar.exam'),
+  submission: t('calendar.submission'),
+  other: t('calendar.otherEvent'),
 };
 
 /** Ein Termin mit dem Kalender oder dem Fach, aus dem er stammt. */
@@ -100,47 +101,44 @@ export function byTime({ occurrence: a }: AgendaEntry, { occurrence: b }: Agenda
 
 /** „Dezember 2026“. */
 export function monthName(day: string): string {
-  return new Intl.DateTimeFormat('de', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(day),
-  );
+  return formatDate(new Date(day), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** „Mi., 23. Dez.“, dazu „heute“ und „morgen“. */
 export function dayTitle(
   day: string,
   today: string,
-): { readonly date: string; readonly hint: string } {
+): { readonly date: string; readonly hint: string; readonly isToday: boolean } {
   const days = daysBetween(today, day);
   return {
     date: shortDay(day, day, { weekday: true }),
-    hint: days === 0 ? 'Heute' : days === 1 ? 'Morgen' : '',
+    hint: days === 0 ? t('days.today') : days === 1 ? t('days.tomorrow') : '',
+    isToday: days === 0,
   };
-}
-
-export function clock(time: number): string {
-  return new Date(time).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' });
 }
 
 /** Die Zeit in der Zeile eines Tages: „18:00–21:15“, „ganztägig“ oder „bis 26. Dez.“. */
 export function timeText(occurrence: CalendarOccurrence, day: string): string {
   const { allDay, startDay, endDay, start, end } = occurrence;
-  if (allDay) return endDay > day ? `bis ${shortDay(endDay, day)}` : 'ganztägig';
-  if (startDay < day) return endDay > day ? `bis ${shortDay(endDay, day)}` : `bis ${clock(end)}`;
-  if (start === end) return clock(start);
+  const untilDay = t('calendar.until', { end: shortDay(endDay, day) });
+  if (allDay) return endDay > day ? untilDay : t('calendar.allDay');
+  if (startDay < day)
+    return endDay > day ? untilDay : t('calendar.until', { end: formatTime(end) });
+  if (start === end) return formatTime(start);
   // Bis in die Nacht reicht die Uhrzeit, bei mehreren Tagen zählt der letzte.
   return daysBetween(startDay, endDay) > 1
-    ? `${clock(start)} bis ${shortDay(endDay, day)}`
-    : `${clock(start)}–${clock(end)}`;
+    ? t('calendar.span', { start: formatTime(start), end: shortDay(endDay, day) })
+    : formatTimeRange(start, end);
 }
 
 /** Was in der Zeile vor dem Titel steht. Notizen kennen nur den Tag, dann steht dort die Art. */
 export function leadText({ note, occurrence }: AgendaEntry, day: string): string {
-  if (note) return note.kind === 'exam' ? 'Klausur' : 'Vorlesung';
+  if (note) return KIND_NAMES[note.kind];
   return timeText(occurrence, day);
 }
 
 export function titleText({ occurrence }: AgendaEntry): string {
-  return occurrence.title || 'Ohne Titel';
+  return occurrence.title || t('calendar.untitled');
 }
 
 /** Die ganze Angabe in den Einzelheiten: „Mi., 23. Dez. 2026, 18:00–21:15“. */
@@ -148,16 +146,25 @@ export function fullTimeText(occurrence: CalendarOccurrence): string {
   const { allDay, startDay, endDay, start, end } = occurrence;
   // Ein anderer Bezugstag zeigt das Jahr immer.
   const date = (day: string) => shortDay(day, '', { weekday: true });
-  if (allDay) return startDay === endDay ? date(startDay) : `${date(startDay)} bis ${date(endDay)}`;
-  if (start === end) return `${date(startDay)}, ${clock(start)}`;
+  if (allDay) {
+    return startDay === endDay
+      ? date(startDay)
+      : t('calendar.span', { start: date(startDay), end: date(endDay) });
+  }
+  if (start === end) return `${date(startDay)}, ${formatTime(start)}`;
   return startDay === endDay
-    ? `${date(startDay)}, ${clock(start)}–${clock(end)}`
-    : `${date(startDay)}, ${clock(start)} bis ${date(endDay)}, ${clock(end)}`;
+    ? `${date(startDay)}, ${formatTimeRange(start, end)}`
+    : t('calendar.span', {
+        start: `${date(startDay)}, ${formatTime(start)}`,
+        end: `${date(endDay)}, ${formatTime(end)}`,
+      });
 }
 
 /** Wann ein Abo zuletzt abgerufen wurde: „heute, 14:05“ oder „21. Dez., 09:30“. */
 export function checkedText(time: number | null, today: string): string {
   if (time === null) return '';
   const day = localDay(new Date(time));
-  return `${day === today ? 'heute' : shortDay(day, today)}, ${clock(time)}`;
+  return day === today
+    ? t('calendar.checkedToday', { time: formatTime(time) })
+    : `${shortDay(day, today)}, ${formatTime(time)}`;
 }

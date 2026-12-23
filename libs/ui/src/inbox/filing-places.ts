@@ -12,7 +12,13 @@ import {
   type FilingModule,
   type FilingPlaces,
 } from '@mycel/core/lessons';
-import { asMaterial, filesUnder, folderPlan, lessonNotePath } from '../folder-page/folder-content';
+import {
+  asMaterial,
+  filesUnder,
+  folderPlan,
+  isLessonNote,
+  lessonNotePath,
+} from '../folder-page/folder-content';
 
 const isMaterial = (file: VaultFile) => !isConflictCopy(file);
 
@@ -30,7 +36,7 @@ export interface FilingPlacesInput {
 export function lessonNotesStamp(vault: Vault): string {
   return vault
     .markdownFiles()
-    .filter((file) => file.parent && file.path === lessonNotePath(file.parent))
+    .filter(isLessonNote)
     .map(({ path, stat }) => `${path}:${stat.mtime}`)
     .join('\n');
 }

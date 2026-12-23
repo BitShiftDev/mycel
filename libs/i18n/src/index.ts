@@ -8,4 +8,13 @@ export {
   type Language,
 } from './language';
 export { currentLanguage, loadLanguage, t, type TextKey } from './texts';
-export { formatDate, formatNumber, formatRelativeTime, textComparer } from './format';
+export {
+  formatDate,
+  formatDateRange,
+  formatNumber,
+  formatRelativeTime,
+  formatTime,
+  formatTimeRange,
+  textComparer,
+} from './format';
+export { inEveryLanguage, newVaultWords, VAULT_WORDS, type VaultWords } from './vault-words';

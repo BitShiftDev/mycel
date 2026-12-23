@@ -1,0 +1,36 @@
+import type { de } from '../de';
+import type { TranslationOf } from '../translator';
+
+export const today: TranslationOf<typeof de>['today'] = {
+  openNotes: 'Open notes',
+  beginNotes: 'Start notes',
+  openScript: 'Open slides',
+  openFolder: 'Open folder',
+  noDates:
+    'Mycel does not know of any upcoming session yet. Import your timetable in the calendar and assign it to your courses. Or open a course, choose “Edit sessions” and enter lectures and the exam there.',
+  thought: 'Thought for the daily note',
+  thoughtExample: 'What is on your mind?',
+  keepThought: 'Save',
+  thoughtKept: 'Saved in “{{name}}”.',
+  thoughtFailed: 'Could not save the thought',
+  completeTask: 'Check off “{{task}}”',
+  taskDone: 'Completed “{{task}}”.',
+  taskFailed: 'Could not check off the task',
+  noteChanged: 'The note has just changed. Try again in a moment.',
+  allDone: 'All done.',
+  readingNotes: 'Mycel is still reading your notes.',
+  dailyNote: 'Daily note',
+  dailyNoteEmpty: 'There is nothing in it yet today.',
+  dailyNoteMissing: 'There is none for today yet.',
+  openDailyNote: 'Open daily note',
+  beginDailyNote: 'Start daily note',
+  dailyNoteFailed: 'Could not open the daily note',
+  exams: 'Exams',
+  examsAndSubmissions: 'Exams and submissions',
+  submission: 'Submission',
+  materialsComplete: 'Materials complete',
+  materialsMissing_one: '{{count, number}} item missing',
+  materialsMissing_other: '{{count, number}} items missing',
+  recent: 'Recently edited',
+  changedAt: '{{time}}',
+};

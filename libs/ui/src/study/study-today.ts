@@ -11,7 +11,8 @@ import {
 } from '@angular/core';
 import { getLinkpath } from '@mycel/api-v2';
 import { countCards, isStudyPlanPath, isStudyTask } from '@mycel/core/study';
-import { counted, daysBetween, shortDay } from '../folder-page/folder-content';
+import { t } from '@mycel/i18n';
+import { daysBetween, shortDay } from '../folder-page/folder-content';
 import { taskText, type OpenTask } from '../folder-page/open-tasks';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
@@ -57,6 +58,7 @@ export function isStudyUnit({ file, text }: OpenTask): boolean {
   encapsulation: ViewEncapsulation.None,
 })
 export class StudyToday {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly actions = inject(TodayActions);
@@ -82,11 +84,9 @@ export class StudyToday {
   protected readonly overdueLabel = computed(() => {
     const [first] = this.overdue();
     if (!first) return '';
-    const count = counted(this.overdue().length, 'frühere Einheit ist', 'frühere Einheiten sind');
+    const count = this.overdue().length;
     const day = shortDay(first.unit.day, this.today());
-    return this.overdue().length === 1
-      ? `${count} noch offen, vom ${day}`
-      : `${count} noch offen, die älteste vom ${day}`;
+    return t(count === 1 ? 'study.overdueOne' : 'study.overdueMany', { count, day });
   });
   /** Was noch offen ist, zusammengezählt. */
   protected readonly remaining = computed(() => {
@@ -94,7 +94,7 @@ export class StudyToday {
       (sum, { unit }) => sum + (unit.isDone ? 0 : (unit.minutes ?? 0)),
       0,
     );
-    return minutes === 0 ? '' : `noch ${duration(minutes)}`;
+    return minutes === 0 ? '' : t('study.timeLeft', { time: duration(minutes) });
   });
   /** Ersatz an einem freien Tag. */
   protected readonly emptyText = computed(() => {
@@ -103,23 +103,20 @@ export class StudyToday {
     const [next] = this.units()
       .filter(({ day, isDone }) => !isDone && day > today)
       .sort((a, b) => a.day.localeCompare(b.day));
-    if (!next) return 'Heute steht nichts im Lernplan, danach auch nicht mehr.';
-    const when =
-      daysBetween(today, next.day) === 1
-        ? 'morgen'
-        : `am ${shortDay(next.day, today, { weekday: true })}`;
+    if (!next) return t('study.nothingPlanned');
     const length = next.minutes === null ? '' : `, ${duration(next.minutes)}`;
-    return `Heute steht nichts im Lernplan. Weiter geht es ${when} mit ${next.module}${length}.`;
+    const unit = `${next.module}${length}`;
+    if (daysBetween(today, next.day) === 1) return t('study.nextTomorrow', { unit });
+    return t('study.nextOn', { day: shortDay(next.day, today, { weekday: true }), unit });
   });
 
   protected readonly cards = computed(() => {
     const questions = this.decks().flatMap((deck) => deck.cards.map(({ question }) => question));
     const { due, fresh } = countCards(questions, this.library.progress(), this.today());
-    if (due === 0 && fresh === 0)
-      return { text: 'Alle Karteikarten sind wiederholt.', open: false };
+    if (due === 0 && fresh === 0) return { text: t('study.allReviewed'), open: false };
     const parts = [
-      due > 0 ? counted(due, 'Karte ist fällig', 'Karten sind fällig') : '',
-      fresh > 0 ? `${fresh.toLocaleString('de')} noch nie abgefragt` : '',
+      due > 0 ? t('study.cardsDue', { count: due }) : '',
+      fresh > 0 ? t('study.neverStudied', { count: fresh }) : '',
     ];
     return { text: parts.filter(Boolean).join(', '), open: true };
   });

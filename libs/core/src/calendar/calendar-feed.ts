@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { comparableContent, readComponents } from './components';
 
 /**
@@ -10,13 +11,13 @@ export function feedUrl(input: string): string {
   try {
     url = new URL(input.trim().replace(/^webcals?:/i, 'https:'));
   } catch {
-    throw new Error('Das ist kein vollständiger Link. Er beginnt mit webcal:// oder https://.');
+    throw new Error(t('calendarErrors.incompleteLink'));
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new Error('Ein Kalender-Link beginnt mit webcal:// oder https://.');
+    throw new Error(t('calendarErrors.wrongLink'));
   }
   if (url.username || url.password) {
-    throw new Error('Links mit Benutzername und Passwort kann Mycel nicht abrufen.');
+    throw new Error(t('calendarErrors.linkWithPassword'));
   }
   url.hash = '';
   return url.href;
@@ -32,7 +33,7 @@ const ADDRESS_PROPERTIES = new Set(['source', 'url', 'x-original-url']);
 export function feedText(text: string, url: string): string {
   const address = url.replace(/^https?:\/\//, '');
   const calendars = readComponents(text);
-  if (calendars.length === 0) throw new Error('Das ist keine Kalenderdatei.');
+  if (calendars.length === 0) throw new Error(t('calendarErrors.noCalendar'));
   let removed = false;
   for (const calendar of calendars) {
     for (const property of [...calendar.getAllProperties()]) {

@@ -1,5 +1,6 @@
 import { Component, computed, input, output, ViewEncapsulation } from '@angular/core';
 import type { VaultFile } from '@mycel/core';
+import { formatDate, t } from '@mycel/i18n';
 import { longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
 import { CalendarChip, type EntryClick } from './calendar-chip';
@@ -30,6 +31,7 @@ const ONE_LINE_MINUTES = 45;
   host: { class: 'mycel-calendar-hours', '[style.--hours]': 'hours().to - hours().from' },
 })
 export class CalendarWeek {
+  protected readonly t = t;
   /** Irgendein Tag der Woche. */
   readonly day = input.required<string>();
   readonly today = input.required<string>();
@@ -59,7 +61,13 @@ export class CalendarWeek {
   protected readonly hours = computed(() => hoursOf(this.days().flatMap(({ blocks }) => blocks)));
   protected readonly hourLabels = computed(() => {
     const { from, to } = this.hours();
-    return Array.from({ length: to - from }, (_, index) => `${from + index}:00`.padStart(5, '0'));
+    return Array.from({ length: to - from }, (_, index) =>
+      // „08:00“, auf Englisch nur „8 AM“: Mehr passt nicht in die Spalte.
+      formatDate(Date.UTC(2000, 0, 1, from + index), {
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }).replace(/:00(?=\s[AP]M$)/, ''),
+    );
   });
   /** Wo die Linie für jetzt steht; `null` außerhalb der gezeigten Stunden. */
   protected readonly now = computed(() => {

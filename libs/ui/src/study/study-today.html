@@ -1,7 +1,7 @@
 @if (isShown()) {
   <section class="mycel-study" aria-labelledby="mycel-study-heading">
     <h2 id="mycel-study-heading">
-      Heute lernen
+      {{ t('study.heading') }}
       @if (remaining(); as time) {
         <small>{{ time }}</small>
       }
@@ -33,10 +33,12 @@
         <span>{{ cards().text }}</span>
         @if (cards().open) {
           <button type="button" class="mycel-today-button" (click)="quizDue()">
-            Karteikarten abfragen
+            {{ t('study.studyCards') }}
           </button>
         }
-        <button type="button" class="mycel-today-more" (click)="showDecks()">Alle Stapel</button>
+        <button type="button" class="mycel-today-more" (click)="showDecks()">
+          {{ t('study.allDecks') }}
+        </button>
       </div>
     }
   </section>
@@ -49,14 +51,14 @@
       type="checkbox"
       [checked]="row.unit.isDone"
       [disabled]="row.unit.isDone"
-      [attr.aria-label]="'Einheit „' + row.unit.module + '“ abhaken'"
+      [attr.aria-label]="t('study.completeUnit', { name: row.unit.module })"
       (change)="complete(row, box)"
     />
     <div>
       <button
         type="button"
         class="mycel-study-title"
-        title="Im Lernplan zeigen"
+        [title]="t('study.showInPlan')"
         (click)="openUnit(row, $event)"
         (auxclick)="openUnit(row, $event)"
       >
@@ -83,11 +85,7 @@
       </p>
       @if (row.decks.length > 0 && !row.unit.isDone) {
         <button type="button" class="mycel-today-button" (click)="quiz(row.decks)">
-          {{
-            row.decks.length === 1
-              ? 'Karteikarten dazu abfragen'
-              : row.decks.length + ' Stapel dazu abfragen'
-          }}
+          {{ t('study.studyRelated', { count: row.decks.length }) }}
         </button>
       }
     </div>

@@ -22,7 +22,7 @@ import {
 import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 import { offerUndo, showError } from '../workspace/offer-undo';
-import { asMaterial, counted, lessonNotePath } from './folder-content';
+import { asMaterial, lessonNotePath, lessonNoteTitle } from './folder-content';
 import { writeAssignment, type LessonNoteContext } from './lesson-assignment';
 
 interface Context extends LessonNoteContext {
@@ -51,7 +51,7 @@ export class FolderPageActions {
     event: MouseEvent,
   ): Promise<void> {
     const mode = Keymap.isModEvent(event);
-    return this.run('Die Notiz ließ sich nicht anlegen', async (context) => {
+    return this.run(t('folderPage.createFailed'), async (context) => {
       const { vault, workspace } = context;
       const subfolders = folder.children
         .filter((child) => child instanceof VaultFolder)
@@ -60,7 +60,7 @@ export class FolderPageActions {
       const parent = vault.getFolder(
         place.folder === '' ? folder.path : childPath(folder, place.folder),
       );
-      if (!parent) throw new Error(`Den Ordner „${place.folder}“ gibt es nicht mehr.`);
+      if (!parent) throw new Error(t('folderPage.folderGone', { name: place.folder }));
       const changes = new VaultChanges(vault, workspace);
       const note = await changes.create(availableChildPath(parent, place.name, '.md'), '');
       // Sagt der Name den Termin nicht, hält ihn `Termine.md` fest; sonst läge die Notiz gleich
@@ -77,7 +77,7 @@ export class FolderPageActions {
         await workspace.followFile(script.path);
       }
       focusEditor(await workspace.followFile(note.path, mode));
-      this.offerUndo(context, `„${note.basename}“ angelegt.`, changes);
+      this.offerUndo(context, t('folderPage.created', { name: note.basename }), changes);
     });
   }
 
@@ -88,17 +88,18 @@ export class FolderPageActions {
     file: VaultFile,
     assignment: LessonAssignment | null,
   ): Promise<void> {
-    return this.run('Die Datei ließ sich nicht zuordnen', async (context) => {
+    return this.run(t('folderPage.assignFailed'), async (context) => {
       const changes = new VaultChanges(context.vault, context.workspace);
       await writeAssignment(context, changes, folder, plan, file, assignment);
       if (changes.isEmpty) return;
-      const place =
+      const name = file.basename;
+      const message =
         assignment === null
-          ? 'wird wieder am Namen erkannt'
+          ? t('folderPage.recognizedAgain', { name })
           : assignment.number === null
-            ? 'gehört zu keinem Termin'
-            : `gehört zu Termin ${assignment.number}`;
-      this.offerUndo(context, `„${file.basename}“ ${place}.`, changes);
+            ? t('folderPage.belongsToNone', { name })
+            : t('folderPage.belongsTo', { name, number: assignment.number });
+      this.offerUndo(context, message, changes);
     });
   }
 
@@ -109,19 +110,20 @@ export class FolderPageActions {
     event: MouseEvent | KeyboardEvent,
   ): Promise<void> {
     const mode = Keymap.isModEvent(event);
-    return this.run('„Termine“ ließ sich nicht öffnen', async (context) => {
+    const name = lessonNoteTitle(folder);
+    return this.run(t('folderPage.openFailed', { name }), async (context) => {
       const { vault, workspace } = context;
       const path = lessonNotePath(folder);
       const changes = new VaultChanges(vault, workspace);
       if (!vault.getFile(path)) await changes.create(path, createLessonNote(plan?.lessons ?? []));
       await workspace.followFile(path, mode);
-      if (!changes.isEmpty) this.offerUndo(context, '„Termine“ angelegt.', changes);
+      if (!changes.isEmpty) this.offerUndo(context, t('folderPage.created', { name }), changes);
     });
   }
 
   /** Schreibt die Tage aus dem Kalender in `Termine.md`; vorher ändert der Kalender keine Notiz. */
   adoptDates(folder: VaultFolder, plan: LessonPlan): Promise<void> {
-    return this.run('Die Termine ließen sich nicht übernehmen', async (context) => {
+    return this.run(t('folderPage.adoptFailed'), async (context) => {
       const { vault, workspace } = context;
       const pending = plan.calendar?.pending;
       if (!pending) return;
@@ -134,13 +136,16 @@ export class FolderPageActions {
       const next = setLessonDates(text, pending);
       if (note) await changes.modify(note, next);
       else await changes.create(path, next);
-      const adopted = [
-        pending.rows.length > 0 ? counted(pending.rows.length, 'Termin', 'Termine') : '',
-        pending.exam === null ? '' : 'Klausur',
-      ];
+      const dates = t('folderPage.adoptedDates', { count: pending.rows.length });
+      const what =
+        pending.exam === null
+          ? dates
+          : pending.rows.length === 0
+            ? t('folderPage.adoptedExam')
+            : t('folderPage.adoptedBoth', { dates });
       this.offerUndo(
         context,
-        `In „Termine“ übernommen: ${adopted.filter(Boolean).join(' und ')}.`,
+        t('folderPage.adopted', { note: lessonNoteTitle(folder), what }),
         changes,
       );
     });
@@ -149,7 +154,7 @@ export class FolderPageActions {
   /** Eine leere Notiz „Unbenannt“ im Ordner, wie aus dem Dateibaum. */
   createUntitled(folder: VaultFolder, event: MouseEvent): Promise<void> {
     const mode = Keymap.isModEvent(event);
-    return this.run('Die Notiz ließ sich nicht anlegen', async ({ vault, workspace }) => {
+    return this.run(t('folderPage.createFailed'), async ({ vault, workspace }) => {
       const note = await vault.create(
         availableChildPath(folder, t('fileActions.untitled'), '.md'),
         '',

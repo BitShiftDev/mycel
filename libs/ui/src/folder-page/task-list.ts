@@ -1,6 +1,7 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import { Menu, showNotice } from '@mycel/api-v2';
 import type { VaultFile, VaultFolder } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 import { showError } from '../workspace/offer-undo';
 import {
@@ -88,20 +89,20 @@ export class TaskList {
     const { file } = task;
     const menu = new Menu(workbench.icons);
     menu.addItem({
-      title: `Aufgaben aus „${file.basename}“ ausblenden`,
+      title: t('openTasks.hideFromNote', { name: file.basename }),
       icon: 'eye-off',
       onClick: () => void this.exclude(file),
     });
     const { parent } = file;
     if (parent && parent.path !== '/') {
       menu.addItem({
-        title: `Aufgaben im Ordner „${parent.name}“ ausblenden`,
+        title: t('openTasks.hideInFolder', { name: parent.name }),
         icon: 'eye-off',
         onClick: () => void this.exclude(parent),
       });
     }
     menu.addSeparator().addItem({
-      title: 'Ausgeblendetes verwalten',
+      title: t('openTasks.manageHidden'),
       icon: 'settings',
       onClick: () => workbench.settingsDialog?.open(TASKS_CONFIG_ID),
     });
@@ -116,14 +117,12 @@ export class TaskList {
     const save = (excluded: readonly string[]) =>
       config
         .updatePluginOptions(TASKS_CONFIG_ID, { excluded })
-        .catch((error: unknown) =>
-          showError(document, 'Die Einstellung ließ sich nicht speichern', error),
-        );
+        .catch((error: unknown) => showError(document, t('openTasks.saveFailed'), error));
     // Mit `/` ist der Eintrag ein Pfad und trifft nichts, was nur ähnlich heißt.
     await save([...before, path.includes('/') ? path : `/${path}`]);
-    showNotice(document, `Aufgaben aus „${name}“ sind ausgeblendet.`, {
+    showNotice(document, t('openTasks.hidden', { name }), {
       duration: UNDO_MS,
-      action: { label: 'Rückgängig', run: () => void save(before) },
+      action: { label: t('common.undo'), run: () => void save(before) },
     });
   }
 }

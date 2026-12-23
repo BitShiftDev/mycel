@@ -1,5 +1,6 @@
 import type { VaultFile } from '@mycel/core';
 import type { CalendarDate, FilingModule, Lesson, LessonPlan } from '@mycel/core/lessons';
+import { formatDate, t } from '@mycel/i18n';
 import { daysBetween, shortDay } from '../folder-page/folder-content';
 import { taskText } from '../folder-page/open-tasks';
 
@@ -80,25 +81,25 @@ export function nextExams(modules: readonly PlannedModule[], today: string): Nex
 /** „heute“, „morgen“, „in 9 Tagen“. */
 export function daysUntil(day: string, today: string): string {
   const days = daysBetween(today, day);
-  if (days === 0) return 'heute';
-  return days === 1 ? 'morgen' : `in ${days} Tagen`;
+  if (days === 0) return t('days.todayInText');
+  return days === 1 ? t('days.tomorrowInText') : t('days.inDays', { count: days });
 }
 
 /** Wann die Vorlesung ist: „Heute“, „Morgen“, sonst „Mi., 9. Dez.“. */
 export function lessonDay(day: string, today: string): string {
   const days = daysBetween(today, day);
-  if (days === 0) return 'Heute';
-  return days === 1 ? 'Morgen' : shortDay(day, today, { weekday: true });
+  if (days === 0) return t('days.today');
+  return days === 1 ? t('days.tomorrow') : shortDay(day, today, { weekday: true });
 }
 
 /** „Mittwoch, 2. Dezember“. */
 export function dayHeading(day: string): string {
-  return new Intl.DateTimeFormat('de', {
+  return formatDate(new Date(day), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
-  }).format(new Date(day));
+  });
 }
 
 /** Zuletzt geänderte Dateien, neueste zuerst. */

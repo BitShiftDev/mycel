@@ -1,4 +1,5 @@
 import type { Injector } from '@angular/core';
+import { t } from '@mycel/i18n';
 import { openSingleTab } from '../workspace/open-single-tab';
 import { showError } from '../workspace/offer-undo';
 import { VaultSession } from '../session/vault-session';
@@ -19,6 +20,6 @@ export async function openFlashcards(
   try {
     await openSingleTab(workspace, FLASHCARDS_VIEW_TYPE);
   } catch (error) {
-    showError(workbench.document, 'Die Karteikarten ließen sich nicht öffnen', error);
+    showError(workbench.document, t('study.openFailed'), error);
   }
 }

@@ -1,5 +1,5 @@
 import type { VaultFile } from '@mycel/core';
-import { counted, daysBetween, fileType, localDay, longDay, shortDay } from './folder-content';
+import { daysBetween, fileType, localDay, longDay, shortDay } from './folder-content';
 
 describe('folder-content', () => {
   it('nennt Tage kurz und lang, mit Jahr nur in einem anderen', () => {
@@ -14,9 +14,7 @@ describe('folder-content', () => {
     expect(daysBetween('2026-10-26', '2026-10-24')).toBe(-2);
   });
 
-  it('beschriftet Anzahl und Dateityp', () => {
-    expect(counted(1, 'Datei', 'Dateien')).toBe('1 Datei');
-    expect(counted(1200, 'Datei', 'Dateien')).toBe('1.200 Dateien');
+  it('beschriftet den Dateityp', () => {
     expect([fileType('md'), fileType('pdf'), fileType('')]).toEqual(['Notiz', 'PDF', 'Datei']);
   });
 });

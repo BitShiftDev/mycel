@@ -24,6 +24,8 @@ describe('parseStudyPlan', () => {
     ['**2026-12-29 · 1,5 h** — X', 90, ''],
     ['**2026-12-29** — X', null, ''],
     ['29.12.2026, 45 min — X', 45, ''],
+    ['**2026-12-29 (Tue) · 1.5 hours** — X', 90, ''],
+    ['**2026-12-24, Thursday · 45 minutes** — X', 45, ''],
   ])('versteht %s', (task, minutes, detail) => {
     expect(parseStudyPlan(`- [ ] ${task}`)).toMatchObject([{ minutes, detail, content: 'X' }]);
   });
@@ -56,6 +58,9 @@ it('findet Lernpläne außerhalb des Archivs', () => {
   expect(isStudyPlanPath('IT/_Archiv/Lernplan IT.md')).toBe(false);
   expect(isStudyPlanPath('IT/Lernplanung.md')).toBe(false);
   expect(isStudyPlanPath('IT/Mein Lernplan.md')).toBe(false);
+  expect(isStudyPlanPath('IT/Exam/Study plan IT.md')).toBe(true);
+  expect(isStudyPlanPath('IT/Archive/Study plan IT.md')).toBe(false);
+  expect(isStudyPlanPath('IT/Study planning.md')).toBe(false);
 });
 
 it('findet Karteikarten nach Name und Ordner', () => {
@@ -64,6 +69,9 @@ it('findet Karteikarten nach Name und Ordner', () => {
   expect(isDeckPath('IT/Karteikarten/Alt/Termin 01.md')).toBe(false);
   expect(isDeckPath('_Archiv/Karteikarten 1.md')).toBe(false);
   expect(isDeckPath('IT/Karteikasten.html')).toBe(false);
+  expect(isDeckPath('IT/Flashcards 1.csv')).toBe(true);
+  expect(isDeckPath('IT/Flashcards/Session 01.md')).toBe(true);
+  expect(isDeckPath('Archive/Flashcards 1.md')).toBe(false);
 });
 
 it('nimmt neben einer Notiz ihr CSV nicht noch einmal', () => {

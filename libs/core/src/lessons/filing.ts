@@ -1,5 +1,5 @@
+import { formatDate, t } from '@mycel/i18n';
 import type { LessonPlan } from './lesson-plan';
-import { formatDay } from './lesson-note';
 import {
   isMaterialFolder,
   kindOfName,
@@ -80,7 +80,9 @@ const NO_CLUE = new Set(
     'und oder der die das den dem des ein eine von vom fuer mit zum zur aus auf bei the and for ' +
     'with from neu alt final kopie copy scan datei dokument document download image img bild ' +
     'fom pdf version stand beispiel beispiele einfuehrung grundlagen daten system systeme ' +
-    'uebungsaufgaben aufgaben aufgabe loesung loesungen'
+    'uebungsaufgaben aufgaben aufgabe loesung loesungen ' +
+    'example examples introduction basics exercise exercises solution solutions chapter unit part ' +
+    'session lesson'
   ).split(' '),
 );
 
@@ -282,7 +284,9 @@ export function prepareFiling(places: FilingPlaces): (file: FileName) => FilingS
           number: null,
           needsEntry: false,
           reasons: [
-            alike ? `Heißt wie „${alike.example}“ dort.` : `„${folder.name}“ passt zum Dateinamen.`,
+            alike
+              ? t('lessons.namedLike', { name: alike.example })
+              : t('lessons.nameFits', { name: folder.name }),
           ],
         },
       });
@@ -343,12 +347,12 @@ function rateModule(
     nameWords.reduce((sum, word) => sum + mention(words, word), 0) / Math.max(1, nameWords.length);
   if (share >= 0.5) {
     score += 3 + 3 * share;
-    reasons.push(`„${module.name}“ passt zum Dateinamen.`);
+    reasons.push(t('lessons.nameFits', { name: module.name }));
   } else {
     const shorthand = [...words].find(([word]) => shorthands.has(word) && spread.get(word) === 1);
     if (shorthand) {
       score += 5;
-      reasons.push(`„${shorthand[1]}“ steht dort auch in anderen Dateinamen.`);
+      reasons.push(t('lessons.wordInNames', { word: shorthand[1] }));
     }
   }
 
@@ -357,7 +361,8 @@ function rateModule(
   const example = alike.find((other) => other.file.extension === file.extension);
   if (example) {
     score += alike.length > 1 ? 3 : 2;
-    if (reasons.length === 0) reasons.push(`Heißt wie „${fullName(example.file)}“ dort.`);
+    if (reasons.length === 0)
+      reasons.push(t('lessons.namedLike', { name: fullName(example.file) }));
   }
 
   const said = lessonNumberIn(file.basename);
@@ -373,9 +378,9 @@ function rateModule(
     const [only] = topic.numbers;
     if (said === null && topic.numbers.size === 1) number = only!;
     if (number !== null && topic.numbers.has(number)) {
-      reasons.push(`„${topic.word}“ ist das Thema von Termin ${number}.`);
+      reasons.push(t('lessons.topicOfSession', { word: topic.word, number }));
     } else if (reasons.length === 0) {
-      reasons.push(`„${topic.word}“ kommt dort als Thema vor.`);
+      reasons.push(t('lessons.topicKnown', { word: topic.word }));
     }
   }
 
@@ -385,7 +390,10 @@ function rateModule(
     // Was für eine Datei es ist, muss der Name dazusagen: Ein Scan vom selben Tag kann alles sein.
     score += kindOfName(file.basename, file.extension) === null ? 2 : 3;
     number ??= onDay;
-    if (number === onDay) reasons.push(`Der ${formatDay(day)} ist der Tag von Termin ${onDay}.`);
+    if (number === onDay) {
+      const date = formatDate(new Date(day), { dateStyle: 'medium', timeZone: 'UTC' });
+      reasons.push(t('lessons.dayOfSession', { day: date, number: onDay }));
+    }
   }
   if (score === 0) return null;
 

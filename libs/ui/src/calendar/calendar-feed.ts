@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { HTTP_CHANNELS, type HttpResponse, type IpcInvoke } from '@mycel/core';
 
 const TIMEOUT_MS = 30_000;
@@ -25,20 +26,20 @@ export async function fetchFeed(invoke: IpcInvoke, url: string): Promise<string>
     const isCertificate = error instanceof Error && error.message.includes('ERR_CERT_');
     throw new Error(
       isCertificate
-        ? `Die Verbindung zu ${host} ist nicht sicher, das Zertifikat ist ungültig.`
-        : `Keine Verbindung zu ${host}.`,
+        ? t('calendarErrors.badCertificate', { host })
+        : t('calendarErrors.noConnection', { host }),
     );
   } finally {
     clearTimeout(timer);
   }
-  if (!response) throw new Error(`${host} antwortet nicht.`);
+  if (!response) throw new Error(t('calendarErrors.noAnswer', { host }));
   const { status, body } = response;
   if (status === 401 || status === 403) {
-    throw new Error(`${host} verweigert den Zugriff. Vielleicht gilt der Link nicht mehr.`);
+    throw new Error(t('calendarErrors.refused', { host }));
   }
   if (status === 404 || status === 410) {
-    throw new Error(`${host} kennt diesen Kalender nicht. Vielleicht gilt der Link nicht mehr.`);
+    throw new Error(t('calendarErrors.unknownCalendar', { host }));
   }
-  if (status >= 400) throw new Error(`${host} meldet einen Fehler (${status}).`);
+  if (status >= 400) throw new Error(t('calendarErrors.serverError', { host, status }));
   return new TextDecoder().decode(body);
 }

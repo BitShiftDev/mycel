@@ -1,6 +1,7 @@
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { dailyNoteSettingsFromJson, getDailyNote } from '@mycel/api-v2';
 import type { VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import moment from 'moment';
 import { DAILY_NOTES_ID } from '../daily-notes/daily-notes-plugin';
 import { collectPlaces, lessonNotesStamp } from '../inbox/filing-places';
@@ -93,7 +94,13 @@ export function noteEntries(modules: readonly PlannedModule[]): AgendaEntry[] {
         ? []
         : [
             noteEntry(
-              { day: date, title: name, topic: `Termin ${number}${topic ? `: ${topic}` : ''}` },
+              {
+                day: date,
+                title: name,
+                topic: topic
+                  ? t('lessons.sessionNamed', { number, topic })
+                  : t('lessons.session', { number }),
+              },
               `${folder}|${number}`,
               { kind: 'lesson', folder, lessonNotes: files.notes[0]?.path ?? null },
             ),

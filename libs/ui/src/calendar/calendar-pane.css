@@ -247,6 +247,11 @@
   padding-inline-start: 12px;
   border-inline-start: 3px solid var(--mycel-calendar-color);
   font-variant-numeric: tabular-nums;
+
+  /* Platz für „10:00 AM–12:30 PM“. */
+  &:lang(en) {
+    width: 172px;
+  }
 }
 
 .mycel-calendar-text {
@@ -357,7 +362,8 @@
     gap: 0;
   }
 
-  .mycel-calendar-time {
+  .mycel-calendar-time,
+  .mycel-calendar-time:lang(en) {
     width: auto;
   }
 

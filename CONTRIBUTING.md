@@ -110,8 +110,12 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
 - **Mehrzahl** entscheidet die Sprache, nicht der Code: `notes_one: 'Eine Notiz'` und
   `notes_other: '{{count, number}} Notizen'` ergeben `t('….notes', { count })`. `number` setzt die
   Trennzeichen der Sprache.
-- **Zahlen, Daten und Sortierung** laufen über `formatNumber`, `formatDate`, `formatRelativeTime` und
-  `textComparer`, nie über ein festes `'de'`.
+- **Zahlen, Daten und Sortierung** laufen über `formatNumber`, `formatDate`, `formatTime`,
+  `formatRelativeTime` und `textComparer`, nie über ein festes `'de'`.
+- **Wörter, die im Vault stehen**, etwa `Termine.md`, der Ordner „Eingang“ oder die Eigenschaft
+  `klausur`, sind Daten und stehen in `vault-words.ts`. Mycel liest sie in allen Sprachen, egal
+  welche die Oberfläche hat, schreibt in der Sprache weiter, die schon da ist, und benennt nichts um.
+  Nur Neues folgt der Oberfläche (`newVaultWords()`).
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
 - **In `libs/core`, `libs/markdown` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden

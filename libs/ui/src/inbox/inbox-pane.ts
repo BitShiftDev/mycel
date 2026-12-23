@@ -10,21 +10,21 @@ import {
 import { Menu } from '@mycel/api-v2';
 import type { VaultFile } from '@mycel/core';
 import { prepareFiling, type FilingSuggestion, type LessonPlan } from '@mycel/core/lessons';
+import { formatNumber, newVaultWords, t } from '@mycel/i18n';
 import { SubjectCalendar } from '../calendar/subject-calendar';
 import {
-  counted,
   fileIcon,
   filesUnder,
   KIND_NAMES,
-  lessonNotePath,
+  lessonNoteTitle,
   localDay,
 } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
-import { collectPlaces } from './filing-places';
+import { collectPlaces, lessonNotesStamp } from './filing-places';
 import { InboxActions, targetPath, type Filing } from './inbox-actions';
-import { findInboxFolder, INBOX_FOLDER_NAME } from './inbox-folder';
+import { findInboxFolder } from './inbox-folder';
 import { carriesFiles, droppedFiles } from './dropped-files';
 
 /** Längere Listen zeigen den Rest erst auf Wunsch. */
@@ -68,6 +68,7 @@ interface Places {
   host: { class: 'mycel-inbox' },
 })
 export class InboxPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly actions = inject(InboxActions);
@@ -84,7 +85,9 @@ export class InboxPane {
     const vault = this.session.vault();
     return vault ? findInboxFolder(vault) : null;
   });
-  protected readonly folderName = computed(() => this.folder()?.name ?? INBOX_FOLDER_NAME);
+  protected readonly folderName = computed(
+    () => this.folder()?.name ?? newVaultWords().inboxFolder,
+  );
 
   /** Auch Dateien, die der Dateibaum ausblendet: Im Eingang soll nichts liegen bleiben. */
   private readonly files = computed(() => {
@@ -101,7 +104,7 @@ export class InboxPane {
     this.showsAll() ? this.allRows() : this.allRows().slice(0, MAX_ROWS),
   );
   protected readonly hiddenCount = computed(() => this.allRows().length - this.rows().length);
-  protected readonly countText = computed(() => counted(this.files().length, 'Datei', 'Dateien'));
+  protected readonly countText = computed(() => t('inbox.files', { count: this.files().length }));
   /** Nur sichtbare Zeilen: Niemand soll Vorschläge annehmen, die er nicht gesehen hat. */
   protected readonly suggested = computed(() => this.rows().flatMap(({ filing }) => filing ?? []));
 
@@ -110,11 +113,7 @@ export class InboxPane {
     this.session.treeVersion();
     this.session.metadataVersion();
     const vault = this.session.vault();
-    if (!vault || this.files().length === 0) return '';
-    const notes = vault
-      .markdownFiles()
-      .filter((file) => file.parent && file.path === lessonNotePath(file.parent));
-    return notes.map(({ path, stat }) => `${path}:${stat.mtime}`).join('\n');
+    return vault && this.files().length > 0 ? lessonNotesStamp(vault) : '';
   });
 
   constructor() {
@@ -227,11 +226,12 @@ export class InboxPane {
         ? nameOf(folder.path)
         : [
             nameOf(module),
-            number === null ? '' : `Termin ${number}`,
+            number === null ? '' : t('lessons.session', { number }),
             kind ? KIND_NAMES[kind] : folder.path === module ? '' : nameOf(folder.path),
           ]
             .filter(Boolean)
             .join(', ');
+    const course = module === null ? null : this.session.vault()?.getFolder(module);
     const target = targetPath(folder, file);
     const newName = target.slice(target.lastIndexOf('/') + 1);
     return {
@@ -239,8 +239,8 @@ export class InboxPane {
       path: folder.path === label || folder.path === '/' ? '' : folder.path.replaceAll('/', ' / '),
       notes: [
         reasons.join(' '),
-        needsEntry ? 'Mycel trägt den Termin in die Notiz „Termine“ ein.' : '',
-        newName === file.name ? '' : `Den Namen gibt es dort schon, die Datei heißt „${newName}“.`,
+        needsEntry && course ? t('inbox.addsSession', { note: lessonNoteTitle(course) }) : '',
+        newName === file.name ? '' : t('inbox.nameTaken', { name: newName }),
       ].filter(Boolean),
     };
   }
@@ -250,5 +250,5 @@ export class InboxPane {
 function sizeText(bytes: number): string {
   const [value, unit] = bytes >= 1e6 ? [bytes / 1e6, 'MB'] : [Math.max(1, bytes / 1e3), 'KB'];
   const digits = unit === 'MB' && value < 100 ? 1 : 0;
-  return `${value.toLocaleString('de', { maximumFractionDigits: digits })} ${unit}`;
+  return `${formatNumber(value, { maximumFractionDigits: digits })} ${unit}`;
 }

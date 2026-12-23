@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { CachedMetadata, MetadataCache, Vault, VaultConfig, VaultFile } from '@mycel/core';
 
 /** Eine offene Aufgabe (`- [ ]`) in einer Notiz. */
@@ -13,7 +14,9 @@ export interface OpenTask {
 
 /** Aufgaben einer Fälligkeit, in der Reihenfolge, in der man sie angeht. */
 export interface TaskGroup {
-  readonly name: 'Überfällig' | 'Heute' | 'Demnächst' | 'Ohne Datum';
+  readonly kind: 'overdue' | 'today' | 'upcoming' | 'undated';
+  /** Überschrift in der Sprache der Oberfläche. */
+  readonly name: string;
   readonly tasks: readonly OpenTask[];
 }
 
@@ -28,11 +31,11 @@ export const DEFAULT_EXCLUDED: readonly string[] = ['_Archiv', 'Feynman-Aufträg
 /** Wie viele Notizen gleichzeitig gelesen werden. */
 const BATCH = 16;
 /** Wie viele Aufgaben je Gruppe zuerst zu sehen sind; der Rest kommt auf Wunsch. */
-const FIRST: Readonly<Record<TaskGroup['name'], number>> = {
-  Überfällig: 3,
-  Heute: 8,
-  Demnächst: 4,
-  'Ohne Datum': 6,
+const FIRST: Readonly<Record<TaskGroup['kind'], number>> = {
+  overdue: 3,
+  today: 8,
+  upcoming: 4,
+  undated: 6,
 };
 /** Ohne Datum je Notiz nur wenige: Eine lange Checkliste verdeckte sonst alle anderen. */
 const FIRST_PER_NOTE = 3;
@@ -49,14 +52,14 @@ export function taskText(source: string): string {
     .trim();
 }
 
-const DAY = String.raw`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)[a-zäöü]*[.,]*\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4})(?!\d)`;
-/** Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“. */
+const DAY = String.raw`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So|Tue|Wed|Thu|Sun)[a-zäöü]*[.,]*\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4})(?!\d)`;
+/** Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“ oder „by“. */
 const DUE = [
   new RegExp(`📅\\s*${DAY}`, 'u'),
   new RegExp(`\\bdue::\\s*${DAY}`, 'iu'),
   new RegExp(`^${DAY}`, 'u'),
   new RegExp(
-    `(?:^|[^\\p{L}])(?:bis|fällig|Frist|Abgabe)(?:\\s+(?:spätestens|zum|am))*:?\\s+${DAY}`,
+    `(?:^|[^\\p{L}])(?:bis|fällig|Frist|Abgabe|by|due|until|deadline)(?:\\s+(?:spätestens|zum|am|by|on))*:?\\s+${DAY}`,
     'iu',
   ),
 ];
@@ -158,10 +161,22 @@ export function groupTasks(tasks: readonly OpenTask[], today: string): TaskGroup
     .filter((task): task is OpenTask & { readonly due: string } => task.due !== null)
     .sort((a, b) => a.due.localeCompare(b.due));
   const groups: TaskGroup[] = [
-    { name: 'Überfällig', tasks: dated.filter(({ due }) => due < today).reverse() },
-    { name: 'Heute', tasks: dated.filter(({ due }) => due === today) },
-    { name: 'Demnächst', tasks: dated.filter(({ due }) => due > today) },
-    { name: 'Ohne Datum', tasks: tasks.filter(({ due }) => due === null) },
+    {
+      kind: 'overdue',
+      name: t('openTasks.overdue'),
+      tasks: dated.filter(({ due }) => due < today).reverse(),
+    },
+    { kind: 'today', name: t('openTasks.today'), tasks: dated.filter(({ due }) => due === today) },
+    {
+      kind: 'upcoming',
+      name: t('openTasks.upcoming'),
+      tasks: dated.filter(({ due }) => due > today),
+    },
+    {
+      kind: 'undated',
+      name: t('openTasks.undated'),
+      tasks: tasks.filter(({ due }) => due === null),
+    },
   ];
   return groups.filter((group) => group.tasks.length > 0);
 }
@@ -171,11 +186,12 @@ export function shownTasks(
   groups: readonly TaskGroup[],
   extra: number,
 ): { readonly groups: readonly TaskGroup[]; readonly more: number } {
-  const shown = groups.map(({ name, tasks }) => ({
+  const shown = groups.map(({ kind, name, tasks }) => ({
+    kind,
     name,
-    tasks: (name === 'Ohne Datum' && extra === 0 ? fewPerNote(tasks) : tasks).slice(
+    tasks: (kind === 'undated' && extra === 0 ? fewPerNote(tasks) : tasks).slice(
       0,
-      FIRST[name] + extra,
+      FIRST[kind] + extra,
     ),
   }));
   const count = (all: readonly TaskGroup[]) =>

@@ -7,7 +7,8 @@ import {
   output,
   ViewEncapsulation,
 } from '@angular/core';
-import { clock, fullTimeText, leadText, titleText, type AgendaEntry } from './calendar-content';
+import { formatTime, t } from '@mycel/i18n';
+import { fullTimeText, leadText, titleText, type AgendaEntry } from './calendar-content';
 
 /** Ein Klick auf einen Termin, mit dem Knopf, neben dem seine Einzelheiten stehen sollen. */
 export interface EntryClick {
@@ -55,7 +56,7 @@ export class CalendarChip {
     const entry = this.entry();
     const { allDay, startDay, start } = entry.occurrence;
     if (allDay && !entry.note) return '';
-    return allDay || this.size() === 'wide' ? leadText(entry, startDay) : clock(start);
+    return allDay || this.size() === 'wide' ? leadText(entry, startDay) : formatTime(start);
   });
   /** Der Titel passt oft nicht ganz hinein; so steht er auch im Tooltip. */
   protected readonly label = computed(() => {
@@ -63,7 +64,7 @@ export class CalendarChip {
     const { occurrence, note } = entry;
     return [
       note ? `${leadText(entry, occurrence.startDay)} ${this.title()}` : this.title(),
-      occurrence.cancelled ? 'abgesagt' : '',
+      occurrence.cancelled ? t('calendar.cancelledInText') : '',
       fullTimeText(occurrence),
       occurrence.location,
     ]

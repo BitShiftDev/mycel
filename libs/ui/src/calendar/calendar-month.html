@@ -16,14 +16,16 @@
         (click)="dayClick.emit({ day: cell.day, minute: null })"
       >
         <span class="mycel-calendar-number" aria-hidden="true">{{ cell.number }}</span>
-        <span class="mycel-calendar-hidden">{{ cell.name }}, neuer Termin</span>
+        <span class="mycel-calendar-hidden">{{
+          t('calendar.newEventOn', { date: cell.name })
+        }}</span>
       </button>
       @if (cell.note; as file) {
         <button
           type="button"
           class="mycel-calendar-note"
           [style.grid-column]="$index + 1"
-          [attr.aria-label]="'Tagesnotiz vom ' + cell.name + ' öffnen'"
+          [attr.aria-label]="t('calendar.openDailyNote', { date: cell.name })"
           (click)="noteClick.emit({ file, event: $event })"
           (auxclick)="noteClick.emit({ file, event: $event })"
         >
@@ -49,7 +51,7 @@
           class="mycel-calendar-rest"
           [style.grid-column]="$index + 1"
           [style.grid-row]="lanes + 1"
-          [attr.aria-label]="cell.more + ' am ' + cell.name + ', Woche öffnen'"
+          [attr.aria-label]="t('calendar.moreOn', { more: cell.more, date: cell.name })"
           (click)="moreClick.emit(cell.day)"
         >
           {{ cell.more }}

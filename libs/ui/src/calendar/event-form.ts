@@ -12,6 +12,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import type { EventDraft } from '@mycel/core/calendar';
+import { t } from '@mycel/i18n';
 import { draftProblem, finishedDraft, newDraft, repeats, withMovedEnd } from './event-draft';
 
 /**
@@ -26,6 +27,7 @@ import { draftProblem, finishedDraft, newDraft, repeats, withMovedEnd } from './
   host: { class: 'mycel-event-form' },
 })
 export class EventForm {
+  protected readonly t = t;
   readonly draft = input.required<EventDraft>();
   readonly heading = input.required<string>();
   /** Ein einzelner Tag einer Serie wiederholt sich nicht selbst. */

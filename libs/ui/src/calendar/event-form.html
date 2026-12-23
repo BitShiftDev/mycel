@@ -5,9 +5,9 @@
   (keydown.escape)="cancelled.emit()"
 >
   <h2>{{ heading() }}</h2>
-  <label class="mod-wide">
-    Titel
-    <input
+  <label class="mod-wide"
+    >{{ t('eventForm.title')
+    }}<input
       #titleInput
       type="text"
       autocomplete="off"
@@ -21,81 +21,90 @@
       type="checkbox"
       [checked]="model().allDay"
       (change)="setAllDay(allDayInput.checked)"
-    />
-    Ganztägig
-  </label>
+    />{{ t('eventForm.allDay') }}</label
+  >
   <fieldset (change)="moveEnd()">
-    <legend>Beginn</legend>
+    <legend>{{ t('eventForm.start') }}</legend>
     <input
       type="date"
-      aria-label="Tag des Beginns"
+      [attr.aria-label]="t('eventForm.startDay')"
       [value]="model().startDay"
       (input)="set('startDay', $event)"
     />
     @if (!model().allDay) {
       <input
         type="time"
-        aria-label="Uhrzeit des Beginns"
+        [attr.aria-label]="t('eventForm.startTime')"
         [value]="model().startTime"
         (input)="set('startTime', $event)"
       />
     }
   </fieldset>
   <fieldset>
-    <legend>Ende</legend>
+    <legend>{{ t('eventForm.end') }}</legend>
     <input
       type="date"
-      aria-label="Tag des Endes"
+      [attr.aria-label]="t('eventForm.endDay')"
       [value]="model().endDay"
       (input)="set('endDay', $event)"
     />
     @if (!model().allDay) {
       <input
         type="time"
-        aria-label="Uhrzeit des Endes"
+        [attr.aria-label]="t('eventForm.endTime')"
         [value]="model().endTime"
         (input)="set('endTime', $event)"
       />
     }
   </fieldset>
   @if (canRepeat()) {
-    <label>
-      Wiederholen
-      <select class="dropdown" (change)="set('repeat', $event)">
-        <option value="none" [selected]="model().repeat === 'none'">Nie</option>
-        <option value="daily" [selected]="model().repeat === 'daily'">Täglich</option>
-        <option value="weekly" [selected]="model().repeat === 'weekly'">Wöchentlich</option>
-        <option value="biweekly" [selected]="model().repeat === 'biweekly'">
-          Alle zwei Wochen
+    <label
+      >{{ t('eventForm.repeat')
+      }}<select class="dropdown" (change)="set('repeat', $event)">
+        <option value="none" [selected]="model().repeat === 'none'">
+          {{ t('eventForm.never') }}
         </option>
-        <option value="monthly" [selected]="model().repeat === 'monthly'">Monatlich</option>
-        <option value="yearly" [selected]="model().repeat === 'yearly'">Jährlich</option>
+        <option value="daily" [selected]="model().repeat === 'daily'">
+          {{ t('eventForm.daily') }}
+        </option>
+        <option value="weekly" [selected]="model().repeat === 'weekly'">
+          {{ t('eventForm.weekly') }}
+        </option>
+        <option value="biweekly" [selected]="model().repeat === 'biweekly'">
+          {{ t('eventForm.biweekly') }}
+        </option>
+        <option value="monthly" [selected]="model().repeat === 'monthly'">
+          {{ t('eventForm.monthly') }}
+        </option>
+        <option value="yearly" [selected]="model().repeat === 'yearly'">
+          {{ t('eventForm.yearly') }}
+        </option>
         @if (keepsRule()) {
           <option value="keep" [selected]="model().repeat === 'keep'">
-            Wie bisher (eigene Regel)
+            {{ t('eventForm.keepRule') }}
           </option>
         }
       </select>
     </label>
   }
   @if (canEnd()) {
-    <label>
-      Letzter Tag (leer: ohne Ende)
-      <input type="date" [value]="model().until" (input)="set('until', $event)" />
+    <label
+      >{{ t('eventForm.lastDay')
+      }}<input type="date" [value]="model().until" (input)="set('until', $event)" />
     </label>
   }
-  <label class="mod-wide">
-    Ort
-    <input
+  <label class="mod-wide"
+    >{{ t('eventForm.place')
+    }}<input
       type="text"
       autocomplete="off"
       [value]="model().location"
       (input)="set('location', $event)"
     />
   </label>
-  <label class="mod-wide">
-    Beschreibung
-    <textarea
+  <label class="mod-wide"
+    >{{ t('eventForm.description')
+    }}<textarea
       rows="3"
       [value]="model().description"
       (input)="set('description', $event)"
@@ -106,10 +115,10 @@
   }
   <div class="mycel-calendar-buttons mod-wide">
     <button type="submit" class="mycel-calendar-button mod-cta" [disabled]="isBusy()">
-      Speichern
+      {{ t('common.save') }}
     </button>
     <button type="button" class="mycel-calendar-button" (click)="cancelled.emit()">
-      Abbrechen
+      {{ t('common.cancel') }}
     </button>
   </div>
 </form>

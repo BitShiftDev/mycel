@@ -1,4 +1,5 @@
 import { Component, computed, input, output, ViewEncapsulation } from '@angular/core';
+import { t } from '@mycel/i18n';
 import { fullTimeText, KIND_NAMES, type AgendaEntry } from './calendar-content';
 
 /** Wohin ein Termin aus den Notizen führt. */
@@ -16,6 +17,7 @@ export interface NoteLink {
   host: { class: 'mycel-calendar-details' },
 })
 export class EventDetails {
+  protected readonly t = t;
   readonly entry = input.required<AgendaEntry>();
   readonly links = input<readonly NoteLink[]>([]);
   /** Ob sich dem Termin ein Fach zuordnen lässt. */
@@ -29,11 +31,12 @@ export class EventDetails {
   protected readonly time = computed(() => fullTimeText(this.occurrence()));
   protected readonly origin = computed(() => {
     const { calendar, note, subject, isReadOnly } = this.entry();
-    if (!calendar) return `${note?.kind === 'exam' ? 'Klausur' : 'Vorlesung'} laut deinen Notizen`;
-    const suffix = isReadOnly ? ', abonniert und deshalb nicht änderbar' : '';
-    const folder = subject
-      ? `. ${KIND_NAMES[subject.kind]} im Fach „${subject.folder.split('/').at(-1)}“`
-      : '';
-    return `Kalender „${calendar.basename}“${suffix}${folder}`;
+    if (!calendar) return t('calendar.fromNotes', { kind: KIND_NAMES[note?.kind ?? 'lesson'] });
+    const origin = t(isReadOnly ? 'calendar.originSubscribed' : 'calendar.origin', {
+      name: calendar.basename,
+    });
+    if (!subject) return origin;
+    const name = subject.folder.split('/').at(-1)!;
+    return t('calendar.inCourse', { origin, kind: KIND_NAMES[subject.kind], name });
   });
 }

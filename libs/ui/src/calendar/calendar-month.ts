@@ -1,6 +1,7 @@
 import { Component, computed, input, output, ViewEncapsulation } from '@angular/core';
 import type { VaultFile } from '@mycel/core';
-import { counted, longDay } from '../folder-page/folder-content';
+import { t } from '@mycel/i18n';
+import { longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
 import { CalendarChip, type EntryClick } from './calendar-chip';
 import type { AgendaEntry } from './calendar-content';
@@ -30,6 +31,7 @@ export interface NoteClick {
   host: { class: 'mycel-calendar-month' },
 })
 export class CalendarMonth {
+  protected readonly t = t;
   /** Irgendein Tag des Monats. */
   readonly day = input.required<string>();
   readonly today = input.required<string>();
@@ -58,7 +60,7 @@ export class CalendarMonth {
           isToday: day === today,
           isOutside: !day.startsWith(month),
           note: notes.get(day) ?? null,
-          more: more[index]! > 0 ? counted(more[index]!, 'weiterer', 'weitere') : '',
+          more: more[index]! > 0 ? t('calendar.more', { count: more[index]! }) : '',
         })),
       };
     });

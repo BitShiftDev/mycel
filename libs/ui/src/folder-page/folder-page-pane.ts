@@ -23,13 +23,13 @@ import {
   type MaterialFile,
   type MaterialKind,
 } from '@mycel/core/lessons';
+import { t } from '@mycel/i18n';
 import { whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar } from '../calendar/subject-calendar';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import {
-  counted,
   daysBetween,
   fileIcon,
   filesUnder,
@@ -38,6 +38,7 @@ import {
   foldersBetween,
   KIND_NAMES,
   lessonNotePath,
+  lessonNoteTitle,
   localDay,
   longDay,
   shortDay,
@@ -119,6 +120,7 @@ interface LoadedNotes {
   host: { class: 'mycel-folder-page' },
 })
 export class FolderPagePane {
+  protected readonly t = t;
   /** Pfad des Ordners; `/` ist der ganze Vault. */
   readonly path = input('/');
 
@@ -176,6 +178,13 @@ export class FolderPagePane {
     return folder && folder.path !== '/' ? folder.name : (this.session.vault()?.name ?? '');
   });
 
+  /** Name der Notiz mit den Terminen, für die Texte dazu. */
+  protected readonly noteTitle = computed(() => {
+    this.session.treeVersion();
+    const folder = this.folder();
+    return folder ? lessonNoteTitle(folder) : '';
+  });
+
   /** Die Ordner darüber, der Vault zuerst. */
   protected readonly parents = computed(() => {
     const parents: { readonly path: string; readonly name: string }[] = [];
@@ -223,11 +232,13 @@ export class FolderPagePane {
         key: `${date.start}`,
         when: dayAndTime(date.day, date, today),
         location: date.location,
-        hint: number === null ? '' : `Termin ${number}, in „Termine“ steht ein anderer Tag`,
+        hint: number === null ? '' : t('folderPage.otherDay', { number, note: this.noteTitle() }),
       }));
   });
 
-  protected readonly fileCount = computed(() => counted(this.files().length, 'Datei', 'Dateien'));
+  protected readonly fileCount = computed(() =>
+    t('folderPage.files', { count: this.files().length }),
+  );
 
   protected readonly lessonRows = computed<readonly LessonRow[]>(() => {
     const plan = this.plan();
@@ -377,13 +388,13 @@ export class FolderPagePane {
     if (!folder || !menu) return;
     if (this.plan()) {
       menu.addItem({
-        title: 'Neue Notiz',
+        title: t('folderPage.newNote'),
         icon: 'file-plus',
         onClick: () => void this.actions.createUntitled(folder, event),
       });
     } else {
       menu.addItem({
-        title: 'Termine anlegen',
+        title: t('folderPage.createSessions'),
         icon: 'calendar-days',
         onClick: (choice) => this.editLessons(choice),
       });
@@ -401,13 +412,13 @@ export class FolderPagePane {
     const menu = this.createMenu();
     if (!file || !menu) return;
     menu.addItem({
-      title: 'In neuem Tab öffnen',
+      title: t('menu.openInNewTab'),
       icon: 'plus',
       onClick: () => void this.session.workspace()?.showFile(file.path, 'tab'),
     });
     if (this.plan()) {
       menu.addItem({
-        title: 'Termin zuordnen',
+        title: t('folderPage.assignToSession'),
         icon: 'calendar-days',
         submenu: this.assignMenu(file, kind),
         onClick: () => undefined,
@@ -458,7 +469,7 @@ export class FolderPagePane {
         const lessons = this.createMenu() ?? new Menu();
         this.addLessons(lessons, plan, file, each, assign);
         menu.addItem({
-          title: `Als ${KIND_NAMES[each]}`,
+          title: t('folderPage.assignAs', { kind: KIND_NAMES[each] }),
           submenu: lessons,
           onClick: () => undefined,
         });
@@ -468,12 +479,12 @@ export class FolderPagePane {
     menu.addSeparator();
     if (kind) {
       menu.addItem({
-        title: 'Zu keinem Termin',
+        title: t('folderPage.noSession'),
         onClick: () => assign({ number: null, kind }),
       });
     }
     if (isAssigned) {
-      menu.addItem({ title: 'Am Dateinamen erkennen', onClick: () => assign(null) });
+      menu.addItem({ title: t('folderPage.recognizeByName'), onClick: () => assign(null) });
     }
     return menu;
   }
@@ -487,14 +498,16 @@ export class FolderPagePane {
   ): void {
     for (const { number, topic, files } of plan.lessons) {
       menu.addItem({
-        title: topic ? `Termin ${number}: ${topic}` : `Termin ${number}`,
+        title: topic
+          ? t('lessons.sessionNamed', { number, topic })
+          : t('lessons.session', { number }),
         checked: files[kind].some(({ path }) => path === file.path),
         onClick: () => assign({ number, kind }),
       });
     }
     const next = (plan.lessons.at(-1)?.number ?? 0) + 1;
     menu.addSeparator().addItem({
-      title: `Neuer Termin ${next}`,
+      title: t('folderPage.newSession', { number: next }),
       icon: 'plus',
       onClick: () => assign({ number: next, kind }),
     });
@@ -521,14 +534,17 @@ export class FolderPagePane {
   private folderRow(folder: VaultFolder): FolderRow {
     const files = filesUnder(folder, this.isShown());
     const plan = this.planOf(folder, files);
-    const count = counted(files.length, 'Datei', 'Dateien');
+    const count = t('folderPage.files', { count: files.length });
     if (!plan) return { folder, count, progress: null, exam: '' };
     const { expected, missing, exam } = plan;
     return {
       folder,
-      count: `${counted(plan.lessons.length, 'Termin', 'Termine')}, ${count}`,
+      count: `${t('folderPage.sessions', { count: plan.lessons.length })}, ${count}`,
       progress: {
-        text: missing === 0 ? 'alles da' : missing === 1 ? '1 fehlt' : `${missing} fehlen`,
+        text:
+          missing === 0
+            ? t('folderPage.complete')
+            : t('folderPage.missingCount', { count: missing }),
         percent: expected === 0 ? 100 : Math.round(((expected - missing) / expected) * 100),
       },
       exam: exam ? longDay(exam) : '',
@@ -592,7 +608,10 @@ function cellOf(plan: LessonPlan, lesson: Lesson, kind: MaterialKind): Cell {
     name,
     files,
     icon: files.length === 1 && first ? fileIcon(first.extension) : 'files',
-    label: files.length === 1 && first ? fileType(first.extension) : `${files.length} Dateien`,
+    label:
+      files.length === 1 && first
+        ? fileType(first.extension)
+        : t('folderPage.files', { count: files.length }),
     offersNote: isNote && files.length === 0 && lesson.state !== 'future',
     isMissing,
   };
@@ -600,36 +619,41 @@ function cellOf(plan: LessonPlan, lesson: Lesson, kind: MaterialKind): Cell {
 
 /** „Heute, 18:00–21:15, A/1.02“. */
 function dayAndTime(day: string, time: CalendarDate | null, today: string): string {
-  const date = day === today ? 'Heute' : shortDay(day, today, { weekday: true });
+  const date = day === today ? t('days.today') : shortDay(day, today, { weekday: true });
   return [date, whenAndWhere(time)].filter(Boolean).join(', ');
 }
 
 function examText({ exam, calendar }: LessonPlan, today: string): string {
   if (!exam) return '';
   const days = daysBetween(today, exam);
-  if (days < 0) return `Klausur war am ${longDay(exam)}.`;
+  if (days < 0) return t('folderPage.examWas', { date: longDay(exam) });
   const planned = calendar?.exam ?? null;
   const isSame = planned?.day === exam;
   const when = [longDay(exam), isSame ? whenAndWhere(planned) : '', daysLeft(days)];
-  const other = planned && !isSame ? ` Im Kalender steht der ${longDay(planned.day)}.` : '';
-  return `Klausur am ${when.filter(Boolean).join(', ')}.${other}`;
+  const text = t('folderPage.examOn', { when: when.filter(Boolean).join(', ') });
+  return planned && !isSame
+    ? `${text} ${t('folderPage.calendarSays', { date: longDay(planned.day) })}`
+    : text;
 }
 
 function submissionTexts({ calendar }: LessonPlan, today: string): string[] {
   return (calendar?.submissions ?? [])
     .filter(({ day }) => day >= today)
-    .map(({ day }) => `Abgabe am ${longDay(day)}, ${daysLeft(daysBetween(today, day))}.`);
+    .map(({ day }) =>
+      t('folderPage.submissionOn', { date: longDay(day), left: daysLeft(daysBetween(today, day)) }),
+    );
 }
 
 function daysLeft(days: number): string {
-  if (days === 0) return 'heute';
-  return days === 1 ? 'morgen' : `noch ${days} Tage`;
+  if (days === 0) return t('days.todayInText');
+  return days === 1 ? t('days.tomorrowInText') : t('days.left', { count: days });
 }
 
 function missingText({ expected, missing }: LessonPlan): string {
   if (expected === 0) return '';
-  if (missing === 0) return 'Bis heute ist alles da.';
-  return missing === 1 ? 'Bis heute fehlt 1 Unterlage.' : `Bis heute fehlen ${missing} Unterlagen.`;
+  return missing === 0
+    ? t('folderPage.completeSoFar')
+    : t('folderPage.missingSoFar', { count: missing });
 }
 
 function haveSameEntries(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {

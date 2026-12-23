@@ -1,4 +1,4 @@
-<p>{{ time() }}{{ occurrence().recurring ? ', wiederholt sich' : '' }}</p>
+<p>{{ occurrence().recurring ? t('calendar.repeating', { time: time() }) : time() }}</p>
 <p>
   <small>{{ origin() }}</small>
 </p>
@@ -22,7 +22,7 @@
     }
     @if (canAssign()) {
       <button type="button" class="mycel-calendar-button" (click)="assigned.emit()">
-        {{ entry().subject ? 'Fach ändern' : 'Fach zuordnen' }}
+        {{ t(entry().subject ? 'calendar.changeCourse' : 'calendar.assignCourse') }}
       </button>
     }
   </div>
@@ -30,10 +30,10 @@
 @if (!entry().isReadOnly) {
   <div class="mycel-calendar-buttons">
     <button type="button" class="mycel-calendar-button" (click)="changed.emit($event)">
-      Ändern
+      {{ t('calendar.change') }}
     </button>
     <button type="button" class="mycel-calendar-button" (click)="deleted.emit($event)">
-      Löschen
+      {{ t('common.delete') }}
     </button>
   </div>
 }

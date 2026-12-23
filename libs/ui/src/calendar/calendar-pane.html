@@ -7,13 +7,13 @@
   (drop)="drop($event)"
 >
   <header class="mycel-calendar-header">
-    <h1>Kalender</h1>
+    <h1>{{ t('calendar.title') }}</h1>
     <div class="mycel-calendar-buttons">
       <button type="button" class="mycel-calendar-button mod-cta" (click)="createEvent()">
-        Neuer Termin
+        {{ t('calendar.newEvent') }}
       </button>
       <button type="button" class="mycel-calendar-button" (click)="askForLink()">
-        Kalender abonnieren
+        {{ t('calendar.subscribeTo') }}
       </button>
       <button
         type="button"
@@ -21,7 +21,7 @@
         [disabled]="isBusy()"
         (click)="fileInput.click()"
       >
-        {{ isBusy() ? 'Einen Moment …' : 'Kalender importieren' }}
+        {{ t(isBusy() ? 'calendar.busy' : 'calendar.import') }}
       </button>
     </div>
     <input #fileInput type="file" accept=".ics,.ical" multiple hidden (change)="pick(fileInput)" />
@@ -42,7 +42,7 @@
           inputmode="url"
           autocomplete="off"
           spellcheck="false"
-          placeholder="webcal:// oder https://"
+          [placeholder]="t('calendar.linkExample')"
           aria-describedby="mycel-calendar-link-hint"
           (input)="linkProblem.set('')"
         />
@@ -51,19 +51,23 @@
           class="mycel-calendar-button mod-cta"
           [disabled]="isSubscribing() || linkInput.value.trim() === ''"
         >
-          {{ isSubscribing() ? 'Wird abgerufen …' : form.id ? 'Übernehmen' : 'Abonnieren' }}
+          {{
+            isSubscribing()
+              ? t('calendar.fetching')
+              : form.id
+                ? t('common.apply')
+                : t('calendar.subscribe')
+          }}
         </button>
         <button type="button" class="mycel-calendar-button" (click)="closeLinkForm()">
-          Abbrechen
+          {{ t('common.cancel') }}
         </button>
       </div>
       @if (linkProblem()) {
         <p class="mycel-calendar-problem" role="alert">{{ linkProblem() }}</p>
       }
       <p id="mycel-calendar-link-hint">
-        <small>
-          Der Link bleibt im Schlüsselbund dieses Geräts. In den Vault kommen nur die Termine.
-        </small>
+        <small>{{ t('calendar.linkHint') }}</small>
       </p>
     </form>
   }
@@ -84,7 +88,7 @@
   <my-subject-form />
 
   @if (hasDates()) {
-    <ul class="mycel-calendar-sources" aria-label="Kalender ein- und ausblenden">
+    <ul class="mycel-calendar-sources" [attr.aria-label]="t('calendar.toggleCalendars')">
       @for (source of calendars(); track source.file) {
         <li>
           <button
@@ -101,7 +105,7 @@
             <button
               type="button"
               class="mycel-calendar-more"
-              [attr.aria-label]="'Abo „' + source.file.basename + '“ verwalten'"
+              [attr.aria-label]="t('calendar.manageSubscription', { name: source.file.basename })"
               (click)="showMenu(source.file, $event)"
             >
               <span [myIcon]="'more-horizontal'" aria-hidden="true"></span>
@@ -130,31 +134,30 @@
       @if (design.isNew() && calendars().length > 0) {
         <li>
           <button type="button" class="mycel-calendar-button" (click)="askSubjects()">
-            Fächer zuordnen
+            {{ t('calendar.assignCourses') }}
           </button>
         </li>
       }
     </ul>
     @for (source of problems(); track source.file) {
       <p class="mycel-calendar-problem">
-        „{{ source.file.name }}“ lässt sich nicht lesen. {{ source.problem }}
+        {{ t('calendar.unreadable', { name: source.file.name, problem: source.problem }) }}
       </p>
     }
     @for (source of outdated(); track source.id) {
       <p class="mycel-calendar-problem">
         @if (source.needsLink) {
-          „{{ source.file.basename }}“ wird auf diesem Gerät nicht aktualisiert, weil der Link hier
-          fehlt.
+          {{ t('calendar.linkMissing', { name: source.file.basename }) }}
           <button
             type="button"
             class="mycel-calendar-button"
             (click)="askForLink(source.file, source.id)"
           >
-            Link eintragen
+            {{ t('calendar.enterLink') }}
           </button>
         } @else {
-          „{{ source.file.basename }}“ ließ sich nicht aktualisieren. {{ source.problem }}
-          {{ source.since ? 'Du siehst den Stand von ' + source.since + '.' : '' }}
+          {{ t('calendar.updateFailed', { name: source.file.basename, problem: source.problem }) }}
+          {{ source.since ? t('calendar.showingSince', { time: source.since }) : '' }}
         }
       </p>
     }
@@ -162,10 +165,10 @@
       <p class="mycel-calendar-checked">
         <small aria-live="polite">{{
           isChecking()
-            ? 'Abos werden aktualisiert …'
+            ? t('calendar.checking')
             : checked()
-              ? 'Stand der Abos: ' + checked()
-              : 'Abos noch nicht aktualisiert'
+              ? t('calendar.checkedAt', { time: checked()! })
+              : t('calendar.notChecked')
         }}</small>
         <button
           type="button"
@@ -173,7 +176,7 @@
           [disabled]="isChecking()"
           (click)="refresh()"
         >
-          Jetzt aktualisieren
+          {{ t('calendar.refresh') }}
         </button>
       </p>
     }
@@ -190,16 +193,20 @@
           <button
             type="button"
             class="mycel-calendar-button"
-            [attr.aria-label]="view() === 'week' ? 'Vorherige Woche' : 'Vorheriger Monat'"
+            [attr.aria-label]="
+              t(view() === 'week' ? 'calendar.previousWeek' : 'calendar.previousMonth')
+            "
             (click)="turn(-1)"
           >
             <span [myIcon]="'chevron-left'" aria-hidden="true"></span>
           </button>
-          <button type="button" class="mycel-calendar-button" (click)="showToday()">Heute</button>
+          <button type="button" class="mycel-calendar-button" (click)="showToday()">
+            {{ t('calendar.today') }}
+          </button>
           <button
             type="button"
             class="mycel-calendar-button"
-            [attr.aria-label]="view() === 'week' ? 'Nächste Woche' : 'Nächster Monat'"
+            [attr.aria-label]="t(view() === 'week' ? 'calendar.nextWeek' : 'calendar.nextMonth')"
             (click)="turn(1)"
           >
             <span [myIcon]="'chevron-right'" aria-hidden="true"></span>
@@ -207,10 +214,10 @@
         </div>
       } @else {
         <button type="button" class="mycel-calendar-button" (click)="showEarlier()">
-          Frühere Termine anzeigen
+          {{ t('calendar.showEarlier') }}
         </button>
       }
-      <div class="mycel-calendar-views" role="group" aria-label="Ansicht">
+      <div class="mycel-calendar-views" role="group" [attr.aria-label]="t('calendar.view')">
         @for (each of views; track each.id) {
           <button
             type="button"
@@ -259,7 +266,7 @@
           <section [attr.aria-label]="month.title">
             <h2>{{ month.title }}</h2>
             @for (day of month.days; track day.day) {
-              <div class="mycel-calendar-day" [class.is-today]="day.hint === 'Heute'">
+              <div class="mycel-calendar-day" [class.is-today]="day.isToday">
                 <h3>
                   {{ day.date }}
                   @if (day.hint) {
@@ -269,7 +276,7 @@
                     <button
                       type="button"
                       class="mycel-calendar-note"
-                      [attr.aria-label]="'Tagesnotiz vom ' + day.date + ' öffnen'"
+                      [attr.aria-label]="t('calendar.openDailyNote', { date: day.date })"
                       (click)="openNote({ file, event: $event })"
                       (auxclick)="openNote({ file, event: $event })"
                     >
@@ -293,7 +300,7 @@
                         <span class="mycel-calendar-text">
                           <span class="mycel-calendar-title">{{ title(entry) }}</span>
                           @if (entry.occurrence.cancelled) {
-                            <small>Abgesagt</small>
+                            <small>{{ t('calendar.cancelled') }}</small>
                           }
                           @if (entry.occurrence.location) {
                             <small>{{ entry.occurrence.location }}</small>
@@ -328,10 +335,10 @@
             }
           </section>
         } @empty {
-          <p class="mycel-calendar-empty">Keine Termine bis {{ until() }}.</p>
+          <p class="mycel-calendar-empty">{{ t('calendar.noEvents', { date: until() }) }}</p>
         }
         <button type="button" class="mycel-calendar-button" (click)="showLater()">
-          Weitere Termine anzeigen
+          {{ t('calendar.showLater') }}
         </button>
       }
     }
@@ -340,7 +347,7 @@
       popover
       class="mycel-calendar-card"
       role="dialog"
-      aria-label="Einzelheiten des Termins"
+      [attr.aria-label]="t('calendar.details')"
       (toggle)="cardToggled(card, $event)"
     >
       @if (cardEntry(); as entry) {
@@ -349,7 +356,9 @@
           <span [class.is-cancelled]="entry.occurrence.cancelled">{{ title(entry) }}</span>
         </h3>
         @if (entry.occurrence.cancelled) {
-          <p><small>Abgesagt</small></p>
+          <p>
+            <small>{{ t('calendar.cancelled') }}</small>
+          </p>
         }
         @if (entry.occurrence.location) {
           <p>{{ entry.occurrence.location }}</p>
@@ -368,19 +377,15 @@
   } @else if (hasDates() === false) {
     <div class="mycel-calendar-start">
       <span [myIcon]="'calendar-days'" aria-hidden="true"></span>
-      <strong>Noch kein Kalender</strong>
-      <p>
-        Trag einen eigenen Termin ein, zieh eine Kalenderdatei (.ics) hierher oder wähle sie aus.
-        Mycel legt eine Kopie in den Ordner „{{ folderName() }}“, das Original bleibt. Mit einem
-        webcal-Link hält Mycel den Kalender von selbst aktuell.
-      </p>
+      <strong>{{ t('calendar.none') }}</strong>
+      <p>{{ t('calendar.noneHint', { folder: folderName() }) }}</p>
       <button
         type="button"
         class="mycel-calendar-button mod-cta"
         [disabled]="isBusy()"
         (click)="fileInput.click()"
       >
-        Datei auswählen
+        {{ t('calendar.chooseFile') }}
       </button>
     </div>
   }

@@ -1,8 +1,26 @@
+import {
+  currentLanguage,
+  inEveryLanguage,
+  LANGUAGES,
+  newVaultWords,
+  VAULT_WORDS,
+  type Language,
+} from '@mycel/i18n';
 import type { PendingDates } from './calendar-dates';
 import { MATERIAL_KINDS, parseDay, type MaterialKind } from './material-name';
 
-/** Name der Notiz, in der ein Ordner festhält, was Dateinamen nicht sagen. */
-export const LESSON_NOTE_NAME = 'Termine.md';
+/**
+ * Namen der Notiz, in der ein Ordner festhält, was Dateinamen nicht sagen, je Sprache einer. Gibt es
+ * mehrere, gilt der erste; die Kommentare nennen sie überall `Termine.md`.
+ */
+export const LESSON_NOTE_NAMES: readonly string[] = inEveryLanguage(
+  ({ lessonNote }) => `${lessonNote}.md`,
+);
+
+/** Name für eine neue solche Notiz, in der Sprache der Oberfläche. */
+export function newLessonNoteName(): string {
+  return `${newVaultWords().lessonNote}.md`;
+}
 
 /** Eine Zeile der Tabelle in `Termine.md`. */
 export interface LessonNoteRow {
@@ -16,7 +34,7 @@ export interface LessonNoteRow {
 
 export interface LessonNote {
   readonly rows: readonly LessonNoteRow[];
-  /** Tag der Prüfung aus der Eigenschaft `klausur`. */
+  /** Tag der Prüfung aus der Eigenschaft `klausur` oder `exam`. */
   readonly exam: string | null;
 }
 
@@ -29,29 +47,32 @@ export interface LessonNoteDraftRow {
 
 type Column = 'number' | 'date' | 'topic' | MaterialKind;
 
-const COLUMN_NAMES: Readonly<Record<Column, string>> = {
-  number: 'Termin',
-  date: 'Datum',
-  topic: 'Thema',
-  script: 'Skript',
-  notes: 'Mitschrift',
-  summary: 'Zusammenfassung',
-  exercise: 'Übung',
+/** Woran die Spalten je Sprache zu erkennen sind. */
+const COLUMN_PATTERNS: Readonly<Record<Language, readonly (readonly [Column, RegExp])[]>> = {
+  de: [
+    ['number', /^(?:termin|nr\.?|nummer)$/i],
+    ['date', /^(?:datum|tag)$/i],
+    ['topic', /^(?:thema|titel|inhalt)$/i],
+    ['script', /^(?:skripte?|folien)$/i],
+    ['notes', /^(?:mitschrift(?:en)?|notiz(?:en)?)$/i],
+    ['summary', /^zusammenfassung(?:en)?$/i],
+    ['exercise', /^übung(?:en)?$/i],
+  ],
+  en: [
+    ['number', /^(?:session|lesson|lecture|no\.?|number)$/i],
+    ['date', /^(?:date|day)$/i],
+    ['topic', /^(?:topic|title|content)$/i],
+    ['script', /^(?:slides?|scripts?)$/i],
+    ['notes', /^(?:notes?)$/i],
+    ['summary', /^(?:summary|summaries)$/i],
+    ['exercise', /^(?:exercises?|worksheets?)$/i],
+  ],
 };
-const COLUMN_PATTERNS: readonly (readonly [Column, RegExp])[] = [
-  ['number', /^(?:termin|nr\.?|nummer)$/i],
-  ['date', /^(?:datum|tag)$/i],
-  ['topic', /^(?:thema|titel|inhalt)$/i],
-  ['script', /^(?:skripte?|folien)$/i],
-  ['notes', /^(?:mitschrift(?:en)?|notiz(?:en)?)$/i],
-  ['summary', /^zusammenfassung(?:en)?$/i],
-  ['exercise', /^übung(?:en)?$/i],
-];
 
 /** Steht statt einer Nummer in der Zeile für Dateien ohne Termin. */
 const NO_LESSON = '–';
 /** Die Eigenschaft mit dem Tag der Prüfung. */
-const EXAM_LINE = /^(?:klausur|prüfung)\s*:(.*)$/i;
+const EXAM_LINE = /^(?:klausur|prüfung|exam)\s*:(.*)$/i;
 
 interface Table {
   /** Erste Zeile und Zeile hinter der Tabelle. */
@@ -71,12 +92,38 @@ function splitCells(line: string): string[] {
   return inner.split(/(?<!\\)\|/).map((cell) => cell.trim());
 }
 
-function columnOf(name: string): Column | null {
+function columnIn(name: string, language: Language): Column | null {
   const plain = name.normalize('NFC').replace(/[*_]/g, '').trim();
-  return COLUMN_PATTERNS.find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
+  return COLUMN_PATTERNS[language].find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
 }
 
-/** Die erste Tabelle mit einer Spalte „Termin“. */
+function columnOf(name: string): Column | null {
+  for (const language of LANGUAGES) {
+    const column = columnIn(name, language);
+    if (column) return column;
+  }
+  return null;
+}
+
+/**
+ * In welcher Sprache die Notiz geschrieben ist; Neues darin folgt ihr statt der Oberfläche. Das sagen
+ * die Spalten, ohne Tabelle Eigenschaft und Überschrift.
+ */
+function languageOf(lines: readonly string[], table: Table | null): Language {
+  const evidence = (language: Language): number => {
+    if (table) return table.header.filter((name) => columnIn(name, language)).length;
+    const { exam, lessonNote } = VAULT_WORDS[language];
+    const start = new RegExp(`^(?:${exam}\\s*:|#\\s+${lessonNote}\\s*$)`, 'i');
+    return lines.filter((line) => start.test(line)).length;
+  };
+  const current = currentLanguage();
+  return LANGUAGES.reduce(
+    (best, language) => (evidence(language) > evidence(best) ? language : best),
+    current,
+  );
+}
+
+/** Die erste Tabelle mit einer Spalte „Termin“ oder „Session“. */
 function findTable(lines: readonly string[]): Table | null {
   for (let start = 0; start + 1 < lines.length; start++) {
     if (!lines[start]!.includes('|') || !/^[\s|:-]*-[\s|:-]*$/.test(lines[start + 1]!)) continue;
@@ -104,7 +151,7 @@ function linksIn(cell: string): string[] {
 function numberOf(cell: string | undefined): number | null | undefined {
   const text = (cell ?? '').trim();
   if (text === '' || /^[–—-]$/.test(text)) return null;
-  const match = /^(?:termin\s*)?(\d{1,3})\.?$/i.exec(text);
+  const match = /^(?:(?:termin|session|lesson|lecture)\s*)?(\d{1,3})\.?$/i.exec(text);
   return match ? Number(match[1]) : undefined;
 }
 
@@ -117,7 +164,8 @@ function frontmatterEnd(lines: readonly string[]): number {
 function examIn(lines: readonly string[]): string | null {
   for (const line of lines.slice(1, frontmatterEnd(lines))) {
     const match = EXAM_LINE.exec(line.normalize('NFC'));
-    if (match) return parseDay(match[1]!);
+    const day = match && parseDay(match[1]!);
+    if (day) return day;
   }
   return null;
 }
@@ -151,6 +199,11 @@ export function formatDay(day: string): string {
   return day.split('-').reverse().join('.');
 }
 
+/** Ein Tag, wie ihn eine Notiz dieser Sprache schreibt; gelesen werden beide Formen. */
+function dayIn(day: string, language: Language): string {
+  return language === 'de' ? formatDay(day) : day;
+}
+
 function escapeCell(text: string): string {
   return text.replace(/(?<!\\)\|/g, '\\|');
 }
@@ -160,19 +213,23 @@ function tableLine(cells: readonly string[]): string {
 }
 
 /** Eine neue `Termine.md` mit den Terminen, die Mycel an den Dateinamen erkannt hat. */
-export function createLessonNote(rows: readonly LessonNoteDraftRow[]): string {
+export function createLessonNote(
+  rows: readonly LessonNoteDraftRow[],
+  language: Language = currentLanguage(),
+): string {
+  const { exam, lessonNote, lessonColumns } = VAULT_WORDS[language];
   const cells = rows.length > 0 ? rows : [{ number: 1, date: null, topic: '' }];
   return [
     '---',
-    'klausur:',
+    `${exam}:`,
     '---',
     '',
-    '# Termine',
+    `# ${lessonNote}`,
     '',
-    tableLine([COLUMN_NAMES.number, COLUMN_NAMES.date, COLUMN_NAMES.topic]),
+    tableLine([lessonColumns.number, lessonColumns.date, lessonColumns.topic]),
     tableLine(['---', '---', '---']),
     ...cells.map(({ number, date, topic }) =>
-      tableLine([String(number), date ? formatDay(date) : '', escapeCell(topic)]),
+      tableLine([String(number), date ? dayIn(date, language) : '', escapeCell(topic)]),
     ),
     '',
   ].join('\n');
@@ -217,7 +274,7 @@ export function assignInLessonNote(
     let column = columns.get(assignment.kind);
     if (column === undefined) {
       column = header.length;
-      header.push(COLUMN_NAMES[assignment.kind]);
+      header.push(VAULT_WORDS[languageOf(lines, table)].lessonColumns[assignment.kind]);
       columns.set(assignment.kind, column);
     }
     const numberColumn = columns.get('number')!;
@@ -243,7 +300,8 @@ export function assignInLessonNote(
 function withTable(text: string): string {
   const newline = text.includes('\r\n') ? '\r\n' : '\n';
   const gap = text === '' || text.endsWith('\n') ? '' : newline;
-  const added = createLessonNote([]).split('\n').slice(6, 8).join(newline);
+  const language = languageOf(text.split(/\r?\n/), null);
+  const added = createLessonNote([], language).split('\n').slice(6, 8).join(newline);
   const separator = text.trim() === '' ? '' : newline;
   return `${text}${gap}${separator}${added}${newline}`;
 }
@@ -262,13 +320,14 @@ function setRowDates(text: string, dates: PendingDates['rows']): string {
   const lines = text.split(/\r?\n/);
   const table = findTable(lines);
   if (!table) return setRowDates(withTable(text), dates);
+  const language = languageOf(lines, table);
   const header = [...table.header];
   const rows = table.rows.map((cells): (string | undefined)[] => [...cells]);
   const numberColumn = table.columns.get('number')!;
   let column = table.columns.get('date');
   if (column === undefined) {
     column = header.length;
-    header.push(COLUMN_NAMES.date);
+    header.push(VAULT_WORDS[language].lessonColumns.date);
   }
   for (const { number, date } of dates) {
     let row = rows.find((cells) => numberOf(cells[numberColumn]) === number);
@@ -277,17 +336,17 @@ function setRowDates(text: string, dates: PendingDates['rows']): string {
       row[numberColumn] = String(number);
       rows.splice(rowIndexFor(rows, numberColumn, number), 0, row);
     }
-    row[column] = formatDay(date);
+    row[column] = dayIn(date, language);
   }
   return withRows(lines, table, header, rows).join(newline);
 }
 
-/** Setzt die Eigenschaft `klausur` und legt sie an, wenn sie fehlt. */
+/** Setzt die Eigenschaft `klausur` oder `exam` und legt sie an, wenn sie fehlt. */
 function setExam(text: string, exam: string): string {
   const newline = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text.split(/\r?\n/);
   const end = frontmatterEnd(lines);
-  const line = `klausur: ${exam}`;
+  const line = `${VAULT_WORDS[languageOf(lines, findTable(lines))].exam}: ${exam}`;
   if (end === 0) return ['---', line, '---', '', ...lines].join(newline);
   const at = lines.findIndex(
     (each, index) => index > 0 && index < end && EXAM_LINE.test(each.normalize('NFC')),

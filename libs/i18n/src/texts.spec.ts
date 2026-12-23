@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from './de';
 import { en } from './en';
-import { formatDate, formatNumber, formatRelativeTime, textComparer } from './format';
+import {
+  formatDate,
+  formatDateRange,
+  formatNumber,
+  formatRelativeTime,
+  formatTime,
+  formatTimeRange,
+  textComparer,
+} from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
 import { currentLanguage, loadLanguage, t } from './texts';
 
@@ -47,16 +55,28 @@ describe('texts', () => {
 describe('formats', () => {
   const day = Date.UTC(2026, 11, 23);
 
+  it('names the half of the day once', async () => {
+    const at = (hour: number) => new Date(2026, 0, 5, hour, 30);
+    expect(formatTimeRange(at(10), at(12))).toBe('10:30–12:30');
+    await loadLanguage('en');
+    expect(formatTimeRange(at(10), at(12))).toMatch(/^10:30\sAM–12:30\sPM$/);
+    expect(formatTimeRange(at(14), at(16))).toMatch(/^2:30–4:30\sPM$/);
+  });
+
   it('follow the language', async () => {
     const date = { dateStyle: 'long', timeZone: 'UTC' } as const;
     expect(formatNumber(1234.5)).toBe('1.234,5');
     expect(formatDate(day, date)).toBe('23. Dezember 2026');
     expect(formatRelativeTime(-1, 'day')).toBe('gestern');
+    expect(formatTime(new Date(2026, 0, 5, 18, 5))).toBe('18:05');
+    expect(formatDateRange(day, day + 2 * 86_400_000, date)).toBe('23.–25. Dezember 2026');
 
     await loadLanguage('en');
     expect(formatNumber(1234.5)).toBe('1,234.5');
     expect(formatDate(day, date)).toBe('December 23, 2026');
     expect(formatRelativeTime(-1, 'day')).toBe('yesterday');
+    expect(formatTime(new Date(2026, 0, 5, 18, 5))).toMatch(/^6:05\sPM$/);
+    expect(formatDateRange(day, day + 2 * 86_400_000, date)).toMatch(/^December 23\s–\s25, 2026$/);
   });
 
   it('sort names by number and without case', () => {

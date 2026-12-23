@@ -19,8 +19,11 @@ export interface StudyUnit {
 const TASK = /^([ \t]*(?:>[ \t]*)*)((?:[-*+]|\d+[.)])[ \t]+\[(.)\][ \t]+(.*\S))[ \t]*$/;
 const BOLD_HEAD = /^(\*\*|__)(.+?)\1\s*(.*)$/;
 const DAY = /^(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))(?!\d)/;
-const WEEKDAY = /^\s*[,(]?\s*(?:Mo|Di|Mi|Do|Fr|Sa|So)[a-zäöü]*\.?\s*\)?/;
-const DURATION = /(\d+(?:[.,]\d+)?)\s*(min(?:uten)?|h|std\.?|stunden?)(?![a-zäöü])/gi;
+const WEEKDAY =
+  /^\s*[,(]?\s*(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)[a-zäöü]*|(?:Tues?|Wed(?:nes)?|Thu(?:rs?)?|Sun)(?:day)?(?![a-z]))\.?\s*\)?/;
+const UNIT = /(min(?:uten|utes?)?|h|hrs?|hours?|std\.?|stunden?)(?!\p{L})/u.source;
+const DURATION = new RegExp(String.raw`(\d+(?:[.,]\d+)?)\s*${UNIT}`, 'giu');
+const DURATIONS_AT_START = new RegExp(String.raw`^(?:\s*\+?\s*\d+(?:[.,]\d+)?\s*${UNIT})+`, 'iu');
 const SEPARATOR = /^[\s·•|,;:–—-]+/;
 
 function dayFrom(match: RegExpExecArray): string | null {
@@ -52,10 +55,7 @@ function parseTask(task: string): Omit<StudyUnit, 'isDone' | 'source' | 'from' |
   if (!day) return null;
   const rest = head.slice(match[0].length).replace(WEEKDAY, '').replace(SEPARATOR, '');
   const minutes = minutesIn(rest);
-  const detail = rest
-    .replace(/^(?:\s*\+?\s*\d+(?:[.,]\d+)?\s*(?:min(?:uten)?|h|std\.?|stunden?)(?![a-zäöü]))+/i, '')
-    .replace(SEPARATOR, '')
-    .trim();
+  const detail = rest.replace(DURATIONS_AT_START, '').replace(SEPARATOR, '').trim();
   return { day, minutes, detail, content: content.replace(SEPARATOR, '').trim() };
 }
 
@@ -80,20 +80,23 @@ export function isStudyTask(text: string): boolean {
   return parseTask(text) !== null;
 }
 
-/** In „Archiv“ und „_Archiv“ liegen abgelöste Fassungen. */
+/** In „Archiv“, „_Archiv“ und „Archive“ liegen abgelöste Fassungen. */
 function isArchived(path: string): boolean {
-  return path.split('/').some((part) => /^_?archiv$/i.test(part));
+  return path.split('/').some((part) => /^_?archive?$/i.test(part));
 }
 
-/** Notizen wie `Klausur/Lernplan Projektmanagement.md`. */
+/** Notizen wie `Klausur/Lernplan Projektmanagement.md` oder `Study plan.md`. */
 export function isStudyPlanPath(path: string): boolean {
-  return /(?:^|\/)Lernplan(?:[ _-][^/]*)?\.md$/i.test(path) && !isArchived(path);
+  return (
+    /(?:^|\/)(?:Lernplan|Study[ _-]?plan)(?:[ _-][^/]*)?\.md$/i.test(path) && !isArchived(path)
+  );
 }
 
-/** Karteikarten: Dateien, die so heißen oder in einem Ordner „Karteikarten“ liegen. */
+/** Karteikarten: Dateien, die so heißen oder in einem Ordner „Karteikarten“ liegen, auch „Flashcards“. */
 export function isDeckPath(path: string): boolean {
   return (
-    /(?:^|\/)Karteikarten(?:[ _-][^/]*)?(?:\/[^/]+)?\.(?:md|csv)$/i.test(path) && !isArchived(path)
+    /(?:^|\/)(?:Karteikarten|Flashcards)(?:[ _-][^/]*)?(?:\/[^/]+)?\.(?:md|csv)$/i.test(path) &&
+    !isArchived(path)
   );
 }
 

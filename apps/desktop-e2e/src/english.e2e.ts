@@ -1,6 +1,6 @@
 import { t } from '@mycel/i18n';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, launchMycel, test } from './fixtures';
@@ -8,7 +8,7 @@ import { testPdf } from './test-pdf';
 
 /** Umlaute, deutsche Anführungszeichen und Wörter, die im Englischen nicht vorkommen. */
 const GERMAN =
-  /[äöüßÄÖÜ„]|\b(?:der|das|und|oder|nicht|wird|mit|von|Neue[rns]?|Notiz(?:en)?|Datei(?:en)?|Ordner|Suche|Befehl|Karten?|Vorlagen?|Ansicht|Seiten?|Gruppe|Knoten|Verbindung(?:en)?|Weblink|Farben?|Rollen?|Bearbeiten|Zitieren|Tabelle|Quelltext|Leseansicht|Entfernen|Umbenennen|Duplizieren|Anheften|Einstellungen|Strg|Umschalt)\b/;
+  /[äöüßÄÖÜ„]|\b(?:der|das|und|oder|nicht|wird|mit|von|Neue[rns]?|Notiz(?:en)?|Datei(?:en)?|Ordner|Suche|Befehl|Karten?|Vorlagen?|Ansicht|Seiten?|Gruppe|Knoten|Verbindung(?:en)?|Weblink|Farben?|Rollen?|Bearbeiten|Zitieren|Tabelle|Quelltext|Leseansicht|Entfernen|Umbenennen|Duplizieren|Anheften|Einstellungen|Strg|Umschalt|Heute|Morgen|Woche|Monat|Kalender|Eingang|Termine?|Vorlesung(?:en)?|Klausur(?:en)?|Abgabe|Mitschrift|Skript|Zusammenfassung|Fach|Unterlagen?|Aufgaben?|Karteikarten|Tage?n?|Uhr|KW|bis|noch|kein[e]?|ist|sind)\b/;
 
 /** Reiter der Einstellungen, deren Inhalt noch auf Deutsch ist. */
 const UNTRANSLATED_TABS = ['Sync', 'Community plugins'];
@@ -33,10 +33,17 @@ async function said(area: Locator): Promise<string[]> {
   });
 }
 
-async function expectEnglish(area: Locator): Promise<void> {
-  const texts = await said(area);
+/** `names` sind Namen aus dem Vault; sie dürfen deutsch sein, allein oder in Anführungszeichen. */
+async function expectEnglish(area: Locator, names: readonly string[] = []): Promise<void> {
+  const texts = (await said(area)).map((text) =>
+    names.reduce((rest, name) => rest.replaceAll(`“${name}”`, '“”'), text),
+  );
   expect(texts.length).toBeGreaterThan(0);
-  expect(texts.filter((text) => GERMAN.test(text) && !ALLOWED.test(text))).toEqual([]);
+  expect(
+    texts.filter(
+      (text) => GERMAN.test(text) && !ALLOWED.test(text) && !names.includes(text.trim()),
+    ),
+  ).toEqual([]);
 }
 
 /** Öffnet den Vault und beantwortet die Frage nach der neuen Oberfläche. */
@@ -483,6 +490,227 @@ test('Canvas, Bases, Graph, Karte, PDF, Diagramme und Farbthemes sind auf Englis
       await expectEnglish(editor);
       await window.screenshot({ path: 'test-results/english-color-theme.png' });
     });
+  } finally {
+    await app.close();
+    await Promise.all(
+      [profile, root].map((folder) => rm(folder, { recursive: true, force: true })),
+    );
+  }
+});
+
+const COURSE = '1. Semester/Mycology';
+
+/** Tag, `offset` Tage ab heute, als `2026-12-23`. */
+function day(offset: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+const germanDay = (offset: number) => day(offset).split('-').reverse().join('.');
+
+function calendarFile(name: string, titles: readonly string[]): string {
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    `X-WR-CALNAME:${name}`,
+    ...titles.flatMap((title, index) => [
+      'BEGIN:VEVENT',
+      `UID:${title}`,
+      `DTSTART:${day(0).replaceAll('-', '')}T${10 + 4 * index}0000`,
+      `DTEND:${day(0).replaceAll('-', '')}T${12 + 4 * index}3000`,
+      'RRULE:FREQ=WEEKLY;COUNT=3',
+      `SUMMARY:${title}`,
+      'LOCATION:Room 3',
+      'END:VEVENT',
+    ]),
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+}
+
+/** Ein Vault, wie er mit deutscher Oberfläche entstanden ist. */
+const GERMAN_VAULT: Readonly<Record<string, string | Buffer>> = {
+  [`${COURSE}/Skripte/Mycology_01_Caps.pdf`]: testPdf(1),
+  [`${COURSE}/Skripte/Mycology_02_Spores.pdf`]: testPdf(1),
+  [`${COURSE}/Skripte/Guide.pdf`]: testPdf(1),
+  [`${COURSE}/Vorlesungen/Mitschrift 1 Caps.md`]: '- [ ] Draw a cap',
+  [`${COURSE}/Termine.md`]: [
+    '---',
+    `klausur: ${germanDay(9)}`,
+    '---',
+    '',
+    '# Termine',
+    '',
+    '| Termin | Datum | Thema |',
+    '| --- | --- | --- |',
+    `| 1 | ${germanDay(-7)} | Caps |`,
+    `| 2 | ${germanDay(0)} | Spores |`,
+    '',
+  ].join('\n'),
+  [`${COURSE}/Klausur/Lernplan Mycology.md`]: `- [ ] **${day(0)} · 70 min** — [[Karteikarten Mycology 01|Cards 01]]\n`,
+  [`${COURSE}/Klausur/Karteikarten Mycology 01.md`]:
+    '> [!question] What is a cap?\n> > [!success]- Answer\n> > The top.\n',
+  'Eingang/Mycology_03_Roots.pdf': testPdf(1),
+  'Eingang/Photo.jpg': 'no picture',
+  'Kalender/Eigene Termine.ics': calendarFile('Eigene Termine', ['Study group']),
+  'Plan.md': `# Plan\n\n- [ ] Buy straw (due: ${day(2)})\n- [ ] Call Ada\n`,
+};
+
+/** Namen und Pfade daraus, wie die Oberfläche sie zeigt; sie bleiben deutsch. */
+const VAULT_NAMES = [
+  ...Object.keys(GERMAN_VAULT).flatMap((file) => {
+    const folders = file.split('/').slice(0, -1);
+    const name = file.split('/').at(-1)!;
+    return [name, name.replace(/\.\w+$/, ''), ...folders, folders.join('/'), folders.join(' / ')];
+  }),
+  'Mitschrift 2 Spores',
+];
+
+/**
+ * Ein deutscher Vault in englischer Oberfläche: Mycel erkennt Termine, Klausur, Eingang, Kalender,
+ * Lernplan und Karteikarten wie auf Deutsch, schreibt in ihnen deutsch weiter und legt nichts
+ * doppelt an.
+ */
+test('Heute, Ordner, Kalender, Eingang und Karteikarten sind auf Englisch', async () => {
+  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-study-profile-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-study-'));
+  const vault = path.join(root, 'Vault');
+  const read = (file: string) => readFile(path.join(vault, file), 'utf8').catch(() => '');
+  const files = async () =>
+    (await readdir(vault, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile() && !entry.parentPath.includes('.mycel'))
+      .map((entry) => path.relative(vault, path.join(entry.parentPath, entry.name)))
+      .map((file) => file.replaceAll(path.sep, '/'));
+  for (const [file, content] of Object.entries(GERMAN_VAULT)) {
+    await mkdir(path.dirname(path.join(vault, file)), { recursive: true });
+    await writeFile(path.join(vault, file), content);
+  }
+  const timetable = path.join(root, 'timetable.ics');
+  await writeFile(timetable, calendarFile('Timetable', ['Botany', 'Exam Botany']));
+
+  const app = await launchMycel(profile, { MYCEL_LANGUAGE: 'en' });
+  try {
+    const window: Page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900),
+    );
+    await openVault(app, window, vault, 'Take a look');
+    const row = (name: string) => window.locator(`.mycel-nav-row.mod-${name}`);
+    const notice = window.locator('.notice').last();
+    const menu = window.locator('.menu');
+    const screenshot = (name: string) =>
+      window.screenshot({ path: `test-results/english-${name}.png` });
+
+    await test.step('Heute', async () => {
+      await row('today').click();
+      const today = window.locator('.workspace-leaf.mod-active .mycel-today');
+      await expect(today.locator('.mycel-today-lesson').first()).toContainText('Mycology');
+      await expect(today).toContainText('in 9 days');
+      await expect(today).toContainText('Upcoming');
+      await expect(today.getByRole('button', { name: 'Start notes' })).toBeVisible();
+      await expect(today.locator('.mycel-study-unit')).toContainText('70 min');
+      await expectEnglish(today, VAULT_NAMES);
+      await screenshot('today');
+      await today.getByLabel('Check off “Call Ada”').click();
+      await expect.poll(() => read('Plan.md')).toContain('- [x] Call Ada');
+      await expectEnglish(notice);
+    });
+
+    await test.step('Karteikarten', async () => {
+      const unit = window.locator('.workspace-leaf.mod-active .mycel-study-unit');
+      await unit.getByRole('button', { name: /flashcards/i }).click();
+      const pane = window.locator('.workspace-leaf.mod-active .mycel-flashcards');
+      await expect(pane.locator('.mycel-flashcard')).toContainText('What is a cap?');
+      await expectEnglish(pane);
+      await window.keyboard.press('Space');
+      await expect(pane).toContainText('The top.');
+      await expectEnglish(pane);
+      await window.keyboard.press('ArrowRight');
+      await expect(pane).toContainText('Round');
+      await expectEnglish(pane);
+      await pane.getByRole('button', { name: 'Back to overview' }).click();
+      await expect(pane.getByRole('heading', { level: 1 })).toHaveText('Flashcards');
+      await expect(pane).toContainText('Mycology');
+      await expectEnglish(pane);
+      await screenshot('flashcards');
+    });
+
+    await test.step('Ordnerseite', async () => {
+      await window.locator(`.mod-left-split [data-path="1. Semester"]`).click();
+      const page = window.locator('.mod-root .mycel-folder-page:visible');
+      await page.locator('.mycel-folder-card', { hasText: 'Mycology' }).click();
+      await expect(page.locator('.mycel-lessons tbody tr')).toHaveCount(2);
+      await expect(page).toContainText('Exam on');
+      await expectEnglish(page, VAULT_NAMES);
+      await screenshot('folder');
+      await page.getByRole('button', { name: /“Guide”/ }).click();
+      await expect(menu).toContainText('Session 2');
+      await expectEnglish(menu);
+      await menu.locator('.menu-item', { hasText: 'Session 2' }).click();
+      await expect.poll(() => read(`${COURSE}/Termine.md`)).toContain('| Thema | Skript |');
+      await expectEnglish(notice);
+      await page.getByRole('button', { name: /notes.*session 2|session 2.*notes/i }).click();
+      await expect.poll(files).toContain(`${COURSE}/Vorlesungen/Mitschrift 2 Spores.md`);
+      expect(await read(`${COURSE}/Termine.md`)).toContain(`klausur: ${germanDay(9)}`);
+    });
+
+    await test.step('Eingang', async () => {
+      await row('inbox').click();
+      const inbox = window.locator('.mod-root .mycel-inbox:visible');
+      await expect(inbox.getByRole('heading', { level: 1 })).toHaveText('Inbox');
+      await expect(inbox.locator('.mycel-inbox-item')).toHaveCount(2);
+      await expect(inbox).toContainText('Mycology, Session 3');
+      await expectEnglish(inbox, VAULT_NAMES);
+      await screenshot('inbox');
+      await inbox.getByRole('button', { name: /^File “Mycology_03/ }).click();
+      await expect(inbox.locator('.mycel-inbox-item')).toHaveCount(1);
+      await expectEnglish(notice, ['Skripte']);
+      expect(await files()).toContain(`${COURSE}/Skripte/Mycology_03_Roots.pdf`);
+    });
+
+    const calendar = window.locator('.mod-root .mycel-calendar:visible');
+    await test.step('Kalender', async () => {
+      await row('calendar').click();
+      await expect(calendar.getByRole('heading', { level: 1 })).toHaveText('Calendar');
+      await calendar.locator('input[type=file]').setInputFiles(timetable);
+      await expect.poll(files).toContain('Kalender/Timetable.ics');
+      await expect(calendar).toContainText('Which course');
+      await expectEnglish(calendar, VAULT_NAMES);
+      await calendar.getByRole('button', { name: 'Add rule' }).click();
+      await expectEnglish(calendar, VAULT_NAMES);
+      await screenshot('courses');
+      await calendar.getByRole('button', { name: /^(?:Later|Cancel)$/ }).click();
+      await calendar.locator('.mycel-calendar-entry', { hasText: 'Study group' }).first().click();
+      await expect(calendar.locator('.mycel-calendar-details')).toContainText('repeats');
+      await expectEnglish(calendar, VAULT_NAMES);
+      for (const view of ['Week', 'Month', 'List']) {
+        await calendar.locator('.mycel-calendar-views').getByText(view, { exact: true }).click();
+        await expectEnglish(calendar, VAULT_NAMES);
+        await screenshot(`calendar-${view.toLowerCase()}`);
+      }
+    });
+
+    await test.step('Termin eintragen', async () => {
+      await calendar.getByRole('button', { name: 'New event' }).click();
+      await expectEnglish(calendar, VAULT_NAMES);
+      await calendar.getByLabel('Title').fill('Excursion');
+      await calendar.getByLabel('Title').press('Enter');
+      await expect.poll(() => read('Kalender/Eigene Termine.ics')).toContain('SUMMARY:Excursion');
+      await expectEnglish(notice);
+      await calendar.getByRole('button', { name: 'Subscribe to' }).click();
+      await expectEnglish(calendar, VAULT_NAMES);
+    });
+
+    // Nichts doppelt und nichts umbenannt.
+    const after = await files();
+    for (const file of Object.keys(GERMAN_VAULT)) {
+      if (file !== 'Eingang/Mycology_03_Roots.pdf') expect(after).toContain(file);
+    }
+    expect(after.filter((file) => /Sessions|Inbox|Calendar|My events|Notes/.test(file))).toEqual(
+      [],
+    );
   } finally {
     await app.close();
     await Promise.all(

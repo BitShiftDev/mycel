@@ -33,7 +33,8 @@ const KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
   ['notes', /mitschrift|notizen|notes/i],
 ];
 /** „Vorlesung 3“ heißt die Notiz dazu ebenso wie das Foliendeck; die Endung entscheidet. */
-const LECTURE_WORDS = /vorlesung|lecture|sitzung|(?<!\p{L})vl(?!\p{L})/iu;
+const LECTURE_WORDS =
+  /vorlesung|lecture|sitzung|(?<!\p{L})vl(?!\p{L})|(?<!\p{L})(?:session|lesson)[\s._-]*\d|^(?:sessions|lessons)$/iu;
 
 const DATE_PATTERNS: readonly (readonly [RegExp, (match: RegExpExecArray) => string | null])[] = [
   [
@@ -81,6 +82,8 @@ const NUMBER = String.raw`0*(\d{1,2})(?!\d)`;
 /** Steht vor oder hinter der Nummer; „Termin“ sagt mehr als „Teil“. */
 const LESSON_WORDS = String.raw`termin|vorlesung|vl|sitzung|woche|lecture|week`;
 const PART_WORDS = String.raw`kapitel|kap|einheit|lektion|skript|foliensatz|folien|mitschrift|zusammenfassung|[üu]e?bung(?:sblatt)?|arbeitsblatt|blatt|teil`;
+/** Kommen auch in Themen vor („Unit Testing“); nur mit einer Nummer dahinter zählen sie. */
+const ENGLISH_PART_WORDS = String.raw`session|lesson|chapter|unit|part|slides|script|notes|summary|exercise|worksheet`;
 const NOT_IN_WORD = String.raw`(?<!\p{L})`;
 
 const NUMBER_PATTERNS: readonly RegExp[] = [
@@ -88,11 +91,14 @@ const NUMBER_PATTERNS: readonly RegExp[] = [
   new RegExp(String.raw`^${NUMBER}(?:[a-z](?=[\s._-]|$))?`, 'u'),
   new RegExp(String.raw`(?<!\d)${NUMBER}\.\s*(?:${LESSON_WORDS})`, 'iu'),
   new RegExp(String.raw`${NOT_IN_WORD}(?:${LESSON_WORDS})[\s._-]*${NUMBER}`, 'iu'),
-  new RegExp(String.raw`${NOT_IN_WORD}(?:${PART_WORDS})[\s._-]*${NUMBER}`, 'iu'),
+  new RegExp(
+    String.raw`${NOT_IN_WORD}(?:${PART_WORDS}|${ENGLISH_PART_WORDS})[\s._-]*${NUMBER}`,
+    'iu',
+  ),
 ];
 /** „Skript II“; nur groß geschrieben, sonst wäre jedes „i“ eine Eins. */
 const ROMAN_PATTERN = new RegExp(
-  String.raw`(?:[Tt]ermin|[Vv]orlesung|[Kk]apitel|[Ss]kript|[Tt]eil)[\s._-]+([IVX]+)(?!\p{L})`,
+  String.raw`(?:[Tt]ermin|[Vv]orlesung|[Kk]apitel|[Ss]kript|[Tt]eil|[Ll]ecture|[Ss]ession|[Ll]esson|[Cc]hapter|[Pp]art)[\s._-]+([IVX]+)(?!\p{L})`,
   'u',
 );
 /** „Pilzkunde_04“, aber nicht das Ende einer längeren Nummer wie „00000-4“. */
@@ -107,7 +113,8 @@ const INNER_NUMBER = new RegExp(
   'u',
 );
 /** „Aufgabe 12“ zählt Aufgaben, nicht Termine. */
-const COUNTS_SOMETHING_ELSE = /(?<!\p{L})(?:aufgaben?|fallstudie|version|nr)[\s._-]*$/iu;
+const COUNTS_SOMETHING_ELSE =
+  /(?<!\p{L})(?:aufgaben?|fallstudie|version|nr|tasks?|problems?|case study)[\s._-]*$/iu;
 /** „Termin 1-4“ gehört zu keinem einzelnen Termin. */
 const RANGE_FOLLOWS = /^\s*[-–]\s*\d/;
 
@@ -131,7 +138,7 @@ export function withoutDateAndVersion(text: string): string {
 
 /** Zusätze am Ende, hinter denen die Nummer stehen kann: „…_04_zusammenfassung“. */
 const TRAILING_ADDITIONS =
-  /[\s._-]+(?:zusammenfassung|l(?:ö|oe)sung(?:en)?|mitschrift|notizen|ki|\s)+\s*$/iu;
+  /[\s._-]+(?:zusammenfassung|l(?:ö|oe)sung(?:en)?|mitschrift|notizen|summary|solutions?|notes|ki|\s)+\s*$/iu;
 
 function findNumber(basename: string): Found<number> | null {
   const text = withoutDateAndVersion(basename);
@@ -236,6 +243,12 @@ const NO_TOPIC = new RegExp(
   'giu',
 );
 
+/** „Unit 3 Sporen“ ohne die Nummer. */
+const ENGLISH_PART_AT_END = new RegExp(
+  String.raw`${NOT_IN_WORD}(?:${ENGLISH_PART_WORDS})[\s._-]*$`,
+  'iu',
+);
+
 /** Ersetzt Wörter, die nur Art oder Reihenfolge nennen, durch Leerzeichen. */
 export function withoutKindWords(text: string): string {
   return text.replace(NO_TOPIC, ' ');
@@ -247,7 +260,7 @@ export function topicOf(basename: string, folderName: string): string {
   const number = findNumber(rest);
   if (number) {
     const before = rest.slice(0, number.start).replace(/(?<=^|[\s._-])0+$/, '');
-    rest = `${before.replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
+    rest = `${before.replace(ENGLISH_PART_AT_END, '').replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
   }
   rest = withoutKindWords(withoutDateAndVersion(rest).replaceAll('_', ' ')).replace(/\s+/g, ' ');
   const folder = folderName.normalize('NFC').toLowerCase();

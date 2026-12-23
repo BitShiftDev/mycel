@@ -40,6 +40,13 @@ describe('dueDay', () => {
     expect(dueDay('Blatt 3 (fällig: 2026-12-24)')).toBe('2026-12-24');
   });
 
+  it('liest das Datum auch auf Englisch', () => {
+    expect(dueDay('Thu, 2026-12-24 Worksheet 3')).toBe('2026-12-24');
+    expect(dueDay('Worksheet 3 by 2026-12-24')).toBe('2026-12-24');
+    expect(dueDay('Worksheet 3 (due on 2026-12-24)')).toBe('2026-12-24');
+    expect(dueDay('Standby 2026-12-24')).toBeNull();
+  });
+
   it('übergeht andere Daten und unmögliche Tage', () => {
     expect(dueDay('Klausur vom 24.12.2025 rechnen')).toBeNull();
     expect(dueDay('2026-13-40 Hut')).toBeNull();

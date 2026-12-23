@@ -1,4 +1,5 @@
 import type ICAL from 'ical.js';
+import { t } from '@mycel/i18n';
 import { comparableContent, readComponents, uidOf } from './components';
 
 export interface CalendarMerge {
@@ -22,7 +23,7 @@ export function mergeCalendars(current: string, incoming: string): CalendarMerge
   const target = readComponents(current);
   const source = readComponents(incoming);
   const [calendar] = target;
-  if (!calendar) throw new Error('Das ist keine Kalenderdatei.');
+  if (!calendar) throw new Error(t('calendarErrors.noCalendar'));
   const known = eventsByUid(target);
   let added = 0;
   let changed = 0;
