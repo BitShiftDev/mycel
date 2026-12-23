@@ -1,9 +1,11 @@
 import { normalizePath, type VaultAdapter, type VaultEntryStat } from '@mycel/core';
-import { mkdir, readdir, readFile, rename, stat } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, readFile, realpath, rename, stat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
 import path from 'node:path';
 import { isTemporaryName, writeAtomic } from './atomic-write';
 import type { CreationTimes } from './creation-times';
+import { decodeText, hasUtf8Mark, withUtf8Mark } from './decode-text';
+import { isInside } from './is-inside';
 
 export interface FsVaultAdapterOptions {
   /**
@@ -15,9 +17,33 @@ export interface FsVaultAdapterOptions {
   readonly creationTimes?: CreationTimes | undefined;
 }
 
+/** Es gibt nichts unter dem Pfad; `ELOOP` heißt, dass ein Link nur auf sich selbst zeigt. */
+const MISSING = ['ENOENT', 'ENOTDIR', 'ELOOP'];
+
 /** Fehlercode von Node, falls vorhanden. */
 function codeOf(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code;
+}
+
+/** Ob es den Eintrag gibt, auch als toten Link; was sich nicht prüfen lässt, gilt als vorhanden. */
+async function exists(absolutePath: string): Promise<boolean> {
+  try {
+    await lstat(absolutePath);
+    return true;
+  } catch (error) {
+    return !MISSING.includes(codeOf(error) ?? '');
+  }
+}
+
+async function startsWithMark(file: string): Promise<boolean> {
+  const handle = await open(file, 'r').catch(() => null);
+  if (!handle) return false;
+  try {
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(3), 0, 3, 0);
+    return hasUtf8Mark(buffer.subarray(0, bytesRead));
+  } finally {
+    await handle.close();
+  }
 }
 
 /**
@@ -50,6 +76,12 @@ export function isCaseOnlyRename(
  */
 export class FsVaultAdapter implements VaultAdapter {
   readonly root: string;
+  /**
+   * Name auf der Festplatte je Vault-Pfad, wo {@link normalizePath} ihn verändert: zerlegte Umlaute
+   * aus ZIP-Dateien vom Mac, geschützte Leerzeichen. Das Vault-Modell kennt nur den normalisierten
+   * Pfad, und auf den meisten Dateisystemen ist das ein anderer Name.
+   */
+  private readonly diskNames = new Map<string, string>();
 
   constructor(
     root: string,
@@ -62,12 +94,55 @@ export class FsVaultAdapter implements VaultAdapter {
   resolve(vaultPath: string): string {
     const normalized = normalizePath(vaultPath);
     const absolute =
-      normalized === '/' ? this.root : path.join(this.root, ...normalized.split('/'));
+      normalized === '/' ? this.root : path.join(this.root, ...this.namesOnDisk(normalized));
     const relative = path.relative(this.root, absolute);
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       throw new Error(`Pfad "${normalized}" liegt außerhalb des Vaults.`);
     }
     return absolute;
+  }
+
+  /** Die Bestandteile eines normalisierten Pfads, wie sie nach heutigem Wissen heißen. */
+  private namesOnDisk(normalized: string): string[] {
+    const names = normalized.split('/');
+    if (this.diskNames.size === 0) return names;
+    let prefix = '';
+    return names.map((name) => {
+      prefix = prefix === '' ? name : `${prefix}/${name}`;
+      return this.diskNames.get(prefix) ?? name;
+    });
+  }
+
+  /**
+   * Wie {@link resolve}, sieht aber nach, wenn es den Pfad nicht gibt: Ein anderes Programm kann ihn
+   * eben erst unter einem Namen angelegt haben, den das Vault-Modell anders schreibt.
+   */
+  private async locate(vaultPath: string): Promise<string> {
+    const normalized = normalizePath(vaultPath);
+    const absolute = this.resolve(normalized);
+    // Reines ASCII ohne Leerzeichen lässt sich nicht anders schreiben.
+    if (!/[^!-~]/.test(normalized) || (await exists(absolute))) return absolute;
+    const names = normalized.split('/');
+    for (let count = 1; count <= names.length; count++) {
+      const entry = names.slice(0, count).join('/');
+      if (await exists(this.resolve(entry))) continue;
+      this.diskNames.delete(entry);
+      const folder = path.dirname(this.resolve(entry));
+      const siblings = await readdir(folder).catch(() => []);
+      const name = siblings.sort().find((sibling) => normalizePath(sibling) === names[count - 1]);
+      if (name === undefined) break;
+      if (name !== names[count - 1]) this.diskNames.set(entry, name);
+    }
+    return this.resolve(normalized);
+  }
+
+  /** Vergisst oder verschiebt die Namen eines Eintrags und von allem darin. */
+  private moveDiskNames(from: string, to: string | null): void {
+    for (const [entry, name] of [...this.diskNames]) {
+      if (entry !== from && !entry.startsWith(`${from}/`)) continue;
+      this.diskNames.delete(entry);
+      if (to !== null && entry !== from) this.diskNames.set(to + entry.slice(from.length), name);
+    }
   }
 
   /** Vault-relativer, normalisierter Pfad für einen absoluten Pfad im Vault. */
@@ -76,7 +151,7 @@ export class FsVaultAdapter implements VaultAdapter {
   }
 
   async read(vaultPath: string): Promise<string> {
-    return this.withMissing(vaultPath, 'Datei', (file) => readFile(file, 'utf8'));
+    return this.withMissing(vaultPath, 'Datei', async (file) => decodeText(await readFile(file)));
   }
 
   async readBinary(vaultPath: string): Promise<ArrayBuffer> {
@@ -87,14 +162,15 @@ export class FsVaultAdapter implements VaultAdapter {
     ) as ArrayBuffer;
   }
 
+  /** Schreibt UTF-8; eine Startmarke, mit der die Datei bisher begann, bleibt. */
   async write(vaultPath: string, data: string): Promise<void> {
-    const file = this.resolve(vaultPath);
+    const file = await this.locate(vaultPath);
     await mkdir(path.dirname(file), { recursive: true });
-    await this.replace(file, data);
+    await this.replace(file, (await startsWithMark(file)) ? withUtf8Mark(data) : data);
   }
 
   async writeBinary(vaultPath: string, data: ArrayBuffer): Promise<void> {
-    const file = this.resolve(vaultPath);
+    const file = await this.locate(vaultPath);
     await mkdir(path.dirname(file), { recursive: true });
     await this.replace(file, new Uint8Array(data));
   }
@@ -106,7 +182,7 @@ export class FsVaultAdapter implements VaultAdapter {
 
   async stat(vaultPath: string): Promise<VaultEntryStat | null> {
     try {
-      const entry = await stat(this.resolve(vaultPath));
+      const entry = await stat(await this.locate(vaultPath));
       const isFolder = entry.isDirectory();
       return {
         type: isFolder ? 'folder' : 'file',
@@ -118,37 +194,68 @@ export class FsVaultAdapter implements VaultAdapter {
         mtime: entry.mtimeMs,
       };
     } catch (error) {
-      if (codeOf(error) === 'ENOENT' || codeOf(error) === 'ENOTDIR') return null;
+      if (MISSING.includes(codeOf(error) ?? '')) return null;
       throw error;
     }
   }
 
+  /**
+   * Übergeht, was sich nicht öffnen lässt: tote Links, Links auf einen Ordner, in dem sie selbst
+   * liegen (der Vault hätte sonst kein Ende), und unter Linux erlaubte Namen mit Backslash.
+   */
   async list(folder: string): Promise<{ readonly files: string[]; readonly folders: string[] }> {
     const normalized = normalizePath(folder);
-    const absolute = this.resolve(normalized);
-    const entries = await this.withMissing(normalized, 'Ordner', () =>
+    const entries = await this.withMissing(normalized, 'Ordner', (absolute) =>
       readdir(absolute, { withFileTypes: true }),
     );
     const prefix = normalized === '/' ? '' : `${normalized}/`;
+    const names = new Set(entries.map((entry) => entry.name));
     const files: string[] = [];
     const folders: string[] = [];
-    for (const entry of entries) {
-      if (isTemporaryName(entry.name)) continue;
-      const child = normalizePath(prefix + entry.name);
-      // Symbolische Links zählen als das, worauf sie zeigen; tote Links fallen weg.
-      const isFolder = entry.isSymbolicLink()
-        ? (await this.stat(child))?.type === 'folder'
-        : entry.isDirectory();
-      if (isFolder) folders.push(child);
-      else if (entry.isFile() || (entry.isSymbolicLink() && (await this.stat(child)))) {
-        files.push(child);
+    const seen = new Set<string>();
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const name = normalizePath(entry.name);
+      if (isTemporaryName(entry.name) || name.includes('/')) continue;
+      const child = prefix + name;
+      if (name === entry.name) this.diskNames.delete(child);
+      else {
+        // Zwei Namen, die sich nur in der Schreibweise unterscheiden: Es gilt der übliche.
+        if (names.has(name) || seen.has(child)) continue;
+        this.diskNames.set(child, entry.name);
       }
+      seen.add(child);
+      const type = entry.isSymbolicLink()
+        ? await this.linkedType(normalized, child)
+        : entry.isDirectory()
+          ? 'folder'
+          : entry.isFile()
+            ? 'file'
+            : null;
+      if (type === 'folder') folders.push(child);
+      else if (type === 'file') files.push(child);
     }
     return { files: files.sort(), folders: folders.sort() };
   }
 
+  /** Symbolische Links zählen als das, worauf sie zeigen; `null`, wenn sie zu übergehen sind. */
+  private async linkedType(folder: string, link: string): Promise<'file' | 'folder' | null> {
+    try {
+      const entry = await stat(this.resolve(link));
+      if (!entry.isDirectory()) return 'file';
+      const target = await realpath(this.resolve(link));
+      const parents = folder === '/' ? [] : folder.split('/');
+      for (let count = 0; count <= parents.length; count++) {
+        const parent = await realpath(this.resolve(parents.slice(0, count).join('/')));
+        if (parent === target || isInside(target, parent)) return null;
+      }
+      return 'folder';
+    } catch {
+      return null;
+    }
+  }
+
   async mkdir(vaultPath: string): Promise<void> {
-    await mkdir(this.resolve(vaultPath), { recursive: true });
+    await mkdir(await this.locate(vaultPath), { recursive: true });
   }
 
   async rename(from: string, to: string): Promise<void> {
@@ -157,12 +264,13 @@ export class FsVaultAdapter implements VaultAdapter {
     if (source === '/') throw new Error('Der Vault-Stamm lässt sich nicht umbenennen.');
     if (!(await this.stat(source))) throw new Error(`"${source}" fehlt.`);
     const sourcePath = this.resolve(source);
-    const targetPath = this.resolve(target);
+    const targetPath = await this.locate(target);
     if ((await this.stat(target)) && !(await this.isSameEntry(source, target))) {
       throw new Error(`Ziel "${target}" existiert bereits.`);
     }
     await mkdir(path.dirname(targetPath), { recursive: true });
     await rename(sourcePath, targetPath);
+    this.moveDiskNames(source, target);
   }
 
   /** Ob `target` auf diesem Dateisystem nur eine andere Schreibweise von `source` ist. */
@@ -182,6 +290,7 @@ export class FsVaultAdapter implements VaultAdapter {
       throw new Error(`"${normalized}" fehlt.`);
     }
     await this.options.trash(this.resolve(normalized));
+    this.moveDiskNames(normalized, null);
   }
 
   /** Führt `action` aus und übersetzt „nicht gefunden“ in eine Meldung mit Vault-Pfad. */
@@ -192,7 +301,7 @@ export class FsVaultAdapter implements VaultAdapter {
   ): Promise<T> {
     const normalized = normalizePath(vaultPath);
     try {
-      return await action(this.resolve(normalized));
+      return await action(await this.locate(normalized));
     } catch (error) {
       if (codeOf(error) === 'ENOENT') throw new Error(`${kind} "${normalized}" fehlt.`);
       throw error;

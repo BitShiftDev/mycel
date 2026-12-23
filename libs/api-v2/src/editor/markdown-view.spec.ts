@@ -246,7 +246,7 @@ describe('MarkdownView', () => {
     type(view, '!');
     await writeOnDisk('Notiz.md', 'A\r\nb');
     await view.save();
-    expect(await adapter.read('Notiz.md')).toBe('A\nb!');
+    expect(await adapter.read('Notiz.md')).toBe('A\r\nb!');
     expect((await adapter.list('/')).files).toEqual(['Notiz.md']);
   });
 

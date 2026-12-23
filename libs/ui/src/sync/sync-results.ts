@@ -1,6 +1,7 @@
 import { showNotice, type Workspace } from '@mycel/api-v2';
 import { describeError, type SyncReport } from '@mycel/core';
 import type { CorePluginContext } from '../session/core-plugin';
+import { isSettingsPath } from './settings-conflicts';
 import { showConflicts } from './show-conflicts';
 import { SyncHistory } from './sync-history';
 import { describeConflicts, describeKept, describeReport, describeSkipped } from './sync-messages';
@@ -55,8 +56,9 @@ export function showReport(options: ShownReport): string {
   show(`Synchronisiert um ${time}`, `${describeReport(report)} Klicken gleicht erneut ab.`);
   if (isManual) showNotice(document, describeReport(report));
   if (conflicts.length > 0) {
-    // Kopien in versteckten Ordnern wie `.mycel/` kennt die Konfliktansicht nicht.
-    const copy = conflicts.map((entry) => entry.copy).find((path) => vault.getFile(path));
+    // Andere versteckte Ordner als die mit Einstellungen kennt die Konfliktansicht nicht.
+    const copies = conflicts.map((entry) => entry.copy);
+    const copy = copies.find((path) => vault.getFile(path)) ?? copies.find(isSettingsPath);
     showNotice(document, describeConflicts(conflicts), {
       duration: 0,
       ...(copy === undefined
