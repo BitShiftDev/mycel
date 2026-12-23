@@ -7,14 +7,15 @@ import {
   mycelSyntaxHighlighting,
   spellcheck,
 } from '@mycel/markdown';
+import type { IconRegistry } from '../icons/icon-registry';
 import { lazyTableEditor } from '../table/lazy-table-editor';
 
 /**
  * Grundausstattung eines kleinen Markdown-Editors außerhalb einer `MarkdownView`, etwa in
  * Canvas-Karten oder in Ansichten von Plugins: dieselbe Sprache und Live Preview wie in Notizen,
- * ohne Frontmatter-Editor. Eigene Tasten gehören davor, damit sie die Standardbelegung schlagen.
+ * ohne Frontmatter-Editor. `icons` braucht der Tabellen-Editor für seine Griffe. Eigene Tasten gehören davor, damit sie die Standardbelegung schlagen.
  */
-export function markdownEditingExtensions(): Extension[] {
+export function markdownEditingExtensions(icons?: IconRegistry): Extension[] {
   return [
     history(),
     drawSelection(),
@@ -24,6 +25,6 @@ export function markdownEditingExtensions(): Extension[] {
     mycelSyntaxHighlighting(),
     livePreview(),
     spellcheck(),
-    lazyTableEditor(),
+    lazyTableEditor(icons),
   ];
 }

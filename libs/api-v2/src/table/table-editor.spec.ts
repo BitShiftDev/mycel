@@ -5,6 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { mycelMarkdownLanguage, setSpellcheck, spellcheck } from '@mycel/markdown';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { IconRegistry } from '../icons/icon-registry';
 import { insertTable, tableEditor } from './table-editor';
 
 const TABLE = ['| Name | Ort |', '| ---- | --- |', '| Ada  | Wien |'].join('\n');
@@ -19,13 +20,13 @@ beforeAll(() => {
 
 const views: EditorView[] = [];
 
-function open(doc = DOC, anchor = 0): EditorView {
+function open(doc = DOC, anchor = 0, icons?: IconRegistry): EditorView {
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({
       doc,
       selection: { anchor: Math.min(anchor, doc.length) },
-      extensions: [history(), mycelMarkdownLanguage(), tableEditor()],
+      extensions: [history(), mycelMarkdownLanguage(), tableEditor(icons)],
     }),
   });
   forceParsing(view, view.state.doc.length, 1000);
@@ -197,6 +198,77 @@ describe('Markieren und Löschen', () => {
     click(handle(view, 'column', 0));
     click(button(view, 'Fertig'));
     expect(widget(view).querySelector<HTMLElement>('.table-toolbar')?.hidden).toBe(true);
+  });
+});
+
+describe('Ruhe und Lesbarkeit', () => {
+  const near = (view: EditorView) =>
+    [...widget(view).querySelectorAll<HTMLElement>('.is-near')].map(
+      ({ dataset }) => `${dataset['kind']} ${dataset['index']}`,
+    );
+  const hover = (el: Element) =>
+    el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, cancelable: true }));
+
+  it('zeigt nur die Griffe an Zeile und Spalte der Zelle unter der Maus', () => {
+    const view = open();
+    expect(near(view)).toEqual([]);
+    hover(input(view, 1, 1));
+    expect(near(view)).toEqual(['column 1', 'row 1']);
+    hover(input(view, 0, 0));
+    expect(near(view)).toEqual(['column 0']);
+    widget(view).querySelector('.table-wrapper')?.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(near(view)).toEqual([]);
+  });
+
+  it('zeigt sie auch an der Zelle mit dem Cursor, die Maus geht vor', () => {
+    const view = open();
+    enter(view, 1, 0);
+    expect(near(view)).toEqual(['column 0', 'row 1']);
+    hover(input(view, 0, 1));
+    expect(near(view)).toEqual(['column 1']);
+    key(input(view, 1, 0), { key: 'Escape' });
+    widget(view).querySelector('.table-wrapper')?.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(near(view)).toEqual([]);
+  });
+
+  it('hebt die Markierung auf, sobald man in eine Zelle geht', () => {
+    const view = open();
+    click(handle(view, 'row', 1));
+    enter(view, 1, 0);
+    expect(widget(view).querySelectorAll('.is-selected')).toHaveLength(0);
+    expect(widget(view).querySelector<HTMLElement>('.table-toolbar')?.hidden).toBe(true);
+    expect(document.activeElement).toBe(input(view, 1, 0));
+  });
+
+  it('lässt nur überlange Wörter umbrechen, gemessen am sichtbaren Text', () => {
+    const url = `https://example.org/${'pfad/'.repeat(8)}`;
+    const rows = ['| a | b | c |', '| - | - | - |'];
+    const view = open(
+      `Text\n\n${[...rows, `| ${url} | Entscheidungsunterstützungssystem | [kurz](${url}) |`].join('\n')}\n`,
+    );
+    const long = (column: number) => {
+      const cell = input(view, 1, column).closest('.table-cell');
+      return ['.table-cell-display', '.table-cell-input'].map((part) =>
+        cell?.querySelector(part)?.classList.contains('mod-long-word'),
+      );
+    };
+    expect(long(0)).toEqual([true, true]);
+    expect(long(1)).toEqual([false, false]);
+    expect(long(2)).toEqual([false, true]);
+    type(input(view, 1, 0), 'kurz');
+    expect(long(0)[1]).toBe(false);
+  });
+
+  it('zeigt Icons an Griffen und Quelltext-Knopf und ohne Icons das Wort', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+    const names = ['grip-vertical', 'grip-horizontal', 'table', 'code-xml'];
+    const view = open(DOC, 0, new IconRegistry(names.map((name) => [name, svg])));
+    expect(handle(view, 'row', 1).querySelector('svg.grip-vertical')).not.toBeNull();
+    expect(handle(view, 'column', 0).querySelector('svg.grip-horizontal')).not.toBeNull();
+    const source = widget(view).querySelector('.table-source-btn');
+    expect(source?.querySelector('svg.code-xml')).not.toBeNull();
+    expect(source?.getAttribute('aria-label')).toBe('Quelltext der Tabelle bearbeiten');
+    expect(widget(open()).querySelector('.table-source-btn')?.textContent).toBe('Quelltext');
   });
 });
 

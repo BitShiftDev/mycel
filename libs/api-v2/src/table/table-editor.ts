@@ -1,5 +1,12 @@
 import { syntaxTree } from '@codemirror/language';
-import { Prec, StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
+import {
+  Facet,
+  Prec,
+  StateField,
+  type EditorState,
+  type Extension,
+  type Range,
+} from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -10,6 +17,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { isSpellcheckEnabled } from '@mycel/markdown';
+import type { IconRegistry } from '../icons/icon-registry';
 import { TableController } from './table-controller';
 import { emptyTable, parseTable, serializeTable } from './table-model';
 
@@ -17,7 +25,10 @@ import { emptyTable, parseTable, serializeTable } from './table-model';
 const controllers = new WeakMap<HTMLElement, TableController>();
 
 class TableWidget extends WidgetType {
-  constructor(readonly source: string) {
+  constructor(
+    readonly source: string,
+    private readonly icons: IconRegistry | undefined,
+  ) {
     super();
   }
 
@@ -26,7 +37,7 @@ class TableWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const controller = new TableController(view, this.source);
+    const controller = new TableController(view, this.source, this.icons);
     controllers.set(controller.dom, controller);
     return controller.dom;
   }
@@ -48,7 +59,7 @@ class TableWidget extends WidgetType {
   }
 
   override get estimatedHeight(): number {
-    return (this.source.split('\n').length - 1) * 34 + 24;
+    return (this.source.split('\n').length - 1) * 33 + 38;
   }
 
   override ignoreEvent(): boolean {
@@ -86,7 +97,7 @@ interface TableField {
  * Quelltext, wie bei Formeln. Nur oberste Tabellen: In Listen und Zitaten gehören Zeichen am
  * Zeilenanfang nicht zur Tabelle, ein Ersatz über ganze Zeilen würde sie verschlucken.
  */
-function build(state: EditorState): TableField {
+function build(state: EditorState, icons: IconRegistry | undefined): TableField {
   const ranges: Range<Decoration>[] = [];
   const shown: TableBlock[] = [];
   for (const table of findTables(state)) {
@@ -95,7 +106,7 @@ function build(state: EditorState): TableField {
     if (!parseTable(source)) continue;
     shown.push(table);
     ranges.push(
-      Decoration.replace({ widget: new TableWidget(source), block: true }).range(
+      Decoration.replace({ widget: new TableWidget(source, icons), block: true }).range(
         table.from,
         table.to,
       ),
@@ -104,11 +115,16 @@ function build(state: EditorState): TableField {
   return { decorations: Decoration.set(ranges), shown };
 }
 
+/** Icons für Griffe und Knöpfe; ohne sie bleiben die Griffe leere Flächen. */
+const tableIcons = Facet.define<IconRegistry | undefined, IconRegistry | undefined>({
+  combine: (values) => values[0],
+});
+
 const tableField = StateField.define<TableField>({
-  create: build,
+  create: (state) => build(state, state.facet(tableIcons)),
   update(value, tr) {
     if (tr.docChanged || tr.selection || syntaxTree(tr.startState) !== syntaxTree(tr.state)) {
-      return build(tr.state);
+      return build(tr.state, tr.state.facet(tableIcons));
     }
     return value;
   },
@@ -181,8 +197,9 @@ const spellcheckSync = ViewPlugin.fromClass(
  * Tabellen-Editor der Live Preview (Bauplan 5, P4): Zellen bearbeiten, ganze Zeilen und Spalten
  * markieren, löschen und per Klick ergänzen. Siehe `TableController`.
  */
-export function tableEditor(): Extension {
+export function tableEditor(icons?: IconRegistry): Extension {
   return [
+    tableIcons.of(icons),
     tableField,
     spellcheckSync,
     Prec.high(

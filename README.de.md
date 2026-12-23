@@ -134,8 +134,9 @@ zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber e
 - **Bilder** fügst du aus der Zwischenablage ein oder ziehst sie in die Notiz. Den Ordner dafür
   legst du unter Einstellungen → Anhänge fest, auf Wunsch getrennt nach Semester und Fach oder nach
   Projekt.
-- **Tabellen** bearbeitest du direkt in den Zellen, mit sichtbaren Griffen für Zeilen und Spalten
-  und Knöpfen zum Ergänzen.
+- **Tabellen** bearbeitest du direkt in den Zellen, mit Griffen für Zeilen und Spalten und
+  Knöpfen zum Ergänzen, die erscheinen, sobald die Maus über der Tabelle steht oder der Cursor
+  darin.
 - **Eigenschaften** aus dem Frontmatter stehen als Formular über der Notiz; Links darin lassen sich
   anklicken.
 - **Rechtschreibprüfung** mit Vorschlägen im Kontextmenü. Code, Links, Formeln und Frontmatter

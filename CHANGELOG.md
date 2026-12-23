@@ -96,6 +96,12 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   stehen eingebettet in der Notiz. Den Ordner bestimmt „Einstellungen → Anhänge“; Platzhalter
   richten ihn nach der Notiz, `images/{1}/{2}` etwa nach Semester und Fach.
 - Suchen und Ersetzen in der Notiz (Strg+F) ist deutsch, passt zur App und zählt die Treffer.
+- Tabellen im Editor sind ruhiger: Griffe, Plus-Knöpfe und „Quelltext“ erscheinen erst, wenn die Maus
+  über der Tabelle steht oder der Cursor darin, und nur an der Zeile und Spalte, um die es geht.
+  Markierte Zeilen und Spalten sind zart hinterlegt, ohne Fokusring dazu.
+- Wörter in Tabellen brechen nicht mehr mittendrin um. Jede Spalte ist so breit wie ihr längstes Wort;
+  nur überlange wie Webadressen laufen über mehrere Zeilen. Der Rollbalken erscheint nur noch, wenn
+  die Tabelle wirklich nicht passt.
 
 ### Oberfläche
 

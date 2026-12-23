@@ -215,6 +215,12 @@ body {
   --mycel-sync-pending: var(--text-warning);
   --mycel-sync-error: var(--text-error);
   --mycel-canvas-edge: var(--text-faint);
+  /* Markierte Zeilen und Spalten im Tabellen-Editor. */
+  --mycel-table-selection-background: color-mix(
+    in oklab,
+    var(--interactive-accent) 12%,
+    transparent
+  );
   /*
    * Töne der Vault-Avatare auf der Startseite (Bauplan 9.1, Punkt 8): Der Name eines Vaults wählt
    * einen der sechs, damit man ihn in der Liste wiedererkennt. Standard sind Farben der Palette.

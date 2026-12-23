@@ -3,6 +3,7 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { t } from '@mycel/i18n';
 import { isSpellcheckEnabled, MarkdownDocument } from '@mycel/markdown';
+import type { IconRegistry } from '../icons/icon-registry';
 import {
   columnCount,
   deleteColumns,
@@ -43,6 +44,21 @@ const ALIGNMENTS: readonly { align: TableAlign; label: string }[] = [
   { align: 'right', label: t('table.alignRight') },
 ];
 
+/**
+ * Ab so vielen Zeichen ohne Leerraum gilt ein Wort als überlang, etwa eine Webadresse. Alles
+ * darunter bleibt ganz, die längsten üblichen deutschen Zusammensetzungen eingeschlossen.
+ */
+const LONG_WORD = 40;
+
+/**
+ * Eine Spalte ist mindestens so breit wie ihr längstes Wort. Nur ein überlanges darf umbrechen,
+ * sonst schöbe eine einzige Webadresse die übrigen Spalten aus dem Bild.
+ */
+function markLongWord(el: HTMLElement, text: string): void {
+  const long = text.split(/\s+/).some((word) => word.length > LONG_WORD);
+  el.classList.toggle('mod-long-word', long);
+}
+
 /** Zelleninhalt als Markdown darstellen, soweit es Fließtext ist; sonst als reiner Text. */
 function renderCell(target: HTMLElement, text: string): void {
   target.replaceChildren();
@@ -74,11 +90,16 @@ export interface TableRange {
  * das Markierte. Reines DOM; Quelle der Wahrheit bleibt der Text im Editor, jede Änderung geht
  * als Editor-Änderung durch (Rückgängig, Speichern).
  *
- * Bewusst anders als im Vorbild: Griffe und Plus-Knöpfe sind sichtbar und per Tastatur
- * erreichbar (Strg+Pfeil aus einer Zelle), Löschen geschieht sofort und bietet „Rückgängig“ an.
+ * In Ruhe sieht die Tabelle aus wie Text; Griffe und Knöpfe erscheinen, solange die Maus über ihr
+ * steht oder der Fokus in ihr ist. Ob sie zu sehen sind, entscheidet allein `table-editor.css`.
+ *
+ * Bewusst anders als im Vorbild: Die Griffe sind per Tastatur erreichbar (Strg+Pfeil aus einer
+ * Zelle), Löschen geschieht sofort und bietet „Rückgängig“ an.
  */
 export class TableController {
   readonly dom: HTMLElement;
+  /** So breit wie die Tabelle; der Knopf für den Quelltext sitzt daran und scrollt nicht mit. */
+  private readonly frame: HTMLElement;
   private readonly wrapper: HTMLElement;
   private readonly toolbar: HTMLElement;
   private table: HTMLTableElement | null = null;
@@ -88,12 +109,16 @@ export class TableController {
   private status: string | null = null;
   private statusTimer: number | undefined;
   private composing = false;
+  /** Zelle unter der Maus und Zelle mit dem Cursor: An ihrer Zeile und Spalte steht der Griff. */
+  private hovered: Element | null = null;
+  private entered: Element | null = null;
   private pendingFocus: PendingFocus = null;
   private readonly doc: Document;
 
   constructor(
     private view: EditorView,
     source: string,
+    private readonly icons?: IconRegistry,
   ) {
     this.doc = view.dom.ownerDocument;
     this.model = parseTable(source) ?? { cells: [['']], align: [null] };
@@ -102,15 +127,18 @@ export class TableController {
     this.dom.tabIndex = -1;
     this.wrapper = this.doc.createElement('div');
     this.wrapper.className = 'table-wrapper';
+    this.frame = this.doc.createElement('div');
+    this.frame.className = 'table-frame';
     this.toolbar = this.doc.createElement('div');
     this.toolbar.className = 'table-toolbar';
     this.toolbar.setAttribute('role', 'toolbar');
     this.toolbar.setAttribute('aria-label', t('table.edit'));
     this.toolbar.hidden = true;
-    this.dom.append(this.wrapper);
+    this.frame.append(this.wrapper, this.sourceButton());
+    this.dom.append(this.frame, this.toolbar);
     this.dom.addEventListener('keydown', (event) => this.onKeyDown(event));
+    this.trackCell();
     this.build();
-    this.wrapper.append(this.toolbar, this.sourceButton());
   }
 
   // --- Verbindung zum Editor ---
@@ -172,6 +200,8 @@ export class TableController {
     const cell = this.cells[r]?.[c];
     const input = cell?.querySelector<HTMLTextAreaElement>('.table-cell-input');
     if (!cell || !input) return;
+    // Entweder ist etwas markiert oder man schreibt; beides zugleich wäre nicht zu unterscheiden.
+    if (this.selection) this.clearSelection();
     cell.classList.add('is-editing');
     input.hidden = false;
     input.focus({ preventScroll: false });
@@ -207,7 +237,41 @@ export class TableController {
     this.table = table;
     this.wrapper.prepend(table);
     this.dom.classList.toggle('is-readonly', !this.editable);
+    this.hovered = null;
+    this.entered = null;
     this.paintSelection();
+  }
+
+  /** Merkt sich, in welcher Zelle gearbeitet wird, damit nur deren Griffe erscheinen. */
+  private trackCell(): void {
+    const cellOf = (target: EventTarget | null) =>
+      (target as Element | null)?.closest('.table-cell') ?? null;
+    this.wrapper.addEventListener('pointerover', (event) => {
+      this.hovered = cellOf(event.target);
+      this.paintHandles();
+    });
+    this.wrapper.addEventListener('pointerleave', () => {
+      this.hovered = null;
+      this.paintHandles();
+    });
+    this.wrapper.addEventListener('focusin', (event) => {
+      // Ein Griff mit Fokus zeigt sich selbst; der zweite an derselben Zelle bliebe grundlos stehen.
+      this.entered = event.target instanceof HTMLTextAreaElement ? cellOf(event.target) : null;
+      this.paintHandles();
+    });
+    this.wrapper.addEventListener('focusout', () => {
+      this.entered = null;
+      this.paintHandles();
+    });
+  }
+
+  /** Zeigt den Griff an Zeile und Spalte der Zelle unter der Maus, sonst der mit dem Cursor. */
+  private paintHandles(): void {
+    const input = (this.hovered ?? this.entered)?.querySelector<HTMLElement>('.table-cell-input');
+    for (const handle of this.table?.querySelectorAll<HTMLElement>('[data-kind]') ?? []) {
+      const at = input?.dataset[handle.dataset['kind'] === 'row' ? 'row' : 'column'];
+      handle.classList.toggle('is-near', at === handle.dataset['index']);
+    }
   }
 
   private buildCell(row: number, column: number, text: string): HTMLTableCellElement {
@@ -220,11 +284,13 @@ export class TableController {
     display.className = 'table-cell-display';
     display.dataset['source'] = text;
     renderCell(display, text);
+    markLongWord(display, display.textContent);
     const input = this.doc.createElement('textarea');
     input.className = 'table-cell-input';
     input.rows = 1;
     input.hidden = true;
     input.value = text;
+    markLongWord(input, text);
     input.readOnly = !this.editable;
     // Zellen sind Prosa, wie der Editor; Quelltext-Ansicht und Namensfelder prüfen nichts.
     input.spellcheck = isSpellcheckEnabled(this.view.state);
@@ -283,6 +349,7 @@ export class TableController {
     if (display.dataset['source'] !== text || display.childNodes.length === 0) {
       display.dataset['source'] = text;
       renderCell(display, text);
+      markLongWord(display, display.textContent);
     }
   }
 
@@ -295,6 +362,7 @@ export class TableController {
         if (!cell || !input) return;
         cell.style.textAlign = this.model.align[column] ?? '';
         if (!this.composing && toCellText(input.value) !== text) input.value = text;
+        markLongWord(input, text);
         if (!cell.classList.contains('is-editing')) this.showCell(row, column);
       }),
     );
@@ -314,6 +382,15 @@ export class TableController {
     return button;
   }
 
+  /** Das Sichtbare an einem Griff: klein in der Mitte, die Trefferfläche ist der Knopf darum. */
+  private grip(icon: string): HTMLElement {
+    const grip = this.doc.createElement('span');
+    grip.className = 'table-grip';
+    const svg = this.icons?.createElement(this.doc, icon);
+    if (svg) grip.append(svg);
+    return grip;
+  }
+
   private handle(kind: 'row' | 'column', index: number): HTMLButtonElement {
     const label =
       kind === 'column'
@@ -326,6 +403,7 @@ export class TableController {
     );
     button.dataset['kind'] = kind;
     button.dataset['index'] = String(index);
+    button.append(this.grip(kind === 'column' ? 'grip-horizontal' : 'grip-vertical'));
     return button;
   }
 
@@ -350,6 +428,7 @@ export class TableController {
       this.selection = { kind: 'column', items: all, anchor: 0 };
       this.afterSelectionChange();
     });
+    button.append(this.grip('table'));
     return button;
   }
 
@@ -360,7 +439,8 @@ export class TableController {
       this.view.dispatch({ selection: { anchor: range.from } });
       this.view.focus();
     });
-    button.textContent = t('table.source');
+    // Ohne Icons, etwa in einem Editor eines Plugins, steht das Wort da.
+    button.append(this.icons?.createElement(this.doc, 'code-xml') ?? t('table.source'));
     return button;
   }
 
@@ -702,7 +782,6 @@ export class TableController {
       }
       case 'Escape':
         event.preventDefault();
-        if (this.selection) this.clearSelection();
         this.dom.focus({ preventScroll: true });
         return;
       case 'ArrowUp':

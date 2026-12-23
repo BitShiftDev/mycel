@@ -1,11 +1,13 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { markdownEditingExtensions } from '../editor/editing-extensions';
+import type { IconRegistry } from '../icons/icon-registry';
 
 export interface CardEditorOptions {
   /** Bekommt den Editor als `.markdown-source-view`, wie der große Editor. */
   readonly parentEl: HTMLElement;
   readonly text: string;
+  readonly icons?: IconRegistry | undefined;
   /** Nach jeder Eingabe; so speichert das Canvas auch während des Schreibens. */
   readonly onChange: (text: string) => void;
   /** Escape, Strg+Eingabe oder Verlassen des Felds; `focusCanvas`, wenn per Taste beendet. */
@@ -46,7 +48,7 @@ export function createCardEditor(options: CardEditorOptions): CardEditor {
           { key: 'Mod-Enter', run: () => done(true), preventDefault: true },
           { key: 'Mod-s', run: () => (options.onSave(), true), preventDefault: true },
         ]),
-        markdownEditingExtensions(),
+        markdownEditingExtensions(options.icons),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) options.onChange(update.state.doc.toString());
         }),
