@@ -21,6 +21,17 @@ export function insertInCell(input: HTMLTextAreaElement, text: string): void {
   announce(input, 'insertFromPaste');
 }
 
+/** Der Text einer Zelle samt Auswahl als eigener kleiner Editor-Zustand. */
+export function cellState(input: HTMLTextAreaElement): EditorState {
+  const isBackward = input.selectionDirection === 'backward';
+  const { selectionStart: start, selectionEnd: end } = input;
+  return EditorState.create({
+    doc: input.value,
+    selection: { anchor: isBackward ? end : start, head: isBackward ? start : end },
+    extensions: mycelMarkdownLanguage(),
+  });
+}
+
 /**
  * Wendet eine Änderung, die für den Editor geschrieben ist, auf den Text einer Zelle an, etwa
  * {@link formatChange}.
@@ -29,13 +40,7 @@ export function editCell(
   input: HTMLTextAreaElement,
   change: (state: EditorState) => TransactionSpec,
 ): void {
-  const isBackward = input.selectionDirection === 'backward';
-  const { selectionStart: start, selectionEnd: end } = input;
-  const state = EditorState.create({
-    doc: input.value,
-    selection: { anchor: isBackward ? end : start, head: isBackward ? start : end },
-    extensions: mycelMarkdownLanguage(),
-  });
+  const state = cellState(input);
   const spec = change(state);
   const { newDoc, newSelection } = state.update(spec);
   input.value = newDoc.toString();

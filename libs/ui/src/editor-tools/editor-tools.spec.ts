@@ -413,3 +413,151 @@ describe('In einer Tabellenzelle', () => {
     await vi.waitFor(() => expect(cm.state.doc.line(3).text).toContain('Name![[Foto.png]]'));
   });
 });
+
+describe('Formatierungsleiste', () => {
+  const bar = () => document.querySelector<HTMLElement>('.mycel-format-toolbar')!;
+  const button = (label: string) =>
+    bar().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const isDisabled = (label: string) => button(label).getAttribute('aria-disabled') === 'true';
+  /** Wie mit der Maus; ohne `detail` hielte die Leiste den Klick für einen von der Tastatur. */
+  const click = (el: Element) => {
+    if (el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))) {
+      (document.activeElement as HTMLElement).blur();
+    }
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  };
+  const items = () =>
+    [...document.querySelectorAll('.menu .menu-item')].map((el) => el.textContent.trim());
+  const choose = (title: string) =>
+    click(
+      [...document.querySelectorAll('.menu .menu-item')].find((el) => el.textContent === title)!,
+    );
+
+  it('formatiert die Auswahl, zeigt es an und nimmt es zurück', async () => {
+    const { cm, content } = await setup('Wort');
+    cm.dispatch({ selection: { anchor: 0, head: 4 } });
+    click(button('Fett'));
+    expect(content()).toBe('**Wort**');
+    expect(button('Fett').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Kursiv').getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(cm.contentDOM);
+    click(button('Fett'));
+    expect(content()).toBe('Wort');
+    expect(button('Fett').classList.contains('is-active')).toBe(false);
+    click(button('Aufzählung'));
+    expect(content()).toBe('- Wort');
+    click(button('Aufgabenliste'));
+    expect(content()).toBe('- [ ] Wort');
+    expect(button('Aufzählung').classList.contains('is-active')).toBe(false);
+  });
+
+  it('wählt die Ebene der Überschrift im Menü', async () => {
+    const { cm, content } = await setup('Titel');
+    click(button('Überschrift'));
+    expect(items()).toHaveLength(7);
+    choose('Überschrift 2');
+    expect(content()).toBe('## Titel');
+    expect(document.activeElement).toBe(cm.contentDOM);
+    expect(button('Überschrift').classList.contains('is-active')).toBe(true);
+    click(button('Überschrift'));
+    expect(document.querySelector('.menu [aria-checked="true"]')?.textContent).toBe(
+      'Überschrift 2',
+    );
+    choose('Überschrift entfernen');
+    expect(content()).toBe('Titel');
+  });
+
+  it('arbeitet auch, wenn der Cursor gerade in der Suche steht', async () => {
+    const { cm, content } = await setup('Wort');
+    openSearchPanel(cm);
+    expect(document.activeElement).not.toBe(cm.contentDOM);
+    click(button('Durchstreichen'));
+    expect(content()).toBe('~~Wort~~');
+    const panels = [...cm.dom.querySelectorAll('.cm-panels-top > .cm-panel')];
+    expect(panels.map((el) => el.classList[0])).toEqual(['mycel-format-toolbar', 'cm-search']);
+  });
+
+  it('sperrt in Code, was dort nichts bedeutet', async () => {
+    const { cm, content } = await setup('Text\n\n```\ncode\n```');
+    expect(isDisabled('Fett')).toBe(true);
+    click(button('Fett'));
+    expect(content()).toBe('Text\n\n```\ncode\n```');
+    cm.dispatch({ selection: { anchor: 2 } });
+    expect(isDisabled('Fett')).toBe(false);
+  });
+
+  it('schreibt nach dem Öffnen in den Text, nicht in die Eigenschaften', async () => {
+    const { cm, content } = await setup('---\nart: Pilz\n---\nWort');
+    cm.dispatch({ selection: { anchor: 0 } });
+    expect(isDisabled('Fett')).toBe(false);
+    click(button('Aufzählung'));
+    expect(content()).toBe('---\nart: Pilz\n---\n- Wort');
+    cm.dispatch({ selection: { anchor: 6 } });
+    expect(isDisabled('Fett')).toBe(true);
+  });
+
+  it('formatiert in einer Tabellenzelle, auch über ein Menü', async () => {
+    const { cm } = await setup('Text\n\n| Name |\n| ---- |\n| Ada  |\n\n');
+    const find = () => cm.dom.querySelector<HTMLTextAreaElement>('textarea[data-row="1"]');
+    await vi.waitFor(() => expect(find()).not.toBeNull());
+    const cell = find()!;
+    cell.closest<HTMLElement>('.table-cell')!.click();
+    cell.setSelectionRange(0, 3);
+    expect(isDisabled('Aufzählung')).toBe(true);
+    expect(isDisabled('Trennlinie einfügen')).toBe(true);
+    click(button('Fett'));
+    expect(cell.value).toBe('**Ada**');
+    expect(button('Fett').classList.contains('is-active')).toBe(true);
+    click(button('Formel'));
+    choose('Formel im Text');
+    expect(cell.value).toBe('**$Ada$**');
+    expect(document.activeElement).toBe(cell);
+    cell.blur();
+    expect(isDisabled('Aufzählung')).toBe(false);
+  });
+
+  it('ist mit der Tastatur bedienbar und gibt sie mit Escape zurück', async () => {
+    const { cm, press } = await setup('Wort');
+    const stops = () => bar().querySelectorAll('button[tabindex="0"]');
+    expect([...stops()]).toEqual([button('Fett')]);
+    button('Fett').focus();
+    press('ArrowRight');
+    expect(document.activeElement).toBe(button('Kursiv'));
+    expect([...stops()]).toEqual([button('Kursiv')]);
+    press('ArrowLeft');
+    press('ArrowLeft');
+    expect(document.activeElement).toBe(button('Trennlinie einfügen'));
+    press('Escape');
+    expect(document.activeElement).toBe(cm.contentDOM);
+  });
+
+  it.each([
+    ['Wort', 'Wort\n\n![[Hut.png]]\n'],
+    ['- Wort', '- Wort![[Hut.png]]'],
+  ])(
+    'bettet ausgewählte Dateien unter dem Text oder im Listenpunkt ein: %s',
+    async (text, result) => {
+      const { cm, content, vault } = await setup(text);
+      cm.dispatch({ selection: { anchor: 0, head: text.length } });
+      const opened = vi
+        .spyOn(HTMLInputElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      click(button('Bild'));
+      choose('Bild oder Datei vom Computer einfügen …');
+      const input = opened.mock.contexts[0] as HTMLInputElement;
+      opened.mockRestore();
+      const file = new File(['x'], 'Hut.png', { type: 'image/png' });
+      Object.defineProperty(input, 'files', { value: [file] });
+      input.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => expect(content()).toBe(result));
+      expect(vault.files().some(({ name }) => name === 'Hut.png')).toBe(true);
+    },
+  );
+
+  it('bleibt dieselbe, wenn ein Plugin eine Erweiterung anmeldet', async () => {
+    const { workbench } = await setup('Wort');
+    const before = bar();
+    workbench.editorExtensions.register([]);
+    expect(bar()).toBe(before);
+  });
+});

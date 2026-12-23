@@ -1254,6 +1254,12 @@ describe('Tabelle einfügen', () => {
     expect(document.activeElement).toBe(input(view, 0, 0));
   });
 
+  it('lässt die Eigenschaften ganz, wenn der Cursor noch davor steht', () => {
+    const view = open('---\nart: Pilz\n---\n\nText');
+    insertTable(view, 1, 1);
+    expect(view.state.doc.toString()).toMatch(/^---\nart: Pilz\n---\n\n\|\s+\|\n/);
+  });
+
   it('nutzt eine leere Zeile als Platz', () => {
     const view = open('a\n\nb', 2);
     insertTable(view, 1, 1);
