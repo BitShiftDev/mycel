@@ -1,3 +1,4 @@
+import { sanitizeToHtml } from '@mycel/markdown';
 import { parseTable, toCellText, type TableModel } from './table-model';
 
 /** Was davon gebraucht wird; `DataTransfer` passt. */
@@ -18,11 +19,12 @@ type Block = string[][];
  * Excel, Calc, Sheets oder Word, sonst als Text mit Tabulatoren. `null`, wenn dort keine Tabelle
  * liegt oder nur leere Zellen.
  */
-export function parseClipboardTable(data: ClipboardSource): Block | null {
+export function parseClipboardTable(data: ClipboardSource, document: Document): Block | null {
   const own = clipboardMarkdown(data);
   if (own) return own.cells.map((row) => [...row]);
   const block =
-    parseHtmlTable(data.getData('text/html')) ?? parseTabSeparated(data.getData('text/plain'));
+    parseHtmlTable(data.getData('text/html'), document) ??
+    parseTabSeparated(data.getData('text/plain'));
   const trimmed = block && trimEmptyEnd(block);
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
@@ -65,11 +67,10 @@ function cellText(text: string): string {
 const BLOCKS = 'p, div, li, h1, h2, h3, h4, h5, h6';
 
 /** Nur wenn außer der einen Tabelle nichts da ist; aus einer Webseite kommt sonst Text abhanden. */
-function parseHtmlTable(html: string): Block | null {
+function parseHtmlTable(html: string, document: Document): Block | null {
   if (!/<table/i.test(html)) return null;
-  // Dieses Dokument lädt nichts und führt nichts aus.
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
-  for (const el of body.querySelectorAll('style, script, title')) el.remove();
+  // Gefiltert wie HTML aus Notizen und in einem eigenen Dokument, das auch keine Bilder lädt.
+  const { body } = new DOMParser().parseFromString(sanitizeToHtml(html, document), 'text/html');
   const table = body.querySelector('table');
   if (!table) return null;
   const rows = [...table.rows];

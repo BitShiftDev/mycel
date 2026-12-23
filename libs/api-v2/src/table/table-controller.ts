@@ -787,7 +787,8 @@ export class TableController {
       const start = { row: picked.rows[0]!, column: picked.columns[0]! };
       const { clipboardData } = event;
       const text = clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').trim();
-      const block = parseClipboardTable(clipboardData) ?? (text ? [[toCellText(text)]] : null);
+      const block =
+        parseClipboardTable(clipboardData, this.doc) ?? (text ? [[toCellText(text)]] : null);
       if (block) this.pasteBlock(start, block);
       return;
     }
@@ -802,7 +803,7 @@ export class TableController {
     const input = this.focusedInput();
     const data = event.clipboardData;
     if (!input || !data || !this.editable) return;
-    const block = parseClipboardTable(data);
+    const block = parseClipboardTable(data, this.doc);
     const text = data.getData('text/plain').replace(/\r\n?/g, '\n');
     // Eine einzelne Zelle gehört in den Text, an dem man gerade schreibt.
     if (block?.length === 1 && block[0]!.length === 1) {

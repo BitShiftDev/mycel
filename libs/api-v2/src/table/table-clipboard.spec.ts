@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { clipboardMarkdown, parseClipboardTable } from './table-clipboard';
 
 function parse(types: Record<string, string>): string[][] | null {
-  return parseClipboardTable({ getData: (type) => types[type] ?? '' });
+  return parseClipboardTable({ getData: (type) => types[type] ?? '' }, document);
 }
 const html = (source: string, text = '') => parse({ 'text/html': source, 'text/plain': text });
 const tabs = (text: string) => parse({ 'text/plain': text });
@@ -54,6 +54,14 @@ describe('parseClipboardTable: HTML', () => {
         '<google-sheets-html-origin><style></style><table><tbody><tr><td><p>a</p><p>b <b>c</b></p></td><td>d</td></tr></tbody></table></google-sheets-html-origin>',
       ),
     ).toEqual([['a<br>b c', 'd']]);
+  });
+
+  it('lässt Titel, Skripte und Stile weg und behält nur Text', () => {
+    expect(
+      html(
+        '<html><head><title>Mappe1</title></head><body><script>x</script><table><tr><td>a<style>td {}</style><script>y</script></td><td><img src="x" onerror="alert(1)">b</td></tr></table></body></html>',
+      ),
+    ).toEqual([['a', 'b']]);
   });
 
   it('füllt verbundene Zellen mit leeren auf', () => {
