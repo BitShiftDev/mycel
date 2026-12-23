@@ -71,6 +71,23 @@ const NO_MATCH: Outcome = { ok: false, ranges: [] };
 const DEFAULT_MAX_EXCERPTS = 20;
 /** Längere Zeilen werden um die Treffer herum gekürzt. */
 const MAX_EXCERPT_LENGTH = 240;
+
+/**
+ * Zeichen ohne Bedeutung außerhalb der Schrift des PDF: Formeln belegen oft private Codepunkte, die
+ * in jeder anderen Schrift als Kästchen erscheinen.
+ */
+const UNREADABLE = /[\p{Co}\p{Cn}\p{Cs}\p{Cc}\ufffd]+/gu;
+/** Kursive und fette Formelbuchstaben wie „𝑥“; kaum eine Schrift hat sie, und niemand tippt sie. */
+const MATH_LETTERS = /[\u{1d400}-\u{1d7ff}]+/gu;
+
+/** Text einer PDF-Seite in einer Zeile, ohne Zeichen, die sich nicht darstellen lassen. */
+function readablePage(page: string): string {
+  return page
+    .replace(MATH_LETTERS, (letters) => letters.normalize('NFKC'))
+    .replace(UNREADABLE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 const CONTEXT_BEFORE = 60;
 
 function nameParts(path: string): { name: string; basename: string } {
@@ -161,7 +178,7 @@ export class SearchEngine {
    * genau einer Seite, und `line:` sucht innerhalb einer Seite.
    */
   setPages(path: string, pages: readonly string[]): void {
-    this.set(path, pages.map((page) => page.replace(/\s+/g, ' ').trim()).join('\n'), null);
+    this.set(path, pages.map(readablePage).join('\n'), null);
     this.notes.get(path)!.paged = true;
   }
 
