@@ -27,8 +27,8 @@ function setup(html: string) {
     refreshTheme: vi.fn(async () => undefined),
     flushMath: vi.fn(),
   };
-  const build = async (title = 'Zettel') => {
-    const text = await buildPrintDocument({
+  const build = (title = 'Zettel') =>
+    buildPrintDocument({
       renderer,
       libraries: libraries as unknown as ExternalLibraries,
       document,
@@ -36,8 +36,6 @@ function setup(html: string) {
       markdown: '',
       sourcePath: 'Zettel.md',
     });
-    return new DOMParser().parseFromString(text, 'text/html');
-  };
   return { build, unload, mermaid, libraries };
 }
 
@@ -46,10 +44,12 @@ it('baut eine helle Seite mit den Stilen der App und räumt danach auf', async (
   document.head.innerHTML = '<style>.a { color: inherit; }</style>';
   const { build, unload, libraries } = setup('<h1>Hallo</h1>');
   const page = await build('<b>"Zettel"</b>');
-  expect(page.title).toBe('<b>"Zettel"</b>');
-  expect(page.body.className).toBe('mycel-design theme-light');
-  expect(page.head.textContent).toContain('.a { color: inherit; }');
-  expect(page.querySelector('main h1')?.textContent).toBe('Hallo');
+  expect(page).toContain('<title>&lt;b>&quot;Zettel&quot;&lt;/b></title>');
+  expect(page).toContain('<body class="mycel-design theme-light">');
+  expect(page).toContain('<style>.a { color: inherit; }</style>');
+  expect(page).toContain(
+    '<main class="markdown-preview-view markdown-rendered"><h1>Hallo</h1></main>',
+  );
   expect(document.querySelector('.mycel-print-stage')).toBeNull();
   expect(unload).toHaveBeenCalledOnce();
   expect(libraries.loadMermaid).not.toHaveBeenCalled();
@@ -65,19 +65,17 @@ it('klappt Callouts auf, entfernt Bedienelemente und löst Links in den Vault', 
       '<input type="checkbox">',
   );
   const page = await build();
-  const main = page.querySelector('main')!;
-  expect(main.querySelector('.is-collapsed, .callout-fold, .copy-code-button')).toBeNull();
-  expect([...main.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
-    null,
-    'https://example.com',
-  ]);
-  expect(main.textContent).toContain('[Skript A.pdf]');
+  const main = page.slice(page.indexOf('<main'));
+  expect(main).not.toMatch(/is-collapsed|callout-fold|copy-code-button|pdf-embed/);
+  expect(main).toContain('<div class="callout-content">Antwort</div>');
+  expect(main).toContain('<a class="internal-link">N</a><a href="https://example.com">W</a>');
+  expect(main).toContain('<p>[Skript A.pdf]</p>');
 });
 
 it('zeichnet Diagramme für helles Papier und stellt danach das Theme wieder her', async () => {
   const { build, mermaid, libraries } = setup('<div class="mermaid" data-source="graph LR"></div>');
   const page = await build();
   expect(mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({ theme: 'neutral' }));
-  expect(page.querySelector('.mermaid svg')).not.toBeNull();
+  expect(page).toMatch(/<div class="mermaid"><svg/);
   expect(libraries.refreshTheme).toHaveBeenCalledOnce();
 });

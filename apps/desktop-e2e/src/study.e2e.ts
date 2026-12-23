@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from './fixtures';
@@ -114,8 +114,9 @@ test('Eine Notiz mit Diagramm wird zum PDF', async ({ app, window, consoleErrors
     await expect(window.locator('.notice', { hasText: 'gespeichert' })).toContainText(
       'Ausgabe.pdf',
     );
-    expect((await stat(target)).size).toBeGreaterThan(5000);
-    expect((await readFile(target)).subarray(0, 5).toString()).toBe('%PDF-');
+    const pdf = await readFile(target);
+    expect(pdf.length).toBeGreaterThan(5000);
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     // Das unsichtbare Druckfenster ist wieder zu.
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
     expect(consoleErrors).toEqual([]);
