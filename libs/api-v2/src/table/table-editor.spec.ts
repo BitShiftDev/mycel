@@ -4,7 +4,7 @@ import { forceParsing } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { mycelMarkdownLanguage, setSpellcheck, spellcheck } from '@mycel/markdown';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IconRegistry } from '../icons/icon-registry';
 import { insertTable, tableEditor } from './table-editor';
 
@@ -88,13 +88,40 @@ function tableText(view: EditorView): string {
   return view.state.doc.toString().split('\n\n')[1] ?? '';
 }
 
-function button(view: EditorView, label: string): HTMLButtonElement {
-  const found = [...widget(view).querySelectorAll<HTMLButtonElement>('.table-toolbar-button')].find(
-    (candidate) => candidate.textContent === label,
-  );
-  if (!found) throw new Error(`Knopf „${label}“ fehlt`);
+function menuItems(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('body > .menu > .menu-item')];
+}
+
+function menuTitles(): string[] {
+  return menuItems().map((item) => item.textContent);
+}
+
+function item(label: string): HTMLElement {
+  const found = menuItems().find((candidate) => candidate.textContent === label);
+  if (!found) throw new Error(`„${label}“ fehlt im Menü: ${menuTitles().join(', ')}`);
   return found;
 }
+
+function notice(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.notice');
+}
+
+function press(el: Element): void {
+  el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+}
+
+function selectedCount(view: EditorView): number {
+  return widget(view).querySelectorAll('.table-cell.is-selected').length;
+}
+
+/** Text der ersten Spalte ohne Kopf. */
+function firstColumn(view: EditorView): string[] {
+  return [...widget(view).querySelectorAll('tbody tr')].map(
+    (tr) => tr.querySelector<HTMLTextAreaElement>('textarea')!.value,
+  );
+}
+
+const ROWS = `Text\n\n${['| a |', '| - |', '| 1 |', '| 2 |', '| 3 |'].join('\n')}\n\nEnde`;
 
 describe('Tabellen-Widget', () => {
   it('ersetzt die Tabelle, solange der Cursor außerhalb steht', () => {
@@ -145,19 +172,14 @@ describe('Markieren und Löschen', () => {
   it('markiert eine Spalte per Klick auf den Griff und löscht sie', () => {
     const view = open();
     click(handle(view, 'column', 1));
-    const selected = widget(view).querySelectorAll('.table-cell.is-selected');
-    expect(selected).toHaveLength(2);
-    expect(widget(view).querySelector('.table-toolbar')?.textContent).toContain(
-      '1 Spalte markiert',
-    );
-    click(button(view, 'Löschen'));
+    expect(selectedCount(view)).toBe(2);
+    click(item('Löschen'));
     expect(tableText(view)).toBe(['| Name |', '| ---- |', '| Ada  |'].join('\n'));
-    // Rückgängig statt Rückfrage: die Leiste bietet es an.
-    expect(widget(view).querySelector('.table-toolbar')?.textContent).toContain(
-      '1 Spalte gelöscht',
-    );
-    click(button(view, 'Rückgängig'));
+    // Rückgängig statt Rückfrage: ein Hinweis bietet es an.
+    expect(notice()?.textContent).toContain('1 Spalte gelöscht');
+    click(notice()!.querySelector('.notice-action'));
     expect(tableText(view)).toBe(TABLE);
+    expect(notice()).toBeNull();
   });
 
   it('markiert einen Bereich mit Umschalt und einzelne Zeilen mit Strg', () => {
@@ -181,23 +203,267 @@ describe('Markieren und Löschen', () => {
   it('entfernt die ganze Tabelle, wenn alle Spalten markiert sind', () => {
     const view = open();
     click(widget(view).querySelector('.table-corner-handle'));
-    expect(widget(view).querySelector('.table-toolbar')?.textContent).toContain(
-      'Ganze Tabelle markiert',
-    );
-    click(button(view, 'Tabelle löschen'));
+    expect(selectedCount(view)).toBe(4);
+    click(item('Tabelle löschen'));
     expect(view.state.doc.toString()).toBe('Text davor\n\nText danach');
+    expect(notice()?.textContent).toContain('Tabelle gelöscht');
     undo(view);
     expect(view.state.doc.toString()).toBe(DOC);
   });
 
-  it('hebt die Markierung mit Escape und „Fertig“ auf', () => {
+  it('nimmt den Hinweis weg, sobald sich der Text noch einmal ändert', () => {
+    const view = open();
+    click(handle(view, 'row', 1));
+    click(item('Löschen'));
+    expect(notice()).not.toBeNull();
+    // „Rückgängig“ nähme sonst das Getippte zurück statt des Löschens.
+    view.dispatch({ changes: { from: 0, insert: 'x' }, userEvent: 'input.type' });
+    expect(notice()).toBeNull();
+  });
+
+  it('hebt die Markierung mit Escape und mit einem Klick daneben auf', () => {
     const view = open();
     click(handle(view, 'column', 0));
+    // Das erste Escape schließt nur das Menü, der Griff behält Markierung und Fokus.
+    key(item('Links einfügen'), { key: 'Escape' });
+    expect(menuItems()).toHaveLength(0);
+    expect(document.activeElement).toBe(handle(view, 'column', 0));
+    expect(selectedCount(view)).toBe(2);
     key(handle(view, 'column', 0), { key: 'Escape' });
-    expect(widget(view).querySelectorAll('.is-selected')).toHaveLength(0);
+    expect(selectedCount(view)).toBe(0);
     click(handle(view, 'column', 0));
-    click(button(view, 'Fertig'));
-    expect(widget(view).querySelector<HTMLElement>('.table-toolbar')?.hidden).toBe(true);
+    press(view.contentDOM);
+    expect(menuItems()).toHaveLength(0);
+    expect(selectedCount(view)).toBe(0);
+  });
+});
+
+describe('Menü am Griff', () => {
+  it('bietet je nach Griff das Passende an', () => {
+    const view = open();
+    click(handle(view, 'row', 1));
+    expect(menuTitles()).toEqual([
+      'Darüber einfügen',
+      'Darunter einfügen',
+      'Duplizieren',
+      'Nach oben',
+      'Nach unten',
+      'Inhalt leeren',
+      'Löschen',
+    ]);
+    click(handle(view, 'column', 0));
+    expect(menuTitles()).toEqual([
+      'Links einfügen',
+      'Rechts einfügen',
+      'Duplizieren',
+      'Linksbündig',
+      'Zentriert',
+      'Rechtsbündig',
+      'A → Z sortieren',
+      'Z → A sortieren',
+      'Nach links',
+      'Nach rechts',
+      'Löschen',
+    ]);
+    click(widget(view).querySelector('.table-corner-handle'));
+    expect(menuTitles()).toEqual([
+      'Als Markdown kopieren',
+      'Für Tabellenkalkulation kopieren',
+      'Quelltext',
+      'Tabelle löschen',
+    ]);
+  });
+
+  it('schließt mit einem zweiten Klick auf denselben Griff', () => {
+    const view = open();
+    const target = handle(view, 'row', 1);
+    click(target);
+    press(target);
+    click(target);
+    expect(menuItems()).toHaveLength(0);
+    expect(selectedCount(view)).toBe(0);
+    // Ohne offenes Menü öffnet derselbe Klick es wieder, auch wenn die Zeile noch markiert ist.
+    click(target);
+    key(item('Löschen'), { key: 'Escape' });
+    press(target);
+    click(target);
+    expect(menuItems()).not.toHaveLength(0);
+  });
+
+  it('wirkt auf alle markierten Zeilen und sagt, auf wie viele', () => {
+    const view = open(ROWS);
+    click(handle(view, 'row', 1));
+    click(handle(view, 'row', 2), { shiftKey: true });
+    expect(menuTitles()[0]).toBe('2 Zeilen markiert');
+    expect(item('Nach oben').classList.contains('is-disabled')).toBe(true);
+    click(item('Nach unten'));
+    expect(firstColumn(view)).toEqual(['3', '1', '2']);
+    expect(document.activeElement).toBe(handle(view, 'row', 2));
+    expect(selectedCount(view)).toBe(2);
+    key(handle(view, 'row', 2), { key: 'Enter' });
+    click(item('2 Zeilen löschen'));
+    expect(firstColumn(view)).toEqual(['3']);
+    expect(notice()?.textContent).toContain('2 Zeilen gelöscht');
+  });
+
+  it('verschiebt auch Zeilen mit Lücke dazwischen', () => {
+    const view = open(ROWS.replace('| 3 |', '| 3 |\n| 4 |'));
+    click(handle(view, 'row', 1));
+    click(handle(view, 'row', 3), { ctrlKey: true });
+    click(item('Nach unten'));
+    expect(firstColumn(view)).toEqual(['2', '1', '4', '3']);
+  });
+
+  it('dupliziert, leert und markiert danach die Kopie', () => {
+    const view = open(ROWS);
+    click(handle(view, 'row', 2));
+    click(item('Duplizieren'));
+    expect(firstColumn(view)).toEqual(['1', '2', '2', '3']);
+    expect(document.activeElement).toBe(handle(view, 'row', 3));
+    key(handle(view, 'row', 3), { key: 'ContextMenu' });
+    click(item('Inhalt leeren'));
+    expect(firstColumn(view)).toEqual(['1', '2', '', '3']);
+    expect(notice()?.textContent).toContain('1 Zeile geleert');
+  });
+
+  it('sortiert nach dem sichtbaren Text, Zahlen nach ihrem Wert', () => {
+    const rows = [
+      '| Fach | Note |',
+      '| - | - |',
+      '| **Zoo** | 1,7 |',
+      '| Bio | 10 |',
+      '| Ägypten | 1,3 |',
+    ];
+    const view = open(`Text\n\n${rows.join('\n')}\n\nEnde`);
+    click(handle(view, 'column', 0));
+    click(item('A → Z sortieren'));
+    expect(firstColumn(view)).toEqual(['Ägypten', 'Bio', '**Zoo**']);
+    click(handle(view, 'column', 1));
+    click(item('Z → A sortieren'));
+    expect(firstColumn(view)).toEqual(['Bio', '**Zoo**', 'Ägypten']);
+    undo(view);
+    undo(view);
+    expect(firstColumn(view)).toEqual(['**Zoo**', 'Bio', 'Ägypten']);
+  });
+
+  it('kopiert die Tabelle als Markdown und mit Tabulatoren', async () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve());
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }));
+    try {
+      const view = open(DOC.replace('Wien', '[[Wien\\|die Stadt]]'));
+      const source = tableText(view);
+      const corner = () => click(widget(view).querySelector('.table-corner-handle'));
+      corner();
+      click(item('Als Markdown kopieren'));
+      corner();
+      click(item('Für Tabellenkalkulation kopieren'));
+      expect(writeText.mock.calls.map(([text]) => text)).toEqual([
+        source,
+        'Name\tOrt\nAda\tdie Stadt',
+      ]);
+      await vi.waitFor(() => expect(notice()?.textContent).toBe('Tabelle kopiert.'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('öffnet sich am Griff mit Eingabe, Leertaste, Menütaste und Umschalt+F10', () => {
+    const view = open();
+    const keys = [
+      { key: 'Enter' },
+      { key: ' ' },
+      { key: 'ContextMenu' },
+      { key: 'F10', shiftKey: true },
+    ];
+    for (const init of keys) {
+      const target = handle(view, 'column', 1);
+      expect(key(target, init).defaultPrevented).toBe(true);
+      expect(menuItems()).toHaveLength(11);
+      expect(selectedCount(view)).toBe(2);
+      key(item('Löschen'), { key: 'Escape' });
+    }
+  });
+});
+
+describe('Menü in der Zelle', () => {
+  const rightClick = (el: Element) => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    el.dispatchEvent(event);
+    return event;
+  };
+
+  it('bietet Zeile und Spalte als Untermenüs und zeigt, worauf sie wirken', () => {
+    const view = open();
+    const cell = enter(view, 1, 1);
+    cell.setSelectionRange(1, 2);
+    expect(rightClick(cell).defaultPrevented).toBe(true);
+    expect(menuTitles()).toEqual(['Zeile', 'Spalte']);
+    key(item('Zeile'), { key: 'ArrowRight' });
+    expect(widget(view).querySelectorAll('td.is-selected')).toHaveLength(2);
+    key(item('Duplizieren'), { key: 'ArrowLeft' });
+    expect(selectedCount(view)).toBe(0);
+    // Ohne Auswahl geht es an derselben Stelle der Zelle weiter.
+    key(item('Zeile'), { key: 'Escape' });
+    expect(document.activeElement).toBe(cell);
+    expect([cell.selectionStart, cell.selectionEnd]).toEqual([1, 2]);
+    rightClick(cell);
+    key(item('Spalte'), { key: 'Enter' });
+    click(item('Löschen'));
+    expect(tableText(view).split('\n')[0]).toBe('| Name |');
+  });
+
+  it('zeigt in der Kopfzeile gleich das Menü der Spalte', () => {
+    const view = open();
+    rightClick(input(view, 0, 1).closest('.table-cell')!);
+    expect(menuTitles()).toContain('A → Z sortieren');
+    expect(selectedCount(view)).toBe(2);
+    key(item('Löschen'), { key: 'Escape' });
+    expect(selectedCount(view)).toBe(0);
+  });
+
+  it('gilt für alle markierten Zeilen, wenn die Zelle dazugehört', () => {
+    const view = open(ROWS);
+    click(handle(view, 'row', 1));
+    click(handle(view, 'row', 2), { shiftKey: true });
+    const cell = input(view, 2, 0).closest('.table-cell')!;
+    cell.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 2 }));
+    rightClick(cell);
+    key(item('Zeile'), { key: 'ArrowRight' });
+    expect(menuTitles()).toContain('2 Zeilen markiert');
+    key(item('Duplizieren'), { key: 'Tab' });
+    expect(selectedCount(view)).toBe(2);
+    rightClick(handle(view, 'row', 2));
+    expect(menuTitles()[0]).toBe('2 Zeilen markiert');
+    rightClick(handle(view, 'row', 3));
+    expect(menuTitles()[0]).toBe('Darüber einfügen');
+  });
+});
+
+describe('Verschieben mit Alt+Pfeil', () => {
+  it('nimmt den Cursor mit und lässt die Kopfzeile oben', () => {
+    const view = open(ROWS);
+    enter(view, 2, 0).setSelectionRange(0, 0);
+    key(input(view, 2, 0), { key: 'ArrowUp', altKey: true });
+    expect(firstColumn(view)).toEqual(['2', '1', '3']);
+    expect(document.activeElement).toBe(input(view, 1, 0));
+    expect(input(view, 1, 0).selectionStart).toBe(0);
+    // Oben ist Schluss, auch für die Kopfzeile selbst.
+    key(input(view, 1, 0), { key: 'ArrowUp', altKey: true });
+    enter(view, 0, 0);
+    key(input(view, 0, 0), { key: 'ArrowDown', altKey: true });
+    expect(firstColumn(view)).toEqual(['2', '1', '3']);
+  });
+
+  it('verschiebt Spalten aus der Zelle und vom Griff aus', () => {
+    const view = open();
+    enter(view, 1, 0);
+    key(input(view, 1, 0), { key: 'ArrowRight', altKey: true });
+    expect(tableText(view).split('\n')[0]).toBe('| Ort  | Name |');
+    expect(document.activeElement).toBe(input(view, 1, 1));
+    handle(view, 'column', 1).focus();
+    key(handle(view, 'column', 1), { key: 'ArrowLeft', altKey: true });
+    expect(tableText(view).split('\n')[0]).toBe('| Name | Ort  |');
+    expect(document.activeElement).toBe(handle(view, 'column', 0));
   });
 });
 
@@ -236,7 +502,6 @@ describe('Ruhe und Lesbarkeit', () => {
     click(handle(view, 'row', 1));
     enter(view, 1, 0);
     expect(widget(view).querySelectorAll('.is-selected')).toHaveLength(0);
-    expect(widget(view).querySelector<HTMLElement>('.table-toolbar')?.hidden).toBe(true);
     expect(document.activeElement).toBe(input(view, 1, 0));
   });
 
@@ -286,25 +551,33 @@ describe('Ergänzen', () => {
     expect(document.activeElement).toBe(input(view, 1, 0));
   });
 
-  it('fügt mit der Leiste so viele Spalten ein, wie markiert sind', () => {
+  it('fügt so viele Spalten ein, wie markiert sind', () => {
     const view = open();
     click(handle(view, 'column', 0));
     click(handle(view, 'column', 1), { shiftKey: true });
-    // Beide Spalten markiert: Ganze Tabelle, also keine Einfüge-Knöpfe, nur Löschen.
-    expect(() => button(view, 'Links einfügen')).toThrow();
-    click(handle(view, 'column', 1), { ctrlKey: true });
-    click(button(view, 'Rechts einfügen'));
-    expect(tableText(view).split('\n')[0]).toBe('| Name |     | Ort  |');
+    // Alle Spalten markiert: Löschen meint die ganze Tabelle und sagt es.
+    expect(menuTitles()).toContain('Tabelle löschen');
+    click(item('Links einfügen'));
+    expect(tableText(view).split('\n')[0]).toBe('|     |     | Name | Ort  |');
+    click(handle(view, 'column', 2));
+    click(item('Rechts einfügen'));
+    expect(tableText(view).split('\n')[0]).toBe('|     |     | Name |     | Ort  |');
   });
 
-  it('ordnet Spalten per Leiste an und verschiebt sie', () => {
+  it('richtet Spalten per Menü aus und verschiebt sie', () => {
     const view = open();
     click(handle(view, 'column', 1));
-    click(button(view, 'Rechtsbündig'));
+    click(item('Rechtsbündig'));
     expect(tableText(view).split('\n')[1]).toBe('| ---- | ---: |');
-    click(button(view, 'Nach links'));
+    click(handle(view, 'column', 1));
+    expect(item('Rechtsbündig').getAttribute('aria-checked')).toBe('true');
+    click(item('Nach links'));
     expect(tableText(view).split('\n')[0]).toBe('| Ort  | Name |');
     expect(tableText(view).split('\n')[1]).toBe('| ---: | ---- |');
+    // Noch einmal auf dieselbe Ausrichtung nimmt sie zurück.
+    click(handle(view, 'column', 0));
+    click(item('Rechtsbündig'));
+    expect(tableText(view).split('\n')[1]).toBe('| ---- | ---- |');
   });
 
   it('springt mit Tab von Zelle zu Zelle und legt in der letzten eine Zeile an', () => {
@@ -357,7 +630,7 @@ describe('Ergänzen', () => {
   it('macht Rückgängig auch mit Strg+Z in der Zelle', () => {
     const view = open();
     click(handle(view, 'row', 1));
-    click(button(view, 'Löschen'));
+    click(item('Löschen'));
     const header = enter(view, 0, 0);
     expect(key(header, { key: 'z', ctrlKey: true }).defaultPrevented).toBe(true);
     expect(tableText(view)).toBe(TABLE);

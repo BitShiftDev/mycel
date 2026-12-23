@@ -58,21 +58,72 @@ test('Tabellen bearbeiten: Zellen, Spalten und Zeilen markieren, löschen und er
     await window.keyboard.type('Eva');
     await expect.poll(saved).toContain('| Eva ');
 
-    // Spalte markieren, die Leiste erscheint, löschen mit der Entf-Taste.
-    await widget.locator('.table-col-handle').nth(1).click();
-    await expect(widget.locator('.table-toolbar')).toContainText('1 Spalte markiert');
+    // Ein Klick auf den Griff markiert die Spalte und öffnet daneben ihr Menü.
+    const menu = window.locator('.menu');
+    const notice = window.locator('.notice');
+    const columnHandle = widget.locator('.table-col-handle').nth(1);
+    await columnHandle.click();
+    await expect(menu).toContainText('A → Z sortieren');
     await expect(widget.locator('.table-cell.is-selected')).toHaveCount(4);
+    const menuBox = await menu.boundingBox();
+    const columnBox = await columnHandle.boundingBox();
+    expect(menuBox!.y).toBeGreaterThanOrEqual(columnBox!.y + columnBox!.height);
     expect(await overflow()).toBeLessThanOrEqual(0);
     await window.screenshot({ path: 'test-results/table-selected.png' });
+    // Derselbe Griff schließt es wieder und hebt die Markierung auf.
+    await columnHandle.click();
+    await expect(menu).toHaveCount(0);
+    await expect(widget.locator('.table-cell.is-selected')).toHaveCount(0);
+
+    // Escape schließt nur das Menü; vom Griff aus löscht die Entf-Taste.
+    await columnHandle.click();
+    await window.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
     await window.keyboard.press('Delete');
     await expect(widget.locator('thead th')).toHaveCount(1);
-    await expect(widget.locator('.table-toolbar')).toContainText('1 Spalte gelöscht');
+    await expect(notice).toContainText('1 Spalte gelöscht');
     await expect.poll(saved).not.toContain('Wien');
 
-    // Rückgängig aus der Leiste bringt sie zurück.
-    await widget.getByRole('button', { name: 'Rückgängig' }).click();
+    // Rückgängig aus dem Hinweis bringt sie zurück.
+    await notice.getByRole('button', { name: 'Rückgängig' }).click();
     await expect(widget.locator('thead th')).toHaveCount(2);
     await expect.poll(saved).toContain('Wien Mitte');
+
+    // Sortieren aus dem Menü, dann eine Zeile mit Alt+Pfeil aus der Zelle zurück nach oben.
+    const places = () =>
+      widget
+        .locator('tbody tr td:last-child .table-cell-input')
+        .evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
+    await columnHandle.click();
+    await menu.getByRole('menuitem', { name: 'A → Z sortieren' }).click();
+    await expect.poll(places).toEqual(['Eva', 'Graz', 'Wien Mitte']);
+    await widget.locator('.table-cell-display', { hasText: 'Wien Mitte' }).click();
+    await window.keyboard.press('Alt+ArrowUp');
+    await window.keyboard.press('Alt+ArrowUp');
+    await expect.poll(places).toEqual(['Wien Mitte', 'Eva', 'Graz']);
+    await window.keyboard.type('!');
+    await expect(widget.locator('textarea.table-cell-input:focus')).toHaveValue('Wien Mitte!');
+    await expect.poll(saved).toMatch(/Wien Mitte!.*\n.*Eva.*\n.*Graz/);
+
+    // Rechtsklick in einer Zelle: dieselben Menüs für Zeile und Spalte.
+    await widget.locator('.table-cell-display', { hasText: 'Eva' }).click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Zeile' }).click();
+    await expect(widget.locator('td.is-selected')).toHaveCount(2);
+    await window.screenshot({ path: 'test-results/table-cell-menu.png' });
+    await menu.getByRole('menuitem', { name: 'Nach unten' }).click();
+    await expect(menu).toHaveCount(0);
+    await expect.poll(places).toEqual(['Wien Mitte!', 'Graz', 'Eva']);
+
+    // Die Tastatur öffnet das Menü am Griff, auf den der Fokus nach dem Verschieben kam.
+    await expect(widget.locator('.table-row-handle:focus')).toHaveCount(1);
+    await window.keyboard.press('Shift+F10');
+    await expect(menu).toContainText('Inhalt leeren');
+    await window.keyboard.press('Escape');
+
+    // Ein Klick in den Text daneben hebt die Markierung auf.
+    await expect(widget.locator('td.is-selected')).toHaveCount(2);
+    await window.locator('.cm-line', { hasText: 'Text davor' }).click();
+    await expect(widget.locator('td.is-selected')).toHaveCount(0);
 
     // Per Klick ergänzen: Spalte rechts außen und eine Zeile am Ende.
     await widget.locator('thead th').last().hover();
@@ -89,8 +140,8 @@ test('Tabellen bearbeiten: Zellen, Spalten und Zeilen markieren, löschen und er
       .locator('.table-row-handle')
       .nth(1)
       .click({ modifiers: ['Shift'] });
-    await expect(widget.locator('.table-toolbar')).toContainText('2 Zeilen markiert');
-    await widget.getByRole('button', { name: 'Löschen' }).click();
+    await expect(menu).toContainText('2 Zeilen markiert');
+    await menu.getByRole('menuitem', { name: '2 Zeilen löschen' }).click();
     await expect(widget.locator('tbody tr')).toHaveCount(2);
 
     // Der Quelltext ist weiter erreichbar und bleibt gültiges Markdown.

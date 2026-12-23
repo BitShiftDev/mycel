@@ -196,3 +196,113 @@ export function setCell(model: TableModel, row: number, column: number, text: st
     ),
   };
 }
+
+function insertAt<T>(list: readonly T[], at: number, items: readonly T[]): T[] {
+  return [...list.slice(0, at), ...items, ...list.slice(at)];
+}
+
+/** Wiederholt Zeilen (ab 1) als Block hinter der letzten von ihnen. */
+export function duplicateRows(model: TableModel, rows: Iterable<number>): TableModel {
+  const source = [...new Set(rows)]
+    .filter((row) => row >= 1 && row < model.cells.length)
+    .sort((a, b) => a - b);
+  if (source.length === 0) return model;
+  const copies = source.map((row) => model.cells[row]!);
+  return { ...model, cells: insertAt(model.cells, source.at(-1)! + 1, copies) };
+}
+
+/** Wiederholt Spalten samt Ausrichtung als Block rechts neben der letzten von ihnen. */
+export function duplicateColumns(model: TableModel, columns: Iterable<number>): TableModel {
+  const source = [...new Set(columns)]
+    .filter((column) => column >= 0 && column < columnCount(model))
+    .sort((a, b) => a - b);
+  if (source.length === 0) return model;
+  const copy = <T>(list: readonly T[]): T[] =>
+    insertAt(
+      list,
+      source.at(-1)! + 1,
+      source.map((column) => list[column]!),
+    );
+  return { cells: model.cells.map(copy), align: copy(model.align) };
+}
+
+/** Leert die Zellen, für die `matches` zutrifft; Zeilen und Spalten bleiben stehen. */
+export function clearCells(
+  model: TableModel,
+  matches: (row: number, column: number) => boolean,
+): TableModel {
+  return {
+    ...model,
+    cells: model.cells.map((cells, row) =>
+      cells.map((cell, column) => (matches(row, column) ? '' : cell)),
+    ),
+  };
+}
+
+const PLAIN_NUMBER = /^\d+(?:[.,]\d+)?$/;
+/** Tausender in Dreiergruppen mit gleichem Trennzeichen, dahinter Nachkommastellen mit anderem. */
+const GROUPED_NUMBER = /^[1-9]\d{0,2}([.,'\s])\d{3}(?:\1\d{3})*((?!\1)[.,]\d+)?$/;
+
+/**
+ * Zahl in einer Zelle, auch mit Vorzeichen, Währung oder Prozent; `null` für alles andere, etwa ein
+ * Datum. `1.200` ist je nach Sprache tausendzweihundert oder eins Komma zwei; nur dort entscheidet
+ * `decimal`, sonst ist die Schreibweise eindeutig.
+ */
+export function parseCellNumber(text: string, decimal: ',' | '.'): number | null {
+  const match = /^[€$£]?\s*([-−+]?)\s*(\d(?:[\d.,'\s]*\d)?)\s*[%‰€$£]?$/.exec(text.trim());
+  if (!match) return null;
+  let digits = match[2]!;
+  const grouped = GROUPED_NUMBER.exec(digits);
+  const separator = grouped?.[1];
+  const ambiguous = separator === decimal && digits.split(separator).length === 2 && !grouped?.[2];
+  if (separator !== undefined && !ambiguous) digits = digits.split(separator).join('');
+  else if (!PLAIN_NUMBER.test(digits)) return null;
+  const value = Number(digits.replace(',', '.'));
+  return match[1] === '-' || match[1] === '−' ? -value : value;
+}
+
+export interface ColumnOrder {
+  readonly descending: boolean;
+  /** Vergleich zweier Texte in der Sprache der Oberfläche. */
+  readonly compare: (a: string, b: string) => number;
+  /** Dezimalzeichen der Sprache, siehe `parseCellNumber`. */
+  readonly decimal: ',' | '.';
+  /** Der sichtbare Text einer Zelle, damit `**Zeta**` nicht unter dem Sternchen steht. */
+  readonly textOf?: (cell: string) => string;
+}
+
+/**
+ * Ordnet die Zeilen nach einer Spalte; die Kopfzeile bleibt oben. Zahlen zählen nach ihrem Wert und
+ * stehen vor Texten, leere Zellen stehen in beiden Richtungen am Ende. Gleiches behält seine
+ * Reihenfolge.
+ */
+export function sortByColumn(model: TableModel, column: number, order: ColumnOrder): TableModel {
+  const [header, ...rows] = model.cells;
+  if (!header || column < 0 || column >= columnCount(model)) return model;
+  const { compare, decimal, textOf = (cell: string) => cell } = order;
+  const keyed = rows.map((row) => {
+    const text = textOf(row[column] ?? '').trim();
+    return { row, text, number: parseCellNumber(text, decimal) };
+  });
+  const direction = order.descending ? -1 : 1;
+  keyed.sort((a, b) => {
+    if (a.text === '' || b.text === '') return Number(a.text === '') - Number(b.text === '');
+    if (a.number !== null && b.number !== null) return direction * (a.number - b.number);
+    if (a.number !== null || b.number !== null) return a.number !== null ? -direction : direction;
+    return direction * compare(a.text, b.text);
+  });
+  return { ...model, cells: [header, ...keyed.map(({ row }) => row)] };
+}
+
+/**
+ * Die Tabelle als Text mit Tabulatoren, wie ihn Tabellenkalkulationen einfügen. Ein Tabulator oder
+ * Umbruch in einer Zelle verschöbe die Spalten und wird ein Leerzeichen.
+ */
+export function toTabSeparated(
+  model: TableModel,
+  textOf: (cell: string) => string = (cell) => cell,
+): string {
+  return model.cells
+    .map((row) => row.map((cell) => textOf(cell).replace(/\s+/g, ' ').trim()).join('\t'))
+    .join('\n');
+}

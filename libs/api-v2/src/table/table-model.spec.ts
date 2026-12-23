@@ -1,18 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clearCells,
   deleteColumns,
   deleteRows,
+  duplicateColumns,
+  duplicateRows,
   emptyTable,
   insertColumn,
   insertRow,
   moveColumn,
   moveRow,
+  parseCellNumber,
   parseTable,
   serializeTable,
   setAlign,
   setCell,
+  sortByColumn,
   splitTableRow,
   toCellText,
+  toTabSeparated,
+  type ColumnOrder,
   type TableModel,
 } from './table-model';
 
@@ -134,5 +141,131 @@ describe('toCellText', () => {
     expect(toCellText('a \\| b')).toBe('a \\| b');
     expect(toCellText('a\\\\| b')).toBe('a\\\\\\| b');
     expect(toCellText(' a\nb ')).toBe('a b');
+  });
+});
+
+describe('Duplizieren und Leeren', () => {
+  const rows = parseTable('| a | b |\n| - | -: |\n| 1 | x |\n| 2 | y |\n| 3 | z |')!;
+
+  it('setzt kopierte Zeilen als Block hinter die letzte, nie die Kopfzeile', () => {
+    expect(duplicateRows(rows, [1]).cells.map((row) => row[0])).toEqual(['a', '1', '1', '2', '3']);
+    expect(duplicateRows(rows, [2, 1]).cells.map((row) => row[0])).toEqual([
+      'a',
+      '1',
+      '2',
+      '1',
+      '2',
+      '3',
+    ]);
+    expect(duplicateRows(rows, [0, 9])).toBe(rows);
+  });
+
+  it('kopiert Spalten samt Ausrichtung', () => {
+    const wider = duplicateColumns(model(), [1]);
+    expect(wider.cells[1]).toEqual(['Ada', '36', '36', 'London']);
+    expect(wider.align).toEqual(['left', 'right', 'right', 'center']);
+    expect(duplicateColumns(model(), [0, 2]).cells[0]).toEqual([
+      'Name',
+      'Alter',
+      'Ort',
+      'Name',
+      'Ort',
+    ]);
+    expect(duplicateColumns(rows, [5])).toBe(rows);
+  });
+
+  it('leert nur die gemeinten Zellen', () => {
+    expect(clearCells(rows, (row) => row === 2).cells).toEqual([
+      ['a', 'b'],
+      ['1', 'x'],
+      ['', ''],
+      ['3', 'z'],
+    ]);
+  });
+});
+
+describe('parseCellNumber', () => {
+  it('liest deutsche und englische Schreibweisen, Vorzeichen, Währung und Prozent', () => {
+    expect(parseCellNumber('1,7', ',')).toBe(1.7);
+    expect(parseCellNumber('1.7', ',')).toBe(1.7);
+    expect(parseCellNumber('1.234,5 €', ',')).toBe(1234.5);
+    expect(parseCellNumber('$1,234.50', ',')).toBe(1234.5);
+    expect(parseCellNumber('1.234.567', '.')).toBe(1234567);
+    expect(parseCellNumber('−3 %', ',')).toBe(-3);
+    expect(parseCellNumber('10 000', ',')).toBe(10000);
+    expect(parseCellNumber('0.125', ',')).toBe(0.125);
+  });
+
+  it('entscheidet nur bei einer einzelnen Dreiergruppe nach der Sprache', () => {
+    expect(parseCellNumber('1.200', ',')).toBe(1200);
+    expect(parseCellNumber('1.200', '.')).toBe(1.2);
+    expect(parseCellNumber('1,200', '.')).toBe(1200);
+    expect(parseCellNumber('1,200', ',')).toBe(1.2);
+  });
+
+  it('hält Daten, Versionen und Text nicht für Zahlen', () => {
+    for (const text of ['12.03.2026', '1.2.3', '3 Äpfel', 'A1', '', '-', '1.', '1..2']) {
+      expect(parseCellNumber(text, ','), text).toBeNull();
+    }
+  });
+});
+
+describe('sortByColumn', () => {
+  const order: ColumnOrder = {
+    descending: false,
+    decimal: ',',
+    compare: new Intl.Collator('de', { numeric: true, sensitivity: 'base' }).compare,
+  };
+  const column = (values: readonly string[]): TableModel => ({
+    cells: [['Kopf', '#'], ...values.map((value, index) => [value, String(index)])],
+    align: [null, null],
+  });
+  const sorted = (values: readonly string[], options: Partial<ColumnOrder> = {}) =>
+    sortByColumn(column(values), 0, { ...order, ...options })
+      .cells.slice(1)
+      .map((row) => row[0]);
+
+  it('ordnet Texte nach der Sprache und lässt die Kopfzeile oben', () => {
+    expect(sorted(['Zebra', 'Ähre', 'birne', 'Apfel'])).toEqual([
+      'Ähre',
+      'Apfel',
+      'birne',
+      'Zebra',
+    ]);
+    expect(sortByColumn(column(['a']), 0, order).cells[0]).toEqual(['Kopf', '#']);
+  });
+
+  it('ordnet Zahlen nach ihrem Wert, vor den Texten', () => {
+    expect(sorted(['1,3', '10', 'offen', '1,25', '-2'])).toEqual([
+      '-2',
+      '1,25',
+      '1,3',
+      '10',
+      'offen',
+    ]);
+    expect(sorted(['Termin 10', 'Termin 9'])).toEqual(['Termin 9', 'Termin 10']);
+  });
+
+  it('lässt leere Zellen in beiden Richtungen am Ende', () => {
+    expect(sorted(['', 'b', 'a'])).toEqual(['a', 'b', '']);
+    expect(sorted(['', 'a', 'b'], { descending: true })).toEqual(['b', 'a', '']);
+  });
+
+  it('behält bei Gleichstand die Reihenfolge, auch absteigend', () => {
+    const table = sortByColumn(column(['x', 'y', 'X', 'y']), 0, { ...order, descending: true });
+    expect(table.cells.slice(1).map((row) => row[1])).toEqual(['1', '3', '0', '2']);
+  });
+
+  it('vergleicht den sichtbaren Text und verschiebt ganze Zeilen', () => {
+    const textOf = (cell: string) => cell.replaceAll('*', '');
+    expect(sorted(['**Zeta**', 'Alpha'], { textOf })).toEqual(['Alpha', '**Zeta**']);
+    expect(sortByColumn(column(['b', 'a']), 0, order).cells[1]).toEqual(['a', '1']);
+  });
+});
+
+describe('toTabSeparated', () => {
+  it('trennt Spalten mit Tabulatoren und hält Umbrüche aus den Zellen', () => {
+    expect(toTabSeparated(model())).toBe('Name\tAlter\tOrt\nAda\t36\tLondon');
+    expect(toTabSeparated({ cells: [['a\tb', 'c']], align: [null, null] })).toBe('a b\tc');
   });
 });

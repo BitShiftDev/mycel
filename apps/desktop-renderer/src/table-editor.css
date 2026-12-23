@@ -332,59 +332,6 @@
   color: var(--text-normal);
 }
 
-/* Leiste unter der Tabelle: erscheint, wenn etwas markiert ist oder etwas gelöscht wurde. */
-.cm-table-widget .table-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  margin-left: var(--mycel-table-space-left);
-  padding: 4px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  background: var(--background-secondary);
-}
-
-.cm-table-widget .table-toolbar[hidden] {
-  display: none;
-}
-
-.cm-table-widget .table-toolbar-label {
-  padding: 0 8px;
-  color: var(--text-muted);
-  font-size: 0.85em;
-}
-
-.cm-table-widget .table-toolbar-button {
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text-normal);
-  font: inherit;
-  font-size: 0.85em;
-  cursor: pointer;
-}
-
-.cm-table-widget .table-toolbar-button:hover:not(:disabled) {
-  background: var(--background-modifier-hover);
-}
-
-.cm-table-widget .table-toolbar-button[aria-pressed='true'] {
-  background: var(--background-modifier-active-hover);
-}
-
-.cm-table-widget .table-toolbar-button.mod-warning {
-  color: var(--text-error);
-}
-
-.cm-table-widget .table-toolbar-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* Ohne Schreibrecht gibt es nichts zu ergänzen oder zu löschen. */
 .cm-table-widget.is-readonly
   :is(
@@ -393,8 +340,7 @@
     .table-corner-handle,
     .table-col-btn,
     .table-row-btn,
-    .table-source-btn,
-    .table-toolbar
+    .table-source-btn
   ) {
   display: none;
 }

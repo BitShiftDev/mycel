@@ -115,6 +115,11 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 - Tabellen im Editor sind ruhiger: Griffe, Plus-Knöpfe und „Quelltext“ erscheinen erst, wenn die Maus
   über der Tabelle steht oder der Cursor darin, und nur an der Zeile und Spalte, um die es geht.
   Markierte Zeilen und Spalten sind zart hinterlegt, ohne Fokusring dazu.
+- Ein Klick auf den Griff einer Zeile oder Spalte öffnet ein Menü, auch per Rechtsklick in der Zelle:
+  einfügen, duplizieren, verschieben, ausrichten, sortieren, leeren und löschen, auf Wunsch für
+  mehrere zugleich. Der Griff an der Ecke kopiert die ganze Tabelle, als Markdown oder für eine
+  Tabellenkalkulation. Die Leiste unter der Tabelle gibt es nicht mehr.
+- Alt+Pfeil verschiebt in einer Tabelle die Zeile oder Spalte, in der der Cursor steht.
 - Wörter in Tabellen brechen nicht mehr mittendrin um. Jede Spalte ist so breit wie ihr längstes Wort;
   nur überlange wie Webadressen laufen über mehrere Zeilen. Der Rollbalken erscheint nur noch, wenn
   die Tabelle wirklich nicht passt.

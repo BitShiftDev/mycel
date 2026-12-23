@@ -20,6 +20,7 @@ import { isSpellcheckEnabled } from '@mycel/markdown';
 import type { IconRegistry } from '../icons/icon-registry';
 import { TableController } from './table-controller';
 import { emptyTable, parseTable, serializeTable } from './table-model';
+import { tableUndoOffer } from './table-undo-offer';
 
 /** Steuerung zu jedem Widget-Element, damit `updateDOM` die Oberfläche behalten kann. */
 const controllers = new WeakMap<HTMLElement, TableController>();
@@ -195,13 +196,14 @@ const spellcheckSync = ViewPlugin.fromClass(
 
 /**
  * Tabellen-Editor der Live Preview (Bauplan 5, P4): Zellen bearbeiten, ganze Zeilen und Spalten
- * markieren, löschen und per Klick ergänzen. Siehe `TableController`.
+ * markieren, per Menü ändern und per Klick ergänzen. Siehe `TableController`.
  */
 export function tableEditor(icons?: IconRegistry): Extension {
   return [
     tableIcons.of(icons),
     tableField,
     spellcheckSync,
+    tableUndoOffer,
     Prec.high(
       keymap.of([
         { key: 'ArrowDown', run: (view) => enterTable(view, 'down') },

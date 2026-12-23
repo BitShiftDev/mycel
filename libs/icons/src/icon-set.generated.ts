@@ -11,8 +11,12 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<rect x="2.5" y="3.5" width="19" height="5" rx="1"/><path d="M4.5 8.5V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8.5"/><path d="M10 12.5h4"/>',
   'arrow-down':
     '<path d="M12 4v16"/><path d="M5.5 13.5 12 20l6.5-6.5"/>',
+  'arrow-down-narrow-wide':
+    '<path d="M6 4.5v15"/><path d="M2.5 16 6 19.5 9.5 16"/><path d="M13 6h2"/><path d="M13 12h5"/><path d="M13 18h8"/>',
   'arrow-down-to-line':
     '<path d="M5 20.5h14"/><path d="M12 3.5V16"/><path d="M7 11.5l5 5 5-5"/>',
+  'arrow-down-wide-narrow':
+    '<path d="M6 4.5v15"/><path d="M2.5 16 6 19.5 9.5 16"/><path d="M13 6h8"/><path d="M13 12h5"/><path d="M13 18h2"/>',
   'arrow-left':
     '<path d="M20 12H4"/><path d="M10.5 5.5 4 12l6.5 6.5"/>',
   'arrow-right':
