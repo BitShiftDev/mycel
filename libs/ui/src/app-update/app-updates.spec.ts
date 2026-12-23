@@ -221,7 +221,7 @@ describe('describeUpdateState', () => {
 describe('Tab „Über Mycel“', () => {
   function tab(main: ReturnType<typeof fakeMain>) {
     const updates = setup(main.bridge);
-    const about = new AboutSettingTab(document, {
+    const about = new AboutSettingTab(document.createElement('div'), {
       appInfo: async () => null,
       compatVersion: () => undefined,
       reportIssue: () => undefined,
@@ -318,7 +318,7 @@ describe('Tab „Über Mycel“', () => {
 
   it('sagt ohne Electron, dass es die Suche nur in der App gibt', async () => {
     const updates = setup(null);
-    const about = new AboutSettingTab(document, {
+    const about = new AboutSettingTab(document.createElement('div'), {
       appInfo: async () => null,
       compatVersion: () => undefined,
       reportIssue: () => undefined,

@@ -6,6 +6,7 @@ import {
   insertTemplate,
   listTemplateFiles,
   noteNameFromText,
+  noteNameProblem,
   prepareFuzzySearch,
   prepareTemplate,
   PromptModal,
@@ -233,6 +234,11 @@ export async function pickTemplateForNewNote(
       value: choice.id === 'minutes' ? `${choice.name} ${dayInName()}` : '',
       placeholder: choice.example,
       submitLabel: t('templates.create'),
+      problem: (value) => {
+        // Ohne Eingabe heißt die Notiz wie die Vorlage.
+        const name = noteNameFromText(value);
+        return name === '' ? null : noteNameProblem(name);
+      },
     });
     if (answer === null) return;
     const wanted = noteNameFromText(answer) || choice.name.split('/').at(-1)!;

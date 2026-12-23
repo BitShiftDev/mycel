@@ -1,10 +1,11 @@
 import { t } from '@mycel/i18n';
-import { AboutSettingTab } from '../about/about-tab';
+import { LazySettingTab } from '@mycel/api-v2';
 import { AppUpdates } from '../app-update/app-updates';
 import type { CorePlugin } from '../session/core-plugin';
 import { collectIssueReportSections, IssueReporting } from './issue-reporting';
 
 export const REPORT_ISSUE_COMMAND = 'app:report-issue';
+export const ABOUT_TAB_ID = 'about';
 
 /**
  * „Fehler melden“ als internes Plugin (Bauplan 9.2, Zeile 5): Befehl, Tab „Über Mycel“ mit Knopf
@@ -31,12 +32,20 @@ export const issueReportPlugin: CorePlugin = {
     );
     disposables.add(
       workbench.settingTabs.add(
-        new AboutSettingTab(workbench.document, {
-          appInfo: () => reporting.appInfo(),
-          compatVersion: () => collectIssueReportSections(workbench).compatVersion,
-          reportIssue: () => open(),
-          openUrl: (url) => void workbench.document.defaultView?.open(url, '_blank'),
-          updates: injector.get(AppUpdates),
+        new LazySettingTab(workbench.document, {
+          id: ABOUT_TAB_ID,
+          name: t('about.title'),
+          className: 'mycel-about-settings',
+          load: async (containerEl) => {
+            const { AboutSettingTab } = await import('../about/about-tab');
+            return new AboutSettingTab(containerEl, {
+              appInfo: () => reporting.appInfo(),
+              compatVersion: () => collectIssueReportSections(workbench).compatVersion,
+              reportIssue: () => open(),
+              openUrl: (url) => void workbench.document.defaultView?.open(url, '_blank'),
+              updates: injector.get(AppUpdates),
+            });
+          },
         }),
       ),
     );

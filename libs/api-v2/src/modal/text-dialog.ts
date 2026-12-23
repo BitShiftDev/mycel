@@ -9,6 +9,8 @@ export interface TextDialogOptions {
   readonly value?: string;
   readonly placeholder?: string;
   readonly submitLabel: string;
+  /** Warum die Eingabe nicht geht; die Meldung steht dann unter dem Feld, der Dialog bleibt offen. */
+  readonly problem?: (value: string) => string | null;
 }
 
 /**
@@ -51,10 +53,22 @@ export function askForText(options: TextDialogOptions): Promise<string | null> {
     submit.className = 'mod-cta';
     submit.textContent = options.submitLabel;
     buttonsEl.append(cancel, submit);
-    form.append(input, buttonsEl);
+    const problemEl = document.createElement('p');
+    problemEl.className = 'mycel-text-dialog-problem';
+    problemEl.setAttribute('role', 'alert');
+    input.addEventListener('input', () => {
+      problemEl.textContent = '';
+      input.removeAttribute('aria-invalid');
+    });
+    form.append(input, problemEl, buttonsEl);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      finish(input.value.trim());
+      const value = input.value.trim();
+      const problem = options.problem?.(value) ?? null;
+      if (problem === null) return finish(value);
+      problemEl.textContent = problem;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
     });
     frame.modalEl.append(titleEl, form);
     frame.open();

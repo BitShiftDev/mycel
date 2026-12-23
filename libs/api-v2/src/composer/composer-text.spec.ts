@@ -108,6 +108,7 @@ describe('Abschnitte und Namen', () => {
     expect(noteNameFromText('## Was: [[ist]] das?\nmehr')).toBe('Was ist das');
     expect(noteNameProblem('Ordner/Name')).toBeNull();
     expect(noteNameProblem('a#b')).toContain('#');
+    expect(noteNameProblem('Ordner/CON')).toContain('„CON“ ist unter Windows');
     expect(noteNameProblem('../x')).toContain('.');
     expect(noteNameProblem(' ')).not.toBeNull();
   });

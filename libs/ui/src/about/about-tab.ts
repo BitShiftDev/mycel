@@ -6,7 +6,7 @@ import {
   createSettingRow,
   prefersReducedMotion,
   setMascotPose,
-  type SettingTabContribution,
+  type SettingTabView,
 } from '@mycel/api-v2';
 import {
   canDownloadUpdate,
@@ -32,8 +32,6 @@ export interface AboutTabUpdates {
   onChange(listener: (state: UpdateState) => void): Unsubscribe;
 }
 
-export const ABOUT_TAB_ID = 'about';
-
 export interface AboutTabOptions {
   readonly appInfo: () => Promise<AppInfo | null>;
   /** Version der Plugin-API, sobald die Kompatibilitätsschicht läuft. */
@@ -45,26 +43,19 @@ export interface AboutTabOptions {
 }
 
 /**
- * Tab „Über Mycel“ (Bauplan 9.2, Zeilen 2 und 5): Version, Electron, System und die Version der
+ * Inhalt des Tabs „Über Mycel“ (Bauplan 9.2, Zeilen 2 und 5): Version, Electron, System und die Version der
  * Plugin-API, mit der Mycel kompatibel ist, dazu die Suche nach neuen Versionen (Zeile 6),
  * „Fehler melden“ und die Projektseite. Reines DOM mit den Strukturklassen der Einstellungen wie
  * die übrigen Tabs.
  */
-export class AboutSettingTab implements SettingTabContribution {
-  readonly id = ABOUT_TAB_ID;
-  readonly name = t('about.title');
-  readonly group = 'app' as const;
-  readonly containerEl: HTMLElement;
+export class AboutSettingTab implements SettingTabView {
   private shown = 0;
   private stopUpdates: Unsubscribe | null = null;
 
   constructor(
-    document: Document,
+    readonly containerEl: HTMLElement,
     private readonly options: AboutTabOptions,
-  ) {
-    this.containerEl = document.createElement('div');
-    this.containerEl.className = 'vertical-tab-content mycel-about-settings';
-  }
+  ) {}
 
   display(): void {
     const shown = ++this.shown;

@@ -71,6 +71,7 @@ describe('Namen', () => {
     expect(entryNameProblem('.geheim.md', true)).toMatch(/Anfang/);
     expect(entryNameProblem('Notiz.', true)).toMatch(/enden/);
     expect(entryNameProblem('a:b.md', true)).toBe('„:“ ist in Namen nicht erlaubt.');
+    expect(entryNameProblem('Aux.md', true)).toMatch(/„Aux.md“ ist unter Windows/);
     expect(entryNameProblem('x'.repeat(300), false)).toMatch(/lang/);
   });
 

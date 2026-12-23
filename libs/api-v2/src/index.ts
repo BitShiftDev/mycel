@@ -313,6 +313,11 @@ export {
 } from './lifecycle/disposable';
 export { SettingsModal } from './settings/settings-modal';
 export {
+  LazySettingTab,
+  type LazySettingTabOptions,
+  type SettingTabView,
+} from './settings/lazy-setting-tab';
+export {
   addButton,
   addDropdown,
   addTextInput,
@@ -330,7 +335,11 @@ export {
   type AppearanceOptions,
   type FontKind,
 } from './appearance/appearance';
-export { APPEARANCE_TAB_ID, AppearanceSettingTab } from './appearance/appearance-tab';
+export {
+  APPEARANCE_TAB_ID,
+  appearanceSettingTab,
+  type AppearanceTabOptions,
+} from './appearance/lazy-appearance-tab';
 export { ContributionList } from './workbench/contribution-list';
 export { Popouts, type PopoutEvent } from './workbench/popouts';
 export {
@@ -343,8 +352,8 @@ export {
   type SavedWorkspacesAccess,
   type SystemShell,
 } from './workbench/workbench';
-export { LanguageRow, type LanguageControl } from './appearance/language-row';
-export { ProfileRow, type ProfileControl } from './appearance/profile-row';
+export type { LanguageControl } from './appearance/language-row';
+export type { ProfileControl } from './appearance/profile-row';
 export {
   createMascot,
   MASCOT_CLASS,
@@ -493,8 +502,8 @@ export {
 } from './file-explorer/file-visibility';
 export {
   FILE_VISIBILITY_TAB_ID,
-  FileVisibilitySettingTab,
-} from './file-explorer/file-visibility-tab';
+  fileVisibilitySettingTab,
+} from './file-explorer/lazy-file-visibility-tab';
 export {
   HeadingRename,
   HeadingRenameSettings,
@@ -575,4 +584,4 @@ export type {
 export type { IssueReportPlugin, IssueReportSection } from '@mycel/core';
 export { createDrawioEmbed } from './drawio/drawio-embed';
 export { DRAWIO_EXTENSION, DRAWIO_VIEW_TYPE, DrawioView } from './drawio/drawio-view';
-export { buildPrintDocument } from './print/print-document';
+export { buildPrintDocument } from './print/lazy-print-document';

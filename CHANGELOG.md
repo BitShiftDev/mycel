@@ -151,6 +151,10 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
   und löschen; sie liegen je Vault in `.mycel/color-themes.json`.
 - Sechs Farbthemes sind dabei: Meer, Lavendel, Heide, Pergament, Schiefer und Hoher Kontrast, jedes
   für Hell und Dunkel. „Anpassen“ legt eine eigene Kopie an, die man weiter verändern kann.
+- In den Einstellungen erscheinen Hinweise wie „Rückgängig“ unten in der Mitte und verdecken nicht
+  mehr die Auswahllisten am rechten Rand.
+- Namen, die Windows für Geräte reserviert, etwa `CON` oder `AUX`, nimmt Mycel für Notizen und Ordner
+  nicht mehr an und sagt, warum. Abgeleitete Namen, etwa von Anhängen, bekommen einen Unterstrich.
 
 ### Behoben
 

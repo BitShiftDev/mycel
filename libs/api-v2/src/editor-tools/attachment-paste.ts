@@ -1,6 +1,6 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
-import type { MetadataCache, Vault, VaultFile } from '@mycel/core';
+import { avoidReservedName, type MetadataCache, type Vault, type VaultFile } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import type { MarkdownView } from '../editor/markdown-view';
 import { isMediaExtension } from '../markdown/media-types';
@@ -41,7 +41,7 @@ function splitName(file: File): { readonly base: string; readonly suffix: string
     .replace(FORBIDDEN, '-')
     // Mit einem Punkt am Anfang bliebe die Datei im Vault unsichtbar.
     .replace(/^[.\s]+|[.\s]+$/g, '');
-  return { base, suffix };
+  return { base: avoidReservedName(base), suffix };
 }
 
 /** Bilder, Audio, Video und PDF bettet Mycel ein; andere Dateien bleiben dem Editor. */

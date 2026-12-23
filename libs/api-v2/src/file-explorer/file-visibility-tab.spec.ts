@@ -21,7 +21,7 @@ async function setup() {
   const views = new ViewRegistry();
   views.registerExtensions(['md'], 'markdown');
   const visibility = new FileVisibility({ views, config });
-  const tab = new FileVisibilitySettingTab(document, visibility, vault);
+  const tab = new FileVisibilitySettingTab(document.createElement('div'), visibility, vault);
   document.body.append(tab.containerEl);
   tab.display();
   return { vault, visibility, tab };

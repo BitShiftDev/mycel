@@ -24,7 +24,7 @@ import { ExplorerDrag } from './file-explorer-drag';
 import { FileExplorerItem, type FileExplorerItemOwner } from './file-explorer-item';
 import { startInlineRename } from './file-explorer-rename';
 import { extensionLabel } from './file-visibility';
-import { FILE_VISIBILITY_TAB_ID } from './file-visibility-tab';
+import { FILE_VISIBILITY_TAB_ID } from './lazy-file-visibility-tab';
 import { topLevelEntries } from './file-operations';
 import { entryLabel, sortedChildren } from './sort-entries';
 

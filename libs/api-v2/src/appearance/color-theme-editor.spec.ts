@@ -23,9 +23,15 @@ async function setup(files: Record<string, string> = {}) {
   appearance = new Appearance({ document, adapter, config });
   await appearance.start();
   undo = null;
-  tab = new AppearanceSettingTab(document, appearance, null, null, (message, run) => {
-    undo = { message, run };
-  });
+  tab = new AppearanceSettingTab(
+    document.createElement('div'),
+    appearance,
+    null,
+    null,
+    (message, run) => {
+      undo = { message, run };
+    },
+  );
   document.body.append(tab.containerEl);
   tab.display();
 }

@@ -1,11 +1,5 @@
 import { currentProfile, t } from '@mycel/i18n';
-import {
-  AppearanceSettingTab,
-  LanguageRow,
-  MascotSetting,
-  ProfileRow,
-  showNotice,
-} from '@mycel/api-v2';
+import { appearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
 import { LANGUAGE_CHANNELS, type IpcInvoke, type LanguageState } from '@mycel/core';
 import { offerNewDesign } from './design-offer';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
@@ -82,26 +76,24 @@ export const appearancePlugin: CorePlugin = {
     );
     disposables.add(
       workbench.settingTabs.add(
-        new AppearanceSettingTab(
-          workbench.document,
-          appearance,
-          () => {
+        appearanceSettingTab(workbench.document, appearance, {
+          showColorRoles: () => {
             // Der Dialog sperrt die Arbeitsfläche, die Vorschau öffnet dahinter.
             workbench.settingsDialog?.close();
             workbench.commands.execute(SHOW_COLOR_ROLES_COMMAND);
           },
-          new MascotSetting(
+          mascot: new MascotSetting(
             workbench.document,
             workbench.document.defaultView?.localStorage ?? null,
           ),
-          (message, undo) =>
+          offerUndo: (message, undo) =>
             showNotice(workbench.document, message, {
               duration: UNDO_DURATION_MS,
               action: { label: t('app.undo'), run: () => report(undo()) },
             }),
-          bridge ? new LanguageRow(languageControl(bridge.invoke)) : null,
-          new ProfileRow(profileControl(workbench, injector.get(VaultSession))),
-        ),
+          language: bridge ? languageControl(bridge.invoke) : null,
+          profile: profileControl(workbench, injector.get(VaultSession)),
+        }),
       ),
     );
     disposables.add(

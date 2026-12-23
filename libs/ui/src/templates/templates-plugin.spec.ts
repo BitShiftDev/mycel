@@ -191,6 +191,22 @@ describe('Vorlagen im Profil „Arbeit“', () => {
     disposables.dispose();
   });
 
+  it('nimmt keinen Namen, den Windows nicht anlegen kann', async () => {
+    const { workbench, workspace, disposables } = await setup({ 'Notiz.md': '' });
+    workbench.commands.execute(NEW_FROM_TEMPLATE_COMMAND);
+    await vi.waitFor(() => expect(offered()).toEqual(INCLUDED));
+    pick('Entscheidung');
+    await answer('CON');
+    const problem = document.querySelector('.mycel-text-dialog-problem');
+    expect(problem?.textContent).toContain('„CON“ ist unter Windows');
+    expect(document.querySelector('.mycel-text-dialog input')?.getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    await answer('Konzept');
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('Konzept.md'));
+    disposables.dispose();
+  });
+
   it('legt für ein Projekt einen Ordner mit Terminen in „Projekte“ an', async () => {
     const { workbench, vault, workspace, disposables } = await setup({
       'Projekte/Umzug/Plan.md': '',

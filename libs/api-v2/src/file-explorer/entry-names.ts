@@ -1,4 +1,4 @@
-import { VaultFile, VaultFolder, type VaultEntry } from '@mycel/core';
+import { isReservedName, VaultFile, VaultFolder, type VaultEntry } from '@mycel/core';
 import { t } from '@mycel/i18n';
 
 /** In Dateinamen auf einem der Zielsysteme nicht erlaubt. */
@@ -27,6 +27,7 @@ export function entryNameProblem(name: string, linkable: boolean): string | null
     FORBIDDEN_IN_NAMES.exec(name)?.[0] ??
     (linkable ? FORBIDDEN_IN_LINKS.exec(name)?.[0] : undefined);
   if (forbidden) return t('fileActions.nameForbidden', { character: forbidden });
+  if (isReservedName(name)) return t('fileActions.nameReserved', { name });
   if (new TextEncoder().encode(name).length > MAX_NAME_BYTES) return t('fileActions.nameTooLong');
   return null;
 }

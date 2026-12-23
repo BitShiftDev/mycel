@@ -87,6 +87,12 @@ test('Farbtheme in den Einstellungen anlegen, für beide Farbschemas färben und
 
     await settings.getByRole('button', { name: 'Farbtheme Bucht löschen' }).click();
     await expect.poll(() => background('.workspace')).toBe('rgb(255, 255, 255)');
+    // In den Einstellungen steht der Hinweis unten, neben den Auswahllisten am rechten Rand.
+    const notice = await window.locator('.notice').boundingBox();
+    const dialog = await window.locator('.modal.mod-settings').boundingBox();
+    const height = await window.evaluate(() => innerHeight);
+    expect(notice!.y).toBeGreaterThan(height / 2);
+    expect(notice!.x + notice!.width).toBeLessThan(dialog!.x + dialog!.width - 150);
     await window.locator('.notice').getByRole('button', { name: 'Rückgängig' }).click();
     await expect.poll(() => background('.workspace')).toBe('rgb(238, 246, 255)');
 

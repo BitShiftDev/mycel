@@ -69,7 +69,15 @@ describe('fileNameForTitle', () => {
   });
 
   it('besteht die Namensprüfung des Dateibaums', () => {
-    for (const title of ['A/B', 'Ende.', '.hidden', 'x#y^z', 'Plan: [A]|B', 'ä'.repeat(300)]) {
+    for (const title of [
+      'A/B',
+      'Ende.',
+      '.hidden',
+      'x#y^z',
+      'Plan: [A]|B',
+      'CON',
+      'ä'.repeat(300),
+    ]) {
       const name = fileNameForTitle(title);
       expect(name, title).not.toBeNull();
       expect(entryNameProblem(`${name}.md`, true), title).toBeNull();

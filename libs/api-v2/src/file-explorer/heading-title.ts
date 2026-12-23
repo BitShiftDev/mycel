@@ -1,3 +1,4 @@
+import { avoidReservedName } from '@mycel/core';
 import { getFrontMatterInfo } from '@mycel/markdown';
 
 /** Höchstlänge eines Namens in Byte; die Endung `.md` kommt noch dazu. */
@@ -79,7 +80,7 @@ export function fileNameForTitle(title: string): string | null {
     name = [...name].slice(0, -1).join('');
   }
   name = name.replace(/[. ]+$/, '');
-  return name === '' ? null : name;
+  return name === '' ? null : avoidReservedName(name);
 }
 
 /** Der Dateiname, den die erste Überschrift der Notiz vorgibt; `null` ohne brauchbare Überschrift. */
