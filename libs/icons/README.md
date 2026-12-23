@@ -83,3 +83,4 @@ einen Browser nach.
 | 4 | Plugins: alle Lucide-Namen, die in der Korpus-Analyse der 100 meistgeladenen Plugins mindestens drei Plugins anfragen, dazu naheliegende Geschwister (Kalender, Zwischenablage, Quadrat- und Kreis-Varianten); Aliase für ältere Lucide-Namen und für alte Namen aus Obsidians früherem Icon-Satz (`hashtag`, `sync`, `checkbox-glyph` …), zugeordnet nur nach Bedeutung des Namens | 95 |
 | 5 | Plugins, zweite Runde: Namen, die im Tiefentest der 100 meistgeladenen Plugins fehlten und dort Fehler oder leere Knöpfe verursachten (`blocks`, `gauge`, `timer`, `bold` …), dazu weitere häufig angefragte Aliase | 22 |
 | 6 | Eingang der neuen Oberfläche: `inbox`; Griff an Tabellenspalten: `grip-horizontal`; Sortieren im Tabellenmenü: `arrow-down-narrow-wide`, `arrow-down-wide-narrow` | 4 |
+| 7 | Formatierungsleiste: `strikethrough` | 1 |

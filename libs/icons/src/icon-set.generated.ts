@@ -399,6 +399,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M12 3L14.59 9.04L21.13 9.63L16.18 13.96L17.64 20.37L12 17L6.36 20.37L7.82 13.96L2.87 9.63L9.41 9.04Z"/>',
   'sticky-note':
     '<path d="M5.5 3.5h13a2 2 0 0 1 2 2v9l-6 6h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M20.5 14.5h-4a2 2 0 0 0-2 2v4M8 9h8"/>',
+  strikethrough:
+    '<path d="M17.5 7.5C16.8 5.3 14.8 4 12 4 9 4 6.8 5.5 6.8 7.9c0 1.7 1 2.9 2.7 4.1"/><path d="M3.5 12h17"/><path d="M6.3 16c.6 2.5 2.7 4 5.8 4 3.2 0 5.4-1.6 5.4-4.1 0-.7-.1-1.3-.4-1.9"/>',
   table:
     '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M9.5 10v9"/>',
   'table-properties':

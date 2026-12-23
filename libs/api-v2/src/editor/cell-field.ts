@@ -8,6 +8,8 @@ export interface CellField {
   readonly input: HTMLTextAreaElement;
   /** Stelle des Cursors im Dokument; `null`, wenn in der Zelle Text markiert ist. */
   position(): number | null;
+  /** Schreibt weiter, wo der Fokus die Zelle verlassen hat; `false`, wenn es sie nicht mehr gibt. */
+  resume(): boolean;
 }
 
 const fields = new WeakMap<EditorView, CellField>();

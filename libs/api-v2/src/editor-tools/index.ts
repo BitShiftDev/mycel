@@ -8,8 +8,23 @@ export {
   attachmentFolderSetting,
 } from './attachment-folder';
 export { askForText, type TextDialogOptions } from '../modal/text-dialog';
-export { attachmentPaste, type AttachmentPasteOptions } from './attachment-paste';
+export {
+  attachFiles,
+  attachmentPaste,
+  EMBEDDABLE_FILES,
+  type AttachmentPasteOptions,
+} from './attachment-paste';
 export { editCell, focusedCell } from './edit-cell';
+export { formatToolbar, type ToolbarItem, type ToolbarRule } from './format-toolbar';
+export { mathBlockChange, ruleChange } from './insert-block';
 export { isProseAt } from './is-prose';
+export { headingChange, listChange, quoteChange, type ListFormat } from './line-format';
 export { searchPanel } from './search-panel';
-export { formatChange, linkChange, wikiLinkChange, type InlineFormat } from './toggle-format';
+export { enterText } from '../editor/text-start';
+export {
+  embedChange,
+  formatChange,
+  linkChange,
+  wikiLinkChange,
+  type InlineFormat,
+} from './toggle-format';

@@ -9,5 +9,10 @@ export const editor = {
   pastedName: 'Eingefügt {{time}}',
   link: 'Verlinken',
   heading: 'Überschrift',
+  toolbar: 'Formatierung',
+  toolbarMore: 'Mehr',
+  toolbarLink: 'Link',
+  toolbarImage: 'Bild',
+  toolbarFormula: 'Formel',
   notSaved: '„{{path}}“ ließ sich nicht speichern.',
 } as const;

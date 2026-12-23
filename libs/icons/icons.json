@@ -1543,5 +1543,11 @@
     "group": "Navigation",
     "meaning": "Absteigend sortieren",
     "idea": "Pfeil runter, daneben drei Striche, die kürzer werden"
+  },
+  "strikethrough": {
+    "wave": 7,
+    "group": "Inhalt",
+    "meaning": "Durchgestrichen",
+    "idea": "Buchstabe S mit waagerechtem Strich"
   }
 }

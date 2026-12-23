@@ -11,5 +11,10 @@ export const editor: TranslationOf<typeof de>['editor'] = {
   pastedName: 'Pasted {{time}}',
   link: 'Link',
   heading: 'Heading',
+  toolbar: 'Formatting',
+  toolbarMore: 'More',
+  toolbarLink: 'Link',
+  toolbarImage: 'Image',
+  toolbarFormula: 'Formula',
   notSaved: '“{{path}}” could not be saved.',
 };
