@@ -514,9 +514,11 @@ vorher, ob du einem Vault traust.
   noch nicht in Canvas-Karten, Tabellenzellen, Eigenschaften-Feldern und der Leseansicht. Block-IDs
   (`^abc123`) und der Typ im Kopf eines Callouts (`[!tip]`) werden mitgeprüft. Unter Windows und
   macOS ist die Funktion noch nicht ausprobiert.
-- **Große Vaults:** Mit 10.000 Notizen ist ein Vault nach rund einer Sekunde bedienbar. Der Index
-  für Backlinks, Suche und Graph baut sich danach im Hintergrund auf (gemessen etwa 20 Sekunden);
-  bis dahin fehlen dort Treffer, und die Suche sagt das. Gemessen ist das nur unter Linux.
+- **Große Vaults:** Mit 10.000 Notizen ist ein Vault nach rund zwei Sekunden bedienbar. Der Index
+  für Backlinks, Suche und Graph baut sich danach im Hintergrund auf (gemessen etwa 15 Sekunden);
+  bis dahin fehlen dort Treffer, und die Suche sagt das. Mit 100.000 Notizen dauert das Öffnen etwa
+  16 Sekunden und der Index rund drei Minuten; der Graph ist dann kaum benutzbar. Gemessen ist das
+  nur unter Linux.
 - **Sync nur über Git.** Auf dem Rechner muss Git ab Version 2.38 installiert sein. Unter
   „Einstellungen → Synchronisierung“ verbindest du einen Vault mit einem Repository, etwa einem
   privaten auf GitHub; [Sync einrichten](docs/sync.md) erklärt den Weg, auch fürs Handy. Dateien über 100 MB und Git-Repositorys innerhalb des

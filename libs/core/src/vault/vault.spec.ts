@@ -109,6 +109,27 @@ describe('Vault', () => {
     await expect(new Vault(adapter).load()).rejects.toThrow('EACCES');
   });
 
+  it('fragt die Dateien eines Ordners beim Einlesen gleichzeitig ab und behält die Reihenfolge', async () => {
+    const names = Array.from({ length: 150 }, (_, i) => `n${String(i).padStart(3, '0')}.md`);
+    const adapter = new MemoryVaultAdapter(Object.fromEntries(names.map((name) => [name, ''])));
+    const stat = adapter.stat.bind(adapter);
+    let running = 0;
+    let most = 0;
+    adapter.stat = async (path) => {
+      most = Math.max(most, ++running);
+      // Die erste Datei antwortet als letzte ihrer Gruppe.
+      await new Promise((resolve) => setTimeout(resolve, path === 'n000.md' ? 20 : 0));
+      running--;
+      return stat(path);
+    };
+    const vault = new Vault(adapter);
+    await vault.load();
+
+    expect(vault.files().map((file) => file.path)).toEqual(names);
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(64);
+  });
+
   it('behält beim Speichern Windows-Zeilenenden', async () => {
     const { adapter, vault } = await setup({ 'a.md': 'eins\r\nzwei\r\n' });
     const file = vault.getFile('a.md')!;

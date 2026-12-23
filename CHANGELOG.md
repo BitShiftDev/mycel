@@ -177,6 +177,9 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- Große Vaults sind viel schneller bereit: Mit 10.000 Notizen war der Index in der Messung nach etwa
+  15 statt 45 Sekunden fertig, und der Vault ist in der halben Zeit offen. Kommen nach einem Sync viele
+  Dateien auf einmal an, hängt Mycel nicht mehr minutenlang nach.
 - Nach dem Menü der rechten Maustaste sprang der Cursor an den Anfang der Notiz, etwa nach
   „Kopieren“. Er bleibt jetzt, wo er war, und die Auswahl mit ihm.
 - Die Suchleiste der Notiz liegt nicht mehr über Menüs und Hinweisen.

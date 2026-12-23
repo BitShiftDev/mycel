@@ -521,7 +521,7 @@ export async function measureVault(vaultRoot, vault, options) {
               await timeAction(
                 window,
                 `search-${probe.id}-${run}`,
-                `() => /in\\s+(\\d+)\\s+Datei(?:en)?/.exec(document.querySelector('.search-results-result-count')?.textContent ?? '')?.[1] === '${probe.expectedFiles}'`,
+                `() => /in\\s+([\\d.]+)\\s+Datei(?:en)?/.exec(document.querySelector('.search-results-result-count')?.textContent ?? '')?.[1]?.replaceAll('.', '') === '${probe.expectedFiles}'`,
                 async () => {
                   await input.fill(probe.query);
                   await input.press('Enter');

@@ -507,9 +507,11 @@ Plugins run with full access to your computer; that is why Mycel asks first whet
   is available in the note editor, but not yet in canvas cards, table cells, property fields and
   reading view. Block IDs (`^abc123`) and the type in a callout’s header (`[!tip]`) are checked too.
   The feature has not been tried on Windows and macOS yet.
-- **Large vaults:** With 10,000 notes, a vault is usable after about a second. The index for backlinks,
-  search and graph is then built in the background (measured at about 20 seconds); until then, matches
-  are missing there, and search tells you so. This has only been measured on Linux.
+- **Large vaults:** With 10,000 notes, a vault is usable after about two seconds. The index for backlinks,
+  search and graph is then built in the background (measured at about 15 seconds); until then, matches
+  are missing there, and search tells you so. With 100,000 notes, opening takes about 16 seconds and
+  the index about three minutes; the graph is hardly usable at that size. This has only been measured
+  on Linux.
 - **Sync only through Git.** Git 2.38 or later has to be installed on the computer. Under
   “Settings → Sync” you connect a vault to a repository, such as a private one on GitHub;
   [Sync einrichten](docs/sync.md) (in German) explains how, also for your phone. Sync does not transfer
