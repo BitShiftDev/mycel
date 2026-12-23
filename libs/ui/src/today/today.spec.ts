@@ -277,12 +277,24 @@ describe('Heute', () => {
     });
     await show();
     await vi.waitFor(() =>
-      expect(texts('.mycel-today-task button')).toEqual(['Beutel anschneidenPlan']),
+      expect(texts('.mycel-today-task button')).toEqual(['Beutel anschneiden Plan']),
     );
     document.querySelector<HTMLInputElement>('.mycel-today-task input')!.click();
     await vi.waitFor(async () => expect(await read('Plan.md')).toContain('- [x] **Beutel**'));
     await vi.waitFor(() => expect(texts('.mycel-today-task')).toEqual([]));
     expect(texts('[aria-labelledby="mycel-today-tasks"] p')).toEqual(['Alles erledigt.']);
+  });
+
+  it('zeigt begonnene Aufgaben als „In Arbeit“ und hakt sie ab', async () => {
+    const { show, texts, read } = await setup({
+      'Plan.md': '- [/] Sporen zählen\n- [ ] Hut zeichnen\n- [-] gestrichen',
+    });
+    await show();
+    await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(2));
+    expect(texts('.mycel-today-task')[0]).toMatch(/^Sporen zählen\s*In Arbeit · Plan$/);
+    expect(texts('.mycel-task-started')).toHaveLength(1);
+    document.querySelector<HTMLInputElement>('.mycel-today-task input')!.click();
+    await vi.waitFor(async () => expect(await read('Plan.md')).toContain('- [x] Sporen zählen'));
   });
 
   it('zeigt Einheiten aus dem Lernplan statt unter den Aufgaben und hakt sie dort ab', async () => {
@@ -309,7 +321,7 @@ describe('Heute', () => {
     expect(texts('.mycel-study-cards span')).toEqual(['1 noch nie abgefragt']);
     await vi.waitFor(() =>
       expect(texts('.mycel-today-task button')).toEqual([
-        'Klausurraum nachsehenLernplan Pilzkunde',
+        'Klausurraum nachsehen Lernplan Pilzkunde',
       ]),
     );
     document.querySelector<HTMLInputElement>(`${today} input`)!.click();

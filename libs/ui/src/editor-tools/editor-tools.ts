@@ -5,6 +5,7 @@ import type { CorePluginContext } from '../session/core-plugin';
 import { installAttachments } from './attachments';
 import { registerFormatCommands } from './format-commands';
 import { LinkSuggest } from './link-suggest';
+import { PersonSuggest } from './person-suggest';
 import { TagSuggest } from './tag-suggest';
 
 /** Meldet alle Werkzeuge an; `editor-tools-plugin.ts` lädt dieses Modul nach dem Start. */
@@ -14,6 +15,7 @@ export function installEditorTools(context: CorePluginContext, workspace: Worksp
   disposables.add(workbench.editorExtensions.register(searchPanel(workbench.icons)));
   disposables.add(workbench.editorSuggests.register(new LinkSuggest(context)));
   disposables.add(workbench.editorSuggests.register(new TagSuggest(context)));
+  disposables.add(workbench.editorSuggests.register(new PersonSuggest(context)));
   installAttachments(context);
   // Hat mit dem Editor nichts zu tun, soll aber ebenfalls erst nach dem Start laden.
   disposables.add(

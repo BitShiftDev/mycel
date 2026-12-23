@@ -5,6 +5,7 @@ export const openTasks = {
   today: 'Heute',
   upcoming: 'Demnächst',
   undated: 'Ohne Datum',
+  started: 'In Arbeit',
   showMore: '{{count, number}} weitere anzeigen',
   hideFromNote: 'Aufgaben aus „{{name}}“ ausblenden',
   hideInFolder: 'Aufgaben im Ordner „{{name}}“ ausblenden',

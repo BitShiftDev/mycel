@@ -349,7 +349,12 @@
                       (contextmenu)="tasks.showMenu(task, $event)"
                     >
                       {{ task.text }}
-                      <small>{{ task.file.basename }}</small>
+                      <small>
+                        @if (task.isStarted) {
+                          <span class="mycel-task-started">{{ t('openTasks.started') }}</span> ·
+                        }
+                        {{ task.file.basename }}</small
+                      >
                     </button>
                   </li>
                 }

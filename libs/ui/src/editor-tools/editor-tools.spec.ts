@@ -10,12 +10,14 @@ import {
   Workbench,
   Workspace,
 } from '@mycel/api-v2';
+import { useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import { WorkspaceLayout } from '@mycel/core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecentChoices } from '../search-field/recent-choices';
 import { editorToolsPlugin } from './editor-tools-plugin';
 import { findLinkTrigger, linkRest } from './link-suggest';
+import { findPersonTrigger } from './person-suggest';
 import { findTagTrigger, rankTags } from './tag-suggest';
 
 beforeAll(() => {
@@ -31,8 +33,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function setup(text = '') {
+async function setup(text = '', files: Record<string, string> = {}) {
   const adapter = new MemoryVaultAdapter({
+    ...files,
     'Uni/Mathe/Notiz.md': text,
     'Uni/Statistik.md':
       '---\naliases: [Stochastik]\n---\n# Mittelwert\n\n## Median\n\n#klausur #klausur/ws',
@@ -171,6 +174,60 @@ describe('Vorschläge für Tags', () => {
     press('Enter');
     expect(content()).toBe('Text #klausur ');
     expect(cm.state.selection.main.head).toBe(content().length);
+  });
+});
+
+describe('Vorschläge für Personen', () => {
+  const FILES = {
+    'Projekt.md':
+      '- [ ] Angebot @Ben\n- [x] Texte @Ben\n- [ ] Fotos @[[Personen/Carla Voss|Carla]]',
+    'Personen/Carla Voss.md': '',
+    'Personen/Anna Berger.md': '---\naliases: [Änne]\n---\n',
+    '@Dora.md': '',
+    'Notiz.md': 'Kein Name in einer Aufgabe: @Emil',
+  };
+  beforeEach(() => useProfile('work'));
+  afterEach(() => useProfile('study'));
+
+  it('erkennt den Auslöser, aber keine Adressen', () => {
+    expect(findPersonTrigger('- [ ] Texte @An')).toEqual({ offset: 12, query: 'An' });
+    expect(findPersonTrigger('(@')).toEqual({ offset: 1, query: '' });
+    expect(findPersonTrigger('@Anna Be')).toEqual({ offset: 0, query: 'Anna Be' });
+    expect(findPersonTrigger('info@fir')).toBeNull();
+    expect(findPersonTrigger('@Anna fragt nach')).toBeNull();
+  });
+
+  it('nennt Personen aus Aufgaben und Notizen und behält ihre Schreibweise', async () => {
+    const { type, press, titles, content } = await setup('- [ ] Texte ', FILES);
+    type('@');
+    await vi.waitFor(() => expect(titles()).toEqual(['Ben', 'Carla Voss', 'Anna Berger', 'Dora']));
+    type('car');
+    await vi.waitFor(() => expect(titles()).toEqual(['Carla Voss']));
+    press('Enter');
+    type('und @änn');
+    await vi.waitFor(() => expect(titles()).toEqual(['Änne']));
+    press('Enter');
+    type('und @Dor');
+    await vi.waitFor(() => expect(titles()).toEqual(['Dora']));
+    press('Tab');
+    expect(content()).toBe(
+      '- [ ] Texte @[[Personen/Carla Voss|Carla]] und @[[Anna Berger]] und [[@Dora]] ',
+    );
+  });
+
+  it('schweigt bei fertigen Namen und im Profil „Studium“', async () => {
+    const { type, titles } = await setup('- [ ] Texte ', FILES);
+    type('@Be');
+    await vi.waitFor(() => expect(titles()).toEqual(['Ben', 'Anna Berger']));
+    type('n');
+    await vi.waitFor(() => expect(titles()).toEqual([]));
+    // Ein Tippfehler findet trotzdem, wer gemeint ist.
+    type(' @Crla');
+    await vi.waitFor(() => expect(titles()).toEqual(['Carla Voss']));
+    useProfile('study');
+    type(' @');
+    await Promise.resolve();
+    expect(titles()).toEqual([]);
   });
 });
 
@@ -348,7 +405,7 @@ describe('In einer Tabellenzelle', () => {
     };
     expect(send('paste', 'clipboardData', cell, 'Skizze.png')).toBe(true);
     await vi.waitFor(() => expect(line()).toBe('| Ada | ![[Skizze.png]] |'));
-    expect(vault.getFiles().some((file) => file.name === 'Skizze.png')).toBe(true);
+    expect(vault.files().some((file) => file.name === 'Skizze.png')).toBe(true);
     cell.blur();
     const other = cm.dom.querySelector('textarea[data-row="0"]')!.parentElement!;
     expect(send('dragover', 'dataTransfer', other, 'x.png')).toBe(true);

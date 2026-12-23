@@ -331,3 +331,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.mycel-today .mycel-task-started {
+  color: var(--text-accent);
+}

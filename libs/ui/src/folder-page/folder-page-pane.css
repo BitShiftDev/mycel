@@ -372,3 +372,7 @@
   padding: 12px 0;
   color: var(--text-muted);
 }
+
+.mycel-folder-task .mycel-task-started {
+  color: var(--text-accent);
+}
