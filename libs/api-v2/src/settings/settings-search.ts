@@ -1,3 +1,4 @@
+import { currentLanguage, t } from '@mycel/i18n';
 import type { SettingTabContribution } from '../workbench/workbench';
 import { readSettingRows, type SettingRowText } from './setting-rows';
 
@@ -38,7 +39,7 @@ export interface TabHits {
   readonly hits: readonly SettingRowText[];
 }
 
-const normalize = (text: string) => text.toLocaleLowerCase('de').normalize('NFC');
+const normalize = (text: string) => text.toLocaleLowerCase(currentLanguage()).normalize('NFC');
 
 /** Kleiner ist besser; `null`, wenn ein Wort fehlt. Der Name des Tabs darf Wörter beisteuern. */
 function scoreRow(row: SettingRowText, tabName: string, words: readonly string[]): number | null {
@@ -159,22 +160,20 @@ export class SettingsSearch {
       );
       const more = hits.length - MAX_PER_TAB;
       if (more > 0) {
-        groupEl.append(this.element('p', 'mycel-settings-results-more', `und ${more} weitere`));
+        groupEl.append(
+          this.element('p', 'mycel-settings-results-more', t('settings.moreHits', { count: more })),
+        );
       }
       return groupEl;
     });
 
     const statusEl = this.element('p', 'mycel-settings-results-status');
     statusEl.setAttribute('role', 'status');
-    statusEl.textContent = found.length === 0 ? `Keine Einstellung passt zu „${query}“.` : '';
+    statusEl.textContent = found.length === 0 ? t('settings.noHits', { query }) : '';
     this.containerEl.replaceChildren(statusEl, ...groups);
     if (index.some(({ isUnread }) => isUnread)) {
       this.containerEl.append(
-        this.element(
-          'p',
-          'mycel-settings-results-more',
-          'Einstellungen eines Plugins findet die Suche, sobald du seinen Tab einmal geöffnet hast.',
-        ),
+        this.element('p', 'mycel-settings-results-more', t('settings.unreadTabs')),
       );
     }
   }

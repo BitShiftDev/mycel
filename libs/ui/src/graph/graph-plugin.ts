@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ComponentRef, EnvironmentInjector } from '@angular/core';
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
@@ -37,7 +38,7 @@ class GraphView extends AngularView<GraphPane> {
   }
 
   getDisplayText(): string {
-    return this.mode === 'local' ? 'Lokaler Graph' : 'Graph';
+    return this.mode === 'local' ? t('views.localGraph') : 'Graph';
   }
 
   override getIcon(): string {
@@ -91,7 +92,7 @@ export const graphPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: OPEN_GRAPH_COMMAND,
-          name: 'Graph öffnen',
+          name: t('commands.openGraph'),
           icon: 'graph',
           hotkeys: [{ modifiers: ['Mod'], key: 'G' }],
           isEnabled: () => workspace !== null,
@@ -101,7 +102,7 @@ export const graphPlugin: CorePlugin = (() => {
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'graph',
-          label: 'Graph öffnen',
+          label: t('commands.openGraph'),
           commandId: OPEN_GRAPH_COMMAND,
           run: open,
         }),
@@ -132,7 +133,7 @@ export const localGraphPlugin: CorePlugin = dockViewPlugin({
   commandId: OPEN_LOCAL_GRAPH_COMMAND,
   viewType: LOCAL_GRAPH_VIEW_TYPE,
   side: 'right',
-  commandName: 'Lokalen Graph anzeigen',
+  commandName: t('commands.showLocalGraph'),
   icon: 'graph-local',
   createView: (leaf, { injector }) => new GraphView(leaf, injector, 'local'),
 });

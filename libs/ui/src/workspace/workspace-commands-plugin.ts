@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 import { isAloneInWindow, neighbourLeaf } from './leaf-actions';
@@ -30,7 +31,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
       disposables.add(
         commands.register({
           id: 'workspace:split-vertical',
-          name: 'Rechts teilen',
+          name: t('menu.splitRight'),
           icon: 'columns-2',
           isEnabled: () => active() !== null,
           run: () => {
@@ -42,7 +43,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
       disposables.add(
         commands.register({
           id: 'workspace:split-horizontal',
-          name: 'Unten teilen',
+          name: t('menu.splitDown'),
           icon: 'rows-2',
           isEnabled: () => active() !== null,
           run: () => {
@@ -54,7 +55,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
       disposables.add(
         commands.register({
           id: 'workspace:move-to-new-window',
-          name: 'Tab in neues Fenster verschieben',
+          name: t('commands.moveTabToWindow'),
           icon: 'external-link',
           isEnabled: () => {
             const leaf = active();
@@ -69,7 +70,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
       disposables.add(
         commands.register({
           id: 'workspace:toggle-pin',
-          name: 'Tab anheften oder lösen',
+          name: t('commands.togglePin'),
           icon: 'pin',
           isEnabled: () => active() !== null,
           run: () => {
@@ -81,7 +82,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
       disposables.add(
         commands.register({
           id: 'workspace:close',
-          name: 'Tab schließen',
+          name: t('commands.closeTab'),
           icon: 'x',
           hotkeys: [{ modifiers: ['Mod'], key: 'W' }],
           isEnabled: () => closable() !== null,
@@ -91,8 +92,8 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
       // Strg+Tab und Strg+Umschalt+Tab wie in Browsern und Editoren. Die Tab-Taste allein bleibt
       // dem Editor (Einrücken); `Ctrl` wird unter macOS nicht zu ⌘, dort gilt ⌃+Tab wie üblich.
       for (const [id, name, step, shift] of [
-        ['workspace:next-tab', 'Nächster Tab', 1, false],
-        ['workspace:previous-tab', 'Voriger Tab', -1, true],
+        ['workspace:next-tab', t('commands.nextTab'), 1, false],
+        ['workspace:previous-tab', t('commands.previousTab'), -1, true],
       ] as const) {
         disposables.add(
           commands.register({
@@ -119,7 +120,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           commands.register({
             id: `app:toggle-${side}-sidebar`,
             name:
-              side === 'left' ? 'Linke Seitenleiste umschalten' : 'Rechte Seitenleiste umschalten',
+              side === 'left' ? t('commands.toggleLeftSidebar') : t('commands.toggleRightSidebar'),
             icon: side === 'left' ? 'panel-left' : 'panel-right',
             isEnabled: () => workspace !== null,
             run: () => {

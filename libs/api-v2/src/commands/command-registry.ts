@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Emitter, type Unsubscribe } from '@mycel/core';
 import { matchesHotkey, type Hotkey, type KeyContext } from '../keymap/hotkey';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
@@ -21,7 +22,7 @@ export interface CommandDefinition {
 
 export class DuplicateCommandError extends Error {
   constructor(readonly commandId: string) {
-    super(`Befehl "${commandId}" ist bereits registriert.`);
+    super(t('errors.commandExists', { id: commandId }));
     this.name = 'DuplicateCommandError';
   }
 }

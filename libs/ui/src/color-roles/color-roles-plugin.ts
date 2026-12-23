@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
@@ -19,7 +20,7 @@ class ColorRolesView extends AngularView<ColorRolesPane> {
   }
 
   getDisplayText(): string {
-    return 'Farbrollen';
+    return t('appearance.colorRoles');
   }
 
   override getIcon(): string {
@@ -53,7 +54,7 @@ export const colorRolesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SHOW_COLOR_ROLES_COMMAND,
-          name: 'Farbrollen anzeigen',
+          name: t('commands.showColorRoles'),
           icon: 'palette',
           isEnabled: () => workspace !== null,
           run: () => {

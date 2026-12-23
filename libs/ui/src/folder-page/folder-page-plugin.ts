@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ComponentRef, EnvironmentInjector } from '@angular/core';
 import { FOLDER_PAGE_VIEW_TYPE, type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import { VaultFolder, type Vault } from '@mycel/core';
@@ -101,12 +102,12 @@ export const folderPagePlugin: CorePlugin = (() => {
         void workspace
           ?.showFolder(path)
           .catch((error: unknown) =>
-            showError(workbench.document, 'Die Ordnerseite ließ sich nicht öffnen', error),
+            showError(workbench.document, t('views.folderPageFailed'), error),
           );
       disposables.add(
         workbench.commands.register({
           id: OPEN_FOLDER_PAGE_COMMAND,
-          name: 'Ordner der aktiven Datei öffnen',
+          name: t('commands.openFolderPage'),
           icon: 'folder-open',
           isEnabled: isAvailable,
           run: () => {
@@ -120,7 +121,7 @@ export const folderPagePlugin: CorePlugin = (() => {
           const folder = entry instanceof VaultFolder ? entry : entry.parent;
           if (!folder || !isAvailable()) return;
           menu.addItem({
-            title: folder === entry ? 'Ordnerseite öffnen' : 'Ordner der Datei öffnen',
+            title: folder === entry ? t('menu.openFolderPage') : t('menu.openFolderOfFile'),
             icon: 'folder-open',
             onClick: () => open(folder.path),
           });

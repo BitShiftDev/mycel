@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   prepareFuzzySearch,
   PromptModal,
@@ -37,8 +38,8 @@ class LoadWorkspaceModal extends PromptModal<WorkspaceMatch> {
     private readonly load: (name: string) => void,
   ) {
     super(workbench);
-    this.setPlaceholder('Arbeitsbereich laden …');
-    this.emptyStateText = 'Kein Arbeitsbereich gefunden.';
+    this.setPlaceholder(t('workspaces.load'));
+    this.emptyStateText = t('workspaces.none');
   }
 
   protected getSuggestions(query: string): WorkspaceMatch[] {
@@ -91,15 +92,15 @@ export const workspacesPlugin: CorePlugin = (() => {
         try {
           const previous = saved.save(name, workspace.serialize());
           if (!previous) {
-            showNotice(document, `Arbeitsbereich „${name}“ gespeichert.`);
+            showNotice(document, t('workspaces.saved', { name }));
             return;
           }
-          showNotice(document, `Arbeitsbereich „${name}“ überschrieben.`, {
+          showNotice(document, t('workspaces.overwritten', { name }), {
             duration: UNDO_DURATION_MS,
-            action: { label: 'Rückgängig', run: () => saved.put(previous, true) },
+            action: { label: t('app.undo'), run: () => saved.put(previous, true) },
           });
         } catch (error) {
-          showError(document, 'Der Arbeitsbereich ließ sich nicht speichern', error);
+          showError(document, t('workspaces.saveFailed'), error);
         }
       };
 
@@ -114,13 +115,13 @@ export const workspacesPlugin: CorePlugin = (() => {
         const before: unknown = JSON.parse(JSON.stringify(current.serialize()));
         const previous = saved.activeName;
         const failed = (error: unknown) =>
-          showError(document, `Arbeitsbereich „${name}“ ließ sich nicht laden`, error);
+          showError(document, t('workspaces.loadFailed', { name }), error);
         void show(current, entry.layout, name).then(
           () =>
-            showNotice(document, `Arbeitsbereich „${name}“ geladen.`, {
+            showNotice(document, t('workspaces.loaded', { name }), {
               duration: UNDO_DURATION_MS,
               action: {
-                label: 'Rückgängig',
+                label: t('app.undo'),
                 run: () => void show(current, before, previous).catch(failed),
               },
             }),
@@ -133,12 +134,12 @@ export const workspacesPlugin: CorePlugin = (() => {
           const wasActive = saved.activeName === name;
           const entry = saved.delete(name);
           if (!entry) return;
-          showNotice(document, `Arbeitsbereich „${name}“ gelöscht.`, {
+          showNotice(document, t('workspaces.deleted', { name }), {
             duration: UNDO_DURATION_MS,
-            action: { label: 'Rückgängig', run: () => saved.put(entry, wasActive) },
+            action: { label: t('app.undo'), run: () => saved.put(entry, wasActive) },
           });
         } catch (error) {
-          showError(document, 'Der Arbeitsbereich ließ sich nicht löschen', error);
+          showError(document, t('workspaces.deleteFailed'), error);
         }
       };
 
@@ -155,14 +156,14 @@ export const workspacesPlugin: CorePlugin = (() => {
         void modal.then(
           // Inzwischen kann der Vault gewechselt haben.
           (dialog) => workspace && dialog.open(),
-          (error: unknown) => showError(document, 'Der Dialog ließ sich nicht laden', error),
+          (error: unknown) => showError(document, t('workspaces.dialogFailed'), error),
         );
       };
 
       disposables.add(
         workbench.commands.register({
           id: MANAGE_WORKSPACES_COMMAND,
-          name: 'Arbeitsbereiche verwalten',
+          name: t('commands.manageWorkspaces'),
           icon: 'columns-2',
           isEnabled: () => workspace !== null,
           run: manage,
@@ -171,7 +172,7 @@ export const workspacesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SAVE_WORKSPACE_COMMAND,
-          name: 'Aktuellen Arbeitsbereich speichern',
+          name: t('commands.saveWorkspace'),
           icon: 'save',
           isEnabled: () => workspace !== null,
           // Ohne aktiven Arbeitsbereich fehlt der Name; dann fragt der Dialog danach.
@@ -181,7 +182,7 @@ export const workspacesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: LOAD_WORKSPACE_COMMAND,
-          name: 'Arbeitsbereich laden',
+          name: t('commands.loadWorkspace'),
           icon: 'columns-2',
           isEnabled: () => workspace !== null && saved.list().length > 0,
           run: () => void new LoadWorkspaceModal(workbench, saved, load).open(),
@@ -190,7 +191,7 @@ export const workspacesPlugin: CorePlugin = (() => {
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'columns-2',
-          label: 'Arbeitsbereiche',
+          label: t('workspaces.title'),
           commandId: MANAGE_WORKSPACES_COMMAND,
           run: manage,
         }),
@@ -202,8 +203,8 @@ export const workspacesPlugin: CorePlugin = (() => {
         const name = saved.activeName;
         status.el.hidden = name === null;
         status.el.textContent = name ?? '';
-        status.el.setAttribute('aria-label', `Arbeitsbereich „${name ?? ''}“ – verwalten`);
-        status.el.title = 'Arbeitsbereiche verwalten';
+        status.el.setAttribute('aria-label', t('workspaces.manageNamed', { name: name ?? '' }));
+        status.el.title = t('commands.manageWorkspaces');
       };
       disposables.add(saved.on(update));
       disposables.add(() => (workspace = null));

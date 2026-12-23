@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import {
   EMPTY_VIEW_TYPE,
@@ -26,7 +27,7 @@ class TodayView extends AngularView<TodayPane> {
   }
 
   getDisplayText(): string {
-    return 'Heute';
+    return t('views.today');
   }
 
   override getIcon(): string {
@@ -62,7 +63,7 @@ export const todayPlugin: CorePlugin = (() => {
         workspace
           ?.showToday()
           .catch((error: unknown) =>
-            showError(workbench.document, '„Heute“ ließ sich nicht öffnen', error),
+            showError(workbench.document, t('views.todayFailed'), error),
           ) ?? Promise.resolve();
       disposables.add(
         workbench.views.register(TODAY_VIEW_TYPE, (leaf) => new TodayView(leaf, injector)),
@@ -70,7 +71,7 @@ export const todayPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: OPEN_TODAY_PAGE_COMMAND,
-          name: '„Heute“ öffnen',
+          name: t('commands.openToday'),
           icon: 'calendar',
           isEnabled: () => workspace !== null && workbench.appearance.usesNewDesign,
           run: () => void show(),

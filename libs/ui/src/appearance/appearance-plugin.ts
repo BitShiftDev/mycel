@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { AppearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
 import { offerNewDesign } from './design-offer';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
@@ -62,7 +63,7 @@ export const appearancePlugin: CorePlugin = {
           (message, undo) =>
             showNotice(workbench.document, message, {
               duration: UNDO_DURATION_MS,
-              action: { label: 'Rückgängig', run: () => report(undo()) },
+              action: { label: t('app.undo'), run: () => report(undo()) },
             }),
         ),
       ),
@@ -70,7 +71,7 @@ export const appearancePlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: TOGGLE_THEME_COMMAND,
-        name: 'Zwischen hellem und dunklem Farbschema wechseln',
+        name: t('commands.toggleLightDark'),
         icon: 'palette',
         run: () => report(appearance.setMode(appearance.isDark ? 'light' : 'dark')),
       }),
@@ -78,21 +79,21 @@ export const appearancePlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: USE_DARK_COMMAND,
-        name: 'Dunkles Farbschema verwenden',
+        name: t('commands.useDark'),
         run: () => report(appearance.setMode('dark')),
       }),
     );
     disposables.add(
       workbench.commands.register({
         id: USE_LIGHT_COMMAND,
-        name: 'Helles Farbschema verwenden',
+        name: t('commands.useLight'),
         run: () => report(appearance.setMode('light')),
       }),
     );
     disposables.add(
       workbench.commands.register({
         id: TOGGLE_DESIGN_COMMAND,
-        name: 'Zwischen neuer und klassischer Oberfläche wechseln',
+        name: t('commands.toggleDesign'),
         icon: 'paintbrush',
         run: () =>
           report(

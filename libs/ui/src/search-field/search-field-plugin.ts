@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { CorePlugin } from '../session/core-plugin';
 import { SearchField } from './search-field';
 
@@ -20,7 +21,7 @@ export const searchFieldPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SEARCH_FIELD_COMMAND,
-          name: 'Überall suchen',
+          name: t('commands.searchEverywhere'),
           icon: 'search',
           hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'O' }],
           isEnabled: () => isOpen && appearance.usesNewDesign,

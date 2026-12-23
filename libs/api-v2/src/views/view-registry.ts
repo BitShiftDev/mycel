@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Emitter, type Unsubscribe } from '@mycel/core';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { ViewFactory } from './view';
@@ -14,7 +15,7 @@ export class ViewRegistry {
 
   /** Meldet einen View-Typ an; `dispose()` meldet ihn ab. */
   register(type: string, factory: ViewFactory): Disposable {
-    if (this.factories.has(type)) throw new Error(`View-Typ "${type}" ist bereits registriert.`);
+    if (this.factories.has(type)) throw new Error(t('errors.viewTypeExists', { type }));
     this.factories.set(type, factory);
     this.changes.emit(type);
     return toDisposable(() => {
@@ -41,7 +42,8 @@ export class ViewRegistry {
   /** Ordnet Dateiendungen (ohne Punkt) einem View-Typ zu. */
   registerExtensions(extensions: readonly string[], type: string): Disposable {
     const taken = extensions.filter((extension) => this.extensions.has(extension.toLowerCase()));
-    if (taken.length > 0) throw new Error(`Endung(en) ${taken.join(', ')} sind bereits vergeben.`);
+    if (taken.length > 0)
+      throw new Error(t('errors.extensionsTaken', { extensions: taken.join(', ') }));
     const keys = extensions.map((extension) => extension.toLowerCase());
     for (const key of keys) this.extensions.set(key, type);
     this.extensionChanges.emit();

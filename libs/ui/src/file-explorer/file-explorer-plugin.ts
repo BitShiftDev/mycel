@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   FILE_EXPLORER_HOVER_SOURCE,
   FILE_EXPLORER_VIEW_TYPE,
@@ -110,7 +111,7 @@ export const fileExplorerPlugin: CorePlugin = {
       workbench.fileMenus.add((menu, { entry, source }) => {
         if (source !== 'file-explorer-context-menu' || !(entry instanceof VaultFolder)) return;
         menu.addItem({
-          title: 'Im Ordner suchen',
+          title: t('menu.searchInFolder'),
           icon: 'search',
           onClick: () => void injector.get(GlobalSearch).open(`path:"${entry.path}/"`),
         });
@@ -123,14 +124,14 @@ export const fileExplorerPlugin: CorePlugin = {
           void bridge
             .reveal?.(path)
             .catch((error: unknown) =>
-              showError(workbench.document, 'Im Dateimanager zeigen ist gescheitert', error),
+              showError(workbench.document, t('menu.showInFileManagerFailed'), error),
             )
       : null;
     if (showInSystem) {
       disposables.add(
         workbench.fileMenus.add((menu, { entry }) => {
           menu.addItem({
-            title: 'Im Dateimanager zeigen',
+            title: t('menu.showInFileManager'),
             icon: 'folder-open',
             onClick: () => showInSystem(entry.path),
           });
@@ -145,11 +146,7 @@ export const fileExplorerPlugin: CorePlugin = {
           void bridge
             .openInSystem?.(path)
             .catch((error: unknown) =>
-              showError(
-                workbench.document,
-                'Öffnen mit dem Standardprogramm ist gescheitert',
-                error,
-              ),
+              showError(workbench.document, t('menu.openInDefaultAppFailed'), error),
             )
       : null;
     // Für Plugins (`app.openWithDefaultApp`, `app.showInFolder`): Dort meldet der Aufrufer
@@ -182,7 +179,7 @@ export const fileExplorerPlugin: CorePlugin = {
         workbench.fileMenus.add((menu, { entry }) => {
           if (!canOpenInSystem(entry)) return;
           menu.addItem({
-            title: 'Mit Standardprogramm öffnen',
+            title: t('menu.openInDefaultApp'),
             icon: 'external-link',
             onClick: () => openInSystem(entry.path),
           });
@@ -191,7 +188,7 @@ export const fileExplorerPlugin: CorePlugin = {
     }
     disposables.add(
       workbench.hoverLinks.registerSource(FILE_EXPLORER_HOVER_SOURCE, {
-        display: 'Dateien',
+        display: t('views.files'),
         defaultMod: true,
       }),
     );
@@ -227,7 +224,7 @@ export const fileExplorerPlugin: CorePlugin = {
 
     command(
       'file-explorer:reveal-active-file',
-      'Aktive Datei im Dateibaum zeigen',
+      t('commands.revealInTree'),
       'folder-open',
       (current) => {
         const path = current.getActiveFile();
@@ -238,7 +235,7 @@ export const fileExplorerPlugin: CorePlugin = {
     if (showInSystem) {
       command(
         'file-explorer:show-in-system-explorer',
-        'Aktive Datei im Dateimanager zeigen',
+        t('commands.revealInFileManager'),
         'folder-open',
         () => {
           const file = activeFile();
@@ -249,7 +246,7 @@ export const fileExplorerPlugin: CorePlugin = {
     if (openInSystem) {
       command(
         'file-explorer:open-with-default-app',
-        'Aktive Datei mit Standardprogramm öffnen',
+        t('commands.openInDefaultApp'),
         'external-link',
         () => {
           const file = activeFile();
@@ -260,7 +257,7 @@ export const fileExplorerPlugin: CorePlugin = {
     }
     command(
       NEW_NOTE_COMMAND,
-      'Neue Notiz',
+      t('commands.newNote'),
       'file-plus',
       async (current) => {
         const parent = activeFolder();
@@ -272,7 +269,7 @@ export const fileExplorerPlugin: CorePlugin = {
     );
     command(
       'file-explorer:new-folder',
-      'Neuer Ordner',
+      t('commands.newFolder'),
       'folder-plus',
       async (current) => {
         const parent = activeFolder();
@@ -281,25 +278,25 @@ export const fileExplorerPlugin: CorePlugin = {
       },
       () => true,
     );
-    command('file-explorer:rename-file', 'Aktive Datei umbenennen', 'pencil', (current) => {
+    command('file-explorer:rename-file', t('commands.renameFile'), 'pencil', (current) => {
       const file = activeFile();
       return file ? renameInFileExplorer(current, file.path) : undefined;
     });
+    command('file-explorer:move-file', t('commands.moveFile'), 'folder-open', (current) => {
+      const file = activeFile();
+      if (file) actionsFor(current).chooseFolderAndMove([file]);
+    });
     command(
-      'file-explorer:move-file',
-      'Aktive Datei verschieben nach …',
-      'folder-open',
-      (current) => {
+      'file-explorer:duplicate-file',
+      t('commands.duplicateFile'),
+      'copy',
+      async (current) => {
         const file = activeFile();
-        if (file) actionsFor(current).chooseFolderAndMove([file]);
+        const copy = file ? await actionsFor(current).duplicate(file) : null;
+        if (copy) await current.showFile(copy.path);
       },
     );
-    command('file-explorer:duplicate-file', 'Aktive Datei duplizieren', 'copy', async (current) => {
-      const file = activeFile();
-      const copy = file ? await actionsFor(current).duplicate(file) : null;
-      if (copy) await current.showFile(copy.path);
-    });
-    command('app:delete-file', 'Aktive Datei löschen', 'trash', (current) => {
+    command('app:delete-file', t('commands.deleteFile'), 'trash', (current) => {
       const file = activeFile();
       return file ? actionsFor(current).trash([file]) : undefined;
     });

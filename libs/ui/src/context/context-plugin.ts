@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { Appearance, Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
@@ -22,7 +23,7 @@ class ContextView extends AngularView<ContextPane> {
   }
 
   getDisplayText(): string {
-    return 'Umfeld';
+    return t('views.context');
   }
 
   override getIcon(): string {
@@ -34,7 +35,7 @@ const dock = dockViewPlugin({
   id: CONTEXT_VIEW_TYPE,
   viewType: CONTEXT_VIEW_TYPE,
   side: 'right',
-  commandName: 'Umfeld anzeigen',
+  commandName: t('commands.showContext'),
   icon: 'network',
   openOnReady: false,
   createView: (leaf, { injector }) => new ContextView(leaf, injector),

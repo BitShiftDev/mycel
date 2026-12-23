@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { renderMatches, type IconRegistry } from '@mycel/api-v2';
 import type { SwitcherItem } from './switcher-ranking';
 
@@ -44,7 +45,7 @@ export function renderSwitcherItem(item: SwitcherItem, el: HTMLElement, icons: I
     }
     case 'create':
       el.classList.add('mod-create');
-      titleEl.textContent = `„${item.name}“ neu anlegen`;
+      titleEl.textContent = t('switcher.createNamed', { name: item.name });
       break;
   }
 }

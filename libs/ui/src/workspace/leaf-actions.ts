@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type {
   Bookmarks,
   IconRegistry,
@@ -54,7 +55,7 @@ export function createLeafMenu(
     const document = leaf.containerEl.ownerDocument;
     menu
       .addItem({
-        title: bookmarks.findFile(file) ? 'Lesezeichen entfernen' : 'Lesezeichen setzen',
+        title: bookmarks.findFile(file) ? t('menu.removeBookmark') : t('menu.addBookmark'),
         icon: 'bookmark',
         onClick: () => toggleFileBookmark(bookmarks, document, file),
       })
@@ -64,26 +65,26 @@ export function createLeafMenu(
   if (extra.length > 0) menu.addSeparator();
   return menu
     .addItem({
-      title: 'Rechts teilen',
+      title: t('menu.splitRight'),
       icon: 'columns-2',
       onClick: () => void workspace.splitLeaf(leaf, 'vertical').catch(report),
     })
     .addItem({
-      title: 'Unten teilen',
+      title: t('menu.splitDown'),
       icon: 'rows-2',
       onClick: () => void workspace.splitLeaf(leaf, 'horizontal').catch(report),
     })
     .addItem({
-      title: 'In neues Fenster verschieben',
+      title: t('menu.moveToWindow'),
       icon: 'external-link',
       disabled: isAloneInWindow(workspace, leaf),
       onClick: () => workspace.moveLeafToWindow(leaf),
     })
     .addSeparator()
     .addItem({
-      title: pinned ? 'Lösen' : 'Anheften',
+      title: pinned ? t('menu.unpin') : t('menu.pin'),
       icon: 'pin',
       onClick: () => leaf.setPinned(!pinned),
     })
-    .addItem({ title: 'Schließen', icon: 'x', warning: true, onClick: () => leaf.detach() });
+    .addItem({ title: t('common.close'), icon: 'x', warning: true, onClick: () => leaf.detach() });
 }

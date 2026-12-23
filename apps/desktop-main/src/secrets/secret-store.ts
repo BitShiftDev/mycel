@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { SecretSnapshot, SecretWrite } from '@mycel/core';
@@ -75,7 +76,7 @@ export class SecretStore {
     // Eine kaputte Datei soll auffallen, statt beim nächsten Schreiben alles zu verlieren.
     const json = JSON.parse(text) as unknown;
     if (!isRecord(json) || !isRecord(json['vaults'])) {
-      throw new Error(`${this.filePath} hat ein unbekanntes Format.`);
+      throw new Error(t('files.unknownFormat', { path: this.filePath }));
     }
     return { vaults: json['vaults'] as SecretFile['vaults'] };
   }

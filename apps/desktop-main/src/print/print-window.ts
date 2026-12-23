@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { BrowserWindow } from 'electron';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -57,7 +58,10 @@ export async function openPrintPage(html: string): Promise<PrintPage> {
         window.webContents.print({ printBackground: true }, (success, reason) => {
           if (success) resolve(true);
           else if (/cancel/i.test(reason)) resolve(false);
-          else reject(new Error(`Der Drucker meldet: ${reason || 'unbekannter Fehler'}`));
+          else
+            reject(
+              new Error(t('print.printerError', { reason: reason || t('common.unknownError') })),
+            );
         });
       }),
     close,

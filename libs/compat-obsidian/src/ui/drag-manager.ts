@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { EXPLORER_DRAG_TYPE, VAULT_FILE_DRAG_TYPE } from '@mycel/api-v2';
 import type { App } from '../api/app';
 import { TFile, TFolder, type TAbstractFile } from '../vault/files';
@@ -53,7 +54,7 @@ export class DragManager {
       source,
       type: 'files',
       icon: 'lucide-files',
-      title: `${files.length} Dateien`,
+      title: t('pluginUi.files', { count: files.length }),
       files,
     };
   }

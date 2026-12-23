@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { type CommandDefinition, type MarkdownView, type Workspace } from '@mycel/api-v2';
 import { insertLink, insertWikiLink, toggleFormat } from '@mycel/api-v2/editor-tools';
 import type { CorePluginContext } from '../session/core-plugin';
@@ -10,34 +11,34 @@ type EditorCommand = Omit<CommandDefinition, 'run' | 'isEnabled'> & {
 const COMMANDS: readonly EditorCommand[] = [
   {
     id: 'editor:toggle-bold',
-    name: 'Fett',
+    name: t('commands.bold'),
     icon: 'bold',
     hotkeys: [{ modifiers: ['Mod'], key: 'B' }],
     edit: (view) => toggleFormat(view, 'bold'),
   },
   {
     id: 'editor:toggle-italics',
-    name: 'Kursiv',
+    name: t('commands.italic'),
     icon: 'italic',
     hotkeys: [{ modifiers: ['Mod'], key: 'I' }],
     edit: (view) => toggleFormat(view, 'italic'),
   },
   {
     id: 'editor:toggle-highlight',
-    name: 'Markieren',
+    name: t('commands.highlight'),
     icon: 'highlighter',
     edit: (view) => toggleFormat(view, 'highlight'),
   },
   {
     id: 'editor:insert-link',
-    name: 'Link einfügen',
+    name: t('commands.insertLink'),
     icon: 'link',
     hotkeys: [{ modifiers: ['Mod'], key: 'K' }],
     edit: insertLink,
   },
   {
     id: 'editor:insert-wikilink',
-    name: 'Link zu einer Notiz einfügen',
+    name: t('commands.insertNoteLink'),
     icon: 'link',
     edit: insertWikiLink,
   },

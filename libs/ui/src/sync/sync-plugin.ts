@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { IpcVaultSync } from '@mycel/core';
 import type { CorePlugin, CorePluginContext } from '../session/core-plugin';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
@@ -16,7 +17,7 @@ function addControls({ workbench, disposables }: CorePluginContext, run: () => v
   disposables.add(
     addRibbonAction(workbench, {
       icon: 'refresh-cw',
-      label: 'Synchronisieren',
+      label: t('sync.action'),
       commandId: SYNC_COMMAND,
       className: 'mycel-ribbon-sync',
       run,
@@ -50,10 +51,7 @@ export const syncPlugin: CorePlugin = (() => {
       const bridge = injector.get(VAULT_BRIDGE);
       if (!bridge) return;
       /** Zuletzt gemeldeter Stand, falls Knopf und Statusleiste erst danach erscheinen. */
-      let status: readonly [text: string, detail: string] = [
-        'Synchronisieren',
-        'Mit deinen anderen Geräten abgleichen.',
-      ];
+      let status: readonly [text: string, detail: string] = [t('sync.action'), t('sync.hint')];
       let render: ((text: string, detail: string) => void) | null = null;
       const storage = new VaultStorage(document.defaultView?.localStorage ?? null, info.root);
       const consent = new SyncConsent(storage);
@@ -90,7 +88,7 @@ export const syncPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SYNC_COMMAND,
-          name: 'Vault synchronisieren',
+          name: t('commands.syncVault'),
           icon: 'refresh-cw',
           isEnabled: () => active.canRun,
           run: () => active.run(),
@@ -99,7 +97,7 @@ export const syncPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SYNC_SETUP_COMMAND,
-          name: 'Vault mit einem Git-Repository verbinden …',
+          name: t('commands.connectVault'),
           icon: 'refresh-cw',
           run: () => void loadSetup().then((setup) => setup.connect()),
         }),

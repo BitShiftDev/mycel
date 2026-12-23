@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { isSecretId } from '@mycel/api-v2';
 import type { App } from '../api/app';
 import { createChild } from '../dom/create-element';
@@ -27,18 +28,18 @@ export class SecretComponent extends BaseComponent {
     const rootEl = createChild(containerEl, 'div', 'secret-component');
     const rowEl = createChild(rootEl, 'div', 'secret-component-row');
     this.#selectEl = createChild(rowEl, 'select', 'dropdown');
-    this.#selectEl.setAttribute('aria-label', 'Geheimnis auswählen');
-    this.#addEl = createChild(rowEl, 'button', { text: 'Neu …', type: 'button' });
+    this.#selectEl.setAttribute('aria-label', t('pluginUi.chooseSecret'));
+    this.#addEl = createChild(rowEl, 'button', { text: t('pluginUi.newSecret'), type: 'button' });
     this.#formEl = createChild(rootEl, 'div', 'secret-component-form');
     this.#formEl.hidden = true;
     this.#idEl = createChild(this.#formEl, 'input', { type: 'text' });
-    this.#idEl.placeholder = 'Name, etwa openai-api-key';
-    this.#idEl.setAttribute('aria-label', 'Name des Geheimnisses');
+    this.#idEl.placeholder = t('pluginUi.secretNameExample');
+    this.#idEl.setAttribute('aria-label', t('pluginUi.secretName'));
     this.#valueEl = createChild(this.#formEl, 'input', { type: 'password' });
-    this.#valueEl.placeholder = 'Wert';
-    this.#valueEl.setAttribute('aria-label', 'Wert des Geheimnisses');
+    this.#valueEl.placeholder = t('pluginUi.value');
+    this.#valueEl.setAttribute('aria-label', t('pluginUi.secretValue'));
     this.#saveEl = createChild(this.#formEl, 'button', {
-      text: 'Speichern',
+      text: t('common.save'),
       type: 'button',
       cls: 'mod-cta',
     });
@@ -85,12 +86,12 @@ export class SecretComponent extends BaseComponent {
     // Ein gespeicherter Name, dessen Geheimnis fehlt, etwa auf einem anderen Rechner.
     const missing = this.#value !== '' && !ids.includes(this.#value);
     this.#selectEl.replaceChildren();
-    createChild(this.#selectEl, 'option', { value: '', text: 'Keines' });
+    createChild(this.#selectEl, 'option', { value: '', text: t('pluginUi.noSecret') });
     for (const id of ids) createChild(this.#selectEl, 'option', { value: id, text: id });
     if (missing) {
       createChild(this.#selectEl, 'option', {
         value: this.#value,
-        text: `${this.#value} (fehlt auf diesem Gerät)`,
+        text: t('pluginUi.secretMissing', { name: this.#value }),
       });
     }
     this.#selectEl.value = this.#value;
@@ -105,12 +106,12 @@ export class SecretComponent extends BaseComponent {
     const id = this.#idEl.value.trim();
     const value = this.#valueEl.value;
     if (!isSecretId(id)) {
-      this.#errorEl.textContent = 'Der Name darf nur a–z, 0–9 und einzelne Bindestriche enthalten.';
+      this.#errorEl.textContent = t('pluginUi.secretNameInvalid');
       this.#idEl.focus();
       return;
     }
     if (value === '') {
-      this.#errorEl.textContent = 'Bitte einen Wert eintragen.';
+      this.#errorEl.textContent = t('pluginUi.secretValueMissing');
       this.#valueEl.focus();
       return;
     }

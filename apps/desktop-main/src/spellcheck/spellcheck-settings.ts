@@ -1,3 +1,4 @@
+import { t, textComparer } from '@mycel/i18n';
 import {
   normalizeSpellWord,
   parseSpellcheckSettings,
@@ -103,10 +104,10 @@ export class SpellcheckSettings {
     const { session } = this.options;
     const languages = usableLanguages(requested, session.availableSpellCheckerLanguages);
     if (languages.length === 0) {
-      throw new Error('Mindestens eine Sprache muss aktiv bleiben.');
+      throw new Error(t('spellcheck.needsLanguage'));
     }
     if (languages.length < new Set(requested).size) {
-      throw new Error('Für eine der gewählten Sprachen gibt es kein Wörterbuch.');
+      throw new Error(t('spellcheck.noDictionary'));
     }
     // Ein gescheiterter Download soll sich mit derselben Liste wiederholen lassen.
     for (const language of languages) {
@@ -120,16 +121,16 @@ export class SpellcheckSettings {
 
   async addWord(value: unknown): Promise<SpellcheckState> {
     const word = normalizeSpellWord(value);
-    if (word === null) throw new Error('Das ist kein Wort für das eigene Wörterbuch.');
+    if (word === null) throw new Error(t('spellcheck.notAWordToAdd'));
     if (!this.options.session.addWordToSpellCheckerDictionary(word)) {
-      throw new Error('Das Wort ließ sich nicht im Wörterbuch speichern.');
+      throw new Error(t('spellcheck.wordNotSaved'));
     }
     return this.state();
   }
 
   async removeWord(value: unknown): Promise<SpellcheckState> {
     const word = normalizeSpellWord(value);
-    if (word === null) throw new Error('Das ist kein Wort aus dem eigenen Wörterbuch.');
+    if (word === null) throw new Error(t('spellcheck.notAWordToRemove'));
     this.options.session.removeWordFromSpellCheckerDictionary(word);
     return this.state();
   }
@@ -211,5 +212,5 @@ export class SpellcheckSettings {
 }
 
 function sortedWords(words: readonly string[]): string[] {
-  return [...words].sort((a, b) => a.localeCompare(b, 'de'));
+  return [...words].sort(textComparer());
 }

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 
 /** Geordnete Liste von Beiträgen mit eindeutiger ID, etwa Einstellungs-Tabs. */
@@ -8,7 +9,7 @@ export class ContributionList<T extends { readonly id: string }> {
   /** Fügt einen Beitrag hinzu; `dispose()` entfernt genau diesen wieder. */
   add(item: T): Disposable {
     if (this.items.some((existing) => existing.id === item.id)) {
-      throw new Error(`Beitrag "${item.id}" ist bereits registriert.`);
+      throw new Error(t('errors.contributionExists', { id: item.id }));
     }
     this.items.push(item);
     this.notify();

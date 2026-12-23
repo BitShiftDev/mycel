@@ -2,6 +2,7 @@
  * Bedienelemente für `control` in deklarativen Einstellungen: Wert lesen, prüfen, speichern
  * (Bauplan 6.2, Stufe 1).
  */
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { createChild } from '../dom/create-element';
 import type { TFile, TFolder } from '../vault/files';
@@ -39,7 +40,7 @@ export function bindControl(
 
   const fail = (error: unknown) => {
     console.error(`Einstellung "${control.key}" ließ sich nicht speichern:`, error);
-    setting.setErrorMessage(`Nicht gespeichert: ${String(error)}`);
+    setting.setErrorMessage(t('pluginUi.notSaved', { reason: String(error) }));
   };
   const apply = (value: unknown, message: string | void, save: boolean) => {
     setting.setErrorMessage(message || null);

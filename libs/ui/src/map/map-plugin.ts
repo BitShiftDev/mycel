@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ComponentRef, EnvironmentInjector } from '@angular/core';
 import { MAP_VIEW_TYPE, type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import { VaultFile } from '@mycel/core';
@@ -21,7 +22,7 @@ class MapView extends AngularView<MapPane> {
   }
 
   getDisplayText(): string {
-    return 'Karte';
+    return t('views.map');
   }
 
   override getIcon(): string {
@@ -68,7 +69,7 @@ export const mapPlugin: CorePlugin = (() => {
       };
       const open = (path: string | null) =>
         void show(path).catch((error: unknown) =>
-          showError(workbench.document, 'Die Karte ließ sich nicht öffnen', error),
+          showError(workbench.document, t('views.mapFailed'), error),
         );
 
       disposables.add(
@@ -77,7 +78,7 @@ export const mapPlugin: CorePlugin = (() => {
       disposables.add(
         commands.register({
           id: OPEN_MAP_COMMAND,
-          name: 'Karte öffnen',
+          name: t('commands.openMap'),
           icon: 'graph-local',
           isEnabled: isAvailable,
           run: () => open(workspace?.getActiveFile() ?? null),
@@ -87,7 +88,7 @@ export const mapPlugin: CorePlugin = (() => {
         workbench.fileMenus.add((menu, { entry }) => {
           if (!(entry instanceof VaultFile) || !isAvailable()) return;
           menu.addItem({
-            title: 'In der Karte zeigen',
+            title: t('menu.showOnMap'),
             icon: 'graph-local',
             onClick: () => open(entry.path),
           });
@@ -95,7 +96,7 @@ export const mapPlugin: CorePlugin = (() => {
       );
       disposables.add(
         workbench.hoverLinks.registerSource(MAP_HOVER_SOURCE, {
-          display: 'Karte',
+          display: t('views.map'),
           defaultMod: true,
         }),
       );

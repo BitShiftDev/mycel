@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   Emitter,
   EMPTY_VIEW_TYPE,
@@ -381,7 +382,7 @@ export class Workspace {
   /** Setzt die Anteile der Kinder der Teilung mit der ID (siehe `WorkspaceLayout.setSizes`). */
   resizeSplit(splitId: string, sizes: readonly number[]): void {
     const split = this.layout.findNode(splitId);
-    if (!(split instanceof LayoutSplit)) throw new Error(`Teilung "${splitId}" gibt es nicht.`);
+    if (!(split instanceof LayoutSplit)) throw new Error(t('errors.splitMissing', { id: splitId }));
     this.layout.setSizes(split, sizes);
   }
 
@@ -398,7 +399,7 @@ export class Workspace {
     const extension = extensionOf(path);
     const type = this.views.typeForExtension(extension);
     if (!type) {
-      throw new Error(`Für Dateien mit der Endung „${extension}“ gibt es keine Ansicht.`);
+      throw new Error(t('errors.noViewFor', { extension }));
     }
     const leaf = target();
     await leaf.setViewState({ type, state: { file: path } });
@@ -679,13 +680,13 @@ export class Workspace {
 
   private tabsById(id: string): LayoutTabs {
     const tabs = this.layout.findNode(id);
-    if (!(tabs instanceof LayoutTabs)) throw new Error(`Tab-Gruppe "${id}" gibt es nicht.`);
+    if (!(tabs instanceof LayoutTabs)) throw new Error(t('errors.tabGroupMissing', { id }));
     return tabs;
   }
 
   private leafOf(model: LayoutLeaf): WorkspaceLeaf {
     const leaf = this.leaves.get(model);
-    if (!leaf) throw new Error(`Tab "${model.id}" ist dem Workspace unbekannt.`);
+    if (!leaf) throw new Error(t('errors.tabUnknown', { id: model.id }));
     return leaf;
   }
 

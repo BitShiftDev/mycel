@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { type EnvironmentInjector } from '@angular/core';
 import { type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import { isConflictCopy } from '@mycel/core';
@@ -25,7 +26,7 @@ class FlashcardsView extends AngularView<FlashcardsPane> {
   }
 
   getDisplayText(): string {
-    return 'Karteikarten';
+    return t('views.flashcards');
   }
 
   override getIcon(): string {
@@ -50,7 +51,7 @@ export function registerFlashcards(
   disposables.add(
     workbench.commands.register({
       id: OPEN_FLASHCARDS_COMMAND,
-      name: 'Karteikarten öffnen',
+      name: t('commands.openFlashcards'),
       icon: 'layers',
       isEnabled: () => workspaceOf() !== null,
       run: open,
@@ -59,7 +60,7 @@ export function registerFlashcards(
   disposables.add(
     workbench.commands.register({
       id: QUIZ_FILE_COMMAND,
-      name: 'Karteikarten der aktiven Datei abfragen',
+      name: t('commands.studyFile'),
       icon: 'layers',
       isEnabled: () => activeDeck() !== null,
       run: () => {
@@ -72,7 +73,7 @@ export function registerFlashcards(
     workbench.fileMenus.add((menu, { entry }) => {
       if (!isDeckPath(entry.path) || isConflictCopy(entry)) return;
       menu.addItem({
-        title: 'Karteikarten abfragen',
+        title: t('menu.studyFlashcards'),
         icon: 'layers',
         onClick: () => quiz(entry.path),
       });
@@ -81,7 +82,7 @@ export function registerFlashcards(
   disposables.add(
     addRibbonAction(workbench, {
       icon: 'layers',
-      label: 'Karteikarten öffnen',
+      label: t('commands.openFlashcards'),
       commandId: OPEN_FLASHCARDS_COMMAND,
       run: open,
     }),

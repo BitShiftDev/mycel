@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { EMPTY_VIEW_TYPE } from '@mycel/core';
 import type { Disposable } from '../lifecycle/disposable';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
@@ -26,7 +27,7 @@ export class EmptyView extends BaseView {
   }
 
   getDisplayText(): string {
-    return 'Neuer Tab';
+    return t('tabs.newTab');
   }
 
   /** Zeichnet den Inhalt neu, etwa wenn sich {@link EmptyViewContent} geändert hat. */
@@ -41,7 +42,7 @@ export class EmptyView extends BaseView {
     }
     const messageEl = this.contentEl.ownerDocument.createElement('div');
     messageEl.className = 'empty-state';
-    messageEl.textContent = 'Keine Datei geöffnet.';
+    messageEl.textContent = t('tabs.noFile');
     this.contentEl.append(messageEl);
   }
 
@@ -75,7 +76,7 @@ export class MissingView extends BaseView {
   }
 
   getDisplayText(): string {
-    return 'Ansicht nicht verfügbar';
+    return t('tabs.viewMissing');
   }
 
   override getState(): Record<string, unknown> {
@@ -89,7 +90,7 @@ export class MissingView extends BaseView {
   protected override async onOpen(): Promise<void> {
     const messageEl = this.contentEl.ownerDocument.createElement('div');
     messageEl.className = 'empty-state';
-    messageEl.textContent = `Die Ansicht „${this.type}“ ist nicht verfügbar.`;
+    messageEl.textContent = t('tabs.viewMissingNamed', { type: this.type });
     this.contentEl.append(messageEl);
   }
 }

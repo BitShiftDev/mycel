@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { SettingTabContribution, Workbench } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 
@@ -12,7 +13,7 @@ export const OPEN_HOTKEYS_COMMAND = 'app:open-hotkeys';
  */
 class LazyHotkeysTab implements SettingTabContribution {
   readonly id = HOTKEYS_TAB_ID;
-  readonly name = 'Tastenkürzel';
+  readonly name = t('hotkeys.title');
   readonly containerEl: HTMLElement;
   private view: import('./hotkeys-tab').HotkeysTabView | null = null;
   private shown = 0;
@@ -48,7 +49,7 @@ export const hotkeysPlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: OPEN_HOTKEYS_COMMAND,
-        name: 'Tastenkürzel bearbeiten',
+        name: t('commands.editHotkeys'),
         icon: 'keyboard',
         run: () => workbench.settingsDialog?.open(HOTKEYS_TAB_ID),
       }),

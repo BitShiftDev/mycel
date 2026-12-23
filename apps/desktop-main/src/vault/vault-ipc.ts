@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   isExecutableFile,
   isVaultMethod,
@@ -93,10 +94,10 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
   }
 
   async function open(sender: VaultIpcSender, folder: unknown): Promise<VaultInfo> {
-    if (typeof folder !== 'string') throw new Error('Der Pfad muss ein Text sein.');
+    if (typeof folder !== 'string') throw new Error(t('files.pathNotText'));
     const root = path.resolve(folder);
     const entry = await stat(root).catch(() => null);
-    if (!entry?.isDirectory()) throw new Error(`Ordner "${root}" existiert nicht.`);
+    if (!entry?.isDirectory()) throw new Error(t('files.folderNotFound', { path: root }));
 
     await closeSession(sender.id);
     const adapter = new FsVaultAdapter(root, {
@@ -133,9 +134,10 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
 
   async function call(sender: VaultIpcSender, method: unknown, args: unknown): Promise<unknown> {
     const session = sessions.get(sender.id);
-    if (!session) throw new Error('Kein Vault geöffnet.');
-    if (!isVaultMethod(method)) throw new Error(`Unbekannte Vault-Methode "${String(method)}".`);
-    if (!Array.isArray(args)) throw new Error('Argumente müssen eine Liste sein.');
+    if (!session) throw new Error(t('files.noVault'));
+    if (!isVaultMethod(method))
+      throw new Error(t('files.unknownMethod', { method: String(method) }));
+    if (!Array.isArray(args)) throw new Error(t('files.argumentsNotList'));
     const fn = session.adapter[method] as (...params: unknown[]) => Promise<unknown>;
     return fn.apply(session.adapter, args);
   }
@@ -143,9 +145,10 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
   /** Zeigt einen Eintrag des offenen Vaults im Dateimanager; Pfade außerhalb lehnt `resolve` ab. */
   async function reveal(sender: VaultIpcSender, vaultPath: unknown): Promise<void> {
     const session = sessions.get(sender.id);
-    if (!session) throw new Error('Kein Vault geöffnet.');
-    if (typeof vaultPath !== 'string') throw new Error('Der Pfad muss ein Text sein.');
-    if (!(await session.adapter.stat(vaultPath))) throw new Error(`"${vaultPath}" fehlt.`);
+    if (!session) throw new Error(t('files.noVault'));
+    if (typeof vaultPath !== 'string') throw new Error(t('files.pathNotText'));
+    if (!(await session.adapter.stat(vaultPath)))
+      throw new Error(t('files.missing', { path: vaultPath }));
     options.reveal(session.adapter.resolve(vaultPath));
   }
 
@@ -156,13 +159,13 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
    */
   async function openInSystem(sender: VaultIpcSender, vaultPath: unknown): Promise<void> {
     const session = sessions.get(sender.id);
-    if (!session) throw new Error('Kein Vault geöffnet.');
-    if (typeof vaultPath !== 'string') throw new Error('Der Pfad muss ein Text sein.');
+    if (!session) throw new Error(t('files.noVault'));
+    if (typeof vaultPath !== 'string') throw new Error(t('files.pathNotText'));
     const { adapter } = session;
     const entry = await adapter.stat(vaultPath);
-    if (!entry) throw new Error(`"${vaultPath}" fehlt.`);
+    if (!entry) throw new Error(t('files.missing', { path: vaultPath }));
     if (entry.type !== 'file') {
-      throw new Error(`"${vaultPath}" ist ein Ordner; „Im Dateimanager zeigen“ öffnet ihn.`);
+      throw new Error(t('files.isFolder', { path: vaultPath }));
     }
     // Wie beim eigenen Protokoll: Ein Link darf nicht aus dem Vault hinaus zeigen, und auch sein
     // Ziel darf kein Programm sein (`Bericht.docx` → `setup.exe`).
@@ -170,15 +173,12 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       realpath(adapter.root),
       realpath(adapter.resolve(vaultPath)),
     ]);
-    if (!isInside(root, target)) throw new Error(`"${vaultPath}" führt aus dem Vault heraus.`);
+    if (!isInside(root, target)) throw new Error(t('files.outsideVault', { path: vaultPath }));
     if (
       isExecutableFile(adapter.toVaultPath(adapter.resolve(vaultPath))) ||
       isExecutableFile(target.split(path.sep).join('/'))
     ) {
-      throw new Error(
-        `"${vaultPath}" ist ein Programm oder Skript. Mycel startet so etwas nicht per Klick; ` +
-          'über „Im Dateimanager zeigen“ lässt es sich bewusst starten.',
-      );
+      throw new Error(t('files.isProgram', { path: vaultPath }));
     }
     // Ohne Endung ordnen macOS und manche Linux-Desktops ausführbare Dateien dem Terminal zu und
     // starten sie (`notiz` mit Ausführungsrecht). Unter Windows entscheidet nur die Endung.
@@ -188,17 +188,11 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
       name.lastIndexOf('.') <= 0 &&
       ((await stat(target)).mode & 0o111) !== 0
     ) {
-      throw new Error(
-        `"${vaultPath}" ist ausführbar und hat keine Endung. Mycel startet so etwas nicht per ` +
-          'Klick; über „Im Dateimanager zeigen“ lässt es sich bewusst öffnen.',
-      );
+      throw new Error(t('files.isExecutable', { path: vaultPath }));
     }
     const failure = await options.openInSystem(target);
     if (failure) {
-      throw new Error(
-        `"${vaultPath}" ließ sich nicht mit dem Standardprogramm öffnen (${failure}). ` +
-          'Ist für dieses Format ein Programm im System eingerichtet?',
-      );
+      throw new Error(t('files.openFailed', { path: vaultPath, reason: failure }));
     }
   }
 

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -22,7 +23,7 @@ class OutgoingLinkView extends AngularView<OutgoingLinkPane> {
   }
 
   getDisplayText(): string {
-    return 'Ausgehende Links';
+    return t('views.outgoingLinks');
   }
 
   override getIcon(): string {
@@ -38,13 +39,13 @@ export const outgoingLinkPlugin = dockViewPlugin({
   id: 'outgoing-link',
   viewType: OUTGOING_LINK_VIEW_TYPE,
   side: 'right',
-  commandName: 'Ausgehende Links anzeigen',
+  commandName: t('commands.showOutgoingLinks'),
   icon: 'arrow-up-right',
   createView: (leaf, { injector }) => new OutgoingLinkView(leaf, injector),
   load: ({ workbench, disposables }) => {
     disposables.add(
       workbench.hoverLinks.registerSource(OUTGOING_LINK_HOVER_SOURCE, {
-        display: 'Ausgehende Links',
+        display: t('views.outgoingLinks'),
         defaultMod: true,
       }),
     );

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ColorTheme } from '@mycel/core';
 
 export interface PresetTheme extends ColorTheme {
@@ -13,7 +14,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:meer',
     name: 'Meer',
-    desc: 'Kühles Blau mit tiefblauer Navigation',
+    desc: t('appearance.presetMeer'),
     light: {
       background: '#fbfdff',
       frame: '#e9f1f8',
@@ -47,7 +48,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:lavendel',
     name: 'Lavendel',
-    desc: 'Sanftes Violett',
+    desc: t('appearance.presetLavendel'),
     light: {
       background: '#fdfcff',
       frame: '#f0ecf8',
@@ -81,7 +82,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:heide',
     name: 'Heide',
-    desc: 'Warmes Beerenrot',
+    desc: t('appearance.presetHeide'),
     light: {
       background: '#fffcfd',
       frame: '#f8ecf0',
@@ -115,7 +116,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:pergament',
     name: 'Pergament',
-    desc: 'Sepia, angenehm für lange Texte',
+    desc: t('appearance.presetPergament'),
     light: {
       background: '#fbf5e6',
       frame: '#f0e6cf',
@@ -149,7 +150,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:schiefer',
     name: 'Schiefer',
-    desc: 'Neutrales Grau, zurückhaltend',
+    desc: t('appearance.presetSchiefer'),
     light: {
       background: '#ffffff',
       frame: '#f0f1f3',
@@ -183,7 +184,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:kontrast',
     name: 'Hoher Kontrast',
-    desc: 'Schwarz auf Weiß und Weiß auf Schwarz',
+    desc: t('appearance.presetKontrast'),
     light: {
       background: '#ffffff',
       frame: '#f2f2f2',

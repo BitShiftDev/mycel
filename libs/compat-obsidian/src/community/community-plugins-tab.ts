@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   confirmDialog,
   createMascot,
@@ -33,7 +34,7 @@ export const COMMUNITY_PLUGINS_TAB_ID = 'community-plugins';
  */
 export class CommunityPluginsTab implements SettingTabContribution {
   readonly id = COMMUNITY_PLUGINS_TAB_ID;
-  readonly name = 'Community-Plugins';
+  readonly name = t('settings.tabCommunityPlugins');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private readonly modeEl: HTMLElement;

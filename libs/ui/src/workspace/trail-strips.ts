@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   afterRenderEffect,
   Component,
@@ -34,10 +35,12 @@ import { Icon } from '../icons/icon';
     class: 'mycel-trail-strips',
     role: 'group',
     '[class.mod-after]': "side() === 'after'",
-    '[attr.aria-label]': "side() === 'before' ? 'Zurück im Pfad' : 'Weiter im Pfad'",
+    '[attr.aria-label]':
+      "side() === 'before' ? t('navigation.backInTrail') : t('navigation.forwardInTrail')",
   },
 })
 export class TrailStrips {
+  protected readonly t = t;
   readonly leaves = input.required<readonly LeafSnapshot[]>();
   readonly side = input.required<'before' | 'after'>();
 

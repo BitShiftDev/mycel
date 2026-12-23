@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { parseRemoteCall, REMOTE_CHANNELS, type RemoteCall, type RemoteReply } from '@mycel/core';
 
 /** Der Teil von `ipcMain`, den die Brücke braucht. */
@@ -25,7 +26,7 @@ export function registerRemoteIpc(options: RemoteIpcOptions): void {
   const run = (value: unknown, sender: unknown, synchronous: boolean): unknown => {
     const call = parseRemoteCall(value);
     if ((call.target === 'asyncDialog') === synchronous) {
-      throw new Error(`"${call.target}.${call.method}" läuft auf dem anderen Kanal.`);
+      throw new Error(t('errors.wrongChannel', { target: call.target, method: call.method }));
     }
     const target = options.resolve(call, sender) as Record<string, unknown> | null;
     const method = target?.[call.method];

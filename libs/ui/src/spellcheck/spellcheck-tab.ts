@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { addButton, addToggle, createSettingRow, showNotice } from '@mycel/api-v2';
 import { describeError, type SpellcheckState, type Unsubscribe } from '@mycel/core';
 import type { SpellcheckService } from './spellcheck-service';
@@ -7,7 +8,7 @@ import {
   describeActiveLanguages,
   describeDictionary,
   DICTIONARY_DOWNLOAD_NOTICE,
-  germanLanguageNames,
+  interfaceLanguageNames,
   languageLabel,
   matchesLanguage,
   sortLanguages,
@@ -44,7 +45,7 @@ function setToggle(toggleEl: HTMLElement, on: boolean): void {
  * Lädt erst beim ersten Öffnen des Tabs nach (siehe `spellcheck-runtime.ts`).
  */
 export class SpellcheckTabView {
-  private readonly names: LanguageNames = germanLanguageNames();
+  private readonly names: LanguageNames = interfaceLanguageNames();
   private subscription: Unsubscribe | null = null;
   private shown = 0;
   private busy = false;
@@ -77,7 +78,7 @@ export class SpellcheckTabView {
     this.subscription = this.service.onChange((state) => this.render(state));
     const known = this.service.state;
     if (known) this.render(known);
-    else this.message('Wird gelesen …');
+    else this.message(t('common.reading'));
     // Die Antwort zeichnet der Abonnent oben; hier bleibt nur der Fehlerfall.
     this.service.refresh().catch((error: unknown) => {
       if (shown === this.shown && this.builtFor === null) this.fail(error);
@@ -96,7 +97,7 @@ export class SpellcheckTabView {
 
   private message(text: string): void {
     this.containerEl.replaceChildren();
-    createSettingRow(this.containerEl, { name: 'Rechtschreibung', desc: text });
+    createSettingRow(this.containerEl, { name: t('spellcheck.title'), desc: text });
   }
 
   /** Der Main-Prozess antwortet nicht: Klartext mit nächstem Schritt statt einer leeren Seite. */
@@ -105,22 +106,22 @@ export class SpellcheckTabView {
     this.builtFor = null;
     this.containerEl.replaceChildren();
     const row = createSettingRow(this.containerEl, {
-      name: 'Rechtschreibung',
-      desc: `Der Stand ließ sich nicht lesen: ${describeError(error)}`,
+      name: t('spellcheck.title'),
+      desc: t('spellcheck.readFailed', { reason: describeError(error) }),
     });
-    addButton(row.controlEl, { text: 'Erneut versuchen', onClick: () => this.show() });
+    addButton(row.controlEl, { text: t('common.retry'), onClick: () => this.show() });
   }
 
   private build(state: SpellcheckState): void {
     this.containerEl.replaceChildren();
     this.builtFor = state.mode;
     const toggle = createSettingRow(this.containerEl, {
-      name: 'Rechtschreibung prüfen',
-      desc: 'Unbekannte Wörter im Editor unterstreichen. Wirkt sofort in allen offenen Notizen; Code, Links, Formeln und Tags prüft Mycel nicht.',
+      name: t('spellcheck.check'),
+      desc: t('spellcheck.checkHint'),
     });
     this.toggleEl = addToggle(toggle.controlEl, {
       value: state.enabled,
-      label: 'Rechtschreibung prüfen',
+      label: t('spellcheck.check'),
       onChange: (on) => void this.act(() => this.service.setEnabled(on)),
     });
     // Eigener Platz für Fehlermeldungen des Main-Prozesses, unter dem Schalter.
@@ -137,24 +138,26 @@ export class SpellcheckTabView {
 
   private buildSystemLanguage(): void {
     createSettingRow(this.containerEl, {
-      name: 'Sprache',
-      desc: 'Mycel nutzt die Rechtschreibprüfung von macOS. Das System erkennt die Sprache selbst; Wörterbücher wählst du in den Systemeinstellungen.',
+      name: t('spellcheck.language'),
+      desc: t('spellcheck.macHint'),
     });
   }
 
   private buildLanguages(state: SpellcheckState): void {
-    createSettingRow(this.containerEl, { name: 'Sprachen', heading: true });
+    createSettingRow(this.containerEl, { name: t('spellcheck.languages'), heading: true });
     createSettingRow(this.containerEl, {
-      name: 'Wörterbücher',
+      name: t('spellcheck.dictionaries'),
       desc: DICTIONARY_DOWNLOAD_NOTICE,
     });
-    this.activeDescEl = createSettingRow(this.containerEl, { name: 'Aktive Sprachen' }).descEl;
-    const search = createSettingRow(this.containerEl, { name: 'Sprache suchen' });
+    this.activeDescEl = createSettingRow(this.containerEl, {
+      name: t('spellcheck.activeLanguages'),
+    }).descEl;
+    const search = createSettingRow(this.containerEl, { name: t('spellcheck.searchLanguage') });
     const input = this.document.createElement('input');
     input.type = 'text';
     input.spellcheck = false;
-    input.placeholder = 'Deutsch, English, fr …';
-    input.setAttribute('aria-label', 'Sprache suchen');
+    input.placeholder = t('spellcheck.searchExample');
+    input.setAttribute('aria-label', t('spellcheck.searchLanguage'));
     input.addEventListener('input', () => this.filterLanguages());
     search.controlEl.append(input);
     this.searchEl = input;
@@ -181,7 +184,7 @@ export class SpellcheckTabView {
       const row = createSettingRow(listEl, { name: languageLabel(code, this.names) });
       row.settingEl.dataset['language'] = code;
       const retryEl = addButton(row.controlEl, {
-        text: 'Erneut versuchen',
+        text: t('common.retry'),
         onClick: () =>
           void this.act(() => this.service.setLanguages(this.service.state?.languages ?? [])),
       });
@@ -195,22 +198,22 @@ export class SpellcheckTabView {
     });
     this.languageEmptyEl = this.document.createElement('div');
     this.languageEmptyEl.className = 'setting-item-description';
-    this.languageEmptyEl.textContent = 'Keine Sprache gefunden.';
+    this.languageEmptyEl.textContent = t('spellcheck.noLanguage');
     this.languageEmptyEl.hidden = true;
     this.containerEl.append(this.languageEmptyEl);
   }
 
   private buildWords(): void {
-    createSettingRow(this.containerEl, { name: 'Eigene Wörter', heading: true });
+    createSettingRow(this.containerEl, { name: t('spellcheck.ownWords'), heading: true });
     const add = createSettingRow(this.containerEl, {
-      name: 'Wort hinzufügen',
-      desc: 'Eigene Wörter gelten für alle Vaults auf diesem Gerät. Im Editor geht es auch per Rechtsklick auf ein unterstrichenes Wort.',
+      name: t('spellcheck.addWord'),
+      desc: t('spellcheck.addWordHint'),
     });
     const input = this.document.createElement('input');
     input.type = 'text';
     input.spellcheck = false;
-    input.placeholder = 'Neues Wort';
-    input.setAttribute('aria-label', 'Neues Wort');
+    input.placeholder = t('spellcheck.newWord');
+    input.setAttribute('aria-label', t('spellcheck.newWord'));
     input.addEventListener('input', () => this.showWordError(''));
     input.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
@@ -218,7 +221,7 @@ export class SpellcheckTabView {
       this.addWord();
     });
     add.controlEl.append(input);
-    addButton(add.controlEl, { text: 'Hinzufügen', onClick: () => this.addWord() });
+    addButton(add.controlEl, { text: t('spellcheck.add'), onClick: () => this.addWord() });
     this.wordInputEl = input;
     this.wordErrorEl = this.document.createElement('div');
     this.wordErrorEl.className = 'setting-item-error';
@@ -272,15 +275,15 @@ export class SpellcheckTabView {
     if (state.words.length === 0) {
       const empty = this.document.createElement('div');
       empty.className = 'setting-item-description';
-      empty.textContent = 'Noch keine eigenen Wörter.';
+      empty.textContent = t('spellcheck.noWords');
       this.wordsEl.append(empty);
       return;
     }
     for (const word of state.words) {
       const row = createSettingRow(this.wordsEl, { name: word });
       addButton(row.controlEl, {
-        text: 'Entfernen',
-        label: `„${word}“ entfernen`,
+        text: t('common.remove'),
+        label: t('spellcheck.removeWord', { word }),
         onClick: () => this.removeWord(word),
       });
     }
@@ -311,7 +314,7 @@ export class SpellcheckTabView {
       return true;
     } catch (error) {
       console.error('Rechtschreibung nicht geändert:', error);
-      this.showStatus(`Das hat nicht geklappt: ${describeError(error)}`);
+      this.showStatus(t('spellcheck.failed', { reason: describeError(error) }));
       this.restore();
       return false;
     } finally {
@@ -351,7 +354,7 @@ export class SpellcheckTabView {
       return;
     }
     if (this.service.state?.words.includes(check.word)) {
-      this.showWordError(`„${check.word}“ steht schon im Wörterbuch.`);
+      this.showWordError(t('spellcheck.alreadyAdded', { word: check.word }));
       return;
     }
     this.showWordError('');
@@ -366,14 +369,17 @@ export class SpellcheckTabView {
   private removeWord(word: string): void {
     void this.act(() => this.service.removeWord(word)).then((ok) => {
       if (!ok) return;
-      showNotice(this.document, `„${word}“ ist aus dem Wörterbuch entfernt.`, {
+      showNotice(this.document, t('spellcheck.removed', { word }), {
         duration: UNDO_DURATION_MS,
         action: {
-          label: 'Rückgängig',
+          label: t('app.undo'),
           run: () => {
             this.service.addWord(word).catch((error: unknown) => {
               console.error('Wort nicht wieder aufgenommen:', error);
-              showNotice(this.document, `Rückgängig ist gescheitert: ${describeError(error)}`);
+              showNotice(
+                this.document,
+                t('spellcheck.undoFailedReason', { reason: describeError(error) }),
+              );
             });
           },
         },

@@ -1,3 +1,4 @@
+import { currentLanguage, t } from '@mycel/i18n';
 import {
   formatHotkey,
   prepareFuzzySearch,
@@ -36,7 +37,7 @@ export function rankCommands(
     const recentIds = new Set(recentCommands.map((command) => command.id));
     const rest = commands
       .filter((command) => !recentIds.has(command.id))
-      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+      .sort((a, b) => a.name.localeCompare(b.name, currentLanguage()));
     return [...recentCommands, ...rest].map((command) => ({
       command,
       match: { score: 0, matches: [] },
@@ -90,12 +91,12 @@ class CommandPaletteModal extends PromptModal<CommandMatch> {
   ) {
     super(workbench);
     this.limit = 0;
-    this.emptyStateText = 'Kein Befehl gefunden.';
-    this.setPlaceholder('Befehl eingeben …');
+    this.emptyStateText = t('commandPalette.noCommand');
+    this.setPlaceholder(t('commandPalette.placeholder'));
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Ausführen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('common.run') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 
@@ -130,7 +131,7 @@ export const commandPalettePlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: COMMAND_PALETTE_COMMAND,
-        name: 'Befehlspalette öffnen',
+        name: t('commands.openCommandPalette'),
         icon: 'terminal',
         hotkeys: [{ modifiers: ['Mod'], key: 'P' }],
         run: () => {

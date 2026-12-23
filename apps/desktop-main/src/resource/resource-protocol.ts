@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { parseResourceUrl } from '@mycel/core';
 import { constants } from 'node:fs';
 import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
@@ -121,7 +122,7 @@ function fileStream(file: string, start: number, length: number): ReadableStream
           const buffer = new Uint8Array(Math.min(CHUNK_SIZE, remaining));
           const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
           if (cancelled) return await close();
-          if (bytesRead === 0) throw new Error(`"${file}" wurde beim Lesen kürzer.`);
+          if (bytesRead === 0) throw new Error(t('files.shrankWhileReading', { path: file }));
           offset += bytesRead;
           remaining -= bytesRead;
           controller.enqueue(buffer.subarray(0, bytesRead));
@@ -176,12 +177,12 @@ export function createResourceHandler(
       });
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return refuse(405, 'Nur Lesen ist erlaubt.', { Allow: 'GET, HEAD' });
+      return refuse(405, t('files.readOnly'), { Allow: 'GET, HEAD' });
     }
     const target = parseResourceUrl(request.url);
-    if (!target) return refuse(400, 'Ungültige Adresse.');
+    if (!target) return refuse(400, t('files.invalidAddress'));
     const vault = lookup(target.vaultId);
-    if (!vault) return refuse(404, 'Dieser Vault ist nicht geöffnet.');
+    if (!vault) return refuse(404, t('files.vaultNotOpen'));
 
     let file: string;
     let size: number;
@@ -191,17 +192,18 @@ export function createResourceHandler(
         realpath(vault.resolve(target.path)),
       ]);
       if (target.path !== '/' && !isInside(root, resolved)) {
-        return refuse(403, `"${target.path}" führt aus dem Vault heraus.`);
+        return refuse(403, t('files.outsideVault', { path: target.path }));
       }
       const entry = await stat(resolved);
-      if (!entry.isFile()) return refuse(404, `"${target.path}" ist keine Datei.`);
+      if (!entry.isFile()) return refuse(404, t('files.notAFile', { path: target.path }));
       file = resolved;
       size = entry.size;
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT' || code === 'ENOTDIR') return refuse(404, `"${target.path}" fehlt.`);
+      if (code === 'ENOENT' || code === 'ENOTDIR')
+        return refuse(404, t('files.missing', { path: target.path }));
       console.error(`Datei "${target.path}" lässt sich nicht ausliefern:`, error);
-      return refuse(403, `"${target.path}" lässt sich nicht lesen.`);
+      return refuse(403, t('files.unreadable', { path: target.path }));
     }
 
     const type =
@@ -218,7 +220,7 @@ export function createResourceHandler(
 
     const range = parseRange(request.headers.get('Range'), size);
     if (range === 'unsatisfiable') {
-      return refuse(416, 'Bereich liegt hinter dem Dateiende.', {
+      return refuse(416, t('files.rangeBehindEnd'), {
         'Content-Range': `bytes */${size}`,
       });
     }

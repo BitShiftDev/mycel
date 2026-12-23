@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -39,7 +40,7 @@ export const backlinkPlugin = dockViewPlugin({
   id: 'backlink',
   viewType: BACKLINK_VIEW_TYPE,
   side: 'right',
-  commandName: 'Backlinks anzeigen',
+  commandName: t('commands.showBacklinks'),
   icon: 'link',
   createView: (leaf, { injector }) => new BacklinkView(leaf, injector),
   load: ({ workbench, disposables }) => {

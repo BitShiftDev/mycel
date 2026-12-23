@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   prepareFuzzySearch,
   sortSearchResults,
@@ -16,12 +17,12 @@ import {
 export type SearchFilter = 'all' | 'files' | 'notes' | 'pdfs' | 'folders' | 'commands';
 
 export const SEARCH_FILTERS: readonly (readonly [filter: SearchFilter, label: string])[] = [
-  ['all', 'Alles'],
-  ['files', 'Dateien'],
-  ['notes', 'Notizen'],
+  ['all', t('searchField.all')],
+  ['files', t('views.files')],
+  ['notes', t('searchField.notes')],
   ['pdfs', 'PDFs'],
-  ['folders', 'Ordner'],
-  ['commands', 'Befehle'],
+  ['folders', t('searchField.folders')],
+  ['commands', t('searchField.commands')],
 ];
 
 /** Eine Textstelle in einer Notiz oder auf einer Seite eines PDF. */
@@ -192,9 +193,9 @@ export function nameGroups(
     const byId = new Map(sources.commands.map((command) => [command.id, command]));
     const suggested = [...new Set(wanted)].flatMap((id) => byId.get(id) ?? []);
     return [
-      { title: 'Zuletzt', items: found.slice(0, RECENT_COUNT) },
+      { title: t('searchField.recent'), items: found.slice(0, RECENT_COUNT) },
       {
-        title: 'Befehle',
+        title: t('searchField.commands'),
         items: suggested
           .slice(0, COMMAND_COUNT)
           .map((command) => asCommand({ command, match: NO_MATCH })),
@@ -202,11 +203,17 @@ export function nameGroups(
     ];
   }
   const { files: fileCount, folders: folderCount, commands: commandCount } = COUNTS_IN_ALL;
-  if (filter !== 'all') return [...shortGroup('Im Namen', found, query, 10), ...create];
+  if (filter !== 'all')
+    return [...shortGroup(t('searchField.inName'), found, query, 10), ...create];
   return [
-    ...shortGroup('Dateien', found, query, fileCount),
-    ...shortGroup('Ordner', rankFolders(sources.folders, query), query, folderCount),
-    ...shortGroup('Befehle', commands().map(asCommand), query, commandCount),
+    ...shortGroup(t('views.files'), found, query, fileCount),
+    ...shortGroup(
+      t('searchField.folders'),
+      rankFolders(sources.folders, query),
+      query,
+      folderCount,
+    ),
+    ...shortGroup(t('searchField.commands'), commands().map(asCommand), query, commandCount),
     ...create,
   ];
 }
@@ -279,7 +286,7 @@ export function textGroups(
       .slice(0, count);
     return items.length > 0 ? [{ title, items }] : [];
   };
-  const groups = [...group('In Notizen', 'md', 1), ...group('In PDFs', 'pdf', 3)];
+  const groups = [...group(t('searchField.inNotes'), 'md', 1), ...group('In PDFs', 'pdf', 3)];
   if (groups.length === 0) return [];
   return [...groups, { title: null, items: [{ kind: 'all-hits', count: found.length }] }];
 }

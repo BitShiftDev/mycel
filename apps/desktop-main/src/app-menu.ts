@@ -1,10 +1,12 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Anwendungsmenü und Tastenkürzel ohne Menü (Bauplan 9.1, Punkt 4).
  *
  * Unter Windows und Linux gibt es kein Menü mehr: Alles Wichtige steht in der Oberfläche und in der
  * Befehlspalette. Weil Electron Zoom und Entwicklerwerkzeuge nur über Menüeinträge kennt, übernimmt
  * `shortcutFor` diese Kürzel dort selbst. macOS behält ein Menü, ohne das dort weder Kopieren und
- * Einsetzen noch Beenden mit Cmd+Q funktionieren; es ist auf Deutsch.
+ * Einsetzen noch Beenden mit Cmd+Q funktionieren; es folgt der Sprache der Oberfläche.
  */
 
 /** Ein Eintrag der Menüvorlage; ein Ausschnitt von Electrons `MenuItemConstructorOptions`. */
@@ -26,47 +28,47 @@ export function applicationMenuTemplate(
     {
       label: appName,
       submenu: [
-        { role: 'about', label: `Über ${appName}` },
+        { role: 'about', label: t('menu.about', { app: appName }) },
         separator,
-        { role: 'services', label: 'Dienste' },
+        { role: 'services', label: t('menu.services') },
         separator,
-        { role: 'hide', label: `${appName} ausblenden` },
-        { role: 'hideOthers', label: 'Andere ausblenden' },
-        { role: 'unhide', label: 'Alle einblenden' },
+        { role: 'hide', label: t('menu.hide', { app: appName }) },
+        { role: 'hideOthers', label: t('menu.hideOthers') },
+        { role: 'unhide', label: t('menu.showAll') },
         separator,
-        { role: 'quit', label: `${appName} beenden` },
+        { role: 'quit', label: t('menu.quit', { app: appName }) },
       ],
     },
     {
-      label: 'Bearbeiten',
+      label: t('menu.edit'),
       submenu: [
-        { role: 'undo', label: 'Widerrufen' },
-        { role: 'redo', label: 'Wiederholen' },
+        { role: 'undo', label: t('menu.undo') },
+        { role: 'redo', label: t('menu.redo') },
         separator,
-        { role: 'cut', label: 'Ausschneiden' },
-        { role: 'copy', label: 'Kopieren' },
-        { role: 'paste', label: 'Einsetzen' },
-        { role: 'selectAll', label: 'Alles auswählen' },
+        { role: 'cut', label: t('menu.cut') },
+        { role: 'copy', label: t('menu.copy') },
+        { role: 'paste', label: t('menu.paste') },
+        { role: 'selectAll', label: t('menu.selectAll') },
       ],
     },
     {
-      label: 'Darstellung',
+      label: t('menu.view'),
       submenu: [
-        { role: 'zoomIn', label: 'Vergrößern' },
-        { role: 'zoomOut', label: 'Verkleinern' },
-        { role: 'resetZoom', label: 'Originalgröße' },
+        { role: 'zoomIn', label: t('menu.zoomIn') },
+        { role: 'zoomOut', label: t('menu.zoomOut') },
+        { role: 'resetZoom', label: t('menu.actualSize') },
         separator,
-        { role: 'togglefullscreen', label: 'Vollbild' },
-        { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' },
+        { role: 'togglefullscreen', label: t('menu.fullscreen') },
+        { role: 'toggleDevTools', label: t('menu.devTools') },
       ],
     },
     {
-      label: 'Fenster',
+      label: t('menu.window'),
       submenu: [
-        { role: 'minimize', label: 'Im Dock ablegen' },
-        { role: 'zoom', label: 'Zoomen' },
+        { role: 'minimize', label: t('menu.minimize') },
+        { role: 'zoom', label: t('menu.zoom') },
         separator,
-        { role: 'front', label: 'Alle nach vorn bringen' },
+        { role: 'front', label: t('menu.bringAllToFront') },
       ],
     },
   ];

@@ -1,0 +1,25 @@
+/** Gespeicherte Arbeitsbereiche. */
+export const workspaces = {
+  active: '{{name}} (aktiv)',
+  load: 'Arbeitsbereich laden …',
+  none: 'Kein Arbeitsbereich gefunden.',
+  saved: 'Arbeitsbereich „{{name}}“ gespeichert.',
+  overwritten: 'Arbeitsbereich „{{name}}“ überschrieben.',
+  saveFailed: 'Der Arbeitsbereich ließ sich nicht speichern',
+  loadFailed: 'Arbeitsbereich „{{name}}“ ließ sich nicht laden',
+  loaded: 'Arbeitsbereich „{{name}}“ geladen.',
+  deleted: 'Arbeitsbereich „{{name}}“ gelöscht.',
+  deleteFailed: 'Der Arbeitsbereich ließ sich nicht löschen',
+  dialogFailed: 'Der Dialog ließ sich nicht laden',
+  title: 'Arbeitsbereiche',
+  manageNamed: 'Arbeitsbereich „{{name}}“ – verwalten',
+  name: 'Name für die aktuelle Anordnung',
+  empty:
+    'Noch nichts gespeichert. Ein Arbeitsbereich merkt sich Tabs, Teilungen, Seitenleisten und Fenster.',
+  loadEntry: 'Laden',
+  overwrite: 'Überschreiben',
+  newName: 'Neuer Name',
+  newNameFor: 'Neuer Name für {{name}}',
+  nameTaken: '„{{name}}“ gibt es schon.',
+  nameEmpty: 'Der Name darf nicht leer sein.',
+} as const;

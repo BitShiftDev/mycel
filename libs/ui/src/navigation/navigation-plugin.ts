@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { CorePlugin } from '../session/core-plugin';
 import { addRibbonAction } from '../workspace/ribbon-action';
 
@@ -25,7 +26,7 @@ export const navigationPlugin: CorePlugin = {
     disposables.add(
       addRibbonAction(workbench, {
         icon: 'chevron-right',
-        label: 'Mehr',
+        label: t('navigation.more'),
         className: 'mycel-ribbon-more',
         run: () => {
           const open = !ribbonEl.classList.contains(MORE_OPEN_CLASS);

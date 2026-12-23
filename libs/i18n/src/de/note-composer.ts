@@ -1,0 +1,21 @@
+/** Notizen zusammenführen und Teile auslagern. */
+export const noteComposer = {
+  relinked_one: 'Verweise in {{count, number}} Notiz angepasst.',
+  relinked_other: 'Verweise in {{count, number}} Notizen angepasst.',
+  templateHint: 'Mit {{placeholders}}; leer für keine.',
+  dialogFailed: 'Der Dialog ließ sich nicht öffnen',
+  mergeFailed: 'Zusammenführen ist gescheitert',
+  merged: '„{{source}}“ in „{{target}}“ eingefügt.',
+  extractFailed: 'Auslagern ist gescheitert',
+  noteChanged: 'Die Notiz hat sich geändert.',
+  extracted: 'Nach „{{name}}“ ausgelagert.',
+  mergeWith: 'Mit anderer Notiz zusammenführen …',
+  extract: 'Auswahl auslagern',
+  replacement: 'An der Stelle der Auswahl',
+  replacementHint: 'Was nach dem Auslagern in der Ausgangsnotiz stehen bleibt.',
+  replacementLink: 'Link auf die Notiz',
+  replacementEmbed: 'Einbettung der Notiz',
+  replacementNone: 'Nichts',
+  template: 'Vorlage für ausgelagerte Notizen',
+  templateExample: 'z. B. Vorlagen/Auszug',
+} as const;

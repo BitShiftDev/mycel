@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   EDITOR_HOVER_SOURCE,
   HoverPopover,
@@ -73,10 +74,13 @@ async function fillPopover(
   if (popover.state === 'hidden') return;
   if (text === null) {
     embedEl.classList.add('mod-empty');
-    sizerEl.textContent = `„${subpath.slice(1)}“ gibt es in „${file.basename}“ nicht.`;
+    sizerEl.textContent = t('pagePreview.sectionMissing', {
+      section: subpath.slice(1),
+      note: file.basename,
+    });
   } else if (text.trim() === '') {
     embedEl.classList.add('mod-empty');
-    sizerEl.textContent = `„${file.basename}“ ist leer.`;
+    sizerEl.textContent = t('pagePreview.empty', { name: file.basename });
   } else {
     // Links in der Vorschau öffnen ihrerseits Vorschauen; das Popover ist deren Elternteil.
     await renderer.render(text, sizerEl, file.path, owner, { hoverParent: popover });
@@ -88,7 +92,7 @@ async function fillPopover(
 function fillMissing(popover: HoverPopover, linktext: string): void {
   const messageEl = popover.hoverEl.ownerDocument.createElement('div');
   messageEl.className = 'markdown-embed mod-empty';
-  messageEl.textContent = `„${parseLinktext(linktext).path}“ ist noch nicht angelegt.`;
+  messageEl.textContent = t('pagePreview.notCreated', { name: parseLinktext(linktext).path });
   popover.hoverEl.append(messageEl);
 }
 
@@ -104,7 +108,7 @@ export const pagePreviewPlugin: CorePlugin = {
     const context: PreviewContext = { workbench, vault, metadataCache };
     disposables.add(
       workbench.hoverLinks.registerSource(PREVIEW_HOVER_SOURCE, {
-        display: 'Leseansicht',
+        display: t('views.readingView'),
         defaultMod: false,
       }),
     );

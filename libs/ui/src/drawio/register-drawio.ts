@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { createDrawioEmbed, DRAWIO_EXTENSION, DRAWIO_VIEW_TYPE, DrawioView } from '@mycel/api-v2';
 import type { CorePluginContext } from '../session/core-plugin';
 import { showError } from '../workspace/offer-undo';
@@ -17,11 +18,7 @@ export function registerDrawio({ workbench, vault, disposables }: CorePluginCont
                 void systemShell
                   .openWithDefaultApp(file.path)
                   .catch((error: unknown) =>
-                    showError(
-                      workbench.document,
-                      'Öffnen mit dem Standardprogramm ist gescheitert',
-                      error,
-                    ),
+                    showError(workbench.document, t('menu.openInDefaultAppFailed'), error),
                   )
             : undefined,
         }),

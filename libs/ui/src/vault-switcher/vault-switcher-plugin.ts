@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { CorePlugin } from '../session/core-plugin';
 import { OPEN_SETTINGS_COMMAND } from '../settings/settings-plugin';
 import { addRibbonAction } from '../workspace/ribbon-action';
@@ -15,7 +16,7 @@ export const vaultSwitcherPlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: SWITCH_VAULT_COMMAND,
-        name: 'Vault wechseln',
+        name: t('commands.switchVault'),
         icon: 'vault',
         run: () => switcher.showMenu(),
       }),
@@ -23,7 +24,7 @@ export const vaultSwitcherPlugin: CorePlugin = {
     disposables.add(
       addRibbonAction(workbench, {
         icon: 'vault',
-        label: 'Vault wechseln',
+        label: t('commands.switchVault'),
         className: 'mycel-ribbon-footer mod-vault',
         run: (event) => switcher.showMenu(event.currentTarget as HTMLElement),
       }),
@@ -31,7 +32,7 @@ export const vaultSwitcherPlugin: CorePlugin = {
     disposables.add(
       addRibbonAction(workbench, {
         icon: 'settings',
-        label: 'Einstellungen',
+        label: t('common.settings'),
         commandId: OPEN_SETTINGS_COMMAND,
         className: 'mycel-ribbon-footer',
         run: () => workbench.commands.execute(OPEN_SETTINGS_COMMAND),

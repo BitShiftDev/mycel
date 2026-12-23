@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { signal, type ComponentRef, type EnvironmentInjector } from '@angular/core';
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
 import { isConflictCopy, isHiddenPath, openConflicts, type OpenConflict } from '@mycel/core';
@@ -32,7 +33,7 @@ class ConflictsView extends AngularView<ConflictsPane> {
   }
 
   getDisplayText(): string {
-    return 'Konflikte';
+    return t('views.conflicts');
   }
 
   override getIcon(): string {
@@ -89,7 +90,7 @@ export const conflictsPlugin: CorePlugin = (() => {
       const open = () => {
         if (!workspace) return;
         void showConflicts(workspace, null).catch((error: unknown) =>
-          showError(workbench.document, 'Die Konflikte ließen sich nicht zeigen', error),
+          showError(workbench.document, t('views.conflictsFailed'), error),
         );
       };
       disposables.add(
@@ -101,7 +102,7 @@ export const conflictsPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SHOW_CONFLICTS_COMMAND,
-          name: 'Konflikte anzeigen',
+          name: t('commands.showConflicts'),
           icon: 'columns-2',
           isEnabled: () => workspace !== null,
           run: open,
@@ -113,8 +114,8 @@ export const conflictsPlugin: CorePlugin = (() => {
       const update = () => {
         const count = openConflicts(vault).length + settings().length;
         status.el.hidden = count === 0;
-        status.el.textContent = count === 1 ? '1 Konflikt' : `${count} Konflikte`;
-        status.el.title = 'Von diesen Dateien gibt es zwei Fassungen. Klicken zeigt beide.';
+        status.el.textContent = t('views.conflictCount', { count });
+        status.el.title = t('views.conflictsHint');
       };
       update();
       let search = 0;

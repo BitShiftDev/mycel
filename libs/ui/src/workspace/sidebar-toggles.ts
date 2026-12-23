@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Disposable, Workbench, Workspace } from '@mycel/api-v2';
 
 export interface SidebarToggles extends Disposable {
@@ -9,13 +10,17 @@ const SIDES = [
   {
     side: 'left',
     icon: 'panel-left',
-    label: 'Linke Seitenleiste',
+    toggle: t('commands.toggleLeftSidebar'),
+    show: t('navigation.showLeftSidebar'),
+    hide: t('navigation.hideLeftSidebar'),
     command: 'app:toggle-left-sidebar',
   },
   {
     side: 'right',
     icon: 'panel-right',
-    label: 'Rechte Seitenleiste',
+    toggle: t('commands.toggleRightSidebar'),
+    show: t('navigation.showRightSidebar'),
+    hide: t('navigation.hideRightSidebar'),
     command: 'app:toggle-right-sidebar',
   },
 ] as const;
@@ -28,27 +33,26 @@ const SIDES = [
  */
 export function addSidebarToggles(workbench: Workbench): SidebarToggles {
   const document = workbench.document;
-  const buttons = SIDES.map(({ side, icon, label, command }) => {
+  const buttons = SIDES.map(({ side, icon, toggle, show, hide, command }) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `status-bar-item mod-clickable mycel-sidebar-toggle mod-${side}`;
-    el.setAttribute('aria-label', `${label} umschalten`);
+    el.setAttribute('aria-label', toggle);
     el.dataset['tooltipCommand'] = command;
     el.dataset['tooltipPosition'] = 'top';
     el.addEventListener('pointerdown', (event) => event.preventDefault());
     el.addEventListener('click', () => workbench.commands.execute(command));
     const svg = workbench.icons.createElement(document, icon);
     if (svg) el.append(svg);
-    return { el, side };
+    return { el, side, show, hide };
   });
   const disposables = buttons.map(({ el }) => workbench.addStatusBarItem(el));
   let stopFollowing: (() => void) | null = null;
 
   const update = (workspace: Workspace) => {
-    for (const { el, side } of buttons) {
-      const label = SIDES.find((entry) => entry.side === side)?.label ?? '';
+    for (const { el, side, show, hide } of buttons) {
       const open = !workspace.layout[side].collapsed;
-      el.setAttribute('aria-label', `${label} ${open ? 'ausblenden' : 'einblenden'}`);
+      el.setAttribute('aria-label', open ? hide : show);
       el.setAttribute('aria-pressed', String(open));
     }
   };

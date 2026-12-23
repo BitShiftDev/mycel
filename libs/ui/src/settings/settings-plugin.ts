@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { SettingsModal } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 
@@ -21,7 +22,7 @@ export const settingsPlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: OPEN_SETTINGS_COMMAND,
-        name: 'Einstellungen öffnen',
+        name: t('commands.openSettings'),
         icon: 'settings',
         hotkeys: [{ modifiers: ['Mod'], key: ',' }],
         run: () => modal.open(),

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   PDF_EXTENSION,
   PDF_VIEW_TYPE,
@@ -14,14 +15,24 @@ const VIEWER_COMMANDS: readonly (readonly [
   icon: string,
   run: (viewer: PdfViewer) => unknown,
 ])[] = [
-  ['pdf:next-page', 'Nächste Seite', 'chevron-right', (viewer) => viewer.nextPage()],
-  ['pdf:previous-page', 'Vorherige Seite', 'chevron-left', (viewer) => viewer.previousPage()],
-  ['pdf:zoom-in', 'Vergrößern', 'zoom-in', (viewer) => viewer.zoomIn()],
-  ['pdf:zoom-out', 'Verkleinern', 'zoom-out', (viewer) => viewer.zoomOut()],
-  ['pdf:fit-width', 'Auf Seitenbreite', 'maximize', (viewer) => viewer.setZoom('page-width')],
-  ['pdf:fit-page', 'Ganze Seite zeigen', 'scan', (viewer) => viewer.setZoom('page-fit')],
-  ['pdf:quote', 'Markierung in der Notiz zitieren', 'quote', (viewer) => viewer.quoteSelection()],
-  ['pdf:copy-page-link', 'Link zur Seite kopieren', 'link', (viewer) => viewer.copyPageLink()],
+  ['pdf:next-page', t('commands.pdfNextPage'), 'chevron-right', (viewer) => viewer.nextPage()],
+  [
+    'pdf:previous-page',
+    t('commands.pdfPreviousPage'),
+    'chevron-left',
+    (viewer) => viewer.previousPage(),
+  ],
+  ['pdf:zoom-in', t('menu.zoomIn'), 'zoom-in', (viewer) => viewer.zoomIn()],
+  ['pdf:zoom-out', t('menu.zoomOut'), 'zoom-out', (viewer) => viewer.zoomOut()],
+  [
+    'pdf:fit-width',
+    t('commands.pdfFitWidth'),
+    'maximize',
+    (viewer) => viewer.setZoom('page-width'),
+  ],
+  ['pdf:fit-page', t('commands.pdfFitPage'), 'scan', (viewer) => viewer.setZoom('page-fit')],
+  ['pdf:quote', t('commands.pdfQuote'), 'quote', (viewer) => viewer.quoteSelection()],
+  ['pdf:copy-page-link', t('commands.pdfCopyLink'), 'link', (viewer) => viewer.copyPageLink()],
 ];
 
 /**

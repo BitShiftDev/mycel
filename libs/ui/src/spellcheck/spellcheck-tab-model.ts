@@ -1,3 +1,4 @@
+import { currentLanguage, t, textComparer } from '@mycel/i18n';
 import { MAX_SPELLCHECK_WORD_LENGTH, normalizeSpellWord, type DictionaryStatus } from '@mycel/core';
 
 /** Der Teil von `Intl.DisplayNames`, den die Anzeige braucht; Tests geben eine Attrappe. */
@@ -5,10 +6,10 @@ export interface LanguageNames {
   of(code: string): string | undefined;
 }
 
-/** Anzeigenamen auf Deutsch: `de-DE` heißt „Deutsch (Deutschland)“. */
-export function germanLanguageNames(): LanguageNames {
+/** Anzeigenamen in der Sprache der Oberfläche: `de-DE` heißt „Deutsch (Deutschland)“. */
+export function interfaceLanguageNames(): LanguageNames {
   try {
-    return new Intl.DisplayNames(['de'], { type: 'language' });
+    return new Intl.DisplayNames([currentLanguage()], { type: 'language' });
   } catch {
     return { of: () => undefined };
   }
@@ -26,14 +27,13 @@ export function languageLabel(code: string, names: LanguageNames): string {
 
 /** Ohne Akzente und Groß-/Kleinschreibung, damit „espanol“ auch „español“ findet. */
 function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('de');
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(currentLanguage());
 }
 
-/** Sprachen alphabetisch nach ihrem deutschen Namen. */
+/** Sprachen alphabetisch nach ihrem angezeigten Namen. */
 export function sortLanguages(codes: readonly string[], names: LanguageNames): string[] {
-  return [...codes].sort((a, b) =>
-    languageLabel(a, names).localeCompare(languageLabel(b, names), 'de'),
-  );
+  const compare = textComparer();
+  return [...codes].sort((a, b) => compare(languageLabel(a, names), languageLabel(b, names)));
 }
 
 /** Ob die Sprache zur Suche passt: Name oder Code enthält den Begriff. Leer trifft alles. */
@@ -47,19 +47,18 @@ export function matchesLanguage(code: string, query: string, names: LanguageName
 export function describeDictionary(status: DictionaryStatus | undefined): string {
   switch (status) {
     case 'ready':
-      return 'Bereit';
+      return t('spellcheck.ready');
     case 'failed':
-      return 'Download fehlgeschlagen. Besteht eine Internetverbindung?';
+      return t('spellcheck.downloadFailed');
     default:
-      return 'Wörterbuch wird geladen …';
+      return t('spellcheck.loading');
   }
 }
 
 /** Der Satz zum Download, der an der Sprachwahl stehen muss: Mycel verrät nichts still. */
-export const DICTIONARY_DOWNLOAD_NOTICE =
-  'Unter Windows und Linux lädt Chromium das Wörterbuch einer Sprache einmalig vom Server von Google; danach prüft es offline. Zusätzliche Sprachen laden erst, wenn du sie einschaltest.';
+export const DICTIONARY_DOWNLOAD_NOTICE = t('spellcheck.downloadNotice');
 
-export const MIN_LANGUAGE_MESSAGE = 'Mindestens eine Sprache bleibt aktiv.';
+export const MIN_LANGUAGE_MESSAGE = t('spellcheck.keepOne');
 
 export type LanguageChange = { readonly languages: string[] } | { readonly error: string };
 
@@ -85,11 +84,11 @@ export function checkWord(input: string): WordCheck {
   const word = normalizeSpellWord(input);
   if (word !== null) return { word };
   const trimmed = input.trim();
-  if (trimmed === '') return { error: 'Gib ein Wort ein.' };
+  if (trimmed === '') return { error: t('spellcheck.enterWord') };
   if (trimmed.length > MAX_SPELLCHECK_WORD_LENGTH) {
-    return { error: `Das Wort ist zu lang (höchstens ${MAX_SPELLCHECK_WORD_LENGTH} Zeichen).` };
+    return { error: t('spellcheck.wordTooLong', { max: MAX_SPELLCHECK_WORD_LENGTH }) };
   }
-  return { error: 'Ein Wort darf kein Leerzeichen und keinen Zeilenumbruch enthalten.' };
+  return { error: t('spellcheck.wordHasSpace') };
 }
 
 /** „Deutsch (Deutschland), Englisch (USA)“ für die Zeile der aktiven Sprachen. */
@@ -98,6 +97,6 @@ export function describeActiveLanguages(
   names: LanguageNames,
 ): string {
   return languages.length === 0
-    ? 'Keine'
+    ? t('spellcheck.none')
     : languages.map((language) => languageLabel(language, names)).join(', ');
 }
