@@ -1531,5 +1531,17 @@
     "group": "Arbeitsbereich",
     "meaning": "Ziehen, waagerecht",
     "idea": "sechs Punkte in zwei Zeilen"
+  },
+  "arrow-down-narrow-wide": {
+    "wave": 6,
+    "group": "Navigation",
+    "meaning": "Aufsteigend sortieren",
+    "idea": "Pfeil runter, daneben drei Striche, die länger werden"
+  },
+  "arrow-down-wide-narrow": {
+    "wave": 6,
+    "group": "Navigation",
+    "meaning": "Absteigend sortieren",
+    "idea": "Pfeil runter, daneben drei Striche, die kürzer werden"
   }
 }

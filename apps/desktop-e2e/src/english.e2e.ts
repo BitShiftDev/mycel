@@ -219,10 +219,12 @@ test('Schreiben, Dateien und Suche sind auf Englisch', async () => {
       const main = window.locator('.workspace-split.mod-root');
       await expect(main.locator('.metadata-container').first()).toBeVisible();
       await main.locator('.table-col-handle').first().click();
-      await expect(main.locator('.table-toolbar')).toContainText('1 column selected');
+      const menu = window.locator('.menu');
+      await expect(menu).toContainText('Sort A → Z');
+      await expectEnglish(menu);
+      await window.keyboard.press('Escape');
       await expectEnglish(main);
       await main.locator('.metadata-property-icon').first().click();
-      const menu = window.locator('.menu');
       await expect(menu).toContainText('Date and time');
       await expectEnglish(menu);
       await window.keyboard.press('Escape');
