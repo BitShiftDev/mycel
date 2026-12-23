@@ -19,6 +19,11 @@
   background: none;
 }
 
+/* Eingebettete Notizen haben eigene Absätze; ihre Umbrüche im HTML zählen nicht. */
+.cm-table-widget .table-cell-display .internal-embed {
+  white-space: normal;
+}
+
 .cm-table-widget:focus {
   outline: none;
 }

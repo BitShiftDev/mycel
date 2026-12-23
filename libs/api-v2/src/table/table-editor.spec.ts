@@ -169,6 +169,17 @@ describe('Tabellen-Widget', () => {
 });
 
 describe('Markieren und Löschen', () => {
+  it('zeigt und behält Zellen, die über die Kopfzeile hinausragen', () => {
+    const view = open('Text\n\n| Name | Ort |\n| --- | --- |\n| [[Ada|A.]] | Wien |\n\nEnde');
+    expect(input(view, 1, 2).value).toBe('Wien');
+    type(enter(view, 0, 0), 'Namen');
+    expect(tableText(view).split('\n')).toEqual([
+      '| Namen | Ort  |      |',
+      '| ----- | ---- | ---- |',
+      '| [[Ada | A.]] | Wien |',
+    ]);
+  });
+
   it('markiert eine Spalte per Klick auf den Griff und löscht sie', () => {
     const view = open();
     click(handle(view, 'column', 1));
@@ -235,6 +246,70 @@ describe('Markieren und Löschen', () => {
     press(view.contentDOM);
     expect(menuItems()).toHaveLength(0);
     expect(selectedCount(view)).toBe(0);
+  });
+});
+
+describe('Klick in das Feld einer Zelle', () => {
+  it('lässt Cursor und markierten Text, wo sie sind', () => {
+    const view = open();
+    const field = enter(view, 1, 0);
+    field.setSelectionRange(1, 2);
+    click(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([1, 2]);
+  });
+});
+
+describe('Tastatur nach Escape', () => {
+  /** Verlässt eine Zelle mit Escape; danach hat die Tabelle den Fokus. */
+  function escape(view: EditorView, row: number, column: number): HTMLElement {
+    key(enter(view, row, column), { key: 'Escape' });
+    expect(document.activeElement).toBe(widget(view));
+    return widget(view);
+  }
+
+  it('markiert die Zelle und geht mit Enter, F2 und Escape in sie zurück', () => {
+    const view = open();
+    for (const name of ['Enter', 'F2', 'Escape']) {
+      const table = escape(view, 1, 1);
+      expect(selectedCount(view)).toBe(1);
+      key(table, { key: name });
+      expect(document.activeElement).toBe(input(view, 1, 1));
+      expect(selectedCount(view)).toBe(0);
+    }
+  });
+
+  it('geht mit Pfeilen und Tab zur Nachbarzelle', () => {
+    const view = open();
+    key(escape(view, 0, 0), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(input(view, 1, 0));
+    key(escape(view, 0, 1), { key: 'Tab' });
+    expect(document.activeElement).toBe(input(view, 1, 0));
+    key(escape(view, 1, 0), { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(input(view, 0, 1));
+  });
+
+  it('schreibt beim Tippen in der Zelle weiter, aber nicht bei Tastenkürzeln', () => {
+    const view = open();
+    const table = escape(view, 1, 0);
+    key(table, { key: 'b', ctrlKey: true });
+    expect(document.activeElement).toBe(table);
+    const event = key(table, { key: 'b' });
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(input(view, 1, 0));
+    expect(input(view, 1, 0).selectionStart).toBe('Ada'.length);
+  });
+
+  it('findet auch vom Griff und nach dem Löschen einer Zeile zurück', () => {
+    const view = open(ROWS);
+    handle(view, 'row', 2).focus();
+    key(handle(view, 'row', 2), { key: 'Escape' });
+    key(widget(view), { key: 'Enter' });
+    expect(document.activeElement).toBe(input(view, 2, 0));
+    click(handle(view, 'row', 3));
+    click(item('Löschen'));
+    expect(document.activeElement).toBe(widget(view));
+    key(widget(view), { key: 'Enter' });
+    expect(document.activeElement).toBe(input(view, 2, 0));
   });
 });
 

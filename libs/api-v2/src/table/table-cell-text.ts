@@ -1,18 +1,20 @@
 import { MarkdownDocument } from '@mycel/markdown';
 
-/** Zelleninhalt als Markdown darstellen, soweit es Fließtext ist; sonst als reiner Text. */
+/**
+ * Zelleninhalt als Markdown darstellen. Gelesen wird er als Tabelle mit nur dieser Zelle: So gilt
+ * darin dasselbe wie in der Leseansicht, etwa für `$$…$$`, `\|` oder ein `#` am Anfang.
+ */
 export function renderCell(target: HTMLElement, text: string): void {
   target.replaceChildren();
   if (text === '') return;
-  const parsed = MarkdownDocument.parse(text);
+  const parsed = MarkdownDocument.parse(`| ${text} |\n| --- |`);
   const section = parsed.sections[0];
-  if (parsed.sections.length === 1 && section?.type === 'paragraph') {
-    const paragraph = parsed.render(section, {
-      document: target.ownerDocument,
-      docId: 'table-cell',
-    }).firstElementChild;
-    if (paragraph?.tagName === 'P') {
-      target.append(...Array.from(paragraph.childNodes));
+  if (parsed.sections.length === 1 && section?.type === 'table') {
+    const cell = parsed
+      .render(section, { document: target.ownerDocument, docId: 'table-cell' })
+      .querySelector('th');
+    if (cell) {
+      target.append(...Array.from(cell.childNodes));
       return;
     }
   }
