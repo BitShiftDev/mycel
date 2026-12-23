@@ -816,9 +816,13 @@ test('Sync, Community-Plugins, Updates und Fehlerbericht sind auf Englisch', asy
 
     await test.step('Sync einrichten', async () => {
       await openSettings('Sync');
+      // Der Inhalt steht erst da, wenn Git den Ordner geprüft hat.
+      const connect = settings.getByRole('button', { name: 'Connect …' });
+      await expect(connect).toBeVisible();
       await expectEnglish(content);
-      await settings.getByRole('button', { name: 'Connect …' }).click();
+      await connect.click();
       const setup = window.locator('.mycel-sync-setup');
+      await expect(setup.getByRole('textbox')).toBeVisible();
       await expectEnglish(setup);
       await setup.getByRole('textbox').fill('http://example.org/notes.git');
       await window.keyboard.press('Enter');
