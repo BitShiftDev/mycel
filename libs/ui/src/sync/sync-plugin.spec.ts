@@ -11,17 +11,21 @@ import {
 } from '@mycel/api-v2';
 import {
   SYNC_CHANNELS,
+  SYNC_INFO_CHANNELS,
   SYNC_OFFLINE,
   SYNC_SETUP_CHANNELS,
   WorkspaceLayout,
   type SyncPrepared,
   type SyncProbe,
   type SyncSetupStatus,
+  type SyncStatistics,
 } from '@mycel/core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFLICTS_VIEW_TYPE } from './show-conflicts';
 import { SYNC_AUTOMATIC_KEY, SYNC_CONSENT_KEY } from './sync-consent';
+import { SYNC_HISTORY_KEY } from './sync-history';
 import { SYNC_COMMAND, SYNC_SETUP_COMMAND, syncPlugin } from './sync-plugin';
+import { SYNC_PREFERENCES_KEY } from './sync-preferences';
 
 beforeAll(() => {
   // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
@@ -49,6 +53,21 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
   const steps: unknown[] = [];
   const progress = vi.fn();
   const target = { address: 'https://example.org/notizen.git', branch: 'main' };
+  const infoState = {
+    device: 'Laptop',
+    calls: [] as string[],
+    statistics: {
+      files: 1234,
+      bytes: 310_000_000,
+      historyBytes: 5_400_000,
+      pending: 2,
+      skipped: [{ path: 'Film.mp4', reason: 'size' }],
+      devices: [
+        { name: 'Laptop', lastChange: Date.now(), recentChanges: 3 },
+        { name: 'Handy', lastChange: new Date(2020, 0, 2, 3, 4).getTime(), recentChanges: 0 },
+      ],
+    } as SyncStatistics,
+  };
   const setupState = {
     status: {
       repository: '.git/HEAD' in files ? 'linked' : 'none',
@@ -84,6 +103,12 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
   };
   const invoke = async (channel: string, options?: unknown): Promise<unknown> => {
     if (channel.startsWith('mycel:sync-setup:')) return invokeSetup(channel, options);
+    if (channel.startsWith('mycel:sync-info:')) {
+      infoState.calls.push(channel.replace('mycel:sync-info:', ''));
+      if (channel === SYNC_INFO_CHANNELS.statistics) return infoState.statistics;
+      if (channel === SYNC_INFO_CHANNELS.setDevice) return (infoState.device = options as string);
+      return { target: { ...target }, device: infoState.device };
+    }
     if (channel === SYNC_CHANNELS.prepare) steps.push(options);
     calls.push(channel.replace('mycel:sync:', ''));
     if (channel === SYNC_CHANNELS.target) return target;
@@ -124,6 +149,7 @@ async function setup(files: Record<string, string>, prepare: () => Promise<SyncP
     disposables,
     target,
     setupState,
+    infoState,
     workbench,
     workspace,
     button: () => ribbonEl.querySelector<HTMLElement>('[aria-label="Synchronisieren"]'),
@@ -337,6 +363,80 @@ describe('syncPlugin', () => {
     await vi.waitFor(() => expect(localStorage.getItem(SYNC_AUTOMATIC_KEY)).toContain('false'));
   });
 
+  describe('Stand und Statistik in den Einstellungen', () => {
+    const openTab = async (context: Awaited<ReturnType<typeof setup>>) => {
+      const tab = context.workbench.settingTabs.list().find(({ id }) => id === 'sync')!;
+      document.body.append(tab.containerEl);
+      await tab.display();
+      await vi.waitFor(() => expect(tab.containerEl.textContent).toContain('Statistik'));
+      return tab.containerEl;
+    };
+
+    it('liest vor der Zustimmung nur das Ziel und zeigt nach dem Abgleich alles', async () => {
+      const context = await setup({ '.git/HEAD': '' }, async () => ({ ...NOTHING, saved: 2 }));
+      const el = await openTab(context);
+      expect(context.infoState.calls).toEqual(['place']);
+      expect(el.textContent).toContain('Noch nicht synchronisiert');
+      expect(el.textContent).toContain(
+        'https://example.org/notizen.git, Branch „main“. Dieses Ziel',
+      );
+
+      el.querySelector<HTMLButtonElement>('button.mod-cta')!.click();
+      await vi.waitFor(() => expect(confirmButton()).not.toBeNull());
+      confirmButton()!.click();
+      await vi.waitFor(() => expect(el.textContent).toContain('1.234 Dateien, 310 MB'));
+      expect(el.textContent).toContain('Zuletzt synchronisiert: heute');
+      expect(el.textContent).toContain('2 Dateien hochgeladen.');
+      expect(el.textContent).toContain('2 Dateien noch nicht hochgeladen');
+      expect(el.textContent).toContain('„Film.mp4“');
+      expect(el.textContent).toContain('Laptop (dieses Gerät)');
+      expect(el.textContent).toContain('02.01.2020, 03:04');
+      expect(el.textContent).not.toContain('noch nicht bestätigt');
+    });
+
+    it('hält auch gescheiterte Abgleiche im Verlauf fest', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      enableAutomatic();
+      const context = await setup({ '.git/HEAD': '' }, async () => {
+        throw new Error("Error invoking remote method 'x': GitError: Die Anmeldung fehlt.");
+      });
+      await vi.waitFor(() => expect(localStorage.getItem(SYNC_HISTORY_KEY)).not.toBeNull());
+      const el = await openTab(context);
+      expect(el.textContent).toContain('Zuletzt gescheitert: heute');
+      expect(el.textContent).toContain('Die Anmeldung fehlt. Automatisch.');
+    });
+
+    it('merkt sich Abstände, Beenden und den Namen des Geräts', async () => {
+      enableAutomatic();
+      const context = await setup({ '.git/HEAD': '', 'A.md': '' }, async () => NOTHING);
+      await vi.waitFor(() => expect(context.status()!.textContent).toMatch(/^Synchronisiert um /));
+      const el = await openTab(context);
+      const control = <T extends HTMLElement>(label: string) =>
+        el.querySelector<T>(`[aria-label="${label}"]`)!;
+      const gap = control<HTMLSelectElement>('Abstand während der Arbeit');
+      expect(gap.value).toBe('10');
+      gap.value = '60';
+      gap.dispatchEvent(new Event('change'));
+      const idle = control<HTMLSelectElement>('Nach fremden Änderungen sehen');
+      idle.value = '0';
+      idle.dispatchEvent(new Event('change'));
+      control('Vor dem Beenden hochladen').click();
+      expect(JSON.parse(localStorage.getItem(SYNC_PREFERENCES_KEY)!)).toEqual({
+        '/test': { gap: 60, idle: 0, onQuit: false },
+      });
+      await vi.waitFor(() => expect(control('Name dieses Geräts')).not.toBeNull());
+      const device = control<HTMLInputElement>('Name dieses Geräts');
+      device.value = 'Büro';
+      device.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => expect(context.infoState.device).toBe('Büro'));
+
+      // Ausgeschaltet hält der Upload das Beenden nicht auf.
+      await context.vault.modify(context.vault.getFile('A.md')!, 'neu');
+      await syncPlugin.onQuit?.();
+      expect(context.steps).toHaveLength(1);
+    });
+  });
+
   describe('Vault verbinden', () => {
     const address = 'https://github.com/name/notizen.git';
     const modal = () => document.querySelector<HTMLElement>('.mycel-sync-setup');
@@ -418,18 +518,22 @@ describe('syncPlugin', () => {
     it('bietet in den Einstellungen Verbinden, Anmelden und Abmelden an', async () => {
       const { workbench, setupState } = await setup({}, async () => NOTHING);
       const tab = workbench.settingTabs.list().find(({ id }) => id === 'sync')!;
-      const labels = () =>
-        [...tab.containerEl.querySelectorAll('button')].map((b) => b.textContent);
+      // Stand und Ziel haben eigene Knöpfe; hier zählen nur Verbinden und Anmeldung.
+      const buttons = () =>
+        [...tab.containerEl.querySelectorAll('button')].filter((b) =>
+          /^(?:Verbinden|Anmelden|Abmelden)/.test(b.textContent),
+        );
+      const labels = () => buttons().map((b) => b.textContent);
       tab.display();
       await vi.waitFor(() => expect(labels()).toEqual(['Verbinden …']));
       setupState.status = { repository: 'linked', usesGitHubLogin: true, isSignedIn: false };
       tab.display();
       await vi.waitFor(() => expect(labels()).toEqual(['Anmelden …']));
-      tab.containerEl.querySelector('button')!.click();
+      buttons()[0]!.click();
       setupState.status = { ...setupState.status, isSignedIn: true };
       await vi.waitFor(() => expect(labels()).toEqual(['Abmelden']));
       expect(modal()).toBeNull();
-      tab.containerEl.querySelector('button')!.click();
+      buttons()[0]!.click();
       await vi.waitFor(() => expect(setupState.calls.at(-1)).toBe('logout'));
     });
   });

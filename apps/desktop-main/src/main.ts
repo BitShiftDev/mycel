@@ -36,6 +36,7 @@ import { registerSpellcheckIpc } from './spellcheck/spellcheck-ipc';
 import { SpellcheckSettings } from './spellcheck/spellcheck-settings';
 import { GITHUB_APP } from './sync/github-app';
 import { gitHubEnvironment, GitHubLogin } from './sync/github-login';
+import { registerSyncInfoIpc } from './sync/sync-info-ipc';
 import { registerSyncIpc } from './sync/sync-ipc';
 import { registerSyncSetupIpc } from './sync/sync-setup-ipc';
 import { CreationTimes } from './vault/creation-times';
@@ -368,6 +369,7 @@ function start(): void {
     creationTimes,
     gitHubCredentials: async () => gitHubEnvironment(await gitHubLogin.token()),
   });
+  registerSyncInfoIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id) });
   registerSyncSetupIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id), login: gitHubLogin });
 
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).

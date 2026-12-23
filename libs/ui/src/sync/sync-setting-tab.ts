@@ -1,11 +1,29 @@
 import type { SettingTabContribution } from '@mycel/api-v2';
+import type { IpcInvoke, Vault } from '@mycel/core';
+import type { SyncConsent } from './sync-consent';
+import type { SyncController } from './sync-controller';
 import type { SyncSetupActions } from './sync-setup-actions';
+import type { VaultStorage } from './vault-storage';
 
 export interface SyncSettingTabOptions {
   readonly loadSetup: () => Promise<SyncSetupActions>;
-  readonly isAutomatic: () => boolean;
-  /** Schaltet um und liefert, was danach gilt; beim Einschalten kann der Nutzer noch ablehnen. */
-  readonly setAutomatic: (value: boolean) => Promise<boolean>;
+  readonly sync: Pick<
+    SyncController,
+    | 'canRun'
+    | 'isRunning'
+    | 'run'
+    | 'isAutomatic'
+    | 'setAutomatic'
+    | 'preferences'
+    | 'setPreferences'
+    | 'onRun'
+    | 'showConflicts'
+  >;
+  readonly consent: SyncConsent;
+  readonly storage: VaultStorage;
+  readonly vault: Vault;
+  readonly invoke: IpcInvoke;
+  readonly closeSettings: () => void;
 }
 
 /**

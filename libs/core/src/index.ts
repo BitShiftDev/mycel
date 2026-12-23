@@ -205,6 +205,15 @@ export { openConflicts, type OpenConflict } from './merge/open-conflicts';
 export { sideBySide, takeChange, type SideChange, type SideRow } from './merge/side-by-side';
 export { parseRepositoryAddress, type RepositoryAddress } from './sync/repository-address';
 export {
+  IpcVaultSyncInfo,
+  SYNC_INFO_CHANNELS,
+  SYNC_STATISTICS_DAYS,
+  type SyncDevice,
+  type SyncPlace,
+  type SyncStatistics,
+  type VaultSyncInfo,
+} from './sync/sync-info';
+export {
   IpcVaultSyncSetup,
   SYNC_SETUP_CHANNELS,
   type GitHubDeviceCode,

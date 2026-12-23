@@ -170,6 +170,24 @@ test('Eingeschaltet gleicht Mycel beim Öffnen und vor dem Beenden von selbst ab
     if (process.env['MYCEL_SHOT']) {
       await window.screenshot({ path: `${process.env['MYCEL_SHOT']}-einstellung.png` });
     }
+    // Stand, Statistik und Geräte stammen aus dem Repository, der Verlauf von diesem Rechner.
+    await expect(settings).toContainText('Zuletzt synchronisiert: heute');
+    await expect(settings).toContainText('server.git, Branch „main“');
+    await expect(settings.locator('.mycel-facts').first()).toContainText(
+      /Synchronisierte Dateien\d Dateien?, \d+ Byte/,
+    );
+    await expect(settings).toContainText('Handy');
+    await expect(settings).toContainText('Verlauf');
+    const device = settings.getByRole('textbox', { name: 'Name dieses Geräts' });
+    await device.fill('Laptop von Test');
+    await device.press('Enter');
+    await expect
+      .poll(() => readFile(path.join(vault, '.git/config'), 'utf8'))
+      .toContain('device = Laptop von Test');
+    if (process.env['MYCEL_SHOT']) {
+      await settings.getByText('Geräte', { exact: true }).scrollIntoViewIfNeeded();
+      await window.screenshot({ path: `${process.env['MYCEL_SHOT']}-statistik.png` });
+    }
     await window.keyboard.press('Escape');
 
     // Tippen und sofort schließen: Der Text ist danach auf dem Server.
@@ -180,6 +198,7 @@ test('Eingeschaltet gleicht Mycel beim Öffnen und vor dem Beenden von selbst ab
     await closeWindow(app);
     git(other, 'pull', '-q', '--ff-only', 'origin', 'main');
     expect(await readFile(path.join(other, 'Notiz.md'), 'utf8')).toBe('Text vom Laptop');
+    expect(git(other, 'log', '-1', '--format=%s')).toBe('Sync von Laptop von Test');
 
     // Der nächste Start holt von selbst, was inzwischen dazukam.
     await writeFile(path.join(other, 'Neu.md'), 'neu');

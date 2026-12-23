@@ -3,7 +3,7 @@ const MINUTE_MS = 60_000;
 /** So lange muss Ruhe sein, bevor eigene Änderungen hochgehen. */
 export const WRITING_PAUSE_MS = 2 * MINUTE_MS;
 /**
- * Mindestabstand zweier Abgleiche während der Arbeit. Er bündelt die Uploads: Auf dem Server kann
+ * Mindestabstand zweier Abgleiche während der Arbeit, wenn der Nutzer nichts anderes wählt. Er bündelt die Uploads: Auf dem Server kann
  * an jedem ein Workflow hängen, etwa ein Wiki, das neu gebaut wird.
  */
 export const MIN_GAP_MS = 10 * MINUTE_MS;
@@ -11,6 +11,12 @@ export const MIN_GAP_MS = 10 * MINUTE_MS;
 export const MAX_WAIT_MS = 20 * MINUTE_MS;
 /** Ohne eigene Änderungen: so oft nachsehen, ob andere Geräte etwas hochgeladen haben. */
 export const IDLE_GAP_MS = 30 * MINUTE_MS;
+/** Abstände, die der Nutzer wählen kann; `idle` ist `Infinity`, wenn keine Uhr nachsehen soll. */
+export interface SyncGaps {
+  readonly min: number;
+  readonly idle: number;
+}
+
 /** Abstände nach Fehlern, etwa ohne Netz; der letzte gilt für alle weiteren. */
 export const RETRY_MS = [1, 2, 5, 15, 30].map((minutes) => minutes * MINUTE_MS);
 
@@ -27,7 +33,10 @@ export class SyncSchedule {
   private lastEnd = 0;
   private failures = 0;
 
-  constructor(private readonly run: () => void) {}
+  constructor(
+    private readonly run: () => void,
+    private readonly gaps: () => SyncGaps = () => ({ min: MIN_GAP_MS, idle: IDLE_GAP_MS }),
+  ) {}
 
   /** Ob es Änderungen gibt, die noch kein Abgleich hochgeladen hat. */
   get hasChanges(): boolean {
@@ -43,6 +52,11 @@ export class SyncSchedule {
 
   stop(): void {
     this.isActive = false;
+    this.plan();
+  }
+
+  /** Die gewählten Abstände haben sich geändert. */
+  gapsChanged(): void {
     this.plan();
   }
 
@@ -73,7 +87,7 @@ export class SyncSchedule {
 
   /** Das Fenster ist wieder vorn: Vielleicht kommt der Nutzer gerade von einem anderen Gerät. */
   focused(): void {
-    const gap = this.failures > 0 ? RETRY_MS[0]! : MIN_GAP_MS;
+    const gap = this.failures > 0 ? RETRY_MS[0]! : this.gaps().min;
     if (Date.now() - this.lastEnd >= gap) this.runNow();
   }
 
@@ -90,15 +104,17 @@ export class SyncSchedule {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     if (!this.isActive || this.isRunning) return;
-    this.timer = setTimeout(() => this.runNow(), Math.max(0, this.due() - Date.now()));
+    const due = this.due();
+    if (due === Infinity) return;
+    this.timer = setTimeout(() => this.runNow(), Math.max(0, due - Date.now()));
   }
 
   private due(): number {
     if (this.failures > 0) {
       return this.lastEnd + RETRY_MS[Math.min(this.failures, RETRY_MS.length) - 1]!;
     }
-    if (this.firstChange === null) return this.lastEnd + IDLE_GAP_MS;
+    if (this.firstChange === null) return this.lastEnd + this.gaps().idle;
     const pause = Math.min(this.lastChange + WRITING_PAUSE_MS, this.firstChange + MAX_WAIT_MS);
-    return Math.max(this.lastEnd + MIN_GAP_MS, pause);
+    return Math.max(this.lastEnd + this.gaps().min, pause);
   }
 }

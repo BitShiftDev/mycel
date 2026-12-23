@@ -3,27 +3,30 @@ import {
   describeError,
   isOfflineError,
   syncVault,
-  type SyncReport,
   type SyncTarget,
   type VaultSyncTransport,
 } from '@mycel/core';
 import type { CorePluginContext } from '../session/core-plugin';
 import { saveOpenViews } from '../session/save-open-views';
-import { waitForSync } from './closing-sync';
-import { showConflicts } from './show-conflicts';
 import type { SyncConsent } from './sync-consent';
+import { readPreferences, SYNC_PREFERENCES_KEY, type SyncPreferences } from './sync-preferences';
 import { SyncSchedule } from './sync-schedule';
+import type { VaultStorage } from './vault-storage';
 
-/** Texte zum Ergebnis; sie laden erst mit dem ersten Abgleich, um das Startbundle zu schonen. */
-type SyncMessages = typeof import('./sync-messages');
+/** Ergebnis und Verlauf; sie laden erst mit dem ersten Abgleich, um das Startbundle zu schonen. */
+const loadResults = () => import('./sync-results');
+
+type SyncMode = 'manual' | 'automatic';
 
 /** Länger als üblich: Wer auf einen Fehler wartet, schaut nicht immer gerade hin. */
 const LONG_NOTICE_MS = 15_000;
+const MINUTE_MS = 60_000;
 
 export interface SyncControllerOptions {
   readonly context: CorePluginContext;
   readonly transport: VaultSyncTransport;
   readonly consent: SyncConsent;
+  readonly storage: VaultStorage;
   /** Zeigt den Stand in der Statusleiste. */
   readonly show: (text: string, detail: string) => void;
   /** Sagt dem Main-Prozess, dass das Schließen noch dauert. */
@@ -36,7 +39,14 @@ export interface SyncControllerOptions {
  * hat; dann melden sich Erfolge nur in der Statusleiste.
  */
 export class SyncController {
-  private readonly schedule = new SyncSchedule(() => void this.sync('automatic'));
+  private readonly schedule = new SyncSchedule(
+    () => void this.sync('automatic'),
+    () => {
+      const { gap, idle } = this.preferences;
+      return { min: gap * MINUTE_MS, idle: idle === 0 ? Infinity : idle * MINUTE_MS };
+    },
+  );
+  private readonly listeners = new Set<() => void>();
   private readonly transport: VaultSyncTransport;
   private workspace: Workspace | null = null;
   private running: Promise<void> | null = null;
@@ -76,6 +86,28 @@ export class SyncController {
 
   get isAutomatic(): boolean {
     return this.options.consent.isAutomatic;
+  }
+
+  get preferences(): SyncPreferences {
+    return readPreferences(this.options.storage);
+  }
+
+  /** Gilt sofort, auch für den schon geplanten Abgleich. */
+  setPreferences(changes: Partial<SyncPreferences>): void {
+    this.options.storage.write(SYNC_PREFERENCES_KEY, { ...this.preferences, ...changes });
+    this.schedule.gapsChanged();
+  }
+
+  /** Meldet Beginn und Ende jedes Abgleichs; liefert, was das Melden beendet. */
+  onRun(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Zeigt offene Konflikte. */
+  async showConflicts(): Promise<void> {
+    const { showConflicts } = await import('./show-conflicts');
+    if (this.workspace) await showConflicts(this.workspace, null);
   }
 
   /** Der Vault ist offen. Ist der automatische Sync an, beginnt er gleich. */
@@ -147,12 +179,14 @@ export class SyncController {
     const { workbench } = context;
     if (!this.isAutomatic) return;
     this.schedule.stop();
+    if (!this.preferences.onQuit) return;
     const isOffline = workbench.document.defaultView?.navigator.onLine === false;
     if (!this.isRunning && (!this.schedule.hasChanges || isOffline)) return;
     const last = async () => {
       await this.running;
       if (this.schedule.hasChanges && !this.isClosed) await this.sync('automatic');
     };
+    const { waitForSync } = await import('./closing-sync');
     if (!(await waitForSync(workbench, last(), reportCloseProgress))) this.close();
   }
 
@@ -181,21 +215,26 @@ export class SyncController {
   }
 
   /** Ein Abgleich; Fehler zeigt er selbst und wirft nie. */
-  private sync(mode: 'manual' | 'automatic', isNew = false): Promise<void> {
+  private sync(mode: SyncMode, isNew = false): Promise<void> {
     if (this.running) return this.running;
     const running = this.attempt(mode, isNew)
-      .catch((error: unknown) => {
-        if (!this.isClosed) this.showFailure(error, mode);
+      .catch(async (error: unknown) => {
+        if (this.isClosed) return;
+        this.showFailure(error, mode);
+        (await loadResults()).recordFailure(this.options.storage, error, mode === 'automatic');
       })
+      .catch((error: unknown) => console.error('Verlauf des Syncs nicht gespeichert:', error))
       .finally(() => {
         this.isApplying = false;
         this.running = null;
+        this.notify();
       });
     this.running = running;
+    this.notify();
     return running;
   }
 
-  private async attempt(mode: 'manual' | 'automatic', isNew: boolean): Promise<void> {
+  private async attempt(mode: SyncMode, isNew: boolean): Promise<void> {
     const { context, consent, show } = this.options;
     const { workspace } = this;
     if (!workspace) return;
@@ -226,9 +265,18 @@ export class SyncController {
       });
       if (!report) return;
       isDone = true;
-      const messages = await import('./sync-messages');
+      const { recordReport, showReport } = await loadResults();
+      recordReport(this.options.storage, report, mode === 'automatic');
       if (this.isClosed) return;
-      this.showReport(workspace, report, mode, messages);
+      this.reportedError = null;
+      this.reportedSkipped = showReport({
+        context,
+        workspace,
+        report,
+        show,
+        isManual: mode === 'manual',
+        reportedSkipped: this.reportedSkipped,
+      });
       if (mode === 'manual' && (isFirstTime || isNew) && !this.isAutomatic) this.offerAutomatic();
       // Nach „Sync angehalten“ hat der Klick das neue Ziel bestätigt.
       if (mode === 'manual' && this.isAutomatic && !this.isFinished) this.schedule.start();
@@ -274,7 +322,7 @@ export class SyncController {
     );
   }
 
-  private showFailure(error: unknown, mode: 'manual' | 'automatic'): void {
+  private showFailure(error: unknown, mode: SyncMode): void {
     const { context, show } = this.options;
     const reason = describeError(error);
     const isOffline = isOfflineError(error);
@@ -297,43 +345,7 @@ export class SyncController {
     });
   }
 
-  private showReport(
-    workspace: Workspace,
-    report: SyncReport,
-    mode: 'manual' | 'automatic',
-    { describeConflicts, describeKept, describeReport, describeSkipped }: SyncMessages,
-  ): void {
-    const { context, show } = this.options;
-    const { workbench, vault } = context;
-    const { document } = workbench;
-    const { conflicts, kept, skipped } = report;
-    this.reportedError = null;
-    const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    show(`Synchronisiert um ${time}`, `${describeReport(report)} Klicken gleicht erneut ab.`);
-    if (mode === 'manual') showNotice(document, describeReport(report));
-    if (conflicts.length > 0) {
-      // Kopien in versteckten Ordnern wie `.mycel/` kennt die Konfliktansicht nicht.
-      const copy = conflicts.map((entry) => entry.copy).find((path) => vault.getFile(path));
-      showNotice(document, describeConflicts(conflicts), {
-        duration: 0,
-        ...(copy === undefined
-          ? {}
-          : {
-              action: {
-                label: 'Vergleichen',
-                run: () =>
-                  void showConflicts(workspace, copy).catch((error: unknown) =>
-                    showNotice(document, describeError(error)),
-                  ),
-              },
-            }),
-      });
-    }
-    if (kept.length > 0) showNotice(document, describeKept(kept), { duration: LONG_NOTICE_MS });
-    const skippedKey = skipped.map(({ path }) => path).join('\n');
-    if (skipped.length > 0 && (mode === 'manual' || skippedKey !== this.reportedSkipped)) {
-      showNotice(document, describeSkipped(skipped), { duration: LONG_NOTICE_MS });
-    }
-    this.reportedSkipped = skippedKey;
+  private notify(): void {
+    for (const listener of [...this.listeners]) listener();
   }
 }

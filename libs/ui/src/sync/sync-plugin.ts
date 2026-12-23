@@ -6,6 +6,7 @@ import { addStatusBarButton } from '../workspace/status-bar-button';
 import { SyncConsent } from './sync-consent';
 import { SyncController } from './sync-controller';
 import { SyncSettingTab } from './sync-setting-tab';
+import { VaultStorage } from './vault-storage';
 
 export const SYNC_COMMAND = 'sync:run';
 export const SYNC_SETUP_COMMAND = 'sync:setup';
@@ -54,10 +55,13 @@ export const syncPlugin: CorePlugin = (() => {
         'Mit deinen anderen Geräten abgleichen.',
       ];
       let render: ((text: string, detail: string) => void) | null = null;
+      const storage = new VaultStorage(document.defaultView?.localStorage ?? null, info.root);
+      const consent = new SyncConsent(storage);
       const active = new SyncController({
         context,
         transport: new IpcVaultSync(bridge.invoke),
-        consent: new SyncConsent(document.defaultView?.localStorage ?? null, info.root),
+        consent,
+        storage,
         show: (text, detail) => {
           status = [text, detail];
           render?.(text, detail);
@@ -104,8 +108,12 @@ export const syncPlugin: CorePlugin = (() => {
         workbench.settingTabs.add(
           new SyncSettingTab(document, {
             loadSetup,
-            isAutomatic: () => active.isAutomatic,
-            setAutomatic: (value) => active.setAutomatic(value),
+            sync: active,
+            consent,
+            storage,
+            vault,
+            invoke: bridge.invoke,
+            closeSettings: () => workbench.settingsDialog?.close(),
           }),
         ),
       );

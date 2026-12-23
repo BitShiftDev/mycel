@@ -93,6 +93,24 @@ describe('SyncSchedule', () => {
     expect(schedule.hasChanges).toBe(true);
   });
 
+  it('hält sich an gewählte Abstände, auch wenn sie sich zwischendurch ändern', () => {
+    const run = vi.fn();
+    const gaps = { min: 60 * 60_000, idle: Infinity };
+    const schedule = new SyncSchedule(run, () => gaps);
+    schedule.start();
+    vi.advanceTimersByTime(24 * 60 * 60_000);
+    expect(run).not.toHaveBeenCalled();
+    schedule.start();
+    schedule.changed();
+    vi.advanceTimersByTime(MIN_GAP_MS * 2);
+    expect(run).not.toHaveBeenCalled();
+    gaps.min = MIN_GAP_MS;
+    schedule.gapsChanged();
+    vi.advanceTimersByTime(0);
+    expect(run).toHaveBeenCalledTimes(1);
+    schedule.stop();
+  });
+
   it('tut nach dem Anhalten nichts mehr', () => {
     const { schedule, run } = setup();
     schedule.changed();

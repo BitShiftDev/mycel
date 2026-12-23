@@ -20,9 +20,15 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   „Notiz (Konflikt, Gerät, Datum)“ daneben, auch bei Bildern, PDFs und anderen Binärdateien.
 - Automatischer Sync: Unter „Einstellungen → Synchronisierung“ lässt sich je Vault und Rechner
   einschalten, dass Mycel beim Öffnen, in Schreibpausen und vor dem Beenden von selbst abgleicht.
-  Während der Arbeit liegen mindestens zehn Minuten zwischen zwei Abgleichen. Ohne Netz holt Mycel
+  Während der Arbeit liegen anfangs mindestens zehn Minuten zwischen zwei Abgleichen. Ohne Netz holt Mycel
   das nach. Beim Beenden wartet es höchstens eine Minute auf den Upload; „Nicht warten“ beendet
   sofort.
+- Mehr in „Einstellungen → Synchronisierung“: Der Tab zeigt den letzten Abgleich, das Repository, was
+  noch nicht hochgeladen ist, offene Konflikte und nicht übertragene Dateien. Dazu kommen Statistiken
+  (Dateien, Speicherplatz, Abgleiche der letzten 30 Tage), die beteiligten Geräte und ein Verlauf, in
+  dem auch gescheiterte Abgleiche mit Grund stehen. Neu einstellbar sind der Abstand während der
+  Arbeit, wie oft Mycel nach fremden Änderungen sieht, das Hochladen vor dem Beenden und der Name des
+  Geräts.
 - Neue Ansicht „Konflikte“: Die Statusleiste zählt Dateien mit zwei Fassungen, ein Klick zeigt beide
   nebeneinander. Einzelne Stellen oder die ganze andere Fassung lassen sich übernehmen, jeweils mit
   „Rückgängig“.

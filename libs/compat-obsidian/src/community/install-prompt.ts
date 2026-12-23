@@ -46,7 +46,7 @@ export function confirmPluginInstall(
     });
     const contentEl = createChild(modalEl, 'div', 'modal-content');
 
-    const factsEl = createChild(contentEl, 'dl', 'mycel-install-facts');
+    const factsEl = createChild(contentEl, 'dl', 'mycel-facts');
     const fact = (label: string, value: string) => {
       createChild(factsEl, 'dt', { text: label });
       createChild(factsEl, 'dd', { text: value });
