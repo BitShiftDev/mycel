@@ -5,7 +5,7 @@ import {
   FileActions,
   FileExplorerView,
   FileOperations,
-  FileVisibilitySettingTab,
+  fileVisibilitySettingTab,
   HeadingRename,
   HeadingRenameSettings,
   focusEditor,
@@ -90,7 +90,7 @@ export const fileExplorerPlugin: CorePlugin = {
     // Welche Dateiformate der Baum außer den unterstützten zeigt (Bauplan 1, Grundsatz 5).
     disposables.add(
       workbench.settingTabs.add(
-        new FileVisibilitySettingTab(
+        fileVisibilitySettingTab(
           workbench.document,
           workbench.fileVisibility,
           vault,

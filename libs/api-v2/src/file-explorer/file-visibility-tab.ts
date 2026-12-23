@@ -1,11 +1,9 @@
 import { t } from '@mycel/i18n';
 import type { Unsubscribe, Vault } from '@mycel/core';
 import { addToggle, createSettingRow } from '../settings/setting-row';
-import type { SettingTabContribution } from '../workbench/workbench';
+import type { SettingTabView } from '../settings/lazy-setting-tab';
 import { extensionLabel, type FileVisibility, type VaultExtension } from './file-visibility';
 import type { HeadingRenameSettings } from './heading-rename';
-
-export const FILE_VISIBILITY_TAB_ID = 'file-explorer';
 
 function report(action: Promise<void>): void {
   action.catch((error: unknown) =>
@@ -14,27 +12,20 @@ function report(action: Promise<void>): void {
 }
 
 /**
- * Tab „Dateibaum“ im Einstellungsdialog: welche Dateiformate der Baum außer den unterstützten
+ * Inhalt des Tabs „Dateibaum“ im Einstellungsdialog: welche Dateiformate der Baum außer den unterstützten
  * zeigt. Die Liste entsteht aus dem, was im Vault liegt, mit der Zahl der Dateien je Format, damit
  * man sieht, was verborgen ist, statt Endungen raten und tippen zu müssen. Wirkt sofort; zeichnet
  * sich neu, solange er sichtbar ist und sich Einstellungen, Plugins oder Dateien ändern.
  */
-export class FileVisibilitySettingTab implements SettingTabContribution {
-  readonly id = FILE_VISIBILITY_TAB_ID;
-  readonly name = t('fileTree.title');
-  readonly group = 'app' as const;
-  readonly containerEl: HTMLElement;
+export class FileVisibilitySettingTab implements SettingTabView {
   private subscriptions: Unsubscribe[] = [];
 
   constructor(
-    document: Document,
+    readonly containerEl: HTMLElement,
     private readonly visibility: FileVisibility,
     private readonly vault: Vault,
     private readonly headings?: HeadingRenameSettings,
-  ) {
-    this.containerEl = document.createElement('div');
-    this.containerEl.className = 'vertical-tab-content mycel-file-explorer-settings';
-  }
+  ) {}
 
   display(): void {
     if (this.subscriptions.length === 0) {

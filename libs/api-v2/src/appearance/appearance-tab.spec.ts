@@ -19,7 +19,12 @@ async function setup(
   await config.load();
   const appearance = new Appearance({ document, adapter, config });
   await appearance.start();
-  const tab = new AppearanceSettingTab(document, appearance, showColorRoles, mascot);
+  const tab = new AppearanceSettingTab(
+    document.createElement('div'),
+    appearance,
+    showColorRoles,
+    mascot,
+  );
   document.body.append(tab.containerEl);
   tab.display();
   return { adapter, appearance, tab };
@@ -139,7 +144,7 @@ describe('AppearanceSettingTab', () => {
     expect(opened).toBe(1);
 
     tab.hide();
-    const plain = new AppearanceSettingTab(document, appearance);
+    const plain = new AppearanceSettingTab(document.createElement('div'), appearance);
     plain.display();
     expect(plain.containerEl.textContent).not.toContain('Farbrollen');
   });

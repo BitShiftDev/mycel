@@ -90,14 +90,13 @@ export { AngularView } from './workspace/angular-view';
 export { PopoutWindows } from './workspace/popout-windows';
 export { Sidedock } from './workspace/sidedock';
 export { OPEN_SETTINGS_COMMAND, settingsPlugin } from './settings/settings-plugin';
+export type { AboutTabOptions, AboutTabUpdates } from './about/about-tab';
+export { AppUpdates, describeUpdateState } from './app-update/app-updates';
 export {
   ABOUT_TAB_ID,
-  AboutSettingTab,
-  type AboutTabOptions,
-  type AboutTabUpdates,
-} from './about/about-tab';
-export { AppUpdates, describeUpdateState } from './app-update/app-updates';
-export { issueReportPlugin, REPORT_ISSUE_COMMAND } from './issue-report/issue-report-plugin';
+  issueReportPlugin,
+  REPORT_ISSUE_COMMAND,
+} from './issue-report/issue-report-plugin';
 export {
   SPELLCHECK_BRIDGE,
   type SpellcheckBridge,

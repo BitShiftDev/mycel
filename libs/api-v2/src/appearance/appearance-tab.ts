@@ -16,14 +16,12 @@ import {
   addToggle,
   createSettingRow,
 } from '../settings/setting-row';
-import type { SettingTabContribution } from '../workbench/workbench';
+import type { SettingTabView } from '../settings/lazy-setting-tab';
 import type { Appearance, FontKind } from './appearance';
 import { ColorThemeEditor } from './color-theme-editor';
 import type { LanguageRow } from './language-row';
 import type { ProfileRow } from './profile-row';
 import { PRESET_THEMES, type PresetTheme } from './preset-themes';
-
-export const APPEARANCE_TAB_ID = 'appearance';
 
 const DESIGNS: readonly (readonly [AppDesign, string])[] = [
   ['mycel', t('appearance.designMycel')],
@@ -57,21 +55,18 @@ function report(action: Promise<void>): void {
 }
 
 /**
- * Tab „Darstellung“ im Einstellungsdialog (Bauplan 5, P3): Oberfläche, Farbschema, Akzentfarbe,
+ * Inhalt des Tabs „Darstellung“ im Einstellungsdialog (Bauplan 5, P3): Oberfläche, Farbschema, Akzentfarbe,
  * Schriften, Theme, eigene Farbthemes und CSS-Snippets. Reines DOM mit den Strukturklassen der
  * Einstellungen; zeichnet sich neu, solange er sichtbar ist und sich die Darstellung ändert.
+ * Lädt erst beim ersten Öffnen nach (siehe `lazy-appearance-tab.ts`).
  */
-export class AppearanceSettingTab implements SettingTabContribution {
-  readonly id = APPEARANCE_TAB_ID;
-  readonly name = t('appearance.title');
-  readonly group = 'app' as const;
-  readonly containerEl: HTMLElement;
+export class AppearanceSettingTab implements SettingTabView {
   private subscription: Disposable | null = null;
   /** Offener Editor eines eigenen Farbthemes; er steht dann anstelle der Einstellungen. */
   private editor: ColorThemeEditor | null = null;
 
   constructor(
-    document: Document,
+    readonly containerEl: HTMLElement,
     private readonly appearance: Appearance,
     /** Öffnet die Vorschauseite der Farbrollen; ohne sie fehlt die Zeile im Tab. */
     private readonly showColorRoles: (() => void) | null = null,
@@ -84,10 +79,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
     private readonly language: LanguageRow | null = null,
     /** Zeile „Profil“; ohne sie fehlt sie im Tab. */
     private readonly profile: ProfileRow | null = null,
-  ) {
-    this.containerEl = document.createElement('div');
-    this.containerEl.className = 'vertical-tab-content mycel-appearance-settings';
-  }
+  ) {}
 
   display(): void {
     // Immer bei der Übersicht beginnen; auch die Suche liest die Zeilen hier ab.
