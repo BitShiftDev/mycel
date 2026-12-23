@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Emitter, type Unsubscribe } from '../events/emitter';
 import {
   DEFAULT_DOCK_SIZE,
@@ -386,7 +387,9 @@ export class WorkspaceLayout {
    */
   setSizes(split: LayoutSplit, sizes: readonly number[]): void {
     if (sizes.length !== split.children.length) {
-      throw new Error(`Teilung "${split.id}" hat ${split.children.length} Kinder.`);
+      throw new Error(
+        t('internalErrors.splitChildren', { id: split.id, children: split.children.length }),
+      );
     }
     const valid = sizes.map((size) => (Number.isFinite(size) && size > 0 ? size : MIN_SIZE));
     const total = valid.reduce((sum, size) => sum + size, 0);
@@ -435,7 +438,8 @@ export class WorkspaceLayout {
   /** Hängt einen freien Tab in eine Tab-Gruppe; er wird dort sichtbar, aber nicht aktiv. */
   adoptLeaf(leaf: LayoutLeaf, target: LayoutTabs, index = target.children.length): void {
     this.checkKnownTabs(target);
-    if (this.getLeafById(leaf.id)) throw new Error(`Tab "${leaf.id}" hängt schon im Layout.`);
+    if (this.getLeafById(leaf.id))
+      throw new Error(t('internalErrors.tabAlreadyInLayout', { id: leaf.id }));
     this.insertLeaf(leaf, target, index);
     this.events.emit({ type: 'leaf-added', leaf });
     this.changed();
@@ -756,12 +760,13 @@ export class WorkspaceLayout {
   }
 
   private checkKnown(leaf: LayoutLeaf): void {
-    if (!this.leaves().includes(leaf)) throw new Error(`Tab "${leaf.id}" gehört nicht zum Layout.`);
+    if (!this.leaves().includes(leaf))
+      throw new Error(t('internalErrors.tabNotInLayout', { id: leaf.id }));
   }
 
   private checkKnownTabs(tabs: LayoutTabs): void {
     if (this.findNode(tabs.id) !== tabs) {
-      throw new Error(`Tab-Gruppe "${tabs.id}" gehört nicht zum Layout.`);
+      throw new Error(t('internalErrors.tabGroupNotInLayout', { id: tabs.id }));
     }
   }
 

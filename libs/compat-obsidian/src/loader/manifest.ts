@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { PluginManifest } from '../api/plugin';
 
 export class PluginManifestError extends Error {
@@ -21,7 +22,7 @@ export function isSafePluginId(id: string): boolean {
 function requireString(record: Record<string, unknown>, key: string, source: string): string {
   const value = record[key];
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new PluginManifestError(source, `Feld "${key}" fehlt oder ist leer.`);
+    throw new PluginManifestError(source, t('pluginLoading.fieldMissing', { field: key }));
   }
   return value;
 }
@@ -44,15 +45,19 @@ export function parseManifest(json: string, source: string): PluginManifest {
   try {
     value = JSON.parse(json);
   } catch (error) {
-    throw new PluginManifestError(source, `kein gültiges JSON (${String(error)}).`);
+    throw new PluginManifestError(
+      source,
+      t('pluginLoading.invalidJson', { reason: String(error) }),
+    );
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new PluginManifestError(source, 'erwartet ein JSON-Objekt.');
+    throw new PluginManifestError(source, t('pluginLoading.expectsObject'));
   }
   const record = value as Record<string, unknown>;
 
   const id = requireString(record, 'id', source);
-  if (!isSafePluginId(id)) throw new PluginManifestError(source, `ungültige ID "${id}".`);
+  if (!isSafePluginId(id))
+    throw new PluginManifestError(source, t('pluginLoading.invalidId', { id }));
 
   // Unbekannte Felder bleiben: Das Plugin bekommt sein ganzes Manifest, und manche führen dort
   // eigene Angaben (Media Extended: `versions`).
@@ -76,10 +81,13 @@ export function parseEnabledPlugins(json: string, source: string): string[] {
   try {
     value = JSON.parse(json);
   } catch (error) {
-    throw new PluginManifestError(source, `kein gültiges JSON (${String(error)}).`);
+    throw new PluginManifestError(
+      source,
+      t('pluginLoading.invalidJson', { reason: String(error) }),
+    );
   }
   if (!Array.isArray(value) || !value.every((id) => typeof id === 'string')) {
-    throw new PluginManifestError(source, 'erwartet eine Liste von Plugin-IDs.');
+    throw new PluginManifestError(source, t('pluginLoading.expectsIds'));
   }
   return [...new Set(value)];
 }

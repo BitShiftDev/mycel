@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Vault } from '../vault/vault';
 import type { SyncConflict, SyncSkipped, SyncStepOptions, VaultSyncTransport } from './vault-sync';
 
@@ -67,8 +68,5 @@ export async function syncVault(
       };
     }
   }
-  throw new Error(
-    'Andere Geräte laden gerade ständig Änderungen hoch. Hier ist alles gesichert; ' +
-      'synchronisiere in ein paar Minuten noch einmal.',
-  );
+  throw new Error(t('git.othersBusy'));
 }

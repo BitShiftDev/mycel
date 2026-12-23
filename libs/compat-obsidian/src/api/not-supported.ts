@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Ein Teil der Obsidian-API, den Mycel noch nicht umsetzt.
  *
@@ -6,7 +8,7 @@
  */
 export class NotSupportedError extends Error {
   constructor(readonly symbol: string) {
-    super(`"${symbol}" wird von Mycel noch nicht unterstützt.`);
+    super(t('pluginErrors.notSupported', { symbol }));
     this.name = 'NotSupportedError';
   }
 }

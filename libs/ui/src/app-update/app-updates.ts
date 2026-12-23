@@ -1,3 +1,4 @@
+import { formatDate, formatTime, t } from '@mycel/i18n';
 import { DOCUMENT, inject, Service } from '@angular/core';
 import { showNotice, type NoticeHandle, type NoticeOptions } from '@mycel/api-v2';
 import {
@@ -17,17 +18,9 @@ import {
 } from '@mycel/core';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
 
-function formatDate(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} um ${pad(date.getHours())}:${pad(date.getMinutes())} Uhr`;
-}
-
 /** Unter Windows installiert ein Programm ohne Fenster; ohne diesen Satz wirkt Mycel abgestürzt. */
 function describePause(install: { readonly installsAfterExit: boolean }): string {
-  return install.installsAfterExit
-    ? ' Das Installieren kann ein paar Minuten dauern, so lange bleibt Mycel geschlossen.'
-    : '';
+  return install.installsAfterExit ? ` ${t('updates.installPause')}` : '';
 }
 
 /** Ein Satz zum Stand für den Tab „Über Mycel“. */
@@ -35,14 +28,16 @@ export function describeUpdateState(state: UpdateState): string {
   const { install } = state;
   switch (install.phase) {
     case 'checking':
-      return 'Mycel prüft die Signatur der neuen Version …';
+      return t('updates.verifying');
     case 'downloading':
-      return `Mycel lädt Version ${install.version}: ${Math.floor(install.received / 1024 / 1024)} von ${formatMegabytes(install.total)}. Du kannst weiterarbeiten.`;
+      return t('updates.downloading', {
+        version: install.version,
+        received: Math.floor(install.received / 1024 / 1024),
+        total: formatMegabytes(install.total),
+      });
     case 'ready':
-      return `Version ${install.version} ist geladen und geprüft. ${
-        install.onQuit
-          ? 'Mycel installiert sie beim Beenden.'
-          : 'Vor dem Neustart sichert Mycel deine Notizen.'
+      return `${t('updates.ready', { version: install.version })} ${
+        install.onQuit ? t('updates.installsOnQuit') : t('updates.savesBeforeRestart')
       }${describePause(install)}`;
   }
   const parts: string[] = [];
@@ -50,21 +45,24 @@ export function describeUpdateState(state: UpdateState): string {
     parts.push(describeUpdateInstallError(install.error));
   }
   if (state.available) {
+    const { version, prerelease, signature } = state.available;
+    const versions = { version, current: state.current };
     parts.push(
-      `Version ${state.available.version} ist erschienen${state.available.prerelease ? ' (Vorabversion)' : ''}; du nutzt ${state.current}.`,
-      state.available.signature === 'valid'
-        ? 'Ihre Signatur ist gültig.'
-        : 'Sie ist nicht signiert, Mycel kann ihre Echtheit nicht prüfen.',
+      prerelease ? t('updates.availablePrerelease', versions) : t('updates.available', versions),
+      signature === 'valid' ? t('updates.signed') : t('updates.unsigned'),
     );
   }
   if (state.rejected) parts.push(describeRejectedUpdate(state.rejected));
   if (state.error) parts.push(describeUpdateCheckError(state.error));
   else if (!state.available && !state.rejected && state.lastCheck !== null)
-    parts.push('Mycel ist aktuell.');
+    parts.push(t('updates.upToDate'));
   parts.push(
     state.lastCheck === null
-      ? 'Bisher nicht gesucht.'
-      : `Zuletzt gesucht am ${formatDate(state.lastCheck)}.`,
+      ? t('updates.neverChecked')
+      : t('updates.lastChecked', {
+          date: formatDate(state.lastCheck, { dateStyle: 'medium' }),
+          time: formatTime(state.lastCheck),
+        }),
   );
   return parts.join(' ');
 }
@@ -150,29 +148,29 @@ export class AppUpdates {
     const { available } = state;
     const openRelease = () => this.openRelease(available.url);
     // Bleibt bis zum Klick stehen: Er kommt je Version nur einmal.
-    this.replaceNotice(`Mycel ${available.version} ist erschienen. Du nutzt ${state.current}.`, {
-      duration: 0,
-      mascot: 'schaut',
-      ...(canDownloadUpdate(state)
-        ? {
-            action: {
-              label: `Herunterladen (${formatMegabytes(state.available.size)})`,
-              run: () => void this.downloadFromNotice(),
-            },
-            secondaryAction: { label: 'Was ist neu', run: openRelease, keepOpen: true },
-          }
-        : { action: { label: 'Release ansehen', run: openRelease } }),
-    });
+    this.replaceNotice(
+      t('updates.released', { version: available.version, current: state.current }),
+      {
+        duration: 0,
+        mascot: 'schaut',
+        ...(canDownloadUpdate(state)
+          ? {
+              action: {
+                label: t('about.downloadSize', { size: formatMegabytes(state.available.size) }),
+                run: () => void this.downloadFromNotice(),
+              },
+              secondaryAction: { label: t('about.whatsNew'), run: openRelease, keepOpen: true },
+            }
+          : { action: { label: t('about.viewRelease'), run: openRelease } }),
+      },
+    );
     await this.call(UPDATE_CHANNELS.markNotified, available.version);
   }
 
   private async downloadFromNotice(): Promise<void> {
     const state = await this.download();
     if (state?.install.phase !== 'checking' && state?.install.phase !== 'downloading') return;
-    this.replaceNotice(
-      'Mycel lädt die neue Version. Den Fortschritt siehst du unter Einstellungen → Über Mycel.',
-      { mascot: 'denkt' },
-    );
+    this.replaceNotice(t('updates.downloadStarted'), { mascot: 'denkt' });
   }
 
   /** Neuer Stand aus dem Main-Prozess: an den Tab weiterreichen und Übergänge als Hinweis zeigen. */
@@ -199,13 +197,13 @@ export class AppUpdates {
     readonly version: string;
     readonly installsAfterExit: boolean;
   }): void {
-    const text = `Mycel ${install.version} ist geladen und geprüft.${describePause(install)}`;
+    const text = `${t('updates.downloaded', { version: install.version })}${describePause(install)}`;
     this.replaceNotice(text, {
       duration: 0,
       mascot: 'freude',
-      action: { label: 'Neu starten und aktualisieren', run: () => void this.installNow() },
+      action: { label: t('about.restartAndUpdate'), run: () => void this.installNow() },
       secondaryAction: {
-        label: 'Beim Beenden aktualisieren',
+        label: t('about.updateOnQuit'),
         run: () => void this.installOnQuit(),
       },
     });
@@ -215,18 +213,18 @@ export class AppUpdates {
   private async reportOutcome(): Promise<void> {
     const outcome = parseUpdateOutcome(await this.invoke(UPDATE_CHANNELS.started));
     if (outcome?.kind === 'updated') {
-      this.replaceNotice(`Mycel ist jetzt auf Version ${outcome.version}.`, {
+      this.replaceNotice(t('updates.updated', { version: outcome.version }), {
         duration: 0,
         mascot: 'freude',
         action: {
-          label: 'Was ist neu',
+          label: t('about.whatsNew'),
           run: () => this.openRelease(releasePageUrl(outcome.version)),
         },
       });
     } else if (outcome?.kind === 'failed') {
       showNotice(
         this.document,
-        `Mycel läuft weiter mit der bisherigen Version. ${describeUpdateInstallError(outcome.error)}`,
+        t('updates.notUpdated', { reason: describeUpdateInstallError(outcome.error) }),
         { duration: 0, mascot: 'traurig' },
       );
     }

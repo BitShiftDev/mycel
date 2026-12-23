@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Ein Ordner auf der Festplatte und was im Bericht an seiner Stelle steht. */
 export interface RedactedFolder {
   readonly path: string;
@@ -57,6 +59,7 @@ const PRIVATE_EXTENSIONS = [
 const MIN_NAME_LENGTH = 3;
 
 const NAME_CHAR = String.raw`[\p{L}\p{N}_]`;
+// check:texts Daten: Zeichen, an denen ein Pfad endet.
 const PATH_STOP = String.raw`\s'"„“”‚‘’()<>:*?|`;
 
 const POSIX_FOLDERS = new RegExp(
@@ -103,17 +106,19 @@ function fileCandidates(files: readonly string[]): Map<string, string> {
   for (const path of files) {
     const name = path.slice(path.lastIndexOf('/') + 1);
     const extension = extensionOf(name);
-    const replacement = extension ? `<Datei>.${extension}` : '<Datei>';
+    const replacement = extension
+      ? `${t('issueReport.hiddenFile')}.${extension}`
+      : t('issueReport.hiddenFile');
     candidates.set(path, replacement);
     candidates.set(name, replacement);
     for (const folder of path.split('/').slice(0, -1)) {
       if (folder.trim().length >= MIN_NAME_LENGTH && !candidates.has(folder)) {
-        candidates.set(folder, '<Ordner>');
+        candidates.set(folder, t('issueReport.hiddenFolder'));
       }
     }
     const stem = extension ? name.slice(0, -(extension.length + 1)) : name;
     if (stem.trim().length >= MIN_NAME_LENGTH && !candidates.has(stem)) {
-      candidates.set(stem, '<Name>');
+      candidates.set(stem, t('issueReport.hiddenName'));
     }
   }
   return candidates;
@@ -162,5 +167,9 @@ export function redactPrivate(text: string, options: RedactOptions = {}): string
   result = result.replace(WINDOWS_FOLDERS, (_match, before: string, root: string) => {
     return `${before}${root}…\\`;
   });
-  return result.replace(PRIVATE_FILE_NAMES, (_match, extension: string) => `<Datei>.${extension}`);
+  const hidden = t('issueReport.hiddenFile');
+  return result.replace(
+    PRIVATE_FILE_NAMES,
+    (_match, extension: string) => `${hidden}.${extension}`,
+  );
 }

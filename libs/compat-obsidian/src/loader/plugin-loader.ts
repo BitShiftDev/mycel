@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
 import { loadComponentAsync } from '../api/component';
@@ -30,7 +31,7 @@ export class PluginLoadError extends Error {
     message: string,
     options?: { cause?: unknown },
   ) {
-    super(`Plugin "${pluginId}" konnte nicht geladen werden: ${message}`, options);
+    super(t('pluginLoading.failed', { id: pluginId, reason: message }), options);
     this.name = 'PluginLoadError';
   }
 }
@@ -38,7 +39,7 @@ export class PluginLoadError extends Error {
 /** Das Plugin wurde entladen, bevor sein `onload()` fertig war. */
 export class PluginLoadCancelledError extends PluginLoadError {
   constructor(pluginId: string) {
-    super(pluginId, 'wurde während des Ladens entladen.');
+    super(pluginId, t('pluginLoading.cancelled'));
     this.name = 'PluginLoadCancelledError';
   }
 }
@@ -122,7 +123,8 @@ export class PluginLoader {
    *   {@link loadingIds} und lässt sich entladen.
    */
   async load(folder: string, onOnloadStart?: () => void): Promise<Plugin> {
-    if (!isSafePluginId(folder)) throw new PluginLoadError(folder, 'ungültiger Ordnername.');
+    if (!isSafePluginId(folder))
+      throw new PluginLoadError(folder, t('pluginLoading.invalidFolder'));
     const { vault, document, appearance } = workbenchOf(this.options.app);
     const dir = `${this.configDir}/plugins/${folder}`;
 
@@ -131,12 +133,16 @@ export class PluginLoader {
     if (compareVersions(manifest.minAppVersion, COMPAT_API_VERSION) > 0) {
       throw new PluginLoadError(
         manifest.id,
-        `benötigt API ${manifest.minAppVersion}, Mycel entspricht API ${COMPAT_API_VERSION}.`,
+        t('pluginLoading.needsApi', {
+          needed: manifest.minAppVersion,
+          provided: COMPAT_API_VERSION,
+        }),
       );
     }
 
     const mainPath = `${dir}/main.js`;
-    if (!(await vault.stat(mainPath))) throw new PluginLoadError(manifest.id, 'main.js fehlt.');
+    if (!(await vault.stat(mainPath)))
+      throw new PluginLoadError(manifest.id, t('pluginLoading.fileMissing', { file: 'main.js' }));
     const source = await vault.read(mainPath);
     const PluginClass = this.evaluate(manifest, source);
 
@@ -144,9 +150,16 @@ export class PluginLoader {
     try {
       plugin = new PluginClass(this.options.app, manifest);
     } catch (error) {
-      throw new PluginLoadError(manifest.id, `Konstruktor warf: ${String(error)}`, {
-        cause: error,
-      });
+      throw new PluginLoadError(
+        manifest.id,
+        t('pluginLoading.threw', {
+          place: t('pluginLoading.constructorName'),
+          reason: String(error),
+        }),
+        {
+          cause: error,
+        },
+      );
     }
 
     const stylesPath = `${dir}/styles.css`;
@@ -170,7 +183,11 @@ export class PluginLoader {
       if (this.loading.get(manifest.id) !== entry) throw new PluginLoadCancelledError(manifest.id);
       this.loading.delete(manifest.id);
       styleEl?.remove();
-      throw new PluginLoadError(manifest.id, `onload() warf: ${String(error)}`, { cause: error });
+      throw new PluginLoadError(
+        manifest.id,
+        t('pluginLoading.threw', { place: 'onload()', reason: String(error) }),
+        { cause: error },
+      );
     }
     if (this.loading.get(manifest.id) !== entry) throw new PluginLoadCancelledError(manifest.id);
     this.loading.delete(manifest.id);
@@ -219,14 +236,15 @@ export class PluginLoader {
   }
 
   private checkNotLoaded(id: string): void {
-    if (this.loaded.has(id)) throw new PluginLoadError(id, 'ist bereits geladen.');
-    if (this.loading.has(id)) throw new PluginLoadError(id, 'lädt bereits.');
+    if (this.loaded.has(id)) throw new PluginLoadError(id, t('pluginLoading.alreadyLoaded'));
+    if (this.loading.has(id)) throw new PluginLoadError(id, t('pluginLoading.alreadyLoading'));
   }
 
   private async readManifest(folder: string, dir: string): Promise<PluginManifest> {
     const { vault } = workbenchOf(this.options.app);
     const path = `${dir}/manifest.json`;
-    if (!(await vault.stat(path))) throw new PluginLoadError(folder, 'manifest.json fehlt.');
+    if (!(await vault.stat(path)))
+      throw new PluginLoadError(folder, t('pluginLoading.fileMissing', { file: 'manifest.json' }));
     try {
       return { ...parseManifest(await vault.read(path), path), dir };
     } catch (error) {
@@ -249,14 +267,18 @@ export class PluginLoader {
     try {
       exports = evaluateCommonJs(source, require, `plugin:${manifest.id}/main.js`);
     } catch (error) {
-      throw new PluginLoadError(manifest.id, `main.js warf: ${String(error)}`, { cause: error });
+      throw new PluginLoadError(
+        manifest.id,
+        t('pluginLoading.threw', { place: 'main.js', reason: String(error) }),
+        { cause: error },
+      );
     }
 
     // esbuild legt den Default-Export unter `default` ab; ältere Bundles exportieren direkt.
     const candidate =
       typeof exports === 'function' ? exports : (exports as { default?: unknown } | null)?.default;
     if (typeof candidate !== 'function' || !(candidate.prototype instanceof Plugin)) {
-      throw new PluginLoadError(manifest.id, 'main.js exportiert keine Unterklasse von Plugin.');
+      throw new PluginLoadError(manifest.id, t('pluginLoading.noPluginClass'));
     }
     return candidate as new (app: App, manifest: PluginManifest) => Plugin;
   }

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { ModalFrame, type Workbench } from '@mycel/api-v2';
 import { describeError, type SyncProbe, type VaultSyncSetup } from '@mycel/core';
 
@@ -72,7 +73,7 @@ class StepDialog<T> {
       }),
     );
     const buttons = actions.map((action, index) => this.button(action, index === 0));
-    const cancel = this.button({ label: 'Abbrechen', run: () => this.finish(null) }, false);
+    const cancel = this.button({ label: t('common.cancel'), run: () => this.finish(null) }, false);
     this.buttonsEl.replaceChildren(...buttons, cancel);
     (this.contentEl.querySelector('input') ?? buttons[0] ?? cancel).focus();
   }
@@ -148,14 +149,11 @@ async function showLogin<T>(
   const codeEl = dialog.element('p', 'mycel-sync-setup-code');
   codeEl.textContent = userCode;
   dialog.show(
-    'Bei GitHub anmelden',
-    [
-      'Gib diesen Code auf GitHub ein und bestätige dort. Mycel macht danach von selbst weiter.',
-      codeEl,
-    ],
+    t('syncSetup.signIn'),
+    [t('syncSetup.enterCode'), codeEl],
     [
       {
-        label: 'Code kopieren und GitHub öffnen',
+        label: t('syncSetup.copyCode'),
         run: async () => {
           // Ohne Zugriff auf die Zwischenablage tippt man den Code ab.
           await dialog.copy(userCode).catch(() => undefined);
@@ -169,12 +167,12 @@ async function showLogin<T>(
   } catch (error) {
     if (!dialog.isOpen) return;
     dialog.show(
-      'Bei GitHub anmelden',
-      ['Die Anmeldung ist nicht fertig geworden.'],
+      t('syncSetup.signIn'),
+      [t('syncSetup.signInUnfinished')],
       [
         {
-          label: 'Neuen Code anfordern',
-          busyLabel: 'Wird angefordert …',
+          label: t('syncSetup.newCode'),
+          busyLabel: t('syncSetup.requesting'),
           run: () => showLogin(dialog, setup, onSuccess),
         },
       ],
@@ -187,12 +185,12 @@ async function showLogin<T>(
 export async function signInToGitHub(host: DialogHost, setup: VaultSyncSetup): Promise<boolean> {
   const dialog = new StepDialog<true>(host);
   const begin = () => showLogin(dialog, setup, () => dialog.finish(true));
-  dialog.show('Bei GitHub anmelden', ['Mycel fragt bei GitHub einen Code an …'], []);
+  dialog.show(t('syncSetup.signIn'), [t('syncSetup.requestingCode')], []);
   begin().catch((error: unknown) => {
     dialog.show(
-      'Bei GitHub anmelden',
-      ['Mycel hat keinen Code bekommen.'],
-      [{ label: 'Erneut versuchen', busyLabel: 'Wird angefordert …', run: begin }],
+      t('syncSetup.signIn'),
+      [t('syncSetup.noCode')],
+      [{ label: t('common.retry'), busyLabel: t('syncSetup.requesting'), run: begin }],
     );
     dialog.fail(error);
   });
@@ -220,8 +218,8 @@ export async function openSyncSetup(
     inputEl.type = 'text';
     inputEl.spellcheck = false;
     inputEl.value = input;
-    inputEl.placeholder = 'https://github.com/name/notizen';
-    inputEl.setAttribute('aria-label', 'Adresse des Repositorys');
+    inputEl.placeholder = t('syncSetup.addressExample');
+    inputEl.setAttribute('aria-label', t('syncSetup.address'));
     inputEl.addEventListener('input', () => (input = inputEl.value));
     inputEl.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.isComposing) dialog.submit();
@@ -230,14 +228,14 @@ export async function openSyncSetup(
     const name = vaultName.trim().replace(/[^\w.-]+/g, '-');
     const query = new URLSearchParams({ name, visibility: 'private' });
     hintEl.append(
-      'Noch keins? ',
-      dialog.link('Privates Repository auf GitHub anlegen', `https://github.com/new?${query}`),
-      '. Lass es dort leer, also ohne README.',
+      `${t('syncSetup.noneYet')} `,
+      dialog.link(t('syncSetup.createRepository'), `https://github.com/new?${query}`),
+      `. ${t('syncSetup.leaveEmpty')}`,
     );
     dialog.show(
-      'Vault verbinden',
-      ['Mit welchem Git-Repository soll sich dieser Vault abgleichen?', inputEl, hintEl],
-      [{ label: 'Weiter', busyLabel: 'Wird geprüft …', run: check }],
+      t('syncSetup.connect'),
+      [t('syncSetup.whichRepository'), inputEl, hintEl],
+      [{ label: t('syncSetup.next'), busyLabel: t('syncSetup.checking'), run: check }],
     );
   };
 
@@ -251,7 +249,7 @@ export async function openSyncSetup(
 
   /** Nach der Anmeldung gibt es keinen Knopf, unter dem ein Fehler stünde. */
   const checkAgain = async () => {
-    dialog.show('Vault verbinden', ['Mycel prüft das Repository …'], []);
+    dialog.show(t('syncSetup.connect'), [t('syncSetup.checkingRepository')], []);
     try {
       await check();
     } catch (error) {
@@ -263,36 +261,28 @@ export async function openSyncSetup(
 
   const showAccess = ({ repo, grantUrl }: Extract<SyncProbe, { status: 'access' }>) =>
     dialog.show(
-      'Zugriff freigeben',
+      t('syncSetup.grantAccess'),
+      [t('syncSetup.grantAccessHint', { repo })],
       [
-        `Mycel darf „${repo}“ noch nicht öffnen. Wähle auf GitHub „Only select repositories“ und ` +
-          'dort dieses Repository. Gibt es das Repository nicht, brich ab und prüfe die Adresse.',
-      ],
-      [
-        { label: 'Auf GitHub freigeben', run: () => dialog.browse(grantUrl) },
-        { label: 'Erneut prüfen', busyLabel: 'Wird geprüft …', run: check },
+        { label: t('syncSetup.grantOnGitHub'), run: () => dialog.browse(grantUrl) },
+        { label: t('syncSetup.checkAgain'), busyLabel: t('syncSetup.checking'), run: check },
       ],
     );
 
   const showSummary = ({ address, branch }: Extract<SyncProbe, { status: 'ready' }>) => {
     const addressEl = dialog.element('p', 'mycel-sync-setup-target');
-    addressEl.textContent = branch === null ? address : `${address} (Branch „${branch}“)`;
+    addressEl.textContent = branch === null ? address : t('syncSetup.target', { address, branch });
     dialog.show(
-      branch === null ? 'Vault hochladen?' : 'Vault zusammenführen?',
+      branch === null ? t('syncSetup.uploadTitle') : t('syncSetup.mergeTitle'),
       [
         addressEl,
-        branch === null
-          ? 'Das Repository ist leer. Mycel lädt alle Dateien dieses Vaults dorthin hoch.'
-          : 'Im Repository liegen schon Dateien. Mycel holt sie in diesen Vault und lädt hoch, was ' +
-            'nur hier liegt. Gleichnamige Dateien mit anderem Inhalt bleiben beide: deine Fassung ' +
-            'an ihrem Platz, die andere als „(Konflikt, …)“ daneben.',
-        'Was in .gitignore steht, bleibt hier. Wer das Repository öffnen darf, kann deine Notizen ' +
-          'lesen; nimm deshalb ein privates.',
+        branch === null ? t('syncSetup.uploadText') : t('syncSetup.mergeText'),
+        t('syncSetup.privacy'),
       ],
       [
         {
-          label: 'Verbinden und synchronisieren',
-          busyLabel: 'Wird verbunden …',
+          label: t('syncSetup.connectAndSync'),
+          busyLabel: t('syncSetup.connecting'),
           run: async () => {
             await setup.connect(address);
             dialog.finish(address);

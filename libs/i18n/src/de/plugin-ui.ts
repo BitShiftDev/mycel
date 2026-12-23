@@ -6,6 +6,7 @@ export const pluginUi = {
   needsAttention: 'Braucht Aufmerksamkeit',
   pageFailed: 'Diese Seite konnte nicht angezeigt werden: {{reason}}',
   settingFailed: 'Diese Einstellung konnte nicht angezeigt werden: {{reason}}',
+  vaultRoot: '/ (Vault-Stamm)',
   move: 'Verschieben: ziehen oder Pfeiltasten',
   chooseSecret: 'Geheimnis auswählen',
   newSecret: 'Neu …',

@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Brücke zu den Teilen des Main-Prozesses, die Plugins über `window.electron.remote` erreichen
  * (Bauplan 5, P5; Bauplan 6.2, Stufe 3). Electron selbst liefert `remote` nicht mehr mit.
@@ -62,12 +64,12 @@ export function parseRemoteCall(value: unknown): RemoteCall {
   const input = (value ?? {}) as Partial<Record<keyof RemoteCall, unknown>>;
   const { target, method, args } = input;
   if (typeof target !== 'string' || !Object.hasOwn(REMOTE_METHODS, target)) {
-    throw new Error(`Unbekanntes Ziel: ${String(target)}`);
+    throw new Error(t('internalErrors.unknownTarget', { target: String(target) }));
   }
   const allowed: readonly string[] = REMOTE_METHODS[target as RemoteTarget];
   if (typeof method !== 'string' || !allowed.includes(method)) {
-    throw new Error(`"${target}.${String(method)}" stellt Mycel nicht bereit.`);
+    throw new Error(t('internalErrors.methodNotProvided', { target, method: String(method) }));
   }
-  if (!Array.isArray(args)) throw new Error('Argumente fehlen.');
+  if (!Array.isArray(args)) throw new Error(t('internalErrors.argumentsMissing'));
   return { target: target as RemoteTarget, method, args };
 }

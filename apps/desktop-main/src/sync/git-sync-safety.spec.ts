@@ -1,4 +1,4 @@
-import { SYNC_STALE_LOCK } from '@mycel/core';
+import { staleLockMessage } from '@mycel/core';
 import { execFileSync } from 'node:child_process';
 import {
   appendFile,
@@ -93,7 +93,7 @@ describe('GitSync: Schutz vor Verlust', { timeout: 60_000 }, () => {
 
     const old = new Date(Date.now() - STALE_LOCK_MS - 60_000);
     await utimes(lock, old, old);
-    await expect(laptop.run()).rejects.toThrow(SYNC_STALE_LOCK);
+    await expect(laptop.run()).rejects.toThrow(staleLockMessage());
     await laptop.sync.unlock();
     await expect(stat(lock)).rejects.toThrow('ENOENT');
     expect(await laptop.run()).toMatchObject({ sent: 1 });

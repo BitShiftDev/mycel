@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { describeSystem, PROJECT_URL, type AppInfo } from '../app-info/app-info';
 import type { ErrorLogEntry } from './error-log';
 import { redactPrivate, type RedactOptions } from './redact';
@@ -7,15 +8,14 @@ export type IssueKind = 'bug' | 'plugin' | 'feature';
 
 export interface IssueKindInfo {
   readonly kind: IssueKind;
-  readonly label: string;
   /** Dateiname des Formulars unter `.github/ISSUE_TEMPLATE/`. */
   readonly template: string;
 }
 
 export const ISSUE_KINDS: readonly IssueKindInfo[] = [
-  { kind: 'bug', label: 'Fehler in Mycel', template: 'bug.yml' },
-  { kind: 'plugin', label: 'Ein Community-Plugin läuft nicht', template: 'plugin.yml' },
-  { kind: 'feature', label: 'Wunsch oder Vorschlag', template: 'feature.yml' },
+  { kind: 'bug', template: 'bug.yml' },
+  { kind: 'plugin', template: 'plugin.yml' },
+  { kind: 'feature', template: 'feature.yml' },
 ];
 
 /** Ein aktiviertes Community-Plugin, wie es im Bericht steht. */
@@ -56,6 +56,11 @@ export interface IssueReportData extends IssueReportSection {
   readonly pluginId?: string;
 }
 
+/** Beschriftung in der Auswahl des Dialogs. */
+export function issueKindLabel(kind: IssueKind): string {
+  return t(`issueReport.${kind}`);
+}
+
 export function issueKindInfo(kind: IssueKind): IssueKindInfo {
   return ISSUE_KINDS.find((info) => info.kind === kind) ?? ISSUE_KINDS[0]!;
 }
@@ -74,10 +79,10 @@ function timeOf(entry: ErrorLogEntry): string {
 }
 
 function pluginState(plugin: IssueReportPlugin, restricted: boolean): string {
-  if (plugin.error) return 'Fehler';
-  if (plugin.loading) return 'startet noch';
-  if (plugin.loaded) return 'geladen';
-  return restricted ? 'eingeschränkter Modus' : 'nicht geladen';
+  if (plugin.error) return t('issueReport.stateError');
+  if (plugin.loading) return t('issueReport.stateStarting');
+  if (plugin.loaded) return t('issueReport.stateLoaded');
+  return restricted ? t('issueReport.stateRestricted') : t('issueReport.stateNotLoaded');
 }
 
 /** Verhindert, dass Text aus Meldungen den Codeblock im Bericht beendet. */
@@ -91,26 +96,26 @@ function tableCell(text: string): string {
 
 function environment(data: IssueReportData): string[] {
   const { app } = data;
-  const lines = ['### Umgebung', ''];
+  const lines = [`### ${t('issueReport.environment')}`, ''];
   if (app) {
     lines.push(`- ${app.name} ${app.version}`);
     lines.push(`- Electron ${app.electron} (Chromium ${app.chrome}, Node ${app.node})`);
-    lines.push(`- System: ${describeSystem(app)}`);
+    lines.push(`- ${t('issueReport.system', { system: describeSystem(app) })}`);
   } else {
-    lines.push('- Version: unbekannt (Main-Prozess antwortet nicht)');
+    lines.push(`- ${t('issueReport.versionUnknown')}`);
   }
-  if (data.compatVersion) lines.push(`- Kompatibel mit der Plugin-API ${data.compatVersion}`);
+  if (data.compatVersion)
+    lines.push(`- ${t('issueReport.compatible', { version: data.compatVersion })}`);
   if (data.vaultFiles === null) {
-    lines.push('- Kein Vault geöffnet');
+    lines.push(`- ${t('issueReport.noVault')}`);
   } else {
     const plugins =
       data.pluginsRestricted === undefined
         ? ''
         : data.pluginsRestricted
-          ? ', Community-Plugins im eingeschränkten Modus'
-          : ', Community-Plugins erlaubt';
-    const files = data.vaultFiles === 1 ? 'Datei' : 'Dateien';
-    lines.push(`- Vault mit ${data.vaultFiles.toLocaleString('de-DE')} ${files}${plugins}`);
+          ? `, ${t('issueReport.pluginsRestricted')}`
+          : `, ${t('issueReport.pluginsAllowed')}`;
+    lines.push(`- ${t('issueReport.vault', { count: data.vaultFiles })}${plugins}`);
   }
   return lines;
 }
@@ -119,17 +124,22 @@ function pluginLines(data: IssueReportData, redact: (text: string) => string): s
   const plugins = [...(data.plugins ?? [])];
   if (data.pluginsRestricted === undefined && plugins.length === 0) return [];
   const restricted = data.pluginsRestricted ?? false;
-  const lines = ['', `### Aktivierte Community-Plugins (${plugins.length})`, ''];
+  const lines = ['', `### ${t('issueReport.enabledPlugins', { count: plugins.length })}`, ''];
   const focus = plugins.find((plugin) => plugin.id === data.pluginId);
   if (focus) {
     lines.push(
-      `Gemeldet wird **${focus.name}** (\`${focus.id}\`, Version ${focus.version}): ${pluginState(focus, restricted)}.`,
+      t('issueReport.reported', {
+        name: focus.name,
+        id: focus.id,
+        version: focus.version,
+        state: pluginState(focus, restricted),
+      }),
     );
     if (focus.error) lines.push('', fenced(redact(focus.error)));
     lines.push('');
   }
   if (plugins.length > 0) {
-    lines.push('| Plugin | Version | Zustand |', '| --- | --- | --- |');
+    lines.push(t('issueReport.tableHead'), '| --- | --- | --- |');
     for (const plugin of plugins) {
       lines.push(
         `| ${tableCell(plugin.name)} (\`${plugin.id}\`) | ${tableCell(plugin.version)} | ${pluginState(plugin, restricted)} |`,
@@ -137,21 +147,29 @@ function pluginLines(data: IssueReportData, redact: (text: string) => string): s
     }
     const failing = plugins.filter((plugin) => plugin.error && plugin !== focus);
     for (const plugin of failing) {
-      lines.push('', `Fehler von \`${plugin.id}\`:`, '', fenced(redact(plugin.error ?? '')));
+      lines.push(
+        '',
+        t('issueReport.errorOf', { id: plugin.id }),
+        '',
+        fenced(redact(plugin.error ?? '')),
+      );
     }
   } else {
-    lines.push('Keine.');
+    lines.push(t('issueReport.none'));
   }
   const missing = data.missingSymbols ?? [];
   if (missing.length > 0) {
-    lines.push('', `Fehlende Teile der API: ${missing.map((name) => `\`${name}\``).join(', ')}`);
+    lines.push(
+      '',
+      t('issueReport.missingApi', { names: missing.map((name) => `\`${name}\``).join(', ') }),
+    );
   }
   return lines;
 }
 
 function errorLines(data: IssueReportData, redact: (text: string) => string): string[] {
-  const lines = ['', '### Letzte Fehler (Uhrzeit UTC)', ''];
-  if (data.errors.length === 0) return [...lines, 'Keine.'];
+  const lines = ['', `### ${t('issueReport.latestErrors')}`, ''];
+  if (data.errors.length === 0) return [...lines, t('issueReport.none')];
   const text = data.errors
     .map((entry) => {
       const repeated = entry.count > 1 ? ` (${entry.count}×)` : '';
@@ -171,7 +189,8 @@ export function buildIssueReport(data: IssueReportData, redaction: RedactOptions
   const redact = (text: string) => redactPrivate(text, redaction);
   const lines = environment(data);
   if (data.kind !== 'feature') {
-    if (data.message) lines.push('', '### Meldung', '', fenced(redact(data.message)));
+    if (data.message)
+      lines.push('', `### ${t('issueReport.message')}`, '', fenced(redact(data.message)));
     lines.push(...pluginLines(data, redact), ...errorLines(data, redact));
   }
   return `${lines.join('\n')}\n`;

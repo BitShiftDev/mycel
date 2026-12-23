@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { UPDATE_CHANNELS, type UpdateCheckState, type UpdateState } from '@mycel/core';
 import type { UpdateChecker } from './update-checker';
 import type { UpdateInstaller } from './update-installer';
@@ -10,7 +11,7 @@ export interface UpdateIpcMain {
 /** Was der Renderer als Version nennen darf: kurz und ohne Steuerzeichen. */
 function versionArgument(value: unknown): string {
   if (typeof value !== 'string' || value.length > 100 || !/^[0-9A-Za-z.+-]+$/.test(value)) {
-    throw new Error(`Keine Version: ${String(value)}`);
+    throw new Error(t('updates.notAVersion', { value: String(value) }));
   }
   return value;
 }
@@ -44,7 +45,7 @@ export function registerUpdateIpc(options: {
     return complete(checker.check(force));
   });
   ipcMain.handle(UPDATE_CHANNELS.setEnabled, (_event, value) => {
-    if (typeof value !== 'boolean') throw new Error('Angabe zum Einschalten fehlt.');
+    if (typeof value !== 'boolean') throw new Error(t('updates.enabledMissing'));
     return complete(checker.setEnabled(value));
   });
   ipcMain.handle(UPDATE_CHANNELS.markNotified, (_event, value) =>

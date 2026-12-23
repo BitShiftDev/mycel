@@ -1,3 +1,4 @@
+import { formatTime, t } from '@mycel/i18n';
 import { PROJECT_REPOSITORY } from '../app-info/app-info';
 import { parseUpdateInstallState, type UpdateInstallState } from './update-install';
 import type { UpdateRejection } from './update-manifest';
@@ -185,7 +186,7 @@ export interface ReleaseListEntry {
  * @throws Error, wenn die Antwort keine Liste ist
  */
 export function parseReleaseList(value: unknown): ReleaseListEntry[] {
-  if (!Array.isArray(value)) throw new Error('Antwort ist keine Liste von Releases.');
+  if (!Array.isArray(value)) throw new Error(t('updates.notAReleaseList'));
   return value.flatMap((entry: unknown) => {
     if (typeof entry !== 'object' || entry === null) return [];
     const record = entry as Record<string, unknown>;
@@ -309,7 +310,7 @@ export function parseUpdateState(value: unknown): UpdateState {
   const rejected = record['rejected'] as Record<string, unknown> | null | undefined;
   const error = record['error'] as Record<string, unknown> | null | undefined;
   return {
-    current: typeof record['current'] === 'string' ? record['current'] : 'unbekannt',
+    current: typeof record['current'] === 'string' ? record['current'] : t('about.unknown'),
     enabled: record['enabled'] === true,
     lastCheck: typeof record['lastCheck'] === 'number' ? record['lastCheck'] : null,
     available: update,
@@ -334,31 +335,25 @@ export function canDownloadUpdate(state: UpdateState): state is UpdateState & {
   );
 }
 
-function formatTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(date.getHours())}:${pad(date.getMinutes())} Uhr`;
-}
-
 /** Klartext mit nächstem Schritt für den Tab „Über Mycel“. */
 export function describeUpdateCheckError(error: UpdateCheckError): string {
   switch (error.code) {
     case 'rate-limited':
       return error.resetAt === null
-        ? 'GitHub nimmt gerade keine Anfragen mehr an. Mycel versucht es beim nächsten Start wieder.'
-        : `GitHub nimmt ohne Anmeldung 60 Anfragen je Stunde an, die sind aufgebraucht. Versuche es ab ${formatTime(error.resetAt)} noch einmal.`;
+        ? t('updates.rateLimited')
+        : t('updates.rateLimitedUntil', { time: formatTime(error.resetAt) });
     case 'network':
-      return `GitHub ist nicht erreichbar (${error.message}). Prüfe die Internetverbindung; Mycel versucht es beim nächsten Start wieder.`;
+      return t('updates.offline', { reason: error.message });
     case 'http':
-      return `GitHub antwortete mit Status ${error.status}. Versuche es später noch einmal.`;
+      return t('updates.badStatus', { status: error.status });
     case 'unexpected':
-      return `Die Suche nach neuen Versionen ist fehlgeschlagen: ${error.message}`;
+      return t('updates.checkFailed', { reason: error.message });
   }
 }
 
 /** Klartext zu einer abgelehnten Version für den Tab „Über Mycel“. */
 export function describeRejectedUpdate(rejected: RejectedUpdate): string {
   return rejected.reason === 'downgrade'
-    ? `GitHub bietet nur Version ${rejected.version} an, obwohl Mycel schon eine neuere kannte. Mycel übergeht sie und wartet auf die nächste.`
-    : `Version ${rejected.version} auf GitHub ist nicht echt oder beschädigt. Installiere sie nicht.`;
+    ? t('updates.downgrade', { version: rejected.version })
+    : t('updates.forgedRelease', { version: rejected.version });
 }

@@ -1,3 +1,4 @@
+import { formatTime, t } from '@mycel/i18n';
 import { showNotice, type Workspace } from '@mycel/api-v2';
 import { describeError, type SyncReport } from '@mycel/core';
 import type { CorePluginContext } from '../session/core-plugin';
@@ -52,8 +53,10 @@ export function showReport(options: ShownReport): string {
   const { workbench, vault } = context;
   const { document } = workbench;
   const { conflicts, kept, skipped } = report;
-  const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  show(`Synchronisiert um ${time}`, `${describeReport(report)} Klicken gleicht erneut ab.`);
+  show(
+    t('sync.syncedAt', { time: formatTime(Date.now()) }),
+    t('sync.clickToRepeat', { report: describeReport(report) }),
+  );
   if (isManual) showNotice(document, describeReport(report));
   if (conflicts.length > 0) {
     // Andere versteckte Ordner als die mit Einstellungen kennt die Konfliktansicht nicht.
@@ -65,7 +68,7 @@ export function showReport(options: ShownReport): string {
         ? {}
         : {
             action: {
-              label: 'Vergleichen',
+              label: t('sync.compare'),
               run: () =>
                 void showConflicts(workspace, copy).catch((error: unknown) =>
                   showNotice(document, describeError(error)),

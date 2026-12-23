@@ -78,6 +78,12 @@ export const appearance: TranslationOf<typeof de>['appearance'] = {
   presetPergament: 'Sepia, easy on the eyes for long texts',
   presetSchiefer: 'Neutral, understated gray',
   presetKontrast: 'Black on white and white on black',
+  presetNameMeer: 'Ocean',
+  presetNameLavendel: 'Lavender',
+  presetNameHeide: 'Heather',
+  presetNamePergament: 'Parchment',
+  presetNameSchiefer: 'Slate',
+  presetNameKontrast: 'High contrast',
   copyOf: '{{name}} (copy)',
   snippets: 'CSS snippets',
 };

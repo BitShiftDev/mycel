@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { indentLess, indentMore } from '@codemirror/commands';
 import { EditorSelection, type ChangeSpec, type EditorState, type Line } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
@@ -39,7 +40,7 @@ function carries(run: number, mark: string): boolean {
  */
 export function toggleFormatting(view: EditorView, type: MarkdownFormatting): void {
   const mark = (MARKS as Record<string, string | undefined>)[type];
-  if (!mark) throw new Error(`Unbekannte Auszeichnung „${String(type)}“.`);
+  if (!mark) throw new Error(t('pluginErrors.unknownFormatting', { type: String(type) }));
   const char = mark[0]!;
   const { state } = view;
   const size = mark.length;

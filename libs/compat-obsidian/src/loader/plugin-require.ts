@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { electronBridge } from '../api/electron-bridge';
 
 export type ModuleRequire = (id: string) => unknown;
@@ -22,7 +23,7 @@ export class PluginModuleNotFoundError extends Error {
     readonly moduleId: string,
     reason: string,
   ) {
-    super(`Plugin "${pluginId}" verlangt Modul "${moduleId}": ${reason}`);
+    super(t('pluginLoading.needsModule', { id: pluginId, module: moduleId, reason }));
     this.name = 'PluginModuleNotFoundError';
   }
 }
@@ -104,7 +105,7 @@ export function createPluginRequire(options: PluginRequireOptions): ModuleRequir
 
     if (SHARED_PREFIXES.some((prefix) => id.startsWith(prefix))) {
       if (sharedModules.has(id)) return sharedModules.get(id);
-      throw new PluginModuleNotFoundError(pluginId, id, 'Mycel stellt dieses Paket nicht bereit.');
+      throw new PluginModuleNotFoundError(pluginId, id, t('pluginLoading.packageNotProvided'));
     }
 
     if (id === 'electron') return electronBridge(nativeRequire(id));
@@ -116,10 +117,6 @@ export function createPluginRequire(options: PluginRequireOptions): ModuleRequir
     }
     if (isNativeModule(id)) return nativeRequire(id);
 
-    throw new PluginModuleNotFoundError(
-      pluginId,
-      id,
-      'Plugins müssen solche Abhängigkeiten selbst in main.js bündeln.',
-    );
+    throw new PluginModuleNotFoundError(pluginId, id, t('pluginLoading.mustBundle'));
   };
 }

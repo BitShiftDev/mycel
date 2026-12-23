@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { ModalFrame, type Workbench } from '@mycel/api-v2';
 import { createChild } from '../dom/create-element';
 import { CAPABILITY_LABELS, type PluginCapability } from './plugin-analysis';
@@ -35,7 +36,7 @@ export function confirmCommunityPlugins(
 
     createChild(modalEl, 'div', {
       cls: 'modal-title',
-      text: 'Community-Plugins aktivieren?',
+      text: t('communityPlugins.trustTitle'),
       attr: { id: 'mycel-trust-title' },
     });
     const contentEl = createChild(modalEl, 'div', 'modal-content');
@@ -43,8 +44,8 @@ export function confirmCommunityPlugins(
     createChild(contentEl, 'p', {
       text:
         plugins.length === 0
-          ? 'Mycel lädt dann die Community-Plugins, die in diesem Vault aktiviert sind.'
-          : `Dieser Vault aktiviert ${plugins.length === 1 ? 'ein Community-Plugin' : `${plugins.length} Community-Plugins`}. Im eingeschränkten Modus lädt Mycel sie nicht.`,
+          ? t('communityPlugins.trustNone')
+          : t('communityPlugins.trustSome', { count: plugins.length }),
     });
 
     if (plugins.length > 0) {
@@ -56,26 +57,26 @@ export function confirmCommunityPlugins(
           cls: 'mycel-plugin-capabilities',
           text:
             plugin.capabilities.length === 0
-              ? 'Keine auffälligen Zugriffe gefunden.'
+              ? t('communityPlugins.nothingFound')
               : plugin.capabilities.map((capability) => CAPABILITY_LABELS[capability]).join(', '),
         });
       }
       createChild(contentEl, 'p', {
         cls: 'mycel-trust-hint',
-        text: 'Die Hinweise stammen aus einer einfachen Code-Analyse und sind nicht vollständig.',
+        text: t('communityPlugins.analysisHint'),
       });
     }
 
     createChild(contentEl, 'p', {
       cls: 'mod-warning',
-      text: 'Plugins sind Programme von Dritten. Sie laufen mit vollem Zugriff auf deine Dateien, das Netzwerk und andere Programme. Aktiviere sie nur, wenn du dem Vault und seinen Plugins vertraust.',
+      text: t('communityPlugins.trustWarning'),
     });
 
     const buttonsEl = createChild(modalEl, 'div', 'modal-button-container');
-    const stayEl = createChild(buttonsEl, 'button', { text: 'Eingeschränkt bleiben' });
+    const stayEl = createChild(buttonsEl, 'button', { text: t('communityPlugins.stayRestricted') });
     const trustEl = createChild(buttonsEl, 'button', {
       cls: 'mod-warning',
-      text: 'Vertrauen und aktivieren',
+      text: t('communityPlugins.trust'),
     });
     stayEl.addEventListener('click', () => finish(false));
     trustEl.addEventListener('click', () => finish(true));

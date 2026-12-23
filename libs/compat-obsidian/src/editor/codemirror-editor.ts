@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   cursorCharLeft,
   cursorCharRight,
@@ -287,7 +288,7 @@ export class CodeMirrorEditor extends Editor {
 
   exec(command: EditorCommandName): void {
     const run = COMMANDS[command] as Command | undefined;
-    if (!run) throw new Error(`Unbekannter Editor-Befehl „${String(command)}“.`);
+    if (!run) throw new Error(t('pluginErrors.unknownEditorCommand', { command: String(command) }));
     run(this.cm);
   }
 

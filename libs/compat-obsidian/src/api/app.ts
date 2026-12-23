@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   FileOperations,
   Properties,
@@ -287,7 +288,7 @@ export class App extends Events {
           ? new Properties({ config: workbench.appearance.config, metadataCache: index })
           : null);
       if (!properties) {
-        throw new Error('Diese Funktion braucht einen geöffneten Vault; die App hat noch keinen.');
+        throw new Error(t('pluginErrors.needsVault'));
       }
       manager = new MetadataTypeManager(properties);
       typeManagers.set(this, manager);
@@ -356,7 +357,7 @@ export class App extends Events {
 function systemShellOf(app: App) {
   const shell = workbenchOf(app).systemShell;
   if (!shell) {
-    throw new Error('Dateien im System öffnen geht nur in der Desktop-App mit geöffnetem Vault.');
+    throw new Error(t('pluginErrors.needsDesktop'));
   }
   return shell;
 }
@@ -409,7 +410,7 @@ function partsOf(app: App): AppParts {
   if (result) return result;
   const source = services.get(app);
   if (!source) {
-    throw new Error('Diese Funktion braucht einen geöffneten Vault; die App hat noch keinen.');
+    throw new Error(t('pluginErrors.needsVault'));
   }
   const workbench = workbenchOf(app);
   const vault = new Vault(source.vault, {

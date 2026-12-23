@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { DOCUMENT, inject, InjectionToken, Service } from '@angular/core';
 import {
   Keymap,
@@ -82,7 +83,7 @@ export class IssueReporting {
       kind: request.kind ?? 'bug',
       build: (kind) => this.report(app, workbench, { ...request, kind }),
       copy: async (text) => {
-        if (!window?.navigator.clipboard) throw new Error('Keine Zwischenablage verfügbar.');
+        if (!window?.navigator.clipboard) throw new Error(t('issueReport.noClipboard'));
         await window.navigator.clipboard.writeText(text);
       },
       // Der Main-Prozess öffnet Adressen mit `https:` im Browser des Systems, nie in der App.

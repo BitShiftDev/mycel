@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type {
   CodeBlockHandler,
   Disposable,
@@ -85,7 +86,7 @@ export function adaptCodeBlockHandler(
 
 function rendererOf(workbench: Workbench) {
   const renderer = workbench.markdownRenderer;
-  if (!renderer) throw new Error('Die Leseansicht ist noch nicht bereit: Es ist kein Vault offen.');
+  if (!renderer) throw new Error(t('pluginErrors.readingViewNotReady'));
   return renderer;
 }
 

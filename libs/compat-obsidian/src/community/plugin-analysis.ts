@@ -1,13 +1,15 @@
+import { t } from '@mycel/i18n';
+
 /** Zugriff eines Plugins, den die statische Analyse in `main.js` erkennt (Bauplan 6.4). */
 export type PluginCapability = 'process' | 'filesystem' | 'network' | 'electron' | 'dynamic-code';
 
 /** Beschreibung für Nutzer, in der Reihenfolge der Gefährlichkeit. */
 export const CAPABILITY_LABELS: Readonly<Record<PluginCapability, string>> = {
-  process: 'startet andere Programme',
-  'dynamic-code': 'führt zur Laufzeit erzeugten Code aus',
-  filesystem: 'liest und schreibt Dateien direkt, auch außerhalb des Vaults',
-  network: 'nutzt das Netzwerk',
-  electron: 'greift direkt auf Electron zu',
+  process: t('communityPlugins.startsPrograms'),
+  'dynamic-code': t('communityPlugins.runsDynamicCode'),
+  filesystem: t('communityPlugins.usesFiles'),
+  network: t('communityPlugins.usesNetwork'),
+  electron: t('communityPlugins.usesElectron'),
 };
 
 const CAPABILITY_ORDER = Object.keys(CAPABILITY_LABELS) as PluginCapability[];

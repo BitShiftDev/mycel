@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { SYNC_SETUP_CHANNELS } from '@mycel/core';
 import type { FsVaultAdapter } from '../vault/fs-vault-adapter';
 import { GitSetup } from './git-setup';
@@ -15,7 +16,7 @@ export function registerSyncSetupIpc({ ipcMain, vaultOf, login }: SyncSetupIpcOp
   const setups = new WeakMap<FsVaultAdapter, GitSetup>();
   const setupOf = (senderId: number): GitSetup => {
     const vault = vaultOf(senderId);
-    if (!vault) throw new Error('Kein Vault geöffnet.');
+    if (!vault) throw new Error(t('git.noVault'));
     const setup = setups.get(vault) ?? new GitSetup(vault.root, login);
     setups.set(vault, setup);
     return setup;
@@ -33,7 +34,7 @@ export function registerSyncSetupIpc({ ipcMain, vaultOf, login }: SyncSetupIpcOp
       }
     });
   const text = (value: unknown): string => {
-    if (typeof value !== 'string') throw new Error('Die Adresse fehlt.');
+    if (typeof value !== 'string') throw new Error(t('git.addressMissing'));
     return value;
   };
   handle(SYNC_SETUP_CHANNELS.status, (id) => setupOf(id).status());

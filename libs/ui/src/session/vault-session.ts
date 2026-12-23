@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import {
   DisposableGroup,
@@ -22,7 +23,6 @@ import {
   VaultSearch,
   WorkspaceLayout,
 } from '@mycel/core';
-import { t } from '@mycel/i18n';
 import { mycelIconEntries } from '@mycel/icons';
 import { conflictNotices } from './conflict-notices';
 import { CORE_PLUGINS } from './core-plugin';
@@ -326,7 +326,7 @@ export class VaultSession {
     );
     await vault.load();
     if (!this.metadataParser) {
-      throw new Error('Kein Parser für den Index bereitgestellt (METADATA_PARSER).');
+      throw new Error(t('internalErrors.parserMissing'));
     }
     const metadataCache = new MetadataCache(vault, { parser: this.metadataParser });
     disposables.add(() => metadataCache.dispose());

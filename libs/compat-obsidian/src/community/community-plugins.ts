@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   toDisposable,
   UNDO_SNAPSHOT_LIMIT,
@@ -376,7 +377,7 @@ export class CommunityPlugins {
   prepareInstall(input: string): Promise<PreparedInstall> {
     const { releases } = this.options;
     if (!releases) {
-      return Promise.resolve({ ok: false, message: 'Mycel kann hier keine Plugins installieren.' });
+      return Promise.resolve({ ok: false, message: t('pluginLoading.cannotInstallHere') });
     }
     return preparePluginInstall(releases, input, (id) => this.installedState(id));
   }
@@ -387,7 +388,7 @@ export class CommunityPlugins {
     if (!source) {
       return Promise.resolve({
         ok: false,
-        message: 'Mycel weiß nicht, woher dieses Plugin stammt, und kann es nicht aktualisieren.',
+        message: t('pluginLoading.originUnknown'),
       });
     }
     return this.prepareInstall(source.repo);
@@ -596,7 +597,11 @@ export class CommunityPlugins {
     const path = `${this.pluginDir(folder)}/manifest.json`;
     try {
       if (!(await vault.stat(path))) {
-        return { folder, manifest: null, manifestError: 'manifest.json fehlt.' };
+        return {
+          folder,
+          manifest: null,
+          manifestError: t('pluginLoading.fileMissing', { file: 'manifest.json' }),
+        };
       }
       const manifest = parseManifest(await vault.read(path), path);
       return {
@@ -640,7 +645,9 @@ export class CommunityPlugins {
     const started = new Promise<void>((resolve) => (onloadStarted = resolve));
     const load = entry
       ? this.loader.load(entry.folder, onloadStarted)
-      : Promise.reject(new PluginLoadError(id, `Ordner ${this.pluginDir(id)} fehlt.`));
+      : Promise.reject(
+          new PluginLoadError(id, t('pluginLoading.folderMissing', { folder: this.pluginDir(id) })),
+        );
     const settled = load.then(
       () => {
         if (!slow) return;

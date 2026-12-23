@@ -81,6 +81,7 @@ export function parseDay(text: string): string | null {
 const NUMBER = String.raw`0*(\d{1,2})(?!\d)`;
 /** Steht vor oder hinter der Nummer; „Termin“ sagt mehr als „Teil“. */
 const LESSON_WORDS = String.raw`termin|vorlesung|vl|sitzung|woche|lecture|week`;
+// check:texts Daten: Wörter in Dateinamen.
 const PART_WORDS = String.raw`kapitel|kap|einheit|lektion|skript|foliensatz|folien|mitschrift|zusammenfassung|[üu]e?bung(?:sblatt)?|arbeitsblatt|blatt|teil`;
 /** Kommen auch in Themen vor („Unit Testing“); nur mit einer Nummer dahinter zählen sie. */
 const ENGLISH_PART_WORDS = String.raw`session|lesson|chapter|unit|part|slides|script|notes|summary|exercise|worksheet`;
@@ -238,6 +239,7 @@ export function namePattern(basename: string): NamePattern | null {
 }
 
 /** Wörter, die Art oder Reihenfolge nennen und deshalb kein Thema sind. */
+// check:texts Daten: Wörter in Dateinamen.
 const NO_TOPIC = new RegExp(
   String.raw`(?<!\p{L})(?:${LESSON_WORDS}|${PART_WORDS}|vorlesungen|slides|script|notizen|notes|summary|ki)(?:\s*\d{1,2})?(?![\p{L}\d])`,
   'giu',

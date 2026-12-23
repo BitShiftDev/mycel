@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 
 /**
@@ -12,6 +13,6 @@ export function setLeafApp(leaf: object, app: App): void {
 
 export function appOfLeaf(leaf: object): App {
   const app = apps.get(leaf);
-  if (!app) throw new Error('Unbekannter Tab: nicht über den Workspace von Mycel erhalten.');
+  if (!app) throw new Error(t('pluginErrors.unknownLeaf'));
   return app;
 }

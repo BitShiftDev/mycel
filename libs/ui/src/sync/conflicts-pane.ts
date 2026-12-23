@@ -1,3 +1,4 @@
+import { formatDate, formatNumber, t } from '@mycel/i18n';
 import {
   Component,
   computed,
@@ -144,6 +145,7 @@ export class ConflictsPane {
     () => this.texts() !== null && !this.rows().some((row) => row.kind === 'change'),
   );
 
+  protected readonly t = t;
   protected readonly title = titleOf;
 
   constructor() {
@@ -161,16 +163,18 @@ export class ConflictsPane {
   }
 
   protected day(day: string): string {
-    return day.split('-').reverse().join('.');
+    // Der Tag kommt aus dem Dateinamen und muss kein echter sein.
+    const date = new Date(`${day}T00:00`);
+    return Number.isNaN(date.getTime()) ? day : formatDate(date, { dateStyle: 'medium' });
   }
 
   protected details(file: VaultFile): string {
-    const size = (file.stat.size / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 });
-    const time = new Date(file.stat.mtime).toLocaleString('de-DE', {
+    const size = formatNumber(file.stat.size / 1024, { maximumFractionDigits: 1 });
+    const time = formatDate(file.stat.mtime, {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
-    return `${size} KB, geändert ${time}`;
+    return t('conflicts.details', { size, time });
   }
 
   protected imageUrl(file: VaultFile): string {
@@ -182,13 +186,13 @@ export class ConflictsPane {
     if (isSettingsPath(copy.path)) {
       return this.resolveSettings(async (changes) => {
         await changes.trash(copy);
-        return `Deine Fassung von „${titleOf(original?.path ?? copy.path)}“ bleibt.`;
+        return t('conflicts.mineStays', { name: titleOf(original?.path ?? copy.path) });
       });
     }
     return this.resolve(async (changes) => {
       const canUndo = await changes.trashEntry(copy);
       return {
-        message: `Deine Fassung von „${titleOf(original?.path ?? copy.path)}“ bleibt.`,
+        message: t('conflicts.mineStays', { name: titleOf(original?.path ?? copy.path) }),
         canUndo,
       };
     });
@@ -198,14 +202,14 @@ export class ConflictsPane {
   protected takeTheirs({ copy, original }: OpenConflict): Promise<void> {
     if (isSettingsPath(copy.path)) {
       return this.resolveSettings(async (changes) => {
-        if (!original) throw new Error('Die Datei mit deiner Fassung fehlt.');
+        if (!original) throw new Error(t('conflicts.mineMissing'));
         await changes.replace(original, await this.context().vault.readBinary(copy));
         await changes.trash(copy);
-        return `„${titleOf(original.path)}“ hat jetzt die andere Fassung.`;
+        return t('conflicts.theirsTaken', { name: titleOf(original.path) });
       });
     }
     return this.resolve(async (changes, workspace) => {
-      if (!original) throw new Error('Die Datei mit deiner Fassung fehlt.');
+      if (!original) throw new Error(t('conflicts.mineMissing'));
       const { path } = original;
       let canUndo: boolean;
       if (this.kind() === 'text') {
@@ -217,7 +221,7 @@ export class ConflictsPane {
         canUndo = await changes.trashEntry(original);
         await changes.rename(copy, path);
       }
-      return { message: `„${titleOf(path)}“ hat jetzt die andere Fassung.`, canUndo };
+      return { message: t('conflicts.theirsTaken', { name: titleOf(path) }), canUndo };
     });
   }
 
@@ -232,7 +236,7 @@ export class ConflictsPane {
       let path = `${base}${suffix}`;
       for (let number = 2; vault.getEntry(path); number++) path = `${base} ${number}${suffix}`;
       await changes.rename(copy, path);
-      return { message: `Die andere Fassung heißt jetzt „${titleOf(path)}“.`, canUndo: true };
+      return { message: t('conflicts.theirsRenamed', { name: titleOf(path) }), canUndo: true };
     });
   }
 
@@ -245,14 +249,17 @@ export class ConflictsPane {
   ): Promise<void> {
     return this.resolve(async (changes, workspace) => {
       const { vault } = this.context();
-      if (!original) throw new Error('Die Datei mit deiner Fassung fehlt.');
+      if (!original) throw new Error(t('conflicts.mineMissing'));
       if ((await readCurrent(vault, workspace, original)) !== texts.mine) {
         // Die Nummer der Stelle gilt nur für den angezeigten Text.
         this.version.update((version) => version + 1);
-        throw new Error('Die Notiz hat sich eben geändert. Sieh dir die Stelle noch einmal an.');
+        throw new Error(t('conflicts.noteChanged'));
       }
       await changes.modify(original, takeChange(texts.mine, texts.theirs, index, how));
-      return { message: `Stelle in „${titleOf(original.path)}“ übernommen.`, canUndo: true };
+      return {
+        message: t('conflicts.changeTaken', { name: titleOf(original.path) }),
+        canUndo: true,
+      };
     });
   }
 
@@ -264,7 +271,7 @@ export class ConflictsPane {
       if (original) await workspace.openFileOrSystem(original.path, 'tab');
       await workspace.openFileOrSystem(copy.path, original ? 'split' : 'tab');
     } catch (error) {
-      showError(this.document, 'Die Dateien ließen sich nicht öffnen', error);
+      showError(this.document, t('conflicts.openFailed'), error);
     }
   }
 
@@ -285,8 +292,8 @@ export class ConflictsPane {
     try {
       offerUndo(this.document, await action(changes), undoable);
     } catch (error) {
-      showError(this.document, 'Das hat nicht geklappt', error);
-      if (!changes.isEmpty) offerUndo(this.document, 'Ein Teil ist schon geändert.', undoable);
+      showError(this.document, t('conflicts.failed'), error);
+      if (!changes.isEmpty) offerUndo(this.document, t('conflicts.partlyDone'), undoable);
     } finally {
       await findSettings();
       this.isBusy.set(false);
@@ -305,12 +312,15 @@ export class ConflictsPane {
     const changes = new VaultChanges(this.context().vault, workspace);
     try {
       const { message, canUndo } = await action(changes, workspace);
-      const hint = canUndo ? '' : ' Die ersetzte Datei liegt im Papierkorb des Systems.';
-      offerUndo(this.document, message + hint, changes);
+      offerUndo(
+        this.document,
+        canUndo ? message : t('conflicts.inSystemTrash', { message }),
+        changes,
+      );
     } catch (error) {
-      showError(this.document, 'Das hat nicht geklappt', error);
+      showError(this.document, t('conflicts.failed'), error);
       // Halb Erledigtes lässt sich trotzdem zurücknehmen.
-      if (!changes.isEmpty) offerUndo(this.document, 'Ein Teil ist schon geändert.', changes);
+      if (!changes.isEmpty) offerUndo(this.document, t('conflicts.partlyDone'), changes);
     } finally {
       this.isBusy.set(false);
     }

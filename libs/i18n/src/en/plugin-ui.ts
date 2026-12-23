@@ -8,6 +8,7 @@ export const pluginUi: TranslationOf<typeof de>['pluginUi'] = {
   needsAttention: 'Needs attention',
   pageFailed: 'This page could not be shown: {{reason}}',
   settingFailed: 'This setting could not be shown: {{reason}}',
+  vaultRoot: '/ (vault root)',
   move: 'Move: drag or use the arrow keys',
   chooseSecret: 'Choose a secret',
   newSecret: 'New …',

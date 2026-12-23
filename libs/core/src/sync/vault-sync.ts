@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { IpcInvoke } from '../vault/ipc-vault-adapter';
 import type { VaultChange } from '../vault/vault-ipc';
 
@@ -52,26 +53,22 @@ export interface SyncStepOptions {
 
 /**
  * Meldung, wenn der Server nicht erreichbar ist. Über IPC kommt von einem Fehler nur der Text an,
- * deshalb erkennt {@link isOfflineError} ihn daran.
+ * deshalb erkennt {@link isOfflineError} ihn daran; Main-Prozess und Renderer haben dieselbe Sprache.
  */
-export const SYNC_OFFLINE =
-  'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Rechner gesichert; ' +
-  'synchronisiere noch einmal, wenn du wieder Netz hast.';
+export const offlineMessage = () => t('git.offline');
 
 export function isOfflineError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes(SYNC_OFFLINE);
+  return error instanceof Error && error.message.includes(offlineMessage());
 }
 
 /**
  * Meldung, wenn eine Sperre schon länger liegt, als ein Programm sie braucht. Erkannt wird sie wie
- * {@link SYNC_OFFLINE} am Text.
+ * {@link offlineMessage} am Text.
  */
-export const SYNC_STALE_LOCK =
-  'In diesem Vault liegt noch eine Sperre von Git, vermutlich von einem Absturz. Schließe andere ' +
-  'Git-Programme und entferne sie dann.';
+export const staleLockMessage = () => t('git.staleLock');
 
 export function isStaleLockError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes(SYNC_STALE_LOCK);
+  return error instanceof Error && error.message.includes(staleLockMessage());
 }
 
 /**
@@ -87,7 +84,7 @@ export interface VaultSyncTransport {
   apply(): Promise<SyncApplied>;
   /** Lädt es hoch; `outdated`, wenn ein anderes Gerät schneller war und alles von vorn beginnt. */
   publish(options?: SyncStepOptions): Promise<'published' | 'outdated'>;
-  /** Entfernt eine liegengebliebene Sperre ({@link SYNC_STALE_LOCK}); frische bleiben. */
+  /** Entfernt eine liegengebliebene Sperre ({@link staleLockMessage}); frische bleiben. */
   unlock(): Promise<void>;
 }
 

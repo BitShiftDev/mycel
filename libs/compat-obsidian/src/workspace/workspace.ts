@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Extension } from '@codemirror/state';
 import {
   createLinkOpener,
@@ -21,7 +22,6 @@ import {
   type ViewRegistry,
   type EditorExtensionRegistry,
 } from '@mycel/api-v2';
-import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { workbenchOf } from '../api/app-context';
 import { debounce, type Debouncer } from '../api/debounce';
@@ -475,7 +475,9 @@ export class Workspace extends Events {
       return this.#wrapOrThrow(this.#options.runtime.getLeafById(model.id));
     }
     if (!(parent instanceof WorkspaceSplit) || !isLooseSplit(parent)) {
-      return notSupported('Workspace.createLeafInParent in den Teilungen des Layouts');
+      return notSupported(
+        t('pluginErrors.inLayoutSplits', { symbol: 'Workspace.createLeafInParent' }),
+      );
     }
     const leaf = new WorkspaceLeaf(this.#options.app);
     parent.insertChild(index, leaf);
@@ -931,13 +933,13 @@ export class Workspace extends Events {
   }
 
   #wrapOrThrow(leaf: LeafRuntime | null): WorkspaceLeaf {
-    if (!leaf) throw new Error('Der Tab fehlt im Workspace.');
+    if (!leaf) throw new Error(t('pluginErrors.leafMissing'));
     return this.#wrap(leaf);
   }
 
   #runtimeOf(leaf: WorkspaceLeaf): LeafRuntime {
     const runtime = this.#runtimes.get(leaf);
-    if (!runtime) throw new Error('Unbekannter Tab: nicht über diesen Workspace erhalten.');
+    if (!runtime) throw new Error(t('pluginErrors.leafOfOtherWorkspace'));
     return runtime;
   }
 

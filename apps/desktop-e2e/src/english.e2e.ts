@@ -1,5 +1,6 @@
 import { t } from '@mycel/i18n';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,15 +9,13 @@ import { testPdf } from './test-pdf';
 
 /** Umlaute, deutsche Anführungszeichen und Wörter, die im Englischen nicht vorkommen. */
 const GERMAN =
-  /[äöüßÄÖÜ„]|\b(?:der|das|und|oder|nicht|wird|mit|von|Neue[rns]?|Notiz(?:en)?|Datei(?:en)?|Ordner|Suche|Befehl|Karten?|Vorlagen?|Ansicht|Seiten?|Gruppe|Knoten|Verbindung(?:en)?|Weblink|Farben?|Rollen?|Bearbeiten|Zitieren|Tabelle|Quelltext|Leseansicht|Entfernen|Umbenennen|Duplizieren|Anheften|Einstellungen|Strg|Umschalt|Heute|Morgen|Woche|Monat|Kalender|Eingang|Termine?|Vorlesung(?:en)?|Klausur(?:en)?|Abgabe|Mitschrift|Skript|Zusammenfassung|Fach|Unterlagen?|Aufgaben?|Karteikarten|Tage?n?|Uhr|KW|bis|noch|kein[e]?|ist|sind)\b/;
+  /[äöüßÄÖÜ„]|\b(?:der|das|und|oder|nicht|wird|mit|von|Neue[rns]?|Notiz(?:en)?|Datei(?:en)?|Ordner|Suche|Befehl|Karten?|Vorlagen?|Ansicht|Seiten?|Gruppe|Knoten|Verbindung(?:en)?|Weblink|Farben?|Rollen?|Bearbeiten|Zitieren|Tabelle|Quelltext|Leseansicht|Entfernen|Umbenennen|Duplizieren|Anheften|Einstellungen|Strg|Umschalt|Heute|Morgen|Woche|Monat|Kalender|Eingang|Termine?|Vorlesung(?:en)?|Klausur(?:en)?|Abgabe|Mitschrift|Skript|Zusammenfassung|Fach|Unterlagen?|Aufgaben?|Karteikarten|Tage?n?|Uhr|KW|bis|noch|kein[e]?|ist|sind|Synchronisier\w*|Fassung(?:en)?|Installier\w*|Aktivier\w*|Hoher|Bericht|Fehler|Umgebung|Herkunft|Zuletzt|jetzt)\b/;
 
-/** Reiter der Einstellungen, deren Inhalt noch auf Deutsch ist. */
-const UNTRANSLATED_TABS = ['Sync', 'Community plugins'];
 /**
- * Was außerdem deutsch sein darf: der Stand der Updates in „Über Mycel“, der mit den Updates folgt,
- * die Vorgabe der ausgeblendeten Aufgaben, denn das sind Namen im Vault, und der Text im Test-PDF.
+ * Was deutsch sein darf: die Vorgabe der ausgeblendeten Aufgaben, denn das sind Namen im Vault, und
+ * der Text im Test-PDF.
  */
-const ALLOWED = /Bisher nicht gesucht\.|Feynman-Aufträge|Seite \d+ im Testbuch/;
+const ALLOWED = /Feynman-Aufträge|Seite \d+ im Testbuch/;
 
 /** Sichtbarer Text, Tooltips, Platzhalter und Beschriftungen für Screenreader, zeilenweise. */
 async function said(area: Locator): Promise<string[]> {
@@ -66,10 +65,7 @@ async function openVault(
     .click();
 }
 
-/**
- * Der Rahmen der App auf Englisch: Navigation, Menüs, Befehle, Einstellungen und Systemdialoge.
- * Was in den Ansichten selbst steht, folgt mit ihrer Übersetzung.
- */
+/** Der Rahmen der App auf Englisch: Navigation, Menüs, Befehle, Einstellungen und Systemdialoge. */
 test('Navigation, Menüs, Befehle, Einstellungen und Dialoge sind auf Englisch', async () => {
   const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-english-profile-'));
   const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-english-'));
@@ -139,7 +135,6 @@ test('Navigation, Menüs, Befehle, Einstellungen und Dialoge sind auf Englisch',
       await expect(tabs.first()).toBeVisible();
       await expectEnglish(settings.locator('.vertical-tab-header'));
       for (const name of await tabs.allInnerTexts()) {
-        if (UNTRANSLATED_TABS.includes(name)) continue;
         await tabs.getByText(name, { exact: true }).click();
         const content = settings.locator('.vertical-tab-content:visible');
         await expect(content.locator('.setting-item').first()).toBeVisible();
@@ -716,5 +711,214 @@ test('Heute, Ordner, Kalender, Eingang und Karteikarten sind auf Englisch', asyn
     await Promise.all(
       [profile, root].map((folder) => rm(folder, { recursive: true, force: true })),
     );
+  }
+});
+
+const RELEASES = 'https://github.com/BitShiftDev/mycel/releases/tag';
+const PROBE = 'https://github.com/mycel/probe/releases/download/1.2.0';
+
+/** Antworten von GitHub je Adresse; alles andere ist wie ohne Netz. */
+const GITHUB: Readonly<Record<string, { status: number; body: string }>> = {
+  'https://api.github.com/repos/BitShiftDev/mycel/releases?per_page=30': {
+    status: 200,
+    body: JSON.stringify([
+      { tag_name: 'v0.2.0', html_url: `${RELEASES}/v0.2.0`, prerelease: false },
+    ]),
+  },
+  'https://api.github.com/repos/mycel/probe/releases/latest': {
+    status: 200,
+    body: JSON.stringify({
+      tag_name: '1.2.0',
+      html_url: 'https://github.com/mycel/probe/releases/tag/1.2.0',
+      assets: ['manifest.json', 'main.js'].map((name) => ({
+        name,
+        browser_download_url: `${PROBE}/${name}`,
+        size: 100,
+      })),
+    }),
+  },
+  [`${PROBE}/manifest.json`]: {
+    status: 200,
+    body: JSON.stringify({
+      id: 'probe',
+      name: 'Probe',
+      version: '1.2.0',
+      minAppVersion: '1.0.0',
+      author: 'Mycel',
+      description: 'A plugin for this test.',
+    }),
+  },
+  [`${PROBE}/main.js`]: {
+    status: 200,
+    body: "module.exports = class extends require('obsidian').Plugin { onload() { fetch; } };",
+  },
+  'https://api.github.com/repos/mycel/missing/releases/latest': { status: 404, body: '{}' },
+  'https://api.github.com/repos/mycel/missing': { status: 404, body: '{}' },
+};
+
+/** Sync mit einem lokalen Repository, Plugins und Updates mit nachgebauten Antworten von GitHub. */
+test('Sync, Community-Plugins, Updates und Fehlerbericht sind auf Englisch', async () => {
+  test.setTimeout(90_000);
+  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-sync-en-profile-'));
+  const folder = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-sync-en-'));
+  const vault = path.join(folder, 'Notes');
+  const other = path.join(folder, 'other');
+  const server = path.join(folder, 'server.git');
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-C', cwd, '-c', 'user.name=Phone', '-c', 'user.email=phone@example.org', ...args],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trimEnd();
+  const pushFromOther = () => {
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'From the phone');
+    git(other, 'push', '-q', 'origin', 'HEAD:main');
+  };
+  git(folder, 'init', '-q', '--bare', '--initial-branch=main', 'server.git');
+  git(folder, 'clone', '-q', 'server.git', 'other');
+  await writeFile(path.join(other, 'Phone.md'), 'Phone');
+  pushFromOther();
+  await mkdir(vault);
+  await writeFile(path.join(vault, 'Garden.md'), 'Beans');
+  // Kürzlich gesucht: Beim Start fragt Mycel nicht nach, erst auf Klick.
+  await writeFile(
+    path.join(profile, 'update-check.json'),
+    JSON.stringify({ version: 1, lastCheck: Date.now(), available: null, notified: null }),
+  );
+
+  const app = await launchMycel(profile, { MYCEL_LANGUAGE: 'en', MYCEL_UPDATE_CHECK: 'on' });
+  try {
+    await app.evaluate(({ net }, routes) => {
+      net.fetch = (async (url: string) => {
+        const route = routes[url];
+        if (!route) throw new TypeError(`net::ERR_NAME_NOT_RESOLVED ${url}`);
+        return new Response(route.body, { status: route.status });
+      }) as typeof net.fetch;
+    }, GITHUB);
+    const window: Page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900),
+    );
+    await openVault(app, window, vault, 'Take a look');
+    // Der Tab „Community plugins“ kommt mit der Kompatibilitätsschicht, die nachlädt.
+    await window.waitForFunction(() => 'mycelDiagnostics' in window);
+
+    const settings = window.locator('.modal.mod-settings');
+    const content = settings.locator('.vertical-tab-content:visible');
+    const status = window.locator('.status-bar .plugin-sync');
+    const openSettings = async (tab: string) => {
+      await window.keyboard.press('Control+Comma');
+      await settings.locator('.vertical-tab-nav-item').getByText(tab, { exact: true }).click();
+    };
+    const screenshot = (name: string) =>
+      window.screenshot({ path: `test-results/english-${name}.png` });
+
+    await test.step('Sync einrichten', async () => {
+      await openSettings('Sync');
+      // Der Inhalt steht erst da, wenn Git den Ordner geprüft hat.
+      const connect = settings.getByRole('button', { name: 'Connect …' });
+      await expect(connect).toBeVisible();
+      await expectEnglish(content);
+      await connect.click();
+      const setup = window.locator('.mycel-sync-setup');
+      await expect(setup.getByRole('textbox')).toBeVisible();
+      await expectEnglish(setup);
+      await setup.getByRole('textbox').fill('http://example.org/notes.git');
+      await window.keyboard.press('Enter');
+      await expect(setup.getByRole('alert')).toContainText('https://');
+      await expectEnglish(setup);
+      await setup.getByRole('textbox').fill(server);
+      await setup.getByRole('button', { name: 'Next' }).click();
+      await expect(setup).toContainText('The repository already contains files.');
+      await expectEnglish(setup);
+      await screenshot('sync-setup');
+      await setup.getByRole('button', { name: 'Connect and sync' }).click();
+      await expect(status).toContainText('Synced at');
+    });
+
+    await test.step('Einstellungen des Syncs', async () => {
+      await expect(content).toContainText('Last synced: today');
+      await expect(content.locator('.mycel-facts').first()).toContainText('Synced files');
+      await expect(content).toContainText('Phone');
+      await expectEnglish(content);
+      await screenshot('sync-settings');
+      await window.keyboard.press('Escape');
+      await expectEnglish(window.locator('.status-bar'));
+      git(other, 'pull', '-q', '--ff-only', 'origin', 'main');
+      expect(git(other, 'log', '--format=%s')).toContain('Sync from ');
+    });
+
+    await test.step('Konflikt', async () => {
+      await writeFile(path.join(other, 'Garden.md'), 'Peas');
+      pushFromOther();
+      await window.locator('.mod-left-split [data-path="Garden.md"]').click();
+      await window.locator('.mod-root .cm-content').click();
+      await window.keyboard.press('End');
+      await window.keyboard.type(' and corn');
+      await status.click();
+      const notice = window.locator('.notice', { hasText: 'was also changed on another device' });
+      // Die Kopie heißt in jeder Sprache gleich.
+      await expect(notice).toContainText('Garden (Konflikt, Phone, ');
+      await expectEnglish(notice);
+      await notice.getByRole('button', { name: 'Compare' }).click();
+      const conflicts = window.locator('.mycel-conflicts');
+      await expect(conflicts.locator('.mod-mine')).toHaveText('Beans and corn');
+      await expectEnglish(conflicts);
+      await expect(window.locator('.status-bar .plugin-conflicts')).toHaveText('1 conflict');
+      await screenshot('conflict');
+      await conflicts.getByRole('button', { name: 'Keep my version' }).click();
+      await expect(conflicts).toContainText('No open conflicts');
+      await expectEnglish(conflicts);
+    });
+
+    await test.step('Community-Plugins', async () => {
+      await openSettings('Community plugins');
+      const install = settings.locator('.mycel-plugin-install');
+      const field = install.getByRole('textbox', { name: 'Repository on GitHub' });
+      await field.fill('mycel/missing');
+      await field.press('Enter');
+      await expect(install).toContainText('does not exist on GitHub');
+      await expectEnglish(content);
+      await field.fill('mycel/probe');
+      await field.press('Enter');
+      const prompt = window.locator('.modal.mycel-install-prompt');
+      await expect(prompt).toContainText('github.com/mycel/probe, release 1.2.0');
+      await expectEnglish(prompt);
+      await prompt.getByRole('button', { name: 'Install' }).click();
+      const trust = window.locator('.modal.mycel-trust-prompt');
+      await expect(trust).toContainText('Enable community plugins?');
+      await expectEnglish(trust);
+      await trust.getByRole('button', { name: 'Trust and enable' }).click();
+      const row = settings.locator('.mycel-community-plugin[data-plugin-id="probe"]');
+      await expect(row).toContainText('From github.com/mycel/probe');
+      await expectEnglish(content);
+      await screenshot('plugins');
+      await row.getByRole('button', { name: 'Uninstall' }).click();
+      const notice = window.locator('.notice', { hasText: '“Probe” is uninstalled.' });
+      await expectEnglish(notice);
+    });
+
+    await test.step('Updates und Fehlerbericht', async () => {
+      await settings.locator('.vertical-tab-nav-item', { hasText: 'About Mycel' }).click();
+      await expect(content).toContainText('Last checked on');
+      await expectEnglish(content);
+      await settings.getByRole('button', { name: 'Check now' }).click();
+      await expect(content).toContainText('Version 0.2.0 is available');
+      await expectEnglish(content);
+      await expectEnglish(window.locator('.notice', { hasText: 'Mycel 0.2.0 is available.' }));
+      await screenshot('updates');
+      await settings.getByRole('button', { name: 'Report a problem …' }).click();
+      const dialog = window.locator('.modal.mycel-issue-report');
+      const report = dialog.getByLabel('Report', { exact: true });
+      await expect(report).toHaveValue(/- Vault with \d files?/);
+      const text = await report.inputValue();
+      expect(text.split('\n').filter((line) => GERMAN.test(line))).toEqual([]);
+      await expectEnglish(dialog);
+      await screenshot('issue-report');
+    });
+  } finally {
+    await app.close();
+    await Promise.all([profile, folder].map((dir) => rm(dir, { recursive: true, force: true })));
   }
 });

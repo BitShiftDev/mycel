@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   isFileBookmark,
   isFolderBookmark,
@@ -84,7 +85,7 @@ export class BookmarksInstance extends Events {
 
   private requireStore(): Bookmarks {
     const store = this.store();
-    if (!store) throw new Error('Lesezeichen sind in diesem Vault noch nicht geladen.');
+    if (!store) throw new Error(t('pluginErrors.bookmarksNotLoaded'));
     return store;
   }
 

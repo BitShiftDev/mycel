@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { ModalFrame, type Workbench } from '@mycel/api-v2';
 
 /** Erst danach erscheint der Dialog; meist ist der Abgleich vorher fertig. */
@@ -24,17 +25,15 @@ export async function waitForSync(
   const frame = new ModalFrame({ document, keymap, onCloseRequest: () => undefined });
   const titleEl = document.createElement('div');
   titleEl.className = 'modal-title';
-  titleEl.textContent = 'Wird noch synchronisiert …';
+  titleEl.textContent = t('sync.closingTitle');
   const contentEl = document.createElement('div');
   contentEl.className = 'modal-content';
-  contentEl.textContent =
-    'Mycel lädt deine letzten Änderungen hoch, damit sie auf deinen anderen Geräten ankommen. ' +
-    'Wartest du nicht, bleiben sie auf diesem Rechner und gehen beim nächsten Öffnen mit.';
+  contentEl.textContent = t('sync.closingText');
   const buttonsEl = document.createElement('div');
   buttonsEl.className = 'modal-button-container';
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = 'Nicht warten';
+  button.textContent = t('sync.doNotWait');
   button.addEventListener('click', () => skip());
   buttonsEl.append(button);
   frame.modalEl.append(titleEl, contentEl, buttonsEl);

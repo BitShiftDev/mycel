@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { randomUUID } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, rename, rm, rmdir } from 'node:fs/promises';
@@ -34,7 +35,7 @@ export async function checkInside(root: string, vaultPath: string): Promise<void
     folder = path.join(folder, part);
     const entry = await entryAt(folder);
     if (!entry) return;
-    if (entry.isSymbolicLink()) throw new Error(`Der Ordner „${part}“ ist nur ein Link.`);
+    if (entry.isSymbolicLink()) throw new Error(t('git.folderIsLink', { folder: part }));
   }
 }
 

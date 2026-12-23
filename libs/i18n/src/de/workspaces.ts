@@ -16,6 +16,9 @@ export const workspaces = {
   name: 'Name für die aktuelle Anordnung',
   empty:
     'Noch nichts gespeichert. Ein Arbeitsbereich merkt sich Tabs, Teilungen, Seitenleisten und Fenster.',
+  tabs_one: '{{count, number}} Tab',
+  tabs_other: '{{count, number}} Tabs',
+  tabsSaved: '{{tabs}}, gespeichert am {{date}}',
   loadEntry: 'Laden',
   overwrite: 'Überschreiben',
   newName: 'Neuer Name',

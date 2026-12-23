@@ -29,6 +29,8 @@ export const fileRecovery = {
   preview: 'Vorschau der Version',
   restore: 'Wiederherstellen',
   restoreCopy: 'Als Kopie anlegen',
+  /** Name der Kopie; `time` ist in jeder Sprache `2026-12-23 09.30`. */
+  copyName: '{{name}} (Stand {{time}})',
   copyText: 'Text kopieren',
   openFile: 'Datei öffnen',
   fullText: 'Ganzer Text',

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { confirmDialog, showNotice, type Workspace } from '@mycel/api-v2';
 import {
   describeError,
@@ -168,7 +169,7 @@ export class SyncController {
       return false;
     }
     consent.isAutomatic = true;
-    showNotice(context.workbench.document, 'Dieser Vault synchronisiert sich jetzt von selbst.');
+    showNotice(context.workbench.document, t('sync.nowAutomatic'));
     this.startAutomatic();
     return true;
   }
@@ -209,10 +210,7 @@ export class SyncController {
     const isFirst = !this.schedule.hasChanges;
     this.schedule.changed();
     if (isFirst && this.isAutomatic && !this.isRunning && this.reportedError === null) {
-      this.options.show(
-        'Änderungen offen',
-        'Mycel lädt sie nach einer Schreibpause hoch. Klicken gleicht sofort ab.',
-      );
+      this.options.show(t('sync.pending'), t('sync.pendingHint'));
     }
   }
 
@@ -250,16 +248,15 @@ export class SyncController {
         // Das Repository zeigt inzwischen woandershin. Dorthin geht nichts ohne neue Zustimmung.
         this.schedule.stop();
         show(
-          'Sync angehalten',
-          `Der Vault geht jetzt nach ${target.address} (Branch „${target.branch}“). Klicken, um ` +
-            'das zu bestätigen.',
+          t('sync.paused'),
+          t('sync.pausedHint', { address: target.address, branch: target.branch }),
         );
         return;
       }
       if (!(await this.confirm(target)) || this.isClosed) return;
-      show('Synchronisiert …', 'Der Abgleich läuft.');
+      show(t('sync.running'), t('sync.runningHint'));
       const unsaved = await saveOpenViews(workspace);
-      if (unsaved) throw new Error(`${unsaved} Es wurde nichts synchronisiert.`);
+      if (unsaved) throw new Error(t('sync.nothingSynced', { reason: unsaved }));
       end = this.schedule.begin();
       const report = await syncVault(context.vault, this.transport, {
         isCancelled: () => this.isClosed,
@@ -299,29 +296,20 @@ export class SyncController {
     const isConfirmed = await confirmDialog({
       document,
       keymap,
-      title: 'Diesen Vault synchronisieren?',
-      message:
-        `Mycel lädt alle Dateien dieses Vaults nach ${target.address} (Branch „${target.branch}“) ` +
-        'hoch und holt von dort die Änderungen deiner anderen Geräte. Was in .gitignore steht, bleibt ' +
-        'hier. Dabei laufen auch Programme, die in den Git-Einstellungen dieses Ordners stehen; ' +
-        'bestätige das nur für Vaults, denen du vertraust. Mycel fragt für dieses Ziel nur einmal.',
-      confirmLabel: 'Synchronisieren',
+      title: t('sync.confirmTitle'),
+      message: t('sync.confirmText', { address: target.address, branch: target.branch }),
+      confirmLabel: t('sync.action'),
     });
     if (isConfirmed) consent.give(target);
     return isConfirmed;
   }
 
   private offerAutomatic(): void {
-    showNotice(
-      this.options.context.workbench.document,
-      'Soll dieser Vault sich künftig von selbst synchronisieren? Mycel gleicht dann beim Öffnen, ' +
-        'in Schreibpausen und vor dem Beenden ab.',
-      {
-        duration: 0,
-        action: { label: 'Einschalten', run: () => void this.setAutomatic(true) },
-        secondaryAction: { label: 'Nicht jetzt', run: () => undefined },
-      },
-    );
+    showNotice(this.options.context.workbench.document, t('sync.offerAutomatic'), {
+      duration: 0,
+      action: { label: t('sync.turnOn'), run: () => void this.setAutomatic(true) },
+      secondaryAction: { label: t('sync.notNow'), run: () => undefined },
+    });
   }
 
   private showFailure(error: unknown, mode: SyncMode): void {
@@ -331,21 +319,20 @@ export class SyncController {
     if (isOffline) console.warn('Synchronisieren verschoben, der Server ist nicht erreichbar.');
     else console.error('Synchronisieren gescheitert:', error);
     if (isOffline && this.isAutomatic) {
-      show(
-        'Offline',
-        'Mycel gleicht ab, sobald der Server erreichbar ist. Klicken versucht es jetzt.',
-      );
+      show(t('sync.offline'), t('sync.offlineHint'));
     } else {
-      show('Nicht synchronisiert', `${reason} Klicken versucht es erneut.`);
+      show(t('sync.notSynced'), t('sync.clickToRetry', { reason }));
     }
     // Von selbst stört nur, was der Nutzer beheben muss, und das nur einmal.
     const isKnown = isOffline || this.reportedError === reason;
     this.reportedError = reason;
     if (mode === 'automatic' && isKnown) return;
     const isLocked = isStaleLockError(error);
-    showNotice(context.workbench.document, `Synchronisieren ist gescheitert. ${reason}`, {
+    showNotice(context.workbench.document, t('sync.failed', { reason }), {
       duration: mode === 'automatic' || isLocked ? 0 : LONG_NOTICE_MS,
-      ...(isLocked ? { action: { label: 'Sperre entfernen', run: () => void this.unlock() } } : {}),
+      ...(isLocked
+        ? { action: { label: t('sync.removeLock'), run: () => void this.unlock() } }
+        : {}),
     });
   }
 

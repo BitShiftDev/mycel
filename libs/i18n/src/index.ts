@@ -17,4 +17,10 @@ export {
   formatTimeRange,
   textComparer,
 } from './format';
-export { inEveryLanguage, newVaultWords, VAULT_WORDS, type VaultWords } from './vault-words';
+export {
+  CONFLICT_WORD,
+  inEveryLanguage,
+  newVaultWords,
+  VAULT_WORDS,
+  type VaultWords,
+} from './vault-words';

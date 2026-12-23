@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   compareVersions,
   parseUpdateOutcome,
@@ -76,10 +77,10 @@ function failureOf(error: unknown, needed: number): UpdateInstallError {
     if (detail.code === 'http') {
       return detail.status === 404
         ? { code: 'gone' }
-        : { code: 'network', message: `GitHub antwortete mit Status ${detail.status}` };
+        : { code: 'network', message: t('updates.statusReason', { status: detail.status }) };
     }
     return detail.code === 'rate-limited'
-      ? { code: 'network', message: 'GitHub nimmt gerade keine Anfragen mehr an' }
+      ? { code: 'network', message: t('updates.rateLimitedReason') }
       : { code: 'unexpected', message: detail.message };
   }
   const code = (error as NodeJS.ErrnoException | null)?.code;
@@ -309,7 +310,7 @@ export class UpdateInstaller {
     const stop = AbortSignal.any([signal, stalled.signal]);
     const stopped = new Promise<never>((_resolve, reject) => {
       stop.addEventListener('abort', () =>
-        reject(new InstallFailure({ code: 'network', message: 'Es kommen keine Daten mehr an' })),
+        reject(new InstallFailure({ code: 'network', message: t('updates.stalled') })),
       );
     });
     stopped.catch(() => undefined);
@@ -325,7 +326,8 @@ export class UpdateInstaller {
         stopped,
       ]);
       const reader = response.body?.getReader();
-      if (!reader) throw new InstallFailure({ code: 'network', message: 'Antwort ohne Inhalt' });
+      if (!reader)
+        throw new InstallFailure({ code: 'network', message: t('updates.emptyResponse') });
       await rm(destination, { force: true });
       // `wx` legt die Datei neu an und folgt keinem Link, den jemand dorthin gelegt hat.
       const output = await open(destination, 'wx', 0o600);
@@ -360,7 +362,7 @@ export class UpdateInstaller {
       if (received < file.size) {
         throw new InstallFailure({
           code: 'network',
-          message: 'Die Datei kam nicht vollständig an',
+          message: t('updates.incomplete'),
         });
       }
       if (hash.digest('hex') !== file.sha512) throw new InstallFailure({ code: 'forged' });

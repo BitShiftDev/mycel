@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { parseUpdateManifest, UpdateRejected, type UpdateManifest } from '@mycel/core';
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import updateKeys from './update-keys.json';
@@ -27,7 +28,7 @@ function publicKeyOf(key: UpdateKey): KeyObject {
   });
   // `verify` nähme sonst auch andere Verfahren an, etwa RSA.
   if (object.asymmetricKeyType !== 'ed25519') {
-    throw new Error(`Der Update-Schlüssel „${key.name}“ ist kein Ed25519-Schlüssel.`);
+    throw new Error(t('updates.wrongKey', { name: key.name }));
   }
   return object;
 }

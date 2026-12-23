@@ -12,9 +12,9 @@ import {
 import {
   SYNC_CHANNELS,
   SYNC_INFO_CHANNELS,
-  SYNC_OFFLINE,
+  offlineMessage,
   SYNC_SETUP_CHANNELS,
-  SYNC_STALE_LOCK,
+  staleLockMessage,
   WorkspaceLayout,
   type SyncPrepared,
   type SyncProbe,
@@ -260,7 +260,7 @@ describe('syncPlugin', () => {
     enableAutomatic();
     let isLocked = true;
     const { status, calls } = await setup({ '.git/HEAD': '' }, async () => {
-      if (isLocked) throw new Error(`Error invoking remote method: ${SYNC_STALE_LOCK}`);
+      if (isLocked) throw new Error(`Error invoking remote method: ${staleLockMessage()}`);
       return NOTHING;
     });
     await vi.waitFor(() => expect(notices()).toHaveLength(1));
@@ -310,7 +310,7 @@ describe('syncPlugin', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     enableAutomatic();
-    let message = SYNC_OFFLINE;
+    let message = offlineMessage();
     const { status, calls } = await setup({ '.git/HEAD': '' }, async () => {
       throw new Error(`Error invoking remote method 'x': GitError: ${message}`);
     });

@@ -1,5 +1,5 @@
-/** Ohne Angabe des Geräts, etwa in Tests. */
-const UNKNOWN_DEVICE = 'dieses Gerät';
+import { CONFLICT_WORD, t } from '@mycel/i18n';
+
 /** Dateisysteme erlauben meist 255 Byte je Name; der Rest bleibt für einen Zähler frei. */
 const MAX_NAME_BYTES = 240;
 const MAX_DEVICE_LENGTH = 40;
@@ -12,7 +12,7 @@ function cleanDevice(name: string): string {
     .replace(/[\u0000-\u001f\\/:*?"<>|#^[\]]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return [...clean].slice(0, MAX_DEVICE_LENGTH).join('').trim() || UNKNOWN_DEVICE;
+  return [...clean].slice(0, MAX_DEVICE_LENGTH).join('').trim() || t('git.thisDevice');
 }
 
 function isoDay(date: Date): string {
@@ -30,7 +30,7 @@ export function conflictPath(path: string, device: string, date: Date, attempt =
   const name = path.slice(slash);
   const dot = name.lastIndexOf('.');
   const extension = dot > 0 ? name.slice(dot) : '';
-  const suffix = ` (Konflikt, ${cleanDevice(device)}, ${isoDay(date)})`;
+  const suffix = ` (${CONFLICT_WORD}, ${cleanDevice(device)}, ${isoDay(date)})`;
   const characters = [...(dot > 0 ? name.slice(0, dot) : name)];
   while (
     characters.length > 1 &&
@@ -51,7 +51,9 @@ export interface ConflictName {
   readonly day: string;
 }
 
-const CONFLICT_NAME = /^(.+) \(Konflikt, (.+), (\d{4}-\d{2}-\d{2})\)(?: \d+)?(\.[^.]*)?$/;
+const CONFLICT_NAME = new RegExp(
+  String.raw`^(.+) \(${CONFLICT_WORD}, (.+), (\d{4}-\d{2}-\d{2})\)(?: \d+)?(\.[^.]*)?$`,
+);
 
 /**
  * Ob eine Datei nur die andere Fassung einer vorhandenen ist. Wo Mycel Aufgaben, Termine oder

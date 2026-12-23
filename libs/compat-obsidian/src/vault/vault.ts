@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   isHiddenPath,
   normalizePath,
@@ -75,14 +76,15 @@ export async function reconcileFile(
   merge: (disk: string | null) => MergeResult,
 ): Promise<void> {
   const model = models.get(vault);
-  if (!model) throw new Error('Dieser Vault gehört nicht zu Mycel.');
+  if (!model) throw new Error(t('pluginErrors.unknownVault'));
   await model.reconcile(fileEntry(file), merge);
 }
 
 /** Der Dateieintrag hinter einer Hülle; Plugins sind JavaScript, deshalb zur Laufzeit geprüft. */
 function fileEntry(file: TFile): VaultFile {
   const entry = entryOf(file as TAbstractFile);
-  if (!(entry instanceof VaultFile)) throw new Error(`"${entry.path}" ist keine Datei.`);
+  if (!(entry instanceof VaultFile))
+    throw new Error(t('pluginErrors.notAFile', { path: entry.path }));
   return entry;
 }
 

@@ -7,8 +7,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Wie das frühere Limit für das Startbundle, dazu gut 120 kB für i18next und die Texte. */
-export const LIMIT_BYTES = 1_830_000;
+/** Wie das frühere Limit für das Startbundle, dazu gut 150 kB für i18next und die Texte. */
+export const LIMIT_BYTES = 1_860_000;
 
 const kilobytes = (/** @type {number} */ bytes) => `${Math.round(bytes / 1000)} kB`;
 

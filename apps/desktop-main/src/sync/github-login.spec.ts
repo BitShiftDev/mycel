@@ -1,4 +1,4 @@
-import { SYNC_OFFLINE } from '@mycel/core';
+import { offlineMessage } from '@mycel/core';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -103,7 +103,7 @@ describe('GitHubLogin', () => {
     await login.start();
     await login.finish();
     now += 28_300_000;
-    await expect(login.token()).rejects.toThrow(SYNC_OFFLINE);
+    await expect(login.token()).rejects.toThrow(offlineMessage());
     expect(await login.isSignedIn()).toBe(true);
     await expect(login.token()).rejects.toThrow('Melde dich');
     expect(await login.isSignedIn()).toBe(false);
