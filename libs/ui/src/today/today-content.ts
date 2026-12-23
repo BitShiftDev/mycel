@@ -2,7 +2,7 @@ import type { VaultFile } from '@mycel/core';
 import type { CalendarDate, FilingModule, Lesson, LessonPlan } from '@mycel/core/lessons';
 import { formatDate, t } from '@mycel/i18n';
 import { daysBetween, shortDay } from '../folder-page/folder-content';
-import { LEADING_DAY, taskText } from '../folder-page/open-tasks';
+import { taskText } from '../folder-page/open-tasks';
 
 /** Ein Fach mit Terminen. */
 export type PlannedModule = Pick<FilingModule, 'path' | 'name'> & { readonly plan: LessonPlan };
@@ -90,11 +90,6 @@ export function lessonDay(day: string, today: string): string {
   const days = daysBetween(today, day);
   if (days === 0) return t('days.today');
   return days === 1 ? t('days.tomorrow') : shortDay(day, today, { weekday: true });
-}
-
-/** Der Text einer Aufgabe ohne das Datum am Anfang; das steht auf „Heute“ schon darunter. */
-export function withoutDay(text: string): string {
-  return text.replace(LEADING_DAY, '') || text;
 }
 
 /** „Mittwoch, 2. Dezember“. */

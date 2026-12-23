@@ -1,4 +1,4 @@
-import type { OpenTask } from './open-tasks';
+import { taskText, type OpenTask } from './open-tasks';
 import {
   countPeople,
   matchesFilter,
@@ -90,6 +90,23 @@ describe('textParts', () => {
       { text: ' klären (', isPerson: false },
       { text: '@Anna', isPerson: true },
       { text: ')', isPerson: false },
+    ]);
+  });
+
+  it('zeigt Personen aus einem Ordner nur mit Namen und hebt auch den Anzeigetext hervor', () => {
+    const shown = (item: string) =>
+      textParts(taskText(item), peopleIn(item)).map(({ text, isPerson }) =>
+        isPerson ? `[${text}]` : text,
+      );
+    expect(shown('- [ ] Senden @[[Personen/Anna Berger]] bis morgen')).toEqual([
+      'Senden ',
+      '[@Anna Berger]',
+      ' bis morgen',
+    ]);
+    expect(shown('- [ ] @[[Personen/Anna Berger|Anna]]: Texte')).toEqual(['[@Anna]', ': Texte']);
+    expect(shown('- [ ] Mit [[@Ben Ott|Ben]]')).toEqual(['Mit ', '[@Ben]']);
+    expect(shown('- [ ] `@[[a/b]]` und [[Personen/Anna Berger]]')).toEqual([
+      '@a/b und Personen/Anna Berger',
     ]);
   });
 });

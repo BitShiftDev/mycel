@@ -154,6 +154,22 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- Tabellen im Editor verlieren keinen Text mehr. Hat eine Zeile mehr Zellen als die Kopfzeile, etwa
+  durch `[[Ziel|Alias]]` ohne `\` vor dem Strich, stehen die überzähligen in eigenen Spalten. Bisher
+  fehlten sie und verschwanden beim nächsten Tippen aus der Datei.
+- Formeln und eingebettete Bilder erscheinen in Tabellen auch beim Bearbeiten, und markierter Text,
+  Code und Durchgestrichenes sehen dort aus wie in der Leseansicht.
+- Nach Escape in einer Tabellenzelle geht es mit der Tastatur weiter: Die Zelle bleibt markiert,
+  Pfeile und Tab gehen zur nächsten, Enter und Tippen zurück in den Text.
+- Ein Klick in das Feld einer Tabellenzelle setzt den Cursor dorthin, statt ans Ende zu springen, und
+  mit der Maus markierter Text bleibt markiert.
+- Tabellen sortieren Datumsangaben nach dem Tag, in deutscher und englischer Schreibweise.
+- Ordnerseiten zeigen Einheiten aus dem Lernplan und Aufgaben aus Vorlagen nicht mehr als offene
+  Aufgaben, so wie „Heute“.
+- Ein unmögliches Datum wie „bis 31.02.2027“ gilt nicht mehr als Frist am 3. März.
+- Zuständige, deren Notiz in einem Ordner liegt oder deren Link einen Anzeigetext hat, stehen nur mit
+  ihrem Namen in den Aufgabenlisten und sind hervorgehoben.
+- Callouts bekommen im Editor unter der Maus keine grauen Balken mehr.
 - Ein Klick auf „Kalender“ direkt nach dem Öffnen eines Vaults geht nicht mehr verloren. Bisher
   wartete der Kalender, bis „Heute“ fertig geladen war.
 - Einstellungen im schmalen Fenster: Breite Bedienelemente rutschen unter die Beschreibung, statt sie

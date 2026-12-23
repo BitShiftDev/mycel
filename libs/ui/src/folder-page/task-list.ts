@@ -1,9 +1,11 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
-import { Menu, showNotice, type Workbench } from '@mycel/api-v2';
+import { Menu, showNotice, templatesSettingsFromJson, type Workbench } from '@mycel/api-v2';
 import { askForText } from '@mycel/api-v2/editor-tools';
-import type { VaultFile, VaultFolder } from '@mycel/core';
-import { t } from '@mycel/i18n';
+import type { VaultConfig, VaultFile, VaultFolder } from '@mycel/core';
+import { isStudyPlanPath, isStudyTask } from '@mycel/core/study';
+import { currentProfile, t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
+import { TEMPLATES_ID } from '../templates/templates-id';
 import { showError } from '../workspace/offer-undo';
 import {
   excludedTasks,
@@ -22,6 +24,18 @@ import { countPeople, matchesFilter, personOf, type PeopleFilter } from './task-
 /** Wie viele Aufgaben je Gruppe „weitere anzeigen“ dazuholt. */
 const STEP = 50;
 const UNDO_MS = 8000;
+
+/** Einheiten der Lernpläne stehen unter „Heute lernen“, nicht noch einmal als Aufgabe. */
+function isStudyUnit({ file, text }: OpenTask): boolean {
+  return isStudyPlanPath(file.path) && isStudyTask(text);
+}
+
+/** Was die Listen auslassen; Vorlagen enthalten keine echten Aufgaben. */
+function skippedPaths(config: VaultConfig): readonly string[] {
+  const { folder } = templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
+  const excluded = excludedTasks(config);
+  return folder === '' ? excluded : [...excluded, `/${folder}`];
+}
 
 /**
  * Die Liste offener Aufgaben für „Heute“ und die Ordnerseite: ohne ausgeblendete Notizen, nach
@@ -72,7 +86,8 @@ export class TaskList {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     effect((onCleanup) => {
       const stop = this.session.workbench()?.config.onPluginOptions((id) => {
-        if (id === TASKS_CONFIG_ID) this.settingsVersion.update((count) => count + 1);
+        if (id === TASKS_CONFIG_ID || id === TEMPLATES_ID)
+          this.settingsVersion.update((count) => count + 1);
       });
       onCleanup(() => stop?.());
     });
@@ -90,9 +105,13 @@ export class TaskList {
     const config = this.session.workbench()?.config;
     // Während der Index entsteht, änderte sich die Liste mit jeder Notiz.
     if (!vault || !metadataCache || !config || this.session.indexing()) return null;
-    const excluded = excludedTasks(config);
-    const notes = files.filter(({ path }) => path.endsWith('.md') && !isExcluded(path, excluded));
-    return this.reader.read(notes, vault, metadataCache, isCurrent);
+    const skipped = skippedPaths(config);
+    const notes = files.filter(({ path }) => path.endsWith('.md') && !isExcluded(path, skipped));
+    const tasks = await this.reader.read(notes, vault, metadataCache, isCurrent);
+    // Im Profil „Arbeit“ gibt es „Heute lernen“ nicht; dort bleiben sie Aufgaben.
+    return currentProfile() === 'study'
+      ? (tasks?.filter((task) => !isStudyUnit(task)) ?? null)
+      : tasks;
   }
 
   set(tasks: readonly OpenTask[]): void {

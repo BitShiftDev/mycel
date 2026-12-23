@@ -247,6 +247,26 @@ describe('Ordnerseite', () => {
     await vi.waitFor(() => expect(texts('h1')).toEqual(['Test']));
   });
 
+  it('lässt Einheiten aus dem Lernplan und Aufgaben aus Vorlagen weg wie „Heute“', async () => {
+    const { open, texts, workbench } = await setup({
+      'Uni/IT/Lernplan IT.md':
+        '- [ ] **2026-01-05 · 60 min** — Termin 01\n- [ ] Raum nachsehen\n- [ ] Buch leihen bis 31.02.2027',
+      'Uni/Vorlagen/Tag.md': '- [ ] aus der Vorlage',
+      '.mycel/templates.json': JSON.stringify({ folder: 'Uni/Vorlagen' }),
+    });
+    await open('Uni');
+    await vi.waitFor(() =>
+      expect(texts('.mycel-folder-task')).toEqual([
+        'Raum nachsehen Lernplan IT',
+        'Buch leihen bis 31.02.2027 Lernplan IT',
+      ]),
+    );
+    expect(texts('.mycel-folder-tasks h3')).toEqual([]);
+    // Ein anderer Vorlagenordner gilt sofort.
+    await workbench.config.updatePluginOptions('templates', { folder: 'Uni/IT' });
+    await vi.waitFor(() => expect(texts('.mycel-folder-task')).toEqual(['aus der Vorlage Tag']));
+  });
+
   it('folgt dem Ordner beim Umbenennen und schließt sich, wenn er weg ist', async () => {
     const { vault, workspace, open, texts } = await setup();
     const leaf = await open('Uni/Pilzkunde');

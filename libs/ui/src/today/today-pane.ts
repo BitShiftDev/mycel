@@ -9,7 +9,7 @@ import {
   untracked,
   ViewEncapsulation,
 } from '@angular/core';
-import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
+import { entryLabel, Keymap } from '@mycel/api-v2';
 import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
 import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
 import { currentProfile, formatTime, t } from '@mycel/i18n';
@@ -17,7 +17,7 @@ import { shortPlace, timeText, whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar, type FreeEvent } from '../calendar/subject-calendar';
 import { fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
 import { FolderPageActions } from '../folder-page/folder-page-actions';
-import type { OpenTask } from '../folder-page/open-tasks';
+import { withoutDay, type OpenTask } from '../folder-page/open-tasks';
 import { PeopleFilterSelect } from '../folder-page/people-filter';
 import { projectsIn } from '../folder-page/project-tasks';
 import { textParts } from '../folder-page/task-people';
@@ -28,8 +28,7 @@ import { findInboxFolder } from '../inbox/inbox-folder';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
 import { VaultSession } from '../session/vault-session';
-import { isStudyUnit, StudyToday } from '../study/study-today';
-import { TEMPLATES_ID } from '../templates/templates-plugin';
+import { StudyToday } from '../study/study-today';
 import { TodayActions } from './today-actions';
 import {
   byLastChange,
@@ -40,7 +39,6 @@ import {
   nextExams,
   nextLessons,
   plannedModules,
-  withoutDay,
   type NextLesson,
   type PlannedModule,
 } from './today-content';
@@ -328,15 +326,10 @@ export class TodayPane {
     if (this.isWork) this.tasks.setProjects(projectsIn(places.modules, places.folders));
   }
 
-  /** Aufgaben aus allen Notizen, die zuletzt geänderten zuerst; Vorlagen enthalten keine echten. */
+  /** Aufgaben aus allen Notizen, die zuletzt geänderten zuerst. */
   private async loadTasks(isCurrent: () => boolean): Promise<void> {
-    const files = this.files();
-    const config = this.session.workbench()?.config;
-    if (!config) return;
-    const { folder } = templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
-    const notes = files.filter(({ path }) => folder === '' || !path.startsWith(`${folder}/`));
-    const tasks = await this.tasks.read(byLastChange(notes), isCurrent);
-    if (tasks) this.tasks.set(this.showsStudy ? tasks.filter((task) => !isStudyUnit(task)) : tasks);
+    const tasks = await this.tasks.read(byLastChange(this.files()), isCurrent);
+    if (tasks) this.tasks.set(tasks);
   }
 
   private async loadDailyNote(isCurrent: () => boolean): Promise<void> {

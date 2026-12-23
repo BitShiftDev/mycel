@@ -7,6 +7,7 @@ import {
   isExcluded,
   shownTasks,
   taskText,
+  withoutDay,
   type OpenTask,
 } from './open-tasks';
 import { TaskSettingTab } from './task-setting-tab';
@@ -50,7 +51,19 @@ describe('dueDay', () => {
   it('übergeht andere Daten und unmögliche Tage', () => {
     expect(dueDay('Klausur vom 24.12.2025 rechnen')).toBeNull();
     expect(dueDay('2026-13-40 Hut')).toBeNull();
+    expect(dueDay('Blatt 3 bis 31.02.2027')).toBeNull();
+    expect(dueDay('2027-02-29 Hut')).toBeNull();
+    expect(dueDay('2028-02-29 Hut')).toBe('2028-02-29');
     expect(dueDay('Hut')).toBeNull();
+  });
+});
+
+describe('withoutDay', () => {
+  it('lässt das Datum am Anfang weg, aber kein unmögliches', () => {
+    expect(withoutDay('Mo, 4.1.2027: abgeben')).toBe('abgeben');
+    expect(withoutDay('4.1.2027')).toBe('4.1.2027');
+    expect(withoutDay('31.02.2027 abgeben')).toBe('31.02.2027 abgeben');
+    expect(withoutDay('Hut bis 4.1.2027')).toBe('Hut bis 4.1.2027');
   });
 });
 
