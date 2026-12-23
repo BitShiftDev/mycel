@@ -32,4 +32,4 @@ den Betreibern des Plugin-Verzeichnisses.
 
 ## Unterstützte Versionen
 
-Solange Mycel in der Beta ist, bekommt nur die neueste Version Korrekturen.
+Korrekturen bekommt nur die neueste Version.

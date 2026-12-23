@@ -2,13 +2,19 @@
   <img src="https://raw.githubusercontent.com/BitShiftDev/mycel/main/build/mascot/myko-gross-freude.svg" alt="Myko, das Maskottchen von Mycel, ein kleiner Pilz in Pixelgrafik, freut sich." width="96" height="92">
 </p>
 
-> [!WARNING]
-> **Beta.** Mycel schreibt in deine Notizen und benennt Dateien um (Links ziehen mit). Mach vor dem
-> ersten Öffnen eines wichtigen Vaults ein Backup.
+Mycel ist eine freie Desktop-App für Notizen in Markdown, kompatibel mit Obsidian-Plugins. 0.1.0 ist
+**die erste Version, die keine Beta mehr ist**.
 
-Mycel ist eine freie Desktop-App für Notizen in Markdown, kompatibel mit Obsidian-Plugins. Das ist
-die zweite öffentliche Beta. **Wer 0.1.0-beta.1 nutzt, installiert diese Version noch einmal von
-Hand**, die erste Beta kann keine Updates laden.
+_Mycel is a free desktop app for Markdown notes, compatible with Obsidian plugins, now also in
+English. Read the [README](https://github.com/BitShiftDev/mycel#readme) to get started._
+
+> [!IMPORTANT]
+> Mycel schreibt in deine Notizen und benennt Dateien um (Links ziehen mit). Mach vor dem ersten
+> Öffnen eines wichtigen Vaults ein Backup.
+
+**Von einer Beta umsteigen:** 0.1.0-beta.2 bietet dir diese Version unter Windows und Linux in der App
+an. Unter macOS und mit 0.1.0-beta.1 installierst du sie von Hand. Deine Notizen und Einstellungen
+bleiben, wie sie sind.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/BitShiftDev/mycel/main/docs/images/editor-hell.png" alt="Mycel mit einer Notiz in der Live Preview: links die Navigation mit Dateibaum, in der Mitte Eigenschaften und eine bearbeitbare Tabelle, rechts das Umfeld mit kleiner Karte und Gliederung." width="720">
@@ -16,18 +22,24 @@ Hand**, die erste Beta kann keine Updates laden.
 
 ## Neu in dieser Version
 
-- **Neue Oberfläche:** Navigation mit Text, „Heute“ als Startansicht, Links und PDFs als Spalte
-  daneben, Seiten für Ordner und Fächer, ein Eingang für neue Dateien und eine Karte der
-  Verbindungen. Neue Vaults beginnen damit; bestehende bleiben klassisch, bis du unter
-  Einstellungen → Darstellung umschaltest.
-- **Kalender:** `.ics`-Dateien importieren, Kalender über webcal abonnieren, eigene Termine anlegen;
-  als Liste, Woche oder Monat. Fächer aus dem Stundenplan ordnest du deinen Ordnern zu.
-- **Suche:** Ein Feld für Dateien, Ordner, Befehle und Text, auch in PDFs. Die Einstellungen lassen
-  sich ebenfalls durchsuchen.
-- **Updates:** Mycel prüft neue Versionen mit einer Signatur. Unter Windows und Linux lädt und
-  installiert es sie auf deinen Klick.
-- **Plugins:** viele ergänzte Teile der Plugin-API, eigene Tastenkürzel, Untermenüs und 117 weitere
-  Icons.
+- **Sync über Git:** Vault mit einem Repository verbinden, etwa einem privaten auf GitHub, und auf
+  Knopfdruck oder von selbst abgleichen. Haben zwei Geräte dieselbe Stelle geändert, bleiben beide
+  Fassungen, und die Ansicht „Konflikte“ zeigt sie nebeneinander. Git ab Version 2.38 muss
+  installiert sein; [Sync einrichten](https://github.com/BitShiftDev/mycel/blob/main/docs/sync.md)
+  erklärt den Weg, auch fürs Handy.
+- **Studium oder Arbeit:** Im Profil „Arbeit“ stehen Projekte, Besprechungen und Fristen da statt
+  Fächer, Vorlesungen und Klausuren, dazu Vorlagen und Zuständige für Aufgaben.
+- **Englisch:** Die ganze Oberfläche gibt es auf Deutsch und Englisch.
+- **Schreiben:** eine Formatierungsleiste mit eigenen Knöpfen, Vorschläge nach `[[` und `#`, Bilder
+  aus der Zwischenablage. Tabellen bearbeitest du mit der Maus: ziehen, sortieren, Zellen markieren
+  und mit Excel, Calc oder Google Sheets austauschen.
+- **Lernen:** „Heute“ zeigt deinen Lernplan, Mycel fragt Karteikarten ab, und Text aus einem PDF
+  landet als Zitat mit Seitenzahl in der Notiz.
+- **Ansehen und ausgeben:** Notizen als PDF speichern oder drucken, draw.io-Diagramme öffnen, eigene
+  Farbthemes anlegen.
+- **Sicherer speichern:** Ändert ein anderes Programm eine Notiz, während du darin schreibst, führt
+  Mycel beide Fassungen zusammen, statt eine zu überschreiben.
+- **Schneller:** Mit 10.000 Notizen ist der Index nach etwa 15 statt 45 Sekunden fertig.
 
 ## Das ist drin
 
@@ -43,13 +55,13 @@ Hand**, die erste Beta kann keine Updates laden.
 
 ## Herunterladen
 
-| System | Datei |
-| --- | --- |
-| Windows (x64) | `Mycel-Setup-<Version>-x64.exe` |
-| macOS (Apple Silicon) | `Mycel-<Version>-arm64.dmg` |
-| macOS (Intel) | `Mycel-<Version>-x64.dmg` |
-| Linux (x64) | `Mycel-<Version>-x86_64.AppImage` |
-| Linux (arm64) | `Mycel-<Version>-arm64.AppImage` |
+| System                | Datei                             |
+| --------------------- | --------------------------------- |
+| Windows (x64)         | `Mycel-Setup-<Version>-x64.exe`   |
+| macOS (Apple Silicon) | `Mycel-<Version>-arm64.dmg`       |
+| macOS (Intel)         | `Mycel-<Version>-x64.dmg`         |
+| Linux (x64)           | `Mycel-<Version>-x86_64.AppImage` |
+| Linux (arm64)         | `Mycel-<Version>-arm64.AppImage`  |
 
 Die Pakete haben **kein Zertifikat von Microsoft oder Apple**:
 
@@ -68,6 +80,8 @@ Die mitgelieferten npm-Pakete stehen in `Mycel-<Version>-sbom.cdx.json` (Cyclone
 
 ## Gut zu wissen
 
+- Ausprobiert ist Mycel vor allem unter Linux. Unter Windows laufen automatische Tests nur für
+  Installation und Update, unter macOS bisher keine.
 - Oberfläche auf Deutsch und Englisch, umstellbar unter Einstellungen → Darstellung.
 - Die 100 meistgeladenen Community-Plugins laden alle, 84 bestehen den Test ohne Internet. Woran die
   übrigen scheitern, steht in der README unter „Bekannte Einschränkungen“.

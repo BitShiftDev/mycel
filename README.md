@@ -41,9 +41,9 @@ Mycel, and its [terms and views](#for-studies-and-work) follow that choice.
   </tr>
 </table>
 
-> [!WARNING]
-> Mycel is in **beta** (version 0.1.0-beta.2). It writes to your notes and renames files, although
-> links follow along. Make a backup before you open a vault for the first time, see
+> [!IMPORTANT]
+> The current version is **0.1.0**. Mycel writes to your notes and renames files, although links
+> follow along. Make a backup before you open a vault for the first time, see
 > [Installation](#installation) and [What Mycel writes to your vault](#what-mycel-writes-to-your-vault).
 
 The name comes from mycelium, the fungal network that connects everything below the ground, just as
@@ -392,8 +392,8 @@ for your system:
 | macOS (Apple Silicon, Intel) | `Mycel-<version>-arm64.dmg`, `Mycel-<version>-x64.dmg`              | Drag the app from the image to “Applications”.                                                                                 |
 | Linux (x64, arm64)           | `Mycel-<version>-x86_64.AppImage`, `Mycel-<version>-arm64.AppImage` | Make it executable (`chmod +x`) and start it. If `libfuse2` is missing, install it or start with `--appimage-extract-and-run`. |
 
-During the beta, the packages have **no certificate from Microsoft or Apple**. That is why a warning
-appears on the first start:
+The packages have **no certificate from Microsoft or Apple**. That is why a warning appears on the
+first start:
 
 - **Windows:** SmartScreen reports “Windows protected your PC”. Click “More info” and then “Run
   anyway”.
@@ -489,8 +489,8 @@ the folders themselves are not touched.
 | The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer.                                                                                                                                            |
 
 **Make a backup before you open an important vault for the first time** (copy the folder or put it
-under version control). That goes for any new software that rewrites files, and especially for a beta.
-Plugins run with full access to your computer; that is why Mycel asks first whether you trust a vault.
+under version control). That goes for any new software that rewrites files. Plugins run with full access
+to your computer; that is why Mycel asks first whether you trust a vault.
 
 ### Known limitations
 
@@ -568,7 +568,7 @@ all 100 load. Without internet, **84** pass, another 12 only fail because of the
 | P5    | Compatibility with internal interfaces, Bases, manual test of the top 20               | 🔨 in progress |
 | P6    | Sync (through Git, with setup in the app, is available), publishing, CLI, mobile       | ⏳ later       |
 
-The beta is the first version to download. Version 1.0 is reached when 85% of the 100 most downloaded
+Version 0.1.0 is the first one after the beta. Version 1.0 is reached when 85% of the 100 most downloaded
 plugins pass the test and the top 20 have been checked by hand. What changes between versions is in the
 [CHANGELOG](CHANGELOG.md) (in German).
 
