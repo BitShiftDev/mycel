@@ -144,7 +144,9 @@ formulas, diagrams and embedded images appear formatted, and the source comes ba
 cursor is inside. Wrapped list items are indented neatly.
 
 - **Formatting toolbar** above the note: bold, headings, lists, quotes, links, images, tables and
-  formulas with a click, in table cells too. Whatever applies at the cursor is highlighted.
+  formulas with a click, in table cells too. Whatever applies at the cursor is highlighted. Choose
+  its buttons, order and position under Settings → Formatting toolbar; it can also float at the
+  selected text.
 - **Suggestions as you type:** <kbd>[[</kbd> offers notes and their headings, <kbd>#</kbd> the tags
   of the vault.
 - **Images** can be pasted from the clipboard or dragged into the note. You set the folder for them

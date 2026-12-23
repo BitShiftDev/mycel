@@ -9,6 +9,7 @@ import { textStart } from '../editor/text-start';
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { cellState, focusedCell } from './edit-cell';
+import { floatingToolbar } from './floating-toolbar';
 import { isLiteralAt, lineFormats, type LineFormats } from './line-format';
 import { inlineFormats, type InlineFormat } from './toggle-format';
 
@@ -30,7 +31,11 @@ export interface ToolbarRule {
   readonly isBlock?: boolean;
 }
 
+/** Fest über oder unter dem Text, oder schwebend an dem, was markiert ist. */
+export type ToolbarPosition = 'top' | 'bottom' | 'floating';
+
 export interface FormatToolbarOptions {
+  readonly position: ToolbarPosition;
   readonly commands: CommandRegistry;
   readonly icons: IconRegistry;
   readonly items: readonly ToolbarItem[];
@@ -38,6 +43,9 @@ export interface FormatToolbarOptions {
   /** Macht den Tab der Notiz zum aktiven, denn Befehle wirken auf die aktive Notiz. */
   readonly activate: (view: MarkdownView) => void;
 }
+
+/** Abstand der schwebenden Leiste zum Rand der Notiz. */
+const EDGE_GAP = 8;
 
 const theme = EditorView.theme({
   '.cm-panel.mycel-format-toolbar': {
@@ -48,6 +56,15 @@ const theme = EditorView.theme({
   '.cm-panel.mycel-format-toolbar + .cm-panel': {
     borderTop: '1px solid var(--background-modifier-border)',
   },
+  '.cm-tooltip.mycel-format-toolbar': {
+    padding: '2px',
+    border: '1px solid var(--background-modifier-border)',
+    borderRadius: 'var(--radius-l)',
+    background: 'var(--background-primary)',
+    boxShadow: '0 6px 20px color-mix(in oklab, var(--mycel-shadow-color) 18%, transparent)',
+    fontFamily: 'var(--font-interface)',
+  },
+  '.cm-tooltip.mycel-format-toolbar[hidden]': { display: 'none' },
   '.mycel-format-toolbar-row': {
     display: 'flex',
     alignItems: 'center',
@@ -98,9 +115,9 @@ interface Entry {
 }
 
 /** Die Leiste einer Notiz; Knöpfe sind Befehle, damit eigene Kürzel und Namen überall gleich sind. */
-class FormatToolbar implements Panel {
+export class FormatToolbar implements Panel {
   readonly dom: HTMLElement;
-  readonly top = true;
+  readonly top: boolean;
   private readonly row: HTMLElement;
   private readonly entries: readonly Entry[];
   private readonly more: HTMLButtonElement;
@@ -117,6 +134,7 @@ class FormatToolbar implements Panel {
     private readonly view: EditorView,
     private readonly options: FormatToolbarOptions,
   ) {
+    this.top = options.position === 'top';
     this.status = statusOf(view.state);
     this.dom = this.document.createElement('div');
     this.dom.className = 'mycel-format-toolbar';
@@ -141,8 +159,15 @@ class FormatToolbar implements Panel {
     const Observer = this.document.defaultView?.ResizeObserver;
     this.resizes = Observer ? new Observer(() => this.fit()) : null;
     this.resizes?.observe(this.row);
+    // Die schwebende Leiste ist so breit wie ihre Knöpfe; wie viel Platz ist, sagt die Notiz.
+    if (options.position === 'floating') this.resizes?.observe(view.scrollDOM);
     this.refresh();
     this.moveTabStop(this.buttons()[0]);
+  }
+
+  /** Ob ein Menü der Leiste offen ist; es hat dann den Fokus. */
+  get isMenuOpen(): boolean {
+    return this.menu?.isOpen ?? false;
   }
 
   /** Beim Verschieben in ein eigenes Fenster wechselt es. */
@@ -206,7 +231,7 @@ class FormatToolbar implements Panel {
     el.className = 'clickable-icon';
     el.tabIndex = -1;
     el.setAttribute('aria-label', label);
-    el.dataset['tooltipPosition'] = 'bottom';
+    el.dataset['tooltipPosition'] = this.top ? 'bottom' : 'top';
     const svg = this.options.icons.createElement(this.document, icon);
     if (svg) el.append(svg);
     el.addEventListener('click', (event) => {
@@ -306,8 +331,9 @@ class FormatToolbar implements Panel {
       else if (!cell?.resume()) this.view.focus();
       this.refresh();
     });
-    const { left, bottom } = el.getBoundingClientRect();
-    menu.showAtPosition({ x: left, y: bottom + 4 }, this.document);
+    const { left, top, bottom } = el.getBoundingClientRect();
+    const above = this.options.position === 'bottom';
+    menu.showAtPosition({ x: left, y: above ? top - 4 : bottom + 4, above }, this.document);
     this.menu = menu;
     el.setAttribute('aria-expanded', 'true');
   }
@@ -315,10 +341,14 @@ class FormatToolbar implements Panel {
   // --- Platz und Tastatur ---
 
   /** Blendet aus, was nicht in die Breite passt; es steht dann unter „Mehr“. */
-  private fit(): void {
-    const available = this.row.clientWidth - 4;
-    if (available <= 0) return;
+  fit(): void {
+    if (this.row.clientWidth === 0) return;
+    if (this.options.position === 'floating') {
+      this.row.style.maxWidth = `${this.view.scrollDOM.clientWidth - 2 * EDGE_GAP - 10}px`;
+    }
     for (const { el } of this.entries) el.hidden = false;
+    this.more.hidden = true;
+    const available = this.row.clientWidth - 4;
     this.more.hidden = false;
     const start = this.entries[0]?.el.offsetLeft ?? 0;
     const ends = this.entries.map(({ el }) => el.offsetLeft + el.offsetWidth - start);
@@ -367,7 +397,11 @@ function statusOf(state: EditorState): FormatStatus {
   return { ...lineFormats(state), inline: inlineFormats(state) };
 }
 
-/** Formatierungsleiste über dem Text einer Notiz; in der Leseansicht fehlt sie mit dem Editor. */
+/** Formatierungsleiste an einer Notiz; in der Leseansicht fehlt sie mit dem Editor. */
 export function formatToolbar(note: MarkdownView, options: FormatToolbarOptions): Extension {
-  return [showPanel.of((view) => new FormatToolbar(note, view, options)), theme];
+  const create = (view: EditorView) => new FormatToolbar(note, view, options);
+  return [
+    options.position === 'floating' ? floatingToolbar(create, EDGE_GAP) : showPanel.of(create),
+    theme,
+  ];
 }

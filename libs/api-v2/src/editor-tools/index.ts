@@ -15,11 +15,17 @@ export {
   type AttachmentPasteOptions,
 } from './attachment-paste';
 export { editCell, focusedCell } from './edit-cell';
-export { formatToolbar, type ToolbarItem, type ToolbarRule } from './format-toolbar';
+export {
+  formatToolbar,
+  type ToolbarItem,
+  type ToolbarPosition,
+  type ToolbarRule,
+} from './format-toolbar';
 export { mathBlockChange, ruleChange } from './insert-block';
 export { isProseAt } from './is-prose';
 export { headingChange, listChange, quoteChange, type ListFormat } from './line-format';
 export { searchPanel } from './search-panel';
+export { trackDrag, type Drag } from '../table/table-drag';
 export { enterText } from '../editor/text-start';
 export {
   embedChange,

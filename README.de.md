@@ -143,7 +143,9 @@ Callouts, Formeln, Diagramme und eingebettete Bilder erscheinen formatiert, der 
 zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber ein.
 
 - **Formatierungsleiste** über der Notiz: Fett, Überschriften, Listen, Zitate, Links, Bilder, Tabellen
-  und Formeln per Klick, auch in Tabellenzellen. Was gerade gilt, ist hervorgehoben.
+  und Formeln per Klick, auch in Tabellenzellen. Was gerade gilt, ist hervorgehoben. Knöpfe,
+  Reihenfolge und Position legst du unter Einstellungen → Formatierungsleiste fest; auf Wunsch
+  schwebt sie am markierten Text.
 - **Vorschläge beim Tippen:** <kbd>[[</kbd> bietet Notizen und ihre Überschriften an, <kbd>#</kbd>
   die Tags des Vaults.
 - **Bilder** fügst du aus der Zwischenablage ein oder ziehst sie in die Notiz. Den Ordner dafür

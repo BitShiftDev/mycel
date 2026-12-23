@@ -19,6 +19,7 @@ import { editorToolsPlugin } from './editor-tools-plugin';
 import { findLinkTrigger, linkRest } from './link-suggest';
 import { findPersonTrigger } from './person-suggest';
 import { findTagTrigger, rankTags } from './tag-suggest';
+import { TOOLBAR_STORAGE_KEY } from './toolbar-settings';
 
 beforeAll(() => {
   // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
@@ -563,5 +564,89 @@ describe('Formatierungsleiste', () => {
     const before = bar();
     workbench.editorExtensions.register([]);
     expect(bar()).toBe(before);
+  });
+
+  describe('nach den Einstellungen', () => {
+    const save = (settings: object) =>
+      localStorage.setItem(TOOLBAR_STORAGE_KEY, JSON.stringify(settings));
+    const labels = () =>
+      [...bar().querySelectorAll('button:not([hidden])')].map((el) =>
+        el.getAttribute('aria-label'),
+      );
+    afterEach(() => localStorage.removeItem(TOOLBAR_STORAGE_KEY));
+
+    it('zeigt nur gewählte Knöpfe in eigener Reihenfolge, unten', async () => {
+      save({
+        position: 'bottom',
+        entries: [{ id: 'link' }, { id: 'separator' }, { id: 'editor:toggle-bold' }],
+      });
+      const { cm } = await setup('Wort');
+      expect(labels()).toEqual(['Link', 'Fett']);
+      expect(cm.dom.querySelector('.cm-panels-bottom')?.contains(bar())).toBe(true);
+    });
+
+    it.each([{ enabled: false }, { entries: [] }])('fehlt mit %j', async (settings) => {
+      save(settings);
+      await setup('Wort');
+      expect(bar()).toBeNull();
+    });
+
+    it('übernimmt Änderungen aus dem Tab sofort', async () => {
+      const { workbench } = await setup('Wort');
+      const tab = workbench.settingTabs.get('format-toolbar')!;
+      document.body.append(tab.containerEl);
+      await tab.display();
+      tab.containerEl.querySelector<HTMLElement>('[aria-label="„Fett“ anzeigen"]')!.click();
+      expect(labels()[0]).toBe('Kursiv');
+      tab.containerEl.querySelector<HTMLElement>('[aria-label="Leiste anzeigen"]')!.click();
+      expect(bar()).toBeNull();
+      tab.hide();
+    });
+
+    it('schwebt, solange im Text etwas markiert ist', async () => {
+      save({ position: 'floating' });
+      const { cm, content, press } = await setup('Wort und `Code`');
+      expect(bar()).toBeNull();
+      cm.dispatch({ selection: { anchor: 0, head: 4 } });
+      await vi.waitFor(() => expect(bar()).not.toBeNull());
+      click(button('Fett'));
+      expect(content()).toBe('**Wort** und `Code`');
+      expect(button('Fett').getAttribute('aria-pressed')).toBe('true');
+      press('Escape');
+      await vi.waitFor(() => expect(bar()).toBeNull());
+      cm.dispatch({ selection: { anchor: 9, head: 12 } });
+      await vi.waitFor(() => expect(bar()).not.toBeNull());
+      cm.dispatch({ selection: { anchor: 9 } });
+      expect(bar()).toBeNull();
+    });
+
+    it('wartet beim Markieren mit der Maus auf das Loslassen', async () => {
+      save({ position: 'floating' });
+      const { cm } = await setup('Wort');
+      cm.contentDOM.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      cm.focus();
+      cm.dispatch({ selection: { anchor: 0, head: 4 } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(bar()).toBeNull();
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      await vi.waitFor(() => expect(bar()).not.toBeNull());
+    });
+
+    it('schwebt auch an einer Tabellenzelle', async () => {
+      save({ position: 'floating' });
+      const { cm } = await setup('Text\n\n| Name |\n| ---- |\n| Ada  |\n\n');
+      const find = () => cm.dom.querySelector<HTMLTextAreaElement>('textarea[data-row="1"]');
+      await vi.waitFor(() => expect(find()).not.toBeNull());
+      const cell = find()!;
+      cell.closest<HTMLElement>('.table-cell')!.click();
+      cell.setSelectionRange(0, 3);
+      cell.dispatchEvent(new Event('selectionchange', { bubbles: true }));
+      await vi.waitFor(() => expect(bar()).not.toBeNull());
+      click(button('Fett'));
+      expect(cell.value).toBe('**Ada**');
+      expect(isDisabled('Aufzählung')).toBe(true);
+      cell.blur();
+      await vi.waitFor(() => expect(bar()).toBeNull());
+    });
   });
 });
