@@ -11,7 +11,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { entryLabel, Keymap, Menu, sortedChildren } from '@mycel/api-v2';
-import { VaultFile, VaultFolder } from '@mycel/core';
+import { isConflictCopy, VaultFile, VaultFolder } from '@mycel/core';
 import {
   isMaterialFolder,
   MATERIAL_KINDS,
@@ -151,7 +151,8 @@ export class FolderPagePane {
 
   private readonly isShown = computed(() => {
     this.visibilityVersion();
-    return this.session.workbench()?.fileVisibility.filter() ?? (() => true);
+    const isVisible = this.session.workbench()?.fileVisibility.filter() ?? (() => true);
+    return (file: VaultFile) => isVisible(file) && !isConflictCopy(file);
   });
 
   private readonly files = computed(() => {

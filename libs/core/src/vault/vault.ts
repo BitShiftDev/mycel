@@ -162,6 +162,7 @@ export class Vault {
   create(path: string, data: string): Promise<VaultFile> {
     return this.enqueue(async () => {
       const target = this.checkNewPath(path);
+      await this.checkFreeOnDisk(target);
       await this.adapter.write(target, data);
       const file = await this.syncFile(target);
       this.contentCache.set(file, data);
@@ -172,6 +173,7 @@ export class Vault {
   createBinary(path: string, data: ArrayBuffer): Promise<VaultFile> {
     return this.enqueue(async () => {
       const target = this.checkNewPath(path);
+      await this.checkFreeOnDisk(target);
       await this.adapter.writeBinary(target, data);
       return this.syncFile(target);
     });
@@ -221,7 +223,8 @@ export class Vault {
    * des Watchers kommen verzögert, deshalb zählt nur dieser Blick auf die Datei selbst.
    *
    * Bei einem Konflikt entsteht zuerst die Kopie der anderen Fassung und erst danach wird
-   * geschrieben. Scheitert die Kopie, bleibt die Datei, wie sie ist.
+   * geschrieben. Scheitert die Kopie, bleibt die Datei, wie sie ist. Zeilenenden zählen nicht als
+   * Änderung, und die Datei behält ihre.
    *
    * Eine Datei, die außerhalb gelöscht wurde, entsteht dabei neu: Wer sie noch bearbeitet, soll
    * seinen Text nicht verlieren. Was in Mycel selbst gelöscht wurde, bleibt gelöscht.
@@ -234,10 +237,11 @@ export class Vault {
       const { text, conflict } = merge(disk);
       const copy = conflict && disk !== null ? await this.writeConflictCopy(file, disk) : null;
       const isWritten = disk === null || normalizeLineEndings(disk) !== normalizeLineEndings(text);
-      if (isWritten) await this.adapter.write(file.path, text);
+      const data = disk?.includes('\r') ? await withLineEndings(text, disk) : text;
+      if (isWritten) await this.adapter.write(file.path, data);
       if (isRestored) this.reattach(file);
       await this.refreshFile(file, isWritten);
-      this.contentCache.set(file, isWritten ? text : disk);
+      this.contentCache.set(file, isWritten ? data : disk);
       return { text, copy, isRestored };
     });
     if (isRestored) this.restored.emit(file);
@@ -340,15 +344,27 @@ export class Vault {
     return result;
   }
 
+  /**
+   * Was sich nicht lesen lässt, etwa ohne Leserecht, darf den übrigen Vault nicht versperren: Ein
+   * solcher Ordner erscheint leer, eine solche Datei gar nicht.
+   */
   private async loadFolder(folder: VaultFolder): Promise<void> {
-    const { files, folders } = await this.adapter.list(folder.path);
+    const listing = await this.adapter.list(folder.path).catch((error: unknown) => {
+      if (folder === this.root) throw error;
+      console.warn(`Ordner „${folder.path}“ lässt sich nicht lesen:`, error);
+      return { files: [], folders: [] };
+    });
+    const { files, folders } = listing;
     for (const path of folders) {
       if (isHiddenPath(path) || this.entries.has(path)) continue;
       await this.loadFolder(this.addFolder(path, folder));
     }
     for (const path of files) {
       if (isHiddenPath(path) || this.entries.has(path)) continue;
-      const stat = await this.adapter.stat(path);
+      const stat = await this.adapter.stat(path).catch((error: unknown) => {
+        console.warn(`Datei „${path}“ lässt sich nicht lesen:`, error);
+        return null;
+      });
       if (stat?.type === 'file') this.addFile(path, folder, toFileStat(stat));
     }
   }
@@ -490,6 +506,16 @@ export class Vault {
     return target;
   }
 
+  /**
+   * Ein anderes Programm kann die Datei eben erst angelegt haben, und unter Windows und macOS gibt es
+   * sie auch in anderer Groß- und Kleinschreibung. Schreiben würde sie leeren.
+   */
+  private async checkFreeOnDisk(path: string): Promise<void> {
+    if (!(await this.adapter.stat(path))) return;
+    if (await this.isListed(path)) await this.syncPath(path);
+    throw new Error(`"${path}" existiert bereits.`);
+  }
+
   private checkKnown(entry: VaultEntry): void {
     if (this.entries.get(entry.path) !== entry) {
       throw new Error(`"${entry.path}" gehört nicht (mehr) zu diesem Vault.`);
@@ -502,4 +528,10 @@ function descendantsOf(folder: VaultFolder): VaultEntry[] {
   return folder.children.flatMap((child) =>
     child instanceof VaultFolder ? [child, ...descendantsOf(child)] : [child],
   );
+}
+
+/** Erst bei Bedarf geladen: Die meisten Dateien haben nur `\n`. */
+async function withLineEndings(text: string, original: string): Promise<string> {
+  const { restoreLineEndings } = await import('../merge/restore-line-endings');
+  return restoreLineEndings(text, original);
 }

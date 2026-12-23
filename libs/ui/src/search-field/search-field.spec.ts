@@ -151,6 +151,7 @@ describe('gemeinsames Suchfeld', () => {
         14,
         20,
         expect.anything(),
+        { focus: true },
       ),
     );
   });

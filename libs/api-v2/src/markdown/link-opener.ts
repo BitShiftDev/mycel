@@ -6,6 +6,7 @@ import {
   type Vault,
   type VaultFile,
 } from '@mycel/core';
+import { focusEditor } from '../editor/focus-editor';
 import type { Workspace } from '../workspace/workspace';
 import type { LinkOpener } from './markdown-render-service';
 
@@ -49,6 +50,7 @@ export function createLinkOpener(options: LinkOpenerOptions): LinkOpener {
       ? workspace.followFile(file.path, target)
       : workspace.openFileOrSystem(file.path, target));
     if (subpath && isSubpathTarget(leaf?.view)) leaf.view.revealSubpath(subpath);
+    if (options.follow) focusEditor(leaf);
   };
 }
 

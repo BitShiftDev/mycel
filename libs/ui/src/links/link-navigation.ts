@@ -1,7 +1,19 @@
 import { describeError } from '@mycel/core';
 import { inject, Service } from '@angular/core';
-import { createLinkOpener, Keymap, MarkdownView, PdfView, type HoverParent } from '@mycel/api-v2';
+import {
+  createLinkOpener,
+  focusEditor,
+  Keymap,
+  MarkdownView,
+  PdfView,
+  type HoverParent,
+} from '@mycel/api-v2';
 import { VaultSession } from '../session/vault-session';
+
+export interface RevealOptions {
+  readonly follow?: boolean;
+  readonly focus?: boolean;
+}
 
 /**
  * Öffnen und Vorschau aus den Seitenleisten (Backlinks, ausgehende Links, Tags): dieselben Wege
@@ -51,14 +63,15 @@ export class LinkNavigation {
 
   /**
    * Öffnet eine Notiz und markiert einen Bereich darin, etwa einen Suchtreffer. Mit `follow` wie
-   * {@link followFile}, etwa für die Erwähnungen der offenen Notiz.
+   * {@link followFile}, etwa für die Erwähnungen der offenen Notiz. Der Fokus wandert nur mit
+   * `focus` in die Notiz: In der Trefferliste einer Seitenleiste will man meist weiterblättern.
    */
   async revealRange(
     path: string,
     from: number,
     to: number,
     event: MouseEvent | KeyboardEvent,
-    { follow = false }: { readonly follow?: boolean } = {},
+    { follow = false, focus = false }: RevealOptions = {},
   ): Promise<void> {
     try {
       const workspace = this.session.workspace();
@@ -67,6 +80,7 @@ export class LinkNavigation {
         ? workspace?.followFile(path, mode)
         : workspace?.showFile(path, mode));
       if (leaf?.view instanceof MarkdownView) leaf.view.revealRange(from, to);
+      if (focus) focusEditor(leaf ?? null);
     } catch (error) {
       this.report(error);
     }

@@ -150,6 +150,8 @@ body:where(.mycel-design)
   --interactive-hover: var(--mycel-nav-raised);
   --text-normal: var(--mycel-nav-text);
   --text-muted: var(--mycel-nav-text);
+  /* Das helle Gelb des Textmarkers passt nur zu dunkler Schrift. */
+  --text-highlight-bg: color-mix(in oklab, var(--mycel-nav-accent) 30%, transparent);
   --text-faint: var(--mycel-nav-text-muted);
   --text-accent: var(--mycel-nav-accent);
   --text-accent-hover: var(--mycel-nav-accent-hover);

@@ -45,6 +45,14 @@
   background: var(--background-modifier-hover);
 }
 
+/*
+ * Der Editor zeigt Zeilenumbrüche, wie sie im Text stehen. Im gerenderten HTML folgt auf jedes `<br>`
+ * noch einer, dort stünde sonst zwischen allen Zeilen eine leere.
+ */
+.markdown-source-view :is(.cm-callout, .cm-preview-embed) {
+  white-space: normal;
+}
+
 /* Callouts: Der Block hat schon Abstand, der Rand des Callouts aus der Leseansicht entfällt. */
 .markdown-source-view .cm-callout > .callout {
   margin: 0;

@@ -1,4 +1,4 @@
-import { Keymap, PromptModal, type Workbench, type Workspace } from '@mycel/api-v2';
+import { focusEditor, Keymap, PromptModal, type Workbench, type Workspace } from '@mycel/api-v2';
 import { parseFrontMatterAliases, type MetadataCache, type Vault } from '@mycel/core';
 import type { CorePlugin } from '../session/core-plugin';
 import { RecentChoices } from '../search-field/recent-choices';
@@ -63,7 +63,7 @@ class SwitcherModal extends PromptModal<SwitcherItem> {
       return;
     }
     // Anhänge ohne Ansicht öffnet das Standardprogramm des Systems.
-    await this.context.workspace.showFile(item.path, mode);
+    focusEditor(await this.context.workspace.showFile(item.path, mode));
   }
 
   private async createAndOpen(name: string, mode: ReturnType<typeof Keymap.isModEvent>) {
@@ -72,7 +72,7 @@ class SwitcherModal extends PromptModal<SwitcherItem> {
     try {
       const existing = vault.getFile(path);
       const file = existing ?? (await vault.create(path, ''));
-      await workspace.showFile(file.path, mode);
+      focusEditor(await workspace.showFile(file.path, mode));
     } catch (error) {
       report(error);
     }

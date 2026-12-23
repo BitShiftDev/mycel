@@ -9,7 +9,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
-import { VaultFolder, type VaultFile } from '@mycel/core';
+import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
 import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
 import { whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar } from '../calendar/subject-calendar';
@@ -100,7 +100,9 @@ export class TodayPane {
     this.session.treeVersion();
     this.visibilityVersion();
     const isShown = this.session.workbench()?.fileVisibility.filter() ?? (() => true);
-    return (this.session.vault()?.files() ?? []).filter(isShown);
+    return (this.session.vault()?.files() ?? []).filter(
+      (file) => isShown(file) && !isConflictCopy(file),
+    );
   });
 
   protected readonly dailyNote = computed(() => {

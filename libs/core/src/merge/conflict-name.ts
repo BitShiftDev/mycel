@@ -53,6 +53,14 @@ export interface ConflictName {
 
 const CONFLICT_NAME = /^(.+) \(Konflikt, (.+), (\d{4}-\d{2}-\d{2})\)(?: \d+)?(\.[^.]*)?$/;
 
+/**
+ * Ob eine Datei nur die andere Fassung einer vorhandenen ist. Wo Mycel Aufgaben, Termine oder
+ * Unterlagen sammelt, zählt sie nicht mit, sonst stünde dort alles doppelt.
+ */
+export function isConflictCopy(file: { readonly path: string }): boolean {
+  return parseConflictPath(file.path) !== null;
+}
+
 /** Umkehrung von {@link conflictPath}; `null`, wenn die Datei keine Konfliktkopie ist. */
 export function parseConflictPath(path: string): ConflictName | null {
   const slash = path.lastIndexOf('/') + 1;

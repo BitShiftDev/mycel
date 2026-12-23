@@ -107,6 +107,8 @@ export const markdownEditorPlugin: CorePlugin = (() => {
           id: 'markdown:toggle-preview',
           name: 'Leseansicht umschalten',
           icon: 'book-open',
+          // Am Befehl statt am Editor: So gilt es auch, wenn der Fokus gerade woanders liegt.
+          hotkeys: [{ modifiers: ['Mod'], key: 'E' }],
           isEnabled: () => activeMarkdownView() !== null,
           run: () => {
             void activeMarkdownView()

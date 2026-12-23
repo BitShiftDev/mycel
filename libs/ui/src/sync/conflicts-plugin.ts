@@ -1,7 +1,8 @@
-import type { ComponentRef, EnvironmentInjector } from '@angular/core';
+import { signal, type ComponentRef, type EnvironmentInjector } from '@angular/core';
 import type { Workspace, WorkspaceLeaf } from '@mycel/api-v2';
-import { openConflicts } from '@mycel/core';
+import { isConflictCopy, isHiddenPath, openConflicts, type OpenConflict } from '@mycel/core';
 import type { CorePlugin } from '../session/core-plugin';
+import { VAULT_BRIDGE } from '../session/vault-bridge';
 import { AngularView } from '../workspace/angular-view';
 import { showError } from '../workspace/offer-undo';
 import { addStatusBarButton } from '../workspace/status-bar-button';
@@ -70,13 +71,18 @@ class ConflictsView extends AngularView<ConflictsPane> {
  */
 export const conflictsPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
+  /** Sucht Konflikte bei Einstellungen; die meldet das Vault-Modell nicht. */
+  let findSettings = async (): Promise<void> => {};
 
   return {
     id: 'conflicts',
     load({ info, workbench, vault, injector, disposables }) {
       workspace = null;
+      const settings = signal<readonly OpenConflict[]>([]);
       const context: ConflictsContext = {
         vault,
+        settings,
+        findSettings: () => findSettings(),
         resourceBase: info.resourceBase,
         workspace: () => workspace,
       };
@@ -105,12 +111,28 @@ export const conflictsPlugin: CorePlugin = (() => {
       const status = addStatusBarButton(workbench, 'plugin-conflicts', open);
       disposables.add(status.disposable);
       const update = () => {
-        const count = openConflicts(vault).length;
+        const count = openConflicts(vault).length + settings().length;
         status.el.hidden = count === 0;
         status.el.textContent = count === 1 ? '1 Konflikt' : `${count} Konflikte`;
         status.el.title = 'Von diesen Dateien gibt es zwei Fassungen. Klicken zeigt beide.';
       };
       update();
+      let search = 0;
+      findSettings = async () => {
+        const current = ++search;
+        const { settingsConflicts } = await import('./settings-conflicts');
+        const found = await settingsConflicts(vault.adapter);
+        if (current !== search) return;
+        settings.set(found);
+        update();
+      };
+      disposables.add(() => void search++);
+      const stop = injector.get(VAULT_BRIDGE)?.onChanged((changes) => {
+        if (changes.some((change) => isHiddenPath(change.path) && isConflictCopy(change))) {
+          void findSettings();
+        }
+      });
+      if (stop) disposables.add(stop);
       // Beim Tippen ändert sich nur der Inhalt, nicht die Liste.
       disposables.add(
         vault.on(({ type }) => {
@@ -130,6 +152,7 @@ export const conflictsPlugin: CorePlugin = (() => {
     },
     onLayoutReady(current) {
       workspace = current;
+      void findSettings();
     },
     onClose() {
       workspace = null;

@@ -151,6 +151,30 @@ describe('conflictsPlugin', () => {
     expect(vault.files()).toHaveLength(1);
   });
 
+  it('kennt auch Konflikte bei Einstellungen und tauscht sie nur als Ganzes', async () => {
+    const file = '.mycel/hotkeys.json';
+    const copy = '.mycel/hotkeys (Konflikt, Handy, 2026-12-22).json';
+    const { adapter, workspace, status } = await setup({ [file]: '{"a":1}', [copy]: '{"a":2}' });
+    await vi.waitFor(() => expect(status().textContent).toBe('1 Konflikt'));
+    await showConflicts(workspace, copy);
+    await attach(workspace);
+    await vi.waitFor(() => expect(texts('.mod-theirs')).toEqual(['{"a":2}']));
+    expect(texts('.mycel-conflicts-actions button')).toEqual([
+      'Meine Fassung behalten',
+      'Andere Fassung nehmen',
+    ]);
+    await press('Andere Fassung nehmen');
+    await vi.waitFor(() => expect(status().hidden).toBe(true));
+    expect(await adapter.read(file)).toBe('{"a":2}');
+    expect(await adapter.stat(copy)).toBeNull();
+    await press('Rückgängig');
+    await vi.waitFor(() => expect(status().textContent).toBe('1 Konflikt'));
+    expect(await adapter.read(file)).toBe('{"a":1}');
+    await press('Meine Fassung behalten');
+    await vi.waitFor(() => expect(status().hidden).toBe(true));
+    expect(await adapter.read(file)).toBe('{"a":1}');
+  });
+
   it('zeigt eine Kopie auch, wenn das Original fehlt', async () => {
     const { workspace } = await setup({ [COPY]: 'fremd' });
     await showConflicts(workspace, null);

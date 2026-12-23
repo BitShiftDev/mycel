@@ -18,6 +18,7 @@
       "@mycel/core/bases": ["./libs/core/src/bases/index.ts"],
       "@mycel/core/calendar": ["./libs/core/src/calendar/index.ts"],
       "@mycel/core/canvas": ["./libs/core/src/canvas/index.ts"],
+      "@mycel/core/merge": ["./libs/core/src/merge/index.ts"],
       "@mycel/core/graph": ["./libs/core/src/graph/index.ts"],
       "@mycel/core/lessons": ["./libs/core/src/lessons/index.ts"],
       "@mycel/markdown": ["./libs/markdown/src/index.ts"],

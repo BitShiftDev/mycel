@@ -16,6 +16,9 @@ export type EmbedPreviewContext = RenderedBlockContext;
 /** Lässt alle Einbettungen neu rendern, etwa wenn ein eingebettetes Bild neu im Vault liegt. */
 const refreshEmbeds = StateEffect.define<null>();
 
+/** `![[Bild.png]]` und `![Text](Bild.png)`. */
+const EMBEDS = new Set<string>([MycelNode.Embed, 'Image']);
+
 /** Elemente in einer Einbettung, die Klicks selbst brauchen. */
 const INTERACTIVE = 'a, button, input, select, textarea, audio, video';
 
@@ -39,7 +42,7 @@ interface Span {
   readonly to: number;
 }
 
-/** Ein Absatz, der nur aus Einbettungen besteht (`![[Bild.png]]`, auch mehrere untereinander). */
+/** Ein Absatz, der nur aus Einbettungen besteht, auch mehreren untereinander. */
 function isEmbedParagraph(
   state: EditorState,
   from: number,
@@ -78,7 +81,7 @@ export function buildEmbedPreviews(
     const embeds: Span[] = [];
     let other = false;
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.name === MycelNode.Embed) embeds.push({ from: child.from, to: child.to });
+      if (EMBEDS.has(child.name)) embeds.push({ from: child.from, to: child.to });
       else other = true;
     }
     if (other || !isEmbedParagraph(state, node.from, node.to, embeds)) continue;

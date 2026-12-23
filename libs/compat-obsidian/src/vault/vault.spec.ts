@@ -121,6 +121,13 @@ describe('Vault', () => {
     await expect(vault.create('Neu/Notiz.md', '')).rejects.toThrow(/already exists/);
   });
 
+  it('nennt auch eine Datei vorhanden, die nur auf der Festplatte steht', async () => {
+    const { adapter, vault } = await setup();
+    await adapter.write('Eben.md', 'x');
+    await expect(vault.create('Eben.md', '')).rejects.toThrow(/already exists/);
+    expect(await adapter.read('Eben.md')).toBe('x');
+  });
+
   it('copies folders with their content', async () => {
     const { vault } = await setup();
     const copy = await vault.copy(vault.getFolderByPath('Ordner')!, 'Ordner 2');

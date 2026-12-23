@@ -15,6 +15,7 @@ import {
   type SyncSetupStatus,
   type SyncStatistics,
 } from '@mycel/core';
+import { settingsConflicts } from './settings-conflicts';
 import { SyncHistory } from './sync-history';
 import { describeSkipped } from './sync-messages';
 import { GAP_MINUTES, IDLE_MINUTES } from './sync-preferences';
@@ -46,6 +47,8 @@ export class SyncSettingView {
   private refreshed = 0;
   /** Warum hier gerade kein Abgleich möglich ist, etwa weil kein Branch aktiv ist. */
   private obstacle: string | null = null;
+  /** Anzahl offener Konflikte bei Einstellungen. */
+  private settingsConflicts = 0;
   private stopListening: (() => void) | null = null;
 
   constructor(
@@ -135,6 +138,9 @@ export class SyncSettingView {
       return;
     }
     try {
+      const conflicts = await settingsConflicts(this.options.vault.adapter);
+      if (!isCurrent()) return;
+      this.settingsConflicts = conflicts.length;
       this.renderState(stateEl, place, null);
       if (deviceEl.childElementCount === 0) this.addDevice(deviceEl, place.device);
       // Vor der Zustimmung läuft hier nichts, was im Repository eingestellte Programme startet.
@@ -241,7 +247,7 @@ export class SyncSettingView {
         desc: 'Der nächste Abgleich nimmt sie mit.',
       });
     }
-    const conflicts = openConflicts(vault).length;
+    const conflicts = openConflicts(vault).length + this.settingsConflicts;
     if (conflicts > 0) {
       const conflictRow = createSettingRow(el, {
         name: conflicts === 1 ? '1 offener Konflikt' : `${conflicts} offene Konflikte`,
