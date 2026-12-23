@@ -86,8 +86,12 @@ async function setup(text = '', files: Record<string, string> = {}) {
   const leaf = await workspace.openFile('Uni/Mathe/Notiz.md');
   await editorToolsPlugin.onLayoutReady?.(workspace);
   disposables.add(workbench.keymap.attach(document));
-  cleanups.push(() => disposables.dispose());
   const cm = (leaf.view as MarkdownView).editorView;
+  cleanups.push(() => {
+    disposables.dispose();
+    // Sonst meldet CodeMirror den Fokus noch, wenn jsdom schon abgebaut ist.
+    cm.destroy();
+  });
   cm.focus();
   cm.dispatch({ selection: { anchor: cm.state.doc.length } });
 
