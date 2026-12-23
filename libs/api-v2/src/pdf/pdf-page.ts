@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { PdfDocumentProxy, PdfJsApi, PdfPageProxy } from '../libraries/pdf-types';
 import { CSS_UNITS, outputScale, type Size } from './pdf-layout';
 import { rangeBoxes, type PdfTextRange } from './pdf-quote';
@@ -35,7 +36,7 @@ export class PdfPageSlot {
     this.el.className = 'page';
     this.el.dataset['pageNumber'] = String(pageNumber);
     this.el.setAttribute('role', 'region');
-    this.el.setAttribute('aria-label', `Seite ${pageNumber}`);
+    this.el.setAttribute('aria-label', t('search.page', { page: pageNumber }));
     this.wrapperEl = document.createElement('div');
     this.wrapperEl.className = 'canvasWrapper';
     this.el.append(this.wrapperEl);
@@ -198,7 +199,7 @@ export class PdfPageSlot {
     this.el.classList.add('mod-error');
     const message = this.el.ownerDocument.createElement('p');
     message.className = 'pdf-page-error';
-    message.textContent = `Seite ${this.pageNumber} ließ sich nicht darstellen.`;
+    message.textContent = t('pdf.pageFailed', { page: this.pageNumber });
     this.wrapperEl.replaceChildren(message);
   }
 }

@@ -8,6 +8,7 @@ import {
   serializeCanvas,
   type CanvasDocument,
 } from '@mycel/core/canvas';
+import { t } from '@mycel/i18n';
 import type { HoverParent } from '../hover/hover-links';
 import type { Keymap } from '../keymap/keymap';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
@@ -80,7 +81,7 @@ export class CanvasController {
     const text = file ? await this.options.renderer.vault.read(file) : '';
     if (this.file !== file) return;
     this.take(text);
-    if (!file) this.board.showError('Keine Canvas-Datei geöffnet.');
+    if (!file) this.board.showError(t('canvas.notOpen'));
   }
 
   /** Speichert sofort, falls sich etwas geändert hat. */
@@ -110,8 +111,7 @@ export class CanvasController {
       console.error(`Speichern von „${file.path}“ fehlgeschlagen:`, error);
       showNotice(
         this.options.contentEl.ownerDocument,
-        `„${file.name}“ ließ sich nicht speichern: ${errorText(error)} ` +
-          'Strg+S versucht es erneut.',
+        t('canvas.saveFailed', { name: file.name, reason: errorText(error) }),
       );
     } finally {
       this.writesInFlight--;
@@ -165,9 +165,7 @@ export class CanvasController {
       this.broken = true;
       this.history.reset(EMPTY_CANVAS);
       this.saved = EMPTY_CANVAS;
-      this.board.showError(
-        `Dieses Canvas lässt sich nicht lesen und bleibt unverändert. ${errorText(error)}`,
-      );
+      this.board.showError(t('canvas.unreadable', { reason: errorText(error) }));
     }
   }
 

@@ -7,6 +7,7 @@ import {
   type CanvasNode,
   type CanvasTextNode,
 } from '@mycel/core/canvas';
+import { t } from '@mycel/i18n';
 import type { HoverParent } from '../hover/hover-links';
 import { Keymap } from '../keymap/keymap';
 import { MarkdownPreview } from '../markdown/markdown-preview';
@@ -89,7 +90,7 @@ export class CanvasNodeView {
       const point = document.createElement('div');
       point.className = 'canvas-node-connection-point';
       point.dataset['side'] = side;
-      point.title = 'Ziehen, um zu verbinden';
+      point.title = t('canvas.dragToConnect');
       this.el.append(point);
     }
     const open = (event: MouseEvent) => this.onContentClick(event);
@@ -181,13 +182,13 @@ export class CanvasNodeView {
     const node = this.node;
     switch (node.type) {
       case 'text':
-        return `Textkarte: ${node.text.split('\n')[0]?.slice(0, 80) ?? ''}`;
+        return t('canvas.textCardNamed', { text: node.text.split('\n')[0]?.slice(0, 80) ?? '' });
       case 'file':
-        return `Dateikarte: ${node.file}`;
+        return t('canvas.fileCardNamed', { path: node.file });
       case 'link':
-        return `Weblink: ${node.url}`;
+        return t('canvas.linkNamed', { url: node.url });
       case 'group':
-        return `Gruppe: ${node.label ?? 'ohne Namen'}`;
+        return t('canvas.groupNamed', { name: node.label ?? t('canvas.unnamed') });
     }
   }
 
@@ -201,9 +202,9 @@ export class CanvasNodeView {
     }
     // Eine Gruppe ohne Namen bleibt am Platzhalter greifbar.
     this.labelEl.classList.toggle('is-placeholder', node.type === 'group' && text === '');
-    this.labelEl.textContent = node.type === 'group' && text === '' ? 'Gruppe' : text;
+    this.labelEl.textContent = node.type === 'group' && text === '' ? t('canvas.group') : text;
     this.labelEl.hidden = node.type !== 'group' && text === '';
-    this.labelEl.title = node.type === 'file' ? `${node.file} öffnen` : '';
+    this.labelEl.title = node.type === 'file' ? t('canvas.openNamed', { path: node.file }) : '';
   }
 
   private contentKey(): string {
@@ -324,11 +325,13 @@ export class CanvasNodeView {
     const messageEl = document.createElement('div');
     messageEl.className = 'canvas-node-message';
     const textEl = document.createElement('p');
-    textEl.textContent = `„${node.file}“ gibt es nicht (mehr).`;
-    const choose = this.button('Andere Datei wählen', () => this.host.chooseFile(node.id));
+    textEl.textContent = t('common.missing', { name: node.file });
+    const choose = this.button(t('canvas.chooseOther'), () => this.host.chooseFile(node.id));
     messageEl.append(textEl, choose);
     if (node.file.toLowerCase().endsWith('.md')) {
-      messageEl.append(this.button('Notiz anlegen', () => this.host.createMissingFile(node.file)));
+      messageEl.append(
+        this.button(t('canvas.createNote'), () => this.host.createMissingFile(node.file)),
+      );
     }
     this.contentEl.append(messageEl);
   }
@@ -354,7 +357,7 @@ export class CanvasNodeView {
       open.href = node.url.trim();
       open.target = '_blank';
       open.rel = 'noopener noreferrer';
-      open.textContent = 'Im Browser öffnen';
+      open.textContent = t('canvas.openInBrowser');
       linkEl.append(open);
     }
     this.contentEl.append(linkEl);

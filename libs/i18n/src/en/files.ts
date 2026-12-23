@@ -38,7 +38,7 @@ export const files: TranslationOf<typeof de>['files'] = {
   missingAfterWrite: 'The file "{{path}}" is missing after writing.',
   pathMissing: 'The path is missing.',
   hiddenPath: '"{{path}}" is hidden and does not belong in the vault model.',
-  notInVault: '"{{path}}" does not belong to this vault (any more).',
+  notInVault: '"{{path}}" does not belong to this vault (anymore).',
   imageUnreadable: 'The image could not be read.',
   file: 'File',
   outsideNeedsDesktop: 'Files outside the vault are only available in the desktop app.',

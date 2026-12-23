@@ -12,6 +12,7 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import type { HoverParent } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { MAP_HOVER_SOURCE, OPEN_MAP_COMMAND } from './map-ids';
@@ -41,10 +42,12 @@ export const MINI_MAP_CLOSED_KEY = 'mycel.miniMapClosed';
           [attr.aria-expanded]="isOpen()"
           (click)="toggle()"
         >
-          Verbunden mit
+          {{ t('map.connectedTo') }}
         </button>
         <span class="tree-item-flair">{{ total() }}</span>
-        <button type="button" class="mycel-mini-map-open" (click)="openMap()">Karte öffnen</button>
+        <button type="button" class="mycel-mini-map-open" (click)="openMap()">
+          {{ t('commands.openMap') }}
+        </button>
       </div>
       @if (isOpen()) {
         <div class="mycel-mini-map" #stage [style.height.px]="height">
@@ -75,7 +78,7 @@ export const MINI_MAP_CLOSED_KEY = 'mycel.miniMapClosed';
         </div>
         @if (total() > nodes().length - 1) {
           <button type="button" class="mycel-mini-map-more" (click)="openMap()">
-            {{ total() - nodes().length + 1 }} weitere auf der Karte
+            {{ t('map.moreOnMap', { count: total() - nodes().length + 1 }) }}
           </button>
         }
       }
@@ -93,6 +96,7 @@ export class MiniMap implements OnDestroy {
   private readonly hoverParent: HoverParent = { hoverPopover: null };
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
 
+  protected readonly t = t;
   protected readonly height = HEIGHT;
   protected readonly width = signal(0);
   protected readonly isOpen = signal(this.storage?.getItem(MINI_MAP_CLOSED_KEY) !== 'true');

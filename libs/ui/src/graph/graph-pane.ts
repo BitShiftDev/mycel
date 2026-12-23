@@ -30,6 +30,7 @@ import {
   type Vault,
 } from '@mycel/core';
 import { buildGraph, EMPTY_GRAPH, localGraph, type GraphData } from '@mycel/core/graph';
+import { t } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
@@ -158,6 +159,7 @@ export class GraphPane implements OnDestroy {
   protected readonly renderError = signal<string | null>(null);
   protected readonly available = this.createLayout !== null;
 
+  protected readonly t = t;
   protected readonly filterToggles = FILTER_TOGGLES;
   protected readonly localToggles = LOCAL_TOGGLES;
   protected readonly localDepth = LOCAL_DEPTH;
@@ -252,29 +254,28 @@ export class GraphPane implements OnDestroy {
     readonly message: string;
     readonly pose: MascotPose | null;
   } | null>(() => {
-    if (!this.session.vault()) return { message: 'Kein Vault geöffnet.', pose: null };
+    if (!this.session.vault()) return { message: t('graph.noVault'), pose: null };
     if (this.mode() === 'local' && !this.activePath()) {
-      return { message: 'Öffne eine Notiz, um ihre Verbindungen zu sehen.', pose: null };
+      return { message: t('graph.openNote'), pose: null };
     }
     if (this.graph().nodes.length > 0) return null;
-    if (this.session.indexing()) return { message: 'Der Index wird aufgebaut …', pose: 'denkt' };
-    if (this.filterQuery()) return { message: 'Keine Notiz passt zum Filter.', pose: 'staunt' };
+    if (this.session.indexing()) return { message: t('graph.indexing'), pose: 'denkt' };
+    if (this.filterQuery()) return { message: t('graph.noneMatching'), pose: 'staunt' };
     return this.mode() === 'local'
-      ? { message: 'Die aktive Notiz passt nicht zum Filter.', pose: 'staunt' }
-      : { message: 'Im Vault gibt es noch keine Notizen.', pose: 'schlaeft' };
+      ? { message: t('graph.activeNotMatching'), pose: 'staunt' }
+      : { message: t('graph.noNotes'), pose: 'schlaeft' };
   });
 
   protected readonly summary = computed(() => {
     const { nodes, links } = this.graph();
-    const count = (n: number, one: string, many: string) =>
-      `${n.toLocaleString('de')} ${n === 1 ? one : many}`;
-    return `${count(nodes.length, 'Knoten', 'Knoten')} · ${count(links.length, 'Verbindung', 'Verbindungen')}`;
+    return `${t('graph.nodes', { count: nodes.length })} · ${t('graph.connections', { count: links.length })}`;
   });
 
-  protected readonly canvasLabel = computed(
-    () =>
-      `${this.mode() === 'local' ? 'Lokaler Graph' : 'Graph'}: ${this.summary()}. ` +
-      'Pfeiltasten verschieben, Plus und Minus zoomen, 0 passt ein, Eingabe öffnet die aktive Notiz.',
+  protected readonly canvasLabel = computed(() =>
+    t('graph.canvasLabel', {
+      title: this.mode() === 'local' ? t('views.localGraph') : 'Graph',
+      summary: this.summary(),
+    }),
   );
 
   constructor() {
@@ -385,7 +386,7 @@ export class GraphPane implements OnDestroy {
   protected removeGroup(index: number): void {
     const before = this.options().colorGroups;
     this.updateOptions({ colorGroups: before.filter((_group, i) => i !== index) });
-    this.notify('Farbgruppe entfernt.', () => this.updateOptions({ colorGroups: before }));
+    this.notify(t('graph.groupRemoved'), () => this.updateOptions({ colorGroups: before }));
   }
 
   protected resetDisplay(): void {
@@ -395,14 +396,13 @@ export class GraphPane implements OnDestroy {
     this.updateOptions(defaults);
     const undo: Record<string, unknown> = {};
     for (const key of RESETTABLE_KEYS) undo[key] = before[key];
-    this.notify('Darstellung und Kräfte zurückgesetzt.', () => this.updateOptions(undo));
+    this.notify(t('graph.resetDone'), () => this.updateOptions(undo));
   }
 
   protected groupMatchLabel(result: GraphQueryResult | null): string {
     if (!result) return '';
     if ('error' in result) return result.error;
-    const count = result.paths.size;
-    return count === 1 ? '1 Notiz' : `${count.toLocaleString('de')} Notizen`;
+    return t('graph.notes', { count: result.paths.size });
   }
 
   private updateGroup(index: number, change: (group: GraphColorGroup) => GraphColorGroup): void {
@@ -438,9 +438,7 @@ export class GraphPane implements OnDestroy {
     if (!config || Object.keys(patch).length === 0) return;
     void config
       .updatePluginOptions(GRAPH_ID, patch)
-      .catch((error: unknown) =>
-        this.report('Graph-Einstellungen ließen sich nicht speichern', error),
-      );
+      .catch((error: unknown) => this.report(t('graph.saveFailed'), error));
   }
 
   /** Einstellungen aus `graph.json`; noch nicht gespeicherte Änderungen bleiben obenauf. */
@@ -492,8 +490,9 @@ export class GraphPane implements OnDestroy {
       onRunning: (running) => this.running.set(running),
       onError: (error) =>
         this.renderError.set(
-          `Der Graph lässt sich nicht zeichnen (${error instanceof Error ? error.message : String(error)}). ` +
-            'Prüfe, ob die Hardwarebeschleunigung in Electron aktiv ist, und öffne die Ansicht neu.',
+          t('graph.drawFailed', {
+            reason: error instanceof Error ? error.message : String(error),
+          }),
         ),
     });
     this.readPalette();
@@ -582,7 +581,7 @@ export class GraphPane implements OnDestroy {
 
   private notify(message: string, undo: () => void): void {
     showNotice(this.host.nativeElement.ownerDocument, message, {
-      action: { label: 'Rückgängig', run: undo },
+      action: { label: t('common.undo'), run: undo },
     });
   }
 

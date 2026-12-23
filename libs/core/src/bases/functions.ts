@@ -3,6 +3,7 @@
  * ausgewertete Funktionen (`if`, `filter`, `map`, `reduce`) stehen beim Auswerter, weil sie
  * Ausdrücke statt Werte bekommen.
  */
+import { t } from '@mycel/i18n';
 import {
   BasesDate,
   BasesDuration,
@@ -47,7 +48,7 @@ const MAX_REPEAT_LENGTH = 100_000;
 
 function required(args: Args, index: number, name: string): BasesValue {
   if (index >= args.length) {
-    throw new BasesEvaluationError(`„${name}()“ fehlt ein Argument.`);
+    throw new BasesEvaluationError(t('baseErrors.argumentMissing', { name }));
   }
   return args[index]!;
 }
@@ -62,7 +63,7 @@ export function toNumber(value: BasesValue, env: BasesEnvironment): number | nul
   if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) {
     return Number(value);
   }
-  throw new BasesEvaluationError(`„${valueToText(value, env)}“ ist keine Zahl.`);
+  throw new BasesEvaluationError(t('baseErrors.notANumber', { value: valueToText(value, env) }));
 }
 
 function numberArg(args: Args, index: number, name: string, env: BasesEnvironment): number {
@@ -77,7 +78,7 @@ function toDate(value: BasesValue, env: BasesEnvironment): BasesDate | null {
   if (value === null || value instanceof BasesDate) return value;
   const date = parseBasesDate(valueToText(value, env));
   if (!date) {
-    throw new BasesEvaluationError(`„${valueToText(value, env)}“ ist kein Datum (JJJJ-MM-TT).`);
+    throw new BasesEvaluationError(t('baseErrors.notADate', { value: valueToText(value, env) }));
   }
   return date;
 }
@@ -86,7 +87,9 @@ export function toDuration(value: BasesValue, env: BasesEnvironment): BasesDurat
   if (value instanceof BasesDuration) return value;
   const duration = typeof value === 'string' ? parseBasesDuration(value) : null;
   if (!duration) {
-    throw new BasesEvaluationError(`„${valueToText(value, env)}“ ist keine Dauer wie „1d“.`);
+    throw new BasesEvaluationError(
+      t('baseErrors.notADuration', { value: valueToText(value, env) }),
+    );
   }
   return duration;
 }
@@ -177,7 +180,7 @@ const GLOBALS: Readonly<Record<string, GlobalFunction>> = {
 
 export function callGlobal(name: string, args: Args, context: CallContext): BasesValue {
   if (!Object.hasOwn(GLOBALS, name)) {
-    throw new BasesEvaluationError(`Die Funktion „${name}()“ gibt es nicht.`);
+    throw new BasesEvaluationError(t('baseErrors.unknownFunction', { name }));
   }
   return GLOBALS[name]!(args, context);
 }
@@ -224,7 +227,7 @@ const STRING_METHODS: Methods<string> = {
   repeat: (target, args, { env }) => {
     const count = Math.max(0, Math.floor(numberArg(args, 0, 'repeat', env)));
     if (target.length * count > MAX_REPEAT_LENGTH) {
-      throw new BasesEvaluationError('Das Ergebnis von „repeat()“ wäre zu lang.');
+      throw new BasesEvaluationError(t('baseErrors.repeatTooLong'));
     }
     return target.repeat(count);
   },
@@ -410,5 +413,5 @@ export function callMethod(
     // Fehlende Eigenschaft: `price.toFixed(2)` bleibt leer.
     return null;
   }
-  throw new BasesEvaluationError(`„${name}()“ gibt es für den Typ „${typeName(target)}“ nicht.`);
+  throw new BasesEvaluationError(t('baseErrors.unknownMethod', { name, type: typeName(target) }));
 }

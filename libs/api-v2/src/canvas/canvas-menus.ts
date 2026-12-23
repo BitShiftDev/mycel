@@ -1,4 +1,5 @@
 import { bringToFront, updateEdge, type CanvasEdge, type CanvasNode } from '@mycel/core/canvas';
+import { t } from '@mycel/i18n';
 import { Menu } from '../menu/menu';
 import { isTypingTarget, type CanvasBoard } from './canvas-board';
 import { CANVAS_PRESET_COLORS } from './canvas-colors';
@@ -23,21 +24,29 @@ export function openCanvasMenu(board: CanvasBoard, event: MouseEvent): void {
 function nodeEntries(menu: Menu, board: CanvasBoard, node: CanvasNode): void {
   const single = board.selection.size === 1;
   const labels = {
-    text: ['Bearbeiten', 'pencil'],
-    file: ['Datei öffnen', 'external-link'],
-    link: ['Im Browser öffnen', 'external-link'],
-    group: ['Gruppe benennen', 'pencil'],
+    text: [t('menu.edit'), 'pencil'],
+    file: [t('canvas.openFile'), 'external-link'],
+    link: [t('canvas.openInBrowser'), 'external-link'],
+    group: [t('canvas.renameGroup'), 'pencil'],
   } as const;
   const [title, icon] = labels[node.type];
   if (single) {
     menu.addItem({ title, icon, onClick: (event) => board.activate(node.id, event) });
   }
   menu
-    .addItem({ title: 'Duplizieren', icon: 'copy', onClick: () => board.duplicateSelection() })
-    .addItem({ title: 'Gruppieren', icon: 'group', onClick: () => board.groupSelection() });
+    .addItem({
+      title: t('menu.duplicate'),
+      icon: 'copy',
+      onClick: () => board.duplicateSelection(),
+    })
+    .addItem({
+      title: t('canvas.groupSelection'),
+      icon: 'group',
+      onClick: () => board.groupSelection(),
+    });
   if (node.type !== 'group') {
     menu.addItem({
-      title: 'Nach vorne holen',
+      title: t('canvas.bringToFront'),
       icon: 'arrow-up',
       onClick: () => board.commit(bringToFront(board.history.document, board.selection)),
     });
@@ -48,7 +57,7 @@ function nodeEntries(menu: Menu, board: CanvasBoard, node: CanvasNode): void {
 
 function edgeEntries(menu: Menu, board: CanvasBoard, edge: CanvasEdge): void {
   menu.addItem({
-    title: 'Beschriften',
+    title: t('canvas.label'),
     icon: 'type',
     onClick: () => board.editEdgeLabel(edge.id),
   });
@@ -68,9 +77,9 @@ function edgeEntries(menu: Menu, board: CanvasBoard, edge: CanvasEdge): void {
           }),
         ),
     });
-  ends('Pfeil zum Ziel', false, true);
-  ends('Pfeile an beiden Enden', true, true);
-  ends('Ohne Pfeil', false, false);
+  ends(t('canvas.arrowToTarget'), false, true);
+  ends(t('canvas.arrowsBoth'), true, true);
+  ends(t('canvas.noArrow'), false, false);
   colorEntries(menu, board, edge.color);
   removeEntry(menu, board);
 }
@@ -78,15 +87,23 @@ function edgeEntries(menu: Menu, board: CanvasBoard, edge: CanvasEdge): void {
 function paneEntries(menu: Menu, board: CanvasBoard, event: MouseEvent): void {
   const at = board.worldPoint(event);
   menu
-    .addItem({ title: 'Neue Karte', icon: 'sticky-note', onClick: () => board.addTextCard(at) })
-    .addItem({ title: 'Datei einfügen', icon: 'file-plus', onClick: () => board.addFileCard(at) })
-    .addItem({ title: 'Weblink einfügen', icon: 'globe', onClick: () => board.addLinkCard(at) })
-    .addItem({ title: 'Neue Gruppe', icon: 'group', onClick: () => board.addGroup(at) })
-    .addSeparator()
-    .addItem({ title: 'Alles auswählen', onClick: () => board.selectAll() })
-    .addItem({ title: 'Alles einpassen', icon: 'maximize', onClick: () => board.zoomToFit() })
     .addItem({
-      title: 'Am Raster ausrichten',
+      title: t('canvas.newCard'),
+      icon: 'sticky-note',
+      onClick: () => board.addTextCard(at),
+    })
+    .addItem({
+      title: t('canvas.insertFile'),
+      icon: 'file-plus',
+      onClick: () => board.addFileCard(at),
+    })
+    .addItem({ title: t('canvas.insertLink'), icon: 'globe', onClick: () => board.addLinkCard(at) })
+    .addItem({ title: t('canvas.newGroup'), icon: 'group', onClick: () => board.addGroup(at) })
+    .addSeparator()
+    .addItem({ title: t('menu.selectAll'), onClick: () => board.selectAll() })
+    .addItem({ title: t('commands.canvasFit'), icon: 'maximize', onClick: () => board.zoomToFit() })
+    .addItem({
+      title: t('canvas.snap'),
       checked: board.isSnapping,
       onClick: () => board.toggleSnap(),
     });
@@ -94,7 +111,7 @@ function paneEntries(menu: Menu, board: CanvasBoard, event: MouseEvent): void {
 
 function colorEntries(menu: Menu, board: CanvasBoard, current: string | undefined): void {
   menu.addSeparator();
-  for (const [value, name] of [['', 'Ohne Farbe'], ...CANVAS_PRESET_COLORS] as const) {
+  for (const [value, name] of [['', t('canvas.noColor')], ...CANVAS_PRESET_COLORS] as const) {
     menu.addItem({
       title: name,
       checked: (current ?? '') === value,
@@ -105,7 +122,7 @@ function colorEntries(menu: Menu, board: CanvasBoard, current: string | undefine
 
 function removeEntry(menu: Menu, board: CanvasBoard): void {
   menu.addSeparator().addItem({
-    title: 'Entfernen',
+    title: t('common.remove'),
     icon: 'trash',
     warning: true,
     onClick: () => board.removeSelection(),

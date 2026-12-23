@@ -1,4 +1,5 @@
 import { normalizeHexColor, type ColorTheme, type ColorThemeKey } from '@mycel/core';
+import { formatNumber, t } from '@mycel/i18n';
 import { addButton, addTextInput, createSettingRow } from '../settings/setting-row';
 import { contrastRatio, rgbToHex } from './accent-color';
 import type { Appearance } from './appearance';
@@ -7,9 +8,12 @@ import { COLOR_THEME_FIELDS, type ColorThemeField } from './color-theme-fields';
 /** Mindestkontrast für Text nach WCAG AA. */
 const MIN_CONTRAST = 4.5;
 
+const oneDecimal = (value: number) =>
+  formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 const SCHEMES = [
-  ['light', 'Hell'],
-  ['dark', 'Dunkel'],
+  ['light', t('appearance.light')],
+  ['dark', t('appearance.dark')],
 ] as const;
 
 export interface ColorThemeEditorOptions {
@@ -85,33 +89,33 @@ export class ColorThemeEditor {
     const titlebarEl = document.createElement('div');
     titlebarEl.className = 'mycel-setting-titlebar';
     addButton(titlebarEl, {
-      text: 'Zurück',
-      label: 'Zurück zur Darstellung',
+      text: t('common.back'),
+      label: t('colorThemes.backToAppearance'),
       onClick: options.onBack,
     }).classList.add('mycel-setting-back');
     const titleEl = document.createElement('div');
     titleEl.className = 'setting-page-title';
-    titleEl.textContent = 'Farbtheme bearbeiten';
+    titleEl.textContent = t('colorThemes.title');
     titlebarEl.append(titleEl);
     this.containerEl.append(titlebarEl);
 
     const name = createSettingRow(this.containerEl, {
-      name: 'Name',
-      desc: 'Änderungen gelten sofort und werden automatisch gespeichert.',
+      name: t('properties.name'),
+      desc: t('colorThemes.nameHint'),
     });
     this.nameEl = addTextInput(name.controlEl, {
       value: '',
-      placeholder: 'Name des Themes',
-      label: 'Name des Themes',
+      placeholder: t('colorThemes.nameLabel'),
+      label: t('colorThemes.nameLabel'),
       onChange: (value) => this.rename(value),
     });
 
     const scheme = createSettingRow(this.containerEl, {
-      name: 'Farben für',
-      desc: 'Ein Theme hat eigene Farben für Hell und Dunkel. Die App zeigt hier das gewählte, dein Farbschema bleibt danach, wie es war.',
+      name: t('colorThemes.colorsFor'),
+      desc: t('colorThemes.colorsForHint'),
     });
     scheme.controlEl.setAttribute('role', 'group');
-    scheme.controlEl.setAttribute('aria-label', 'Farben für');
+    scheme.controlEl.setAttribute('aria-label', t('colorThemes.colorsFor'));
     this.schemeEls = SCHEMES.map(([id, text]) => {
       const buttonEl = addButton(scheme.controlEl, {
         text,
@@ -168,8 +172,8 @@ export class ColorThemeEditor {
     row.descEl.after(warningEl);
 
     const resetEl = addButton(row.controlEl, {
-      text: 'Zurücksetzen',
-      label: `${field.name} zurücksetzen`,
+      text: t('appearance.reset'),
+      label: t('colorThemes.resetNamed', { name: field.name }),
       onClick: () => {
         // Der Knopf verschwindet gleich; der Fokus bleibt in der Zeile.
         colorEl.focus();
@@ -179,7 +183,7 @@ export class ColorThemeEditor {
     const hexEl = addTextInput(row.controlEl, {
       value: '',
       placeholder: '#rrggbb',
-      label: `${field.name} als Farbcode`,
+      label: t('colorThemes.hexNamed', { name: field.name }),
       onChange: (value) => {
         const text = value.trim();
         const color = normalizeHexColor(text.startsWith('#') ? text : `#${text}`);
@@ -245,7 +249,10 @@ export class ColorThemeEditor {
       warningEl.hidden = contrast === null || contrast >= MIN_CONTRAST;
       warningEl.textContent = warningEl.hidden
         ? ''
-        : `Schwer lesbar: Kontrast ${contrast!.toFixed(1).replace('.', ',')} zu 1, empfohlen sind mindestens 4,5.`;
+        : t('colorThemes.lowContrast', {
+            contrast: oneDecimal(contrast!),
+            minimum: oneDecimal(MIN_CONTRAST),
+          });
     }
   }
 }

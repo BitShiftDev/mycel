@@ -1,4 +1,5 @@
 import type { ExternalLibraries, PdfTextItem } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 
 /** Nach „Ein-“ am Zeilenende gehört der Strich zum Wort: „Ein- und Ausgabe“. */
 const CONJUNCTION = /^(?:und|oder|bzw|sowie|als|bis)\b/;
@@ -49,7 +50,7 @@ export async function readPdfPages(
 ): Promise<string[] | null> {
   const task = await libraries.openPdf(new Uint8Array(data), document);
   const locked = new Promise<never>((_, reject) => {
-    task.onPassword = () => reject(new Error('Das PDF verlangt ein Passwort.'));
+    task.onPassword = () => reject(new Error(t('pdf.askPassword')));
   });
   try {
     const pdf = await Promise.race([task.promise, locked]);

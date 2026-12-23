@@ -1,4 +1,5 @@
 /** Wertet Ausdrücke aus Bases-Dateien für eine Notiz aus (Bauplan 5, P5). */
+import { t } from '@mycel/i18n';
 import type { VaultFile } from '../vault/vault-entry';
 import {
   addDuration,
@@ -47,7 +48,7 @@ function contextOf(scope: EvaluationScope): CallContext {
 
 function rowFile(scope: EvaluationScope): VaultFile {
   if (!scope.file) {
-    throw new BasesEvaluationError('Hier gibt es keine einzelne Datei, nur „values“.');
+    throw new BasesEvaluationError(t('baseErrors.noSingleFile'));
   }
   return scope.file;
 }
@@ -59,7 +60,7 @@ function resolveName(name: string, scope: EvaluationScope): BasesValue {
   if (name === 'this') return scope.thisFile ? new BasesThis(scope.thisFile) : null;
   if (name === 'note') return fileField(rowFile(scope), 'properties', scope.env)!;
   if (name === 'formula') {
-    throw new BasesEvaluationError('Nach „formula.“ fehlt der Name der Formel.');
+    throw new BasesEvaluationError(t('baseErrors.formulaNameMissing'));
   }
   return noteProperty(rowFile(scope), name, scope.env);
 }
@@ -76,7 +77,7 @@ function member(value: BasesValue, name: string, scope: EvaluationScope): BasesV
   if (value instanceof BasesFile) {
     const field = fileField(value.file, name, scope.env);
     if (field === undefined) {
-      throw new BasesEvaluationError(`Die Datei-Eigenschaft „file.${name}“ gibt es nicht.`);
+      throw new BasesEvaluationError(t('baseErrors.unknownFileProperty', { name }));
     }
     return field;
   }
@@ -132,7 +133,7 @@ function listExpression(
   scope: EvaluationScope,
 ): BasesValue {
   const body = args[0];
-  if (!body) throw new BasesEvaluationError(`„${name}()“ fehlt ein Ausdruck.`);
+  if (!body) throw new BasesEvaluationError(t('baseErrors.expressionMissing', { name }));
   const run = (value: BasesValue, index: number, extra: readonly [string, BasesValue][] = []) =>
     evaluate(body, withLocals(scope, [['value', value], ['index', index], ...extra]));
   if (name === 'filter') return list.filter((value, index) => isTruthy(run(value, index)));
@@ -149,12 +150,12 @@ function call(callee: Expression, args: readonly Expression[], scope: Evaluation
     if (callee.name !== 'if') return callGlobal(callee.name, values(), contextOf(scope));
     const [condition, whenTrue, whenFalse] = args;
     if (!condition || !whenTrue) {
-      throw new BasesEvaluationError('„if()“ braucht eine Bedingung und ein Ergebnis.');
+      throw new BasesEvaluationError(t('baseErrors.ifIncomplete'));
     }
     const branch = isTruthy(evaluate(condition, scope)) ? whenTrue : whenFalse;
     return branch ? evaluate(branch, scope) : null;
   }
-  if (callee.kind !== 'member') throw new BasesEvaluationError('Das ist keine Funktion.');
+  if (callee.kind !== 'member') throw new BasesEvaluationError(t('baseErrors.notAFunction'));
   const target = evaluate(callee.object, scope);
   if (LAZY_LIST_METHODS.has(callee.name) && (isList(target) || target === null)) {
     return listExpression(target ?? [], callee.name, args, scope);
@@ -175,7 +176,7 @@ function asDuration(value: BasesValue): BasesDuration | null {
 
 function mismatch(operator: string, a: BasesValue, b: BasesValue): never {
   throw new BasesEvaluationError(
-    `„${operator}“ passt nicht zu „${typeName(a)}“ und „${typeName(b)}“.`,
+    t('baseErrors.mismatch', { operator, left: typeName(a), right: typeName(b) }),
   );
 }
 
@@ -298,7 +299,9 @@ export function evaluate(expression: Expression, scope: EvaluationScope): BasesV
       try {
         return new RegExp(expression.source, expression.flags);
       } catch {
-        throw new BasesEvaluationError(`/${expression.source}/ ist kein gültiger Ausdruck.`);
+        throw new BasesEvaluationError(
+          t('baseErrors.invalidRegExp', { source: expression.source }),
+        );
       }
     case 'list':
       return expression.items.map((item) => evaluate(item, scope));

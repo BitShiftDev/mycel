@@ -7,6 +7,7 @@ import {
   ShapeRegistry,
   type CellStyle,
 } from '@maxgraph/core';
+import { t } from '@mycel/i18n';
 import { readCells, type DrawioCell, type DrawioPage } from './drawio-file';
 import { safeLabel } from './drawio-label';
 import { registerDrawioShapes } from './drawio-shapes';
@@ -116,7 +117,7 @@ export function renderDrawio(page: DrawioPage, document: Document): DrawioDrawin
       Math.ceil(bounds.height + 2 * MARGIN),
     );
     const svg = stage.querySelector('svg');
-    if (!svg) throw new Error('Das Diagramm ließ sich nicht zeichnen.');
+    if (!svg) throw new Error(t('drawio.drawFailed'));
     svg.remove();
     svg.removeAttribute('style');
     // Die Farben sind für weißes Papier gewählt, auch in der dunklen Oberfläche.

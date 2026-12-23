@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Eine Seite einer `.drawio`-Datei. */
 export interface DrawioPage {
   readonly name: string;
@@ -42,7 +44,7 @@ export interface DrawioGeometry {
 function parseXml(text: string, document: Document): Element {
   const Parser = document.defaultView?.DOMParser ?? DOMParser;
   const xml = new Parser().parseFromString(text, 'text/xml');
-  if (xml.querySelector('parsererror')) throw new Error('Die Datei ist kein gültiges Diagramm.');
+  if (xml.querySelector('parsererror')) throw new Error(t('drawio.invalid'));
   return xml.documentElement;
 }
 
@@ -56,7 +58,8 @@ async function unpack(packed: string): Promise<string> {
 /** Liest die Seiten einer Datei, gepackt oder als lesbares XML. */
 export async function readDrawio(text: string, document: Document): Promise<DrawioPage[]> {
   const root = parseXml(text, document);
-  if (root.nodeName === 'mxGraphModel') return [{ name: 'Seite 1', model: root }];
+  if (root.nodeName === 'mxGraphModel')
+    return [{ name: t('search.page', { page: 1 }), model: root }];
   const pages: DrawioPage[] = [];
   for (const diagram of root.querySelectorAll('diagram')) {
     const packed = diagram.textContent?.trim() ?? '';
@@ -64,9 +67,12 @@ export async function readDrawio(text: string, document: Document): Promise<Draw
       diagram.querySelector('mxGraphModel') ??
       (packed === '' ? null : parseXml(await unpack(packed), document));
     if (model?.nodeName !== 'mxGraphModel') continue;
-    pages.push({ name: diagram.getAttribute('name') || `Seite ${pages.length + 1}`, model });
+    pages.push({
+      name: diagram.getAttribute('name') || t('search.page', { page: pages.length + 1 }),
+      model,
+    });
   }
-  if (pages.length === 0) throw new Error('In der Datei steht kein Diagramm.');
+  if (pages.length === 0) throw new Error(t('drawio.empty'));
   return pages;
 }
 

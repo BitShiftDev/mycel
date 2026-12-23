@@ -1,4 +1,5 @@
 import type { VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { MarkdownRenderService, SectionContext } from '../markdown/markdown-render-service';
 
 /**
@@ -22,7 +23,7 @@ export async function createDrawioEmbed(
     page: subpath.replace(/^#/, '') || undefined,
     name: () => file.name,
     open: {
-      label: 'In neuem Tab öffnen',
+      label: t('menu.openInNewTab'),
       run: () => void renderer.linkOpener?.(file.path, context.sourcePath, 'tab'),
     },
   });

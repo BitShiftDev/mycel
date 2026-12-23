@@ -1,13 +1,14 @@
 import type { CanvasColorValue } from '@mycel/core/canvas';
+import { t } from '@mycel/i18n';
 
 /** Die sechs Vorgaben aus JSON Canvas in der Reihenfolge ihrer Nummern, mit Namen fürs Menü. */
 export const CANVAS_PRESET_COLORS: readonly (readonly [value: string, name: string])[] = [
-  ['1', 'Rot'],
-  ['2', 'Orange'],
-  ['3', 'Gelb'],
-  ['4', 'Grün'],
-  ['5', 'Türkis'],
-  ['6', 'Violett'],
+  ['1', t('colors.red')],
+  ['2', t('colors.orange')],
+  ['3', t('colors.yellow')],
+  ['4', t('colors.green')],
+  ['5', t('colors.cyan')],
+  ['6', t('colors.purple')],
 ];
 
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;

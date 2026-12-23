@@ -1,28 +1,29 @@
 <div class="mycel-color-roles-header">
   <p class="mycel-color-roles-hint">
-    Alle Rollen, die Themes und Snippets überschreiben können, mit dem Wert, den sie gerade haben.
-    Wechsle zwischen hell und dunkel oder lade ein Theme, die Seite folgt sofort.
+    {{ t('colorRoles.hint') }}
   </p>
   <input
     type="search"
     class="mycel-color-roles-filter"
-    placeholder="Rolle oder Wert filtern"
-    aria-label="Rollen filtern"
+    [attr.placeholder]="t('colorRoles.filterPlaceholder')"
+    [attr.aria-label]="t('colorRoles.filter')"
     [value]="filter()"
     (input)="setFilter($event)"
   />
-  <span class="mycel-color-roles-count" aria-live="polite">{{ total() }} Rollen</span>
+  <span class="mycel-color-roles-count" aria-live="polite">{{
+    t('colorRoles.count', { count: total() })
+  }}</span>
 </div>
 
-<section class="mycel-color-roles-group" aria-label="Lesbarkeit">
-  <h2>Text auf den Hauptflächen</h2>
+<section class="mycel-color-roles-group" [attr.aria-label]="t('colorRoles.legibility')">
+  <h2>{{ t('colorRoles.textOnSurfaces') }}</h2>
   <div class="mycel-color-roles-samples">
     @for (surface of surfaces; track surface) {
       <div class="mycel-color-roles-sample" [style.background]="swatch(surface)">
         @for (text of textRoles; track text) {
           <span [style.color]="swatch(text)">{{ text.slice(2) }}</span>
         }
-        <code>auf {{ surface.slice(2) }}</code>
+        <code>{{ t('colorRoles.onSurface', { surface: surface.slice(2) }) }}</code>
       </div>
     }
   </div>
@@ -42,5 +43,5 @@
     </ul>
   </section>
 } @empty {
-  <p class="mycel-color-roles-hint">Keine Rolle passt zu „{{ filter() }}“.</p>
+  <p class="mycel-color-roles-hint">{{ t('colorRoles.noneMatching', { filter: filter() }) }}</p>
 }

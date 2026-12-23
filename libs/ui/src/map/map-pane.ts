@@ -13,6 +13,7 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import { Keymap, type HoverParent } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
@@ -81,6 +82,7 @@ export class MapPane implements OnDestroy {
     source: () => this.source.activePath(),
     computation: () => [],
   });
+  protected readonly t = t;
   protected readonly breakable = breakable;
   protected readonly depth = signal<MapDepth>(1);
   protected readonly hovered = signal<string | null>(null);
@@ -126,7 +128,7 @@ export class MapPane implements OnDestroy {
 
   protected readonly title = computed(() => {
     const center = this.center();
-    return center ? this.source.label(center).name : 'Karte';
+    return center ? this.source.label(center).name : t('views.map');
   });
 
   protected readonly summary = computed(() => {
@@ -135,7 +137,7 @@ export class MapPane implements OnDestroy {
     const center = data.nodes[0];
     const direct = this.source.relations().get(center?.path ?? '')?.size ?? 0;
     if (direct === 0) return '';
-    return direct === 1 ? 'Mit 1 Datei verbunden' : `Mit ${direct} Dateien verbunden`;
+    return t('map.connectedWith', { count: direct });
   });
   /** Erst wenn der Index steht, heißt „keine Verbindungen“ wirklich keine. */
   protected readonly isLonely = computed(
@@ -268,6 +270,6 @@ export class MapPane implements OnDestroy {
 }
 
 function hintFor(node: MapNode): string {
-  if (node.parent === null) return 'öffnen';
-  return node.kind === 'lesson' ? 'gleicher Termin, in die Mitte rücken' : 'in die Mitte rücken';
+  if (node.parent === null) return t('map.openHint');
+  return node.kind === 'lesson' ? t('map.lessonHint') : t('map.centerHint');
 }

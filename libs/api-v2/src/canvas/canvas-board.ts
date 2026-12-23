@@ -29,6 +29,7 @@ import {
   type CanvasPoint,
   type CanvasSide,
 } from '@mycel/core/canvas';
+import { t } from '@mycel/i18n';
 import type { HoverParent } from '../hover/hover-links';
 import type { Keymap } from '../keymap/keymap';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
@@ -126,10 +127,7 @@ export class CanvasBoard {
     this.wrapperEl.className = 'canvas-wrapper';
     this.wrapperEl.tabIndex = 0;
     this.wrapperEl.setAttribute('role', 'application');
-    this.wrapperEl.setAttribute(
-      'aria-label',
-      'Canvas. Tab wählt Karten, Eingabe bearbeitet, Pfeiltasten verschieben.',
-    );
+    this.wrapperEl.setAttribute('aria-label', t('canvas.boardLabel'));
     this.canvasEl = document.createElement('div');
     this.canvasEl.className = 'canvas';
     this.edges = new CanvasEdgeLayer(this.canvasEl);
@@ -423,9 +421,9 @@ export class CanvasBoard {
     const url = await askForText({
       document: this.wrapperEl.ownerDocument,
       keymap: this.options.keymap,
-      title: 'Weblink hinzufügen',
+      title: t('canvas.addLink'),
       placeholder: 'https://…',
-      submitLabel: 'Hinzufügen',
+      submitLabel: t('canvas.add'),
     });
     if (url && !this.disposed) {
       this.insertLink(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`, at);
@@ -529,7 +527,7 @@ export class CanvasBoard {
     this.askInline(
       { x: node.x + 80, y: node.y - 14 },
       node.label ?? '',
-      'Name der Gruppe',
+      t('canvas.groupName'),
       (label) => this.commit(updateNode(this.history.document, id, { label: label || undefined })),
     );
   }
@@ -540,7 +538,7 @@ export class CanvasBoard {
     const to = edge && this.node(edge.toNode);
     if (!edge || !from || !to) return;
     const middle = pointOnCurve(edgeCurve(edge, from, to), 0.5);
-    this.askInline(middle, edge.label ?? '', 'Beschriftung der Verbindung', (label) =>
+    this.askInline(middle, edge.label ?? '', t('canvas.edgeLabel'), (label) =>
       this.commit(updateEdge(this.history.document, id, { label: label || undefined })),
     );
   }
@@ -609,15 +607,11 @@ export class CanvasBoard {
     this.focus();
     const what =
       nodes.length === 0
-        ? edges.length === 1
-          ? 'Verbindung entfernt.'
-          : `${edges.length} Verbindungen entfernt.`
-        : nodes.length === 1
-          ? 'Karte entfernt.'
-          : `${nodes.length} Karten entfernt.`;
+        ? t('canvas.edgesRemoved', { count: edges.length })
+        : t('canvas.cardsRemoved', { count: nodes.length });
     this.notice?.hide();
     this.notice = showNotice(this.wrapperEl.ownerDocument, what, {
-      action: { label: 'Rückgängig', run: () => this.restore(before, after, nodes, edges) },
+      action: { label: t('common.undo'), run: () => this.restore(before, after, nodes, edges) },
     });
   }
 
@@ -920,11 +914,11 @@ export class CanvasBoard {
     const colors = new Set([...nodes, ...edges].map((item) => item.color));
     const only = nodes.length + edges.length === 1 ? (nodes[0] ?? edge) : undefined;
     const labels = {
-      text: ['Bearbeiten', 'pencil'],
-      file: ['Öffnen', 'external-link'],
-      link: ['Im Browser öffnen', 'external-link'],
-      group: ['Gruppe benennen', 'pencil'],
-      edge: ['Beschriften', 'type'],
+      text: [t('menu.edit'), 'pencil'],
+      file: [t('common.open'), 'external-link'],
+      link: [t('canvas.openInBrowser'), 'external-link'],
+      group: [t('canvas.renameGroup'), 'pencil'],
+      edge: [t('canvas.label'), 'type'],
     } as const;
     const kind = only ? ('type' in only ? (only as CanvasNode).type : 'edge') : null;
     const [editLabel, editIcon] = kind ? labels[kind] : [null, ''];

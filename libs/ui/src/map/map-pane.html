@@ -2,7 +2,7 @@
   <div class="mycel-map-heading">
     @if (trail().at(-1); as previous) {
       <button type="button" class="mycel-map-back" (click)="goBack()">
-        <span myIcon="arrow-left" aria-hidden="true"></span>Zurück
+        <span myIcon="arrow-left" aria-hidden="true"></span>{{ t('common.back') }}
       </button>
     }
     <h1>{{ title() }}</h1>
@@ -12,12 +12,12 @@
   </div>
   @if (center(); as path) {
     <div class="mycel-map-actions">
-      <div class="mycel-map-depth" role="group" aria-label="Wie weit die Karte reicht">
+      <div class="mycel-map-depth" role="group" [attr.aria-label]="t('map.reach')">
         <button type="button" [attr.aria-pressed]="depth() === 1" (click)="setDepth(1)">
-          Direkt verbunden
+          {{ t('map.direct') }}
         </button>
         <button type="button" [attr.aria-pressed]="depth() === 2" (click)="setDepth(2)">
-          Einen Schritt weiter
+          {{ t('map.oneStepFurther') }}
         </button>
       </div>
       <button
@@ -26,7 +26,7 @@
         (click)="open(path, $event)"
         (auxclick)="open(path, $event)"
       >
-        Öffnen
+        {{ t('common.open') }}
       </button>
     </div>
   }
@@ -36,7 +36,7 @@
   @if (center() === null) {
     <div class="mycel-map-empty">
       <img [myMascot]="'schlaeft'" [scale]="3" />
-      <p>Öffne eine Notiz, dann zeigt die Karte, womit sie verbunden ist.</p>
+      <p>{{ t('map.empty') }}</p>
     </div>
   } @else {
     <div
@@ -58,7 +58,7 @@
           <path [attr.class]="crossing.className" [attr.d]="crossing.path" />
         }
       </svg>
-      <ul aria-label="Verbundene Dateien">
+      <ul [attr.aria-label]="t('map.connectedFiles')">
         @for (item of nodes(); track item.node.path) {
           <li
             class="mycel-map-node"
@@ -94,7 +94,7 @@
                 type="button"
                 class="mycel-map-expand"
                 [attr.aria-label]="
-                  item.node.hidden + ' weitere Verbindungen von ' + item.label.name + ' zeigen'
+                  t('map.showMore', { count: item.node.hidden, name: item.label.name })
                 "
                 (click)="expand(item.node)"
               >
@@ -106,8 +106,7 @@
       </ul>
       @if (isLonely()) {
         <p class="mycel-map-lonely">
-          Noch mit nichts verbunden. Schreib in einer Notiz <kbd>[[</kbd> und wähle eine andere aus,
-          dann erscheint sie hier.
+          {{ t('map.lonelyBefore') }} <kbd>[[</kbd> {{ t('map.lonelyAfter') }}
         </p>
       }
     </div>

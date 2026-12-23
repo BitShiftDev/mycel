@@ -15,6 +15,7 @@ import {
 } from '@mycel/core/bases';
 import type { VaultFile } from '@mycel/core';
 import { sanitizeToFragment } from '@mycel/markdown';
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 
 export interface CellContext {
@@ -66,7 +67,7 @@ export function renderValue(parent: HTMLElement, value: BasesValue, context: Cel
     box.type = 'checkbox';
     box.checked = value;
     box.disabled = true;
-    box.setAttribute('aria-label', value ? 'Ja' : 'Nein');
+    box.setAttribute('aria-label', value ? t('bases.yes') : t('bases.no'));
     parent.append(box);
     return;
   }
@@ -149,9 +150,9 @@ export function renderValue(parent: HTMLElement, value: BasesValue, context: Cel
     return;
   }
   if (value instanceof BasesError) {
-    const error = span(document, 'bases-cell-error', 'Fehler');
+    const error = span(document, 'bases-cell-error', t('bases.error'));
     error.title = value.message;
-    error.setAttribute('aria-label', `Fehler: ${value.message}`);
+    error.setAttribute('aria-label', t('bases.errorNamed', { reason: value.message }));
     parent.append(error);
     return;
   }

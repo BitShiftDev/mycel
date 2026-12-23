@@ -3,6 +3,7 @@
  * gewöhnliche JavaScript-Werte; alles mit eigener Darstellung hat eine Klasse. Die
  * Kompatibilitätsschicht bildet später die `Value`-Klassen aus `obsidian.d.ts` darauf ab.
  */
+import { textComparer } from '@mycel/i18n';
 import type { MetadataCache } from '../metadata/metadata-cache';
 import type { PropertyType } from '../properties/property-types';
 import type { Vault } from '../vault/vault';
@@ -237,7 +238,8 @@ export function valuesEqual(a: BasesValue, b: BasesValue, env: BasesEnvironment)
   return a === b;
 }
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+/** Erst beim ersten Vergleich: Beim Laden des Moduls steht die Sprache womöglich noch nicht fest. */
+let compareTexts: ReturnType<typeof textComparer> | null = null;
 
 /** Zahl hinter einem Wert, nach der er sich ordnen lässt. */
 function ordinal(value: BasesValue): number | null {
@@ -256,7 +258,8 @@ export function compareValues(a: BasesValue, b: BasesValue, env: BasesEnvironmen
   // Zahlen vor Texten, damit gemischte Spalten eine feste Ordnung haben.
   if (left !== null) return -1;
   if (right !== null) return 1;
-  return collator.compare(sortText(a, env), sortText(b, env));
+  compareTexts ??= textComparer();
+  return compareTexts(sortText(a, env), sortText(b, env));
 }
 
 function sortText(value: BasesValue, env: BasesEnvironment): string {
