@@ -531,3 +531,119 @@ test('Tabelle einfügen über die Befehlspalette', async ({ app, window, console
     await rm(root, { recursive: true, force: true });
   }
 });
+
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+test('In Zellen schreiben wie im Text und Tabellen aus Excel einfügen', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-cells-'));
+  try {
+    const file = path.join(root, 'Tabelle.md');
+    await writeFile(file, `${TABLE}\n\nEnde\n`);
+    await writeFile(path.join(root, 'Pilzkunde.md'), '# Pilzkunde\n');
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Tabelle.md"]').click();
+    const saved = () => readFile(file, 'utf8');
+    const editor = window.locator('.markdown-source-view');
+    const widget = editor.locator('.cm-table-widget').first();
+
+    // Die Notiz beginnt mit der Tabelle und zeigt sie trotzdem, nicht ihren Quelltext.
+    await expect(widget).toBeVisible();
+    await widget.locator('.table-cell-display', { hasText: 'Ada' }).dblclick();
+    await window.keyboard.press('Control+a');
+    await window.keyboard.press('Control+b');
+    await expect(widget.locator('textarea:focus')).toHaveValue('**Ada**');
+
+    // Vorschläge erscheinen unter der Zelle; Eingabe wählt, statt eine Zeile tiefer zu gehen.
+    await window.keyboard.press('Tab');
+    await window.keyboard.press('End');
+    await window.keyboard.type(', [[Pilz');
+    const suggestion = window.locator('.suggestion-container .suggestion-item');
+    await expect(suggestion).toHaveText('Pilzkunde');
+    const cellBox = await widget.locator('.table-cell.is-editing').boundingBox();
+    expect((await suggestion.boundingBox())!.y).toBeGreaterThan(cellBox!.y + cellBox!.height - 4);
+    await window.screenshot({ path: 'test-results/table-suggest.png' });
+    await window.keyboard.press('Enter');
+    await window.keyboard.type('!');
+    await expect(widget.locator('textarea:focus')).toHaveValue('Wien, [[Pilzkunde]]!');
+    await expect.poll(saved).toContain('| **Ada** | Wien, [[Pilzkunde]]! |');
+
+    // Ein Bild aus der Zwischenablage kommt in die Zelle.
+    await window.keyboard.press('Tab');
+    await window.keyboard.press('Tab');
+    await window.keyboard.press('End');
+    await app.evaluate(async ({ clipboard, ClipboardItem }, data) => {
+      const image = new Blob([Buffer.from(data, 'base64')], { type: 'image/png' });
+      await clipboard.write([new ClipboardItem({ 'image/png': image })]);
+    }, PNG);
+    await window.keyboard.press('Control+v');
+    await expect.poll(saved).toMatch(/\| Graz!\[\[Eingefügt [\d-]+ \d{6}\.png\]\] +\|/);
+
+    await window.keyboard.press('Control+f');
+    await expect(window.locator('.mod-root .cm-search')).toBeVisible();
+    await window.keyboard.press('Escape');
+
+    // Zellen aus einer Tabellenkalkulation werden im Text eine Tabelle, auf Wunsch wieder Text.
+    await editor.locator('.cm-line', { hasText: 'Ende' }).click();
+    await window.keyboard.press('Control+End');
+    await app.evaluate(({ clipboard }) => clipboard.writeText('Fach\tNote\nMathe\t2'));
+    await window.keyboard.press('Control+v');
+    await expect(editor.locator('.cm-table-widget')).toHaveCount(2);
+    await expect.poll(saved).toContain('| Fach  | Note |\n| ----- | ---- |\n| Mathe | 2    |');
+    await window.locator('.notice').getByRole('button', { name: 'Als Text einfügen' }).click();
+    await expect(editor.locator('.cm-table-widget')).toHaveCount(1);
+    await expect.poll(saved).toContain('Fach\tNote\nMathe\t2');
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('Breite Tabellen reichen über die Textspalte hinaus, aber nicht aus der Notiz', async ({
+  app,
+  window,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-wide-'));
+  try {
+    const row = (text: string) => `| ${Array.from({ length: 20 }, () => text).join(' | ')} |`;
+    await writeFile(
+      path.join(root, 'Breit.md'),
+      `# Breit\n\n${[row('Spalte'), row('---'), row('Zelleninhalt')].join('\n')}\n`,
+    );
+    await app.evaluate(({ dialog, BrowserWindow }, vaultRoot) => {
+      BrowserWindow.getAllWindows()[0]!.setSize(1500, 900);
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Breit.md"]').click();
+    const wrapper = window.locator('.markdown-source-view .table-wrapper');
+    await expect(wrapper).toBeVisible();
+    const right = async (selector: string) => {
+      const box = await window.locator(selector).boundingBox();
+      return box!.x + box!.width;
+    };
+    const table = await right('.markdown-source-view .table-frame');
+    expect(table).toBeGreaterThan(await right('.markdown-source-view .cm-content'));
+    expect(table).toBeLessThan(await right('.markdown-source-view .cm-scroller'));
+    // Rechts geht es weiter, links noch nicht.
+    const mask = () => wrapper.evaluate((el) => getComputedStyle(el).maskImage);
+    expect(await mask()).toContain('to left');
+    await wrapper.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    await expect.poll(mask).not.toContain('to left');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -106,6 +106,11 @@ const EDGE_REACH_AT_START = 28;
 /** Ab diesem Weg ist es Ziehen und kein Klick mit unruhiger Hand. */
 const DRAG_THRESHOLD = 4;
 
+/** Ab so vielen Zeilen hält die Tabelle beim Schreiben ihre Spalten fest, siehe `holdColumns`. */
+const LONG_TABLE = 100;
+/** So lange nach der letzten Eingabe bekommen die Spalten die Breite, die sie brauchen. */
+const SETTLE_MS = 400;
+
 /** Schritt je Pfeiltaste. */
 const ARROWS: Readonly<Record<string, CellPosition>> = {
   ArrowUp: { row: -1, column: 0 },
@@ -194,6 +199,7 @@ export class TableController {
   private pendingCaret: number | null = null;
   /** Zuletzt benutzte Zelle; dort geht es weiter, wenn nur die Tabelle den Fokus hat. */
   private last: CellPosition = { row: 0, column: 0 };
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly contents: CellContents;
   private readonly doc: Document;
 
@@ -299,6 +305,7 @@ export class TableController {
   }
 
   destroy(): void {
+    this.releaseColumns();
     this.menu?.hide();
     this.drag?.cancel();
     this.watchOutside(false);
@@ -391,8 +398,9 @@ export class TableController {
       this.entered = event.target instanceof HTMLTextAreaElement ? cellOf(event.target) : null;
       this.paintHandles();
     });
-    this.wrapper.addEventListener('focusout', () => {
+    this.wrapper.addEventListener('focusout', (event) => {
       this.entered = null;
+      if (!this.wrapper.contains(event.relatedTarget as Node | null)) this.releaseColumns();
       this.paintHandles();
     });
   }
@@ -404,6 +412,46 @@ export class TableController {
       const at = input?.dataset[handle.dataset['kind'] === 'row' ? 'row' : 'column'];
       handle.classList.toggle('is-near', at === handle.dataset['index']);
     }
+  }
+
+  /**
+   * Hält in einer langen Tabelle die Spalten fest, solange man schreibt. Wächst eine mit jedem
+   * Zeichen, ordnet der Browser jedes Mal alle Zeilen neu an, und das Tippen stockt.
+   */
+  private holdColumns(): void {
+    const { table } = this;
+    if (!table || rowCount(this.model) < LONG_TABLE) return;
+    this.releaseColumns();
+    const widths = (this.cells[0] ?? []).map((cell) => cell.getBoundingClientRect().width);
+    const { width } = table.getBoundingClientRect();
+    if (width === 0) return;
+    const group = this.doc.createElement('colgroup');
+    for (const each of widths) {
+      const column = this.doc.createElement('col');
+      column.style.width = `${each}px`;
+      group.append(column);
+    }
+    table.prepend(group);
+    table.style.width = `${width}px`;
+    table.style.tableLayout = 'fixed';
+  }
+
+  /** Gibt den Spalten wieder die Breite, die ihr Inhalt braucht. */
+  private releaseColumns(): void {
+    if (this.settleTimer !== null) clearTimeout(this.settleTimer);
+    this.settleTimer = null;
+    const { table } = this;
+    if (!table?.style.tableLayout) return;
+    table.querySelector('colgroup')?.remove();
+    table.style.width = '';
+    table.style.tableLayout = '';
+  }
+
+  /** Passt festgehaltene Spalten in der nächsten Schreibpause an. */
+  private settleColumns(): void {
+    if (!this.table?.style.tableLayout) return;
+    if (this.settleTimer !== null) clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => this.holdColumns(), SETTLE_MS);
   }
 
   private buildCell(row: number, column: number, text: string): HTMLTableCellElement {
@@ -442,6 +490,7 @@ export class TableController {
     });
     input.addEventListener('focus', () => {
       setCellField(this.view, { input, position: () => this.caretPosition(input) });
+      if (!this.table?.style.tableLayout) this.holdColumns();
     });
     input.addEventListener('blur', () => {
       cell.classList.remove('is-editing');
@@ -648,6 +697,7 @@ export class TableController {
     userEvent = 'input.type',
   ): void {
     if (this.composing || !this.editable) return;
+    this.settleColumns();
     this.apply(setCell(this.model, row, column, toCellText(input.value)), userEvent);
   }
 

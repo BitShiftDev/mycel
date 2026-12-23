@@ -1113,6 +1113,37 @@ describe('Tabelle aus der Zwischenablage im Text', () => {
   });
 });
 
+describe('Lange Tabellen', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('halten beim Schreiben ihre Spalten fest und passen sie in Pausen an', () => {
+    vi.useFakeTimers();
+    let width = 80;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 0, width, 20),
+    );
+    const rows = Array.from({ length: 120 }, (_, row) => `| ${row} | x |`);
+    const view = open(['Text', '', '| a | b |', '| --- | --- |', ...rows].join('\n'));
+    const table = widget(view).querySelector('table')!;
+    const widths = () => [...table.querySelectorAll('col')].map((col) => col.style.width);
+    const cell = enter(view, 5, 0);
+    expect(widths()).toEqual(['80px', '80px']);
+    width = 120;
+    type(cell, 'länger');
+    expect(widths()).toEqual(['80px', '80px']);
+    vi.runOnlyPendingTimers();
+    expect(widths()).toEqual(['120px', '120px']);
+    enter(view, 6, 0);
+    expect(widths()).toHaveLength(2);
+    input(view, 6, 0).blur();
+    expect(widths()).toEqual([]);
+    expect(table.style.tableLayout).toBe('');
+  });
+});
+
 describe('Tabelle am Anfang der Notiz', () => {
   const NOTE = `${TABLE}\n\nEnde`;
 

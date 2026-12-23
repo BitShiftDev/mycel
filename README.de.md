@@ -130,8 +130,8 @@ aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten
   Frist. „Protokoll beginnen“ nutzt die Vorlage von selbst. Zum Ändern kopierst du sie unter
   Einstellungen → Vorlagen in den Vault.
 - **Zuständige** stehen mit <kbd>@</kbd> in der Aufgabe: `- [ ] Angebot senden @Anna bis 24.12.2026`,
-  Namen mit Leerzeichen als Link: `@[[Anna Berger]]`. Eintragen kannst du sie auch per Rechtsklick auf
-  die Aufgabe. Danach zeigen „Heute“ und die Projektseiten auf Wunsch nur die Aufgaben einer Person.
+  Namen mit Leerzeichen als Link: `@[[Anna Berger]]`. Beim Tippen schlägt Mycel bekannte Namen und
+  Notizen aus dem Ordner „Personen“ vor. Eintragen kannst du sie auch per Rechtsklick auf die Aufgabe. Danach zeigen „Heute“ und die Projektseiten auf Wunsch nur die Aufgaben einer Person.
 
 Das Profil gilt je Vault und lässt sich unter Einstellungen → Darstellung jederzeit wechseln. Deine
 Dateien ändert der Wechsel nicht. Nutzt du Mycel schon, bleibt es beim Studium, bis du umstellst.

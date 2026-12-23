@@ -85,19 +85,19 @@ interface DayPatterns {
   readonly leading: RegExp;
 }
 
+// check:texts Daten: Wörter vor einer Frist in Notizen.
+const BEFORE_DAY =
+  '(?:bis|fällig|Frist|Abgabe|by|due|until|deadline)(?:\\s+(?:spätestens|zum|am|by|on))*';
+
 function dayPatterns(days: string): DayPatterns {
   const day = `${WEEKDAY}(${days})(?!\\d)`;
   return {
     // Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“ oder „by“.
-    // check:texts Daten: Wörter vor einer Frist in Notizen.
     due: [
       new RegExp(`📅\\s*${day}`, 'u'),
       new RegExp(`\\bdue::\\s*${day}`, 'iu'),
       new RegExp(`^${day}`, 'u'),
-      new RegExp(
-        `(?:^|[^\\p{L}])(?:bis|fällig|Frist|Abgabe|by|due|until|deadline)(?:\\s+(?:spätestens|zum|am|by|on))*:?\\s+${day}`,
-        'iu',
-      ),
+      new RegExp(`(?:^|[^\\p{L}])${BEFORE_DAY}:?\\s+${day}`, 'iu'),
     ],
     leading: new RegExp(`^${day}(?:\\s*\\(\\p{L}+\\.?\\))?[\\s:,·–—-]*`, 'u'),
   };
