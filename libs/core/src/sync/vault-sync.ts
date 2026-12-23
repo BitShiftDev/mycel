@@ -63,6 +63,18 @@ export function isOfflineError(error: unknown): boolean {
 }
 
 /**
+ * Meldung, wenn eine Sperre schon länger liegt, als ein Programm sie braucht. Erkannt wird sie wie
+ * {@link SYNC_OFFLINE} am Text.
+ */
+export const SYNC_STALE_LOCK =
+  'In diesem Vault liegt noch eine Sperre von Git, vermutlich von einem Absturz. Schließe andere ' +
+  'Git-Programme und entferne sie dann.';
+
+export function isStaleLockError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(SYNC_STALE_LOCK);
+}
+
+/**
  * Der Weg, auf dem ein Vault zu den anderen Geräten kommt. Heute ist das Git; die Schnittstelle
  * nennt nichts davon, damit sich der Weg später austauschen lässt. Die Schritte laufen in dieser
  * Reihenfolge, siehe `syncVault`.
@@ -75,6 +87,8 @@ export interface VaultSyncTransport {
   apply(): Promise<SyncApplied>;
   /** Lädt es hoch; `outdated`, wenn ein anderes Gerät schneller war und alles von vorn beginnt. */
   publish(options?: SyncStepOptions): Promise<'published' | 'outdated'>;
+  /** Entfernt eine liegengebliebene Sperre ({@link SYNC_STALE_LOCK}); frische bleiben. */
+  unlock(): Promise<void>;
 }
 
 /** Renderer → Main: die Schritte von {@link VaultSyncTransport} für den offenen Vault. */
@@ -83,6 +97,7 @@ export const SYNC_CHANNELS = {
   prepare: 'mycel:sync:prepare',
   apply: 'mycel:sync:apply',
   publish: 'mycel:sync:publish',
+  unlock: 'mycel:sync:unlock',
 } as const satisfies Record<keyof VaultSyncTransport, string>;
 
 /** {@link VaultSyncTransport} für den Renderer; die Arbeit macht der Main-Prozess. */
@@ -103,5 +118,9 @@ export class IpcVaultSync implements VaultSyncTransport {
 
   publish(options: SyncStepOptions = {}): Promise<'published' | 'outdated'> {
     return this.invoke(SYNC_CHANNELS.publish, options) as Promise<'published' | 'outdated'>;
+  }
+
+  unlock(): Promise<void> {
+    return this.invoke(SYNC_CHANNELS.unlock) as Promise<void>;
   }
 }

@@ -225,8 +225,10 @@ export { syncVault, type SyncOptions, type SyncReport } from './sync/sync-vault'
 export {
   IpcVaultSync,
   isOfflineError,
+  isStaleLockError,
   SYNC_CHANNELS,
   SYNC_OFFLINE,
+  SYNC_STALE_LOCK,
   type SyncApplied,
   type SyncConflict,
   type SyncPrepared,

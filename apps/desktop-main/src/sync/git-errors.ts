@@ -15,6 +15,13 @@ export class GitError extends Error {
 export const GIT_MISSING =
   'Mycel findet Git nicht. Installiere es von https://git-scm.com und starte Mycel danach neu.';
 
+const LOCKED = /\.lock'?: File exists|another git process/i;
+
+/** Git kam nicht weiter, weil eine Sperrdatei im Repository liegt. */
+export function isLockError(error: unknown): error is GitError {
+  return error instanceof GitError && LOCKED.test(error.output);
+}
+
 const KNOWN: readonly { readonly test: RegExp; readonly text: string }[] = [
   {
     test: /dubious ownership/i,
@@ -53,7 +60,7 @@ const KNOWN: readonly { readonly test: RegExp; readonly text: string }[] = [
     text: 'Dieser Vault und das Repository auf dem Server haben keinen gemeinsamen Ausgangsstand. Mycel führt sie nicht von selbst zusammen.',
   },
   {
-    test: /\.lock'?: File exists|another git process/i,
+    test: LOCKED,
     text: 'Ein anderes Git-Programm arbeitet gerade in diesem Vault. Versuche es gleich noch einmal.',
   },
   {

@@ -2,6 +2,7 @@ import { confirmDialog, showNotice, type Workspace } from '@mycel/api-v2';
 import {
   describeError,
   isOfflineError,
+  isStaleLockError,
   syncVault,
   type SyncTarget,
   type VaultSyncTransport,
@@ -73,6 +74,7 @@ export class SyncController {
         this.isApplying = false;
         return transport.publish(step);
       },
+      unlock: () => transport.unlock(),
     };
   }
 
@@ -340,9 +342,24 @@ export class SyncController {
     const isKnown = isOffline || this.reportedError === reason;
     this.reportedError = reason;
     if (mode === 'automatic' && isKnown) return;
+    const isLocked = isStaleLockError(error);
     showNotice(context.workbench.document, `Synchronisieren ist gescheitert. ${reason}`, {
-      duration: mode === 'automatic' ? 0 : LONG_NOTICE_MS,
+      duration: mode === 'automatic' || isLocked ? 0 : LONG_NOTICE_MS,
+      ...(isLocked ? { action: { label: 'Sperre entfernen', run: () => void this.unlock() } } : {}),
     });
+  }
+
+  /** Räumt die Sperre weg und gleicht gleich ab. */
+  private async unlock(): Promise<void> {
+    try {
+      await this.running;
+      if (this.isClosed) return;
+      await this.transport.unlock();
+    } catch (error) {
+      if (!this.isClosed) this.showFailure(error, 'manual');
+      return;
+    }
+    await this.sync('manual');
   }
 
   private notify(): void {
