@@ -113,48 +113,30 @@ body:where(.mycel-design) {
 }
 
 /*
- * Seitenleisten: links steht der Titel statt des Symbols; wird es eng, kürzen die Titel, dann
- * scrollt die Leiste. Rechts bleiben neben den Fensterknöpfen keine 200 px: Nur der offene Tab
- * zeigt dort seinen Titel, die übrigen wie bisher ihr Symbol mit Tooltip.
+ * Seitenleisten: Der offene Tab zeigt seinen Titel, die übrigen ihr Symbol mit Tooltip. Mit allen
+ * Titeln nebeneinander blieb von „Lesezeichen“ und „Alle Eigenschaften“ nur ein Anfang übrig.
  */
 .mycel-design :is(.mod-left-split, .mod-right-split) .workspace-tab-header {
   font-size: 0.875rem;
 
+  & .workspace-tab-header-inner-icon {
+    margin: 0 8px;
+  }
+
   &.is-active {
     color: var(--text-normal);
     font-weight: 600;
-  }
-}
 
-.mycel-design .mod-right-split .workspace-tab-header-inner-icon {
-  margin: 0 8px;
-}
+    & .workspace-tab-header-inner-icon {
+      display: none;
+    }
 
-.mycel-design .mod-left-split .workspace-tab-header {
-  flex: 0 1 auto;
-  min-width: 48px;
-
-  /* Der Dateibaum und der offene Tab behalten ihren Titel, zuerst kürzen die anderen. */
-  &:is(.is-active, [data-type='file-explorer']) {
-    flex-shrink: 0;
-  }
-
-  & .workspace-tab-header-inner {
-    width: 100%;
-  }
-}
-
-.mycel-design
-  :is(.mod-left-split .workspace-tab-header, .mod-right-split .workspace-tab-header.is-active) {
-  & .workspace-tab-header-inner-icon {
-    display: none;
-  }
-
-  & .workspace-tab-header-inner-title {
-    position: static;
-    padding: 0 8px;
-    color: inherit;
-    font-size: inherit;
+    & .workspace-tab-header-inner-title {
+      position: static;
+      padding: 0 8px;
+      color: inherit;
+      font-size: inherit;
+    }
   }
 }
 
