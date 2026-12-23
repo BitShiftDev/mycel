@@ -17,6 +17,16 @@ derselben Adresse. Ein gefüllter Ordner geht auch: Was nur auf einer Seite lieg
 und bei gleichnamigen Dateien mit anderem Inhalt bleiben beide Fassungen. Was du auf dem anderen Gerät
 schon gelöscht hattest, kommt dabei zurück.
 
+### Einstellungen und Statistik
+
+Unter „Einstellungen → Synchronisierung“ siehst du, wann der letzte Abgleich lief und was noch aussteht,
+dazu Statistiken, die beteiligten Geräte und einen Verlauf mit den Gründen gescheiterter Abgleiche.
+Verlauf und Zähler gelten nur für diesen Rechner und beginnen mit dem ersten Abgleich nach dem Update.
+
+Ist der automatische Sync an, wählst du dort auch, wie viel Zeit zwischen zwei Abgleichen liegt, wie
+oft Mycel nach fremden Änderungen sieht und ob es vor dem Beenden noch hochlädt. Der Name des Geräts
+steht in Konfliktkopien; gib deinen Rechnern verschiedene Namen, damit du sie auseinanderhältst.
+
 ### Anmeldung
 
 Mycel nutzt zuerst die Zugangsdaten, die Git auf dem Rechner schon kennt. Fehlen sie, hängt es vom

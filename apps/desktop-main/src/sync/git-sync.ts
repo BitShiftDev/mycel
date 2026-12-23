@@ -13,26 +13,25 @@ import { randomUUID } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isTemporaryName, TEMPORARY_PREFIX, TEMPORARY_SUFFIX } from '../vault/atomic-write';
 import type { CreationTimes } from '../vault/creation-times';
 import { Git, JOIN_SETTING, NETWORK_TIMEOUT_MS } from './git';
 import { GitError, withoutCredentials } from './git-errors';
+import {
+  commitAt,
+  DEVICE_TRAILER,
+  deviceName,
+  findUnfit,
+  isDeviceOnly,
+  LAYOUT_FILE,
+  locate,
+  REMOTE_REF,
+  TEMPORARY_PATTERN,
+  type Place,
+} from './git-place';
 import { mergeContents } from './merge-contents';
 import { checkInside, entryAt, isUntouched, moveIntoPlace, removeFile } from './replace-file';
 
-/** Fensterlayout: gehört zum Gerät und änderte sich sonst auf jedem ständig. */
-const LAYOUT_FILE = '.mycel/workspace.json';
-const TEMPORARY_PATTERN = `${TEMPORARY_PREFIX}*${TEMPORARY_SUFFIX}`;
-
-/** GitHub und GitLab lehnen größere Dateien ab, und mit ihnen den ganzen Push. */
-export const MAX_FILE_BYTES = 100 * 1024 * 1024;
-
-/** Hier merkt sich der Sync, was auf dem Server steht, unabhängig von `git fetch` anderer. */
-const REMOTE_REF = 'refs/mycel/remote';
 const NO_COMMIT = '0'.repeat(40);
-
-/** Zeile in Commits, aus der der Name des Geräts für Konfliktkopien kommt. */
-const DEVICE_TRAILER = 'Mycel-Device';
 
 const FILE_MODE = /^100/;
 const SUBMODULE_MODE = '160000';
@@ -53,17 +52,6 @@ export interface GitSyncOptions {
   readonly gitHubCredentials?: (() => Promise<Record<string, string>>) | undefined;
   /** Austauschbar für Tests. */
   readonly maxFileBytes?: number;
-}
-
-/** Wo der Vault steht und wohin er gehört. */
-interface Place {
-  readonly gitDir: string;
-  readonly branch: string;
-  readonly remote: string;
-  /** Voller Name des Branches auf dem Server. */
-  readonly remoteRef: string;
-  /** Der Branch kennt seine Gegenstelle schon. */
-  readonly hasUpstream: boolean;
 }
 
 interface Prepared {
@@ -92,11 +80,6 @@ interface Side {
 
 const isMissing = (mode: string) => mode === '000000';
 
-/** Dateien, die nur dieses Gerät angehen und nie übertragen oder übernommen werden. */
-function isDeviceOnly(vaultPath: string): boolean {
-  return vaultPath === LAYOUT_FILE || isTemporaryName(path.posix.basename(vaultPath));
-}
-
 /**
  * Gleicht einen Vault über das installierte Git mit seinem Repository ab (Git-Sync, Phase 2).
  *
@@ -109,14 +92,17 @@ export class GitSync implements VaultSyncTransport {
   private readonly git: Git;
   private prepared: Prepared | null = null;
   private isBusy = false;
+  /** Name dieses Geräts für den laufenden Abgleich. */
+  private device: string;
 
   constructor(private readonly options: GitSyncOptions) {
     this.git = new Git(options.root, options.gitHubCredentials);
+    this.device = options.device;
   }
 
   target(): Promise<SyncTarget> {
     return this.exclusive(async () => {
-      const place = await this.locate();
+      const place = await locate(this.git);
       const address = await this.git.text(['remote', 'get-url', place.remote]);
       return {
         address: withoutCredentials(address),
@@ -128,10 +114,11 @@ export class GitSync implements VaultSyncTransport {
   prepare(options: SyncStepOptions = {}): Promise<SyncPrepared> {
     return this.exclusive(async () => {
       this.prepared = null;
-      const place = await this.locate();
+      const place = await locate(this.git);
       await this.checkReady(place);
+      this.device = await deviceName(this.git, this.options.device);
       const { saved, skipped } = await this.commitChanges();
-      const local = await this.commitAt('HEAD');
+      const local = await commitAt(this.git, 'HEAD');
       const remote = await this.fetch(place, options);
       const merged = await this.combine(place, local, remote);
       this.prepared = { place, local, remote, target: merged.target };
@@ -144,7 +131,7 @@ export class GitSync implements VaultSyncTransport {
       const { place, local, target } = this.requirePrepared();
       if (target === null || target === local) return { changes: [], conflicts: [] };
       const head = await this.git.text(['symbolic-ref', '--short', 'HEAD']);
-      if (head !== place.branch || (await this.commitAt('HEAD')) !== local) {
+      if (head !== place.branch || (await commitAt(this.git, 'HEAD')) !== local) {
         throw new Error(
           'Während des Abgleichs hat ein anderes Programm im Repository gearbeitet. ' +
             'Es ist nichts verloren, synchronisiere einfach noch einmal.',
@@ -174,6 +161,8 @@ export class GitSync implements VaultSyncTransport {
           ['push', '--porcelain', ...upstream, place.remote, `${source}:${place.remoteRef}`],
           { env: await this.git.networkEnvironment(options), timeout: NETWORK_TIMEOUT_MS },
         );
+        // Nur für die Anzeige, was noch aussteht; der nächste Abruf setzt es ohnehin neu.
+        await this.git.run(['update-ref', REMOTE_REF, target]).catch(() => undefined);
         await this.endJoining();
         return 'published';
       } catch (error) {
@@ -212,47 +201,6 @@ export class GitSync implements VaultSyncTransport {
   }
 
   // --- Vorher prüfen ---------------------------------------------------------------------------
-
-  /** Liest nur Einstellungen; Programme aus dem Repository (Hooks, Filter) laufen dabei nicht. */
-  private async locate(): Promise<Place> {
-    const { git } = this;
-    await git.checkVersion();
-    if ((await git.text(['rev-parse', '--is-inside-work-tree'])) !== 'true') {
-      throw new Error('Dieser Ordner gehört zu einem Git-Repository ohne Arbeitsordner.');
-    }
-    if ((await git.text(['rev-parse', '--show-prefix'])) !== '') {
-      throw new Error(
-        'Dieser Vault ist nur ein Unterordner eines Git-Repositorys. Mycel synchronisiert nur ' +
-          'ganze Repositorys; öffne den obersten Ordner als Vault.',
-      );
-    }
-    const gitDir = await git.text(['rev-parse', '--absolute-git-dir']);
-    const branch = await git.text(['symbolic-ref', '--quiet', '--short', 'HEAD'], {
-      okCodes: [0, 1],
-    });
-    if (branch === '') {
-      throw new Error(
-        'Im Repository ist gerade kein Branch aktiv, sondern ein einzelner Commit. Wechsle zuerst ' +
-          'mit „git switch“ auf deinen Branch.',
-      );
-    }
-    const setting = (key: string) => git.text(['config', '--get', key], { okCodes: [0, 1] });
-    const upstream = await setting(`branch.${branch}.remote`);
-    const remoteRef = await setting(`branch.${branch}.merge`);
-    if (upstream !== '' && upstream !== '.' && remoteRef !== '') {
-      return { gitDir, branch, remote: upstream, remoteRef, hasUpstream: true };
-    }
-    const remotes = (await git.text(['remote'])).split('\n').filter((name) => name !== '');
-    const remote = remotes.includes('origin') ? 'origin' : remotes[0];
-    if (remote === undefined || (remotes.length > 1 && remote !== 'origin')) {
-      throw new Error(
-        remotes.length === 0
-          ? 'Dieses Git-Repository kennt noch keinen Server. Verbinde es unter „Einstellungen → Synchronisierung“.'
-          : 'Dieses Git-Repository kennt mehrere Server. Lege im Terminal mit „git branch --set-upstream-to“ fest, welcher gilt.',
-      );
-    }
-    return { gitDir, branch, remote, remoteRef: `refs/heads/${branch}`, hasUpstream: false };
-  }
 
   /** Greift nicht in Angefangenes ein, das jemand mit einem anderen Programm fertigstellen will. */
   private async checkReady(place: Place): Promise<void> {
@@ -319,7 +267,7 @@ export class GitSync implements VaultSyncTransport {
   }> {
     const { git } = this;
     await this.excludeDeviceFiles();
-    const skipped = await this.findUnfit();
+    const skipped = await findUnfit(git, this.options.root, this.options.maxFileBytes);
     const spec = [
       ':(top)',
       ...skipped.map(({ path: file }) => `:(top,exclude,literal)${file}`),
@@ -342,7 +290,7 @@ export class GitSync implements VaultSyncTransport {
       );
     }
 
-    const head = await this.commitAt('HEAD');
+    const head = await commitAt(this.git, 'HEAD');
     const changed = await git.list([
       'diff-index',
       '--cached',
@@ -354,7 +302,7 @@ export class GitSync implements VaultSyncTransport {
     if (changed.length === 0) return { saved: 0, skipped };
     try {
       await git.run(['commit', '--quiet', '--file=-'], {
-        input: this.commitMessage(`Sync von ${this.options.device}`),
+        input: this.commitMessage(`Sync von ${this.device}`),
         env: await this.identity(),
       });
     } catch (error) {
@@ -378,37 +326,8 @@ export class GitSync implements VaultSyncTransport {
     await appendFile(file, `${start}# Mycel: nur für dieses Gerät\n${missing.join('\n')}\n`);
   }
 
-  /** Geänderte und neue Einträge, die der Server ablehnte oder deren Inhalt nicht mitkäme. */
-  private async findUnfit(): Promise<SyncSkipped[]> {
-    const limit = this.options.maxFileBytes ?? MAX_FILE_BYTES;
-    const candidates = new Set(
-      await this.git.list(['ls-files', '-z', '--modified', '--others', '--exclude-standard']),
-    );
-    const skipped: SyncSkipped[] = [];
-    const large: string[] = [];
-    for (const file of candidates) {
-      if (file.endsWith('/')) {
-        skipped.push({ path: file.slice(0, -1), reason: 'repository' });
-        continue;
-      }
-      const entry = await entryAt(path.join(this.options.root, file));
-      if (entry?.isFile() && entry.size > limit) large.push(file);
-    }
-    if (large.length === 0) return skipped;
-    // Mit einem Filter wie Git LFS kommt nur ein Verweis ins Repository.
-    const attributes = await this.git.list(['check-attr', '-z', '--stdin', 'filter'], {
-      input: large.join('\0'),
-    });
-    for (let index = 0; index + 2 < attributes.length; index += 3) {
-      if (['unspecified', 'unset'].includes(attributes[index + 2]!)) {
-        skipped.push({ path: attributes[index]!, reason: 'size' });
-      }
-    }
-    return skipped;
-  }
-
   private commitMessage(subject: string): string {
-    const device = this.options.device.replace(/\s+/g, ' ').trim();
+    const device = this.device.replace(/\s+/g, ' ').trim();
     return `${subject.replace(/\s+/g, ' ').trim()}\n\n${DEVICE_TRAILER}: ${device}\n`;
   }
 
@@ -425,14 +344,6 @@ export class GitSync implements VaultSyncTransport {
         ? {}
         : { GIT_AUTHOR_EMAIL: 'mycel@localhost', GIT_COMMITTER_EMAIL: 'mycel@localhost' }),
     };
-  }
-
-  /** Der Commit hinter einem Namen; `null`, wenn es ihn nicht gibt. */
-  private async commitAt(name: string): Promise<string | null> {
-    const id = await this.git.text(['rev-parse', '--verify', '--quiet', `${name}^{commit}`], {
-      okCodes: [0, 1],
-    });
-    return id === '' ? null : id;
   }
 
   private emptyTree(): Promise<string> {
@@ -458,7 +369,7 @@ export class GitSync implements VaultSyncTransport {
       if (error instanceof GitError && /couldn't find remote ref/i.test(error.output)) return null;
       throw error;
     }
-    return this.commitAt(REMOTE_REF);
+    return commitAt(this.git, REMOTE_REF);
   }
 
   private async combine(
@@ -479,7 +390,7 @@ export class GitSync implements VaultSyncTransport {
     const target = await this.git.text(
       ['commit-tree', tree, '-p', local, '-p', remote, '-F', '-'],
       {
-        input: this.commitMessage(`Sync von ${this.options.device}: zusammengeführt`),
+        input: this.commitMessage(`Sync von ${this.device}: zusammengeführt`),
         env: await this.identity(),
       },
     );
