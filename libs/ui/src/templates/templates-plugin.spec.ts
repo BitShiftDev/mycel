@@ -12,15 +12,22 @@ import {
   Workspace,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
+import { loadLanguage, useProfile } from '@mycel/i18n';
 import moment from 'moment';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   INSERT_DATE_COMMAND,
   INSERT_TEMPLATE_COMMAND,
-  insertTemplateFile,
-  rankTemplates,
+  NEW_FROM_TEMPLATE_COMMAND,
   templatesPlugin,
 } from './templates-plugin';
+import {
+  copyTemplates,
+  insertTemplateText,
+  minutesText,
+  rankTemplates,
+  templateChoices,
+} from './template-picker';
 
 beforeAll(() => {
   // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Scrollen und Fokussieren.
@@ -74,21 +81,38 @@ async function setup(files: Record<string, string>) {
   return { vault, workbench, workspace, disposables, open };
 }
 
+const items = () => [...document.querySelectorAll<HTMLElement>('.prompt .suggestion-item')];
+const offered = () => items().map((el) => el.querySelector('.suggestion-title')?.textContent);
+const pick = (name: string) =>
+  items()
+    .find((el) => el.querySelector('.suggestion-title')?.textContent === name)!
+    .click();
+async function answer(name?: string): Promise<string> {
+  const input = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLInputElement>('.mycel-text-dialog input');
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  const before = input.value;
+  if (name !== undefined) input.value = name;
+  input.form!.dispatchEvent(new Event('submit', { cancelable: true }));
+  return before;
+}
+
 describe('rankTemplates', () => {
   it('names templates relative to the folder and ranks them fuzzily', async () => {
     const { vault, disposables } = await setup({
       'Vorlagen/Besprechung.md': '',
       'Vorlagen/Projekt/Start.md': '',
     });
-    const files = vault.markdownFiles();
-    expect(
-      rankTemplates(files, 'Vorlagen', '')
-        .map((item) => item.name)
-        .sort(),
-    ).toEqual(['Besprechung', 'Projekt/Start']);
-    expect(rankTemplates(files, 'Vorlagen', 'start').map((item) => item.name)).toEqual([
-      'Projekt/Start',
-    ]);
+    const choices = await templateChoices(
+      vault,
+      templatesSettingsFromJson({ folder: 'Vorlagen' }),
+      true,
+    );
+    const names = (query: string) => rankTemplates(choices, query).map(({ choice }) => choice.name);
+    expect(names('')).toEqual(['Besprechung', 'Projekt/Start']);
+    expect(names('start')).toEqual(['Projekt/Start']);
     disposables.dispose();
   });
 });
@@ -105,7 +129,7 @@ describe('templatesPlugin', () => {
     const file = vault.getFile('Vorlagen/Plan.md');
     if (!file) throw new Error('Vorlage fehlt');
     const settings = templatesSettingsFromJson({ folder: 'Vorlagen' });
-    expect(await insertTemplateFile(vault, view, file, settings)).toBe(true);
+    expect(insertTemplateText(view, await vault.read(file), settings)).toBe(true);
     expect(view.getViewData()).toBe(
       `---\ntags:\n  - arbeit\n  - plan\n---\nText\n## Projekt am ${moment().format('YYYY')}\n`,
     );
@@ -120,12 +144,9 @@ describe('templatesPlugin', () => {
     });
     const view = await open('Notiz.md');
     expect(workbench.commands.execute(INSERT_TEMPLATE_COMMAND)).toBe(true);
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve));
-    const items = [...document.querySelectorAll('.prompt .suggestion-item')];
-    expect(items.map((el) => el.textContent)).toEqual(['Gruß']);
-    (items[0] as HTMLElement).click();
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve));
-    expect(view.getViewData()).toBe('Hallo Notiz');
+    await vi.waitFor(() => expect(offered()).toEqual(['Gruß']));
+    pick('Gruß');
+    await vi.waitFor(() => expect(view.getViewData()).toBe('Hallo Notiz'));
     disposables.dispose();
   });
 
@@ -138,6 +159,94 @@ describe('templatesPlugin', () => {
     const view = await open('Notiz.md');
     expect(workbench.commands.execute(INSERT_DATE_COMMAND)).toBe(true);
     expect(view.getViewData()).toBe(moment().format('DD.MM.YYYY'));
+    disposables.dispose();
+  });
+});
+
+describe('Vorlagen im Profil „Arbeit“', () => {
+  beforeEach(() => useProfile('work'));
+  afterEach(() => loadLanguage('de'));
+
+  const INCLUDED = ['Protokoll', 'Projekt', 'Entscheidung', 'Anleitung', 'Einarbeitung'];
+
+  it('bringt Vorlagen mit; im Studium gibt es ohne eigenen Ordner keine', async () => {
+    const { workbench, disposables } = await setup({ 'Notiz.md': '' });
+    const { isEnabled } = workbench.commands.get(NEW_FROM_TEMPLATE_COMMAND)!;
+    expect(isEnabled?.()).toBe(true);
+    await useProfile('study');
+    expect(isEnabled?.()).toBe(false);
+    disposables.dispose();
+  });
+
+  it('legt eine Notiz mit Namen und eingesetztem Datum an', async () => {
+    const { workbench, vault, workspace, disposables } = await setup({ 'Notiz.md': '' });
+    workbench.commands.execute(NEW_FROM_TEMPLATE_COMMAND);
+    await vi.waitFor(() => expect(offered()).toEqual(INCLUDED));
+    pick('Entscheidung');
+    expect(await answer('Neues: Kassensystem')).toBe('');
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('Neues Kassensystem.md'));
+    const text = await vault.read(vault.getFile('Neues Kassensystem.md')!);
+    expect(text).toContain(`datum: ${moment().format('YYYY-MM-DD')}\n`);
+    expect(text).toContain('# Neues Kassensystem\n');
+    disposables.dispose();
+  });
+
+  it('legt für ein Projekt einen Ordner mit Terminen in „Projekte“ an', async () => {
+    const { workbench, vault, workspace, disposables } = await setup({
+      'Projekte/Umzug/Plan.md': '',
+    });
+    workbench.commands.execute(NEW_FROM_TEMPLATE_COMMAND);
+    await vi.waitFor(() => expect(offered()).toContain('Projekt'));
+    pick('Projekt');
+    await answer('Umzug');
+    // Den Ordner „Umzug“ gibt es schon.
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('Projekte/Umzug 1/Umzug 1.md'));
+    const sessions = await vault.read(vault.getFile('Projekte/Umzug 1/Termine.md')!);
+    expect(sessions).toMatch(/^---\nfrist:\n---\n/);
+    disposables.dispose();
+  });
+
+  it('legt Protokolle in den Ordner dafür und schlägt das Datum vor', async () => {
+    const { workbench, workspace, disposables } = await setup({
+      'Kunde/Plan.md': '',
+      'Kunde/Protokolle/Alt.md': '',
+    });
+    await workspace.openFile('Kunde/Plan.md');
+    workbench.commands.execute(NEW_FROM_TEMPLATE_COMMAND);
+    await vi.waitFor(() => expect(offered()).toContain('Protokoll'));
+    pick('Protokoll');
+    const name = `Protokoll ${moment().format('DD.MM.YYYY')}`;
+    expect(await answer()).toBe(name);
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe(`Kunde/Protokolle/${name}.md`));
+    disposables.dispose();
+  });
+
+  it('kopiert die Vorlagen, und die Kopien gehen dann vor', async () => {
+    const { workbench, vault, workspace, disposables } = await setup({
+      'Vorlagen/Protokoll.md': 'Runde am {{date:DD.MM.}}: {{title}}',
+    });
+    const host = { workbench, vault };
+    expect(await minutesText(host, 'P', '2026-12-24')).toContain('datum: 2026-12-24\n');
+    await copyTemplates(host, workspace);
+    const settings = templatesSettingsFromJson(workbench.config.pluginOptions('templates'));
+    expect(settings.folder).toBe('Vorlagen');
+    expect(
+      vault
+        .markdownFiles()
+        .map(({ name }) => name.slice(0, -3))
+        .sort(),
+    ).toEqual([...INCLUDED].sort());
+    expect(await minutesText(host, 'P', '2026-12-24')).toBe('Runde am 24.12.: P');
+    const choices = await templateChoices(vault, settings, false);
+    expect(choices.map(({ id }) => id).sort()).toEqual([
+      'decision',
+      'guide',
+      'minutes',
+      'onboarding',
+      'project',
+    ]);
+    await useProfile('study');
+    expect(await minutesText(host, 'P', null)).toBe('');
     disposables.dispose();
   });
 });

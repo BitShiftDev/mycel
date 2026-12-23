@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
-import { Menu, showNotice } from '@mycel/api-v2';
+import { Menu, showNotice, type Workbench } from '@mycel/api-v2';
+import { askForText } from '@mycel/api-v2/editor-tools';
 import type { VaultFile, VaultFolder } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
@@ -14,6 +15,9 @@ import {
   type OpenTask,
 } from './open-tasks';
 import { localDay } from './folder-content';
+import { groupByProject, shownProjects, type Project } from './project-tasks';
+import { TaskAssignment } from './task-assignment';
+import { countPeople, matchesFilter, personOf, type PeopleFilter } from './task-people';
 
 /** Wie viele Aufgaben je Gruppe „weitere anzeigen“ dazuholt. */
 const STEP = 50;
@@ -26,17 +30,40 @@ const UNDO_MS = 8000;
 @Injectable()
 export class TaskList {
   private readonly session = inject(VaultSession);
+  private readonly assignment = inject(TaskAssignment);
   private readonly reader = new TaskReader();
   private readonly settingsVersion = signal(0);
   private readonly tasks = signal<readonly OpenTask[] | null>(null);
   private readonly today = signal(localDay());
   private readonly extra = signal(0);
 
+  /** Projekte, nach denen die Liste geordnet ist; `null` ordnet nur nach Fälligkeit. */
+  private readonly projectFolders = signal<readonly Project[] | null>(null);
+
+  /** Alle Zuständigen, auch die, deren Aufgaben gerade nicht zu sehen sind. */
+  readonly people = computed(() => countPeople(this.tasks() ?? []));
+  readonly filter = computed(() => this.assignment.filter());
+  private readonly filtered = computed(() => {
+    const filter = this.filter();
+    return (this.tasks() ?? []).filter((task) => matchesFilter(task, filter));
+  });
+
   private readonly shown = computed(() =>
-    shownTasks(groupTasks(this.tasks() ?? [], this.today()), this.extra()),
+    shownTasks(groupTasks(this.filtered(), this.today()), this.extra()),
   );
+  private readonly shownByProject = computed(() => {
+    const folders = this.projectFolders();
+    if (!folders) return null;
+    return shownProjects(groupByProject(this.filtered(), folders, this.today()), this.extra());
+  });
   readonly groups = computed(() => this.shown().groups);
-  readonly more = computed(() => this.shown().more);
+  /** Dieselben Aufgaben je Projekt, sobald {@link setProjects} gerufen ist. */
+  readonly projects = computed(() => this.shownByProject()?.projects ?? []);
+  readonly more = computed(() => (this.shownByProject() ?? this.shown()).more);
+  /** Ob es Aufgaben gibt, die nur wegen der gewählten Person fehlen. */
+  readonly hidesOthers = computed(
+    () => this.filter() !== null && this.filtered().length < (this.tasks()?.length ?? 0),
+  );
   /** Ob die Notizen schon gelesen sind. */
   readonly isLoaded = computed(() => this.tasks() !== null);
 
@@ -72,6 +99,19 @@ export class TaskList {
     this.tasks.set(tasks);
   }
 
+  setProjects(projects: readonly Project[]): void {
+    this.projectFolders.set(projects);
+  }
+
+  offersPeople(): boolean {
+    return this.assignment.isOffered();
+  }
+
+  choosePeople(filter: PeopleFilter): void {
+    this.assignment.choose(filter);
+    this.collapse();
+  }
+
   /** Zurück zur kurzen Liste, etwa für einen anderen Ordner. */
   collapse(): void {
     this.extra.set(0);
@@ -81,13 +121,22 @@ export class TaskList {
     this.extra.update((count) => count + STEP);
   }
 
-  /** Aufgaben dieser Notiz oder ihres Ordners ausblenden. */
+  /** Zuständige ändern und Aufgaben dieser Notiz oder ihres Ordners ausblenden. */
   showMenu(task: OpenTask, event: MouseEvent): void {
     const workbench = this.session.workbench();
     if (!workbench) return;
     event.preventDefault();
     const { file } = task;
     const menu = new Menu(workbench.icons);
+    if (this.offersPeople()) {
+      menu.addItem({
+        title: t('openTasks.assignee'),
+        icon: 'circle-check',
+        submenu: this.peopleMenu(task, workbench),
+        onClick: () => undefined,
+      });
+      menu.addSeparator();
+    }
     menu.addItem({
       title: t('openTasks.hideFromNote', { name: file.basename }),
       icon: 'eye-off',
@@ -107,6 +156,41 @@ export class TaskList {
       onClick: () => workbench.settingsDialog?.open(TASKS_CONFIG_ID),
     });
     menu.showAtMouseEvent(event);
+  }
+
+  private peopleMenu(task: OpenTask, workbench: Workbench): Menu {
+    const menu = new Menu(workbench.icons);
+    for (const { person } of this.people()) {
+      menu.addItem({
+        title: person.name,
+        checked: task.people.some(({ key }) => key === person.key),
+        onClick: () => void this.assignment.toggle(task, person),
+      });
+    }
+    if (this.people().length > 0) menu.addSeparator();
+    menu.addItem({
+      title: t('openTasks.assignOther'),
+      icon: 'plus',
+      onClick: () => void this.assignOther(task, workbench),
+    });
+    return menu;
+  }
+
+  private async assignOther(task: OpenTask, { document, keymap }: Workbench): Promise<void> {
+    const answer = await askForText({
+      document,
+      keymap,
+      title: t('openTasks.whoIsAssigned'),
+      placeholder: t('openTasks.personExample'),
+      submitLabel: t('openTasks.assign'),
+    });
+    const name = (answer ?? '')
+      .replace(/[@[\]|#^/\\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // Wer schon dasteht, soll nicht durch nochmaliges Eintragen verschwinden.
+    if (name === '' || task.people.some(({ key }) => key === personOf(name).key)) return;
+    await this.assignment.toggle(task, personOf(name));
   }
 
   private async exclude({ path, name }: VaultFile | VaultFolder): Promise<void> {

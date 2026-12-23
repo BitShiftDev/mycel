@@ -126,6 +126,7 @@ export {
   INSERT_DATE_COMMAND,
   INSERT_TEMPLATE_COMMAND,
   INSERT_TIME_COMMAND,
+  NEW_FROM_TEMPLATE_COMMAND,
   TEMPLATES_ID,
   templatesPlugin,
 } from './templates/templates-plugin';

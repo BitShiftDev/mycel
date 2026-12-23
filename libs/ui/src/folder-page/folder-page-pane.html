@@ -95,7 +95,7 @@
         }
       </header>
 
-      <div class="mycel-folder-body" [class.has-tasks]="taskGroups().length > 0">
+      <div class="mycel-folder-body" [class.has-tasks]="showsTasks()">
         <div class="mycel-folder-main">
           @if (!showsFileList()) {
             @if (lessonRows().length > 0) {
@@ -327,9 +327,13 @@
           }
         </div>
 
-        @if (taskGroups().length > 0) {
+        @if (showsTasks()) {
           <aside class="mycel-folder-tasks" [attr.aria-label]="t('openTasks.heading')">
             <h2>{{ t('openTasks.heading') }}</h2>
+            <my-people-filter />
+            @if (taskGroups().length === 0) {
+              <p>{{ t('openTasks.noneForPerson') }}</p>
+            }
             @for (group of taskGroups(); track group.kind) {
               @if (taskGroups().length > 1 || group.kind !== 'undated') {
                 <h3 [class.is-overdue]="group.kind === 'overdue'">{{ group.name }}</h3>

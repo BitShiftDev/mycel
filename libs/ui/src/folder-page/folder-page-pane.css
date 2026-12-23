@@ -145,6 +145,15 @@
   min-width: 0;
 }
 
+.mycel-folder-tasks my-people-filter {
+  display: block;
+  margin: 8px 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
 @container (max-width: 760px) {
   .mycel-folder-page-content {
     padding-inline: 20px;

@@ -88,9 +88,11 @@ export const todayPlugin: CorePlugin = (() => {
         showOnStart = null;
       });
     },
-    async onLayoutReady(current) {
+    onLayoutReady(current) {
       workspace = current;
-      await showOnStart?.();
+      // Nicht abwarten: Die Plugins danach, etwa der Kalender, bekommen erst dann ihren Workspace,
+      // und ein Klick in der Navigation ginge solange ins Leere.
+      void showOnStart?.();
       showOnStart = null;
     },
   };

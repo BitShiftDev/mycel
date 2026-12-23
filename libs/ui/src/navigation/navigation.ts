@@ -1,4 +1,4 @@
-import { t } from '@mycel/i18n';
+import { currentProfile, t } from '@mycel/i18n';
 import {
   Component,
   computed,
@@ -30,6 +30,7 @@ import { OPEN_MAP_COMMAND } from '../map/map-ids';
 import { SEARCH_FIELD_COMMAND } from '../search-field/search-field-plugin';
 import { VaultSession } from '../session/vault-session';
 import { OPEN_TODAY_PAGE_COMMAND } from '../today/today-plugin';
+import { NEW_FROM_TEMPLATE_COMMAND } from '../templates/templates-plugin';
 import { VaultProfile } from '../vault-switcher/vault-profile';
 
 /** So viele Lesezeichen stehen unter „Angeheftet“; der Rest hinter „Alle … Lesezeichen“. */
@@ -59,6 +60,16 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
       <button type="button" class="mycel-nav-button" (click)="run(newNoteCommand)">
         {{ t('navigation.new') }}
       </button>
+      @if (offersTemplates()) {
+        <button
+          type="button"
+          class="mycel-nav-button mod-icon"
+          [attr.aria-label]="t('commands.newFromTemplate')"
+          (click)="run(templateCommand)"
+        >
+          <span myIcon="layout-template" aria-hidden="true"></span>
+        </button>
+      }
     </div>
     <button
       type="button"
@@ -147,6 +158,7 @@ export class Navigation {
   protected readonly searchCommand = SEARCH_FIELD_COMMAND;
   protected readonly newNoteCommand = NEW_NOTE_COMMAND;
   protected readonly todayCommand = OPEN_TODAY_PAGE_COMMAND;
+  protected readonly templateCommand = NEW_FROM_TEMPLATE_COMMAND;
   protected readonly calendarCommand = OPEN_CALENDAR_COMMAND;
   protected readonly inboxCommand = OPEN_INBOX_COMMAND;
   protected readonly mapCommand = OPEN_MAP_COMMAND;
@@ -155,6 +167,11 @@ export class Navigation {
   protected readonly calendarPage = CALENDAR_VIEW_TYPE;
   protected readonly inboxPage = INBOX_VIEW_TYPE;
   protected readonly mapPage = MAP_VIEW_TYPE;
+
+  /** Vorlagen bringt Mycel nur im Profil „Arbeit“ mit; das Profil wechselt mit dem Vault. */
+  protected readonly offersTemplates = computed(
+    () => this.session.workbench() !== null && currentProfile() === 'work',
+  );
 
   protected readonly title = bookmarkTitle;
   protected readonly detail = bookmarkDetail;

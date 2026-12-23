@@ -18,7 +18,7 @@ const files = new Map<string, VaultFile>();
 function task(path: string, from: number, due: string | null = null): OpenTask {
   const file = files.get(path) ?? ({ path } as VaultFile);
   files.set(path, file);
-  return { file, text: `${path} ${from}`, due, from, to: from + 1 };
+  return { file, text: `${path} ${from}`, due, people: [], from, to: from + 1 };
 }
 
 describe('taskText', () => {

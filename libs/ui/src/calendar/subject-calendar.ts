@@ -20,6 +20,7 @@ import { fileIcon, localDay } from '../folder-page/folder-content';
 import { collectPlaces } from '../inbox/filing-places';
 import { findInboxFolder } from '../inbox/inbox-folder';
 import { VaultSession } from '../session/vault-session';
+import { addDays, midnight } from './calendar-grid';
 import { calendarFiles, findCalendarFolder, isCalendarFile } from './calendar-files';
 import {
   CALENDAR_CONFIG_ID,
@@ -75,6 +76,12 @@ export type SubjectQuestion =
   | { readonly scope: 'all'; readonly calendar: string | null }
   /** Nach allem, was in gerade hinzugefügten Kalendern noch offen ist. */
   | { readonly scope: 'new'; readonly calendars: readonly string[] };
+
+/** Ein Termin, der zu keinem Ordner gehört. */
+export interface FreeEvent {
+  readonly title: string;
+  readonly date: CalendarDate;
+}
 
 export interface SubjectPlace {
   readonly folder: string;
@@ -159,6 +166,29 @@ export class SubjectCalendar {
     if (this.assignments().length === 0 && this.rules().length === 0) return new Map();
     const collected = await this.collect((_, { folder }) => folder ?? null);
     return new Map([...collected].map(([folder, each]) => [folder, datesOf(each)]));
+  }
+
+  /** Termine eines Tages, die zu keinem Ordner gehören, der früheste zuerst. */
+  async freeEventsOn(day: string): Promise<FreeEvent[]> {
+    const vault = this.session.vault();
+    if (!vault) return [];
+    const events = new Map<string, FreeEvent>();
+    for (const file of calendarFiles(vault)) {
+      const calendar = await this.calendarOf(file);
+      for (const occurrence of calendar?.occurrences(midnight(day), midnight(addDays(day, 1))) ??
+        []) {
+        const { title, cancelled, start, end, allDay, location, startDay } = occurrence;
+        if (cancelled || this.placeOf({ ...occurrence, calendar: file.path })) continue;
+        // Derselbe Termin kann in zwei Kalendern stehen, etwa als Abo und als alter Import.
+        events.set(`${title}|${start}|${end}`, {
+          title,
+          date: { day: startDay, start, end, allDay, location },
+        });
+      }
+    }
+    return [...events.values()].sort(
+      (a, b) => Number(b.date.allDay) - Number(a.date.allDay) || a.date.start - b.date.start,
+    );
   }
 
   /** Alle Fächer im Kalender, die mit dem nächsten Termin zuerst, und die Ordner zur Auswahl. */

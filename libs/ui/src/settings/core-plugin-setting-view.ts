@@ -1,5 +1,5 @@
 import { t } from '@mycel/i18n';
-import { addDropdown, addTextInput, addToggle, createSettingRow } from '@mycel/api-v2';
+import { addButton, addDropdown, addTextInput, addToggle, createSettingRow } from '@mycel/api-v2';
 import type { VaultConfig } from '@mycel/core';
 import type { CorePluginOptionField } from './core-plugin-setting-tab';
 
@@ -21,6 +21,10 @@ export function showOptionFields(
   containerEl.replaceChildren();
   for (const field of fields) {
     const row = createSettingRow(containerEl, { name: field.name, desc: field.desc });
+    if (field.kind === 'button') {
+      addButton(row.controlEl, { text: field.label, onClick: () => void field.run() });
+      continue;
+    }
     const value = options[field.key];
     if (field.kind === 'dropdown') {
       const stored = typeof value === 'string' || typeof value === 'number' ? String(value) : '';

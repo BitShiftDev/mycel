@@ -228,7 +228,7 @@ for (const state of ['erststart', 'vaults']) {
   if (modes.length > 0) await shootWelcome(state, modes);
 }
 
-/** Nimmt „Heute“ und die Seite eines Projekts im Profil „Arbeit“ auf. */
+/** Nimmt „Heute“, die Vorlagen und die Seite eines Projekts im Profil „Arbeit“ auf. */
 async function shootWork() {
   const companyVault = path.join(work, companyName(language));
   await writeCompany(companyVault, language);
@@ -261,6 +261,10 @@ async function shootWork() {
       }
     };
     await shoot('arbeit-heute');
+    await page.evaluate(() => window.app.commands.executeCommandById('mycel-templates:new-note'));
+    await page.locator('.prompt .suggestion-item').first().waitFor();
+    await shoot('arbeit-vorlagen');
+    await page.keyboard.press('Escape');
     await open(projects);
     await open(folder);
     await page.locator('.mod-root .mycel-folder-page').waitFor();

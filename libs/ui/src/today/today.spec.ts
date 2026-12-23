@@ -89,6 +89,7 @@ async function setup(files: Record<string, string>, { design = 'mycel', created 
   vault.on((event) => event.type !== 'modify' && treeVersion.update((count) => count + 1));
   metadataCache.on(() => metadataVersion.update((count) => count + 1));
   const session = {
+    info: signal({ name: 'Test', root: '/test' }),
     vault: signal(vault),
     workspace: signal(workspace),
     workbench: signal(workbench),
@@ -109,7 +110,10 @@ async function setup(files: Record<string, string>, { design = 'mycel', created 
     disposables: new DisposableGroup(),
     ...(created === undefined ? {} : { created }),
   });
-  const start = () => todayPlugin.onLayoutReady?.(workspace);
+  const start = async () => {
+    void todayPlugin.onLayoutReady?.(workspace);
+    await workspace.whenIdle();
+  };
   const show = async () => {
     await start();
     const [leaf] = workspace.getLeavesOfType(TODAY_VIEW_TYPE);
@@ -128,6 +132,7 @@ describe('Heute', () => {
   afterEach(() => {
     document.body.replaceChildren();
     document.body.className = '';
+    localStorage.clear();
   });
 
   it('ersetzt nach dem Start nur einen leeren Tab der neuen Oberfläche', async () => {
@@ -144,6 +149,14 @@ describe('Heute', () => {
       await start();
       expect(workspace.activeLeaf?.model.view.type ?? EMPTY_VIEW_TYPE).toBe(expected);
     }
+  });
+
+  it('hält beim Start die Plugins danach nicht auf', async () => {
+    const { workspace } = await setup({ 'a.md': '' });
+    // Ein Promise ließe den Kalender warten, und Klicks auf ihn gingen solange ins Leere.
+    expect(todayPlugin.onLayoutReady?.(workspace)).toBeUndefined();
+    await workspace.whenIdle();
+    expect(workspace.activeLeaf?.model.view.type).toBe(TODAY_VIEW_TYPE);
   });
 
   it('zeigt Vorlesung, Klausur und zuletzt Bearbeitetes', async () => {
@@ -323,6 +336,123 @@ describe('Heute', () => {
     } finally {
       await loadLanguage('de');
     }
+  });
+
+  describe('im Profil „Arbeit“', () => {
+    beforeEach(() => useProfile('work'));
+    afterEach(() => loadLanguage('de'));
+
+    const COMPANY = {
+      'Projekte/Website/Termine.md': `| Termin | Datum | Thema |\n| --- | --- | --- |\n| 1 | ${inDays(0)} | Auftakt |`,
+      'Projekte/Website/Protokoll 1.md': `- [ ] Texte anfragen @Anna\n- [ ] ${inDays(1)} Fotos planen @Ben`,
+      'Projekte/Umzug/Plan.md': `- [ ] ${inDays(-2)} Server bestellen @Anna`,
+      'Angebote.md': '- [ ] Angebot senden',
+    };
+    const projects = () =>
+      [...document.querySelectorAll('[aria-labelledby="mycel-today-tasks"] h3')].map((heading) => [
+        heading.textContent.trim(),
+        ...[...heading.nextElementSibling!.querySelectorAll('li button > span')].map((el) =>
+          el.textContent.replace(/\s+/g, ' ').trim(),
+        ),
+      ]);
+    const choose = (value: string) => {
+      const select = document.querySelector<HTMLSelectElement>('.mycel-people-filter')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+
+    it('ordnet Aufgaben nach Projekt und zeigt auf Wunsch nur die einer Person', async () => {
+      const { show, texts } = await setup(COMPANY);
+      await show();
+      await vi.waitFor(() =>
+        expect(projects()).toEqual([
+          ['Umzug', 'Server bestellen @Anna'],
+          ['Website', 'Fotos planen @Ben', 'Texte anfragen @Anna'],
+          ['Ohne Projekt', 'Angebot senden'],
+        ]),
+      );
+      expect(texts('.mycel-today-task small')[0]).toMatch(/^War am .+ fällig · Plan$/);
+      expect(texts('.mycel-today-task small')[1]).toBe('Morgen · Protokoll 1');
+      expect(texts('.mycel-today-person')).toEqual(['@Anna', '@Ben', '@Anna']);
+      expect(texts('.mycel-people-filter option')).toEqual([
+        'Alle',
+        'Anna (2)',
+        'Ben (1)',
+        'Ohne Zuständige',
+      ]);
+      choose('@Ben');
+      await vi.waitFor(() => expect(projects()).toEqual([['Website', 'Fotos planen @Ben']]));
+      expect(localStorage.getItem('mycel.task-people')).toBe('{"/test":"@Ben"}');
+      choose('nobody');
+      await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(1));
+    });
+
+    it('ändert Zuständige über das Kontextmenü', async () => {
+      const { show, texts, read } = await setup(COMPANY);
+      await show();
+      await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(4));
+      const item = (name: string) =>
+        [...document.querySelectorAll<HTMLElement>('.menu .menu-item')].find((el) =>
+          el.textContent.includes(name),
+        )!;
+      const openMenu = () => {
+        const row = [...document.querySelectorAll('.mycel-today-task')].at(-1)!;
+        row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        item('Zuständig').click();
+      };
+      openMenu();
+      item('Ben').click();
+      await vi.waitFor(async () =>
+        expect(await read('Angebote.md')).toBe('- [ ] Angebot senden @Ben'),
+      );
+      await vi.waitFor(() => expect(texts('.mycel-people-filter option')).toContain('Ben (2)'));
+
+      openMenu();
+      item('Andere Person').click();
+      const input = document.querySelector<HTMLInputElement>('.mycel-text-dialog input')!;
+      input.value = 'Carla Maria Voss';
+      input.form!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await vi.waitFor(async () =>
+        expect(await read('Angebote.md')).toBe('- [ ] Angebot senden @Ben @[[Carla Maria Voss]]'),
+      );
+    });
+
+    it('zeigt heutige Termine ohne Projekt und beginnt Protokolle mit einer Vorlage', async () => {
+      const event = (title: string, start: string, ...lines: string[]) => [
+        'BEGIN:VEVENT',
+        `UID:${title}`,
+        start,
+        `SUMMARY:${title}`,
+        ...lines,
+        'END:VEVENT',
+      ];
+      const day = (offset: number) => inDays(offset).replaceAll('-', '');
+      const { show, texts, vault, read } = await setup({
+        'Projekte/Website/Termine.md': COMPANY['Projekte/Website/Termine.md'],
+        '.mycel/calendar.json': JSON.stringify({
+          subjects: [{ title: 'Website', folder: 'Projekte/Website' }],
+        }),
+        'Kalender/Arbeit.ics': [
+          'BEGIN:VCALENDAR',
+          ...event('Teamrunde', `DTSTART:${day(0)}T090000`, 'LOCATION:Küche'),
+          ...event('Website', `DTSTART:${day(0)}T140000`),
+          ...event('Betriebsferien', `DTSTART;VALUE=DATE:${day(0)}`),
+          ...event('Zahnarzt', `DTSTART:${day(1)}T090000`),
+          'END:VCALENDAR',
+        ].join('\n'),
+      });
+      await show();
+      expect(texts('#mycel-today-events')).toEqual(['Weitere Termine heute']);
+      expect(texts('[aria-labelledby="mycel-today-events"] li')).toEqual([
+        'Betriebsferienganztägig',
+        'TeamrundeKüche09:00',
+      ]);
+      document.querySelector<HTMLElement>('.mycel-today-lesson .mod-cta')!.click();
+      const path = 'Projekte/Website/Protokoll 1 Auftakt.md';
+      await vi.waitFor(() => expect(vault.getFile(path)).not.toBeNull());
+      expect(await read(path)).toContain(`datum: ${inDays(0)}\n`);
+      expect(await read(path)).toContain('# Protokoll 1 Auftakt\n');
+    });
   });
 
   it('nennt an einem freien Tag die nächste Einheit', async () => {

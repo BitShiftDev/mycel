@@ -21,6 +21,7 @@ import {
 } from '@mycel/core/lessons';
 import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
+import { minutesText } from '../templates/template-picker';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { asMaterial, lessonNotePath, lessonNoteTitle } from './folder-content';
 import { writeAssignment, type LessonNoteContext } from './lesson-assignment';
@@ -41,7 +42,7 @@ export class FolderPageActions {
   /**
    * Legt Mitschrift oder Zusammenfassung zu einem Termin an und öffnet sie; das Skript des Termins
    * kommt daneben, wenn nichts anderes verlangt ist. Die Notiz ist leer wie jede neue, damit
-   * Vorlagen-Plugins sie füllen können.
+   * Vorlagen-Plugins sie füllen können; nur Protokolle im Profil „Arbeit“ beginnen mit einer Vorlage.
    */
   createNote(
     folder: VaultFolder,
@@ -62,7 +63,10 @@ export class FolderPageActions {
       );
       if (!parent) throw new Error(t('folderPage.folderGone', { name: place.folder }));
       const changes = new VaultChanges(vault, workspace);
-      const note = await changes.create(availableChildPath(parent, place.name, '.md'), '');
+      const path = availableChildPath(parent, place.name, '.md');
+      const title = path.split('/').at(-1)!.slice(0, -'.md'.length);
+      const text = kind === 'notes' ? await minutesText(context, title, lesson.date) : '';
+      const note = await changes.create(path, text);
       // Sagt der Name den Termin nicht, hält ihn `Termine.md` fest; sonst läge die Notiz gleich
       // unter „Noch ohne Termin“.
       const read = readMaterialName(asMaterial(folder, note));

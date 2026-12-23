@@ -29,6 +29,8 @@ export const today = {
   materialsComplete: 'Unterlagen vollständig',
   materialsMissing_one: '{{count, number}} Unterlage fehlt',
   materialsMissing_other: '{{count, number}} Unterlagen fehlen',
+  moreEvents: 'Weitere Termine heute',
+  events: 'Termine heute',
   recent: 'Zuletzt bearbeitet',
   changedAt: '{{time}} Uhr',
 } as const;

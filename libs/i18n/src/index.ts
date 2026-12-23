@@ -18,6 +18,12 @@ export {
   type TextKey,
 } from './texts';
 export {
+  loadWorkTemplates,
+  type WorkTemplate,
+  type WorkTemplateId,
+  type WorkTemplates,
+} from './work-templates';
+export {
   formatDate,
   formatDateRange,
   formatNumber,
