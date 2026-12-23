@@ -33,6 +33,7 @@ import { t } from '@mycel/i18n';
 import type { HoverParent } from '../hover/hover-links';
 import type { Keymap } from '../keymap/keymap';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
+import { askForText } from '../modal/text-dialog';
 import { showNotice, type NoticeHandle } from '../notice/notice';
 import {
   fitCamera,
@@ -44,7 +45,7 @@ import {
   type CanvasSize,
 } from './canvas-camera';
 import { CanvasChrome, type CanvasSelectionInfo } from './canvas-chrome';
-import { askForText, CanvasFilePrompt } from './canvas-dialogs';
+import { CanvasFilePrompt } from './canvas-dialogs';
 import { CanvasEdgeLayer } from './canvas-edge-layer';
 import { handleCanvasKey } from './canvas-keyboard';
 import { openCanvasMenu } from './canvas-menus';

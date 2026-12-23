@@ -1,133 +1,37 @@
-import { t } from '@mycel/i18n';
+import { currentProfile, t } from '@mycel/i18n';
 import {
   DEFAULT_TEMPLATE_DATE_FORMAT,
   DEFAULT_TEMPLATE_TIME_FORMAT,
   expandTemplate,
   insertionContext,
   insertTemplate,
-  listTemplateFiles,
   MarkdownView,
-  prepareFuzzySearch,
-  prepareTemplate,
-  PromptModal,
-  renderMatches,
-  sortSearchResults,
   templatesSettingsFromJson,
-  type SearchResult,
-  type TemplatesSettings,
-  type Vault,
-  type VaultFile,
-  type Workbench,
   type Workspace,
 } from '@mycel/api-v2';
+import { VaultFolder } from '@mycel/core';
 import moment from 'moment';
 import type { CorePlugin } from '../session/core-plugin';
 import { CorePluginSettingTab } from '../settings/core-plugin-setting-tab';
+import { TEMPLATES_ID } from './templates-id';
 
-/** ID wie beim Kern-Plugin; zugleich Name der Einstellungsdatei `templates.json`. */
-export const TEMPLATES_ID = 'templates';
+export { TEMPLATES_ID } from './templates-id';
+
 /** IDs wie die gleichnamigen Befehle, die Plugins per `executeCommandById` aufrufen. */
 export const INSERT_TEMPLATE_COMMAND = 'templates:insert-template';
+/** Legt eine Notiz aus einer Vorlage an; den Befehl gibt es nur in Mycel. */
+export const NEW_FROM_TEMPLATE_COMMAND = 'mycel-templates:new-note';
 export const INSERT_DATE_COMMAND = 'templates:insert-current-date';
 export const INSERT_TIME_COMMAND = 'templates:insert-current-time';
 
-export interface TemplateMatch {
-  readonly file: VaultFile;
-  /** Pfad unterhalb des Vorlagenordners, ohne `.md`. */
-  readonly name: string;
-  readonly match: SearchResult;
-}
-
-/** Name einer Vorlage in der Auswahl: Pfad unterhalb des Ordners, ohne `.md`. */
-function templateName(file: VaultFile, folder: string): string {
-  const relative = folder === '' ? file.path : file.path.slice(folder.length + 1);
-  return relative.slice(0, -'.md'.length);
-}
-
-/** Ordnet Vorlagen: ohne Anfrage nach Pfad, sonst nach der unscharfen Suche über den Namen. */
-export function rankTemplates(
-  files: readonly VaultFile[],
-  folder: string,
-  query: string,
-): TemplateMatch[] {
-  const items = files.map((file) => ({ file, name: templateName(file, folder) }));
-  if (query.trim() === '') {
-    return items.map((item) => ({ ...item, match: { score: 0, matches: [] } }));
-  }
-  const search = prepareFuzzySearch(query);
-  const results = items.flatMap((item) => {
-    const match = search(item.name);
-    return match ? [{ ...item, match }] : [];
-  });
-  sortSearchResults(results);
-  return results;
-}
-
-/** Fügt eine Vorlagendatei in den Editor ein: Eigenschaften zusammengeführt, Text am Cursor. */
-export async function insertTemplateFile(
-  vault: Vault,
-  view: MarkdownView,
-  file: VaultFile,
-  settings: TemplatesSettings,
-): Promise<boolean> {
-  const title = view.file?.basename ?? '';
-  const context = insertionContext(settings, title);
-  const template = prepareTemplate(await vault.cachedRead(file), (text) =>
-    expandTemplate(text, context),
-  );
-  return insertTemplate(view, template);
-}
-
-class TemplateModal extends PromptModal<TemplateMatch> {
-  constructor(
-    workbench: Workbench,
-    private readonly vault: Vault,
-    private readonly view: MarkdownView,
-    private readonly settings: TemplatesSettings,
-  ) {
-    super(workbench);
-    this.setPlaceholder(t('templates.search'));
-    this.emptyStateText =
-      settings.folder === ''
-        ? t('templates.none')
-        : t('templates.noneIn', { folder: settings.folder });
-    this.setInstructions([
-      { command: '↑↓', purpose: t('common.select') },
-      { command: '↵', purpose: t('templates.insert') },
-      { command: 'Esc', purpose: t('common.close') },
-    ]);
-  }
-
-  protected getSuggestions(query: string): TemplateMatch[] {
-    const { folder } = this.settings;
-    return rankTemplates(listTemplateFiles(this.vault, folder), folder, query);
-  }
-
-  protected renderSuggestion(item: TemplateMatch, el: HTMLElement): void {
-    const titleEl = el.ownerDocument.createElement('div');
-    titleEl.className = 'suggestion-title';
-    renderMatches(titleEl, item.name, item.match.matches);
-    const contentEl = el.ownerDocument.createElement('div');
-    contentEl.className = 'suggestion-content';
-    contentEl.append(titleEl);
-    el.classList.add('mod-complex');
-    el.append(contentEl);
-  }
-
-  protected async onChooseSuggestion(item: TemplateMatch): Promise<void> {
-    try {
-      await insertTemplateFile(this.vault, this.view, item.file, this.settings);
-    } catch (error) {
-      console.error('Vorlage konnte nicht eingefügt werden:', error);
-    }
-  }
-}
+const picker = () => import('./template-picker');
 
 /**
  * Vorlagen als internes Plugin (Bauplan 5, P4): eine Notiz aus dem Vorlagenordner an der
  * Cursorposition einfügen, mit `{{title}}`, `{{date}}` und `{{time}}`; Eigenschaften der Vorlage
- * kommen in die Frontmatter der Notiz. Dazu Befehle für Datum und Uhrzeit. Die Einstellungen
- * stehen in `templates.json` wie beim Kern-Plugin.
+ * kommen in die Frontmatter der Notiz. Dazu Befehle für Datum und Uhrzeit und für eine neue Notiz
+ * aus einer Vorlage; im Profil „Arbeit“ bringt Mycel eigene Vorlagen mit. Die Einstellungen stehen
+ * in `templates.json` wie beim Kern-Plugin. Auswahl und Vorlagen laden erst bei Bedarf.
  */
 export const templatesPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
@@ -144,6 +48,21 @@ export const templatesPlugin: CorePlugin = (() => {
       workspace = null;
       const { config } = workbench;
       const settings = () => templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
+      const host = { workbench, vault };
+      /** Mycel bringt nur für die Arbeit Vorlagen mit; sonst braucht es einen Ordner mit eigenen. */
+      const hasTemplates = () => currentProfile() === 'work' || settings().folder !== '';
+      const newFromTemplate = (folder: VaultFolder | null) => {
+        const current = workspace;
+        if (!current) return;
+        const active = current.getActiveFile();
+        const fallback =
+          (active ? vault.getFile(active)?.parent : null) ??
+          vault.getFolder(current.getActiveFolder() ?? '/') ??
+          vault.root;
+        void picker().then((each) =>
+          each.pickTemplateForNewNote(host, current, { folder, fallback }),
+        );
+      };
       /** Fügt `{{date}}` oder `{{time}}` jetzt ein, wie ein Text ohne Eigenschaften. */
       const insertNow = (variable: '{{date}}' | '{{time}}') => {
         const view = activeEditor();
@@ -163,8 +82,27 @@ export const templatesPlugin: CorePlugin = (() => {
           isEnabled: () => activeEditor() !== null,
           run: () => {
             const view = activeEditor();
-            if (view) void new TemplateModal(workbench, vault, view, settings()).open();
+            if (view) void picker().then((each) => each.pickTemplateToInsert(host, view));
           },
+        }),
+      );
+      disposables.add(
+        workbench.commands.register({
+          id: NEW_FROM_TEMPLATE_COMMAND,
+          name: t('commands.newFromTemplate'),
+          icon: 'layout-template',
+          isEnabled: () => workspace !== null && hasTemplates(),
+          run: () => newFromTemplate(null),
+        }),
+      );
+      disposables.add(
+        workbench.fileMenus.add((menu, { entry }) => {
+          if (!(entry instanceof VaultFolder) || !hasTemplates()) return;
+          menu.addItem({
+            title: t('commands.newFromTemplate'),
+            icon: 'layout-template',
+            onClick: () => newFromTemplate(entry),
+          });
         }),
       );
       disposables.add(
@@ -183,35 +121,54 @@ export const templatesPlugin: CorePlugin = (() => {
           run: () => insertNow('{{time}}'),
         }),
       );
-      disposables.add(
-        workbench.settingTabs.add(
-          new CorePluginSettingTab(workbench.document, config, TEMPLATES_ID, t('templates.title'), [
-            {
-              kind: 'text',
-              key: 'folder',
-              name: t('templates.folder'),
-              desc: t('templates.folderHint'),
-              placeholder: t('templates.folderExample'),
-            },
-            {
-              kind: 'text',
-              key: 'dateFormat',
-              name: t('dailyNotes.dateFormat'),
-              desc: t('templates.formatHint', { placeholder: '{{date}}' }),
-              placeholder: DEFAULT_TEMPLATE_DATE_FORMAT,
-              preview: (value) => moment().format(value || DEFAULT_TEMPLATE_DATE_FORMAT),
-            },
-            {
-              kind: 'text',
-              key: 'timeFormat',
-              name: t('templates.timeFormat'),
-              desc: t('templates.formatHint', { placeholder: '{{time}}' }),
-              placeholder: DEFAULT_TEMPLATE_TIME_FORMAT,
-              preview: (value) => moment().format(value || DEFAULT_TEMPLATE_TIME_FORMAT),
-            },
-          ]),
-        ),
+      const tab = new CorePluginSettingTab(
+        workbench.document,
+        config,
+        TEMPLATES_ID,
+        t('templates.title'),
+        [
+          {
+            kind: 'text',
+            key: 'folder',
+            name: t('templates.folder'),
+            desc: t('templates.folderHint'),
+            placeholder: t('templates.folderExample'),
+          },
+          {
+            kind: 'text',
+            key: 'dateFormat',
+            name: t('dailyNotes.dateFormat'),
+            desc: t('templates.formatHint', { placeholder: '{{date}}' }),
+            placeholder: DEFAULT_TEMPLATE_DATE_FORMAT,
+            preview: (value) => moment().format(value || DEFAULT_TEMPLATE_DATE_FORMAT),
+          },
+          {
+            kind: 'text',
+            key: 'timeFormat',
+            name: t('templates.timeFormat'),
+            desc: t('templates.formatHint', { placeholder: '{{time}}' }),
+            placeholder: DEFAULT_TEMPLATE_TIME_FORMAT,
+            preview: (value) => moment().format(value || DEFAULT_TEMPLATE_TIME_FORMAT),
+          },
+          ...(currentProfile() === 'work'
+            ? [
+                {
+                  kind: 'button',
+                  name: t('templates.copy'),
+                  desc: t('templates.copyHint'),
+                  label: t('templates.copyButton'),
+                  run: async () => {
+                    if (!workspace) return;
+                    await (await picker()).copyTemplates(host, workspace);
+                    // Der Ordner darüber kann gerade erst gesetzt worden sein.
+                    if (tab.containerEl.isConnected) await tab.display();
+                  },
+                } as const,
+              ]
+            : []),
+        ],
       );
+      disposables.add(workbench.settingTabs.add(tab));
       disposables.add(() => (workspace = null));
     },
     onLayoutReady(current) {

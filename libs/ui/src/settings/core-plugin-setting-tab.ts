@@ -12,6 +12,14 @@ export type CorePluginOptionField =
       /** Zeigt unter der Beschreibung, was der Wert ergibt, etwa das heutige Datum im Format. */
       readonly preview?: (value: string) => string;
     }
+  | {
+      /** Löst etwas aus, statt einen Wert zu speichern. */
+      readonly kind: 'button';
+      readonly name: string;
+      readonly desc: string;
+      readonly label: string;
+      readonly run: () => void | Promise<void>;
+    }
   | { readonly kind: 'toggle'; readonly key: string; readonly name: string; readonly desc: string }
   | {
       readonly kind: 'dropdown';

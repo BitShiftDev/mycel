@@ -1,3 +1,32 @@
+<ng-template #taskRow let-task let-row="row">
+  <li class="mycel-today-task" (contextmenu)="tasks.showMenu(task, $event)">
+    <input
+      #box
+      type="checkbox"
+      [attr.aria-label]="t('today.completeTask', { task: task.text })"
+      (change)="completeTask(task, box)"
+    />
+    <button type="button" (click)="openTask(task, $event)" (auxclick)="openTask(task, $event)">
+      @if (row) {
+        <span>
+          @for (part of row.parts; track $index) {
+            <span [class.mycel-today-person]="part.isPerson">{{ part.text }}</span>
+          }
+        </span>
+        <small>
+          @if (row.due) {
+            <span [class.is-overdue]="row.isOverdue">{{ row.due }}</span> ·
+          }
+          {{ task.file.basename }}
+        </small>
+      } @else {
+        <span>{{ task.text }}</span>
+        <small>{{ task.file.basename }}</small>
+      }
+    </button>
+  </li>
+</ng-template>
+
 <div class="mycel-today-content">
   <header class="mycel-today-header">
     <h1>{{ heading() }}</h1>
@@ -76,8 +105,44 @@
           <my-study-today [today]="today()" />
         }
         <section aria-labelledby="mycel-today-tasks">
-          <h2 id="mycel-today-tasks">{{ t('openTasks.heading') }}</h2>
-          @if (tasks.groups().length > 0) {
+          <div class="mycel-today-tasks-header">
+            <h2 id="mycel-today-tasks">{{ t('openTasks.heading') }}</h2>
+            <my-people-filter />
+          </div>
+          @if (tasks.projects().length > 0) {
+            @for (group of projectTasks(); track group.project?.path) {
+              <!-- Gibt es kein einziges Projekt, sagt „Ohne Projekt“ nichts. -->
+              @if (group.project; as project) {
+                <h3 class="mycel-today-project">
+                  <button
+                    type="button"
+                    (click)="openFolder(project.path, $event)"
+                    (auxclick)="openFolder(project.path, $event)"
+                  >
+                    {{ project.name }}
+                  </button>
+                </h3>
+              } @else if (projectTasks().length > 1) {
+                <h3>{{ t('openTasks.withoutProject') }}</h3>
+              }
+              <ul class="mycel-today-list">
+                @for (
+                  row of group.tasks;
+                  track row.task.file.path + row.task.from + row.task.text
+                ) {
+                  <ng-container
+                    [ngTemplateOutlet]="taskRow"
+                    [ngTemplateOutletContext]="{ $implicit: row.task, row }"
+                  />
+                }
+              </ul>
+            }
+            @if (moreTasks(); as more) {
+              <button type="button" class="mycel-today-more" (click)="tasks.showMore()">
+                {{ more }}
+              </button>
+            }
+          } @else if (!isWork && tasks.groups().length > 0) {
             @for (group of tasks.groups(); track group.kind) {
               <!-- Steht nirgends ein Datum, sagt die Überschrift nichts. -->
               @if (tasks.groups().length > 1 || group.kind !== 'undated') {
@@ -85,22 +150,10 @@
               }
               <ul class="mycel-today-list">
                 @for (task of group.tasks; track task.file.path + task.from + task.text) {
-                  <li class="mycel-today-task" (contextmenu)="tasks.showMenu(task, $event)">
-                    <input
-                      #box
-                      type="checkbox"
-                      [attr.aria-label]="t('today.completeTask', { task: task.text })"
-                      (change)="completeTask(task, box)"
-                    />
-                    <button
-                      type="button"
-                      (click)="openTask(task, $event)"
-                      (auxclick)="openTask(task, $event)"
-                    >
-                      <span>{{ task.text }}</span>
-                      <small>{{ task.file.basename }}</small>
-                    </button>
-                  </li>
+                  <ng-container
+                    [ngTemplateOutlet]="taskRow"
+                    [ngTemplateOutletContext]="{ $implicit: task }"
+                  />
                 }
               </ul>
             }
@@ -110,7 +163,9 @@
               </button>
             }
           } @else if (tasks.isLoaded()) {
-            <p class="mycel-today-empty">{{ t('today.allDone') }}</p>
+            <p class="mycel-today-empty">
+              {{ t(tasks.hidesOthers() ? 'openTasks.noneForPerson' : 'today.allDone') }}
+            </p>
           } @else {
             <p class="mycel-today-empty">{{ t('today.readingNotes') }}</p>
           }
@@ -136,6 +191,32 @@
         </section>
       </div>
       <div class="mycel-today-column">
+        @if (events().length > 0) {
+          <section aria-labelledby="mycel-today-events">
+            <h2 id="mycel-today-events">{{ eventHeading() }}</h2>
+            <ul class="mycel-today-list">
+              @for (event of events(); track event.key) {
+                <li>
+                  <button
+                    type="button"
+                    class="mycel-today-row"
+                    (click)="openCalendar($event)"
+                    (auxclick)="openCalendar($event)"
+                  >
+                    <span class="mycel-today-row-text">
+                      <span>{{ event.title }}</span>
+                      @if (event.details) {
+                        <small [attr.title]="event.location">{{ event.details }}</small>
+                      }
+                    </span>
+                    <span class="mycel-today-row-end">{{ event.time }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
         @if (exams().length > 0) {
           <section aria-labelledby="mycel-today-exams">
             <h2 id="mycel-today-exams">{{ examHeading() }}</h2>

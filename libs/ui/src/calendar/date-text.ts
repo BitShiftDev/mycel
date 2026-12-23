@@ -18,10 +18,14 @@ export function shortPlace(location: string): string {
   return room || location;
 }
 
+/** „18:00–21:15“; leer an ganzen Tagen. */
+export function timeText({ allDay, start, end }: CalendarDate): string {
+  if (allDay) return '';
+  return start === end ? formatTime(start) : formatTimeRange(start, end);
+}
+
 /** „18:00–21:15, A/1.02“; leer, wenn der Kalender weder Uhrzeit noch Raum nennt. */
 export function whenAndWhere(date: CalendarDate | null): string {
   if (!date) return '';
-  const { allDay, start, end, location } = date;
-  const time = allDay ? '' : start === end ? formatTime(start) : formatTimeRange(start, end);
-  return [time, shortPlace(location)].filter(Boolean).join(', ');
+  return [timeText(date), shortPlace(date.location)].filter(Boolean).join(', ');
 }

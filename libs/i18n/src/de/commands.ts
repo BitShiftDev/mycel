@@ -42,6 +42,7 @@ export const commands = {
   syncVault: 'Vault synchronisieren',
   connectVault: 'Vault mit einem Git-Repository verbinden …',
   insertTemplate: 'Vorlage einfügen',
+  newFromTemplate: 'Neue Notiz aus Vorlage …',
   insertDate: 'Aktuelles Datum einfügen',
   insertTime: 'Aktuelle Uhrzeit einfügen',
   openToday: '„Heute“ öffnen',

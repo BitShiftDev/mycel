@@ -44,6 +44,7 @@ export const commands: TranslationOf<typeof de>['commands'] = {
   syncVault: 'Sync vault',
   connectVault: 'Connect vault to a Git repository …',
   insertTemplate: 'Insert template',
+  newFromTemplate: 'New note from template …',
   insertDate: 'Insert current date',
   insertTime: 'Insert current time',
   openToday: 'Open “Today”',

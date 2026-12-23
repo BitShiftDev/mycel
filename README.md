@@ -104,10 +104,10 @@ lecture notes become minutes and exams become deadlines; study plan and flashcar
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/arbeit-heute-dunkel.png">
-        <img src="docs/images/en/arbeit-heute-hell.png" alt="“Today” in the vault of a company: at the top today’s meeting for the project “Website Linden Bakery” with a button to start the minutes, below it open tasks, two projects with the days left until their deadline and recently edited files.">
+        <img src="docs/images/en/arbeit-heute-hell.png" alt="“Today” in the vault of a company: at the top today’s meeting for the project “Website Linden Bakery” with a button to start the minutes, below it open tasks by project with the people responsible, more events of today, two projects with the days left until their deadline and recently edited files.">
       </picture>
-      <p><b>Today at work:</b> the next meeting, deadlines with the days left until then and open
-      tasks, including those from the minutes.</p>
+      <p><b>Today at work:</b> all events of the day, deadlines with the days left until then and open
+      tasks by project, including those from the minutes.</p>
     </td>
     <td width="50%">
       <picture>
@@ -119,6 +119,19 @@ lecture notes become minutes and exams become deadlines; study plan and flashcar
     </td>
   </tr>
 </table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/arbeit-vorlagen-dunkel.png">
+  <img src="docs/images/en/arbeit-vorlagen-hell.png" alt="Choosing a template in the profile “Work”: Minutes, Project, Decision, Guide and Onboarding, each with a sentence on what it is for.">
+</picture>
+
+- **Templates** for minutes, projects, decisions, guides and onboarding come with “Work”. The button
+  next to “New” creates a note from one, and “Project” a whole folder with sessions and a deadline.
+  “Start minutes” uses its template by itself. To change them, copy them to the vault under
+  Settings → Templates.
+- **People** are mentioned in the task with <kbd>@</kbd>: `- [ ] Send the quote @Anna by 2026-12-24`,
+  names with spaces as a link: `@[[Anna Berger]]`. You can also assign them by right-clicking the task.
+  “Today” and the project pages can then show only the tasks of one person.
 
 The profile applies per vault, and you can change it at any time under Settings → Appearance. Changing
 it leaves your files alone. If you already use Mycel, it keeps the profile Studies until you switch.

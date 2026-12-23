@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -12,11 +13,14 @@ import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
 import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
 import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
 import { currentProfile, formatTime, t } from '@mycel/i18n';
-import { whenAndWhere } from '../calendar/date-text';
-import { SubjectCalendar } from '../calendar/subject-calendar';
+import { shortPlace, timeText, whenAndWhere } from '../calendar/date-text';
+import { SubjectCalendar, type FreeEvent } from '../calendar/subject-calendar';
 import { fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
 import { FolderPageActions } from '../folder-page/folder-page-actions';
 import type { OpenTask } from '../folder-page/open-tasks';
+import { PeopleFilterSelect } from '../folder-page/people-filter';
+import { projectsIn } from '../folder-page/project-tasks';
+import { textParts } from '../folder-page/task-people';
 import { TaskList } from '../folder-page/task-list';
 import { Icon } from '../icons/icon';
 import { collectPlaces, lessonNotesStamp } from '../inbox/filing-places';
@@ -36,6 +40,7 @@ import {
   nextExams,
   nextLessons,
   plannedModules,
+  withoutDay,
   type NextLesson,
   type PlannedModule,
 } from './today-content';
@@ -72,7 +77,7 @@ interface RecentRow {
  */
 @Component({
   selector: 'my-today-pane',
-  imports: [Icon, MascotImage, StudyToday],
+  imports: [Icon, MascotImage, NgTemplateOutlet, PeopleFilterSelect, StudyToday],
   providers: [TaskList],
   templateUrl: './today-pane.html',
   styleUrl: './today-pane.css',
@@ -91,10 +96,13 @@ export class TodayPane {
 
   /** Lernplan und Karteikarten gehören nur zum Profil „Studium“. */
   protected readonly showsStudy = currentProfile() === 'study';
+  /** Bei der Arbeit stehen Aufgaben je Projekt da, mit Zuständigen, dazu alle Termine des Tages. */
+  protected readonly isWork = currentProfile() === 'work';
   protected readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
   /** Fächer mit Terminen; `null`, bis sie zum ersten Mal ausgewertet sind. */
   private readonly modules = signal<readonly PlannedModule[] | null>(null);
+  private readonly freeEvents = signal<readonly FreeEvent[]>([]);
   protected readonly noteLines = signal<readonly string[]>([]);
   protected readonly hasThought = signal(false);
 
@@ -156,6 +164,33 @@ export class TodayPane {
       ? t('today.examsAndSubmissions')
       : t('today.exams'),
   );
+
+  /** Termine von heute ohne Projekt, etwa eine Teamrunde. */
+  protected readonly events = computed(() =>
+    this.freeEvents().map(({ title, date }) => ({
+      key: `${title}|${date.start}`,
+      title,
+      location: date.location,
+      details: shortPlace(date.location),
+      time: date.allDay ? t('calendar.allDay') : timeText(date),
+    })),
+  );
+  protected readonly eventHeading = computed(() =>
+    this.lessons().some(({ isToday }) => isToday) ? t('today.moreEvents') : t('today.events'),
+  );
+
+  protected readonly projectTasks = computed(() => {
+    const today = this.today();
+    return this.tasks.projects().map(({ project, tasks }) => ({
+      project,
+      tasks: tasks.map((task) => ({
+        task,
+        parts: textParts(withoutDay(task.text), task.people),
+        due: task.due === null ? '' : dueText(task.due, today),
+        isOverdue: task.due !== null && task.due < today,
+      })),
+    }));
+  });
 
   /** Es gibt Fächer, aber keinen Termin, der noch kommt: Dann fehlen die Daten wahrscheinlich. */
   protected readonly lacksDates = computed(
@@ -242,6 +277,12 @@ export class TodayPane {
     void opened?.catch((error: unknown) => this.session.error.set(String(error)));
   }
 
+  protected openCalendar(event: MouseEvent): void {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    const opened = this.session.workspace()?.showCalendar(Keymap.isModEvent(event));
+    void opened?.catch((error: unknown) => this.session.error.set(String(error)));
+  }
+
   protected beginNotes({ module, lesson }: NextLesson, event: MouseEvent): void {
     const folder = this.session.vault()?.getEntry(module.path);
     if (lesson && folder instanceof VaultFolder) {
@@ -279,8 +320,12 @@ export class TodayPane {
     if (!vault || !metadataCache) return;
     const inbox = findInboxFolder(vault);
     const calendar = await this.calendar.dates();
-    const { modules } = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
-    if (isCurrent()) this.modules.set(plannedModules(modules));
+    const places = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
+    const events = this.isWork ? await this.calendar.freeEventsOn(today) : [];
+    if (!isCurrent()) return;
+    this.modules.set(plannedModules(places.modules));
+    this.freeEvents.set(events);
+    if (this.isWork) this.tasks.setProjects(projectsIn(places.modules, places.folders));
   }
 
   /** Aufgaben aus allen Notizen, die zuletzt geänderten zuerst; Vorlagen enthalten keine echten. */
@@ -301,6 +346,13 @@ export class TodayPane {
     const text = note && vault ? await vault.cachedRead(note).catch(() => '') : '';
     if (isCurrent()) this.noteLines.set(lastLines(text, MAX_NOTE_LINES));
   }
+}
+
+/** „War am 20. Dez. fällig“, „Heute“, „Morgen“, „Fr., 25. Dez.“. */
+function dueText(due: string, today: string): string {
+  return due < today
+    ? t('openTasks.wasDue', { date: shortDay(due, today) })
+    : lessonDay(due, today);
 }
 
 function gapsText({ expected, missing }: LessonPlan): string {

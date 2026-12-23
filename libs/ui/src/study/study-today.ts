@@ -142,8 +142,8 @@ export class StudyToday {
   }
 
   protected async complete({ unit, text }: UnitRow, box: HTMLInputElement): Promise<void> {
-    const { file, from, to, day: due } = unit;
-    if (!(await this.actions.completeTask({ file, from, to, text, due }))) box.checked = false;
+    const { file, from, to } = unit;
+    if (!(await this.actions.completeTask({ file, from, to, text }))) box.checked = false;
   }
 
   protected openUnit({ unit }: UnitRow, event: MouseEvent): void {

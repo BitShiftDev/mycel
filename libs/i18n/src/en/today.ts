@@ -31,6 +31,8 @@ export const today: TranslationOf<typeof de>['today'] = {
   materialsComplete: 'Materials complete',
   materialsMissing_one: '{{count, number}} item missing',
   materialsMissing_other: '{{count, number}} items missing',
+  moreEvents: 'More events today',
+  events: 'Events today',
   recent: 'Recently edited',
   changedAt: '{{time}}',
 };

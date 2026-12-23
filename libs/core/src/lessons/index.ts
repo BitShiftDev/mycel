@@ -22,6 +22,7 @@ export {
 export {
   assignInLessonNote,
   createLessonNote,
+  formatDay,
   LESSON_NOTE_NAMES,
   newLessonNoteName,
   parseLessonNote,
@@ -37,4 +38,4 @@ export {
   type MaterialFile,
   type MaterialKind,
 } from './material-name';
-export { newNotePlace, type NoteKind } from './new-note-name';
+export { isFolderFor, newNotePlace, type NoteKind } from './new-note-name';

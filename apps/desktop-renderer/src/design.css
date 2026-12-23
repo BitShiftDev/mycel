@@ -355,6 +355,10 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
     font-weight: 400;
   }
 
+  &.mod-icon {
+    padding: 0 10px;
+  }
+
   &:hover {
     background: color-mix(in oklab, var(--interactive-normal) 85%, var(--text-normal));
   }

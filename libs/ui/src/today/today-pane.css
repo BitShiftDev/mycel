@@ -193,7 +193,7 @@
     gap: 0;
   }
 
-  & span {
+  & > button > span {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
@@ -216,6 +216,47 @@
     color: var(--text-normal);
     text-decoration: underline;
   }
+}
+
+/* Überschrift und Auswahl der Person in einer Zeile. */
+.mycel-today-tasks-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+
+  & h2 {
+    margin: 0;
+  }
+}
+
+.mycel-today h3.mycel-today-project > button {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.mycel-today-person {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.mycel-today .is-overdue {
+  color: var(--text-error);
 }
 
 .mycel-today-icon {

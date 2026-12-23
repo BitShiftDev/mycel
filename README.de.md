@@ -104,10 +104,10 @@ aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/arbeit-heute-dunkel.png">
-        <img src="docs/images/arbeit-heute-hell.png" alt="„Heute“ im Vault einer Firma: oben die Besprechung des Tages zum Projekt „Website Bäckerei Lindner“ mit dem Knopf „Protokoll beginnen“, darunter offene Aufgaben, zwei Projekte mit den Tagen bis zur Frist und zuletzt bearbeitete Dateien.">
+        <img src="docs/images/arbeit-heute-hell.png" alt="„Heute“ im Vault einer Firma: oben die Besprechung des Tages zum Projekt „Website Bäckerei Lindner“ mit dem Knopf „Protokoll beginnen“, darunter offene Aufgaben je Projekt mit Zuständigen, weitere Termine von heute, zwei Projekte mit den Tagen bis zur Frist und zuletzt bearbeitete Dateien.">
       </picture>
-      <p><b>Heute bei der Arbeit:</b> die nächste Besprechung, Fristen mit den Tagen bis dahin und
-      offene Aufgaben, auch die aus den Protokollen.</p>
+      <p><b>Heute bei der Arbeit:</b> alle Termine des Tages, Fristen mit den Tagen bis dahin und
+      offene Aufgaben je Projekt, auch die aus den Protokollen.</p>
     </td>
     <td width="50%">
       <picture>
@@ -119,6 +119,19 @@ aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten
     </td>
   </tr>
 </table>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/arbeit-vorlagen-dunkel.png">
+  <img src="docs/images/arbeit-vorlagen-hell.png" alt="Auswahl der Vorlagen im Profil „Arbeit“: Protokoll, Projekt, Entscheidung, Anleitung und Einarbeitung, jede mit einem Satz, wofür sie da ist.">
+</picture>
+
+- **Vorlagen** für Protokoll, Projekt, Entscheidung, Anleitung und Einarbeitung bringt „Arbeit“ mit.
+  Der Knopf neben „Neu“ legt eine Notiz daraus an, „Projekt“ gleich einen Ordner mit Terminen und
+  Frist. „Protokoll beginnen“ nutzt die Vorlage von selbst. Zum Ändern kopierst du sie unter
+  Einstellungen → Vorlagen in den Vault.
+- **Zuständige** stehen mit <kbd>@</kbd> in der Aufgabe: `- [ ] Angebot senden @Anna bis 24.12.2026`,
+  Namen mit Leerzeichen als Link: `@[[Anna Berger]]`. Eintragen kannst du sie auch per Rechtsklick auf
+  die Aufgabe. Danach zeigen „Heute“ und die Projektseiten auf Wunsch nur die Aufgaben einer Person.
 
 Das Profil gilt je Vault und lässt sich unter Einstellungen → Darstellung jederzeit wechseln. Deine
 Dateien ändert der Wechsel nicht. Nutzt du Mycel schon, bleibt es beim Studium, bis du umstellst.

@@ -1,4 +1,5 @@
 import { t } from '@mycel/i18n';
+import { peopleIn, type Person } from './task-people';
 import type { CachedMetadata, MetadataCache, Vault, VaultConfig, VaultFile } from '@mycel/core';
 
 /** Eine offene Aufgabe (`- [ ]`) in einer Notiz. */
@@ -7,6 +8,8 @@ export interface OpenTask {
   readonly text: string;
   /** Tag, bis zu dem sie erledigt sein soll (`2026-10-25`); `null`, wenn keiner dabeisteht. */
   readonly due: string | null;
+  /** Wer zuständig ist, siehe {@link peopleIn}. */
+  readonly people: readonly Person[];
   /** Bereich des Listenpunkts in der Notiz. */
   readonly from: number;
   readonly to: number;
@@ -66,6 +69,9 @@ const DUE = [
     'iu',
   ),
 ];
+
+/** Ein Datum am Anfang samt Wochentag in Klammern und Trennzeichen dahinter. */
+export const LEADING_DAY = new RegExp(`^${DAY}(?:\\s*\\(\\p{L}+\\.?\\))?[\\s:,·–—-]*`, 'u');
 
 /** Fälligkeit aus dem Text einer Aufgabe; andere Daten darin („Klausur vom …“) zählen nicht. */
 export function dueDay(text: string): string | null {
@@ -149,9 +155,11 @@ export class TaskReader {
     const tasks = (metadata.listItems ?? []).flatMap(({ task, position }): OpenTask[] => {
       if (task !== ' ') return [];
       const { start, end } = position;
-      const text = taskText(source.slice(start.offset, end.offset));
+      const item = source.slice(start.offset, end.offset);
+      const text = taskText(item);
       if (text === '') return [];
-      return [{ file, text, due: dueDay(text), from: start.offset, to: end.offset }];
+      const people = peopleIn(item.split('\n')[0]!);
+      return [{ file, text, due: dueDay(text), people, from: start.offset, to: end.offset }];
     });
     this.known.set(metadata, tasks);
     return tasks;

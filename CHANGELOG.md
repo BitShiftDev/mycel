@@ -16,6 +16,22 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Dateien ändert der Wechsel nicht. Mycel liest `klausur` und `frist` in beiden Profilen und schreibt
   mit dem Wort weiter, das in der Notiz schon steht.
 
+### Arbeitsalltag
+
+Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
+
+- Vorlagen für Protokoll, Projekt, Entscheidung, Anleitung und Einarbeitung sind dabei. „Neue Notiz
+  aus Vorlage …“ gibt es als Knopf neben „Neu“, als Befehl und im Menü jedes Ordners; „Projekt“ legt
+  einen Ordner mit Terminen und Frist an, „Protokoll beginnen“ füllt das Protokoll vor.
+- Die Vorlagen lassen sich unter „Einstellungen → Vorlagen“ in den Vault kopieren und dort ändern.
+  Eigene Vorlagen gehen vor. Mit eigenem Vorlagenordner steht der neue Befehl auch im Profil
+  „Studium“ bereit.
+- „Heute“ ordnet offene Aufgaben nach Projekt, das Dringendste zuerst, und zeigt auch Termine aus dem
+  Kalender, die zu keinem Projekt gehören.
+- Aufgaben haben Zuständige: `@Anna` oder `@[[Anna Berger]]` in der Aufgabe, eingetragen von Hand oder
+  per Rechtsklick. „Heute“ und Projektseiten zeigen auf Wunsch nur die Aufgaben einer Person; die
+  Auswahl merkt sich Mycel je Gerät.
+
 ### Sprache
 
 - Mycel gibt es auf Englisch: Unter „Einstellungen → Darstellung“ stehen „Wie das System“, „Deutsch“
@@ -123,6 +139,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ### Behoben
 
+- Ein Klick auf „Kalender“ direkt nach dem Öffnen eines Vaults geht nicht mehr verloren. Bisher
+  wartete der Kalender, bis „Heute“ fertig geladen war.
 - Einstellungen im schmalen Fenster: Breite Bedienelemente rutschen unter die Beschreibung, statt sie
   zu überdecken, etwa bei den Tastenkürzeln und unter „Über Mycel“.
 - Treffer in PDFs mit Formeln zeigen keine Kästchen mehr für Zeichen, die keine Schrift kennt.

@@ -57,7 +57,7 @@ export class TodayActions {
     });
   }
 
-  completeTask(task: OpenTask): Promise<boolean> {
+  completeTask(task: Pick<OpenTask, 'file' | 'text' | 'from' | 'to'>): Promise<boolean> {
     return this.run(t('today.taskFailed'), async (context) => {
       const { vault, workspace, workbench } = context;
       const text = await readCurrent(vault, workspace, task.file);

@@ -14,6 +14,7 @@ import {
 } from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
 import { currentLanguage, currentProfile, loadLanguage, t, useProfile } from './texts';
+import { loadWorkTemplates } from './work-templates';
 
 afterEach(() => loadLanguage('de'));
 
@@ -102,6 +103,25 @@ describe('profile', () => {
     await loadLanguage('de');
     expect(currentProfile()).toBe('study');
     expect(t('calendar.lecture')).toBe('Vorlesung');
+  });
+});
+
+describe('work templates', () => {
+  it('have the same kinds, placeholders and headings in every language', async () => {
+    const german = await loadWorkTemplates();
+    await loadLanguage('en');
+    const english = await loadWorkTemplates();
+    expect(german.templates.minutes.name).toBe('Protokoll');
+    expect(english.templates.minutes.name).toBe('Minutes');
+    expect(Object.keys(english.templates)).toEqual(Object.keys(german.templates));
+    const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
+    for (const [id, { text }] of Object.entries(german.templates)) {
+      const other = english.templates[id as keyof typeof english.templates].text;
+      for (const pattern of [/\{\{/g, /^## /gm, /^- \[ \]/gm, /^\S+:/gm]) {
+        expect(count(other, pattern), `${id} ${pattern}`).toBe(count(text, pattern));
+      }
+      expect(text).toMatch(/^---\n[\s\S]+\n---\n# \{\{title\}\}\n/);
+    }
   });
 });
 

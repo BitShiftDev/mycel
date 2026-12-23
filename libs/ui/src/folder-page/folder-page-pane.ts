@@ -45,6 +45,7 @@ import {
 } from './folder-content';
 import { FolderPageActions } from './folder-page-actions';
 import type { OpenTask } from './open-tasks';
+import { PeopleFilterSelect } from './people-filter';
 import { TaskList } from './task-list';
 
 /** Längere Listen zeigen den Rest erst auf Wunsch. */
@@ -112,7 +113,7 @@ interface LoadedNotes {
  */
 @Component({
   selector: 'my-folder-page-pane',
-  imports: [Icon, NgTemplateOutlet],
+  imports: [Icon, NgTemplateOutlet, PeopleFilterSelect],
   providers: [TaskList],
   templateUrl: './folder-page-pane.html',
   styleUrl: './folder-page-pane.css',
@@ -302,6 +303,11 @@ export class FolderPagePane {
   protected readonly showsFileList = computed(() => this.plan() === null || this.showsFiles());
 
   protected readonly taskGroups = computed(() => (this.isReady() ? this.tasks.groups() : []));
+
+  /** Auch leer, wenn nur die Auswahl der Person die Aufgaben verbirgt: Sonst fehlte sie selbst. */
+  protected readonly showsTasks = computed(
+    () => this.taskGroups().length > 0 || (this.isReady() && this.tasks.hidesOthers()),
+  );
 
   constructor() {
     const destroyRef = inject(DestroyRef);

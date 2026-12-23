@@ -121,6 +121,8 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   `useProfile()` auf, danach liefert `t()` die passenden Texte. Texte, die dort stehen, holt deshalb
   erst der Aufruf, nie das Laden des Moduls. Wörter im Vault liest Mycel in beiden Profilen;
   mehrdeutige wie „Präsentation“ zählen nur im Profil „Arbeit“.
+- **Die Vorlagen des Profils „Arbeit“** stehen in `de/work-templates.ts` und `en/work-templates.ts`
+  und laden erst bei Bedarf (`loadWorkTemplates()`).
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
 - **In `libs/core`, `libs/markdown` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden
