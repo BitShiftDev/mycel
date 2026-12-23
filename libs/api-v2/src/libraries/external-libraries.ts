@@ -96,7 +96,7 @@ export class ExternalLibraries implements RichRenderer {
 
   private get window(): LibraryWindow {
     const view = this.document.defaultView;
-    if (!view) throw new Error('Das Dokument gehört zu keinem Fenster.');
+    if (!view) throw new Error(t('internalErrors.documentWithoutWindow'));
     return view as LibraryWindow;
   }
 
@@ -317,7 +317,7 @@ export class ExternalLibraries implements RichRenderer {
     this.pixiPromise ??= this.loadScript(`${this.baseUrl}pixi/pixi.min.js`)
       .then(() => {
         const api = this.window.PIXI;
-        if (!api) throw new Error('PixiJS wurde geladen, hat aber `window.PIXI` nicht gesetzt.');
+        if (!api) throw new Error(t('internalErrors.pixiMissing'));
         return api;
       })
       .catch((error: unknown) => {

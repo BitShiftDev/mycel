@@ -186,6 +186,6 @@ class PathSuggest extends AbstractInputSuggest<TFile | TFolder> {
   }
 
   renderSuggestion(entry: TFile | TFolder, el: HTMLElement): void {
-    el.textContent = entry.path === '/' || entry.path === '' ? '/ (Vault-Stamm)' : entry.path;
+    el.textContent = entry.path === '/' || entry.path === '' ? t('pluginUi.vaultRoot') : entry.path;
   }
 }

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { SyntaxNode } from '@lezer/common';
 import { LineIndex } from '../metadata/line-index';
 import { MycelNode, mycelParser } from '../syntax/mycel-syntax';
@@ -93,7 +94,7 @@ export class MarkdownDocument {
    */
   render(section: MarkdownSection, options: RenderSectionOptions): HTMLElement {
     const source = this.sources.get(section);
-    if (!source) throw new Error('Der Abschnitt gehört nicht zu diesem Dokument.');
+    if (!source) throw new Error(t('internalErrors.foreignSection'));
     const context = this.context(options.docId, source.footnotes);
     let html = '';
     if (section.type === 'footnotes') html = this.footnoteList(context);

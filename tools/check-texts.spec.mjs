@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareCounts, findTexts, looksGerman } from './check-texts.mjs';
+import { findTexts, looksGerman } from './check-texts.mjs';
 
 const texts = (/** @type {string} */ file, /** @type {string} */ source) =>
   findTexts(file, source).map(({ line, text }) => `${line}: ${text}`);
@@ -48,6 +48,21 @@ describe('findTexts', () => {
     expect(texts('x.ts', source)).toEqual([]);
   });
 
+  it('skips statements marked as data, but only them', () => {
+    const source = [
+      '/** Zum Erkennen. */',
+      '// check:texts Daten: Wörter in Dateinamen.',
+      "const WORDS = ['Prüfung', 'Übung'];",
+      "const title = 'Prüfung';",
+    ].join('\n');
+    expect(texts('x.ts', source)).toEqual(['4: Prüfung']);
+  });
+
+  it('skips styles and comparisons with a language', () => {
+    expect(texts('x.ts', '@Component({ styles: `/* Höhe */` }) class X {}')).toEqual([]);
+    expect(texts('x.ts', "if (language === 'de') run();")).toEqual([]);
+  });
+
   it('looks into calls inside a template', () => {
     expect(texts('x.ts', "`${f('Nicht da')}`")).toEqual(['1: Nicht da']);
   });
@@ -63,20 +78,5 @@ describe('findTexts', () => {
     const expected = ['2: Schließen', '3: Neue Notiz', "5: 'Aus der Liste'"];
     expect(texts('x.html', html)).toEqual(expected);
     expect(texts('x.ts', `@Component({ template: \`${html}\` }) class X {}`)).toEqual(expected);
-  });
-});
-
-describe('compareCounts', () => {
-  it('names files with more and with fewer texts, new files start at zero', () => {
-    const result = compareCounts({ a: 3, b: 2, gone: 1, same: 1 }, { a: 4, b: 1, same: 1, neu: 1 });
-    expect(result.grown).toEqual(['a', 'neu']);
-    expect(result.shrunk).toEqual(['b', 'gone']);
-  });
-
-  it('only ever lowers the remembered numbers', () => {
-    expect(compareCounts({ a: 3, b: 2, gone: 1 }, { a: 4, b: 1, neu: 1 }).lowered).toEqual({
-      a: 3,
-      b: 1,
-    });
   });
 });

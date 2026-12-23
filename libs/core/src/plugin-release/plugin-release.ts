@@ -1,3 +1,5 @@
+import { formatTime, t } from '@mycel/i18n';
+
 /**
  * Plugins aus dem Release eines GitHub-Repos holen (Bauplan 9.2, Zeile 4): IPC-Vertrag zwischen
  * Renderer und Main-Prozess, Prüfung der Eingaben und Adressen, Fehler in Klartext.
@@ -130,11 +132,12 @@ export function parsePluginReleaseRequest(value: unknown): {
   readonly repo: GitHubRepo;
   readonly withCode: boolean;
 } {
-  if (typeof value !== 'object' || value === null) throw new Error('Anfrage fehlt.');
+  if (typeof value !== 'object' || value === null)
+    throw new Error(t('pluginLoading.requestMissing'));
   const { repo, withCode } = value as Record<string, unknown>;
   const parsed = typeof repo === 'string' ? parseRepoId(repo) : null;
-  if (!parsed) throw new Error(`Kein Repository der Form owner/repo: ${String(repo)}`);
-  if (typeof withCode !== 'boolean') throw new Error('Angabe withCode fehlt.');
+  if (!parsed) throw new Error(t('pluginLoading.notARepository', { repo: String(repo) }));
+  if (typeof withCode !== 'boolean') throw new Error(t('pluginLoading.withCodeMissing'));
   return { repo: parsed, withCode };
 }
 
@@ -193,13 +196,13 @@ export interface ReleaseInfo {
  * @throws Error, wenn die Antwort nicht wie ein Release aussieht
  */
 export function parseReleaseInfo(value: unknown): ReleaseInfo {
-  if (typeof value !== 'object' || value === null) throw new Error('Antwort ist kein Release.');
+  if (typeof value !== 'object' || value === null) throw new Error(t('pluginLoading.notARelease'));
   const record = value as Record<string, unknown>;
   const tag = record['tag_name'];
   const url = record['html_url'];
   const assets = record['assets'];
   if (typeof tag !== 'string' || typeof url !== 'string' || !Array.isArray(assets)) {
-    throw new Error('Antwort ist kein Release.');
+    throw new Error(t('pluginLoading.notARelease'));
   }
   return {
     tag,
@@ -219,34 +222,32 @@ function formatBytes(bytes: number): string {
     : `${Math.round(bytes / 1024)} kB`;
 }
 
-function formatTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(date.getHours())}:${pad(date.getMinutes())} Uhr`;
-}
-
 /** Klartext mit nächstem Schritt für Hinweise und die Fehlerzeile in den Einstellungen. */
 export function describePluginReleaseError(error: PluginReleaseError): string {
   switch (error.code) {
     case 'invalid-repo':
-      return 'Das ist kein Repository auf GitHub. Gib es als owner/repo oder als Adresse auf github.com an, etwa https://github.com/owner/repo.';
+      return t('pluginLoading.invalidRepository');
     case 'repo-not-found':
-      return `Das Repository ${error.repo} gibt es auf GitHub nicht, oder es ist privat. Prüfe die Schreibweise.`;
+      return t('pluginLoading.repositoryNotFound', { repo: error.repo });
     case 'no-release':
-      return `${error.repo} hat keinen veröffentlichten Release. Mycel installiert nur Plugins mit Release; Vorabversionen und reiner Quelltext gehen noch nicht.`;
+      return t('pluginLoading.noRelease', { repo: error.repo });
     case 'asset-missing':
-      return `Am Release ${error.tag} von ${error.repo} hängt keine ${error.asset}. So lässt sich das Plugin nicht installieren; frage beim Autor nach.`;
+      return t('pluginLoading.assetMissing', {
+        tag: error.tag,
+        repo: error.repo,
+        asset: error.asset,
+      });
     case 'too-large':
-      return `${error.asset} ist größer als ${formatBytes(error.limit)}. So große Dateien installiert Mycel nicht.`;
+      return t('pluginLoading.tooLarge', { asset: error.asset, limit: formatBytes(error.limit) });
     case 'rate-limited':
       return error.resetAt === null
-        ? 'GitHub nimmt gerade keine Anfragen mehr an (ohne Anmeldung 60 je Stunde). Versuche es in einer Stunde noch einmal.'
-        : `GitHub nimmt ohne Anmeldung 60 Anfragen je Stunde an, die sind aufgebraucht. Versuche es ab ${formatTime(error.resetAt)} noch einmal.`;
+        ? t('pluginLoading.rateLimited')
+        : t('updates.rateLimitedUntil', { time: formatTime(error.resetAt) });
     case 'network':
-      return `GitHub ist nicht erreichbar (${error.message}). Prüfe die Internetverbindung und versuche es noch einmal.`;
+      return t('pluginLoading.offline', { reason: error.message });
     case 'http':
-      return `GitHub antwortete mit Status ${error.status}. Versuche es später noch einmal.`;
+      return t('updates.badStatus', { status: error.status });
     case 'unexpected':
-      return `Das Herunterladen ist fehlgeschlagen: ${error.message}`;
+      return t('pluginLoading.downloadFailed', { reason: error.message });
   }
 }

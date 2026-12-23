@@ -31,6 +31,7 @@ export const fileRecovery: TranslationOf<typeof de>['fileRecovery'] = {
   preview: 'Preview of the version',
   restore: 'Restore',
   restoreCopy: 'Create as a copy',
+  copyName: '{{name}} (as of {{time}})',
   copyText: 'Copy text',
   openFile: 'Open file',
   fullText: 'Full text',

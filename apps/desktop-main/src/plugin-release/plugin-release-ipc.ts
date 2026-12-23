@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   formatGitHubRepo,
   isGitHubHostUrl,
@@ -64,7 +65,7 @@ async function request(
   if (response.url && !isGitHubHostUrl(response.url)) {
     throw new ReleaseFailure({
       code: 'unexpected',
-      message: `Antwort von ${new URL(response.url).hostname} statt von GitHub.`,
+      message: t('updates.wrongHost', { host: new URL(response.url).hostname }),
     });
   }
   const remaining = response.headers.get('x-ratelimit-remaining');
@@ -112,7 +113,7 @@ async function downloadAsset(
   if (!isReleaseAssetUrl(entry.url, repo)) {
     throw new ReleaseFailure({
       code: 'unexpected',
-      message: `${asset} liegt nicht unter den Releases von ${formatGitHubRepo(repo)}.`,
+      message: t('pluginLoading.wrongAssetAddress', { asset, repo: formatGitHubRepo(repo) }),
     });
   }
   const response = await request(fetch, entry.url, DOWNLOAD_HEADERS);

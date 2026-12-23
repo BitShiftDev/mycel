@@ -10,6 +10,7 @@ export interface SubjectEvent {
   readonly kind: SubjectEventKind;
 }
 
+// check:texts Daten: Wörter in den Titeln von Terminen.
 const EXAM = String.raw`(?:nach|abschluss)?(?:klausur|prüfung)|(?:(?:final|midterm)\s+)?exam|midterm`;
 const SUBMISSION = String.raw`(?:schriftliche\s+)?abgabe(?:termin|frist)?|deadline|submission`;
 const LESSON = String.raw`vorlesung|vl|lecture`;

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { PopoverSuggest, showPopoverSuggestions } from './popover-suggest';
 
@@ -19,7 +20,8 @@ function isInput(el: HTMLInputElement | HTMLDivElement): el is HTMLInputElement 
 
 function stateOf(suggest: AbstractInputSuggest<unknown>): InputSuggestState {
   const state = inputStates.get(suggest);
-  if (!state) throw new Error('AbstractInputSuggest ohne Zustand: Konstruktor nicht gelaufen.');
+  if (!state)
+    throw new Error(t('pluginErrors.constructorNotRun', { name: 'AbstractInputSuggest' }));
   return state;
 }
 

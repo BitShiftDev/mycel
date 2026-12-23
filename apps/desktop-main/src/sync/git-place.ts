@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { SyncSkipped } from '@mycel/core';
 import path from 'node:path';
 import { isTemporaryName, TEMPORARY_PREFIX, TEMPORARY_SUFFIX } from '../vault/atomic-write';
@@ -39,23 +40,17 @@ export function isDeviceOnly(vaultPath: string): boolean {
 export async function locate(git: Git): Promise<Place> {
   await git.checkVersion();
   if ((await git.text(['rev-parse', '--is-inside-work-tree'])) !== 'true') {
-    throw new Error('Dieser Ordner gehört zu einem Git-Repository ohne Arbeitsordner.');
+    throw new Error(t('git.bareRepository'));
   }
   if ((await git.text(['rev-parse', '--show-prefix'])) !== '') {
-    throw new Error(
-      'Dieser Vault ist nur ein Unterordner eines Git-Repositorys. Mycel synchronisiert nur ' +
-        'ganze Repositorys; öffne den obersten Ordner als Vault.',
-    );
+    throw new Error(t('git.subfolder'));
   }
   const gitDir = await git.text(['rev-parse', '--absolute-git-dir']);
   const branch = await git.text(['symbolic-ref', '--quiet', '--short', 'HEAD'], {
     okCodes: [0, 1],
   });
   if (branch === '') {
-    throw new Error(
-      'Im Repository ist gerade kein Branch aktiv, sondern ein einzelner Commit. Wechsle zuerst ' +
-        'mit „git switch“ auf deinen Branch.',
-    );
+    throw new Error(t('git.noBranch'));
   }
   const setting = (key: string) => git.text(['config', '--get', key], { okCodes: [0, 1] });
   const upstream = await setting(`branch.${branch}.remote`);
@@ -66,11 +61,7 @@ export async function locate(git: Git): Promise<Place> {
   const remotes = (await git.text(['remote'])).split('\n').filter((name) => name !== '');
   const remote = remotes.includes('origin') ? 'origin' : remotes[0];
   if (remote === undefined || (remotes.length > 1 && remote !== 'origin')) {
-    throw new Error(
-      remotes.length === 0
-        ? 'Dieses Git-Repository kennt noch keinen Server. Verbinde es unter „Einstellungen → Synchronisierung“.'
-        : 'Dieses Git-Repository kennt mehrere Server. Lege im Terminal mit „git branch --set-upstream-to“ fest, welcher gilt.',
-    );
+    throw new Error(remotes.length === 0 ? t('git.noServer') : t('git.manyServers'));
   }
   return { gitDir, branch, remote, remoteRef: `refs/heads/${branch}`, hasUpstream: false };
 }

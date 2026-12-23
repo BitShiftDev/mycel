@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   dailyNoteSettingsFromJson,
   fileRecoverySettingsFromJson,
@@ -203,37 +204,37 @@ export interface CanvasViews {
  * liest `getPluginById(…).instance` ohne Prüfung auf `null`.
  */
 const INTERNAL_PLUGINS: readonly (readonly [id: string, name: string, enabled: boolean])[] = [
-  ['audio-recorder', 'Audioaufnahme', false],
-  ['backlink', 'Backlinks', true],
-  ['bases', 'Bases', true],
-  ['bookmarks', 'Lesezeichen', true],
-  ['canvas', 'Canvas', true],
-  ['command-palette', 'Befehlspalette', true],
-  ['daily-notes', 'Tägliche Notizen', true],
-  ['editor-status', 'Editor-Status', false],
-  ['file-explorer', 'Dateibaum', true],
-  ['file-recovery', 'Dateiwiederherstellung', true],
-  ['footnotes', 'Fußnoten', true],
-  ['global-search', 'Suche', true],
-  ['graph', 'Graph', true],
-  ['markdown-importer', 'Markdown-Import', false],
-  ['note-composer', 'Notizen zusammenführen', true],
-  ['outgoing-link', 'Ausgehende Links', true],
-  ['outline', 'Gliederung', true],
-  ['page-preview', 'Seitenvorschau', true],
-  ['properties', 'Eigenschaften', true],
-  ['publish', 'Veröffentlichen', false],
-  ['random-note', 'Zufällige Notiz', false],
-  ['slash-command', 'Slash-Befehle', true],
-  ['slides', 'Folien', false],
-  ['switcher', 'Schnellwechsler', true],
-  ['sync', 'Sync', false],
-  ['tag-pane', 'Tags', true],
-  ['templates', 'Vorlagen', true],
-  ['webviewer', 'Webviewer', false],
-  ['word-count', 'Wortzähler', true],
-  ['workspaces', 'Arbeitsbereiche', true],
-  ['zk-prefixer', 'Zettelkasten-Präfix', false],
+  ['audio-recorder', t('corePlugins.audioRecorder'), false],
+  ['backlink', t('corePlugins.backlinks'), true],
+  ['bases', t('corePlugins.bases'), true],
+  ['bookmarks', t('corePlugins.bookmarks'), true],
+  ['canvas', t('corePlugins.canvas'), true],
+  ['command-palette', t('corePlugins.commandPalette'), true],
+  ['daily-notes', t('corePlugins.dailyNotes'), true],
+  ['editor-status', t('corePlugins.editorStatus'), false],
+  ['file-explorer', t('corePlugins.fileExplorer'), true],
+  ['file-recovery', t('corePlugins.fileRecovery'), true],
+  ['footnotes', t('corePlugins.footnotes'), true],
+  ['global-search', t('corePlugins.search'), true],
+  ['graph', t('corePlugins.graph'), true],
+  ['markdown-importer', t('corePlugins.markdownImporter'), false],
+  ['note-composer', t('corePlugins.noteComposer'), true],
+  ['outgoing-link', t('corePlugins.outgoingLinks'), true],
+  ['outline', t('corePlugins.outline'), true],
+  ['page-preview', t('corePlugins.pagePreview'), true],
+  ['properties', t('corePlugins.properties'), true],
+  ['publish', t('corePlugins.publish'), false],
+  ['random-note', t('corePlugins.randomNote'), false],
+  ['slash-command', t('corePlugins.slashCommands'), true],
+  ['slides', t('corePlugins.slides'), false],
+  ['switcher', t('corePlugins.quickSwitcher'), true],
+  ['sync', t('corePlugins.sync'), false],
+  ['tag-pane', t('corePlugins.tags'), true],
+  ['templates', t('corePlugins.templates'), true],
+  ['webviewer', t('corePlugins.webViewer'), false],
+  ['word-count', t('corePlugins.wordCount'), true],
+  ['workspaces', t('corePlugins.workspaces'), true],
+  ['zk-prefixer', t('corePlugins.zettelkastenPrefixer'), false],
 ];
 
 /** Eine Instanz mit Ereignissen: Plugins hören auch auf Kern-Plugins, die nie eines melden. */
@@ -280,9 +281,9 @@ function unusedBasesView(name: string, icon: string) {
  */
 class BasesInstance extends CorePluginInstance {
   readonly registrations = {
-    table: unusedBasesView('Tabelle', 'table'),
-    cards: unusedBasesView('Karten', 'layout-grid'),
-    list: unusedBasesView('Liste', 'list'),
+    table: unusedBasesView(t('corePlugins.tableView'), 'table'),
+    cards: unusedBasesView(t('corePlugins.cardsView'), 'layout-grid'),
+    list: unusedBasesView(t('corePlugins.listView'), 'list'),
   };
 }
 
@@ -344,13 +345,13 @@ class AudioRecorderInstance extends CorePluginInstance {
   readonly recording = false;
 
   startRecording(): never {
-    return notSupported('Audioaufnahme');
+    return notSupported(t('pluginErrors.audioRecording'));
   }
 
   stopRecording(): void {}
 
   saveRecording(): never {
-    return notSupported('Audioaufnahme');
+    return notSupported(t('pluginErrors.audioRecording'));
   }
 }
 

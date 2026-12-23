@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   compareVersions,
   isGitHubHostUrl,
@@ -102,7 +103,7 @@ export async function requestGitHub(
   if (response.url && !isGitHubHostUrl(response.url)) {
     throw new CheckFailure({
       code: 'unexpected',
-      message: `Antwort von ${new URL(response.url).hostname} statt von GitHub.`,
+      message: t('updates.wrongHost', { host: new URL(response.url).hostname }),
     });
   }
   const remaining = response.headers.get('x-ratelimit-remaining');
@@ -294,7 +295,8 @@ export class UpdateChecker {
   private async fetchList() {
     const response = await requestGitHub(this.options.fetch, PROJECT_RELEASES_API, API_HEADERS);
     const bytes = await this.read(response, MAX_RESPONSE_BYTES);
-    if (!bytes) throw new CheckFailure({ code: 'unexpected', message: 'Antwort ist zu groß.' });
+    if (!bytes)
+      throw new CheckFailure({ code: 'unexpected', message: t('updates.responseTooLarge') });
     try {
       return parseReleaseList(JSON.parse(new TextDecoder().decode(bytes)));
     } catch (error) {

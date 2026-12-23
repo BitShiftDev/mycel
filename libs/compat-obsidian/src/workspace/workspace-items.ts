@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type {
   LayoutLeaf,
   LayoutSplit,
@@ -166,7 +167,10 @@ export class WorkspaceSplit extends WorkspaceParent {
   }
 
   #looseChildren(method: string): WorkspaceItem[] {
-    return this.#loose ?? notSupported(`WorkspaceSplit.${method} in den Teilungen des Layouts`);
+    return (
+      this.#loose ??
+      notSupported(t('pluginErrors.inLayoutSplits', { symbol: `WorkspaceSplit.${method}` }))
+    );
   }
 
   getRoot(): WorkspaceItem {
@@ -175,7 +179,7 @@ export class WorkspaceSplit extends WorkspaceParent {
 
   getContainer(): WorkspaceContainer {
     const root = this.getRoot();
-    if (root === this) throw new Error('Diese Teilung gehört zu keinem Fenster.');
+    if (root === this) throw new Error(t('pluginErrors.splitWithoutWindow'));
     return root.getContainer();
   }
 }
@@ -246,7 +250,7 @@ export class WorkspaceTabs extends WorkspaceParent {
 
   getContainer(): WorkspaceContainer {
     const root = this.getRoot();
-    if (root === this) throw new Error('Diese Tab-Gruppe gehört zu keinem Fenster.');
+    if (root === this) throw new Error(t('pluginErrors.tabsWithoutWindow'));
     return root.getContainer();
   }
 }

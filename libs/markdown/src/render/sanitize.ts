@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import createPurifier, { type Config, type DOMPurify, type WindowLike } from 'dompurify';
 
 /** Je Fenster ein Sanitizer: Popouts haben ein eigenes Dokument (Bauplan 5, P1). */
@@ -39,7 +40,7 @@ function purifierFor(window: Window): DOMPurify {
  */
 export function sanitizeToFragment(html: string, document: Document): DocumentFragment {
   const window = document.defaultView;
-  if (!window) throw new Error('Das Dokument gehört zu keinem Fenster.');
+  if (!window) throw new Error(t('internalErrors.documentWithoutWindow'));
   const fragment = purifierFor(window).sanitize(html, CONFIG);
   return fragment.ownerDocument === document ? fragment : document.importNode(fragment, true);
 }
@@ -50,7 +51,7 @@ export function sanitizeToFragment(html: string, document: Document): DocumentFr
  */
 export function sanitizeToHtml(html: string, document: Document): string {
   const window = document.defaultView;
-  if (!window) throw new Error('Das Dokument gehört zu keinem Fenster.');
+  if (!window) throw new Error(t('internalErrors.documentWithoutWindow'));
   const { ADD_ATTR, FORBID_TAGS } = CONFIG;
   return purifierFor(window).sanitize(html, { ADD_ATTR, FORBID_TAGS });
 }
@@ -62,7 +63,7 @@ export function sanitizeToHtml(html: string, document: Document): string {
  */
 export function sanitizeSvg(svg: string, document: Document): DocumentFragment {
   const window = document.defaultView;
-  if (!window) throw new Error('Das Dokument gehört zu keinem Fenster.');
+  if (!window) throw new Error(t('internalErrors.documentWithoutWindow'));
   const fragment = purifierFor(window).sanitize(svg, {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { svg: true, svgFilters: true },

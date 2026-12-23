@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Plugins, die ihr Bundler nach ES5 übersetzt hat, erben noch mit Funktionen:
  * `Base.call(this, app, manifest) || this`. Eine ES6-Klasse lässt sich so nicht aufrufen
@@ -28,7 +30,7 @@ export function allowEs5Subclass<T>(value: T): T {
       apply(target, thisArg: unknown, args: unknown[]) {
         const subclass = (thisArg as { constructor?: unknown } | null | undefined)?.constructor;
         if (typeof subclass !== 'function' || !(thisArg instanceof target)) {
-          throw new TypeError(`Die Klasse "${target.name}" lässt sich nur mit "new" erzeugen.`);
+          throw new TypeError(t('pluginErrors.needsNew', { name: target.name }));
         }
         return Reflect.construct(target, args, subclass) as unknown;
       },

@@ -1,0 +1,90 @@
+/** Einstellungen „Community-Plugins“, Rückfragen vor dem Installieren und Hinweise beim Laden. */
+export const communityPlugins = {
+  restricted: 'Eingeschränkter Modus',
+  restrictedHint:
+    'Ist er an, lädt Mycel keine Community-Plugins. Plugins laufen sonst mit vollem Zugriff auf Dateien, Netzwerk und andere Programme.',
+  installed: 'Installierte Plugins',
+  noneInstalled: 'Im Ordner .obsidian/plugins liegen keine Plugins.',
+  installedCount: '{{count, number}} im Ordner .obsidian/plugins',
+  searching: 'Sucht …',
+  checkForUpdates: 'Nach Updates suchen',
+  reload: 'Neu einlesen',
+  missingApi: 'Fehlende Schnittstellen',
+  missingApiHint:
+    'Plugins haben diese Teile der Plugin-API abgefragt, die Mycel noch nicht kennt: {{names}}',
+  installFromGitHub: 'Plugin von GitHub installieren',
+  installFromGitHubHint:
+    'Aus dem neuesten Release eines Repos: owner/repo oder die Adresse auf github.com. Vor dem Installieren zeigt Mycel, was du bekommst.',
+  enterRepository: 'Gib zuerst ein Repository an, etwa owner/repo.',
+  loading: 'Lädt …',
+  installAction: 'Installieren …',
+  repository: 'Repository auf GitHub',
+  writeFailed: '„{{name}}“ ließ sich nicht schreiben: {{reason}}',
+  wasInstalled: '„{{name}}“ {{version}} ist installiert.',
+  wasUpdated: '„{{name}}“ {{version}} ist aktualisiert.',
+  uninstallTitle: '„{{name}}“ deinstallieren?',
+  uninstallText:
+    'Der Ordner des Plugins ist mit {{size}} MB zu groß, um ihn für „Rückgängig“ aufzuheben. Er landet im Papierkorb des Systems und lässt sich nur von dort zurückholen.',
+  uninstall: 'Deinstallieren',
+  wasUninstalled: '„{{name}}“ ist deinstalliert.',
+  restoreFailed: '„{{name}}“ ließ sich nicht wiederherstellen: {{reason}}',
+  uninstallFailed: '„{{name}}“ ließ sich nicht deinstallieren: {{reason}}',
+  version: 'Version {{version}}',
+  codeAnalysis: 'Code-Analyse: {{findings}}',
+  enabledButRestricted: 'Aktiviert, aber im eingeschränkten Modus nicht geladen.',
+  starting: 'Startet noch. Zum Abbrechen deaktivieren.',
+  from: 'Aus github.com/{{repo}}',
+  upToDate: 'Aktuell.',
+  updateCheckFailed: 'Keine Update-Suche möglich: {{reason}}',
+  report: 'Fehler melden …',
+  updateAvailable: 'Version {{version}} ist verfügbar.',
+  updateAction: 'Aktualisieren …',
+  disable: 'Deaktivieren',
+  enable: 'Aktivieren',
+  updateTitle: '„{{name}}“ aktualisieren?',
+  installTitle: '„{{name}}“ installieren?',
+  versionLabel: 'Version',
+  author: 'Autor',
+  source: 'Quelle',
+  sourceValue: 'github.com/{{repo}}, Release {{tag}}',
+  description: 'Beschreibung',
+  replacesUnknown:
+    'Unter der ID „{{id}}“ ist schon ein Plugin installiert (Version {{version}}, Herkunft unbekannt). Installieren ersetzt seinen Code; seine Einstellungen bleiben.',
+  replacesOther:
+    'Unter der ID „{{id}}“ ist schon ein Plugin aus github.com/{{existing}} installiert. Installieren ersetzt es durch das aus github.com/{{repo}}; die Einstellungen bleiben.',
+  nothingFoundInCode: 'Code-Analyse: keine auffälligen Zugriffe gefunden.',
+  nothingFound: 'Keine auffälligen Zugriffe gefunden.',
+  analysisHint: 'Die Hinweise stammen aus einer einfachen Code-Analyse und sind nicht vollständig.',
+  installWarning:
+    'Plugins sind Programme von Dritten und werden von niemandem für Mycel geprüft. Sie laufen mit vollem Zugriff auf deine Dateien, das Netzwerk und andere Programme. Installiere nur, was du kennst und dem du vertraust.',
+  enableAfterwards: 'Danach aktivieren',
+  enableAfterwardsRestricted:
+    'Danach aktivieren (Mycel fragt dann, ob dieser Vault Plugins laden darf)',
+  update: 'Aktualisieren',
+  install: 'Installieren',
+  trustTitle: 'Community-Plugins aktivieren?',
+  trustNone: 'Mycel lädt dann die Community-Plugins, die in diesem Vault aktiviert sind.',
+  trustSome_one:
+    'Dieser Vault aktiviert ein Community-Plugin. Im eingeschränkten Modus lädt Mycel sie nicht.',
+  trustSome_other:
+    'Dieser Vault aktiviert {{count, number}} Community-Plugins. Im eingeschränkten Modus lädt Mycel sie nicht.',
+  trustWarning:
+    'Plugins sind Programme von Dritten. Sie laufen mit vollem Zugriff auf deine Dateien, das Netzwerk und andere Programme. Aktiviere sie nur, wenn du dem Vault und seinen Plugins vertraust.',
+  stayRestricted: 'Eingeschränkt bleiben',
+  trust: 'Vertrauen und aktivieren',
+  startsPrograms: 'startet andere Programme',
+  runsDynamicCode: 'führt zur Laufzeit erzeugten Code aus',
+  usesFiles: 'liest und schreibt Dateien direkt, auch außerhalb des Vaults',
+  usesNetwork: 'nutzt das Netzwerk',
+  usesElectron: 'greift direkt auf Electron zu',
+  slow: '„{{name}}“ braucht länger als {{seconds}} Sekunden zum Starten. Die übrigen Plugins laden weiter; deaktivieren lässt es sich unter Einstellungen → Community-Plugins.',
+  failed: '„{{name}}“ ließ sich nicht laden. Details unter Einstellungen → Community-Plugins.',
+  someFailed_one:
+    'Ein Community-Plugin konnte nicht geladen werden. Details unter Einstellungen → Community-Plugins.',
+  someFailed_other:
+    '{{count, number}} Community-Plugins konnten nicht geladen werden. Details unter Einstellungen → Community-Plugins.',
+  secretsUnreadable: 'Die gespeicherten Geheimnisse der Plugins ließen sich nicht lesen.',
+  noKeyring:
+    'Kein Schlüsselbund gefunden: Geheimnisse gelten nur, bis Mycel beendet wird. Unter Linux hilft ein Schlüsselbund wie GNOME Keyring oder KWallet.',
+  secretNotSaved: 'Das Geheimnis „{{id}}“ ließ sich nicht speichern.',
+} as const;

@@ -1,3 +1,4 @@
+import { textComparer } from '@mycel/i18n';
 import type { Vault } from '../vault/vault';
 import type { VaultFile } from '../vault/vault-entry';
 import { parseConflictPath } from './conflict-name';
@@ -16,6 +17,7 @@ export interface OpenConflict {
  * nach einem Neustart, und was auf einem anderen Gerät gelöst ist, verschwindet mit dem Sync.
  */
 export function openConflicts(vault: Vault): OpenConflict[] {
+  const compare = textComparer();
   return vault
     .files()
     .flatMap((copy) => {
@@ -24,5 +26,5 @@ export function openConflicts(vault: Vault): OpenConflict[] {
       const { original, device, day } = name;
       return [{ copy, original: vault.getFile(original), device, day }];
     })
-    .sort((a, b) => a.copy.path.localeCompare(b.copy.path, 'de'));
+    .sort((a, b) => compare(a.copy.path, b.copy.path));
 }

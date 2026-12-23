@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { openSearchPanel } from '@codemirror/search';
 import type { EditorView } from '@codemirror/view';
 import {
@@ -245,7 +246,7 @@ const runtimes = new WeakMap<MarkdownView, MarkdownRuntime>();
 
 function runtimeOf(view: MarkdownView): MarkdownRuntime {
   const runtime = runtimes.get(view);
-  if (!runtime) throw new Error('Unbekannte MarkdownView: nicht von Mycel geöffnet.');
+  if (!runtime) throw new Error(t('pluginErrors.unknownMarkdownView'));
   return runtime;
 }
 
@@ -268,9 +269,7 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   constructor(leaf: WorkspaceLeaf, runtime?: MarkdownRuntime) {
     super(leaf);
     if (!runtime) {
-      throw new Error(
-        'MarkdownView kann nicht von Plugins erzeugt werden; Mycel öffnet sie für Notizen.',
-      );
+      throw new Error(t('pluginErrors.markdownViewByPlugin'));
     }
     runtimes.set(this, runtime);
     this.containerEl = runtime.containerEl;

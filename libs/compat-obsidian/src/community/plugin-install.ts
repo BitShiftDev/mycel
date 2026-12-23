@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   describePluginReleaseError,
   formatGitHubRepo,
@@ -80,17 +81,28 @@ export async function preparePluginInstall(
 
   let manifest: PluginManifest;
   try {
-    manifest = parseManifest(release.manifest, `manifest.json von ${release.repo}`);
+    manifest = parseManifest(
+      release.manifest,
+      t('pluginLoading.manifestOf', { repo: release.repo }),
+    );
   } catch (error) {
     return {
       ok: false,
-      message: `Das Manifest am Release ${release.tag} ist ungültig: ${error instanceof Error ? error.message : String(error)}`,
+      message: t('pluginLoading.invalidManifest', {
+        tag: release.tag,
+        reason: error instanceof Error ? error.message : String(error),
+      }),
     };
   }
   if (compareVersions(manifest.minAppVersion, COMPAT_API_VERSION) > 0) {
     return {
       ok: false,
-      message: `„${manifest.name}“ ${manifest.version} braucht die Plugin-API ${manifest.minAppVersion}, Mycel bietet ${COMPAT_API_VERSION}. Eine ältere Version des Plugins läuft vielleicht; installieren lässt sie sich noch nicht.`,
+      message: t('pluginLoading.needsNewerApi', {
+        name: manifest.name,
+        version: manifest.version,
+        needed: manifest.minAppVersion,
+        provided: COMPAT_API_VERSION,
+      }),
     };
   }
 
@@ -144,7 +156,10 @@ export async function checkPluginUpdate(
     };
   }
   try {
-    const manifest = parseManifest(result.release.manifest, `manifest.json von ${repo}`);
+    const manifest = parseManifest(
+      result.release.manifest,
+      t('pluginLoading.manifestOf', { repo }),
+    );
     return compareVersions(manifest.version, installedVersion) > 0
       ? { state: 'available', update: { version: manifest.version, repo: result.release.repo } }
       : { state: 'current' };

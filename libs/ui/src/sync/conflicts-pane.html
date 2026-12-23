@@ -1,5 +1,5 @@
 @if (selected(); as conflict) {
-  <nav class="mycel-conflicts-list" aria-label="Offene Konflikte">
+  <nav class="mycel-conflicts-list" [attr.aria-label]="t('conflicts.open')">
     <ul>
       @for (item of conflicts(); track item.copy) {
         <li>
@@ -26,66 +26,68 @@
     </ul>
   </nav>
 
-  <section class="mycel-conflicts-main" aria-label="Beide Fassungen">
+  <section class="mycel-conflicts-main" [attr.aria-label]="t('conflicts.bothVersions')">
     <div class="mycel-conflicts-actions">
       @if (conflict.original) {
         <button
           type="button"
           class="mod-cta"
           [disabled]="isBusy()"
-          title="Die andere Fassung kommt in den Papierkorb."
+          [title]="t('conflicts.keepMineHint')"
           (click)="keepMine(conflict)"
         >
-          {{ isSame() ? 'Kopie entfernen' : 'Meine Fassung behalten' }}
+          {{ isSame() ? t('conflicts.removeCopy') : t('conflicts.keepMine') }}
         </button>
         @if (!isSame()) {
           <button
             type="button"
             [disabled]="isBusy()"
-            title="Ersetzt deine ganze Fassung durch die andere."
+            [title]="t('conflicts.takeTheirsHint')"
             (click)="takeTheirs(conflict)"
           >
-            Andere Fassung nehmen
+            {{ t('conflicts.takeTheirs') }}
           </button>
         }
       } @else {
         <button type="button" [disabled]="isBusy()" (click)="keepMine(conflict)">
-          Kopie entfernen
+          {{ t('conflicts.removeCopy') }}
         </button>
       }
       @if (!isSettings()) {
         <button
           type="button"
           [disabled]="isBusy()"
-          title="Die andere Fassung wird eine eigene Datei mit neuem Namen."
+          [title]="t('conflicts.keepBothHint')"
           (click)="keepBoth(conflict)"
         >
-          Beide behalten
+          {{ t('conflicts.keepBoth') }}
         </button>
         <button type="button" (click)="openBoth(conflict)">
-          {{ conflict.original ? 'Beide öffnen' : 'Öffnen' }}
+          {{ conflict.original ? t('conflicts.openBoth') : t('common.open') }}
         </button>
       }
     </div>
 
     @if (!conflict.original) {
       <p class="mycel-conflicts-detail">
-        Die Datei mit deiner Fassung gibt es nicht mehr, oder sie heißt inzwischen anders.
+        {{ t('conflicts.originalMissing') }}
       </p>
     } @else {
       @if (isSame()) {
-        <p class="mycel-conflicts-detail">Beide Fassungen sind gleich.</p>
+        <p class="mycel-conflicts-detail">{{ t('conflicts.same') }}</p>
       }
       <div class="mycel-conflicts-sides">
-        <h3>Meine Fassung</h3>
-        <h3>Andere Fassung ({{ conflict.device }}, {{ day(conflict.day) }})</h3>
+        <h3>{{ t('conflicts.mine') }}</h3>
+        <h3>{{ t('conflicts.theirs', { device: conflict.device, day: day(conflict.day) }) }}</h3>
         @switch (kind()) {
           @case ('text') {
             @if (texts(); as shown) {
               @for (row of rows(); track $index) {
                 @switch (row.kind) {
                   @case ('gap') {
-                    <div class="mycel-conflicts-gap">⋯ {{ row.count }} gleiche Zeilen</div>
+                    <div class="mycel-conflicts-gap">
+                      ⋯ {{ t('conflicts.sameLines', { count: row.count }) }}
+                    </div>
                   }
                   @case ('same') {
                     <pre>{{ row.lines.join('\n') }}</pre>
@@ -96,14 +98,14 @@
                       @if (row.mine.length > 0) {
                         <pre>{{ row.mine.join('\n') }}</pre>
                       } @else {
-                        <p class="mycel-conflicts-detail">Hier steht nichts.</p>
+                        <p class="mycel-conflicts-detail">{{ t('conflicts.nothingHere') }}</p>
                       }
                     </div>
                     <div class="mycel-conflicts-change mod-theirs">
                       @if (row.theirs.length > 0) {
                         <pre>{{ row.theirs.join('\n') }}</pre>
                       } @else {
-                        <p class="mycel-conflicts-detail">Hier steht nichts.</p>
+                        <p class="mycel-conflicts-detail">{{ t('conflicts.nothingHere') }}</p>
                       }
                       @if (!isSettings()) {
                         <div class="mycel-conflicts-take">
@@ -112,7 +114,11 @@
                             [disabled]="isBusy()"
                             (click)="take(conflict, shown, row.index, 'replace')"
                           >
-                            {{ row.theirs.length > 0 ? 'Stelle übernehmen' : 'Auch hier löschen' }}
+                            {{
+                              row.theirs.length > 0
+                                ? t('conflicts.takeChange')
+                                : t('conflicts.deleteHereToo')
+                            }}
                           </button>
                           @if (row.mine.length > 0 && row.theirs.length > 0) {
                             <button
@@ -120,7 +126,7 @@
                               [disabled]="isBusy()"
                               (click)="take(conflict, shown, row.index, 'append')"
                             >
-                              Unter meine setzen
+                              {{ t('conflicts.putBelowMine') }}
                             </button>
                           }
                         </div>
@@ -131,7 +137,7 @@
               }
             } @else {
               <p class="mycel-conflicts-gap">
-                {{ loadError() ? 'Die Fassungen ließen sich nicht lesen.' : 'Wird geladen …' }}
+                {{ loadError() ? t('conflicts.unreadable') : t('conflicts.loading') }}
               </p>
             }
           }
@@ -152,10 +158,9 @@
 } @else {
   <div class="mycel-conflicts-empty mycel-pane-empty">
     <img [myMascot]="'freude'" [scale]="2" />
-    <p class="mycel-pane-empty-title">Keine offenen Konflikte.</p>
+    <p class="mycel-pane-empty-title">{{ t('conflicts.none') }}</p>
     <p>
-      Ändern zwei Geräte dieselbe Stelle, bewahrt Mycel beide Fassungen auf. Hier entscheidest du
-      dann, welche gilt.
+      {{ t('conflicts.explanation') }}
     </p>
   </div>
 }

@@ -1,8 +1,9 @@
+import { t } from '@mycel/i18n';
 import type { SyncStepOptions } from '@mycel/core';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { describeGitFailure, GIT_MISSING, GitError } from './git-errors';
+import { describeGitFailure, GitError, gitMissing } from './git-errors';
 
 /** Ab hier rechnet `git merge-tree --write-tree` das Ergebnis aus, ohne Dateien anzufassen. */
 const MIN_VERSION = [2, 38] as const;
@@ -65,7 +66,7 @@ export function findGit(
     path.win32.join(folder, 'git.exe'),
   );
   const found = candidates.find(exists);
-  if (!found) throw new GitError(GIT_MISSING, 'git.exe nicht gefunden');
+  if (!found) throw new GitError(gitMissing(), 'git.exe not found');
   return found;
 }
 
@@ -123,7 +124,7 @@ export class Git {
         if (timer) clearTimeout(timer);
         const missing = error.code === 'ENOENT';
         reject(
-          new GitError(missing ? GIT_MISSING : describeGitFailure(error.message), error.message),
+          new GitError(missing ? gitMissing() : describeGitFailure(error.message), error.message),
         );
       });
       child.on('close', (code) => {
@@ -147,7 +148,7 @@ export class Git {
     const [major = 0, minor = 0] = (/(\d+)\.(\d+)/.exec(output) ?? []).slice(1).map(Number);
     if (major > MIN_VERSION[0] || (major === MIN_VERSION[0] && minor >= MIN_VERSION[1])) return;
     throw new GitError(
-      `Für den Sync braucht Mycel Git ${MIN_VERSION.join('.')} oder neuer, installiert ist ${major}.${minor}.`,
+      t('git.outdated', { needed: MIN_VERSION.join('.'), installed: `${major}.${minor}` }),
       output,
     );
   }

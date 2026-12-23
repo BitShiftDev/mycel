@@ -1,18 +1,21 @@
-// Zählt je Datei die deutschen Texte, die noch fest im Code stehen statt in `libs/i18n`, und
-// vergleicht mit `tools/texts-baseline.json`. Die Zahl darf nur sinken, neue Dateien beginnen bei
-// null; so wächst der Rückstand nicht, während die Oberfläche nach und nach übersetzt wird.
-// Aufruf: node tools/check-texts.mjs [--update]
-//   --update senkt die gemerkten Zahlen auf den heutigen Stand, erhöht sie aber nie.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Findet deutsche Texte, die fest im Code stehen statt in `libs/i18n`. Keiner ist erlaubt.
+//
+// Manches sieht nur so aus: Wörter, an denen Mycel Dateien im Vault erkennt, oder Zeichentabellen.
+// Vor einer solchen Anweisung steht ein Kommentar mit `check:texts Daten:` und dem Grund.
+// Aufruf: node tools/check-texts.mjs
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const BASELINE = join(root, 'tools/texts-baseline.json');
 const SCAN_ROOTS = ['apps/desktop-main/src', 'apps/desktop-renderer/src', 'libs'];
+/** Hilfen und erwartete Ergebnisse von Tests. */
+const SKIPPED_FOLDERS = ['golden', 'testing'];
 /** Hier gehören die Texte hin. */
 const TEXTS_FOLDER = 'libs/i18n/';
+/** Steht im Kommentar vor Anweisungen, deren deutsche Wörter Daten sind. */
+const DATA_MARKER = 'check:texts Daten:';
 
 /** Häufige Wörter, an denen ein deutscher Text ohne Umlaut zu erkennen ist. */
 const WORDS = [
@@ -50,12 +53,15 @@ const WORDS = [
   'zentriert zoomen zugriff zuletzt beachten dienste endung festgelegt geht neuem nie rosa',
   'seitenbreite skript thema weblink',
   'dupliziert existiert',
+  'aktiviert aktivierte aktualisiert beide beides deaktiviert geladen gespeichert herkunft',
+  'installiert',
+  'kompatibel konstruktor meldet umgebung vorabversion warf zustand',
   'zeilen zeit ziel zitat zitieren synchronisieren synchronisierung trennen wiederherstellen',
 ]
   .join(' ')
   .split(' ');
 /** Gibt es auch als englische Wörter oder Bezeichner; allein sagen sie nichts. */
-const AMBIGUOUS = new Set('am an da es links name symbol text'.split(' '));
+const AMBIGUOUS = new Set('am an da es links minute name symbol text'.split(' '));
 const KNOWN = new Set(WORDS.filter((word) => !AMBIGUOUS.has(word)));
 
 /**
@@ -105,6 +111,27 @@ function isConsoleCall(node) {
   );
 }
 
+/** Ein Vergleich wie `language === 'de'` legt keine Sprache fest. @param {ts.Node} node */
+function isCompared(node) {
+  return (
+    ts.isBinaryExpression(node.parent) &&
+    [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(
+      node.parent.operatorToken.kind,
+    )
+  );
+}
+
+/** @param {ts.Node} node @param {string} source */
+function isMarkedAsData(node, source) {
+  if (!ts.isStatement(node)) return false;
+  const comments = ts.getLeadingCommentRanges(source, node.getFullStart()) ?? [];
+  return comments.some(({ pos, end }) => source.slice(pos, end).includes(DATA_MARKER));
+}
+
+/** Der Name der Eigenschaft, zu der ein Text gehört, etwa `template`. @param {ts.Node} node */
+const propertyOf = (node) =>
+  ts.isPropertyAssignment(node.parent) ? node.parent.name.getText() : null;
+
 /** @param {string} source @returns {Finding[]} */
 function textsInTypeScript(source) {
   const file = ts.createSourceFile('x.ts', source, ts.ScriptTarget.Latest, true);
@@ -114,6 +141,7 @@ function textsInTypeScript(source) {
   const visit = (node) => {
     // Meldungen für die Konsole bleiben deutsch; Typen und Importe sind keine Texte.
     if (isConsoleCall(node) || ts.isTypeNode(node) || ts.isImportDeclaration(node)) return;
+    if (isMarkedAsData(node, source)) return;
     const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
     if (ts.isTemplateExpression(node)) {
       const text = [node.head, ...node.templateSpans.map((span) => span.literal)]
@@ -124,10 +152,10 @@ function textsInTypeScript(source) {
       return;
     }
     if (ts.isStringLiteralLike(node)) {
-      const inTemplate =
-        ts.isPropertyAssignment(node.parent) && node.parent.name.getText() === 'template';
-      if (inTemplate) findings.push(...textsInHtml(node.text, line));
-      else if (looksGerman(node.text) || isFixedLocale(node.text)) {
+      const property = propertyOf(node);
+      if (property === 'styles') return;
+      if (property === 'template') findings.push(...textsInHtml(node.text, line));
+      else if (looksGerman(node.text) || (isFixedLocale(node.text) && !isCompared(node))) {
         findings.push({ line, text: node.text });
       }
     }
@@ -142,33 +170,11 @@ export function findTexts(file, source) {
   return file.endsWith('.html') ? textsInHtml(source) : textsInTypeScript(source);
 }
 
-/**
- * Vergleicht mit den gemerkten Zahlen.
- *
- * @param {Readonly<Record<string, number>>} baseline
- * @param {Readonly<Record<string, number>>} counts Nur Dateien mit mindestens einem Text.
- */
-export function compareCounts(baseline, counts) {
-  const files = [...new Set([...Object.keys(baseline), ...Object.keys(counts)])].sort();
-  const allowed = (/** @type {string} */ file) => baseline[file] ?? 0;
-  const found = (/** @type {string} */ file) => counts[file] ?? 0;
-  return {
-    grown: files.filter((file) => found(file) > allowed(file)),
-    shrunk: files.filter((file) => found(file) < allowed(file)),
-    /** Neue Zahlen für `--update`: gesenkt, wo weniger da ist, sonst wie bisher. */
-    lowered: Object.fromEntries(
-      files
-        .map((file) => /** @type {const} */ ([file, Math.min(allowed(file), found(file))]))
-        .filter(([, count]) => count > 0),
-    ),
-  };
-}
-
 /** @param {string} dir @returns {string[]} */
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === 'testing' ? [] : sourceFiles(path);
+    if (entry.isDirectory()) return SKIPPED_FOLDERS.includes(entry.name) ? [] : sourceFiles(path);
     return /\.(?:ts|html)$/.test(entry.name) && !/\.(?:spec|testing|d)\.ts$/.test(entry.name)
       ? [path]
       : [];
@@ -176,40 +182,21 @@ function sourceFiles(dir) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  /** @type {Map<string, Finding[]>} */
-  const texts = new Map();
-  for (const path of SCAN_ROOTS.flatMap((dir) => sourceFiles(join(root, dir)))) {
+  const lines = SCAN_ROOTS.flatMap((dir) => sourceFiles(join(root, dir))).flatMap((path) => {
     const file = relative(root, path).split(sep).join('/');
-    if (file.startsWith(TEXTS_FOLDER)) continue;
-    const findings = findTexts(file, readFileSync(path, 'utf8'));
-    if (findings.length > 0) texts.set(file, findings);
-  }
-  const counts = Object.fromEntries([...texts].map(([file, found]) => [file, found.length]));
-  /** @type {Record<string, number>} */
-  const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'));
-  const { grown, shrunk, lowered } = compareCounts(baseline, counts);
-
-  if (process.argv.includes('--update')) {
-    writeFileSync(BASELINE, `${JSON.stringify(lowered, null, 2)}\n`);
-  } else if (shrunk.length > 0) {
+    if (file.startsWith(TEXTS_FOLDER)) return [];
+    return findTexts(file, readFileSync(path, 'utf8')).map(
+      ({ line, text }) => `  ${file}:${line} ${text}`,
+    );
+  });
+  if (lines.length > 0) {
     console.error(
-      `Weniger feste deutsche Texte als gemerkt in:\n${shrunk.map((file) => `  ${file}`).join('\n')}\n` +
-        'Gut so. Mit `npm run texts:update` den neuen Stand festhalten.',
+      `${lines.length} feste deutsche Texte im Code:\n${lines.join('\n')}\n` +
+        'Texte gehören nach `libs/i18n/src/de` und `en`, der Code holt sie mit `t()`. Sind es ' +
+        `Daten, etwa Wörter zum Erkennen, davor kommentieren: \`// ${DATA_MARKER} <Grund>\`.`,
     );
     process.exitCode = 1;
-  }
-  for (const file of grown) {
-    const lines = (texts.get(file) ?? []).map(({ line, text }) => `  ${file}:${line} ${text}`);
-    console.error(
-      `${file}: ${counts[file]} feste deutsche Texte, erlaubt sind ${baseline[file] ?? 0}.\n` +
-        `${lines.join('\n')}\n` +
-        'Neue Texte gehören nach `libs/i18n/src/de` und `en`, der Code holt sie mit `t()`. ' +
-        'Ist die Datei nur umgezogen, in tools/texts-baseline.json ihren Pfad anpassen.',
-    );
-    process.exitCode = 1;
-  }
-  if (!process.exitCode) {
-    const total = Object.values(lowered).reduce((sum, count) => sum + count, 0);
-    console.log(`Noch ${total} feste deutsche Texte in ${Object.keys(lowered).length} Dateien.`);
+  } else {
+    console.log('Keine festen deutschen Texte im Code.');
   }
 }

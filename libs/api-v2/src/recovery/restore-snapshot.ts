@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { FileRecovery, Snapshot, Vault, VaultFile } from '@mycel/core';
 import moment from 'moment';
 import { saveOpenEditors, VaultChanges } from '../editor/vault-changes';
@@ -39,7 +40,8 @@ function copyPath(vault: Vault, snapshot: Snapshot): string {
   const dot = snapshot.path.lastIndexOf('.');
   const stem = snapshot.path.slice(0, dot);
   const extension = snapshot.path.slice(dot);
-  const base = `${stem} (Stand ${moment(snapshot.time).format('YYYY-MM-DD HH.mm')})`;
+  const time = moment(snapshot.time).format('YYYY-MM-DD HH.mm');
+  const base = t('fileRecovery.copyName', { name: stem, time });
   let path = `${base}${extension}`;
   for (let number = 2; vault.getEntry(path); number++) path = `${base} ${number}${extension}`;
   return path;

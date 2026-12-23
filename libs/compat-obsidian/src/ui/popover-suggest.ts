@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { SuggestPopover, type AnchorRect, type Scope } from '@mycel/api-v2';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
@@ -14,7 +15,7 @@ const popovers = new WeakMap<PopoverSuggest<unknown>, PopoverState>();
 
 function stateOf(suggest: PopoverSuggest<unknown>): PopoverState {
   const state = popovers.get(suggest);
-  if (!state) throw new Error('PopoverSuggest ohne Popover: Konstruktor nicht gelaufen.');
+  if (!state) throw new Error(t('pluginErrors.popoverNotReady'));
   return state;
 }
 

@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Brücke zum Geheimnisspeicher im Main-Prozess (Bauplan 5, P5; Bauplan 6.2: `app.secretStorage`).
  * API-Schlüssel von Plugins gehören nicht als Klartext in den Vault, wo sie mit synchronisiert und
@@ -36,7 +38,8 @@ export function isSecretId(id: unknown): id is string {
 }
 
 export function parseSecretVault(value: unknown): string {
-  if (typeof value !== 'string' || value === '') throw new Error('Vault-Pfad fehlt.');
+  if (typeof value !== 'string' || value === '')
+    throw new Error(t('internalErrors.vaultPathMissing'));
   return value;
 }
 
@@ -44,9 +47,9 @@ export function parseSecretVault(value: unknown): string {
 export function parseSecretWrite(value: unknown): SecretWrite {
   const input = (value ?? {}) as Partial<Record<keyof SecretWrite, unknown>>;
   const vault = parseSecretVault(input.vault);
-  if (!isSecretId(input.id)) throw new Error('Ungültige ID für ein Geheimnis.');
+  if (!isSecretId(input.id)) throw new Error(t('internalErrors.invalidSecretId'));
   if (input.value !== null && typeof input.value !== 'string') {
-    throw new Error('Ein Geheimnis muss Text sein.');
+    throw new Error(t('internalErrors.secretNotText'));
   }
   return { vault, id: input.id, value: input.value };
 }

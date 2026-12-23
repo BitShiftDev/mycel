@@ -1,5 +1,6 @@
 /** Kleinschreibung ohne Umlaute, damit „Uebungsblatt“ und „Übungsblatt“ gleich sind. */
 export function fold(text: string): string {
+  // check:texts Daten: Umlaute, die gleich wie ihre Umschreibung gelten.
   return text
     .normalize('NFC')
     .toLowerCase()

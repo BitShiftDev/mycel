@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { SYNC_CHANNELS, type SyncStepOptions, type VaultSyncTransport } from '@mycel/core';
 import { hostname } from 'node:os';
 import type { CreationTimes } from '../vault/creation-times';
@@ -39,7 +40,7 @@ export function registerSyncIpc(options: SyncIpcOptions): void {
   const running = new WeakMap<FsVaultAdapter, VaultSyncTransport>();
   const syncOf = (senderId: number): VaultSyncTransport => {
     const vault = options.vaultOf(senderId);
-    if (!vault) throw new Error('Kein Vault geöffnet.');
+    if (!vault) throw new Error(t('git.noVault'));
     const sync = running.get(vault) ?? create(vault.root);
     running.set(vault, sync);
     return sync;

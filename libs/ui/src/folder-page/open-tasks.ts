@@ -26,6 +26,7 @@ export const TASKS_CONFIG_ID = 'tasks';
  * Solange nichts eingestellt ist: Archiviertes sowie Probeklausuren und Lernfragen, deren Kästchen
  * man beim Lernen immer wieder abhakt. Sie verdeckten sonst alles, was wirklich ansteht.
  */
+// check:texts Daten: Namen von Ordnern und Notizen im Vault.
 export const DEFAULT_EXCLUDED: readonly string[] = ['_Archiv', 'Feynman-Aufträge', 'Probeklausur'];
 
 /** Wie viele Notizen gleichzeitig gelesen werden. */
@@ -52,8 +53,10 @@ export function taskText(source: string): string {
     .trim();
 }
 
+// check:texts Daten: Wochentage vor einem Datum in Notizen.
 const DAY = String.raw`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So|Tue|Wed|Thu|Sun)[a-zäöü]*[.,]*\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4})(?!\d)`;
 /** Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“ oder „by“. */
+// check:texts Daten: Wörter vor einer Frist in Notizen.
 const DUE = [
   new RegExp(`📅\\s*${DAY}`, 'u'),
   new RegExp(`\\bdue::\\s*${DAY}`, 'iu'),

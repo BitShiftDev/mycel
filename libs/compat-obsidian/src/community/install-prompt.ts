@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { ModalFrame, type Workbench } from '@mycel/api-v2';
 import { createChild } from '../dom/create-element';
 import { CAPABILITY_LABELS } from './plugin-analysis';
@@ -41,7 +42,9 @@ export function confirmPluginInstall(
 
     createChild(modalEl, 'div', {
       cls: 'modal-title',
-      text: isUpdate ? `„${manifest.name}“ aktualisieren?` : `„${manifest.name}“ installieren?`,
+      text: isUpdate
+        ? t('communityPlugins.updateTitle', { name: manifest.name })
+        : t('communityPlugins.installTitle', { name: manifest.name }),
       attr: { id: 'mycel-install-title' },
     });
     const contentEl = createChild(modalEl, 'div', 'modal-content');
@@ -51,18 +54,28 @@ export function confirmPluginInstall(
       createChild(factsEl, 'dt', { text: label });
       createChild(factsEl, 'dd', { text: value });
     };
-    fact('Version', isUpdate ? `${existing.version} → ${manifest.version}` : manifest.version);
-    if (manifest.author) fact('Autor', manifest.author);
-    fact('Quelle', `github.com/${plan.repo}, Release ${plan.tag}`);
-    if (manifest.description) fact('Beschreibung', manifest.description);
+    fact(
+      t('communityPlugins.versionLabel'),
+      isUpdate ? `${existing.version} → ${manifest.version}` : manifest.version,
+    );
+    if (manifest.author) fact(t('communityPlugins.author'), manifest.author);
+    fact(
+      t('communityPlugins.source'),
+      t('communityPlugins.sourceValue', { repo: plan.repo, tag: plan.tag }),
+    );
+    if (manifest.description) fact(t('communityPlugins.description'), manifest.description);
 
     if (existing !== null && !isUpdate) {
       createChild(contentEl, 'p', {
         cls: 'mod-warning mycel-install-replaces',
         text:
           existing.repo === null
-            ? `Unter der ID „${manifest.id}“ ist schon ein Plugin installiert (Version ${existing.version}, Herkunft unbekannt). Installieren ersetzt seinen Code; seine Einstellungen bleiben.`
-            : `Unter der ID „${manifest.id}“ ist schon ein Plugin aus github.com/${existing.repo} installiert. Installieren ersetzt es durch das aus github.com/${plan.repo}; die Einstellungen bleiben.`,
+            ? t('communityPlugins.replacesUnknown', { id: manifest.id, version: existing.version })
+            : t('communityPlugins.replacesOther', {
+                id: manifest.id,
+                existing: existing.repo,
+                repo: plan.repo,
+              }),
       });
     }
 
@@ -71,16 +84,20 @@ export function confirmPluginInstall(
       cls: plan.capabilities.length === 0 ? 'mycel-plugin-status' : 'mycel-plugin-capabilities',
       text:
         plan.capabilities.length === 0
-          ? 'Code-Analyse: keine auffälligen Zugriffe gefunden.'
-          : `Code-Analyse: ${plan.capabilities.map((capability) => CAPABILITY_LABELS[capability]).join(', ')}`,
+          ? t('communityPlugins.nothingFoundInCode')
+          : t('communityPlugins.codeAnalysis', {
+              findings: plan.capabilities
+                .map((capability) => CAPABILITY_LABELS[capability])
+                .join(', '),
+            }),
     });
     createChild(contentEl, 'p', {
       cls: 'mycel-trust-hint',
-      text: 'Die Hinweise stammen aus einer einfachen Code-Analyse und sind nicht vollständig.',
+      text: t('communityPlugins.analysisHint'),
     });
     createChild(contentEl, 'p', {
       cls: 'mod-warning',
-      text: 'Plugins sind Programme von Dritten und werden von niemandem für Mycel geprüft. Sie laufen mit vollem Zugriff auf deine Dateien, das Netzwerk und andere Programme. Installiere nur, was du kennst und dem du vertraust.',
+      text: t('communityPlugins.installWarning'),
     });
 
     if (existing === null) {
@@ -88,17 +105,15 @@ export function confirmPluginInstall(
       enableEl = createChild(labelEl, 'input', { attr: { type: 'checkbox' } });
       enableEl.checked = true;
       labelEl.append(
-        options.restricted
-          ? ' Danach aktivieren (Mycel fragt dann, ob dieser Vault Plugins laden darf)'
-          : ' Danach aktivieren',
+        ` ${options.restricted ? t('communityPlugins.enableAfterwardsRestricted') : t('communityPlugins.enableAfterwards')}`,
       );
     }
 
     const buttonsEl = createChild(modalEl, 'div', 'modal-button-container');
-    const cancelEl = createChild(buttonsEl, 'button', { text: 'Abbrechen' });
+    const cancelEl = createChild(buttonsEl, 'button', { text: t('common.cancel') });
     const installEl = createChild(buttonsEl, 'button', {
       cls: 'mod-cta',
-      text: isUpdate ? 'Aktualisieren' : 'Installieren',
+      text: isUpdate ? t('communityPlugins.update') : t('communityPlugins.install'),
     });
     cancelEl.addEventListener('click', () => finish(false));
     installEl.addEventListener('click', () => finish(true));

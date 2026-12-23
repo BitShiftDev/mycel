@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ModuleRequire, SecretBackend } from '@mycel/compat-obsidian';
 import { SECRET_CHANNELS, type SecretSnapshot, type SecretWrite } from '@mycel/core';
 
@@ -53,16 +54,13 @@ export class IpcSecretBackend implements SecretBackend {
     if (!this.persistent || !this.ipc) {
       if (this.warned || value === null) return;
       this.warned = true;
-      this.warn(
-        'Kein Schlüsselbund gefunden: Geheimnisse gelten nur, bis Mycel beendet wird. ' +
-          'Unter Linux hilft ein Schlüsselbund wie GNOME Keyring oder KWallet.',
-      );
+      this.warn(t('communityPlugins.noKeyring'));
       return;
     }
     const write: SecretWrite = { vault: this.vault, id, value };
     this.ipc.invoke(SECRET_CHANNELS.set, write).catch((error: unknown) => {
       console.error(`Geheimnis "${id}" konnte nicht gespeichert werden:`, error);
-      this.warn(`Das Geheimnis „${id}“ ließ sich nicht speichern.`);
+      this.warn(t('communityPlugins.secretNotSaved', { id }));
     });
   }
 

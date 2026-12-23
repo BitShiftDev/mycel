@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   addButton,
   addDropdown,
@@ -25,9 +26,7 @@ import {
   describeEntry,
   describeMoment,
   deviceFacts,
-  files,
   isWebAddress,
-  minutes,
   statisticFacts,
   type Fact,
 } from './sync-statistics';
@@ -70,10 +69,13 @@ export class SyncSettingView {
       (error: unknown) => {
         if (shown !== this.shown) return;
         const row = createSettingRow(this.containerEl, {
-          name: 'Synchronisieren geht hier noch nicht',
+          name: t('syncSettings.unavailable'),
           desc: describeError(error),
         });
-        addButton(row.controlEl, { text: 'Erneut prüfen', onClick: () => this.show() });
+        addButton(row.controlEl, {
+          text: t('syncSettings.checkAgain'),
+          onClick: () => this.show(),
+        });
       },
     );
   }
@@ -145,27 +147,41 @@ export class SyncSettingView {
       if (deviceEl.childElementCount === 0) this.addDevice(deviceEl, place.device);
       // Vor der Zustimmung läuft hier nichts, was im Repository eingestellte Programme startet.
       if (!this.options.consent.isGiven(place.target)) {
-        this.renderFacts(statisticsEl, 'Statistik', [], 'Sie erscheint nach dem ersten Abgleich.');
+        this.renderFacts(
+          statisticsEl,
+          t('syncSettings.statistics'),
+          [],
+          t('syncSettings.statisticsLater'),
+        );
         return;
       }
       if (statisticsEl.childElementCount === 0) {
-        this.renderFacts(statisticsEl, 'Statistik', [], 'Wird gezählt …');
+        this.renderFacts(
+          statisticsEl,
+          t('syncSettings.statistics'),
+          [],
+          t('syncSettings.counting'),
+        );
       }
       const statistics = await this.info.statistics();
       if (!isCurrent()) return;
       this.renderState(stateEl, place, statistics);
       this.renderFacts(
         statisticsEl,
-        'Statistik',
+        t('syncSettings.statistics'),
         statisticFacts(statistics, this.history.totals()),
-        `Abgleiche und übertragene Dateien zählen die letzten ${SYNC_STATISTICS_DAYS} Tage auf diesem Rechner.`,
+        t('syncSettings.statisticsHint', { days: SYNC_STATISTICS_DAYS }),
       );
       if (statistics.devices.length > 0) {
-        this.renderFacts(this.child(statisticsEl), 'Geräte', deviceFacts(statistics, place.device));
+        this.renderFacts(
+          this.child(statisticsEl),
+          t('syncSettings.devices'),
+          deviceFacts(statistics, place.device),
+        );
       }
     } catch (error) {
       if (!isCurrent()) return;
-      this.renderFacts(statisticsEl, 'Statistik', [], describeError(error));
+      this.renderFacts(statisticsEl, t('syncSettings.statistics'), [], describeError(error));
     }
   }
 
@@ -192,24 +208,22 @@ export class SyncSettingView {
     const [last] = this.history.entries;
     const row = createSettingRow(el, {
       name: sync.isRunning
-        ? 'Wird gerade synchronisiert …'
+        ? t('syncSettings.running')
         : obstacle !== null
-          ? 'Synchronisieren geht gerade nicht'
+          ? t('syncSettings.blocked')
           : !last
-            ? 'Noch nicht synchronisiert'
+            ? t('syncSettings.never')
             : last.error === undefined
-              ? `Zuletzt synchronisiert: ${describeMoment(last.time)}`
-              : `Zuletzt gescheitert: ${describeMoment(last.time)}`,
-      desc:
-        obstacle ??
-        (last ? describeEntry(last) : 'Der erste Abgleich zeigt vorher, wohin der Vault geht.'),
+              ? t('syncSettings.lastSynced', { moment: describeMoment(last.time) })
+              : t('syncSettings.lastFailed', { moment: describeMoment(last.time) }),
+      desc: obstacle ?? (last ? describeEntry(last) : t('syncSettings.firstSyncHint')),
     });
     if (obstacle !== null) {
-      addButton(row.controlEl, { text: 'Erneut prüfen', onClick: () => this.show() });
+      addButton(row.controlEl, { text: t('syncSettings.checkAgain'), onClick: () => this.show() });
     }
     row.nameEl.setAttribute('role', 'status');
     const button = addButton(row.controlEl, {
-      text: 'Jetzt synchronisieren',
+      text: t('syncSettings.syncNow'),
       onClick: () => {
         if (this.obstacle === null) sync.run();
       },
@@ -223,16 +237,14 @@ export class SyncSettingView {
 
     const { address, branch } = place.target;
     const target = createSettingRow(el, {
-      name: 'Repository',
-      desc:
-        `${address}, Branch „${branch}“` +
-        (this.options.consent.isGiven(place.target)
-          ? ''
-          : '. Dieses Ziel ist noch nicht bestätigt.'),
+      name: t('syncSettings.repository'),
+      desc: this.options.consent.isGiven(place.target)
+        ? t('syncSettings.target', { address, branch })
+        : t('syncSettings.targetUnconfirmed', { address, branch }),
     });
     if (isWebAddress(address)) {
       addButton(target.controlEl, {
-        text: 'Im Browser öffnen',
+        text: t('syncSettings.openInBrowser'),
         onClick: () =>
           void el.ownerDocument.defaultView?.open(
             address.replace(/\.git$/, ''),
@@ -243,18 +255,18 @@ export class SyncSettingView {
     }
     if (statistics?.pending) {
       createSettingRow(el, {
-        name: `${files(statistics.pending)} noch nicht hochgeladen`,
-        desc: 'Der nächste Abgleich nimmt sie mit.',
+        name: t('syncSettings.notUploaded', { count: statistics.pending }),
+        desc: t('syncSettings.notUploadedHint'),
       });
     }
     const conflicts = openConflicts(vault).length + this.settingsConflicts;
     if (conflicts > 0) {
       const conflictRow = createSettingRow(el, {
-        name: conflicts === 1 ? '1 offener Konflikt' : `${conflicts} offene Konflikte`,
-        desc: 'Von diesen Dateien gibt es zwei Fassungen. Du entscheidest, welche gilt.',
+        name: t('syncSettings.openConflicts', { count: conflicts }),
+        desc: t('syncSettings.openConflictsHint'),
       });
       addButton(conflictRow.controlEl, {
-        text: 'Vergleichen',
+        text: t('sync.compare'),
         onClick: () => {
           this.options.closeSettings();
           void sync.showConflicts().catch((error: unknown) => this.notify(error));
@@ -263,7 +275,7 @@ export class SyncSettingView {
     }
     if (statistics && statistics.skipped.length > 0) {
       createSettingRow(el, {
-        name: 'Nicht übertragen',
+        name: t('syncSettings.notSynced'),
         desc: describeSkipped(statistics.skipped),
       });
     }
@@ -273,13 +285,11 @@ export class SyncSettingView {
 
   private addConnect(): void {
     const row = createSettingRow(this.containerEl, {
-      name: 'Vault verbinden',
-      desc:
-        'Mycel gleicht diesen Vault über ein Git-Repository mit deinen anderen Geräten ab, etwa ' +
-        'über ein privates Repository auf GitHub. Einen eigenen Server brauchst du nicht.',
+      name: t('syncSettings.connect'),
+      desc: t('syncSettings.connectHint'),
     });
     const button = addButton(row.controlEl, {
-      text: 'Verbinden …',
+      text: t('syncSettings.connectAction'),
       onClick: () => this.refreshAfter(this.setup.connect()),
     });
     button.classList.add('mod-cta');
@@ -289,18 +299,18 @@ export class SyncSettingView {
     const { sync } = this.options;
     el.replaceChildren();
     createSettingRow(el, {
-      name: 'Automatik',
-      desc: 'Gilt nur für diesen Vault auf diesem Rechner.',
+      name: t('syncSettings.automatic'),
+      desc: t('syncSettings.automaticHint'),
       heading: true,
     });
     const row = createSettingRow(el, {
-      name: 'Automatisch synchronisieren',
-      desc: 'Gleicht diesen Vault beim Öffnen und in Schreibpausen ab.',
+      name: t('syncSettings.syncAutomatically'),
+      desc: t('syncSettings.syncAutomaticallyHint'),
     });
     const { shown } = this;
     const toggle = addToggle(row.controlEl, {
       value: sync.isAutomatic,
-      label: 'Automatisch synchronisieren',
+      label: t('syncSettings.syncAutomatically'),
       onChange: (value) =>
         void sync.setAutomatic(value).then(() => {
           if (shown === this.shown) this.renderAutomatic(el).focus();
@@ -310,41 +320,40 @@ export class SyncSettingView {
 
     const { gap, idle, onQuit } = sync.preferences;
     const gapRow = createSettingRow(el, {
-      name: 'Abstand während der Arbeit',
-      desc:
-        'So viel Zeit liegt mindestens zwischen zwei Abgleichen. Mycel wartet zusätzlich auf eine ' +
-        'Schreibpause von zwei Minuten.',
+      name: t('syncSettings.gap'),
+      desc: t('syncSettings.gapHint'),
     });
     addDropdown(gapRow.controlEl, {
-      label: 'Abstand während der Arbeit',
-      entries: GAP_MINUTES.map((value) => [String(value), minutes(value)]),
+      label: t('syncSettings.gap'),
+      entries: GAP_MINUTES.map((value) => [
+        String(value),
+        t('syncSettings.minutes', { count: value }),
+      ]),
       value: String(gap),
       onChange: (value) => sync.setPreferences({ gap: Number(value) }),
     });
     const idleRow = createSettingRow(el, {
-      name: 'Nach fremden Änderungen sehen',
-      desc:
-        'So oft fragt Mycel beim Server nach, wenn du selbst nichts änderst. Wechselst du nach ' +
-        'einer Weile zurück zu Mycel, sieht es immer nach.',
+      name: t('syncSettings.idle'),
+      desc: t('syncSettings.idleHint'),
     });
     addDropdown(idleRow.controlEl, {
-      label: 'Nach fremden Änderungen sehen',
+      label: t('syncSettings.idle'),
       entries: IDLE_MINUTES.map((value) => [
         String(value),
-        value === 0 ? 'Nur beim Zurückwechseln' : `Alle ${minutes(value)}`,
+        value === 0
+          ? t('syncSettings.onlyOnReturn')
+          : t('syncSettings.everyMinutes', { count: value }),
       ]),
       value: String(idle),
       onChange: (value) => sync.setPreferences({ idle: Number(value) }),
     });
     const quitRow = createSettingRow(el, {
-      name: 'Vor dem Beenden hochladen',
-      desc:
-        'Mycel wartet beim Schließen höchstens eine Minute, bis deine letzten Änderungen oben ' +
-        'sind. Ausgeschaltet gehen sie beim nächsten Öffnen mit.',
+      name: t('syncSettings.onQuit'),
+      desc: t('syncSettings.onQuitHint'),
     });
     addToggle(quitRow.controlEl, {
       value: onQuit,
-      label: 'Vor dem Beenden hochladen',
+      label: t('syncSettings.onQuit'),
       onChange: (value) => sync.setPreferences({ onQuit: value }),
     });
     return toggle;
@@ -352,15 +361,13 @@ export class SyncSettingView {
 
   private addDevice(el: HTMLElement, device: string): void {
     const row = createSettingRow(el, {
-      name: 'Name dieses Geräts',
-      desc:
-        'Steht in Konfliktkopien und in der Liste der Geräte. Er gilt ab dem nächsten Abgleich; ' +
-        'leer nimmt Mycel den Namen des Rechners.',
+      name: t('syncSettings.device'),
+      desc: t('syncSettings.deviceHint'),
     });
     const input = addTextInput(row.controlEl, {
       value: device,
-      placeholder: 'Name des Rechners',
-      label: 'Name dieses Geräts',
+      placeholder: t('syncSettings.computerName'),
+      label: t('syncSettings.device'),
       onChange: (value) =>
         void this.info.setDevice(value).then(
           (name) => (input.value = name),
@@ -373,13 +380,11 @@ export class SyncSettingView {
   private addAccount(el: HTMLElement, { usesGitHubLogin, isSignedIn }: SyncSetupStatus): void {
     if (!usesGitHubLogin && !isSignedIn) return;
     const row = createSettingRow(el, {
-      name: isSignedIn ? 'Bei GitHub angemeldet' : 'Nicht bei GitHub angemeldet',
-      desc: isSignedIn
-        ? 'Abmelden gilt für alle Vaults auf diesem Rechner. Notizen bleiben hier und auf GitHub.'
-        : 'Dieser Vault synchronisiert sich erst wieder, wenn du dich anmeldest.',
+      name: isSignedIn ? t('syncSettings.signedIn') : t('syncSettings.signedOut'),
+      desc: isSignedIn ? t('syncSettings.signedInHint') : t('syncSettings.signedOutHint'),
     });
     addButton(row.controlEl, {
-      text: isSignedIn ? 'Abmelden' : 'Anmelden …',
+      text: isSignedIn ? t('syncSettings.signOut') : t('syncSettings.signIn'),
       onClick: () => this.refreshAfter(isSignedIn ? this.setup.signOut() : this.setup.signIn()),
     });
   }
@@ -402,9 +407,9 @@ export class SyncSettingView {
     if (entries.length === 0) return;
     this.renderFacts(
       el,
-      'Verlauf',
+      t('syncSettings.history'),
       entries.map((entry) => [describeMoment(entry.time), describeEntry(entry)]),
-      'Die letzten Abgleiche dieses Rechners.',
+      t('syncSettings.historyHint'),
     );
   }
 

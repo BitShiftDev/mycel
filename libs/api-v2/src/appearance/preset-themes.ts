@@ -13,7 +13,7 @@ export interface PresetTheme extends ColorTheme {
 export const PRESET_THEMES: readonly PresetTheme[] = [
   {
     id: 'mycel:meer',
-    name: 'Meer',
+    name: t('appearance.presetNameMeer'),
     desc: t('appearance.presetMeer'),
     light: {
       background: '#fbfdff',
@@ -47,7 +47,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   },
   {
     id: 'mycel:lavendel',
-    name: 'Lavendel',
+    name: t('appearance.presetNameLavendel'),
     desc: t('appearance.presetLavendel'),
     light: {
       background: '#fdfcff',
@@ -81,7 +81,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   },
   {
     id: 'mycel:heide',
-    name: 'Heide',
+    name: t('appearance.presetNameHeide'),
     desc: t('appearance.presetHeide'),
     light: {
       background: '#fffcfd',
@@ -115,7 +115,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   },
   {
     id: 'mycel:pergament',
-    name: 'Pergament',
+    name: t('appearance.presetNamePergament'),
     desc: t('appearance.presetPergament'),
     light: {
       background: '#fbf5e6',
@@ -149,7 +149,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   },
   {
     id: 'mycel:schiefer',
-    name: 'Schiefer',
+    name: t('appearance.presetNameSchiefer'),
     desc: t('appearance.presetSchiefer'),
     light: {
       background: '#ffffff',
@@ -183,7 +183,7 @@ export const PRESET_THEMES: readonly PresetTheme[] = [
   },
   {
     id: 'mycel:kontrast',
-    name: 'Hoher Kontrast',
+    name: t('appearance.presetNameKontrast'),
     desc: t('appearance.presetKontrast'),
     light: {
       background: '#ffffff',

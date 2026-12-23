@@ -75,6 +75,7 @@ const BREAKS_LINKS = /[#^[\]|]/;
 const ARCHIVE = /archiv/i;
 /** „Skript (1).pdf“ ist derselbe Download noch einmal. */
 const DOWNLOAD_COUNTER = /\s*\(\d{1,3}\)$/;
+// check:texts Daten: Wörter in Dateinamen.
 const NO_CLUE = new Set(
   (
     'und oder der die das den dem des ein eine von vom fuer mit zum zur aus auf bei the and for ' +
@@ -507,6 +508,7 @@ function kindByExtension(
 ): MaterialKind | null {
   const same = named.filter(({ file }) => file.extension === extension);
   const most = usualKind(same);
+  // check:texts Daten: ein Dateiname, wie ihn Vorlesungen haben.
   if (hasLesson) return most ?? kindOfName('Vorlesung', extension);
   const all = module.files.filter((file) => file.extension === extension).length;
   const count = same.filter(({ kind }) => kind === most).length;

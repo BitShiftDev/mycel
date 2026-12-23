@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Eine geprüfte Adresse eines Git-Repositorys. */
 export interface RepositoryAddress {
   /** So, wie Git sie bekommt. */
@@ -12,12 +14,12 @@ const SHORT = /^[\w-]+\/[\w.-]+$/;
 const SCP = /^[\w.-]+@[\w.-]+:[^\s:][^\s]*$/;
 const LOCAL = /^(?:\/|[a-z]:[\\/]|\\\\)/i;
 
-const HINT = 'Kopiere sie auf der Seite des Repositorys, etwa https://github.com/name/notizen.';
+const withHint = (problem: string) => new Error(t('git.copyAddress', { problem }));
 
 function gitHub(owner: string, repo: string): RepositoryAddress {
   const name = repo.replace(/\.git$/i, '');
   if (!NAME.test(owner) || !NAME.test(name)) {
-    throw new Error(`Das ist keine Adresse eines Repositorys auf GitHub. ${HINT}`);
+    throw withHint(t('git.notOnGitHub'));
   }
   return { address: `https://github.com/${owner}/${name}.git`, gitHubRepo: `${owner}/${name}` };
 }
@@ -31,8 +33,8 @@ function gitHub(owner: string, repo: string): RepositoryAddress {
  */
 export function parseRepositoryAddress(input: string): RepositoryAddress {
   const text = input.trim();
-  if (text === '') throw new Error(`Die Adresse fehlt. ${HINT}`);
-  const unknown = () => new Error(`Mycel versteht diese Adresse nicht. ${HINT}`);
+  if (text === '') throw withHint(t('git.addressMissing'));
+  const unknown = () => withHint(t('git.addressUnknown'));
   if ([...text].some((char) => char.charCodeAt(0) < 32)) throw unknown();
   if (LOCAL.test(text)) return { address: text, gitHubRepo: null };
   if (SHORT.test(text)) return gitHub(...(text.split('/') as [string, string]));
@@ -47,13 +49,10 @@ export function parseRepositoryAddress(input: string): RepositoryAddress {
     throw unknown();
   }
   if (url.password !== '') {
-    throw new Error(
-      'In der Adresse steht ein Passwort oder Token. Es läge dann lesbar im Vault-Ordner; nimm die ' +
-        'Adresse ohne Zugangsdaten, Mycel meldet sich eigens an.',
-    );
+    throw new Error(t('git.addressHasPassword'));
   }
   if (url.protocol === 'http:') {
-    throw new Error('Diese Adresse überträgt Zugangsdaten offen. Nimm die Adresse mit https://.');
+    throw new Error(t('git.addressInsecure'));
   }
   if (url.protocol === 'file:') return { address: text, gitHubRepo: null };
   if (!['https:', 'ssh:'].includes(url.protocol) || url.hostname === '') throw unknown();

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { HoverParent, PopoverHandle } from './hover-links';
 
 /** Zustand eines Popovers: wartet auf das Erscheinen, ist sichtbar oder ist geschlossen. */
@@ -85,7 +86,7 @@ export class HoverPopover implements HoverParent, PopoverHandle {
     private readonly options: HoverPopoverOptions = {},
   ) {
     const document = targetEl?.ownerDocument ?? options.document;
-    if (!document) throw new Error('HoverPopover braucht ein Ziel-Element oder ein Dokument.');
+    if (!document) throw new Error(t('pluginErrors.hoverNeedsTarget'));
     this.document = document;
     this.onTarget = targetEl !== null;
     this.hoverEl = document.createElement('div');

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   DEFAULT_DOCK_SIZE,
   LayoutDock,
@@ -66,7 +67,7 @@ export interface LayoutJson {
 /** Das gespeicherte Layout ist unbrauchbar; die App beginnt dann mit einem neuen. */
 export class LayoutParseError extends Error {
   constructor(message: string) {
-    super(`Gespeichertes Layout ist ungültig: ${message}`);
+    super(t('internalErrors.layoutInvalid', { reason: message }));
     this.name = 'LayoutParseError';
   }
 }
@@ -99,29 +100,35 @@ function finite(value: unknown): number | null {
  * vertrauen. Leere Tab-Gruppen fallen weg.
  */
 export function parseLayout(json: unknown): ParsedLayout {
-  if (!isObject(json)) throw new LayoutParseError('kein Objekt');
-  if (json['version'] !== 1) throw new LayoutParseError(`Version ${String(json['version'])}`);
+  if (!isObject(json)) throw new LayoutParseError(t('internalErrors.layoutNoObject'));
+  if (json['version'] !== 1)
+    throw new LayoutParseError(
+      t('internalErrors.layoutVersion', { version: String(json['version']) }),
+    );
 
   const ids = new Set<string>();
   const leaves = new Map<string, LayoutLeaf>();
 
   const id = (node: Json): string => {
     const value = node['id'];
-    if (typeof value !== 'string' || value === '') throw new LayoutParseError('ID fehlt');
-    if (ids.has(value)) throw new LayoutParseError(`ID "${value}" doppelt`);
+    if (typeof value !== 'string' || value === '')
+      throw new LayoutParseError(t('internalErrors.layoutIdMissing'));
+    if (ids.has(value))
+      throw new LayoutParseError(t('internalErrors.layoutIdTwice', { id: value }));
     ids.add(value);
     return value;
   };
 
   const children = (node: Json): unknown[] => {
     const value = node['children'];
-    if (!Array.isArray(value)) throw new LayoutParseError('Kinderliste fehlt');
+    if (!Array.isArray(value))
+      throw new LayoutParseError(t('internalErrors.layoutChildrenMissing'));
     return value;
   };
 
   const viewState = (value: unknown): ViewState => {
     if (!isObject(value) || typeof value['type'] !== 'string') {
-      throw new LayoutParseError('View-Zustand ohne Typ');
+      throw new LayoutParseError(t('internalErrors.layoutViewWithoutType'));
     }
     const state = value['state'];
     return {
@@ -135,7 +142,8 @@ export function parseLayout(json: unknown): ParsedLayout {
     const result = new LayoutTabs(id(node), parent);
     result.size = positive(node['size']) ?? 1;
     for (const child of children(node)) {
-      if (!isObject(child) || child['type'] !== 'leaf') throw new LayoutParseError('Tab erwartet');
+      if (!isObject(child) || child['type'] !== 'leaf')
+        throw new LayoutParseError(t('internalErrors.layoutTabExpected'));
       const leaf = new LayoutLeaf(id(child), result, viewState(child['view']));
       const trail = child['trail'];
       if (typeof trail === 'string' && trail !== '') leaf.trail = trail;
@@ -152,14 +160,16 @@ export function parseLayout(json: unknown): ParsedLayout {
 
   const fill = (target: LayoutSplit, node: Json): void => {
     for (const child of children(node)) {
-      if (!isObject(child)) throw new LayoutParseError('Knoten erwartet');
+      if (!isObject(child)) throw new LayoutParseError(t('internalErrors.layoutNodeExpected'));
       let parsed: LayoutSplit | LayoutTabs | null;
       if (child['type'] === 'tabs') {
         parsed = tabs(child, target);
       } else if (child['type'] === 'split') {
         parsed = split(child, target);
       } else {
-        throw new LayoutParseError(`unbekannter Knotentyp "${String(child['type'])}"`);
+        throw new LayoutParseError(
+          t('internalErrors.layoutUnknownNode', { type: String(child['type']) }),
+        );
       }
       if (parsed) target.children.push(parsed);
     }
@@ -167,7 +177,7 @@ export function parseLayout(json: unknown): ParsedLayout {
 
   const direction = (value: unknown): SplitDirection => {
     if (value !== 'vertical' && value !== 'horizontal') {
-      throw new LayoutParseError(`Richtung "${String(value)}"`);
+      throw new LayoutParseError(t('internalErrors.layoutDirection', { direction: String(value) }));
     }
     return value;
   };
@@ -180,7 +190,8 @@ export function parseLayout(json: unknown): ParsedLayout {
   };
 
   const dock = (value: unknown, side: 'left' | 'right'): LayoutDock => {
-    if (!isObject(value) || value['type'] !== 'dock') throw new LayoutParseError(`Seite ${side}`);
+    if (!isObject(value) || value['type'] !== 'dock')
+      throw new LayoutParseError(t('internalErrors.layoutSide', { side }));
     const size = value['size'];
     const result = new LayoutDock(
       id(value),
@@ -194,7 +205,7 @@ export function parseLayout(json: unknown): ParsedLayout {
 
   const mainJson = json['main'];
   if (!isObject(mainJson) || mainJson['type'] !== 'split') {
-    throw new LayoutParseError('Hauptbereich fehlt');
+    throw new LayoutParseError(t('internalErrors.layoutMainMissing'));
   }
   const main = split(mainJson, null) as LayoutSplit;
   const left = dock(json['left'], 'left');

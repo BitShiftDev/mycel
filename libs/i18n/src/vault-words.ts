@@ -65,6 +65,12 @@ export const VAULT_WORDS: Readonly<Record<Language, VaultWords>> = {
   },
 };
 
+/**
+ * Steht im Namen von Konfliktkopien: „Notiz (Konflikt, Laptop, 2026-12-22).md“. In jeder Sprache
+ * gleich, damit auch ältere Versionen von Mycel auf anderen Geräten die Kopien erkennen.
+ */
+export const CONFLICT_WORD = 'Konflikt';
+
 /** Wörter für das, was im Vault neu entsteht: in der Sprache der Oberfläche. */
 export function newVaultWords(): VaultWords {
   return VAULT_WORDS[currentLanguage()];

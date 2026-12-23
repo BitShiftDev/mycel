@@ -1,4 +1,5 @@
-import { SYNC_OFFLINE, type GitHubDeviceCode } from '@mycel/core';
+import { t } from '@mycel/i18n';
+import { offlineMessage, type GitHubDeviceCode } from '@mycel/core';
 import type { MainFetch } from '../http/http-ipc';
 import type { SecretStore } from '../secrets/secret-store';
 import type { GitHubApp } from './github-app';
@@ -12,10 +13,6 @@ const STORE_ID = 'login';
 
 /** So lange vor dem Ablauf holt Mycel ein neues Token. */
 const RENEW_BEFORE_MS = 10 * 60_000;
-
-const SIGN_IN_AGAIN =
-  'Deine Anmeldung bei GitHub fehlt oder ist abgelaufen. Melde dich unter „Einstellungen → ' +
-  'Synchronisierung“ neu an.';
 
 interface Tokens {
   readonly access: string;
@@ -138,14 +135,14 @@ export class GitHubLogin {
             intervalMs += 5000;
             break;
           case 'access_denied':
-            throw new Error('Du hast die Anmeldung auf GitHub abgebrochen.');
+            throw new Error(t('git.signInCancelled'));
           case 'expired_token':
-            throw new Error('Der Code ist abgelaufen. Fordere einen neuen an.');
+            throw new Error(t('git.codeExpired'));
           default:
             throw this.failure(answer);
         }
       }
-      throw new Error('Der Code ist abgelaufen. Fordere einen neuen an.');
+      throw new Error(t('git.codeExpired'));
     } finally {
       if (this.pending === pending) this.pending = null;
     }
@@ -165,7 +162,7 @@ export class GitHubLogin {
   /** Ein gültiges Token, notfalls ein frisches. */
   async token(): Promise<string> {
     const tokens = await this.load();
-    if (!tokens) throw new Error(SIGN_IN_AGAIN);
+    if (!tokens) throw new Error(t('git.signInAgain'));
     if (tokens.expiresAt === null || tokens.expiresAt - this.now() > RENEW_BEFORE_MS) {
       return tokens.access;
     }
@@ -181,12 +178,12 @@ export class GitHubLogin {
         refresh_token: tokens.refresh,
       });
       // Inzwischen abgemeldet: Das neue Token darf die Anmeldung nicht zurückbringen.
-      if (this.tokens !== tokens) throw new Error(SIGN_IN_AGAIN);
+      if (this.tokens !== tokens) throw new Error(t('git.signInAgain'));
       if (typeof answer['access_token'] === 'string') return this.keep(answer);
       if (answer['error'] !== 'bad_refresh_token') throw this.failure(answer);
     }
     await this.logout();
-    throw new Error(SIGN_IN_AGAIN);
+    throw new Error(t('git.signInAgain'));
   }
 
   private async keep(answer: Record<string, unknown>): Promise<string> {
@@ -220,7 +217,7 @@ export class GitHubLogin {
     fields: Readonly<Record<string, string>>,
   ): Promise<Record<string, unknown>> {
     const { app } = this.options;
-    if (!app) throw new Error('Diese Fassung von Mycel kann sich nicht bei GitHub anmelden.');
+    if (!app) throw new Error(t('git.signInUnavailable'));
     let response: Response;
     try {
       response = await this.options.fetch(url, {
@@ -232,16 +229,16 @@ export class GitHubLogin {
         body: new URLSearchParams({ client_id: app.clientId, ...fields }).toString(),
       });
     } catch (error) {
-      throw new Error(SYNC_OFFLINE, { cause: error });
+      throw new Error(offlineMessage(), { cause: error });
     }
     const answer: unknown = await response.json().catch(() => null);
     if (typeof answer === 'object' && answer !== null) return answer as Record<string, unknown>;
-    throw new Error(`GitHub antwortet gerade nicht richtig (Status ${response.status}).`);
+    throw new Error(t('git.gitHubTrouble', { status: response.status }));
   }
 
   private failure(answer: Record<string, unknown>): Error {
-    const reason = answer['error_description'] ?? answer['error'] ?? 'unbekannter Fehler';
-    return new Error(`Die Anmeldung bei GitHub ist gescheitert: ${String(reason)}`);
+    const reason = answer['error_description'] ?? answer['error'] ?? t('common.unknownError');
+    return new Error(t('git.signInFailed', { reason: String(reason) }));
   }
 }
 

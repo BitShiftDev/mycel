@@ -1,6 +1,7 @@
+import { t } from '@mycel/i18n';
 import {
   conflictPath,
-  SYNC_STALE_LOCK,
+  staleLockMessage,
   type SyncApplied,
   type SyncConflict,
   type SyncPrepared,
@@ -134,10 +135,7 @@ export class GitSync implements VaultSyncTransport {
       if (target === null || target === local) return { changes: [], conflicts: [] };
       const head = await this.git.text(['symbolic-ref', '--short', 'HEAD']);
       if (head !== place.branch || (await commitAt(this.git, 'HEAD')) !== local) {
-        throw new Error(
-          'Während des Abgleichs hat ein anderes Programm im Repository gearbeitet. ' +
-            'Es ist nichts verloren, synchronisiere einfach noch einmal.',
-        );
+        throw new Error(t('git.changedMeanwhile'));
       }
       const applied = await this.updateFolder(place, local, target);
       const note = 'mycel: Sync';
@@ -192,12 +190,12 @@ export class GitSync implements VaultSyncTransport {
   }
 
   private requirePrepared(): Prepared {
-    if (!this.prepared) throw new Error('Der Abgleich ist nicht vorbereitet.');
+    if (!this.prepared) throw new Error(t('git.notPrepared'));
     return this.prepared;
   }
 
   private async exclusive<T>(task: () => Promise<T>): Promise<T> {
-    if (this.isBusy) throw new Error('Dieser Vault wird schon synchronisiert.');
+    if (this.isBusy) throw new Error(t('git.alreadyRunning'));
     this.isBusy = true;
     try {
       return await task();
@@ -205,7 +203,7 @@ export class GitSync implements VaultSyncTransport {
       if (!isLockError(error) || (await staleLocks(this.git, this.options.root)).length === 0) {
         throw error;
       }
-      throw new GitError(SYNC_STALE_LOCK, error.output);
+      throw new GitError(staleLockMessage(), error.output);
     } finally {
       this.isBusy = false;
     }
@@ -225,18 +223,12 @@ export class GitSync implements VaultSyncTransport {
     ];
     for (const [name, label] of running) {
       if (await entryAt(path.join(place.gitDir, name))) {
-        throw new Error(
-          `Im Repository läuft noch ein ${label}. Schließe ihn im Terminal ab oder brich ihn ab, ` +
-            'dann kann Mycel synchronisieren.',
-        );
+        throw new Error(t('git.unfinished', { operation: label }));
       }
     }
     const partly = await this.partlyStaged();
     if (partly !== null) {
-      throw new Error(
-        `Für „${partly}“ ist in Git ein anderer Stand vorgemerkt als im Ordner. Committe ihn oder ` +
-          'nimm die Vormerkung mit „git reset“ zurück, sonst ginge er verloren.',
-      );
+      throw new Error(t('git.partlyStaged', { file: partly }));
     }
   }
 
@@ -313,7 +305,7 @@ export class GitSync implements VaultSyncTransport {
     if (changed.length === 0) return { saved: 0, skipped };
     try {
       await git.run(['commit', '--quiet', '--file=-'], {
-        input: this.commitMessage(`Sync von ${this.device}`),
+        input: this.commitMessage(t('git.commit', { device: this.device })),
         env: await this.identity(),
       });
     } catch (error) {
@@ -334,7 +326,7 @@ export class GitSync implements VaultSyncTransport {
     if (missing.length === 0) return;
     await mkdir(path.dirname(file), { recursive: true });
     const start = current === '' || current.endsWith('\n') ? '' : '\n';
-    await appendFile(file, `${start}# Mycel: nur für dieses Gerät\n${missing.join('\n')}\n`);
+    await appendFile(file, `${start}# ${t('git.onlyThisDevice')}\n${missing.join('\n')}\n`);
   }
 
   private commitMessage(subject: string): string {
@@ -401,7 +393,7 @@ export class GitSync implements VaultSyncTransport {
     const target = await this.git.text(
       ['commit-tree', tree, '-p', local, '-p', remote, '-F', '-'],
       {
-        input: this.commitMessage(`Sync von ${this.device}: zusammengeführt`),
+        input: this.commitMessage(t('git.mergeCommit', { device: this.device })),
         env: await this.identity(),
       },
     );
@@ -463,10 +455,7 @@ export class GitSync implements VaultSyncTransport {
       }
       if (isDeviceOnly(file)) continue;
       if (mine.mode === SUBMODULE_MODE || theirs.mode === SUBMODULE_MODE) {
-        throw new Error(
-          `„${file}“ ist ein eigenes Git-Repository und auf beiden Geräten verschieden. Mycel ` +
-            'kann das nicht zusammenführen; löse es im Terminal mit „git merge“.',
-        );
+        throw new Error(t('git.nestedRepository', { file }));
       }
       const isPlain = FILE_MODE.test(mine.mode) && FILE_MODE.test(theirs.mode);
       const outcome = isPlain
@@ -506,7 +495,7 @@ export class GitSync implements VaultSyncTransport {
     // Unter diesem Pfad kennt die andere Seite die Datei nicht, wenn sie hier verschoben wurde.
     const found = (await ask(['--', `:(top,literal)${file}`])) || (await ask([]));
     const [device = '', author = ''] = found.split('\0');
-    return device.trim() || author.trim() || 'anderes Gerät';
+    return device.trim() || author.trim() || t('git.otherDevice');
   }
 
   private async freeName(
@@ -587,10 +576,7 @@ export class GitSync implements VaultSyncTransport {
         } catch (error) {
           console.error(`Sync: „${change.path}“ nicht übernommen:`, error);
           const reason = error instanceof Error ? error.message : String(error);
-          throw new Error(
-            `„${change.path}“ ließ sich nicht übernehmen (${reason}). Vielleicht ist die Datei in ` +
-              'einem anderen Programm offen. Der nächste Abgleich macht dort weiter.',
-          );
+          throw new Error(t('git.fileNotTaken', { file: change.path, reason }));
         }
       }
       return outcome;
@@ -678,7 +664,7 @@ export class GitSync implements VaultSyncTransport {
   ): Promise<void> {
     const { root } = this.options;
     const target = path.join(root, change.path);
-    if (current.isDirectory()) throw new Error('An dieser Stelle liegt ein Ordner.');
+    if (current.isDirectory()) throw new Error(t('git.folderInTheWay'));
     const isPlain = current.isFile() && FILE_MODE.test(change.newMode);
     const mine = isPlain ? await readFile(target) : null;
     const theirs = isPlain ? await readFile(source) : null;

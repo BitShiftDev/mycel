@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Workbench } from '@mycel/api-v2';
 import type { App } from './app';
 
@@ -52,7 +53,7 @@ export function bindWorkbench(app: App, workbench: Workbench): void {
 /** Die Workbench hinter einem `App`-Objekt; nicht Teil der Plugin-API. */
 export function workbenchOf(app: App): Workbench {
   const workbench = workbenches.get(app);
-  if (!workbench) throw new Error('Unbekanntes App-Objekt: nicht von Mycel erzeugt.');
+  if (!workbench) throw new Error(t('pluginErrors.unknownApp'));
   return workbench;
 }
 
@@ -61,6 +62,6 @@ export function workbenchOf(app: App): Workbench {
  * `setIcon()`; es gibt je Renderer genau eine App.
  */
 export function currentWorkbench(): Workbench {
-  if (!current) throw new Error('Mycel ist noch nicht gestartet: es gibt kein App-Objekt.');
+  if (!current) throw new Error(t('pluginErrors.notStarted'));
   return current;
 }

@@ -1,0 +1,35 @@
+import type { de } from '../de';
+import type { TranslationOf } from '../translator';
+
+export const pluginErrors: TranslationOf<typeof de>['pluginErrors'] = {
+  notSupported: 'Mycel does not support "{{symbol}}" yet.',
+  inLayoutSplits: '{{symbol}} in the splits of the layout',
+  unknownApp: 'Unknown App object: not created by Mycel.',
+  notStarted: 'Mycel has not started yet: there is no App object.',
+  needsVault: 'This function needs an open vault; the app does not have one yet.',
+  needsDesktop: 'Opening files in the system only works in the desktop app with an open vault.',
+  bookmarksNotLoaded: 'The bookmarks of this vault are not loaded yet.',
+  readingViewNotReady: 'The reading view is not ready yet: no vault is open.',
+  requestFailed: 'Request to {{url}} failed, status {{status}}',
+  invalidSecretId:
+    'Invalid ID "{{id}}" for a secret: only a–z, 0–9 and single hyphens are allowed.',
+  unknownEditorCommand: 'Unknown editor command “{{command}}”.',
+  unknownFormatting: 'Unknown formatting “{{type}}”.',
+  needsNew: 'The class "{{name}}" can only be created with "new".',
+  constructorNotRun: '{{name}} has no state: its constructor did not run.',
+  popoverNotReady: 'PopoverSuggest has no popover: its constructor did not run.',
+  fileWithoutVault: 'This file does not belong to a vault of Mycel.',
+  unknownFile: 'Unknown file: not obtained from Mycel’s vault.',
+  unknownVault: 'This vault does not belong to Mycel.',
+  notAFile: '"{{path}}" is not a file.',
+  layoutUnusable: 'The layout is unusable: the main area “main” is missing.',
+  unknownLeaf: 'Unknown tab: not obtained from Mycel’s workspace.',
+  leafOfOtherWorkspace: 'Unknown tab: not obtained from this workspace.',
+  audioRecording: 'Audio recording',
+  leafMissing: 'The tab is missing from the workspace.',
+  unknownMarkdownView: 'Unknown MarkdownView: not opened by Mycel.',
+  markdownViewByPlugin: 'Plugins cannot create a MarkdownView; Mycel opens it for notes.',
+  splitWithoutWindow: 'This split does not belong to a window.',
+  tabsWithoutWindow: 'This tab group does not belong to a window.',
+  hoverNeedsTarget: 'HoverPopover needs a target element or a document.',
+};

@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Parameter für {@link requestUrl}, wie `RequestUrlParam` in `obsidian.d.ts`. */
 export interface RequestUrlParam {
   url: string;
@@ -69,7 +71,7 @@ export class RequestUrlError extends Error {
     readonly text: string,
     url: string,
   ) {
-    super(`Anfrage an ${url} fehlgeschlagen, Status ${status}`);
+    super(t('pluginErrors.requestFailed', { url, status }));
     this.name = 'RequestUrlError';
   }
 }

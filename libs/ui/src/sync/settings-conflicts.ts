@@ -1,3 +1,4 @@
+import { textComparer } from '@mycel/i18n';
 import {
   parseConflictPath,
   VaultFile,
@@ -40,7 +41,8 @@ export async function settingsConflicts(adapter: VaultAdapter): Promise<OpenConf
     );
   };
   await Promise.all(SETTINGS_FOLDERS.map(visit));
-  return conflicts.sort((a, b) => a.copy.path.localeCompare(b.copy.path, 'de'));
+  const compare = textComparer();
+  return conflicts.sort((a, b) => compare(a.copy.path, b.copy.path));
 }
 
 function isSame(a: ArrayBuffer, b: ArrayBuffer): boolean {

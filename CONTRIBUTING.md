@@ -123,9 +123,9 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   steht im Namen des Workers (`app/index-worker.ts`); der Graph-Worker hat keine Texte.
 - **Kommentare und Meldungen, die nur in der Konsole stehen**, bleiben deutsch.
 
-`npm run check:texts` zählt die Texte, die noch fest im Code stehen, und vergleicht sie je Datei mit
-`tools/texts-baseline.json`. Die Zahl darf nur sinken, neue Dateien beginnen bei null. Wer Texte
-umzieht, hält den neuen Stand mit `npm run texts:update` fest.
+`npm run check:texts` schlägt fehl, sobald ein deutscher Text fest im Code steht. Es erkennt sie an
+Umlauten und häufigen Wörtern, also nicht jeden. Sind die Wörter Daten, etwa zum Erkennen von
+Dateinamen, steht vor der Anweisung ein Kommentar `// check:texts Daten:` mit dem Grund.
 
 Eine Sprachwahl gibt es erst, wenn alles übersetzt ist. Zum Testen startet Mycel mit
 `MYCEL_LANGUAGE=en npm run dev` auf Englisch.

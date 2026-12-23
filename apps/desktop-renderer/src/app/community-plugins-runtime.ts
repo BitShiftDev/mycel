@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   SHARED_EDITOR_MODULES,
   type Disposable,
@@ -108,8 +109,8 @@ function reportSlowLoad({ name, state }: SlowLoadEvent): void {
   if (state === 'loaded') return;
   new Notice(
     state === 'waiting'
-      ? `„${name}“ braucht länger als ${LOAD_WAIT_MS / 1000} Sekunden zum Starten. Die übrigen Plugins laden weiter; deaktivieren lässt es sich unter Einstellungen → Community-Plugins.`
-      : `„${name}“ ließ sich nicht laden. Details unter Einstellungen → Community-Plugins.`,
+      ? t('communityPlugins.slow', { name, seconds: LOAD_WAIT_MS / 1000 })
+      : t('communityPlugins.failed', { name }),
     FAILURE_NOTICE_MS,
   );
 }
@@ -141,7 +142,7 @@ async function loadPlugins(
   // Vor den Plugins: `getSecret` antwortet sofort, auch schon in `onload()`.
   await secrets.load().catch((error: unknown) => {
     console.error('Geheimnisse der Plugins konnten nicht geladen werden:', error);
-    new Notice('Die gespeicherten Geheimnisse der Plugins ließen sich nicht lesen.');
+    new Notice(t('communityPlugins.secretsUnreadable'));
   });
   await plugins.start();
   // Plugins, die beim Start geladen wurden, erfahren danach vom fertigen Layout
@@ -160,10 +161,7 @@ async function loadPlugins(
 
   const failures = plugins.failures();
   if (failures.length > 0) {
-    new Notice(
-      `${failures.length === 1 ? 'Ein Community-Plugin konnte' : `${failures.length} Community-Plugins konnten`} nicht geladen werden. Details unter Einstellungen → Community-Plugins.`,
-      FAILURE_NOTICE_MS,
-    );
+    new Notice(t('communityPlugins.someFailed', { count: failures.length }), FAILURE_NOTICE_MS);
   }
   const missing = plugins.missingSymbols();
   if (missing.length > 0) {

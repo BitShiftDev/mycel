@@ -14,6 +14,9 @@ import { colors } from './colors';
 import { commandPalette } from './command-palette';
 import { commands } from './commands';
 import { common } from './common';
+import { communityPlugins } from './community-plugins';
+import { conflicts } from './conflicts';
+import { corePlugins } from './core-plugins';
 import { dailyNotes } from './daily-notes';
 import { days } from './days';
 import { dialogs } from './dialogs';
@@ -28,10 +31,13 @@ import { fileTree } from './file-tree';
 import { files } from './files';
 import { find } from './find';
 import { folderPage } from './folder-page';
+import { git } from './git';
 import { graph } from './graph';
 import { hotkeys } from './hotkeys';
 import { imageViewer } from './image-viewer';
 import { inbox } from './inbox';
+import { internalErrors } from './internal-errors';
+import { issueReport } from './issue-report';
 import { keys } from './keys';
 import { lessons } from './lessons';
 import { links } from './links';
@@ -44,6 +50,8 @@ import { outline } from './outline';
 import { pagePreview } from './page-preview';
 import { panes } from './panes';
 import { pdf } from './pdf';
+import { pluginErrors } from './plugin-errors';
+import { pluginLoading } from './plugin-loading';
 import { pluginUi } from './plugin-ui';
 import { print } from './print';
 import { properties } from './properties';
@@ -57,11 +65,14 @@ import { study } from './study';
 import { subjects } from './subjects';
 import { switcher } from './switcher';
 import { sync } from './sync';
+import { syncSettings } from './sync-settings';
+import { syncSetup } from './sync-setup';
 import { table } from './table';
 import { tabs } from './tabs';
 import { taskSettings } from './task-settings';
 import { templates } from './templates';
 import { today } from './today';
+import { updates } from './updates';
 import { views } from './views';
 import { welcome } from './welcome';
 import { wordCount } from './word-count';
@@ -80,11 +91,14 @@ export const de = {
   calendarErrors,
   canvas,
   colorRoles,
-  colorThemes,
   colors,
+  colorThemes,
   commandPalette,
   commands,
   common,
+  communityPlugins,
+  conflicts,
+  corePlugins,
   dailyNotes,
   days,
   dialogs,
@@ -95,14 +109,17 @@ export const de = {
   eventForm,
   fileActions,
   fileRecovery,
-  fileTree,
   files,
+  fileTree,
   find,
   folderPage,
+  git,
   graph,
   hotkeys,
   imageViewer,
   inbox,
+  internalErrors,
+  issueReport,
   keys,
   lessons,
   links,
@@ -115,6 +132,8 @@ export const de = {
   pagePreview,
   panes,
   pdf,
+  pluginErrors,
+  pluginLoading,
   pluginUi,
   print,
   properties,
@@ -128,11 +147,14 @@ export const de = {
   subjects,
   switcher,
   sync,
+  syncSettings,
+  syncSetup,
   table,
   tabs,
   taskSettings,
   templates,
   today,
+  updates,
   views,
   welcome,
   wordCount,

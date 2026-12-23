@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Emitter, type Unsubscribe } from '../events/emitter';
 import { normalizePath } from '../vault/normalize-path';
 import type { VaultAdapter } from '../vault/vault-adapter';
@@ -394,7 +395,7 @@ export class VaultConfig {
    */
   updatePluginOptions(id: string, patch: Record<string, unknown>): Promise<void> {
     if (!this.pluginIds.includes(id)) {
-      return Promise.reject(new Error(`Kern-Plugin "${id}" hat keine Einstellungsdatei.`));
+      return Promise.reject(new Error(t('internalErrors.noSettingsFile', { id })));
     }
     const files = this.pluginFiles.get(id) ?? EMPTY_PLUGIN_FILES;
     const before = JSON.stringify(this.pluginOptions(id));

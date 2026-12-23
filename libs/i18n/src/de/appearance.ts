@@ -76,6 +76,12 @@ export const appearance = {
   presetPergament: 'Sepia, angenehm für lange Texte',
   presetSchiefer: 'Neutrales Grau, zurückhaltend',
   presetKontrast: 'Schwarz auf Weiß und Weiß auf Schwarz',
+  presetNameMeer: 'Meer',
+  presetNameLavendel: 'Lavendel',
+  presetNameHeide: 'Heide',
+  presetNamePergament: 'Pergament',
+  presetNameSchiefer: 'Schiefer',
+  presetNameKontrast: 'Hoher Kontrast',
   copyOf: '{{name}} (Kopie)',
   snippets: 'CSS-Snippets',
 } as const;

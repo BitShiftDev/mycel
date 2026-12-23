@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   parseRepositoryAddress,
   type RepositoryAddress,
@@ -79,7 +80,7 @@ export class GitSetup {
   async connect(input: string): Promise<void> {
     const { address } = parseRepositoryAddress(input);
     const { checked, git } = this;
-    if (checked?.address !== address) throw new Error('Diese Adresse ist noch nicht geprüft.');
+    if (checked?.address !== address) throw new Error(t('git.addressUnchecked'));
     await this.checkFolder();
     if (!(await this.hasRepository())) {
       await git.run(['init', '--quiet', `--initial-branch=${checked.branch ?? 'main'}`]);
@@ -88,10 +89,7 @@ export class GitSetup {
       okCodes: [0, 1],
     });
     if (branch === '') {
-      throw new Error(
-        'Im Repository ist gerade kein Branch aktiv, sondern ein einzelner Commit. Wechsle zuerst ' +
-          'mit „git switch“ auf deinen Branch.',
-      );
+      throw new Error(t('git.noBranch'));
     }
     const head = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [0, 1] });
     if (head.code === 1 && checked.branch !== null && checked.branch !== branch) {
@@ -148,7 +146,7 @@ export class GitSetup {
   private async checkFolder(): Promise<void> {
     if (await this.hasRepository()) {
       if ((await this.git.text(['remote'])) === '') return;
-      throw new Error('Dieser Vault ist schon mit einem Repository verbunden.');
+      throw new Error(t('git.alreadyConnected'));
     }
     try {
       await this.git.run(['rev-parse', '--git-dir']);
@@ -156,10 +154,7 @@ export class GitSetup {
       if (error instanceof GitError && /not a git repository/i.test(error.output)) return;
       throw error;
     }
-    throw new Error(
-      'Dieser Vault liegt in einem Ordner, der selbst ein Git-Repository ist. Mycel synchronisiert ' +
-        'nur ganze Repositorys; öffne den obersten Ordner als Vault oder verschiebe diesen.',
-    );
+    throw new Error(t('git.insideRepository'));
   }
 
   private setting(key: string): Promise<string> {

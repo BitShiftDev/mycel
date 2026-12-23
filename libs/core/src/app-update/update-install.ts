@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { PROJECT_URL } from '../app-info/app-info';
 
 /**
@@ -73,7 +74,8 @@ function recordOf(value: unknown): Record<string, unknown> {
 export function parseUpdateInstallError(value: unknown): UpdateInstallError | null {
   const record = recordOf(value);
   const code = ERROR_CODES.find((candidate) => candidate === record['code']);
-  const text = (key: string) => (typeof record[key] === 'string' ? record[key] : 'unbekannt');
+  const text = (key: string) =>
+    typeof record[key] === 'string' ? record[key] : t('about.unknown');
   switch (code) {
     case undefined:
       return null;
@@ -143,22 +145,22 @@ export function releasePageUrl(version: string): string {
 export function describeUpdateInstallError(error: UpdateInstallError): string {
   switch (error.code) {
     case 'forged':
-      return 'Das Update ist nicht echt oder beschädigt und wurde nicht installiert.';
+      return t('updates.forged');
     case 'check':
-      return 'Mycel konnte die neue Version vor dem Laden nicht prüfen.';
+      return t('updates.notVerified');
     case 'gone':
-      return 'Die neue Version gibt es auf GitHub nicht mehr. Mycel wartet auf die nächste.';
+      return t('updates.gone');
     case 'network':
-      return `Der Download ist abgebrochen (${error.message}). Prüfe die Internetverbindung und versuche es noch einmal.`;
+      return t('updates.downloadBroken', { reason: error.message });
     case 'disk-full':
-      return `Für das Update fehlt Speicherplatz, gebraucht werden ${formatMegabytes(error.needed)}. Schaffe Platz und versuche es noch einmal.`;
+      return t('updates.diskFull', { size: formatMegabytes(error.needed) });
     case 'not-writable':
-      return `Mycel darf in den Ordner ${error.folder} nicht schreiben. Lade die neue Version von der Seite des Release.`;
+      return t('updates.notWritable', { folder: error.folder });
     case 'blocked':
-      return 'Windows hat den Installer nicht gestartet, etwa wegen Smart App Control oder eines Virenschutzes. Lade die neue Version von der Seite des Release.';
+      return t('updates.blocked');
     case 'interrupted':
-      return 'Der Installer ist nicht fertig geworden. Versuche es noch einmal oder lade die neue Version von der Seite des Release.';
+      return t('updates.interrupted');
     case 'unexpected':
-      return `Das Update ist gescheitert: ${error.message}`;
+      return t('updates.failed', { reason: error.message });
   }
 }

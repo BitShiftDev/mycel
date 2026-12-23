@@ -1,4 +1,4 @@
-import { t } from '@mycel/i18n';
+import { formatDate, t } from '@mycel/i18n';
 import { describeError } from '@mycel/core';
 import {
   addButton,
@@ -8,7 +8,6 @@ import {
   type SavedWorkspaces,
   type Workbench,
 } from '@mycel/api-v2';
-import moment from 'moment';
 
 /** Was der Dialog auslöst; das Plugin führt es aus und bietet Rückgängig an. */
 export interface WorkspaceActions {
@@ -30,11 +29,10 @@ export function savedTabCount(layout: unknown): number {
 }
 
 function description(entry: SavedWorkspace): string {
-  const tabs = savedTabCount(entry.layout);
-  const saved = entry.savedAt
-    ? `, gespeichert am ${moment(entry.savedAt).format('DD.MM.YYYY, HH:mm')}`
-    : '';
-  return `${tabs === 1 ? '1 Tab' : `${tabs} Tabs`}${saved}`;
+  const tabs = t('workspaces.tabs', { count: savedTabCount(entry.layout) });
+  if (!entry.savedAt) return tabs;
+  const date = formatDate(entry.savedAt, { dateStyle: 'medium', timeStyle: 'short' });
+  return t('workspaces.tabsSaved', { tabs, date });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { LayoutJson } from '@mycel/api-v2';
 
 type Json = Record<string, unknown>;
@@ -101,7 +102,7 @@ function boundsOf(window: Json): Json {
  */
 export function layoutFromPlugin(layout: unknown, current: LayoutJson): unknown {
   if (!isObject(layout) || !isObject(layout['main'])) {
-    throw new Error('Das Layout ist unbrauchbar: Der Hauptbereich „main“ fehlt.');
+    throw new Error(t('pluginErrors.layoutUnusable'));
   }
   return {
     version: 1,

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { VaultFile, VaultFolder, type VaultEntry, type VaultFileStat } from '@mycel/api-v2';
 import type { Vault } from './vault';
 
@@ -23,7 +24,7 @@ const EMPTY_STAT: VaultFileStat = Object.freeze({ ctime: 0, mtime: 0, size: 0 })
 export abstract class TAbstractFile {
   get vault(): Vault {
     const link = links.get(this);
-    if (!link) throw new Error('Diese Datei gehört zu keinem Vault von Mycel.');
+    if (!link) throw new Error(t('pluginErrors.fileWithoutVault'));
     return link.vault;
   }
 
@@ -105,6 +106,6 @@ export function entryOf(file: TFolder): VaultFolder;
 export function entryOf(file: TAbstractFile): VaultEntry;
 export function entryOf(file: TAbstractFile): VaultEntry {
   const entry = file instanceof TAbstractFile ? links.get(file)?.entry : undefined;
-  if (!entry) throw new Error('Unbekannte Datei: nicht über den Vault von Mycel erhalten.');
+  if (!entry) throw new Error(t('pluginErrors.unknownFile'));
   return entry;
 }

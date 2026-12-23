@@ -1,7 +1,7 @@
 import { isOfflineError } from '@mycel/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findGit, Git } from './git';
-import { describeGitFailure, GIT_MISSING, GitError } from './git-errors';
+import { describeGitFailure, gitMissing, GitError } from './git-errors';
 
 describe('findGit', () => {
   const git = 'C:\\Program Files\\Git\\cmd\\git.exe';
@@ -17,7 +17,7 @@ describe('findGit', () => {
 
   it('kennt den üblichen Ort und sagt, wenn Git fehlt', () => {
     expect(findGit('win32', {}, (file) => file === git)).toBe(git);
-    expect(() => findGit('win32', { PATH: 'C:\\Tools' }, () => false)).toThrow(GIT_MISSING);
+    expect(() => findGit('win32', { PATH: 'C:\\Tools' }, () => false)).toThrow(gitMissing());
     expect(findGit('linux', {})).toBe('git');
   });
 });

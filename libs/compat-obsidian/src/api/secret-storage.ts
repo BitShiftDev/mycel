@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { isSecretId } from '@mycel/api-v2';
 import { Events } from './events';
 
@@ -37,9 +38,7 @@ export class SecretStorage extends Events {
   /** @throws wenn die ID nicht aus Kleinbuchstaben, Ziffern und Bindestrichen besteht. */
   setSecret(id: string, secret: string): void {
     if (!isSecretId(id)) {
-      throw new Error(
-        `Ungültige ID "${id}" für ein Geheimnis: erlaubt sind a–z, 0–9 und einzelne Bindestriche.`,
-      );
+      throw new Error(t('pluginErrors.invalidSecretId', { id }));
     }
     this.#backend.set(id, secret);
     this.trigger('change', id);

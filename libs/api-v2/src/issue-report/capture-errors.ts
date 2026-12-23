@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { formatLogArguments, type ErrorLog } from '@mycel/core';
 import { toDisposable, type Disposable } from '../lifecycle/disposable';
 
@@ -32,7 +33,7 @@ export function captureErrors(window: ErrorSourceWindow, log: ErrorLog): Disposa
     if (event.defaultPrevented) return;
     const reason = reasonOf(event);
     remember(reason);
-    const prefix = event.type === 'unhandledrejection' ? 'Nicht abgefangen (Promise):' : '';
+    const prefix = event.type === 'unhandledrejection' ? t('issueReport.uncaught') : '';
     log.add(formatLogArguments(prefix ? [prefix, reason] : [reason]));
   };
   window.addEventListener('error', onEvent);

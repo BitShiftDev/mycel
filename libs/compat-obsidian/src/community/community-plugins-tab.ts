@@ -82,14 +82,12 @@ export class CommunityPluginsTab implements SettingTabContribution {
     listEl.replaceChildren();
 
     new Setting(modeEl)
-      .setName('Eingeschränkter Modus')
-      .setDesc(
-        'Ist er an, lädt Mycel keine Community-Plugins. Plugins laufen sonst mit vollem Zugriff auf Dateien, Netzwerk und andere Programme.',
-      )
+      .setName(t('communityPlugins.restricted'))
+      .setDesc(t('communityPlugins.restrictedHint'))
       .addToggle((toggle) =>
         toggle
           .setValue(plugins.restricted)
-          .setTooltip('Eingeschränkter Modus')
+          .setTooltip(t('communityPlugins.restricted'))
           .onChange(async (restricted) => {
             if (!restricted && !(await this.confirmTrust())) {
               toggle.setValue(true);
@@ -101,17 +99,21 @@ export class CommunityPluginsTab implements SettingTabContribution {
 
     const installed = plugins.plugins();
     const heading = new Setting(listEl)
-      .setName('Installierte Plugins')
+      .setName(t('communityPlugins.installed'))
       .setDesc(
         installed.length === 0
-          ? 'Im Ordner .obsidian/plugins liegen keine Plugins.'
-          : `${installed.length} im Ordner .obsidian/plugins`,
+          ? t('communityPlugins.noneInstalled')
+          : t('communityPlugins.installedCount', { count: installed.length }),
       )
       .setHeading();
     if (plugins.canInstall && installed.some((plugin) => plugin.source !== null)) {
       heading.addButton((button) =>
         button
-          .setButtonText(plugins.checkingUpdates ? 'Sucht …' : 'Nach Updates suchen')
+          .setButtonText(
+            plugins.checkingUpdates
+              ? t('communityPlugins.searching')
+              : t('communityPlugins.checkForUpdates'),
+          )
           .setDisabled(plugins.checkingUpdates)
           .onClick(() => void plugins.checkForUpdates()),
       );
@@ -119,7 +121,7 @@ export class CommunityPluginsTab implements SettingTabContribution {
     heading.addExtraButton((button) =>
       button
         .setIcon('refresh-cw')
-        .setTooltip('Neu einlesen')
+        .setTooltip(t('communityPlugins.reload'))
         .onClick(() => void plugins.refresh()),
     );
 
@@ -128,10 +130,8 @@ export class CommunityPluginsTab implements SettingTabContribution {
     const missing = plugins.missingSymbols();
     if (missing.length > 0) {
       new Setting(listEl)
-        .setName('Fehlende Schnittstellen')
-        .setDesc(
-          `Plugins haben diese Teile der Plugin-API abgefragt, die Mycel noch nicht kennt: ${missing.join(', ')}`,
-        )
+        .setName(t('communityPlugins.missingApi'))
+        .setDesc(t('communityPlugins.missingApiHint', { names: missing.join(', ') }))
         .setClass('mycel-missing-symbols');
     }
   }
@@ -143,21 +143,19 @@ export class CommunityPluginsTab implements SettingTabContribution {
     let text: TextComponent | null = null;
     let button: ButtonComponent | null = null;
     const setting = new Setting(this.installEl)
-      .setName('Plugin von GitHub installieren')
-      .setDesc(
-        'Aus dem neuesten Release eines Repos: owner/repo oder die Adresse auf github.com. Vor dem Installieren zeigt Mycel, was du bekommst.',
-      )
+      .setName(t('communityPlugins.installFromGitHub'))
+      .setDesc(t('communityPlugins.installFromGitHubHint'))
       .setClass('mycel-plugin-install');
     const run = async () => {
       if (!text || !button) return;
       const input = text.getValue().trim();
       if (input === '') {
-        setting.setErrorMessage('Gib zuerst ein Repository an, etwa owner/repo.');
+        setting.setErrorMessage(t('communityPlugins.enterRepository'));
         text.inputEl.focus();
         return;
       }
       setting.setErrorMessage(null);
-      button.setDisabled(true).setButtonText('Lädt …');
+      button.setDisabled(true).setButtonText(t('communityPlugins.loading'));
       try {
         const installed = await this.runInstall(
           () => this.plugins.prepareInstall(input),
@@ -165,14 +163,14 @@ export class CommunityPluginsTab implements SettingTabContribution {
         );
         if (installed) text.setValue('');
       } finally {
-        button.setDisabled(false).setButtonText('Installieren …');
+        button.setDisabled(false).setButtonText(t('communityPlugins.installAction'));
       }
     };
     setting
       .addText((component) => {
         text = component;
         component.setPlaceholder('owner/repo');
-        component.inputEl.setAttribute('aria-label', 'Repository auf GitHub');
+        component.inputEl.setAttribute('aria-label', t('communityPlugins.repository'));
         component.inputEl.addEventListener('keydown', (event) => {
           if (event.key !== 'Enter' || event.isComposing) return;
           event.preventDefault();
@@ -182,7 +180,7 @@ export class CommunityPluginsTab implements SettingTabContribution {
       .addButton((component) => {
         button = component;
         component
-          .setButtonText('Installieren …')
+          .setButtonText(t('communityPlugins.installAction'))
           .setCta()
           .onClick(() => void run());
       });
@@ -211,13 +209,20 @@ export class CommunityPluginsTab implements SettingTabContribution {
       await this.plugins.install(plan, { enable: answer.enable });
     } catch (error) {
       console.error(error);
-      report(`„${plan.manifest.name}“ ließ sich nicht schreiben: ${describeError(error)}`);
+      report(
+        t('communityPlugins.writeFailed', {
+          name: plan.manifest.name,
+          reason: describeError(error),
+        }),
+      );
       return false;
     }
-    const updated = plan.existing !== null;
+    const { name, version } = plan.manifest;
     showNotice(
       this.workbench.document,
-      `„${plan.manifest.name}“ ${plan.manifest.version} ist ${updated ? 'aktualisiert' : 'installiert'}.`,
+      plan.existing === null
+        ? t('communityPlugins.wasInstalled', { name, version })
+        : t('communityPlugins.wasUpdated', { name, version }),
       // Etwas ist geschafft: Myko freut sich (`docs/maskottchen/README.md`).
       { duration: NOTICE_MS, mascot: 'freude' },
     );
@@ -251,9 +256,11 @@ export class CommunityPluginsTab implements SettingTabContribution {
         const confirmed = await confirmDialog({
           document,
           keymap,
-          title: `„${name}“ deinstallieren?`,
-          message: `Der Ordner des Plugins ist mit ${Math.round(result.size / 1024 / 1024)} MB zu groß, um ihn für „Rückgängig“ aufzuheben. Er landet im Papierkorb des Systems und lässt sich nur von dort zurückholen.`,
-          confirmLabel: 'Deinstallieren',
+          title: t('communityPlugins.uninstallTitle', { name }),
+          message: t('communityPlugins.uninstallText', {
+            size: Math.round(result.size / 1024 / 1024),
+          }),
+          confirmLabel: t('communityPlugins.uninstall'),
           warning: true,
         });
         if (!confirmed) return;
@@ -261,18 +268,18 @@ export class CommunityPluginsTab implements SettingTabContribution {
       }
       if (result.state !== 'removed') return;
       const { restore } = result;
-      showNotice(document, `„${name}“ ist deinstalliert.`, {
+      showNotice(document, t('communityPlugins.wasUninstalled', { name }), {
         duration: NOTICE_MS,
         ...(restore
           ? {
               action: {
-                label: 'Rückgängig',
+                label: t('common.undo'),
                 run: () =>
                   void restore().catch((error: unknown) => {
                     console.error(error);
                     showNotice(
                       document,
-                      `„${name}“ ließ sich nicht wiederherstellen: ${describeError(error)}`,
+                      t('communityPlugins.restoreFailed', { name, reason: describeError(error) }),
                     );
                   }),
               },
@@ -281,9 +288,13 @@ export class CommunityPluginsTab implements SettingTabContribution {
       });
     } catch (error) {
       console.error(error);
-      showNotice(document, `„${name}“ ließ sich nicht deinstallieren: ${describeError(error)}`, {
-        duration: NOTICE_MS,
-      });
+      showNotice(
+        document,
+        t('communityPlugins.uninstallFailed', { name, reason: describeError(error) }),
+        {
+          duration: NOTICE_MS,
+        },
+      );
     }
   }
 
@@ -296,41 +307,46 @@ export class CommunityPluginsTab implements SettingTabContribution {
 
     if (manifest) {
       const author = manifest.author ? ` · ${manifest.author}` : '';
-      createChild(setting.descEl, 'div', { text: `Version ${manifest.version}${author}` });
+      createChild(setting.descEl, 'div', {
+        text: `${t('communityPlugins.version', { version: manifest.version })}${author}`,
+      });
       if (manifest.description) createChild(setting.descEl, 'div', { text: manifest.description });
       const capabilitiesEl = createChild(setting.descEl, 'div', 'mycel-plugin-capabilities');
       void this.plugins.capabilities(plugin.id).then((capabilities) => {
         if (capabilities.length === 0) return;
-        capabilitiesEl.textContent = `Code-Analyse: ${capabilities
-          .map((capability) => CAPABILITY_LABELS[capability])
-          .join(', ')}`;
+        capabilitiesEl.textContent = t('communityPlugins.codeAnalysis', {
+          findings: capabilities.map((capability) => CAPABILITY_LABELS[capability]).join(', '),
+        });
       });
     }
     if (plugin.enabled && !plugin.loaded && this.plugins.restricted && !plugin.error) {
       createChild(setting.descEl, 'div', {
         cls: 'mycel-plugin-status',
-        text: 'Aktiviert, aber im eingeschränkten Modus nicht geladen.',
+        text: t('communityPlugins.enabledButRestricted'),
       });
     }
     if (plugin.loading) {
       createChild(setting.descEl, 'div', {
         cls: 'mycel-plugin-status',
-        text: 'Startet noch. Zum Abbrechen deaktivieren.',
+        text: t('communityPlugins.starting'),
       });
     }
     if (plugin.source) {
       createChild(setting.descEl, 'div', {
         cls: 'mycel-plugin-source',
-        text: `Aus github.com/${plugin.source.repo}`,
+        text: t('communityPlugins.from', { repo: plugin.source.repo }),
       });
     }
     const { update } = plugin;
     if (update?.state === 'current') {
-      createChild(setting.descEl, 'div', { cls: 'mycel-plugin-status', text: 'Aktuell.' });
+      createChild(setting.descEl, 'div', {
+        cls: 'mycel-plugin-status',
+        text: t('communityPlugins.upToDate'),
+      });
     } else if (update?.state === 'failed') {
       createChild(setting.descEl, 'div', {
         cls: 'mycel-plugin-status mod-warning',
-        text: `Keine Update-Suche möglich: ${update.message}`,
+        text: t('communityPlugins.updateCheckFailed', { reason: update.message }),
       });
     }
     setting.setErrorMessage(plugin.error);
@@ -348,7 +364,7 @@ export class CommunityPluginsTab implements SettingTabContribution {
       // Der Weg vom Fehler zur Meldung ohne Umweg (Bauplan 9.2, Zeile 5).
       setting.addButton((button) =>
         button
-          .setButtonText('Fehler melden …')
+          .setButtonText(t('communityPlugins.report'))
           .onClick(() => reporter.open({ kind: 'plugin', pluginId: plugin.id })),
       );
     }
@@ -356,12 +372,12 @@ export class CommunityPluginsTab implements SettingTabContribution {
     if (update?.state === 'available') {
       createChild(setting.descEl, 'div', {
         cls: 'mycel-plugin-update',
-        text: `Version ${update.update.version} ist verfügbar.`,
+        text: t('communityPlugins.updateAvailable', { version: update.update.version }),
       });
       const busy = this.busy.has(plugin.id);
       setting.addButton((button) =>
         button
-          .setButtonText(busy ? 'Lädt …' : 'Aktualisieren …')
+          .setButtonText(busy ? t('communityPlugins.loading') : t('communityPlugins.updateAction'))
           .setCta()
           .setDisabled(busy)
           .onClick(() => void this.update(plugin)),
@@ -371,14 +387,14 @@ export class CommunityPluginsTab implements SettingTabContribution {
     setting.addToggle((toggle) =>
       toggle
         .setValue(plugin.enabled)
-        .setTooltip(plugin.enabled ? 'Deaktivieren' : 'Aktivieren')
+        .setTooltip(plugin.enabled ? t('communityPlugins.disable') : t('communityPlugins.enable'))
         .setDisabled(manifest === null)
         .onChange((enabled) => this.plugins.setEnabled(plugin.id, enabled)),
     );
     setting.addExtraButton((button) =>
       button
         .setIcon('trash-2')
-        .setTooltip('Deinstallieren')
+        .setTooltip(t('communityPlugins.uninstall'))
         .onClick(() => void this.uninstall(plugin)),
     );
   }
