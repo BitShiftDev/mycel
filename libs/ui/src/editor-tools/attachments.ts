@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { showNotice } from '@mycel/api-v2';
 import {
   attachmentFolder,
@@ -19,14 +20,11 @@ export function installAttachments(context: CorePluginContext): void {
         vault,
         metadataCache,
         folder: () => attachmentFolderSetting(config),
-        onError: (name, error) =>
-          showError(document, `„${name}“ konnte nicht in den Vault kommen`, error),
+        onError: (name, error) => showError(document, t('attachments.addFailed', { name }), error),
         onDetached: (file) =>
-          showNotice(
-            document,
-            `„${file.path}“ liegt im Vault, steht aber nicht in der Notiz, weil sie inzwischen zu ist.`,
-            { duration: 8000 },
-          ),
+          showNotice(document, t('attachments.noteClosed', { path: file.path }), {
+            duration: 8000,
+          }),
       }),
     ),
   );
@@ -35,20 +33,19 @@ export function installAttachments(context: CorePluginContext): void {
   const preview = (value: string): string => {
     const setting = value || attachmentFolderSetting(config);
     const path = workbench.activeEditor.view?.file?.path ?? '1. Semester/Mathe/Notiz.md';
-    return `${attachmentFolder(setting, path) || 'Stamm des Vaults'} (für „${path}“)`;
+    return t('attachments.preview', {
+      folder: attachmentFolder(setting, path) || t('attachments.vaultRoot'),
+      path,
+    });
   };
   disposables.add(
     workbench.settingTabs.add(
-      new CorePluginSettingTab(document, config, ATTACHMENTS_CONFIG_ID, 'Anhänge', [
+      new CorePluginSettingTab(document, config, ATTACHMENTS_CONFIG_ID, t('attachments.title'), [
         {
           kind: 'text',
           key: 'folder',
-          name: 'Ordner für Anhänge',
-          desc:
-            'Hierhin kommen Bilder und andere Medien, die du in eine Notiz einfügst oder ' +
-            'hineinziehst. „./“ steht für den Ordner der Notiz, „./Bilder“ für einen Ordner ' +
-            'darin, „/“ für den Stamm. {1}, {2} … setzen die Ordner ein, in denen die Notiz ' +
-            'liegt: images/{1}/{2} trennt nach Semester und Fach.',
+          name: t('attachments.folder'),
+          desc: t('attachments.folderHint'),
           placeholder: './',
           preview,
         },

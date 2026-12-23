@@ -1,3 +1,4 @@
+import { currentLanguage, t, textComparer } from '@mycel/i18n';
 import {
   formatHotkey,
   hotkeyId,
@@ -12,10 +13,10 @@ import {
 export type HotkeyFilter = 'all' | 'assigned' | 'custom' | 'conflict';
 
 export const HOTKEY_FILTERS: readonly (readonly [HotkeyFilter, string])[] = [
-  ['all', 'Alle Befehle'],
-  ['assigned', 'Mit Kürzel'],
-  ['custom', 'Selbst festgelegt'],
-  ['conflict', 'Doppelt belegt'],
+  ['all', t('hotkeys.filterAll')],
+  ['assigned', t('hotkeys.filterAssigned')],
+  ['custom', t('hotkeys.filterCustom')],
+  ['conflict', t('hotkeys.filterConflict')],
 ];
 
 /** Ein Befehl, wie ihn der Tab zeigt. */
@@ -60,7 +61,8 @@ export function hotkeyEntries(commands: CommandRegistry, isMac: boolean): Hotkey
       conflicts,
     };
   });
-  return entries.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const compare = textComparer();
+  return entries.sort((a, b) => compare(a.name, b.name));
 }
 
 /**
@@ -68,13 +70,13 @@ export function hotkeyEntries(commands: CommandRegistry, isMac: boolean): Hotkey
  * in einem angezeigten Kürzel („strg+b“, „umschalt“).
  */
 export function matchesQuery(entry: HotkeyEntry, query: string, isMac: boolean): boolean {
-  const needle = query.trim().toLocaleLowerCase('de');
+  const needle = query.trim().toLocaleLowerCase(currentLanguage());
   if (needle === '') return true;
-  const haystack = `${entry.name} ${entry.id}`.toLocaleLowerCase('de');
+  const haystack = `${entry.name} ${entry.id}`.toLocaleLowerCase(currentLanguage());
   if (needle.split(/\s+/).every((word) => haystack.includes(word))) return true;
   const compact = needle.replace(/\s+/g, '');
   return entry.hotkeys.some((hotkey) =>
-    formatHotkey(hotkey, isMac).toLocaleLowerCase('de').includes(compact),
+    formatHotkey(hotkey, isMac).toLocaleLowerCase(currentLanguage()).includes(compact),
   );
 }
 
@@ -108,8 +110,8 @@ const FUNCTION_KEY = /^F([1-9]|1\d|2[0-4])$/;
 export function checkHotkey(hotkey: Hotkey, isMac: boolean): string | null {
   const strong = hotkey.modifiers.some((modifier) => modifier !== 'Shift');
   if (strong || FUNCTION_KEY.test(normalizeKey(hotkey.key))) return null;
-  const keys = isMac ? '⌘, ⌃ oder ⌥' : 'Strg oder Alt';
-  return `${formatHotkey(hotkey, isMac)} geht nicht allein: Kürzel brauchen ${keys}, sonst fehlt die Taste beim Schreiben. Ohne diese Tasten gehen nur F1 bis F24.`;
+  const keys = isMac ? t('hotkeys.modifiersMac') : t('hotkeys.modifiers');
+  return t('hotkeys.needsModifier', { hotkey: formatHotkey(hotkey, isMac), modifiers: keys });
 }
 
 /** Die Liste mit einem weiteren Kürzel; schon vorhandene kommen nicht doppelt hinein. */
@@ -139,13 +141,15 @@ export function describeEntry(entry: HotkeyEntry, isMac: boolean): string {
   const parts: string[] = [];
   const defaults = entry.defaults.map((hotkey) => formatHotkey(hotkey, isMac)).join(', ');
   if (entry.custom && !sameHotkeys(entry.hotkeys, entry.defaults, isMac)) {
-    parts.push(defaults ? `Selbst festgelegt; Vorgabe: ${defaults}.` : 'Selbst festgelegt.');
+    parts.push(
+      defaults ? t('hotkeys.customWithDefault', { hotkeys: defaults }) : t('hotkeys.custom'),
+    );
   }
   for (const [key, names] of entry.conflicts) {
     const hotkey = entry.hotkeys.find((own) => hotkeyId(own, isMac) === key);
     if (!hotkey) continue;
-    const quoted = names.map((name) => `„${name}“`).join(', ');
-    parts.push(`${formatHotkey(hotkey, isMac)} ist auch bei ${quoted} belegt.`);
+    const quoted = names.map((name) => t('hotkeys.quoted', { name })).join(', ');
+    parts.push(t('hotkeys.alsoUsedBy', { hotkey: formatHotkey(hotkey, isMac), commands: quoted }));
   }
   return parts.join(' ');
 }

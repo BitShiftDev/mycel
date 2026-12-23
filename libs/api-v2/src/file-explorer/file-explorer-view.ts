@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   normalizePath,
   VaultFile,
@@ -88,7 +89,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   }
 
   getDisplayText(): string {
-    return 'Dateien';
+    return t('views.files');
   }
 
   override getIcon(): string {
@@ -135,7 +136,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
   protected override async onOpen(): Promise<void> {
     this.contentEl.classList.add('nav-files-container');
     this.contentEl.setAttribute('role', 'tree');
-    this.contentEl.setAttribute('aria-label', 'Dateien');
+    this.contentEl.setAttribute('aria-label', t('views.files'));
     this.addNavHeader();
     const { vault } = this.options;
     const items = this.items;
@@ -755,9 +756,13 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     const many = row !== null && this.selection.size > 1 ? this.selectedEntries() : null;
     if (many) {
       menu
-        .addItem({ title: `${many.length} Einträge`, label: true, onClick: () => undefined })
         .addItem({
-          title: 'Verschieben nach …',
+          title: t('menu.items', { count: many.length }),
+          label: true,
+          onClick: () => undefined,
+        })
+        .addItem({
+          title: t('menu.moveTo'),
           icon: 'folder-open',
           onClick: () => actions.chooseFolderAndMove(many),
         })
@@ -768,7 +773,7 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
         source: 'file-explorer-context-menu',
       });
       menu.addSeparator().addItem({
-        title: 'In den Papierkorb',
+        title: t('menu.moveToTrash'),
         icon: 'trash',
         warning: true,
         onClick: () => void this.deleteSelection(),
@@ -779,12 +784,12 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     if (entry instanceof VaultFile) {
       menu
         .addItem({
-          title: 'In neuem Tab öffnen',
+          title: t('menu.openInNewTab'),
           icon: 'plus',
           onClick: () => this.openPath(entry.path, 'tab'),
         })
         .addItem({
-          title: 'Rechts öffnen',
+          title: t('menu.openToTheRight'),
           icon: 'columns-2',
           onClick: () => this.openBeside(entry.path),
         })
@@ -792,17 +797,17 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     } else if (entry instanceof VaultFolder) {
       menu
         .addItem({
-          title: 'Neue Notiz',
+          title: t('commands.newNote'),
           icon: 'file-plus',
           onClick: () => void this.createNote(entry).catch(this.options.onError),
         })
         .addItem({
-          title: 'Neuer Ordner',
+          title: t('commands.newFolder'),
           icon: 'folder-plus',
           onClick: () => void this.createFolder(entry).catch(this.options.onError),
         })
         .addItem({
-          title: 'Alle Ordner zuklappen',
+          title: t('menu.collapseFolders'),
           icon: 'chevrons-down-up',
           onClick: () => this.collapseAll(),
         });
@@ -810,15 +815,15 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
     }
     if (entry.path !== '/') {
       menu
-        .addItem({ title: 'Umbenennen', icon: 'pencil', onClick: () => this.rename(item) })
+        .addItem({ title: t('common.rename'), icon: 'pencil', onClick: () => this.rename(item) })
         .addItem({
-          title: 'Verschieben nach …',
+          title: t('menu.moveTo'),
           icon: 'folder-open',
           onClick: () => actions.chooseFolderAndMove([entry]),
         });
       if (entry instanceof VaultFile) {
         menu.addItem({
-          title: 'Duplizieren',
+          title: t('menu.duplicate'),
           icon: 'copy',
           onClick: () => void this.duplicate(entry),
         });
@@ -826,20 +831,20 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
       menu.addSeparator();
       if (entry instanceof VaultFile) {
         menu.addItem({
-          title: 'Wiki-Link kopieren',
+          title: t('menu.copyWikiLink'),
           icon: 'link',
           onClick: () => this.copyText(wikiLink(entry)),
         });
       }
       menu.addItem({
-        title: 'Pfad kopieren',
+        title: t('menu.copyPath'),
         icon: 'link',
         onClick: () => this.copyText(entry.path),
       });
       // Der Stamm ist keine Datei, zu der Plugins etwas beitragen könnten.
       workbench.fileMenus.contribute(menu, { entry, source: 'file-explorer-context-menu' });
       menu.addSeparator().addItem({
-        title: 'In den Papierkorb',
+        title: t('menu.moveToTrash'),
         icon: 'trash',
         warning: true,
         onClick: () => void this.deleteSelection(),

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import { FILE_PROPERTIES_VIEW_TYPE, FilePropertiesView, type WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -21,7 +22,7 @@ class AllPropertiesView extends AngularView<AllPropertiesPane> {
   }
 
   getDisplayText(): string {
-    return 'Alle Eigenschaften';
+    return t('views.allProperties');
   }
 
   override getIcon(): string {
@@ -37,7 +38,7 @@ export const allPropertiesPlugin = dockViewPlugin({
   id: 'properties',
   viewType: ALL_PROPERTIES_VIEW_TYPE,
   side: 'left',
-  commandName: 'Alle Eigenschaften anzeigen',
+  commandName: t('commands.showAllProperties'),
   icon: 'list',
   createView: (leaf, { injector }) => new AllPropertiesView(leaf, injector),
 });
@@ -52,11 +53,11 @@ export const filePropertiesPlugin = dockViewPlugin({
   commandId: 'properties:open-local',
   viewType: FILE_PROPERTIES_VIEW_TYPE,
   side: 'right',
-  commandName: 'Eigenschaften der Notiz anzeigen',
+  commandName: t('commands.showProperties'),
   icon: 'info',
   createView: (leaf, { workbench, vault, metadataCache }) => {
     const properties = workbench.properties;
-    if (!properties) throw new Error('Eigenschaften fehlen; markdownEditorPlugin lädt zuerst.');
+    if (!properties) throw new Error(t('views.propertiesMissing'));
     return new FilePropertiesView(leaf, {
       vault,
       metadataCache,

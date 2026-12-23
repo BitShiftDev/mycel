@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { MAX_SPELL_SUGGESTIONS, type SpellContextMenuRequest } from '@mycel/core';
@@ -99,7 +100,7 @@ export function buildEditorMenu(
     const suggestions = input.located ? input.suggestions.slice(0, MAX_SPELL_SUGGESTIONS) : [];
     if (suggestions.length === 0) {
       menu.addItem({
-        title: input.located ? 'Keine Vorschläge' : 'Das Wort ließ sich im Text nicht finden',
+        title: input.located ? t('editorMenu.noSuggestions') : t('editorMenu.wordNotFound'),
         label: true,
         onClick: () => undefined,
       });
@@ -110,35 +111,35 @@ export function buildEditorMenu(
     if (input.canAddWord) {
       menu.addSeparator();
       menu.addItem({
-        title: 'Zum Wörterbuch hinzufügen',
+        title: t('editorMenu.addToDictionary'),
         onClick: () => actions.addToDictionary(),
       });
     }
     menu.addSeparator();
   } else if (!input.spellcheckEnabled) {
     menu.addItem({
-      title: 'Rechtschreibprüfung ist ausgeschaltet',
+      title: t('editorMenu.spellcheckOff'),
       label: true,
       onClick: () => undefined,
     });
     if (input.canEnable) {
-      menu.addItem({ title: 'Einschalten', onClick: () => actions.enableSpellcheck?.() });
+      menu.addItem({ title: t('editorMenu.turnOn'), onClick: () => actions.enableSpellcheck?.() });
     }
     menu.addSeparator();
   }
   menu.addItem({
-    title: 'Ausschneiden',
+    title: t('menu.cut'),
     disabled: !input.hasSelection,
     onClick: () => actions.cut(),
   });
   menu.addItem({
-    title: 'Kopieren',
+    title: t('menu.copy'),
     disabled: !input.hasSelection,
     onClick: () => actions.copy(),
   });
-  menu.addItem({ title: 'Einsetzen', onClick: () => actions.paste() });
+  menu.addItem({ title: t('menu.paste'), onClick: () => actions.paste() });
   menu.addSeparator();
-  menu.addItem({ title: 'Alles auswählen', onClick: () => actions.selectAll() });
+  menu.addItem({ title: t('menu.selectAll'), onClick: () => actions.selectAll() });
 }
 
 /** Der Teil der Zwischenablage, den der Editor braucht (`navigator.clipboard`). */
@@ -163,7 +164,7 @@ export function createEditorMenuActions(options: {
   const { view } = options;
   const clipboard = (): ClipboardLike | null => {
     const found = options.clipboard();
-    if (!found) options.onError('Die Zwischenablage ist nicht verfügbar.');
+    if (!found) options.onError(t('editorMenu.noClipboard'));
     return found;
   };
   return {
@@ -204,7 +205,7 @@ export function createEditorMenuActions(options: {
             scrollIntoView: true,
           });
         },
-        (error: unknown) => options.onError('Ausschneiden ist gescheitert.', error),
+        (error: unknown) => options.onError(t('editorMenu.cutFailed'), error),
       );
       view.focus();
     },
@@ -214,7 +215,7 @@ export function createEditorMenuActions(options: {
       if (from === to || !target) return;
       void target
         .writeText(view.state.sliceDoc(from, to))
-        .catch((error: unknown) => options.onError('Kopieren ist gescheitert.', error));
+        .catch((error: unknown) => options.onError(t('editorMenu.copyFailed'), error));
       view.focus();
     },
     paste() {
@@ -230,7 +231,7 @@ export function createEditorMenuActions(options: {
           });
           view.focus();
         },
-        (error: unknown) => options.onError('Einsetzen ist gescheitert.', error),
+        (error: unknown) => options.onError(t('editorMenu.pasteFailed'), error),
       );
       view.focus();
     },
@@ -281,7 +282,7 @@ export function showEditorMenu(options: {
           addWord: () => {
             void Promise.resolve(spell.addWord(word, document)).catch((error: unknown) => {
               console.error('Wort nicht ins Wörterbuch aufgenommen:', error);
-              showNotice(document, 'Das Wort ließ sich nicht ins Wörterbuch aufnehmen.');
+              showNotice(document, t('editorMenu.addWordFailed'));
             });
           },
         }
@@ -291,7 +292,7 @@ export function showEditorMenu(options: {
           enable: () => {
             void Promise.resolve(spell.enable?.(document)).catch((error: unknown) => {
               console.error('Rechtschreibprüfung nicht eingeschaltet:', error);
-              showNotice(document, 'Die Rechtschreibprüfung ließ sich nicht einschalten.');
+              showNotice(document, t('editorMenu.turnOnFailed'));
             });
           },
         }

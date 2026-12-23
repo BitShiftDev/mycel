@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   createLinkOpener,
   FoldStore,
@@ -105,7 +106,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'markdown:toggle-preview',
-          name: 'Leseansicht umschalten',
+          name: t('commands.toggleReadingView'),
           icon: 'book-open',
           // Am Befehl statt am Editor: So gilt es auch, wenn der Fokus gerade woanders liegt.
           hotkeys: [{ modifiers: ['Mod'], key: 'E' }],
@@ -120,7 +121,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'editor:insert-table',
-          name: 'Tabelle einfügen',
+          name: t('commands.insertTable'),
           icon: 'table',
           isEnabled: () => {
             const view = activeFileView();
@@ -142,7 +143,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'editor:toggle-fold',
-          name: 'Abschnitt auf- oder zuklappen',
+          name: t('commands.toggleFold'),
           icon: 'chevrons-down-up',
           isEnabled: inEditor,
           run: () => void activeMarkdownView()?.toggleFold().catch(reportFoldError),
@@ -151,7 +152,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'editor:fold-all',
-          name: 'Alle Abschnitte zuklappen',
+          name: t('commands.foldAll'),
           icon: 'chevrons-down-up',
           isEnabled: inEditor,
           run: () => void activeMarkdownView()?.foldAll().catch(reportFoldError),
@@ -160,7 +161,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'editor:unfold-all',
-          name: 'Alle Abschnitte aufklappen',
+          name: t('commands.unfoldAll'),
           icon: 'chevrons-up-down',
           isEnabled: inEditor,
           run: () => void activeMarkdownView()?.unfoldAll().catch(reportFoldError),
@@ -169,7 +170,7 @@ export const markdownEditorPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'markdown:add-property',
-          name: 'Eigenschaft hinzufügen',
+          name: t('commands.addProperty'),
           icon: 'plus',
           hotkeys: [{ modifiers: ['Mod'], key: ';' }],
           isEnabled: () => properties.documentDisplay === 'visible' && activeFileView() !== null,

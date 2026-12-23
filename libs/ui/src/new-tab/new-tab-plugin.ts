@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { createNewTabContent, type NewTabCommand, type Workspace } from '@mycel/api-v2';
 import { COMMAND_PALETTE_COMMAND } from '../command-palette/command-palette-plugin';
 import type { CorePlugin } from '../session/core-plugin';
@@ -6,8 +7,8 @@ import { showError } from '../workspace/offer-undo';
 
 /** Einstiege im leeren Tab nach „Neue Notiz“, in dieser Reihenfolge. */
 const NEW_TAB_ACTIONS: readonly NewTabCommand[] = [
-  { commandId: SWITCHER_COMMAND, label: 'Datei suchen …' },
-  { commandId: COMMAND_PALETTE_COMMAND, label: 'Befehle durchsuchen …' },
+  { commandId: SWITCHER_COMMAND, label: t('tabs.searchFiles') },
+  { commandId: COMMAND_PALETTE_COMMAND, label: t('tabs.searchCommands') },
 ];
 
 /**
@@ -27,8 +28,7 @@ export const newTabPlugin: CorePlugin = (() => {
         isMac: workbench.keymap.isMac,
         actions: NEW_TAB_ACTIONS,
         freshVault: created ?? false,
-        onError: (error) =>
-          showError(workbench.document, 'Notiz konnte nicht angelegt werden', error),
+        onError: (error) => showError(workbench.document, t('tabs.noteFailed'), error),
       });
       attach = (workspace) => disposables.add(workspace.setEmptyViewContent(content));
       disposables.add(() => {

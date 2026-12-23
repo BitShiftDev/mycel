@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ComponentRef, EnvironmentInjector } from '@angular/core';
 import { SEARCH_VIEW_TYPE, type WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -27,7 +28,7 @@ export class SearchView extends AngularView<SearchPane> {
   }
 
   getDisplayText(): string {
-    return 'Suche';
+    return t('views.search');
   }
 
   override getIcon(): string {
@@ -64,7 +65,7 @@ export const searchPlugin = dockViewPlugin({
   id: 'global-search',
   viewType: SEARCH_VIEW_TYPE,
   side: 'left',
-  commandName: 'Suche anzeigen',
+  commandName: t('commands.showSearch'),
   icon: 'search',
   hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'F' }],
   onReveal: (leaf) => {
@@ -74,7 +75,7 @@ export const searchPlugin = dockViewPlugin({
   load: ({ workbench, disposables }) => {
     disposables.add(
       workbench.hoverLinks.registerSource(SEARCH_HOVER_SOURCE, {
-        display: 'Suche',
+        display: t('views.search'),
         defaultMod: true,
       }),
     );

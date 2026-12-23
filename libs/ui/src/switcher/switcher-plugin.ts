@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { focusEditor, Keymap, PromptModal, type Workbench, type Workspace } from '@mycel/api-v2';
 import { parseFrontMatterAliases, type MetadataCache, type Vault } from '@mycel/core';
 import type { CorePlugin } from '../session/core-plugin';
@@ -26,15 +27,18 @@ interface SwitcherContext {
 class SwitcherModal extends PromptModal<SwitcherItem> {
   constructor(private readonly context: SwitcherContext) {
     super(context.workbench);
-    this.emptyStateText = 'Keine Datei gefunden.';
-    this.setPlaceholder('Datei suchen oder neu anlegen …');
-    const mod = context.workbench.keymap.isMac ? '⌘' : 'Strg+';
+    this.emptyStateText = t('switcher.noFile');
+    this.setPlaceholder(t('switcher.placeholder'));
+    const mod = context.workbench.keymap.isMac ? '⌘' : `${t('keys.ctrl')}+`;
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Öffnen' },
-      { command: `${mod}↵`, purpose: 'In neuem Tab' },
-      { command: context.workbench.keymap.isMac ? '⇧↵' : 'Umschalt+↵', purpose: 'Neu anlegen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('common.open') },
+      { command: `${mod}↵`, purpose: t('switcher.inNewTab') },
+      {
+        command: context.workbench.keymap.isMac ? '⇧↵' : `${t('keys.shift')}+↵`,
+        purpose: t('switcher.create'),
+      },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 
@@ -112,7 +116,7 @@ export const switcherPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: SWITCHER_COMMAND,
-          name: 'Datei öffnen (Quick Switcher)',
+          name: t('commands.quickSwitcher'),
           icon: 'search',
           hotkeys: [{ modifiers: ['Mod'], key: 'O' }],
           isEnabled: () => workspace !== null,

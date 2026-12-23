@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { describeError } from '@mycel/core';
 import {
   addButton,
@@ -62,7 +63,7 @@ export class WorkspacesModal {
     });
     const modalEl = this.frame.modalEl;
     modalEl.classList.add('mycel-workspaces');
-    modalEl.setAttribute('aria-label', 'Arbeitsbereiche');
+    modalEl.setAttribute('aria-label', t('workspaces.title'));
 
     const create = <K extends keyof HTMLElementTagNameMap>(
       parent: HTMLElement,
@@ -76,19 +77,19 @@ export class WorkspacesModal {
     };
     const closeEl = create(modalEl, 'button', 'modal-close-button');
     closeEl.type = 'button';
-    closeEl.setAttribute('aria-label', 'Schließen');
+    closeEl.setAttribute('aria-label', t('common.close'));
     closeEl.addEventListener('click', () => this.close());
-    create(modalEl, 'div', 'modal-title').textContent = 'Arbeitsbereiche';
+    create(modalEl, 'div', 'modal-title').textContent = t('workspaces.title');
     const contentEl = create(modalEl, 'div', 'modal-content');
 
     const formEl = create(contentEl, 'form', 'mycel-workspaces-new');
     this.nameInput = create(formEl, 'input', '');
     this.nameInput.type = 'text';
-    this.nameInput.placeholder = 'Name für die aktuelle Anordnung';
-    this.nameInput.setAttribute('aria-label', 'Name für die aktuelle Anordnung');
+    this.nameInput.placeholder = t('workspaces.name');
+    this.nameInput.setAttribute('aria-label', t('workspaces.name'));
     const submit = create(formEl, 'button', 'mod-cta');
     submit.type = 'submit';
-    submit.textContent = 'Speichern';
+    submit.textContent = t('common.save');
     formEl.addEventListener('submit', (event) => {
       event.preventDefault();
       const name = this.nameInput.value.trim();
@@ -131,8 +132,7 @@ export class WorkspacesModal {
     if (entries.length === 0) {
       const emptyEl = this.listEl.ownerDocument.createElement('p');
       emptyEl.className = 'mycel-workspaces-empty';
-      emptyEl.textContent =
-        'Noch nichts gespeichert. Ein Arbeitsbereich merkt sich Tabs, Teilungen, Seitenleisten und Fenster.';
+      emptyEl.textContent = t('workspaces.empty');
       this.listEl.append(emptyEl);
       return;
     }
@@ -145,31 +145,31 @@ export class WorkspacesModal {
   private renderEntry(entry: SavedWorkspace): void {
     const active = entry.name === this.saved.activeName;
     const row = createSettingRow(this.listEl, {
-      name: active ? `${entry.name} (aktiv)` : entry.name,
+      name: active ? t('workspaces.active', { name: entry.name }) : entry.name,
       desc: description(entry),
     });
     row.settingEl.dataset['workspace'] = entry.name;
     row.settingEl.classList.toggle('is-active', active);
     const button = (text: string, onClick: () => void) =>
       addButton(row.controlEl, { text, label: `${text}: ${entry.name}`, onClick });
-    button('Laden', () => {
+    button(t('workspaces.loadEntry'), () => {
       this.close();
       this.actions.load(entry.name);
     }).classList.add('mod-cta');
-    button('Überschreiben', () => this.actions.save(entry.name));
-    button('Umbenennen', () => {
+    button(t('workspaces.overwrite'), () => this.actions.save(entry.name));
+    button(t('common.rename'), () => {
       this.renaming = entry.name;
       this.render();
     });
-    button('Löschen', () => this.actions.remove(entry.name)).classList.add('mod-warning');
+    button(t('common.delete'), () => this.actions.remove(entry.name)).classList.add('mod-warning');
   }
 
   private renderRename(entry: SavedWorkspace): void {
-    const row = createSettingRow(this.listEl, { name: entry.name, desc: 'Neuer Name' });
+    const row = createSettingRow(this.listEl, { name: entry.name, desc: t('workspaces.newName') });
     const input = row.controlEl.ownerDocument.createElement('input');
     input.type = 'text';
     input.value = entry.name;
-    input.setAttribute('aria-label', `Neuer Name für ${entry.name}`);
+    input.setAttribute('aria-label', t('workspaces.newNameFor', { name: entry.name }));
     row.controlEl.append(input);
     const finish = (apply: boolean) => {
       const next = input.value.trim();
@@ -178,8 +178,8 @@ export class WorkspacesModal {
         if (apply && !this.saved.rename(entry.name, next)) {
           this.renaming = entry.name;
           this.statusEl.textContent = next
-            ? `„${next}“ gibt es schon.`
-            : 'Der Name darf nicht leer sein.';
+            ? t('workspaces.nameTaken', { name: next })
+            : t('workspaces.nameEmpty');
           return;
         }
       } catch (error) {
@@ -195,8 +195,8 @@ export class WorkspacesModal {
       event.stopPropagation();
       finish(event.key === 'Enter');
     });
-    addButton(row.controlEl, { text: 'Übernehmen', onClick: () => finish(true) });
-    addButton(row.controlEl, { text: 'Abbrechen', onClick: () => finish(false) });
+    addButton(row.controlEl, { text: t('common.apply'), onClick: () => finish(true) });
+    addButton(row.controlEl, { text: t('common.cancel'), onClick: () => finish(false) });
     input.focus();
     input.select();
   }

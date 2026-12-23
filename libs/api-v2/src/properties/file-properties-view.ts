@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   describeError,
   parseLinktext,
@@ -92,7 +93,7 @@ export class FilePropertiesView extends BaseView {
   }
 
   getDisplayText(): string {
-    return 'Eigenschaften der Notiz';
+    return t('views.noteProperties');
   }
 
   override getIcon(): string {

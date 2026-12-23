@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Tastenkürzel: Darstellung, Vergleich und Anzeige (Bauplan 5, P2: Befehlspalette und Hotkeys).
  *
@@ -89,9 +91,9 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   ArrowRight: '→',
   Enter: '↵',
   Escape: 'Esc',
-  Space: 'Leertaste',
+  Space: t('keys.space'),
   Backspace: '⌫',
-  Delete: 'Entf',
+  Delete: t('keys.delete'),
   Tab: '⇥',
 };
 
@@ -104,11 +106,11 @@ const MAC_MODIFIERS: Readonly<Record<string, string>> = {
 };
 
 const MODIFIER_LABELS: Readonly<Record<string, string>> = {
-  Mod: 'Strg',
-  Ctrl: 'Strg',
+  Mod: t('keys.ctrl'),
+  Ctrl: t('keys.ctrl'),
   Meta: 'Win',
   Alt: 'Alt',
-  Shift: 'Umschalt',
+  Shift: t('keys.shift'),
 };
 
 /** Anzeige eines Kürzels für Menüs und die Befehlspalette, etwa `Strg+Umschalt+P` oder `⇧⌘P`. */

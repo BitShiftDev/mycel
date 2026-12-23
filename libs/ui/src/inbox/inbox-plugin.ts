@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import { INBOX_VIEW_TYPE, type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
@@ -21,7 +22,7 @@ class InboxView extends AngularView<InboxPane> {
   }
 
   getDisplayText(): string {
-    return 'Eingang';
+    return t('views.inbox');
   }
 
   override getIcon(): string {
@@ -47,14 +48,14 @@ export const inboxPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: OPEN_INBOX_COMMAND,
-          name: 'Eingang öffnen',
+          name: t('commands.openInbox'),
           icon: 'inbox',
           isEnabled: () => workspace !== null && workbench.appearance.usesNewDesign,
           run: () =>
             void workspace
               ?.showInbox()
               .catch((error: unknown) =>
-                showError(workbench.document, 'Der Eingang ließ sich nicht öffnen', error),
+                showError(workbench.document, t('views.inboxFailed'), error),
               ),
         }),
       );

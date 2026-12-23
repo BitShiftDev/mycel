@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { describeError } from '@mycel/core';
 import { showNotice, type VaultChanges } from '@mycel/api-v2';
 
@@ -12,12 +13,10 @@ async function undo(document: Document, changes: Undoable): Promise<void> {
     const skipped = await changes.undo();
     showNotice(
       document,
-      skipped.length === 0
-        ? 'Rückgängig gemacht.'
-        : `Nicht zurückgenommen, weil seitdem geändert: ${skipped.join(', ')}`,
+      skipped.length === 0 ? t('app.undone') : t('app.undoSkipped', { files: skipped.join(', ') }),
     );
   } catch (error) {
-    showError(document, 'Rückgängig ist gescheitert', error);
+    showError(document, t('app.undoFailed'), error);
   }
 }
 
@@ -25,7 +24,7 @@ async function undo(document: Document, changes: Undoable): Promise<void> {
 export function offerUndo(document: Document, message: string, changes: Undoable): void {
   showNotice(document, message, {
     duration: UNDO_DURATION_MS,
-    action: { label: 'Rückgängig', run: () => void undo(document, changes) },
+    action: { label: t('app.undo'), run: () => void undo(document, changes) },
   });
 }
 

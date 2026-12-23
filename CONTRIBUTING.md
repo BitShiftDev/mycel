@@ -114,6 +114,8 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   `textComparer`, nie über ein festes `'de'`.
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
+- **In `libs/core` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden des Moduls: Der
+  Main-Prozess lädt die Texte beim Start neben sich her, und der Worker hat noch keine.
 - **Kommentare und Meldungen, die nur in der Konsole stehen**, bleiben deutsch.
 
 `npm run check:texts` zählt die Texte, die noch fest im Code stehen, und vergleicht sie je Datei mit

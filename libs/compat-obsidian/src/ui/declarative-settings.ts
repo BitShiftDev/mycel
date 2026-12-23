@@ -6,6 +6,7 @@
  * sichtbar statt nur im Tooltip, die Unterseite hat einen beschrifteten Zurück-Knopf, und
  * Umsortieren geht auch mit den Pfeiltasten.
  */
+import { t } from '@mycel/i18n';
 import { setIcon } from '../api/icons';
 import { createChild, createElement, documentOf, splitClasses } from '../dom/create-element';
 import { ButtonComponent, DisplayValueComponent } from './components';
@@ -166,7 +167,7 @@ class DeclarativeSettings {
       attr: { type: 'button' },
     });
     setIcon(createChild(backEl, 'span'), 'chevron-left');
-    createChild(backEl, 'span', { text: 'Zurück' });
+    createChild(backEl, 'span', { text: t('common.back') });
     backEl.addEventListener('click', () => this.back());
     titlebarEl.prepend(backEl);
     createChild(titlebarEl, 'div', { cls: 'setting-page-title', text: title });
@@ -190,7 +191,7 @@ class DeclarativeSettings {
       console.error(`Unterseite "${definition.name}" konnte nicht angezeigt werden:`, error);
       createChild(containerEl, 'div', {
         cls: 'setting-item-error',
-        text: `Diese Seite konnte nicht angezeigt werden: ${String(error)}`,
+        text: t('pluginUi.pageFailed', { reason: String(error) }),
       });
       // Ohne Titelleiste gäbe es keinen Weg zurück.
       if (!this.custom) this.renderTitlebar(createChild(containerEl, 'div'), definition.name);
@@ -307,9 +308,7 @@ class DeclarativeSettings {
         if (typeof cleanup === 'function') this.cleanups.push(cleanup);
       } catch (error) {
         console.error(`Einstellung "${definition.name}" konnte nicht gezeichnet werden:`, error);
-        setting.setErrorMessage(
-          `Diese Einstellung konnte nicht angezeigt werden: ${String(error)}`,
-        );
+        setting.setErrorMessage(t('pluginUi.settingFailed', { reason: String(error) }));
       }
     };
     this.refreshers.push(() => {
@@ -403,7 +402,7 @@ class DeclarativeSettings {
           role: 'button',
           tabindex: 0,
           draggable: 'true',
-          'aria-label': 'Verschieben: ziehen oder Pfeiltasten',
+          'aria-label': t('pluginUi.move'),
         },
       });
       setIcon(handleEl, 'chevrons-up-down');
@@ -418,7 +417,7 @@ class DeclarativeSettings {
 
     if (onDelete) {
       setting.addExtraButton((button) => {
-        button.setIcon('trash').setTooltip('Entfernen').onClick(remove);
+        button.setIcon('trash').setTooltip(t('common.remove')).onClick(remove);
         button.extraSettingsEl.addEventListener('keydown', (event) => {
           if (event.key !== 'Enter' && event.key !== ' ') return;
           event.preventDefault();

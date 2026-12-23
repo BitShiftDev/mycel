@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { type Injector } from '@angular/core';
 import {
   focusEditor,
@@ -106,7 +107,7 @@ class SearchFieldModal extends PromptModal<Entry> {
     const chipsEl = document.createElement('div');
     chipsEl.className = 'mycel-search-field-filters';
     chipsEl.setAttribute('role', 'group');
-    chipsEl.setAttribute('aria-label', 'Suchen in');
+    chipsEl.setAttribute('aria-label', t('searchField.searchIn'));
     for (const [name, label] of SEARCH_FILTERS) {
       const chip = document.createElement('button');
       chip.type = 'button';
@@ -126,13 +127,13 @@ class SearchFieldModal extends PromptModal<Entry> {
 
     const { isMac } = workbench.keymap;
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Öffnen' },
-      { command: isMac ? '⌘↵' : 'Strg+↵', purpose: 'In neuem Tab' },
-      { command: isMac ? '⇥' : 'Tab', purpose: 'Eingrenzen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('common.open') },
+      { command: isMac ? '⌘↵' : `${t('keys.ctrl')}+↵`, purpose: t('switcher.inNewTab') },
+      { command: isMac ? '⇥' : 'Tab', purpose: t('searchField.narrow') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
-    this.inputEl.setAttribute('aria-label', 'Suchen');
+    this.inputEl.setAttribute('aria-label', t('navigation.search'));
     this.showFilter();
   }
 
@@ -182,7 +183,11 @@ class SearchFieldModal extends PromptModal<Entry> {
       }
       case 'text': {
         const { titleEl, noteEl } = this.addLines(el, true);
-        titleEl.append(item.page === null ? item.title : `${item.title}, Seite ${item.page}`);
+        titleEl.append(
+          item.page === null
+            ? item.title
+            : t('searchField.pdfPage', { title: item.title, page: item.page }),
+        );
         if (item.folder !== '') {
           const whereEl = el.ownerDocument.createElement('span');
           whereEl.className = 'mycel-search-field-where';
@@ -198,11 +203,7 @@ class SearchFieldModal extends PromptModal<Entry> {
         return;
       }
       case 'all-hits':
-        this.addLines(el, false).titleEl.append(
-          item.count === 1
-            ? 'Alle Treffer in dieser Datei zeigen'
-            : `Alle Treffer in ${item.count} Dateien zeigen`,
-        );
+        this.addLines(el, false).titleEl.append(t('searchField.allHits', { count: item.count }));
         this.addIcon(el, 'search');
     }
   }
@@ -238,7 +239,7 @@ class SearchFieldModal extends PromptModal<Entry> {
           await injector.get(GlobalSearch).open(this.inputEl.value.trim());
       }
     } catch (error) {
-      showError(workbench.document, 'Das ließ sich nicht öffnen', error);
+      showError(workbench.document, t('searchField.openFailed'), error);
     }
   }
 
@@ -296,7 +297,7 @@ class SearchFieldModal extends PromptModal<Entry> {
     }
     this.setPlaceholder(PLACEHOLDERS[this.filter]);
     this.emptyStateText =
-      this.filter === 'commands' ? 'Kein Befehl gefunden.' : 'Dazu findet Mycel nichts.';
+      this.filter === 'commands' ? t('commandPalette.noCommand') : t('searchField.nothingFound');
   }
 
   /** Solange Notizen oder PDFs noch gelesen werden, können Treffer fehlen; das soll man wissen. */
@@ -306,9 +307,9 @@ class SearchFieldModal extends PromptModal<Entry> {
     this.noteEl.textContent = !isText
       ? ''
       : this.session.indexing()
-        ? 'Mycel liest deine Notizen noch, Treffer im Text können fehlen.'
+        ? t('searchField.stillReading')
         : waiting > 0 && this.filter !== 'notes'
-          ? `Mycel liest noch ${waiting === 1 ? 'ein PDF' : `${waiting} PDFs`}, Treffer darin können fehlen.`
+          ? t('searchField.readingPdfs', { count: waiting })
           : '';
   }
 
@@ -344,12 +345,12 @@ class SearchFieldModal extends PromptModal<Entry> {
 }
 
 const PLACEHOLDERS: Readonly<Record<SearchFilter, string>> = {
-  all: 'Dateien, Text und Befehle suchen …',
-  files: 'Datei suchen oder neu anlegen …',
-  notes: 'In Notizen suchen …',
-  pdfs: 'In PDFs suchen …',
-  folders: 'Ordner suchen …',
-  commands: 'Befehl eingeben …',
+  all: t('searchField.placeholderAll'),
+  files: t('switcher.placeholder'),
+  notes: t('searchField.placeholderNotes'),
+  pdfs: t('searchField.placeholderPdfs'),
+  folders: t('searchField.placeholderFolders'),
+  commands: t('commandPalette.placeholder'),
 };
 
 function iconOf(path: string): string {

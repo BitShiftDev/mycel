@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Etwas, das sich wieder abmelden lässt: Befehl, Ribbon-Eintrag, Event-Listener … */
 export interface Disposable {
   dispose(): void;
@@ -18,7 +20,7 @@ export function toDisposable(cleanup: () => void): Disposable {
 /** Fehler beim Aufräumen; sammelt alle Ursachen, damit kein Fehler einen anderen verdeckt. */
 export class DisposeError extends AggregateError {
   constructor(errors: unknown[]) {
-    super(errors, `${errors.length} Aufräumschritt(e) fehlgeschlagen.`);
+    super(errors, t('errors.cleanupFailed', { count: errors.length }));
     this.name = 'DisposeError';
   }
 }

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ComponentRef, EnvironmentInjector } from '@angular/core';
 import {
   FileRecovery,
@@ -55,7 +56,7 @@ class FileRecoveryView extends AngularView<FileRecoveryPane> {
   }
 
   getDisplayText(): string {
-    return 'Frühere Versionen';
+    return t('fileRecovery.versions');
   }
 
   override getIcon(): string {
@@ -136,7 +137,7 @@ export function createFileRecoveryPlugin(options: FileRecoveryPluginOptions = {}
       const open = (path: string | null) => {
         if (!workspace) return;
         void showVersions(workspace, path).catch((error: unknown) =>
-          showError(workbench.document, 'Die früheren Versionen ließen sich nicht zeigen', error),
+          showError(workbench.document, t('fileRecovery.openFailed'), error),
         );
       };
       /** Datei des aktiven Tabs, falls sie gesichert wird. */
@@ -154,7 +155,7 @@ export function createFileRecoveryPlugin(options: FileRecoveryPluginOptions = {}
       disposables.add(
         workbench.commands.register({
           id: OPEN_FILE_RECOVERY_COMMAND,
-          name: 'Frühere Versionen anzeigen',
+          name: t('commands.showVersions'),
           icon: 'history',
           isEnabled: () => workspace !== null,
           run: () => open(activePath()),
@@ -163,7 +164,7 @@ export function createFileRecoveryPlugin(options: FileRecoveryPluginOptions = {}
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'history',
-          label: 'Frühere Versionen',
+          label: t('fileRecovery.versions'),
           commandId: OPEN_FILE_RECOVERY_COMMAND,
           run: () => open(activePath()),
         }),
@@ -172,7 +173,9 @@ export function createFileRecoveryPlugin(options: FileRecoveryPluginOptions = {}
         registerLeafMenuItems(workbench, (leaf) => {
           const file = leaf.getViewState().state?.['file'];
           if (typeof file !== 'string' || !active.covers(file)) return [];
-          return [{ title: 'Frühere Versionen', icon: 'history', onClick: () => open(file) }];
+          return [
+            { title: t('fileRecovery.versions'), icon: 'history', onClick: () => open(file) },
+          ];
         }),
       );
       disposables.add(
@@ -181,34 +184,34 @@ export function createFileRecoveryPlugin(options: FileRecoveryPluginOptions = {}
             workbench.document,
             workbench.config,
             FILE_RECOVERY_ID,
-            'Dateiwiederherstellung',
+            t('fileRecovery.title'),
             [
               {
                 kind: 'dropdown',
                 key: 'intervalMinutes',
-                name: 'Abstand zwischen Versionen',
-                desc: 'So oft sichert Mycel höchstens, während sich eine Datei ändert.',
+                name: t('fileRecovery.interval'),
+                desc: t('fileRecovery.intervalHint'),
                 fallback: '5',
                 entries: [
-                  ['1', '1 Minute'],
-                  ['2', '2 Minuten'],
-                  ['5', '5 Minuten'],
-                  ['10', '10 Minuten'],
-                  ['30', '30 Minuten'],
+                  ['1', t('fileRecovery.minutes', { count: 1 })],
+                  ['2', t('fileRecovery.minutes', { count: 2 })],
+                  ['5', t('fileRecovery.minutes', { count: 5 })],
+                  ['10', t('fileRecovery.minutes', { count: 10 })],
+                  ['30', t('fileRecovery.minutes', { count: 30 })],
                 ],
               },
               {
                 kind: 'dropdown',
                 key: 'keepDays',
-                name: 'Aufbewahren',
-                desc: 'Ältere Versionen werden entfernt. Sie liegen im Profil der App, nicht im Vault.',
+                name: t('fileRecovery.keep'),
+                desc: t('fileRecovery.keepHint'),
                 fallback: '7',
                 entries: [
-                  ['1', '1 Tag'],
-                  ['7', '7 Tage'],
-                  ['30', '30 Tage'],
-                  ['90', '90 Tage'],
-                  ['365', '1 Jahr'],
+                  ['1', t('fileRecovery.days', { count: 1 })],
+                  ['7', t('fileRecovery.days', { count: 7 })],
+                  ['30', t('fileRecovery.days', { count: 30 })],
+                  ['90', t('fileRecovery.days', { count: 90 })],
+                  ['365', t('fileRecovery.year')],
                 ],
               },
             ],

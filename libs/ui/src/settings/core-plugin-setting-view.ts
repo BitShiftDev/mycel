@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { addDropdown, addTextInput, addToggle, createSettingRow } from '@mycel/api-v2';
 import type { VaultConfig } from '@mycel/core';
 import type { CorePluginOptionField } from './core-plugin-setting-tab';
@@ -55,7 +56,8 @@ export function showOptionFields(
     const previewEl = row.descEl.ownerDocument.createElement('div');
     previewEl.className = 'mycel-setting-preview';
     row.descEl.append(previewEl);
-    const update = () => (previewEl.textContent = `Ergibt: ${preview(inputEl.value.trim())}`);
+    const update = () =>
+      (previewEl.textContent = t('settings.result', { value: preview(inputEl.value.trim()) }));
     inputEl.addEventListener('input', update);
     update();
   }

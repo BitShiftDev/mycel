@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   prepareFuzzySearch,
   renderResults,
@@ -15,7 +16,7 @@ const prompts = new WeakMap<SuggestModal<unknown>, SuggestPrompt<unknown>>();
 
 function promptOf<T>(modal: SuggestModal<T>): SuggestPrompt<T> {
   const prompt = prompts.get(modal as SuggestModal<unknown>);
-  if (!prompt) throw new Error('SuggestModal ohne Vorschlagsliste: Konstruktor nicht gelaufen.');
+  if (!prompt) throw new Error(t('pluginUi.suggestModalNotReady'));
   return prompt as SuggestPrompt<T>;
 }
 
@@ -30,7 +31,7 @@ function promptOf<T>(modal: SuggestModal<T>): SuggestPrompt<T> {
  */
 export abstract class SuggestModal<T> extends Modal {
   limit = 100;
-  emptyStateText = 'Keine Treffer.';
+  emptyStateText = t('common.noMatches');
   inputEl: HTMLInputElement;
   resultContainerEl: HTMLElement;
   /** Inoffiziell (Bauplan 6.2, Stufe 3): die Vorschlagsliste, siehe {@link SuggestChooser}. */

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Unsubscribe, Vault } from '@mycel/core';
 import { addToggle, createSettingRow } from '../settings/setting-row';
 import type { SettingTabContribution } from '../workbench/workbench';
@@ -12,10 +13,6 @@ function report(action: Promise<void>): void {
   );
 }
 
-function fileCount(count: number): string {
-  return count === 1 ? 'Eine Datei' : `${count} Dateien`;
-}
-
 /**
  * Tab „Dateibaum“ im Einstellungsdialog: welche Dateiformate der Baum außer den unterstützten
  * zeigt. Die Liste entsteht aus dem, was im Vault liegt, mit der Zahl der Dateien je Format, damit
@@ -24,7 +21,7 @@ function fileCount(count: number): string {
  */
 export class FileVisibilitySettingTab implements SettingTabContribution {
   readonly id = FILE_VISIBILITY_TAB_ID;
-  readonly name = 'Dateibaum';
+  readonly name = t('fileTree.title');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private subscriptions: Unsubscribe[] = [];
@@ -77,40 +74,35 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
     const { headings } = this;
     if (headings) {
       const rename = createSettingRow(containerEl, {
-        name: 'Dateiname folgt der ersten Überschrift',
-        desc:
-          'Ändert man die erste Zeile einer Notiz (`# Titel`), heißt die Datei nach kurzer Ruhe ' +
-          'genauso, und Links in anderen Notizen ziehen mit. Umgekehrt ändert das Umbenennen im ' +
-          'Dateibaum die erste Überschrift, wenn sie dem alten Namen entsprach. Öffnen und Laden ' +
-          'benennen nie um; ist der Name vergeben, bleibt er, und ein Hinweis sagt warum.',
+        name: t('fileTree.renameFromHeading'),
+        desc: t('fileTree.renameFromHeadingHint'),
       });
       addToggle(rename.controlEl, {
         value: headings.enabled,
-        label: 'Dateiname folgt der ersten Überschrift',
+        label: t('fileTree.renameFromHeading'),
         onChange: (on) => report(headings.setEnabled(on)),
       }).setAttribute('data-setting', 'rename-from-heading');
     }
 
     createSettingRow(containerEl, {
-      name: 'Unterstützte Formate',
+      name: t('fileTree.supported'),
       desc:
         supported.length === 0
-          ? 'Im Vault liegen noch keine Dateien, die Mycel öffnen kann.'
-          : `Immer sichtbar, weil Mycel oder ein Plugin sie öffnet: ${supported
-              .map((item) => `${extensionLabel(item.extension)} (${item.count})`)
-              .join(', ')}.`,
+          ? t('fileTree.noneSupported')
+          : t('fileTree.supportedHint', {
+              formats: supported
+                .map((item) => `${extensionLabel(item.extension)} (${item.count})`)
+                .join(', '),
+            }),
     });
 
     const all = createSettingRow(containerEl, {
-      name: 'Alle Dateien anzeigen',
-      desc:
-        'Zeigt jede Datei im Vault, auch Formate ohne Ansicht in Mycel oder einem geladenen Plugin. ' +
-        'Ein Klick öffnet sie mit dem Standardprogramm des Systems; Programme und Skripte startet ' +
-        'Mycel nie.',
+      name: t('fileTree.showAll'),
+      desc: t('fileTree.showAllHint'),
     });
     addToggle(all.controlEl, {
       value: settings.showAllFiles,
-      label: 'Alle Dateien anzeigen',
+      label: t('fileTree.showAll'),
       onChange: (on) => report(visibility.setShowAllFiles(on)),
     }).setAttribute('data-setting', 'show-all');
 
@@ -118,7 +110,7 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
       .filter((item) => !item.shown)
       .reduce((sum, item) => sum + item.count, 0);
     createSettingRow(containerEl, {
-      name: 'Weitere Dateiformate',
+      name: t('fileTree.otherFormats'),
       desc: this.othersDescription(others, hiddenCount, settings.showAllFiles),
       heading: true,
     });
@@ -131,7 +123,7 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
       const shownByOwnSetting = settings.shownExtensions.includes(item.extension);
       addToggle(row.controlEl, {
         value: shownByOwnSetting,
-        label: `${extensionLabel(item.extension)} im Dateibaum anzeigen`,
+        label: t('fileTree.showFormat', { format: extensionLabel(item.extension) }),
         onChange: (on) => report(visibility.setExtensionShown(item.extension, on)),
       }).setAttribute('data-setting', `extension:${item.extension}`);
     }
@@ -147,19 +139,19 @@ export class FileVisibilitySettingTab implements SettingTabContribution {
     hiddenCount: number,
     showAllFiles: boolean,
   ): string {
-    if (others.length === 0) return 'Im Vault liegen nur Dateien, die Mycel öffnen kann.';
+    if (others.length === 0) return t('fileTree.onlySupported');
     if (showAllFiles) {
-      return 'Formate im Vault ohne Ansicht in Mycel; ein Klick öffnet sie mit dem Standardprogramm. Solange „Alle Dateien anzeigen“ an ist, stehen sie alle im Dateibaum.';
+      return t('fileTree.othersAllShown');
     }
     const hidden =
-      hiddenCount === 0
-        ? 'Keine Datei ist ausgeblendet.'
-        : `${fileCount(hiddenCount)} ausgeblendet.`;
-    return `Formate im Vault ohne Ansicht in Mycel; ein Klick öffnet sie mit dem Standardprogramm. Eingeschaltete stehen im Dateibaum. ${hidden}`;
+      hiddenCount === 0 ? t('fileTree.noneHidden') : t('fileTree.hidden', { count: hiddenCount });
+    return t('fileTree.othersHint', { hidden });
   }
 
   private extensionDescription(item: VaultExtension): string {
-    if (item.count === 0) return 'Keine Dateien im Vault.';
-    return `${fileCount(item.count)}, ${item.shown ? 'sichtbar' : 'ausgeblendet'}.`;
+    if (item.count === 0) return t('fileTree.noFiles');
+    return item.shown
+      ? t('fileTree.formatShown', { count: item.count })
+      : t('fileTree.formatHidden', { count: item.count });
   }
 }

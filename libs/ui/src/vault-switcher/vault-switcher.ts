@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { inject, Service } from '@angular/core';
 import { Menu } from '@mycel/api-v2';
 import type { RecentVault } from '@mycel/core';
@@ -39,7 +40,7 @@ export class VaultSwitcher {
     };
 
     const menu = new Menu(workbench.icons);
-    menu.addItem({ title: 'Vault wechseln', label: true, onClick: () => undefined });
+    menu.addItem({ title: t('commands.switchVault'), label: true, onClick: () => undefined });
     for (const vault of this.session.recent()) {
       menu.addItem({
         title: entryTitle(document, vault),
@@ -50,12 +51,12 @@ export class VaultSwitcher {
     }
     menu.addSeparator();
     menu.addItem({
-      title: 'Anderen Ordner öffnen …',
+      title: t('menu.openOtherFolder'),
       icon: 'folder-open',
       onClick: () => void this.session.open(shell),
     });
     menu.addItem({
-      title: 'Neuen Vault anlegen …',
+      title: t('welcome.create'),
       icon: 'folder-plus',
       onClick: () => void this.session.create(shell),
     });

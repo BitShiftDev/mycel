@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   ApplicationRef,
   type ComponentRef,
@@ -108,9 +109,7 @@ export class PopoutWindows {
       popoutFeatures(snapshot.bounds),
     );
     if (!window) {
-      this.session.error.set(
-        'Das Fenster konnte nicht geöffnet werden; die Tabs wurden geschlossen.',
-      );
+      this.session.error.set(t('tabs.windowFailed'));
       this.session.workspace()?.closeWindow(snapshot.id);
       return null;
     }

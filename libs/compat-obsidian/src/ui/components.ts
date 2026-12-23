@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import moment from 'moment';
 import { setIcon } from '../api/icons';
 import { createChild } from '../dom/create-element';
@@ -499,7 +500,7 @@ export class SearchComponent extends AbstractTextComponent<HTMLInputElement> {
     );
     this.clearButtonEl = createChild(wrapperEl, 'div', {
       cls: 'search-input-clear-button',
-      attr: { 'aria-label': 'Suche leeren' },
+      attr: { 'aria-label': t('pluginUi.clearSearch') },
     });
     this.clearButtonEl.addEventListener('click', () => {
       this.inputEl.value = '';
@@ -573,7 +574,7 @@ export class DisplayValueComponent {
     this.valueEl = createChild(containerEl, 'span', 'mycel-setting-value');
     this.#warningEl = createChild(containerEl, 'span', {
       cls: 'mycel-setting-warning',
-      attr: { role: 'img', 'aria-label': 'Braucht Aufmerksamkeit' },
+      attr: { role: 'img', 'aria-label': t('pluginUi.needsAttention') },
     });
     setIcon(this.#warningEl, 'triangle-alert');
     this.#warningEl.hidden = true;

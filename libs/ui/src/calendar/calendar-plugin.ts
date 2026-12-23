@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import { CALENDAR_VIEW_TYPE, type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
@@ -23,7 +24,7 @@ class CalendarView extends AngularView<CalendarPane> {
   }
 
   getDisplayText(): string {
-    return 'Kalender';
+    return t('views.calendar');
   }
 
   override getIcon(): string {
@@ -58,7 +59,7 @@ export const calendarPlugin: CorePlugin = (() => {
           ? workspace.showCalendar()
           : openSingleTab(workspace, CALENDAR_VIEW_TYPE);
         void opened.catch((error: unknown) =>
-          showError(workbench.document, 'Der Kalender ließ sich nicht öffnen', error),
+          showError(workbench.document, t('views.calendarFailed'), error),
         );
       };
       disposables.add(
@@ -67,7 +68,7 @@ export const calendarPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: OPEN_CALENDAR_COMMAND,
-          name: 'Kalender öffnen',
+          name: t('commands.openCalendar'),
           icon: 'calendar-days',
           isEnabled: () => workspace !== null,
           run: open,
@@ -76,7 +77,7 @@ export const calendarPlugin: CorePlugin = (() => {
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'calendar-days',
-          label: 'Kalender öffnen',
+          label: t('commands.openCalendar'),
           commandId: OPEN_CALENDAR_COMMAND,
           // In der neuen Oberfläche steht „Kalender“ schon oben in der Navigation.
           className: 'mycel-ribbon-calendar',

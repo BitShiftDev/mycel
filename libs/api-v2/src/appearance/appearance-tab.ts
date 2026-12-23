@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
@@ -23,20 +24,25 @@ import { PRESET_THEMES, type PresetTheme } from './preset-themes';
 export const APPEARANCE_TAB_ID = 'appearance';
 
 const DESIGNS: readonly (readonly [AppDesign, string])[] = [
-  ['mycel', 'Mycel (neu)'],
-  ['classic', 'Klassisch'],
+  ['mycel', t('appearance.designMycel')],
+  ['classic', t('appearance.designClassic')],
 ];
 
 const MODES: readonly (readonly [ThemeMode, string])[] = [
-  ['system', 'Wie das System'],
-  ['light', 'Hell'],
-  ['dark', 'Dunkel'],
+  ['system', t('appearance.modeSystem')],
+  ['light', t('appearance.light')],
+  ['dark', t('appearance.dark')],
 ];
 
 const FONTS: readonly (readonly [FontKind, keyof AppearanceSettings, string, string])[] = [
-  ['interface', 'interfaceFontFamily', 'Schrift der Oberfläche', 'Menüs, Seitenleisten, Dialoge'],
-  ['text', 'textFontFamily', 'Schrift des Texts', 'Editor und Leseansicht'],
-  ['monospace', 'monospaceFontFamily', 'Schrift für Code', 'Codeblöcke und Inline-Code'],
+  [
+    'interface',
+    'interfaceFontFamily',
+    t('appearance.fontInterface'),
+    t('appearance.fontInterfaceHint'),
+  ],
+  ['text', 'textFontFamily', t('appearance.fontText'), t('appearance.fontTextHint')],
+  ['monospace', 'monospaceFontFamily', t('appearance.fontCode'), t('appearance.fontCodeHint')],
 ];
 
 /** Trennt in der Auswahl eigene Farbthemes von Ordnernamen; ein Ordner kann keinen `/` enthalten. */
@@ -55,7 +61,7 @@ function report(action: Promise<void>): void {
  */
 export class AppearanceSettingTab implements SettingTabContribution {
   readonly id = APPEARANCE_TAB_ID;
-  readonly name = 'Darstellung';
+  readonly name = t('appearance.title');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private subscription: Disposable | null = null;
@@ -131,7 +137,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
 
   private async removeTheme(theme: ColorTheme): Promise<void> {
     const undo = await this.appearance.removeColorTheme(theme.id);
-    this.offerUndo?.(`Farbtheme „${theme.name}“ gelöscht.`, undo);
+    this.offerUndo?.(t('appearance.themeDeleted', { name: theme.name }), undo);
   }
 
   private focus(key: string): void {
@@ -153,61 +159,61 @@ export class AppearanceSettingTab implements SettingTabContribution {
     containerEl.replaceChildren();
 
     const design = createSettingRow(containerEl, {
-      name: 'Oberfläche',
+      name: t('appearance.design'),
       desc:
         settings.design === 'mycel' && settings.cssTheme
-          ? 'Farben und Schriften kommen gerade vom gewählten Theme.'
-          : '„Mycel“ hat eigene Farben und Schriften und wächst mit jeder Version. „Klassisch“ sieht aus wie bisher.',
+          ? t('appearance.designFromTheme')
+          : t('appearance.designHint'),
     });
     addDropdown(design.controlEl, {
       entries: DESIGNS,
       value: settings.design,
-      label: 'Oberfläche',
+      label: t('appearance.design'),
       onChange: (value) => report(appearance.setDesign(value as AppDesign)),
     }).setAttribute('data-setting', 'design');
 
     const mode = createSettingRow(containerEl, {
-      name: 'Farbschema',
-      desc: 'Hell, dunkel oder passend zum Betriebssystem.',
+      name: t('appearance.mode'),
+      desc: t('appearance.modeHint'),
     });
     addDropdown(mode.controlEl, {
       entries: MODES,
       value: settings.mode,
-      label: 'Farbschema',
+      label: t('appearance.mode'),
       onChange: (value) => report(appearance.setMode(value as ThemeMode)),
     }).setAttribute('data-setting', 'mode');
 
     const { colorTheme } = appearance;
     const accent = createSettingRow(containerEl, {
-      name: 'Akzentfarbe',
+      name: t('appearance.accent'),
       desc: colorTheme
         ? PRESET_THEMES.some(({ id }) => id === colorTheme.id)
-          ? `Kommt vom Farbtheme „${colorTheme.name}“. Mit „Anpassen“ änderst du sie in einer Kopie.`
-          : `Kommt vom Farbtheme „${colorTheme.name}“ und lässt sich dort ändern.`
+          ? t('appearance.accentFromPreset', { name: colorTheme.name })
+          : t('appearance.accentFromTheme', { name: colorTheme.name })
         : settings.accentColor
-          ? 'Eigene Farbe für Links, Schalter und Markierungen.'
-          : 'Die Farbe des Themes. Eine eigene Farbe ersetzt sie in hell und dunkel.',
+          ? t('appearance.accentOwn')
+          : t('appearance.accentDefault'),
     });
     if (!colorTheme) {
       const colorEl = accent.controlEl.ownerDocument.createElement('input');
       colorEl.type = 'color';
-      colorEl.setAttribute('aria-label', 'Akzentfarbe');
+      colorEl.setAttribute('aria-label', t('appearance.accent'));
       colorEl.setAttribute('data-setting', 'accent');
       colorEl.value = this.appearance.accentColor();
       colorEl.addEventListener('change', () => report(appearance.setAccentColor(colorEl.value)));
       accent.controlEl.append(colorEl);
       if (settings.accentColor) {
         addButton(accent.controlEl, {
-          text: 'Zurücksetzen',
-          label: 'Akzentfarbe des Themes verwenden',
+          text: t('appearance.reset'),
+          label: t('appearance.resetAccent'),
           onClick: () => report(appearance.setAccentColor('')),
         });
       }
     }
 
     const size = createSettingRow(containerEl, {
-      name: 'Schriftgröße',
-      desc: `${settings.baseFontSize} px im Editor und in der Leseansicht.`,
+      name: t('appearance.fontSize'),
+      desc: t('appearance.fontSizeHint', { size: settings.baseFontSize }),
     });
     const sliderEl = size.controlEl.ownerDocument.createElement('input');
     sliderEl.type = 'range';
@@ -216,10 +222,10 @@ export class AppearanceSettingTab implements SettingTabContribution {
     sliderEl.max = String(MAX_FONT_SIZE);
     sliderEl.step = '1';
     sliderEl.value = String(settings.baseFontSize);
-    sliderEl.setAttribute('aria-label', 'Schriftgröße');
+    sliderEl.setAttribute('aria-label', t('appearance.fontSize'));
     sliderEl.setAttribute('data-setting', 'font-size');
     sliderEl.addEventListener('input', () => {
-      size.descEl.textContent = `${sliderEl.value} px im Editor und in der Leseansicht.`;
+      size.descEl.textContent = t('appearance.fontSizeHint', { size: sliderEl.value });
     });
     sliderEl.addEventListener('change', () =>
       report(appearance.setBaseFontSize(Number(sliderEl.value))),
@@ -230,7 +236,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
       const row = createSettingRow(containerEl, { name, desc });
       addTextInput(row.controlEl, {
         value: String(settings[key]),
-        placeholder: 'Standard des Themes',
+        placeholder: t('appearance.themeDefault'),
         label: name,
         onChange: (value) => report(appearance.setFont(kind, value)),
       }).setAttribute('data-setting', `font-${kind}`);
@@ -242,22 +248,31 @@ export class AppearanceSettingTab implements SettingTabContribution {
       name: 'Theme',
       desc:
         themes.length === 0
-          ? `Im Ordner ${configDir}/themes liegen keine Themes.`
-          : `${themes.length === 1 ? 'Ein Theme' : `${themes.length} Themes`} im Ordner ${configDir}/themes.`,
+          ? t('appearance.noThemes', { folder: configDir })
+          : t('appearance.themesIn', { count: themes.length, folder: configDir }),
     });
     themeRow.settingEl.classList.add('setting-item-heading');
     const installed = themes.some((theme) => theme.name === settings.cssTheme);
     addDropdown(themeRow.controlEl, {
       entries: [
-        ['', 'Eingebaut'],
+        ['', t('appearance.builtIn')],
         ...PRESET_THEMES.map((theme) => [`${COLOR_THEME_PREFIX}${theme.id}`, theme.name] as const),
         ...colorThemes.map(
-          (theme) => [`${COLOR_THEME_PREFIX}${theme.id}`, `${theme.name} (eigenes)`] as const,
+          (theme) =>
+            [
+              `${COLOR_THEME_PREFIX}${theme.id}`,
+              t('appearance.ownTheme', { name: theme.name }),
+            ] as const,
         ),
         ...themes.map((theme) => [theme.name, theme.name] as const),
         // Ein gewähltes, aber fehlendes Theme bleibt sichtbar, statt still zu verschwinden.
         ...(settings.cssTheme && !installed
-          ? [[settings.cssTheme, `${settings.cssTheme} (fehlt)`] as const]
+          ? [
+              [
+                settings.cssTheme,
+                t('appearance.missingTheme', { name: settings.cssTheme }),
+              ] as const,
+            ]
           : []),
       ],
       value: colorTheme ? `${COLOR_THEME_PREFIX}${colorTheme.id}` : settings.cssTheme,
@@ -270,23 +285,23 @@ export class AppearanceSettingTab implements SettingTabContribution {
         ),
     }).setAttribute('data-setting', 'theme');
     addButton(themeRow.controlEl, {
-      text: 'Neu laden',
-      label: 'Themes und Snippets neu einlesen',
+      text: t('appearance.reload'),
+      label: t('appearance.reloadHint'),
       onClick: () => report(appearance.reload()),
     });
 
     createSettingRow(containerEl, {
-      name: 'Mitgelieferte Farbthemes',
-      desc: 'Jedes hat Farben für Hell und Dunkel. „Anpassen“ legt eine eigene Kopie an.',
+      name: t('appearance.presets'),
+      desc: t('appearance.presetsHint'),
     });
     for (const theme of PRESET_THEMES) this.renderPreset(theme, theme.id === colorTheme?.id);
 
     const own = createSettingRow(containerEl, {
-      name: 'Eigene Farbthemes',
-      desc: 'Lege für jeden Bereich der App selbst eine Farbe fest, getrennt für Hell und Dunkel.',
+      name: t('appearance.ownThemes'),
+      desc: t('appearance.ownThemesHint'),
     });
     addButton(own.controlEl, {
-      text: 'Neues Farbtheme',
+      text: t('appearance.newTheme'),
       onClick: () => report(this.createTheme()),
     }).setAttribute('data-setting', 'new-color-theme');
     for (const theme of colorThemes) this.renderColorTheme(theme, theme.id === colorTheme?.id);
@@ -294,12 +309,12 @@ export class AppearanceSettingTab implements SettingTabContribution {
     if (this.showColorRoles) {
       const show = this.showColorRoles;
       const roles = createSettingRow(containerEl, {
-        name: 'Farbrollen',
-        desc: 'Alle Farben, die Themes und Snippets setzen können, mit ihrem aktuellen Wert.',
+        name: t('appearance.colorRoles'),
+        desc: t('appearance.colorRolesHint'),
       });
       addButton(roles.controlEl, {
-        text: 'Anzeigen',
-        label: 'Vorschauseite der Farbrollen öffnen',
+        text: t('appearance.show'),
+        label: t('appearance.showColorRoles'),
         onClick: show,
       });
     }
@@ -307,23 +322,23 @@ export class AppearanceSettingTab implements SettingTabContribution {
     if (this.mascot) {
       const mascot = this.mascot;
       const row = createSettingRow(containerEl, {
-        name: 'Myko anzeigen',
-        desc: 'Das Maskottchen in leeren Tabs, bei leeren Suchergebnissen und neben Fehlern. Gilt für alle Vaults auf diesem Gerät.',
+        name: t('appearance.showMyko'),
+        desc: t('appearance.showMykoHint'),
       });
       addToggle(row.controlEl, {
         value: mascot.shown,
-        label: 'Myko anzeigen',
+        label: t('appearance.showMyko'),
         onChange: (on) => mascot.setShown(on),
       }).setAttribute('data-setting', 'mascot');
     }
 
     const snippets = appearance.snippets();
     createSettingRow(containerEl, {
-      name: 'CSS-Snippets',
+      name: t('appearance.snippets'),
       desc:
         snippets.length === 0
-          ? `Im Ordner ${configDir}/snippets liegen keine CSS-Dateien.`
-          : `Eigene CSS-Dateien aus ${configDir}/snippets, nach dem Theme geladen.`,
+          ? t('appearance.noSnippets', { folder: configDir })
+          : t('appearance.snippetsHint', { folder: configDir }),
       heading: true,
     });
     const enabled = new Set(settings.enabledCssSnippets);
@@ -343,7 +358,7 @@ export class AppearanceSettingTab implements SettingTabContribution {
   private renderPreset(theme: PresetTheme, active: boolean): void {
     const { settingEl, controlEl } = createSettingRow(this.containerEl, {
       name: theme.name,
-      desc: active ? `${theme.desc}. Wird gerade verwendet` : theme.desc,
+      desc: active ? t('appearance.presetInUse', { description: theme.desc }) : theme.desc,
     });
     settingEl.classList.add('mycel-color-theme');
     const colors = theme[this.appearance.isDark ? 'dark' : 'light'];
@@ -357,15 +372,23 @@ export class AppearanceSettingTab implements SettingTabContribution {
     }
     controlEl.append(swatchesEl);
     const add = this.themeActions(controlEl, theme);
-    if (!active) add('Verwenden', 'use', () => this.appearance.setColorTheme(theme.id));
-    add('Anpassen', 'copy', () => this.createTheme(theme));
+    if (!active)
+      add(t('appearance.use'), t('appearance.useNamed', { name: theme.name }), 'use', () =>
+        this.appearance.setColorTheme(theme.id),
+      );
+    add(
+      t('appearance.customize'),
+      t('appearance.customizeNamed', { name: theme.name }),
+      'copy',
+      () => this.createTheme(theme),
+    );
   }
 
   private themeActions(controlEl: HTMLElement, theme: ColorTheme) {
-    return (text: string, action: string, run: () => Promise<void>) =>
+    return (text: string, label: string, action: string, run: () => Promise<void>) =>
       addButton(controlEl, {
         text,
-        label: `Farbtheme ${theme.name} ${text.toLowerCase()}`,
+        label,
         onClick: () => report(run()),
       }).setAttribute('data-setting', `${action}:${theme.id}`);
   }
@@ -374,13 +397,25 @@ export class AppearanceSettingTab implements SettingTabContribution {
   private renderColorTheme(theme: ColorTheme, active: boolean): void {
     const { settingEl, controlEl } = createSettingRow(this.containerEl, {
       name: theme.name,
-      desc: active ? 'Wird gerade verwendet' : '',
+      desc: active ? t('appearance.inUse') : '',
     });
     settingEl.classList.add('mycel-color-theme');
     const add = this.themeActions(controlEl, theme);
-    if (!active) add('Verwenden', 'use', () => this.appearance.setColorTheme(theme.id));
-    add('Bearbeiten', 'edit', () => this.editTheme(theme.id));
-    add('Duplizieren', 'copy', () => this.createTheme(theme));
-    add('Löschen', 'delete', () => this.removeTheme(theme));
+    if (!active)
+      add(t('appearance.use'), t('appearance.useNamed', { name: theme.name }), 'use', () =>
+        this.appearance.setColorTheme(theme.id),
+      );
+    add(t('appearance.edit'), t('appearance.editNamed', { name: theme.name }), 'edit', () =>
+      this.editTheme(theme.id),
+    );
+    add(
+      t('appearance.duplicate'),
+      t('appearance.duplicateNamed', { name: theme.name }),
+      'copy',
+      () => this.createTheme(theme),
+    );
+    add(t('common.delete'), t('appearance.deleteNamed', { name: theme.name }), 'delete', () =>
+      this.removeTheme(theme),
+    );
   }
 }

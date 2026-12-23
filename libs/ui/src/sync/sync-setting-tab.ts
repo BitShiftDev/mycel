@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { SettingTabContribution } from '@mycel/api-v2';
 import type { IpcInvoke, Vault } from '@mycel/core';
 import type { SyncConsent } from './sync-consent';
@@ -33,7 +34,7 @@ export interface SyncSettingTabOptions {
  */
 export class SyncSettingTab implements SettingTabContribution {
   readonly id = 'sync';
-  readonly name = 'Synchronisierung';
+  readonly name = t('settings.tabSync');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private view: import('./sync-setting-view').SyncSettingView | null = null;

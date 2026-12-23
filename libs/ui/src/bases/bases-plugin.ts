@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { describeError } from '@mycel/core';
 import {
   BASE_EXTENSION,
@@ -35,7 +36,7 @@ export const basesPlugin: CorePlugin = (() => {
       workspace = null;
       // Der Renderer kommt vom Editor-Plugin, das vorher lädt.
       const renderer = workbench.markdownRenderer;
-      if (!renderer) throw new Error('Bases brauchen den Markdown-Renderer.');
+      if (!renderer) throw new Error(t('bases.needsRenderer'));
       const env = createBasesEnvironment({
         vault,
         metadataCache,
@@ -68,13 +69,13 @@ export const basesPlugin: CorePlugin = (() => {
           await current.openFile(file.path, 'tab');
         } catch (error) {
           console.error('Base ließ sich nicht anlegen:', error);
-          showNotice(workbench.document, `Base ließ sich nicht anlegen: ${describeError(error)}`);
+          showNotice(workbench.document, t('bases.createFailed', { reason: describeError(error) }));
         }
       };
       disposables.add(
         workbench.commands.register({
           id: NEW_BASE_COMMAND,
-          name: 'Neue Base anlegen',
+          name: t('commands.newBase'),
           icon: 'table',
           isEnabled: () => workspace !== null,
           run: () => void create(),
@@ -83,7 +84,7 @@ export const basesPlugin: CorePlugin = (() => {
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'table',
-          label: 'Neue Base anlegen',
+          label: t('commands.newBase'),
           commandId: NEW_BASE_COMMAND,
           run: () => void create(),
         }),
@@ -91,7 +92,7 @@ export const basesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: 'bases:toggle-source',
-          name: 'Bases: Quelltext zeigen oder verbergen',
+          name: t('commands.toggleBaseSource'),
           icon: 'code-xml',
           isEnabled: () => Boolean(activeView()?.viewer),
           run: () => activeView()?.viewer?.toggleSource(),

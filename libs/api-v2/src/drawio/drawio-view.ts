@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { VaultFile, type Vault, type VaultEvent } from '@mycel/core';
 import type { IconRegistry } from '../icons/icon-registry';
 import { BaseView } from '../views/view';
@@ -44,7 +45,7 @@ export class DrawioView extends BaseView {
   }
 
   getDisplayText(): string {
-    return this.currentFile?.basename ?? 'Diagramm';
+    return this.currentFile?.basename ?? t('tabs.diagram');
   }
 
   protected override getHeaderPath(): string | null {

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   showNotice,
   type DisposableGroup,
@@ -24,7 +25,7 @@ export const SPELLCHECK_TAB_ID = 'spellcheck';
  */
 class LazySpellcheckTab implements SettingTabContribution {
   readonly id = SPELLCHECK_TAB_ID;
-  readonly name = 'Rechtschreibung';
+  readonly name = t('spellcheck.title');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private view: import('./spellcheck-tab').SpellcheckTabView | null = null;
@@ -82,9 +83,9 @@ export async function startSpellcheckRuntime(options: {
       enable: async (document) => {
         try {
           await service.setEnabled(true);
-          showNotice(document, 'Rechtschreibprüfung ist eingeschaltet.');
+          showNotice(document, t('spellcheck.turnedOn'));
         } catch (error) {
-          showError(document, 'Die Rechtschreibprüfung ließ sich nicht einschalten', error);
+          showError(document, t('spellcheck.turnOnFailed'), error);
         }
       },
     }),
@@ -92,23 +93,17 @@ export async function startSpellcheckRuntime(options: {
   disposables.add(
     workbench.commands.register({
       id: TOGGLE_SPELLCHECK_COMMAND,
-      name: 'Rechtschreibprüfung umschalten',
+      name: t('commands.toggleSpellcheck'),
       icon: 'check',
       run: async () => {
         try {
           const enabled = await service.toggle();
           showNotice(
             workbench.document,
-            enabled
-              ? 'Rechtschreibprüfung ist eingeschaltet.'
-              : 'Rechtschreibprüfung ist ausgeschaltet.',
+            enabled ? t('spellcheck.turnedOn') : t('spellcheck.turnedOff'),
           );
         } catch (error) {
-          showError(
-            workbench.document,
-            'Die Rechtschreibprüfung ließ sich nicht umschalten',
-            error,
-          );
+          showError(workbench.document, t('spellcheck.toggleFailed'), error);
         }
       },
     }),

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Component, computed, inject, ViewEncapsulation } from '@angular/core';
 import { BacklinkPane } from '../backlinks/backlink-pane';
 import { FootnotesPane } from '../footnotes/footnotes-pane';
@@ -23,7 +24,7 @@ import { VaultSession } from '../session/vault-session';
       <my-footnotes-pane embedded />
     } @else {
       <p class="mycel-context-empty">
-        Öffne eine Datei, dann stehen hier ihre Karte, Gliederung, Erwähnungen und Links.
+        {{ t('navigation.contextEmpty') }}
       </p>
     }
   `,
@@ -31,6 +32,7 @@ import { VaultSession } from '../session/vault-session';
   host: { class: 'mycel-context' },
 })
 export class ContextPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
 
   protected readonly hasFile = computed(() => {

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import { Bookmarks, type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import { VaultFile } from '@mycel/core';
@@ -26,7 +27,7 @@ class BookmarksView extends AngularView<BookmarksPane> {
   }
 
   getDisplayText(): string {
-    return 'Lesezeichen';
+    return t('views.bookmarks');
   }
 
   override getIcon(): string {
@@ -40,7 +41,7 @@ const dock = dockViewPlugin({
   id: 'bookmarks',
   viewType: BOOKMARKS_VIEW_TYPE,
   side: 'left',
-  commandName: 'Lesezeichen anzeigen',
+  commandName: t('commands.showBookmarks'),
   icon: 'bookmark',
   createView: (leaf, { injector }) => new BookmarksView(leaf, injector),
   load: ({ workbench, vault, disposables }) => {
@@ -50,7 +51,7 @@ const dock = dockViewPlugin({
     void bookmarks.load();
     disposables.add(
       workbench.hoverLinks.registerSource(BOOKMARKS_HOVER_SOURCE, {
-        display: 'Lesezeichen',
+        display: t('views.bookmarks'),
         defaultMod: true,
       }),
     );
@@ -63,7 +64,7 @@ const dock = dockViewPlugin({
         const found = isFile ? bookmarks.findFile(entry.path) : bookmarks.findFolder(entry.path);
         const toggle = isFile ? toggleFileBookmark : toggleFolderBookmark;
         menu.addItem({
-          title: found ? 'Lesezeichen entfernen' : 'Lesezeichen setzen',
+          title: found ? t('menu.removeBookmark') : t('menu.addBookmark'),
           icon: 'bookmark',
           // Das Dokument des Hauptfensters: dort erscheint der Hinweis mit „Rückgängig“.
           onClick: () => toggle(bookmarks, document, entry.path),
@@ -74,7 +75,7 @@ const dock = dockViewPlugin({
     disposables.add(
       workbench.commands.register({
         id: 'bookmarks:bookmark-current-view',
-        name: 'Lesezeichen für die aktive Datei setzen oder entfernen',
+        name: t('commands.toggleBookmark'),
         icon: 'bookmark',
         isEnabled: () => workspace?.getActiveFile() != null,
         run: () => {
@@ -93,7 +94,7 @@ const dock = dockViewPlugin({
     disposables.add(
       workbench.commands.register({
         id: 'bookmarks:bookmark-current-heading',
-        name: 'Lesezeichen für die Überschrift am Cursor setzen oder entfernen',
+        name: t('commands.toggleHeadingBookmark'),
         icon: 'heading',
         isEnabled: () => headingAtCursor() !== null,
         run: () => {

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   Component,
   computed,
@@ -53,9 +54,11 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
         [attr.data-tooltip-command]="searchCommand"
         (click)="run(searchCommand)"
       >
-        <span myIcon="search" aria-hidden="true"></span>Suchen
+        <span myIcon="search" aria-hidden="true"></span>{{ t('navigation.search') }}
       </button>
-      <button type="button" class="mycel-nav-button" (click)="run(newNoteCommand)">Neu</button>
+      <button type="button" class="mycel-nav-button" (click)="run(newNoteCommand)">
+        {{ t('navigation.new') }}
+      </button>
     </div>
     <button
       type="button"
@@ -64,7 +67,7 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
       (click)="run(todayCommand)"
     >
       <span myIcon="calendar" aria-hidden="true"></span>
-      <span class="mycel-nav-row-title">Heute</span>
+      <span class="mycel-nav-row-title">{{ t('views.today') }}</span>
     </button>
     <button
       type="button"
@@ -73,7 +76,7 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
       (click)="run(calendarCommand)"
     >
       <span myIcon="calendar-days" aria-hidden="true"></span>
-      <span class="mycel-nav-row-title">Kalender</span>
+      <span class="mycel-nav-row-title">{{ t('views.calendar') }}</span>
     </button>
     <button
       type="button"
@@ -86,9 +89,11 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
       (drop)="dropOnInbox($event)"
     >
       <span myIcon="inbox" aria-hidden="true"></span>
-      <span class="mycel-nav-row-title">Eingang</span>
+      <span class="mycel-nav-row-title">{{ t('views.inbox') }}</span>
       @if (inboxCount(); as count) {
-        <span class="mycel-nav-row-count" [attr.aria-label]="count + ' warten'">{{ count }}</span>
+        <span class="mycel-nav-row-count" [attr.aria-label]="t('navigation.waiting', { count })">{{
+          count
+        }}</span>
       }
     </button>
     <button
@@ -99,11 +104,11 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
       (click)="run(mapCommand)"
     >
       <span myIcon="graph-local" aria-hidden="true"></span>
-      <span class="mycel-nav-row-title">Karte</span>
+      <span class="mycel-nav-row-title">{{ t('views.map') }}</span>
     </button>
     @if (pinned().length > 0) {
       <section class="mycel-nav-pinned" aria-labelledby="mycel-nav-pinned-title">
-        <div class="mycel-nav-heading" id="mycel-nav-pinned-title">Angeheftet</div>
+        <div class="mycel-nav-heading" id="mycel-nav-pinned-title">{{ t('tabs.pinned') }}</div>
         @for (item of shown(); track item) {
           <button
             type="button"
@@ -121,8 +126,8 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
         <button type="button" class="mycel-nav-row mod-more" (click)="run(bookmarksCommand)">
           {{
             pinned().length > shown().length
-              ? 'Alle ' + pinned().length + ' Lesezeichen'
-              : 'Alle Lesezeichen'
+              ? t('navigation.allBookmarksCount', { count: pinned().length })
+              : t('navigation.allBookmarks')
           }}
         </button>
       </section>
@@ -134,6 +139,7 @@ const BOOKMARKS_COMMAND = 'bookmarks:open';
 export class Navigation {
   private readonly session = inject(VaultSession);
   private readonly injector = inject(Injector);
+  protected readonly t = t;
   protected readonly opener = inject(BookmarkOpener);
   /** Zählt Änderungen an den Lesezeichen. */
   private readonly version = signal(0);

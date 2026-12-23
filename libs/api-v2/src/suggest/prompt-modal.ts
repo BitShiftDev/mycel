@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Keymap } from '../keymap/keymap';
 import { ModalFrame } from '../modal/modal-frame';
 import { SuggestPrompt, type Instruction } from './suggest-prompt';
@@ -17,7 +18,7 @@ export interface PromptModalHost {
 export abstract class PromptModal<T> {
   /** Höchstzahl der gezeigten Vorschläge; 0 heißt unbegrenzt. */
   limit = 50;
-  emptyStateText = 'Keine Treffer.';
+  emptyStateText = t('common.noMatches');
   protected readonly frame: ModalFrame;
   protected readonly prompt: SuggestPrompt<T>;
 

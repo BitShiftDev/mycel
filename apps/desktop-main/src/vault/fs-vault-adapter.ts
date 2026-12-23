@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { normalizePath, type VaultAdapter, type VaultEntryStat } from '@mycel/core';
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, stat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
@@ -97,7 +98,7 @@ export class FsVaultAdapter implements VaultAdapter {
       normalized === '/' ? this.root : path.join(this.root, ...this.namesOnDisk(normalized));
     const relative = path.relative(this.root, absolute);
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-      throw new Error(`Pfad "${normalized}" liegt außerhalb des Vaults.`);
+      throw new Error(t('files.pathOutsideVault', { path: normalized }));
     }
     return absolute;
   }
@@ -151,11 +152,11 @@ export class FsVaultAdapter implements VaultAdapter {
   }
 
   async read(vaultPath: string): Promise<string> {
-    return this.withMissing(vaultPath, 'Datei', async (file) => decodeText(await readFile(file)));
+    return this.withMissing(vaultPath, 'file', async (file) => decodeText(await readFile(file)));
   }
 
   async readBinary(vaultPath: string): Promise<ArrayBuffer> {
-    const buffer = await this.withMissing(vaultPath, 'Datei', (file) => readFile(file));
+    const buffer = await this.withMissing(vaultPath, 'file', (file) => readFile(file));
     return buffer.buffer.slice(
       buffer.byteOffset,
       buffer.byteOffset + buffer.byteLength,
@@ -205,7 +206,7 @@ export class FsVaultAdapter implements VaultAdapter {
    */
   async list(folder: string): Promise<{ readonly files: string[]; readonly folders: string[] }> {
     const normalized = normalizePath(folder);
-    const entries = await this.withMissing(normalized, 'Ordner', (absolute) =>
+    const entries = await this.withMissing(normalized, 'folder', (absolute) =>
       readdir(absolute, { withFileTypes: true }),
     );
     const prefix = normalized === '/' ? '' : `${normalized}/`;
@@ -261,12 +262,12 @@ export class FsVaultAdapter implements VaultAdapter {
   async rename(from: string, to: string): Promise<void> {
     const source = normalizePath(from);
     const target = normalizePath(to);
-    if (source === '/') throw new Error('Der Vault-Stamm lässt sich nicht umbenennen.');
-    if (!(await this.stat(source))) throw new Error(`"${source}" fehlt.`);
+    if (source === '/') throw new Error(t('files.rootNotRenamable'));
+    if (!(await this.stat(source))) throw new Error(t('files.missing', { path: source }));
     const sourcePath = this.resolve(source);
     const targetPath = await this.locate(target);
     if ((await this.stat(target)) && !(await this.isSameEntry(source, target))) {
-      throw new Error(`Ziel "${target}" existiert bereits.`);
+      throw new Error(t('files.targetExists', { path: target }));
     }
     await mkdir(path.dirname(targetPath), { recursive: true });
     await rename(sourcePath, targetPath);
@@ -287,7 +288,7 @@ export class FsVaultAdapter implements VaultAdapter {
   async trash(vaultPath: string): Promise<void> {
     const normalized = normalizePath(vaultPath);
     if (normalized === '/' || !(await this.stat(normalized))) {
-      throw new Error(`"${normalized}" fehlt.`);
+      throw new Error(t('files.missing', { path: normalized }));
     }
     await this.options.trash(this.resolve(normalized));
     this.moveDiskNames(normalized, null);
@@ -296,14 +297,20 @@ export class FsVaultAdapter implements VaultAdapter {
   /** Führt `action` aus und übersetzt „nicht gefunden“ in eine Meldung mit Vault-Pfad. */
   private async withMissing<T>(
     vaultPath: string,
-    kind: 'Datei' | 'Ordner',
+    kind: 'file' | 'folder',
     action: (absolutePath: string) => Promise<T>,
   ): Promise<T> {
     const normalized = normalizePath(vaultPath);
     try {
       return await action(await this.locate(normalized));
     } catch (error) {
-      if (codeOf(error) === 'ENOENT') throw new Error(`${kind} "${normalized}" fehlt.`);
+      if (codeOf(error) === 'ENOENT') {
+        throw new Error(
+          kind === 'file'
+            ? t('files.fileMissing', { path: normalized })
+            : t('files.folderMissing', { path: normalized }),
+        );
+      }
       throw error;
     }
   }

@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Component, inject, ViewEncapsulation } from '@angular/core';
 import { Icon } from '../icons/icon';
 import { VaultSession } from '../session/vault-session';
@@ -17,7 +18,7 @@ import { VaultSwitcher } from './vault-switcher';
       type="button"
       class="workspace-drawer-vault-switcher clickable-icon"
       aria-haspopup="menu"
-      aria-label="Vault wechseln"
+      [attr.aria-label]="t('commands.switchVault')"
       data-tooltip-position="top"
       (click)="showVaults(switcher)"
     >
@@ -28,7 +29,7 @@ import { VaultSwitcher } from './vault-switcher';
       <button
         type="button"
         class="clickable-icon mycel-open-settings"
-        aria-label="Einstellungen"
+        [attr.aria-label]="t('common.settings')"
         data-tooltip-position="top"
         [attr.data-tooltip-command]="settingsCommand"
         myIcon="settings"
@@ -93,6 +94,7 @@ import { VaultSwitcher } from './vault-switcher';
   host: { class: 'workspace-sidedock-vault-profile' },
 })
 export class VaultProfile {
+  protected readonly t = t;
   protected readonly session = inject(VaultSession);
   private readonly switcher = inject(VaultSwitcher);
 

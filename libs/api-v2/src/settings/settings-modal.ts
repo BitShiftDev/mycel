@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { DisposableGroup } from '../lifecycle/disposable';
 import { ModalFrame } from '../modal/modal-frame';
 import type { SettingTabContribution, SettingTabGroup, Workbench } from '../workbench/workbench';
@@ -5,8 +6,8 @@ import { readSettingRows, type SettingRowText } from './setting-rows';
 import type { SettingsSearch } from './settings-search';
 
 const GROUP_TITLES: Record<SettingTabGroup, string> = {
-  app: 'Optionen',
-  plugins: 'Plugin-Optionen',
+  app: t('settings.groupApp'),
+  plugins: t('settings.groupPlugins'),
 };
 const GROUP_ORDER: readonly SettingTabGroup[] = ['app', 'plugins'];
 
@@ -45,12 +46,12 @@ export class SettingsModal {
       className: 'modal mod-settings mod-sidebar-layout',
       onCloseRequest: () => this.close(),
     });
-    this.frame.modalEl.setAttribute('aria-label', 'Einstellungen');
+    this.frame.modalEl.setAttribute('aria-label', t('common.settings'));
 
     const closeEl = document.createElement('div');
     closeEl.className = 'modal-close-button';
     closeEl.setAttribute('role', 'button');
-    closeEl.setAttribute('aria-label', 'Schließen');
+    closeEl.setAttribute('aria-label', t('common.close'));
     closeEl.addEventListener('click', () => this.close());
 
     const contentEl = document.createElement('div');
@@ -60,9 +61,9 @@ export class SettingsModal {
     this.searchEl = document.createElement('input');
     this.searchEl.type = 'search';
     this.searchEl.className = 'mycel-settings-search';
-    this.searchEl.placeholder = 'Einstellung suchen …';
+    this.searchEl.placeholder = t('settings.search');
     this.searchEl.spellcheck = false;
-    this.searchEl.setAttribute('aria-label', 'Einstellungen durchsuchen');
+    this.searchEl.setAttribute('aria-label', t('settings.searchLabel'));
     this.searchEl.addEventListener('input', () => void this.onSearch());
     this.searchEl.addEventListener('keydown', (event) => this.onSearchKeydown(event));
     this.headerEl.append(this.searchEl);
@@ -70,7 +71,7 @@ export class SettingsModal {
     this.contentContainerEl.className = 'vertical-tab-content-container';
     this.emptyEl = document.createElement('div');
     this.emptyEl.className = 'vertical-tab-content mycel-settings-empty';
-    this.emptyEl.textContent = 'Keine Einstellungen vorhanden.';
+    this.emptyEl.textContent = t('settings.empty');
     contentEl.append(this.headerEl, this.contentContainerEl);
     this.frame.modalEl.append(closeEl, contentEl);
   }
@@ -142,7 +143,7 @@ export class SettingsModal {
       console.error(`Einstellungs-Tab "${tab.id}" konnte nicht angezeigt werden:`, error);
       const errorEl = this.workbench.document.createElement('div');
       errorEl.className = 'setting-item-error';
-      errorEl.textContent = `Dieser Tab konnte nicht angezeigt werden: ${String(error)}`;
+      errorEl.textContent = t('settings.tabFailed', { reason: String(error) });
       tab.containerEl.append(errorEl);
     }
   }

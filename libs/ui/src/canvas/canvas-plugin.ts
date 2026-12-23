@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { describeError } from '@mycel/core';
 import {
   CANVAS_EXTENSION,
@@ -22,11 +23,11 @@ const BOARD_COMMANDS: readonly (readonly [
   icon: string,
   run: (board: CanvasBoard) => unknown,
 ])[] = [
-  ['canvas:new-card', 'Textkarte hinzufügen', 'sticky-note', (board) => board.addTextCard()],
-  ['canvas:add-file', 'Datei hinzufügen', 'file-plus', (board) => board.addFileCard()],
-  ['canvas:add-link', 'Weblink hinzufügen', 'globe', (board) => board.addLinkCard()],
-  ['canvas:group-selection', 'Auswahl gruppieren', 'group', (board) => board.groupSelection()],
-  ['canvas:zoom-to-fit', 'Alles einpassen', 'maximize', (board) => board.zoomToFit()],
+  ['canvas:new-card', t('commands.canvasAddText'), 'sticky-note', (board) => board.addTextCard()],
+  ['canvas:add-file', t('commands.canvasAddFile'), 'file-plus', (board) => board.addFileCard()],
+  ['canvas:add-link', t('commands.canvasAddLink'), 'globe', (board) => board.addLinkCard()],
+  ['canvas:group-selection', t('commands.canvasGroup'), 'group', (board) => board.groupSelection()],
+  ['canvas:zoom-to-fit', t('commands.canvasFit'), 'maximize', (board) => board.zoomToFit()],
 ];
 
 /**
@@ -52,7 +53,7 @@ export const canvasPlugin: CorePlugin = (() => {
         workbench.views.register(CANVAS_VIEW_TYPE, (leaf) => {
           // Der Renderer kommt vom Editor-Plugin; Views entstehen erst, wenn alle geladen sind.
           const renderer = workbench.markdownRenderer;
-          if (!renderer) throw new Error('Das Canvas braucht den Markdown-Renderer.');
+          if (!renderer) throw new Error(t('canvas.needsRenderer'));
           return new CanvasView(leaf, { renderer, keymap: workbench.keymap });
         }),
       );
@@ -66,13 +67,16 @@ export const canvasPlugin: CorePlugin = (() => {
           await current.openFile(file.path, 'tab');
         } catch (error) {
           console.error('Canvas ließ sich nicht anlegen:', error);
-          showNotice(workbench.document, `Canvas ließ sich nicht anlegen: ${describeError(error)}`);
+          showNotice(
+            workbench.document,
+            t('canvas.createFailed', { reason: describeError(error) }),
+          );
         }
       };
       disposables.add(
         workbench.commands.register({
           id: NEW_CANVAS_COMMAND,
-          name: 'Neues Canvas anlegen',
+          name: t('commands.newCanvas'),
           icon: 'layout-dashboard',
           isEnabled: () => workspace !== null,
           run: () => void create(),
@@ -81,7 +85,7 @@ export const canvasPlugin: CorePlugin = (() => {
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'layout-dashboard',
-          label: 'Neues Canvas anlegen',
+          label: t('commands.newCanvas'),
           commandId: NEW_CANVAS_COMMAND,
           run: () => void create(),
         }),

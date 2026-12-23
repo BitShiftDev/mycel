@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { PRINT_CHANNELS, type PrintJob } from '@mycel/core';
 import path from 'node:path';
 
@@ -31,12 +32,13 @@ function fileNameFor(title: string): string {
     .replace(/\s+/g, ' ')
     .replace(/[. ]+$/, '')
     .trim();
-  return `${name || 'Notiz'}.pdf`;
+  return `${name || t('print.defaultName')}.pdf`;
 }
 
 function jobFrom(value: unknown): PrintJob {
   const { title, html } = (value ?? {}) as Partial<Record<keyof PrintJob, unknown>>;
-  if (typeof title !== 'string' || typeof html !== 'string') throw new Error('Die Seite fehlt.');
+  if (typeof title !== 'string' || typeof html !== 'string')
+    throw new Error(t('print.pageMissing'));
   return { title, html };
 }
 

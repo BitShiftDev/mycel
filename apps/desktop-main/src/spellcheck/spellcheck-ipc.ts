@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { isLanguageCode, SPELLCHECK_CHANNELS } from '@mycel/core';
 import type { SpellcheckSettings } from './spellcheck-settings';
 
@@ -11,7 +12,7 @@ const MAX_LANGUAGES = 100;
 
 function languagesArgument(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > MAX_LANGUAGES || !value.every(isLanguageCode)) {
-    throw new Error('Keine Liste von Sprachcodes.');
+    throw new Error(t('spellcheck.noLanguageList'));
   }
   return value;
 }
@@ -27,7 +28,7 @@ export function registerSpellcheckIpc(options: {
   const { ipcMain, settings } = options;
   ipcMain.handle(SPELLCHECK_CHANNELS.status, () => settings.state());
   ipcMain.handle(SPELLCHECK_CHANNELS.setEnabled, (_event, value) => {
-    if (typeof value !== 'boolean') throw new Error('Angabe zum Einschalten fehlt.');
+    if (typeof value !== 'boolean') throw new Error(t('spellcheck.enabledMissing'));
     return settings.setEnabled(value);
   });
   ipcMain.handle(SPELLCHECK_CHANNELS.setLanguages, (_event, value) =>

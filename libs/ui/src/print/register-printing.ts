@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { buildPrintDocument, readCurrent, showNotice, type Workspace } from '@mycel/api-v2';
 import { IpcPrinter, VaultFile, type PrintJob } from '@mycel/core';
 import type { CorePluginContext } from '../session/core-plugin';
@@ -45,30 +46,30 @@ export function registerPrinting(
     }
   };
   const savePdf = (file: VaultFile) =>
-    run('Die Notiz ließ sich nicht als PDF speichern', file, async (job) => {
+    run(t('print.pdfFailed'), file, async (job) => {
       const name = await printer.savePdf(job);
       if (name === null) return;
-      showNotice(document, `Als „${name}“ gespeichert.`, {
+      showNotice(document, t('print.saved', { name }), {
         duration: 8000,
         action: {
-          label: 'Im Ordner zeigen',
+          label: t('print.showInFolder'),
           run: () =>
             void printer
               .reveal()
-              .catch((error: unknown) => showError(document, 'Zeigen ist gescheitert', error)),
+              .catch((error: unknown) => showError(document, t('print.showFailed'), error)),
         },
       });
     });
   const print = (file: VaultFile) =>
-    run('Drucken ist gescheitert', file, async (job) => void (await printer.print(job)));
+    run(t('print.printFailed'), file, async (job) => void (await printer.print(job)));
 
   const activeNote = (): VaultFile | null => {
     const file = vault.getFile(workspaceOf()?.getActiveFile() ?? '');
     return file?.extension === 'md' ? file : null;
   };
   const actions = [
-    [SAVE_PDF_COMMAND, 'Notiz als PDF speichern …', 'file-down', savePdf],
-    [PRINT_COMMAND, 'Notiz drucken …', 'file-output', print],
+    [SAVE_PDF_COMMAND, t('commands.saveAsPdf'), 'file-down', savePdf],
+    [PRINT_COMMAND, t('commands.printNote'), 'file-output', print],
   ] as const;
   for (const [id, name, icon, action] of actions) {
     disposables.add(
@@ -88,11 +89,15 @@ export function registerPrinting(
     workbench.fileMenus.add((menu, { entry }) => {
       if (!(entry instanceof VaultFile) || entry.extension !== 'md') return;
       menu.addItem({
-        title: 'Als PDF speichern …',
+        title: t('menu.saveAsPdf'),
         icon: 'file-down',
         onClick: () => void savePdf(entry),
       });
-      menu.addItem({ title: 'Drucken …', icon: 'file-output', onClick: () => void print(entry) });
+      menu.addItem({
+        title: t('menu.print'),
+        icon: 'file-output',
+        onClick: () => void print(entry),
+      });
     }),
   );
 }

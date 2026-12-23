@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 
 /** Am Kopf eines Tabs, der im Pfad gerade ein Streifen ist. */
@@ -88,7 +89,7 @@ export class TabHeader {
       this.titleEl.textContent = state.title;
       // Der Tooltip-Dienst zeigt den ganzen Titel; ein natives `title` gäbe zwei Tooltips.
       this.titleEl.setAttribute('aria-label', state.title);
-      this.closeEl.setAttribute('aria-label', `Tab „${state.title}“ schließen`);
+      this.closeEl.setAttribute('aria-label', t('tabs.closeNamed', { title: state.title }));
     }
     // Der Quelltext zählt mit: `addIcon()` kann denselben Namen später neu belegen.
     const source = `${state.icon}\n${this.icons?.get(state.icon) ?? ''}`;
@@ -108,7 +109,7 @@ export class TabHeader {
     const pinEl = document.createElement('div');
     pinEl.className = 'workspace-tab-header-status-icon mod-pinned';
     pinEl.setAttribute('role', 'img');
-    pinEl.setAttribute('aria-label', 'Angeheftet');
+    pinEl.setAttribute('aria-label', t('tabs.pinned'));
     const svg = this.createIcon(document, 'pin');
     if (svg) pinEl.append(svg);
     return pinEl;

@@ -5,7 +5,7 @@ import {
   describeActiveLanguages,
   describeDictionary,
   DICTIONARY_DOWNLOAD_NOTICE,
-  germanLanguageNames,
+  interfaceLanguageNames,
   languageLabel,
   matchesLanguage,
   MIN_LANGUAGE_MESSAGE,
@@ -41,8 +41,8 @@ describe('languageLabel', () => {
   });
 
   it('übersetzt mit Intl.DisplayNames ins Deutsche', () => {
-    expect(languageLabel('de-DE', germanLanguageNames())).toMatch(/^Deutsch/);
-    expect(languageLabel('en-US', germanLanguageNames())).toMatch(/^Englisch/);
+    expect(languageLabel('de-DE', interfaceLanguageNames())).toMatch(/^Deutsch/);
+    expect(languageLabel('en-US', interfaceLanguageNames())).toMatch(/^Englisch/);
   });
 });
 

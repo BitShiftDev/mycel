@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { searchKeymap } from '@codemirror/search';
 import {
@@ -231,7 +232,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   }
 
   getDisplayText(): string {
-    return this.currentFile?.basename ?? 'Keine Datei';
+    return this.currentFile?.basename ?? t('tabs.noFileTitle');
   }
 
   protected override getHeaderPath(): string | null {

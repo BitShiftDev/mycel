@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -35,7 +36,7 @@ export const tagPanePlugin = dockViewPlugin({
   id: 'tag-pane',
   viewType: TAG_VIEW_TYPE,
   side: 'right',
-  commandName: 'Tags anzeigen',
+  commandName: t('commands.showTags'),
   icon: 'tag',
   createView: (leaf, { injector }) => new TagView(leaf, injector),
   load: ({ workbench, injector, disposables }) => {

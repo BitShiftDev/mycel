@@ -1,0 +1,32 @@
+import type { de } from '../de';
+import type { TranslationOf } from '../translator';
+
+export const views: TranslationOf<typeof de>['views'] = {
+  conflictCount_one: '{{count, number}} conflict',
+  conflictCount_other: '{{count, number}} conflicts',
+  files: 'Files',
+  readingView: 'Reading view',
+  bookmarks: 'Bookmarks',
+  calendar: 'Calendar',
+  calendarFailed: 'Could not open the calendar',
+  context: 'Context',
+  folderPageFailed: 'Could not open the folder page',
+  footnotes: 'Footnotes',
+  localGraph: 'Local graph',
+  inbox: 'Inbox',
+  inboxFailed: 'Could not open the inbox',
+  map: 'Map',
+  mapFailed: 'Could not open the map',
+  outgoingLinks: 'Outgoing links',
+  outline: 'Outline',
+  allProperties: 'All properties',
+  propertiesMissing: 'Properties are missing; markdownEditorPlugin loads first.',
+  search: 'Search',
+  conflicts: 'Conflicts',
+  conflictsFailed: 'Could not show the conflicts',
+  conflictsHint: 'There are two versions of these files. Click to see both.',
+  today: 'Today',
+  todayFailed: 'Could not open “Today”',
+  flashcards: 'Flashcards',
+  noteProperties: 'Note properties',
+};

@@ -1,0 +1,22 @@
+/** Bedienelemente, die Community-Plugins nutzen. */
+export const pluginUi = {
+  files_one: '{{count, number}} Dateien',
+  files_other: '{{count, number}} Dateien',
+  clearSearch: 'Suche leeren',
+  needsAttention: 'Braucht Aufmerksamkeit',
+  pageFailed: 'Diese Seite konnte nicht angezeigt werden: {{reason}}',
+  settingFailed: 'Diese Einstellung konnte nicht angezeigt werden: {{reason}}',
+  move: 'Verschieben: ziehen oder Pfeiltasten',
+  chooseSecret: 'Geheimnis auswählen',
+  newSecret: 'Neu …',
+  secretNameExample: 'Name, etwa openai-api-key',
+  secretName: 'Name des Geheimnisses',
+  value: 'Wert',
+  secretValue: 'Wert des Geheimnisses',
+  noSecret: 'Keines',
+  secretMissing: '{{name}} (fehlt auf diesem Gerät)',
+  secretNameInvalid: 'Der Name darf nur a–z, 0–9 und einzelne Bindestriche enthalten.',
+  secretValueMissing: 'Bitte einen Wert eintragen.',
+  notSaved: 'Nicht gespeichert: {{reason}}',
+  suggestModalNotReady: 'SuggestModal ohne Vorschlagsliste: Konstruktor nicht gelaufen.',
+} as const;

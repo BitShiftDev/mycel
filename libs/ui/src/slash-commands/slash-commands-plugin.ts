@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   EditorSuggest,
   type EditorSuggestContext,
@@ -40,9 +41,9 @@ export class SlashCommandSuggest extends EditorSuggest<CommandMatch> {
   constructor(private readonly workbench: Workbench) {
     super(workbench);
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Ausführen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('common.run') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 

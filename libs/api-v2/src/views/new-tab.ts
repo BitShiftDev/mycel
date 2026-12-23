@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Vault } from '@mycel/core';
 import type { CommandRegistry } from '../commands/command-registry';
 import { focusEditor } from '../editor/focus-editor';
@@ -39,18 +40,18 @@ export function newTabText(state: NewTabState): { readonly title: string; readon
   switch (state) {
     case 'fresh':
       return {
-        title: 'Der Vault ist angelegt.',
-        hint: 'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.',
+        title: t('tabs.vaultCreated'),
+        hint: t('tabs.noteIsMarkdown'),
       };
     case 'empty':
       return {
-        title: 'Der Vault ist noch leer.',
-        hint: 'Jede Notiz wird eine Markdown-Datei im Vault-Ordner.',
+        title: t('tabs.vaultEmpty'),
+        hint: t('tabs.noteIsMarkdown'),
       };
     case 'files':
       return {
-        title: 'Keine Datei geöffnet.',
-        hint: 'Leg eine Notiz an oder öffne eine vorhandene.',
+        title: t('tabs.noFile'),
+        hint: t('tabs.noFileHint'),
       };
   }
 }
@@ -85,7 +86,7 @@ export function createNewTabContent(options: NewTabOptions): EmptyViewContent {
     listEl.append(
       actionButton(
         document,
-        'Neue Notiz',
+        t('commands.newNote'),
         null,
         () => void createNote(options.vault, leaf).catch(options.onError),
       ),
@@ -103,7 +104,7 @@ export function createNewTabContent(options: NewTabOptions): EmptyViewContent {
         ),
       );
     }
-    listEl.append(actionButton(document, 'Tab schließen', null, () => leaf.detach()));
+    listEl.append(actionButton(document, t('commands.closeTab'), null, () => leaf.detach()));
 
     containerEl.append(mascotEl, titleEl, hintEl, listEl);
     rootEl.append(containerEl);

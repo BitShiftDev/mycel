@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE, languageArgument, parseLanguage } from '@mycel/i18n';
+import { DEFAULT_LANGUAGE, languageArgument, loadLanguage, parseLanguage, t } from '@mycel/i18n';
 import { RESOURCE_SCHEME, SPELLCHECK_CHANNELS } from '@mycel/core';
 import {
   app,
@@ -145,9 +145,9 @@ function createMainWindow(): BrowserWindow {
       const { response } = await dialog.showMessageBox(window, {
         type: 'warning',
         title: 'Mycel',
-        message: 'Beim Sichern ist ein Fehler aufgetreten.',
-        detail: `${error}\n\nUngesicherte Änderungen gehen verloren, wenn Mycel jetzt schließt.`,
-        buttons: ['Zurück zu Mycel', 'Trotzdem beenden'],
+        message: t('dialogs.saveFailed'),
+        detail: t('dialogs.saveFailedDetail', { error: String(error) }),
+        buttons: [t('dialogs.backToMycel'), t('dialogs.quitAnyway')],
         defaultId: 0,
         cancelId: 0,
       });
@@ -320,8 +320,8 @@ async function explainRunningInstaller(): Promise<void> {
   await dialog.showMessageBox({
     type: 'info',
     title: 'Mycel',
-    message: 'Mycel wird gerade aktualisiert.',
-    detail: 'Öffne es in ein paar Minuten noch einmal.',
+    message: t('dialogs.updating'),
+    detail: t('dialogs.updatingHint'),
     signal: AbortSignal.timeout(3000),
   });
 }
@@ -355,11 +355,11 @@ function start(): void {
       const options: Electron.OpenDialogOptions =
         mode === 'create'
           ? {
-              title: 'Ordner für den neuen Vault wählen oder anlegen',
-              buttonLabel: 'Als Vault verwenden',
+              title: t('dialogs.chooseNewVault'),
+              buttonLabel: t('dialogs.useAsVault'),
               properties: ['openDirectory', 'createDirectory'],
             }
-          : { title: 'Vault öffnen', properties: ['openDirectory', 'createDirectory'] };
+          : { title: t('dialogs.openVault'), properties: ['openDirectory', 'createDirectory'] };
       const result = window
         ? await dialog.showOpenDialog(window, options)
         : await dialog.showOpenDialog(options);
@@ -390,7 +390,7 @@ function start(): void {
     choosePath: async (senderId, fileName) => {
       const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === senderId);
       const dialogOptions: Electron.SaveDialogOptions = {
-        title: 'Als PDF speichern',
+        title: t('dialogs.saveAsPdf'),
         defaultPath: path.join(app.getPath('documents'), fileName),
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       };
@@ -492,14 +492,18 @@ function start(): void {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
   });
 
+  // Vor `ready` läuft nur der synchrone Teil von `start`; Texte braucht erst, was danach kommt.
+  const texts = loadLanguage(language);
   void app.whenReady().then(async () => {
+    await texts;
     if (await installer.isBeingReplaced()) {
       await explainRunningInstaller();
       app.quit();
       return;
     }
     // Menü und Fensterknöpfe (Bauplan 9.1, Punkt 4): Unter Windows und Linux fällt das Menü ganz
-    // weg, macOS bekommt ein deutsches. Muss vor dem ersten Fenster stehen, sonst blitzt es auf.
+    // weg, macOS bekommt eines in der Sprache der Oberfläche. Muss vor dem ersten Fenster stehen,
+    // sonst blitzt es auf.
     const template = applicationMenuTemplate(process.platform, 'Mycel');
     Menu.setApplicationMenu(
       template ? Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]) : null,

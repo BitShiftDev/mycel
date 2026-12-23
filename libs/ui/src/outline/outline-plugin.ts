@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -21,7 +22,7 @@ class OutlineView extends AngularView<OutlinePane> {
   }
 
   getDisplayText(): string {
-    return 'Gliederung';
+    return t('views.outline');
   }
 
   override getIcon(): string {
@@ -38,7 +39,7 @@ export const outlinePlugin = dockViewPlugin({
   id: 'outline',
   viewType: OUTLINE_VIEW_TYPE,
   side: 'right',
-  commandName: 'Gliederung anzeigen',
+  commandName: t('commands.showOutline'),
   icon: 'list-tree',
   createView: (leaf, { injector }) => new OutlineView(leaf, injector),
 });

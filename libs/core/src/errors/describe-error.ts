@@ -1,7 +1,10 @@
+import { t } from '@mycel/i18n';
+
 /** Erkennungsmerkmal eines Fehlers und der Satz, den der Nutzer dafür liest. */
 interface KnownError {
   readonly test: (message: string, code: string | null) => boolean;
-  readonly text: string;
+  /** Erst beim Aufruf, denn der Worker lädt dieses Modul, ohne dass er Texte hat. */
+  readonly text: () => string;
 }
 
 const IPC_PREFIX = /^Error invoking remote method '[^']*':\s*/;
@@ -12,55 +15,55 @@ const NODE_CODE = /^(E[A-Z0-9]{3,}):/;
 const KNOWN: readonly KnownError[] = [
   {
     test: (message) => /failed to move item to trash|trashItem/i.test(message),
-    text: 'Der Papierkorb des Systems hat den Eintrag nicht angenommen, er bleibt unverändert. Auf Netzlaufwerken und manchen Systemen gibt es keinen Papierkorb; dann lässt er sich nur im Dateimanager entfernen.',
+    text: () => t('errors.trashRefused'),
   },
   {
     test: (_, code) => code === 'ENOENT',
-    text: 'Der Eintrag existiert nicht mehr, vielleicht wurde er außerhalb von Mycel verschoben oder gelöscht.',
+    text: () => t('errors.notFound'),
   },
   {
     test: (_, code) => code === 'EACCES' || code === 'EPERM',
-    text: 'Dafür fehlt die Berechtigung. Prüfen Sie die Zugriffsrechte der Datei oder des Ordners.',
+    text: () => t('errors.noPermission'),
   },
   {
     test: (_, code) => code === 'EEXIST',
-    text: 'Am Ziel gibt es schon einen Eintrag mit diesem Namen.',
+    text: () => t('errors.exists'),
   },
   {
     test: (_, code) => code === 'ENOTEMPTY',
-    text: 'Der Ordner ist nicht leer.',
+    text: () => t('errors.folderNotEmpty'),
   },
   {
     test: (_, code) => code === 'ENOSPC',
-    text: 'Der Datenträger ist voll. Schaffen Sie Platz und versuchen Sie es erneut.',
+    text: () => t('errors.diskFull'),
   },
   {
     test: (_, code) => code === 'EROFS',
-    text: 'Der Datenträger ist schreibgeschützt.',
+    text: () => t('errors.diskReadOnly'),
   },
   {
     test: (_, code) => code === 'EBUSY',
-    text: 'Ein anderes Programm verwendet den Eintrag gerade. Schließen Sie es und versuchen Sie es erneut.',
+    text: () => t('errors.busy'),
   },
   {
     test: (_, code) => code === 'ENAMETOOLONG',
-    text: 'Der Name oder der Pfad ist zu lang.',
+    text: () => t('errors.nameTooLong'),
   },
   {
     test: (_, code) => code === 'EISDIR',
-    text: 'Das ist ein Ordner, erwartet war eine Datei.',
+    text: () => t('errors.isFolder'),
   },
   {
     test: (_, code) => code === 'ENOTDIR',
-    text: 'Ein Teil des Pfads ist kein Ordner.',
+    text: () => t('errors.notAFolder'),
   },
   {
     test: (_, code) => code === 'EMFILE' || code === 'ENFILE',
-    text: 'Zu viele Dateien sind gleichzeitig geöffnet. Schließen Sie einige Tabs und versuchen Sie es erneut.',
+    text: () => t('errors.tooManyFiles'),
   },
   {
     test: (_, code) => code === 'EXDEV',
-    text: 'Das Ziel liegt auf einem anderen Datenträger.',
+    text: () => t('errors.otherDisk'),
   },
 ];
 
@@ -76,8 +79,8 @@ function rawMessage(error: unknown): string {
  * Macht aus einem Fehler einen Text für Hinweise und Banner (Leitlinie „Rückmeldung“: Fehler in
  * Klartext mit nächstem Schritt). Electron hängt an Fehler aus dem Main-Prozess die Zeile
  * „Error invoking remote method …“, Node meldet Dateifehler mit englischem Text und Code; beides
- * ist für Nutzer wertlos. Bekannte Fälle bekommen einen deutschen Satz, alles andere die Meldung
- * ohne diese Hüllen. Der Original-Fehler gehört weiter in die Konsole.
+ * ist für Nutzer wertlos. Bekannte Fälle bekommen einen Satz in der Sprache der Oberfläche, alles
+ * andere die Meldung ohne diese Hüllen. Der Original-Fehler gehört weiter in die Konsole.
  */
 export function describeError(error: unknown): string {
   let message = rawMessage(error).trim().replace(IPC_PREFIX, '');
@@ -88,6 +91,6 @@ export function describeError(error: unknown): string {
       : null;
   const code = own && /^E[A-Z0-9]{3,}$/.test(own) ? own : (NODE_CODE.exec(message)?.[1] ?? null);
   const known = KNOWN.find((entry) => entry.test(message, code));
-  if (known) return known.text;
-  return message === '' ? 'Ein unbekannter Fehler ist aufgetreten.' : message;
+  if (known) return known.text();
+  return message === '' ? t('errors.unknown') : message;
 }

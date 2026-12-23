@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   DEFAULT_TEMPLATE_DATE_FORMAT,
   DEFAULT_TEMPLATE_TIME_FORMAT,
@@ -85,15 +86,15 @@ class TemplateModal extends PromptModal<TemplateMatch> {
     private readonly settings: TemplatesSettings,
   ) {
     super(workbench);
-    this.setPlaceholder('Vorlage suchen …');
+    this.setPlaceholder(t('templates.search'));
     this.emptyStateText =
       settings.folder === ''
-        ? 'Keine Vorlage gefunden.'
-        : `Keine Vorlage in „${settings.folder}“ gefunden.`;
+        ? t('templates.none')
+        : t('templates.noneIn', { folder: settings.folder });
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Einfügen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('templates.insert') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 
@@ -157,7 +158,7 @@ export const templatesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: INSERT_TEMPLATE_COMMAND,
-          name: 'Vorlage einfügen',
+          name: t('commands.insertTemplate'),
           icon: 'file-text',
           isEnabled: () => activeEditor() !== null,
           run: () => {
@@ -169,7 +170,7 @@ export const templatesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: INSERT_DATE_COMMAND,
-          name: 'Aktuelles Datum einfügen',
+          name: t('commands.insertDate'),
           isEnabled: () => activeEditor() !== null,
           run: () => insertNow('{{date}}'),
         }),
@@ -177,34 +178,34 @@ export const templatesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: INSERT_TIME_COMMAND,
-          name: 'Aktuelle Uhrzeit einfügen',
+          name: t('commands.insertTime'),
           isEnabled: () => activeEditor() !== null,
           run: () => insertNow('{{time}}'),
         }),
       );
       disposables.add(
         workbench.settingTabs.add(
-          new CorePluginSettingTab(workbench.document, config, TEMPLATES_ID, 'Vorlagen', [
+          new CorePluginSettingTab(workbench.document, config, TEMPLATES_ID, t('templates.title'), [
             {
               kind: 'text',
               key: 'folder',
-              name: 'Ordner der Vorlagen',
-              desc: 'Notizen in diesem Ordner stehen beim Einfügen zur Auswahl.',
-              placeholder: 'z. B. Vorlagen',
+              name: t('templates.folder'),
+              desc: t('templates.folderHint'),
+              placeholder: t('templates.folderExample'),
             },
             {
               kind: 'text',
               key: 'dateFormat',
-              name: 'Datumsformat',
-              desc: 'Format von {{date}} im Format von Moment.js.',
+              name: t('dailyNotes.dateFormat'),
+              desc: t('templates.formatHint', { placeholder: '{{date}}' }),
               placeholder: DEFAULT_TEMPLATE_DATE_FORMAT,
               preview: (value) => moment().format(value || DEFAULT_TEMPLATE_DATE_FORMAT),
             },
             {
               kind: 'text',
               key: 'timeFormat',
-              name: 'Zeitformat',
-              desc: 'Format von {{time}} im Format von Moment.js.',
+              name: t('templates.timeFormat'),
+              desc: t('templates.formatHint', { placeholder: '{{time}}' }),
               placeholder: DEFAULT_TEMPLATE_TIME_FORMAT,
               preview: (value) => moment().format(value || DEFAULT_TEMPLATE_TIME_FORMAT),
             },

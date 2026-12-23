@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { EnvironmentInjector } from '@angular/core';
 import type { WorkspaceLeaf } from '@mycel/api-v2';
 import { AngularView } from '../workspace/angular-view';
@@ -21,7 +22,7 @@ class FootnotesView extends AngularView<FootnotesPane> {
   }
 
   getDisplayText(): string {
-    return 'Fußnoten';
+    return t('views.footnotes');
   }
 
   override getIcon(): string {
@@ -34,7 +35,7 @@ export const footnotesPlugin = dockViewPlugin({
   id: 'footnotes',
   viewType: FOOTNOTES_VIEW_TYPE,
   side: 'right',
-  commandName: 'Fußnoten anzeigen',
+  commandName: t('commands.showFootnotes'),
   icon: 'footnote',
   createView: (leaf, { injector }) => new FootnotesView(leaf, injector),
 });

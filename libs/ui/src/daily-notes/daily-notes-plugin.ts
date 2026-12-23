@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   adjacentDailyNote,
   createDailyNote,
@@ -88,7 +89,7 @@ export const dailyNotesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: OPEN_TODAY_COMMAND,
-          name: 'Heutige Notiz öffnen',
+          name: t('commands.openDailyNote'),
           icon: 'calendar',
           isEnabled: () => workspace !== null,
           run: () => void openToday(),
@@ -97,7 +98,7 @@ export const dailyNotesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: PREVIOUS_DAILY_NOTE_COMMAND,
-          name: 'Vorherige tägliche Notiz öffnen',
+          name: t('commands.previousDailyNote'),
           isEnabled: () => activeDay() !== null,
           run: () => goto(-1),
         }),
@@ -105,7 +106,7 @@ export const dailyNotesPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: NEXT_DAILY_NOTE_COMMAND,
-          name: 'Nächste tägliche Notiz öffnen',
+          name: t('commands.nextDailyNote'),
           isEnabled: () => activeDay() !== null,
           run: () => goto(1),
         }),
@@ -113,7 +114,7 @@ export const dailyNotesPlugin: CorePlugin = (() => {
       disposables.add(
         addRibbonAction(workbench, {
           icon: 'calendar',
-          label: 'Heutige Notiz öffnen',
+          label: t('commands.openDailyNote'),
           commandId: OPEN_TODAY_COMMAND,
           // In der neuen Oberfläche steht „Heute“ schon oben in der Navigation.
           className: 'mycel-ribbon-today',
@@ -122,36 +123,42 @@ export const dailyNotesPlugin: CorePlugin = (() => {
       );
       disposables.add(
         workbench.settingTabs.add(
-          new CorePluginSettingTab(workbench.document, config, DAILY_NOTES_ID, 'Tägliche Notizen', [
-            {
-              kind: 'text',
-              key: 'format',
-              name: 'Datumsformat',
-              desc: 'Dateiname der täglichen Notiz im Format von Moment.js; „/“ legt Unterordner an.',
-              placeholder: DEFAULT_DAILY_NOTE_FORMAT,
-              preview: (value) => moment().format(value || DEFAULT_DAILY_NOTE_FORMAT),
-            },
-            {
-              kind: 'text',
-              key: 'folder',
-              name: 'Ordner für neue Notizen',
-              desc: 'Leer lassen für den obersten Ordner des Vaults.',
-              placeholder: 'z. B. Journal',
-            },
-            {
-              kind: 'text',
-              key: 'template',
-              name: 'Vorlage',
-              desc: 'Pfad der Vorlage für neue tägliche Notizen, mit oder ohne „.md“.',
-              placeholder: 'z. B. Vorlagen/Tag',
-            },
-            {
-              kind: 'toggle',
-              key: 'autorun',
-              name: 'Beim Start öffnen',
-              desc: 'Öffnet beim Öffnen des Vaults die heutige Notiz.',
-            },
-          ]),
+          new CorePluginSettingTab(
+            workbench.document,
+            config,
+            DAILY_NOTES_ID,
+            t('dailyNotes.title'),
+            [
+              {
+                kind: 'text',
+                key: 'format',
+                name: t('dailyNotes.dateFormat'),
+                desc: t('dailyNotes.dateFormatHint'),
+                placeholder: DEFAULT_DAILY_NOTE_FORMAT,
+                preview: (value) => moment().format(value || DEFAULT_DAILY_NOTE_FORMAT),
+              },
+              {
+                kind: 'text',
+                key: 'folder',
+                name: t('dailyNotes.folder'),
+                desc: t('dailyNotes.folderHint'),
+                placeholder: t('dailyNotes.folderExample'),
+              },
+              {
+                kind: 'text',
+                key: 'template',
+                name: t('dailyNotes.template'),
+                desc: t('dailyNotes.templateHint'),
+                placeholder: t('dailyNotes.templateExample'),
+              },
+              {
+                kind: 'toggle',
+                key: 'autorun',
+                name: t('dailyNotes.openOnStart'),
+                desc: t('dailyNotes.openOnStartHint'),
+              },
+            ],
+          ),
         ),
       );
       disposables.add(() => {

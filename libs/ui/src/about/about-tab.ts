@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   addButton,
   addToggle,
@@ -51,7 +52,7 @@ export interface AboutTabOptions {
  */
 export class AboutSettingTab implements SettingTabContribution {
   readonly id = ABOUT_TAB_ID;
-  readonly name = 'Über Mycel';
+  readonly name = t('about.title');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private shown = 0;
@@ -70,41 +71,39 @@ export class AboutSettingTab implements SettingTabContribution {
     this.stopUpdates?.();
     this.containerEl.replaceChildren();
     const mascot = this.hero();
-    const version = this.row('Version', 'Wird gelesen …');
-    const electron = this.row('Electron', 'Wird gelesen …');
-    const system = this.row('System', 'Wird gelesen …');
+    const version = this.row('Version', t('common.reading'));
+    const electron = this.row('Electron', t('common.reading'));
+    const system = this.row('System', t('common.reading'));
     const compat = this.options.compatVersion();
     this.row(
-      'Kompatibilität',
-      compat
-        ? `Community-Plugins für die Plugin-API ${compat}`
-        : 'Die Community-Plugins laden noch oder sind nicht verfügbar.',
+      t('about.compatibility'),
+      compat ? t('about.compatibilityHint', { version: compat }) : t('about.compatibilityUnknown'),
     );
     void this.options.appInfo().then((info) => {
       if (shown !== this.shown) return;
-      version.textContent = info?.version ?? 'unbekannt';
+      version.textContent = info?.version ?? t('about.unknown');
       electron.textContent = info
         ? `${info.electron} (Chromium ${info.chrome}, Node ${info.node})`
-        : 'unbekannt';
-      system.textContent = info ? describeSystem(info) : 'unbekannt';
+        : t('about.unknown');
+      system.textContent = info ? describeSystem(info) : t('about.unknown');
     });
 
     if (this.options.updates) this.displayUpdates(this.options.updates, shown, mascot);
 
     const report = createSettingRow(this.containerEl, {
-      name: 'Fehler melden',
-      desc: 'Stellt einen Bericht mit Versionen, Plugins und den letzten Fehlern zusammen. Du siehst ihn vor dem Teilen; Mycel sendet nichts selbst.',
+      name: t('about.report'),
+      desc: t('about.reportHint'),
     });
     addButton(report.controlEl, {
-      text: 'Fehler melden …',
+      text: t('app.reportError'),
       onClick: () => this.options.reportIssue(),
     });
     const project = createSettingRow(this.containerEl, {
-      name: 'Projektseite',
-      desc: 'Quelltext, bekannte Fehler und neue Versionen auf GitHub. Lizenz: MPL-2.0.',
+      name: t('about.project'),
+      desc: t('about.projectHint'),
     });
     addButton(project.controlEl, {
-      text: 'Auf GitHub öffnen',
+      text: t('about.openGitHub'),
       onClick: () => this.options.openUrl(PROJECT_URL),
     });
   }
@@ -116,17 +115,17 @@ export class AboutSettingTab implements SettingTabContribution {
    */
   private displayUpdates(updates: AboutTabUpdates, shown: number, mascot: HTMLImageElement): void {
     const toggle = createSettingRow(this.containerEl, {
-      name: 'Beim Start nach neuen Versionen suchen',
-      desc: 'Fragt höchstens einmal am Tag die öffentliche Liste der Releases auf GitHub ab, ohne Anmeldung. Von einer neuen Version lädt Mycel nur die signierte Update-Datei und prüft sie, dann zeigt es einen Hinweis. Die Version selbst lädt es erst auf deinen Klick. Mycel sendet nichts über dich oder deinen Vault.',
+      name: t('about.checkOnStart'),
+      desc: t('about.checkOnStartHint'),
     });
     const status = createSettingRow(this.containerEl, {
-      name: 'Neue Versionen',
-      desc: 'Wird gelesen …',
+      name: t('about.newVersions'),
+      desc: t('common.reading'),
     });
     const progressEl = this.containerEl.ownerDocument.createElement('div');
     progressEl.className = 'mycel-update-progress';
     progressEl.setAttribute('role', 'progressbar');
-    progressEl.setAttribute('aria-label', 'Download der neuen Version');
+    progressEl.setAttribute('aria-label', t('about.download'));
     const progressBarEl = this.containerEl.ownerDocument.createElement('span');
     progressEl.append(progressBarEl);
     progressEl.hidden = true;
@@ -138,20 +137,20 @@ export class AboutSettingTab implements SettingTabContribution {
       buttonEl.hidden = true;
       return buttonEl;
     };
-    const release = button('Release ansehen', () => {
+    const release = button(t('about.viewRelease'), () => {
       if (current?.available) updates.openRelease(current.available.url);
     });
-    const cancel = button('Abbrechen', () => void updates.cancelDownload().then(show));
-    const onQuit = button('Beim Beenden aktualisieren', () => {
+    const cancel = button(t('common.cancel'), () => void updates.cancelDownload().then(show));
+    const onQuit = button(t('about.updateOnQuit'), () => {
       void updates.installOnQuit().then(show);
     });
-    const check = button('Jetzt suchen', () => {
+    const check = button(t('about.checkNow'), () => {
       check.disabled = true;
-      check.textContent = 'Sucht …';
+      check.textContent = t('about.checking');
       void updates.checkNow().then(show);
     });
-    const download = button('Herunterladen', () => void updates.download().then(show));
-    const install = button('Neu starten und aktualisieren', () => {
+    const download = button(t('about.startDownload'), () => void updates.download().then(show));
+    const install = button(t('about.restartAndUpdate'), () => {
       void updates.installNow().then(show);
     });
     for (const primary of [download, install]) primary.classList.add('mod-cta');
@@ -159,25 +158,25 @@ export class AboutSettingTab implements SettingTabContribution {
     const show = (state: UpdateState | null) => {
       if (shown !== this.shown) return;
       current = state;
-      status.descEl.textContent = state
-        ? describeUpdateState(state)
-        : 'Nur in der Desktop-App verfügbar.';
+      status.descEl.textContent = state ? describeUpdateState(state) : t('about.desktopOnly');
       const phase = state?.install.phase ?? 'unavailable';
       const isLoading = phase === 'checking' || phase === 'downloading';
       const focused = status.controlEl.contains(this.containerEl.ownerDocument.activeElement);
 
       release.hidden = !state?.available || isLoading || phase === 'ready';
-      release.textContent = phase === 'unavailable' ? 'Release ansehen' : 'Was ist neu';
+      release.textContent = phase === 'unavailable' ? t('about.viewRelease') : t('about.whatsNew');
       cancel.hidden = !isLoading;
       onQuit.hidden = state?.install.phase !== 'ready' || state.install.onQuit;
       install.hidden = phase !== 'ready';
       download.hidden = !state || !canDownloadUpdate(state);
       if (state && canDownloadUpdate(state)) {
-        download.textContent = `Herunterladen (${formatMegabytes(state.available.size)})`;
+        download.textContent = t('about.downloadSize', {
+          size: formatMegabytes(state.available.size),
+        });
       }
       check.hidden = isLoading || phase === 'ready';
       check.disabled = !state;
-      check.textContent = 'Jetzt suchen';
+      check.textContent = t('about.checkNow');
       // Der geklickte Knopf kann verschwunden sein; per Tastatur geht es sonst von vorn los.
       const visible = [cancel, install, download, check].find((buttonEl) => !buttonEl.hidden);
       if (focused && (this.containerEl.ownerDocument.activeElement as HTMLElement).hidden) {
@@ -205,7 +204,7 @@ export class AboutSettingTab implements SettingTabContribution {
       if (!state) return;
       addToggle(toggle.controlEl, {
         value: state.enabled,
-        label: 'Beim Start nach neuen Versionen suchen',
+        label: t('about.checkOnStart'),
         onChange: (enabled) => void updates.setEnabled(enabled).then(show),
       });
     });
@@ -234,7 +233,7 @@ export class AboutSettingTab implements SettingTabContribution {
     nameEl.textContent = 'Mycel';
     const taglineEl = document.createElement('div');
     taglineEl.className = 'mycel-about-tagline';
-    taglineEl.textContent = 'Notizen als Markdown-Dateien, kompatibel mit Obsidian-Plugins.';
+    taglineEl.textContent = t('about.tagline');
     textEl.append(nameEl, taglineEl);
     heroEl.append(mascot, textEl);
     this.containerEl.append(heroEl);

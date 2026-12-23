@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { Scope } from '../keymap/scope';
 import { SuggestionList, type SuggestionListOptions } from './suggestion-list';
 
@@ -49,7 +50,7 @@ export function renderInstructions(el: HTMLElement, instructions: readonly Instr
   );
 }
 
-const DEFAULT_EMPTY_TEXT = 'Keine Treffer.';
+const DEFAULT_EMPTY_TEXT = t('common.noMatches');
 
 /**
  * Eingabefeld mit Vorschlagsliste im Aufbau, den Themes für Vorschlagsdialoge kennen:

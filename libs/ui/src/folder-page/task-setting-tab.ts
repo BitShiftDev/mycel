@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   addButton,
   addTextInput,
@@ -10,7 +11,7 @@ import { excludedTasks, TASKS_CONFIG_ID } from './open-tasks';
 /** Tab „Aufgaben“ in den Einstellungen: Ordner und Notizen, deren Aufgaben nirgends auftauchen. */
 export class TaskSettingTab implements SettingTabContribution {
   readonly id = TASKS_CONFIG_ID;
-  readonly name = 'Aufgaben';
+  readonly name = t('taskSettings.title');
   readonly group = 'app' as const;
   readonly containerEl: HTMLElement;
   private unsubscribe: Unsubscribe | null = null;
@@ -42,16 +43,13 @@ export class TaskSettingTab implements SettingTabContribution {
     const hadFocus = containerEl.contains(containerEl.ownerDocument.activeElement);
     containerEl.replaceChildren();
     const add = createSettingRow(containerEl, {
-      name: 'Aufgaben ausblenden',
-      desc:
-        'Offene Aufgaben aus diesen Ordnern und Notizen fehlen in „Heute“ und auf den ' +
-        'Ordnerseiten. Ein Name wie „Probeklausur“ trifft alles, was so beginnt; mit „/“ ist es ' +
-        'ein Pfad, etwa „1. Semester/Mathe“.',
+      name: t('taskSettings.hide'),
+      desc: t('taskSettings.hideHint'),
     });
     const inputEl = addTextInput(add.controlEl, {
       value: '',
-      placeholder: 'Name oder Pfad',
-      label: 'Ordner oder Notiz ausblenden',
+      placeholder: t('taskSettings.placeholder'),
+      label: t('taskSettings.hideEntry'),
       onChange: (value) => {
         const entry = value.trim();
         if (entry !== '' && !excluded.includes(entry)) this.save([...excluded, entry]);
@@ -60,8 +58,8 @@ export class TaskSettingTab implements SettingTabContribution {
     for (const entry of excluded) {
       const row = createSettingRow(containerEl, { name: entry });
       addButton(row.controlEl, {
-        text: 'Entfernen',
-        label: `„${entry}“ wieder anzeigen`,
+        text: t('common.remove'),
+        label: t('taskSettings.showAgain', { name: entry }),
         onClick: () => this.save(excluded.filter((each) => each !== entry)),
       });
     }

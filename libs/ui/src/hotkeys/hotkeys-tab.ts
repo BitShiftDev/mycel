@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   addButton,
   addDropdown,
@@ -93,20 +94,20 @@ export class HotkeysTabView {
 
   private build(): void {
     createSettingRow(this.containerEl, {
-      name: 'Tastenkürzel',
+      name: t('hotkeys.title'),
       heading: true,
-      desc: 'Kürzel für jeden Befehl, auch für die von Community-Plugins. Änderungen gelten sofort und stehen in .mycel/hotkeys.json; Kürzel aus .obsidian/hotkeys.json übernimmt Mycel, ohne die Datei zu ändern.',
+      desc: t('hotkeys.hint'),
     });
 
-    const toolbar = createSettingRow(this.containerEl, { name: 'Suchen' });
+    const toolbar = createSettingRow(this.containerEl, { name: t('hotkeys.search') });
     toolbar.settingEl.classList.add('mycel-hotkey-toolbar');
     this.countEl = toolbar.descEl;
     this.countEl.setAttribute('aria-live', 'polite');
     this.searchEl = this.document.createElement('input');
     this.searchEl.type = 'search';
     this.searchEl.spellcheck = false;
-    this.searchEl.placeholder = 'Befehl oder Kürzel …';
-    this.searchEl.setAttribute('aria-label', 'Befehle oder Kürzel suchen');
+    this.searchEl.placeholder = t('hotkeys.searchPlaceholder');
+    this.searchEl.setAttribute('aria-label', t('hotkeys.searchLabel'));
     this.searchEl.addEventListener('input', () => {
       this.query = this.searchEl.value;
       this.searchHotkey = null;
@@ -115,8 +116,8 @@ export class HotkeysTabView {
     });
     toolbar.controlEl.append(this.searchEl);
     this.captureEl = addButton(toolbar.controlEl, {
-      text: 'Kürzel drücken …',
-      label: 'Nach einem Kürzel suchen: danach die Tasten drücken',
+      text: t('hotkeys.pressHotkey'),
+      label: t('hotkeys.searchByKeys'),
       onClick: () => this.updateCapture(true),
     });
     this.captureEl.addEventListener('keydown', (event) => this.onCaptureKey(event));
@@ -124,7 +125,7 @@ export class HotkeysTabView {
     addDropdown(toolbar.controlEl, {
       entries: HOTKEY_FILTERS,
       value: this.filter,
-      label: 'Welche Befehle',
+      label: t('hotkeys.filter'),
       onChange: (value) => {
         this.filter = value as HotkeyFilter;
         this.applyFilter();
@@ -182,7 +183,7 @@ export class HotkeysTabView {
       const chipEl = this.document.createElement('span');
       chipEl.className = 'setting-hotkey';
       chipEl.textContent = label;
-      const removeEl = this.iconButton('x', `Kürzel ${label} entfernen`, () =>
+      const removeEl = this.iconButton('x', t('hotkeys.remove', { hotkey: label }), () =>
         this.remove(row, index),
       );
       removeEl.classList.add('setting-delete-hotkey');
@@ -193,7 +194,7 @@ export class HotkeysTabView {
     if (entry.hotkeys.length === 0 && entry.custom) {
       const noneEl = this.document.createElement('span');
       noneEl.className = 'setting-hotkey mod-empty';
-      noneEl.textContent = 'Kein Kürzel';
+      noneEl.textContent = t('hotkeys.noHotkey');
       row.controlEl.append(noneEl);
     }
 
@@ -201,11 +202,8 @@ export class HotkeysTabView {
       const recordEl = this.document.createElement('button');
       recordEl.type = 'button';
       recordEl.className = 'setting-hotkey mod-active';
-      recordEl.textContent = 'Tasten drücken …';
-      recordEl.setAttribute(
-        'aria-label',
-        `Neues Kürzel für ${entry.name}: Tasten drücken, Escape bricht ab`,
-      );
+      recordEl.textContent = t('hotkeys.pressKeys');
+      recordEl.setAttribute('aria-label', t('hotkeys.record', { command: entry.name }));
       recordEl.dataset['focus'] = 'record';
       recordEl.addEventListener('keydown', (event) => this.onRecordKey(row, event));
       recordEl.addEventListener('blur', () => {
@@ -215,7 +213,7 @@ export class HotkeysTabView {
       });
       row.controlEl.append(recordEl);
     } else {
-      const addEl = this.iconButton('plus', `Kürzel für ${entry.name} hinzufügen`, () =>
+      const addEl = this.iconButton('plus', t('hotkeys.add', { command: entry.name }), () =>
         this.startRecording(row),
       );
       addEl.dataset['focus'] = 'add';
@@ -225,7 +223,7 @@ export class HotkeysTabView {
     if (entry.custom) {
       const resetEl = this.iconButton(
         'rotate-ccw',
-        `${entry.name} auf die Vorgabe zurücksetzen`,
+        t('hotkeys.reset', { command: entry.name }),
         () => this.reset(row),
       );
       resetEl.dataset['focus'] = 'reset';
@@ -262,7 +260,9 @@ export class HotkeysTabView {
     }
     const total = this.rows.size;
     this.countEl.textContent =
-      shown === total ? `${total} Befehle` : `${shown} von ${total} Befehlen`;
+      shown === total
+        ? t('hotkeys.commands', { count: total })
+        : t('hotkeys.commandsShown', { shown, total });
     this.renderEmpty(shown);
   }
 
@@ -270,10 +270,10 @@ export class HotkeysTabView {
     this.emptyEl.hidden = shown > 0;
     if (shown > 0) return;
     const what = this.searchHotkey
-      ? `Kein Befehl hat ${formatHotkey(this.searchHotkey, this.isMac)}.`
-      : 'Kein Befehl passt zu Suche und Auswahl.';
+      ? t('hotkeys.noneWithHotkey', { hotkey: formatHotkey(this.searchHotkey, this.isMac) })
+      : t('hotkeys.noneFound');
     this.emptyEl.replaceChildren(what, ' ');
-    addButton(this.emptyEl, { text: 'Suche zurücksetzen', onClick: () => this.clearSearch() });
+    addButton(this.emptyEl, { text: t('hotkeys.clearSearch'), onClick: () => this.clearSearch() });
   }
 
   private clearSearch(): void {
@@ -292,10 +292,10 @@ export class HotkeysTabView {
   private updateCapture(active: boolean): void {
     this.captureEl.classList.toggle('mod-active', active);
     this.captureEl.textContent = active
-      ? 'Tasten drücken …'
+      ? t('hotkeys.pressKeys')
       : this.searchHotkey
         ? formatHotkey(this.searchHotkey, this.isMac)
-        : 'Kürzel drücken …';
+        : t('hotkeys.pressHotkey');
     this.captureEl.setAttribute('aria-pressed', String(active));
   }
 
@@ -370,7 +370,10 @@ export class HotkeysTabView {
     const before = this.workbench.commands.customHotkeysOf(entry.id) ?? null;
     const next = entry.hotkeys.filter((_, i) => i !== index);
     this.save(entry.id, next, {
-      message: `${formatHotkey(hotkey, this.isMac)} für „${entry.name}“ entfernt.`,
+      message: t('hotkeys.removed', {
+        hotkey: formatHotkey(hotkey, this.isMac),
+        command: entry.name,
+      }),
       undo: before,
     });
   }
@@ -379,7 +382,7 @@ export class HotkeysTabView {
     const { entry } = row;
     const before = this.workbench.commands.customHotkeysOf(entry.id) ?? null;
     this.save(entry.id, null, {
-      message: `„${entry.name}“ hat wieder seine Vorgabe.`,
+      message: t('hotkeys.wasReset', { command: entry.name }),
       undo: before,
     });
   }
@@ -392,18 +395,16 @@ export class HotkeysTabView {
   ): void {
     const report = (error: unknown) => {
       console.error('Tastenkürzel nicht gespeichert:', error);
-      showNotice(
-        this.document,
-        `Tastenkürzel nicht gespeichert: ${describeError(error)} Das Kürzel gilt bis zum Schließen des Vaults.`,
-        { duration: UNDO_DURATION_MS },
-      );
+      showNotice(this.document, t('hotkeys.notSaved', { reason: describeError(error) }), {
+        duration: UNDO_DURATION_MS,
+      });
     };
     this.workbench.config.setHotkeys(id, hotkeys).catch(report);
     if (!undo) return;
     showNotice(this.document, undo.message, {
       duration: UNDO_DURATION_MS,
       action: {
-        label: 'Rückgängig',
+        label: t('app.undo'),
         run: () => void this.workbench.config.setHotkeys(id, undo.undo).catch(report),
       },
     });

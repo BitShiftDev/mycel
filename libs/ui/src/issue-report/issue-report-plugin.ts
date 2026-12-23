@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { AboutSettingTab } from '../about/about-tab';
 import { AppUpdates } from '../app-update/app-updates';
 import type { CorePlugin } from '../session/core-plugin';
@@ -23,7 +24,7 @@ export const issueReportPlugin: CorePlugin = {
     disposables.add(
       workbench.commands.register({
         id: REPORT_ISSUE_COMMAND,
-        name: 'Fehler melden …',
+        name: t('app.reportError'),
         icon: 'alert-triangle',
         run: () => open(),
       }),

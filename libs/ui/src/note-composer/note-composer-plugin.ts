@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   extractSelection,
   headingSectionAt,
@@ -30,9 +31,7 @@ export const EXTRACT_HEADING_COMMAND = 'note-composer:extract-heading';
 
 function relinkedLabel(count: number): string {
   if (count === 0) return '';
-  return count === 1
-    ? ' Verweise in 1 Notiz angepasst.'
-    : ` Verweise in ${count} Notizen angepasst.`;
+  return ` ${t('noteComposer.relinked', { count })}`;
 }
 
 /** Zeigt eine Notiz in ihrem offenen Tab oder im zuletzt genutzten. */
@@ -103,9 +102,7 @@ export const noteComposerPlugin: CorePlugin = (() => {
       const openModal = (create: (modals: Modals) => { open(): unknown }) =>
         void import('./note-composer-modals')
           .then((modals) => (workspace ? create(modals).open() : undefined))
-          .catch((error: unknown) =>
-            showError(document, 'Der Dialog ließ sich nicht öffnen', error),
-          );
+          .catch((error: unknown) => showError(document, t('noteComposer.dialogFailed'), error));
 
       const merge = (source: VaultFile) => {
         const title = source.basename;
@@ -113,8 +110,9 @@ export const noteComposerPlugin: CorePlugin = (() => {
           ({ MergeTargetModal }) =>
             new MergeTargetModal(workbench, vault, source, (target, prepend) =>
               run(
-                'Zusammenführen ist gescheitert',
-                (result) => `„${title}“ in „${result.file.basename}“ eingefügt.`,
+                t('noteComposer.mergeFailed'),
+                (result) =>
+                  t('noteComposer.merged', { source: title, target: result.file.basename }),
                 (host) => mergeNotes(host, source, target, { prepend }),
                 (result, current) => showNote(current, result.file),
               ),
@@ -131,13 +129,13 @@ export const noteComposerPlugin: CorePlugin = (() => {
             new ExtractModal(workbench, vault, source, name, (target: ExtractTarget) => {
               // Während der Dialog offen war, kann sich die Datei von außen geändert haben.
               if (view.file !== source || view.getViewData().slice(range.from, range.to) !== text) {
-                showError(document, 'Auslagern ist gescheitert', 'Die Notiz hat sich geändert.');
+                showError(document, t('noteComposer.extractFailed'), t('noteComposer.noteChanged'));
                 return;
               }
               const templates = templatesSettingsFromJson(config.pluginOptions('templates'));
               return run(
-                'Auslagern ist gescheitert',
-                (result) => `Nach „${result.file.basename}“ ausgelagert.`,
+                t('noteComposer.extractFailed'),
+                (result) => t('noteComposer.extracted', { name: result.file.basename }),
                 (host) =>
                   extractSelection(host, source, range, target, {
                     settings: settings(),
@@ -159,7 +157,7 @@ export const noteComposerPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: MERGE_NOTE_COMMAND,
-          name: 'Notiz mit anderer zusammenführen',
+          name: t('commands.mergeNote'),
           icon: 'corner-down-right',
           isEnabled: () => activeView() !== null,
           run: () => {
@@ -171,7 +169,7 @@ export const noteComposerPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: EXTRACT_SELECTION_COMMAND,
-          name: 'Auswahl in neue Notiz auslagern',
+          name: t('commands.extractSelection'),
           icon: 'file-plus',
           isEnabled: () => selecting() !== null,
           run: extractCurrentSelection,
@@ -180,7 +178,7 @@ export const noteComposerPlugin: CorePlugin = (() => {
       disposables.add(
         workbench.commands.register({
           id: EXTRACT_HEADING_COMMAND,
-          name: 'Abschnitt in neue Notiz auslagern',
+          name: t('commands.extractSection'),
           icon: 'file-plus',
           isEnabled: () => {
             const view = editing();
@@ -199,7 +197,7 @@ export const noteComposerPlugin: CorePlugin = (() => {
           if (!file) return [];
           return [
             {
-              title: 'Mit anderer Notiz zusammenführen …',
+              title: t('noteComposer.mergeWith'),
               icon: 'corner-down-right',
               onClick: () => merge(file),
             },
@@ -208,8 +206,8 @@ export const noteComposerPlugin: CorePlugin = (() => {
       );
 
       const status = addStatusBarButton(workbench, 'plugin-note-composer', extractCurrentSelection);
-      status.el.textContent = 'Auswahl auslagern';
-      status.el.title = 'Auswahl in neue Notiz auslagern';
+      status.el.textContent = t('noteComposer.extract');
+      status.el.title = t('commands.extractSelection');
       disposables.add(status.disposable);
       const update = () => (status.el.hidden = selecting() === null);
       disposables.add(workbench.activeEditor.on(update));
@@ -221,21 +219,23 @@ export const noteComposerPlugin: CorePlugin = (() => {
             {
               kind: 'dropdown',
               key: 'replacementText',
-              name: 'An der Stelle der Auswahl',
-              desc: 'Was nach dem Auslagern in der Ausgangsnotiz stehen bleibt.',
+              name: t('noteComposer.replacement'),
+              desc: t('noteComposer.replacementHint'),
               fallback: 'link',
               entries: [
-                ['link', 'Link auf die Notiz'],
-                ['embed', 'Einbettung der Notiz'],
-                ['none', 'Nichts'],
+                ['link', t('noteComposer.replacementLink')],
+                ['embed', t('noteComposer.replacementEmbed')],
+                ['none', t('noteComposer.replacementNone')],
               ],
             },
             {
               kind: 'text',
               key: 'template',
-              name: 'Vorlage für ausgelagerte Notizen',
-              desc: 'Mit {{content}}, {{newTitle}}, {{fromTitle}}, {{date}}; leer für keine.',
-              placeholder: 'z. B. Vorlagen/Auszug',
+              name: t('noteComposer.template'),
+              desc: t('noteComposer.templateHint', {
+                placeholders: '{{content}}, {{newTitle}}, {{fromTitle}}, {{date}}',
+              }),
+              placeholder: t('noteComposer.templateExample'),
             },
           ]),
         ),

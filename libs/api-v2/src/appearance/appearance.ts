@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import {
   Emitter,
   listSnippets,
@@ -243,7 +244,10 @@ export class Appearance {
     const id = Math.random().toString(36).slice(2, 12);
     const theme: ColorTheme = {
       id,
-      name: uniqueName(source ? `${source.name} (Kopie)` : 'Eigenes Theme', themes),
+      name: uniqueName(
+        source ? t('appearance.copyOf', { name: source.name }) : t('appearance.customTheme'),
+        themes,
+      ),
       light: { ...source?.light },
       dark: { ...source?.dark },
     };

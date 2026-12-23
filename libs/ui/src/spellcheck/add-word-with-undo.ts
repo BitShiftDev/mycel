@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { showNotice } from '@mycel/api-v2';
 import { showError } from '../workspace/offer-undo';
 import type { SpellcheckControl } from './spellcheck-bridge';
@@ -19,17 +20,17 @@ export async function addWordWithUndo(
   try {
     await bridge.addWord(word);
   } catch (error) {
-    showError(document, 'Das Wort ließ sich nicht ins Wörterbuch aufnehmen', error);
+    showError(document, t('spellcheck.addFailed'), error);
     return;
   }
-  showNotice(document, `„${word}“ steht jetzt im Wörterbuch.`, {
+  showNotice(document, t('spellcheck.added', { word }), {
     duration: UNDO_DURATION_MS,
     action: {
-      label: 'Rückgängig',
+      label: t('app.undo'),
       run: () => {
         bridge.removeWord(word).then(
-          () => showNotice(document, `„${word}“ ist wieder aus dem Wörterbuch entfernt.`),
-          (error: unknown) => showError(document, 'Rückgängig ist gescheitert', error),
+          () => showNotice(document, t('spellcheck.removedAgain', { word })),
+          (error: unknown) => showError(document, t('app.undoFailed'), error),
         );
       },
     },
