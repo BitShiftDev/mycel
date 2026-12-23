@@ -14,6 +14,9 @@
           }
         </span>
         <small>
+          @if (task.isStarted) {
+            <span class="mycel-task-started">{{ t('openTasks.started') }}</span> ·
+          }
           @if (row.due) {
             <span [class.is-overdue]="row.isOverdue">{{ row.due }}</span> ·
           }
@@ -21,7 +24,12 @@
         </small>
       } @else {
         <span>{{ task.text }}</span>
-        <small>{{ task.file.basename }}</small>
+        <small>
+          @if (task.isStarted) {
+            <span class="mycel-task-started">{{ t('openTasks.started') }}</span> ·
+          }
+          {{ task.file.basename }}
+        </small>
       }
     </button>
   </li>

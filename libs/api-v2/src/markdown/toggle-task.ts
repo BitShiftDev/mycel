@@ -20,3 +20,13 @@ export function toggleTaskInText(text: string, line: number): string {
   lines[line] = current.slice(0, toggle.column) + toggle.mark + current.slice(toggle.column + 1);
   return lines.join('\n');
 }
+
+/** Hakt die Aufgabe in der Zeile `line` (ab 0) ab, auch eine begonnene (`[/]`). */
+export function completeTaskInText(text: string, line: number): string {
+  const lines = text.split('\n');
+  const current = lines[line];
+  const task = current === undefined ? null : taskToggle(current);
+  if (current === undefined || !task) return text;
+  lines[line] = `${current.slice(0, task.column)}x${current.slice(task.column + 1)}`;
+  return lines.join('\n');
+}

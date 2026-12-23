@@ -33,6 +33,8 @@ export const table: TranslationOf<typeof de>['table'] = {
   cellsCopied: 'Cells copied.',
   appendColumn: 'Add column',
   appendRow: 'Add row',
+  pastedAsTable: 'Pasted as a table',
+  keepAsText: 'Paste as text',
   tableDeleted: 'Table deleted',
   row: 'Row',
   column: 'Column',

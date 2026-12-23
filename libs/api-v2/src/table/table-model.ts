@@ -38,6 +38,30 @@ export function splitTableRow(line: string): string[] {
   return cells.map((cell) => cell.trim());
 }
 
+/**
+ * Wo der Inhalt einer Zelle in ihrer Zeile steht, ohne den Leerraum darum; `null`, wenn die Zeile
+ * nicht so viele Zellen hat. Eine leere Zelle beginnt hinter dem Leerzeichen nach dem Strich.
+ */
+export function cellSpan(line: string, column: number): { from: number; to: number } | null {
+  let from = line.length - line.trimStart().length;
+  if (line[from] === '|') from++;
+  let rest = column;
+  let at = from;
+  for (; at < line.length; at++) {
+    if (line[at] === '\\') at++;
+    else if (line[at] === '|') {
+      if (rest-- === 0) break;
+      from = at + 1;
+    }
+  }
+  if (rest > 0) return null;
+  const text = line.slice(from, at);
+  if (text.trim() === '')
+    return { from: from + Math.min(text.length, 1), to: from + Math.min(text.length, 1) };
+  const start = from + text.length - text.trimStart().length;
+  return { from: start, to: start + text.trim().length };
+}
+
 function alignOf(cell: string): TableAlign {
   const left = cell.startsWith(':');
   const right = cell.endsWith(':');
@@ -96,12 +120,16 @@ export function serializeTable(model: TableModel): string {
 
 /** Zellentext für das Modell: Zeilenumbrüche werden `<br>`, `|` wird maskiert. */
 export function toCellText(text: string): string {
+  return escapeCellText(text).trim();
+}
+
+/** Wie {@link toCellText}, behält aber Leerraum am Rand, etwa für ein Stück mitten in der Zelle. */
+export function escapeCellText(text: string): string {
   return text
     .replace(/[^\S\n]*\n[^\S\n]*/g, '<br>')
     .replace(/(\\*)\|/g, (match, slashes: string) =>
       slashes.length % 2 === 0 ? `${slashes}\\|` : match,
-    )
-    .trim();
+    );
 }
 
 /** Gegenstück zu `toCellText` fürs Eingabefeld: `<br>` steht dort als Umbruch. */

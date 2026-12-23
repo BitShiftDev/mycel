@@ -8,7 +8,8 @@ import { showNotice, type NoticeHandle } from '../notice/notice';
 const UNDO_DURATION_MS = 12_000;
 
 /**
- * Hinweis mit „Rückgängig“ nach dem Löschen in einer Tabelle, wie im Dateibaum. Er gehört zum
+ * Hinweis mit „Rückgängig“ nach dem Löschen in einer Tabelle, wie im Dateibaum, und nach dem
+ * Einfügen als Tabelle. Er gehört zum
  * Editor statt zur Tabelle, weil auch eine ganze Tabelle gelöscht wird. Ändert sich der Text danach
  * noch einmal, verschwindet er: Sein Knopf nähme sonst die neuere Änderung zurück.
  */
@@ -18,11 +19,12 @@ export const tableUndoOffer = ViewPlugin.fromClass(
 
     constructor(private readonly view: EditorView) {}
 
-    show(message: string): void {
+    /** @param label Was der Knopf statt „Rückgängig“ sagt, wenn das genauer ist. */
+    show(message: string, label = t('common.undo')): void {
       this.close();
       this.notice = showNotice(this.view.dom.ownerDocument, message, {
         duration: UNDO_DURATION_MS,
-        action: { label: t('common.undo'), run: () => void undo(this.view) },
+        action: { label, run: () => void undo(this.view) },
       });
     }
 

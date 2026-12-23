@@ -1,10 +1,10 @@
 import { inject, Service } from '@angular/core';
 import {
+  completeTaskInText,
   createDailyNote,
   dailyNoteSettingsFromJson,
   getDailyNote,
   readCurrent,
-  toggleTaskInText,
   VaultChanges,
   type Workbench,
   type Workspace,
@@ -67,7 +67,7 @@ export class TodayActions {
       }
       const line = text.slice(0, task.from).split('\n').length - 1;
       const changes = new VaultChanges(vault, workspace);
-      await changes.modify(task.file, toggleTaskInText(text, line));
+      await changes.modify(task.file, completeTaskInText(text, line));
       offerUndo(workbench.document, t('today.taskDone', { task: task.text }), changes);
     });
   }

@@ -1,11 +1,12 @@
 import { Prec, type Extension, type Transaction } from '@codemirror/state';
-import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { EditorView, ViewPlugin, type PluginValue, type ViewUpdate } from '@codemirror/view';
 import type { Keymap } from '../keymap/keymap';
 import type { Scope } from '../keymap/scope';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { AnchorRect } from '../suggest/suggest-popover';
 import { SuggestPopover } from '../suggest/suggest-popover';
 import type { Instruction } from '../suggest/suggest-prompt';
+import { cellFieldOf } from './cell-field';
 import type { MarkdownView } from './markdown-view';
 
 /** Was eine Vorschlagsliste ausgelöst hat: der Text von `from` bis `to` (Offsets im Dokument). */
@@ -36,6 +37,11 @@ export interface EditorSuggestProvider {
   /** Zeigt oder aktualisiert die Liste; `anchor` liefert die Bildschirmposition von `from`. */
   open(context: EditorSuggestContext, anchor: () => AnchorRect): void;
   close(): void;
+  /**
+   * Ob die Liste auch in Tabellenzellen erscheint. Was sie einfügt, muss in eine Zelle passen, und
+   * sie muss es mit `userEvent: 'input.complete'` tun; ohne Angabe bleibt sie im Text.
+   */
+  readonly worksInCells?: boolean;
   /** Ob die Liste läuft, auch während ihre Vorschläge noch geladen werden. */
   readonly isOpen: boolean;
   /** Tastenbereich der sichtbaren Liste; `null`, solange nichts zu sehen ist. */
@@ -118,15 +124,17 @@ export class EditorSuggestRegistry {
    * Anbieter neu auslösen, sonst nur die schon offene Liste.
    */
   update(view: MarkdownView, typed: boolean): void {
-    const selection = view.editorView.state.selection.main;
+    const { main } = view.editorView.state.selection;
+    const cell = cellFieldOf(view.editorView);
+    const cursor = cell ? cell.position() : main.empty ? main.head : null;
     const current = this.active?.view === view ? this.activeProvider : null;
-    if (!selection.empty || view.getMode() !== 'source') {
+    if (cursor === null || view.getMode() !== 'source') {
       this.close(view);
       return;
     }
     const others = typed ? this.providers().filter((provider) => provider !== current) : [];
     for (const provider of current ? [current, ...others] : others) {
-      if (this.openAt(provider, view, selection.head)) return;
+      if ((!cell || provider.worksInCells) && this.openAt(provider, view, cursor)) return;
     }
     if (current) this.close(view);
   }
@@ -169,8 +177,38 @@ export class EditorSuggestRegistry {
         }),
       ),
       EditorView.updateListener.of((update) => this.followUpdate(view, update)),
-      ViewPlugin.define(() => ({ destroy: () => this.close(view) })),
+      ViewPlugin.define((editorView) => this.watchCells(view, editorView)),
     ];
+  }
+
+  /** Tasten und Fokus der Tabellenzellen: CodeMirror bekommt sie nicht, die Liste braucht sie. */
+  private watchCells(view: MarkdownView, { dom }: EditorView): PluginValue {
+    const isActive = ({ target }: Event) =>
+      this.active?.view === view && (target as Element).matches('.table-cell-input');
+    const keydown = (event: KeyboardEvent) => {
+      const scope = isActive(event) ? this.activeProvider?.openScope : null;
+      if (scope && this.keymap.handleScopeKey(scope, event)) event.stopPropagation();
+    };
+    // Der Cursor kann sich bewegt haben, ohne dass sich im Text etwas ändert.
+    const follow = (event: Event) => {
+      if (isActive(event) && this.activeProvider) this.update(view, false);
+    };
+    const focusout = (event: Event) => {
+      if (isActive(event)) this.close(view);
+    };
+    dom.addEventListener('keydown', keydown, true);
+    dom.addEventListener('keyup', follow);
+    dom.addEventListener('click', follow);
+    dom.addEventListener('focusout', focusout);
+    return {
+      destroy: () => {
+        dom.removeEventListener('keydown', keydown, true);
+        dom.removeEventListener('keyup', follow);
+        dom.removeEventListener('click', follow);
+        dom.removeEventListener('focusout', focusout);
+        this.close(view);
+      },
+    };
   }
 
   private followUpdate(view: MarkdownView, update: ViewUpdate): void {
@@ -203,9 +241,11 @@ function isTyping(transaction: Transaction): boolean {
 
 /**
  * Bildschirmposition einer Stelle im Editor. Ohne Layout (jsdom, ausgeblendeter Editor) gilt der
- * Inhaltsbereich des Editors.
+ * Inhaltsbereich des Editors, in einer Tabellenzelle deren Feld.
  */
 export function anchorAt(editorView: EditorView, pos: number): AnchorRect {
+  const cell = cellFieldOf(editorView)?.input.getBoundingClientRect();
+  if (cell) return { left: cell.left, top: cell.top, bottom: cell.bottom, width: 0 };
   try {
     const coords = editorView.coordsAtPos(pos);
     if (coords) return { left: coords.left, top: coords.top, bottom: coords.bottom, width: 0 };
@@ -242,6 +282,7 @@ export abstract class EditorSuggest<T> implements EditorSuggestProvider {
   context: EditorSuggestContext | null = null;
   /** Höchstzahl der gezeigten Vorschläge; 0 oder weniger heißt unbegrenzt. */
   limit = 100;
+  readonly worksInCells: boolean = false;
   readonly popover: SuggestPopover<T>;
   private generation = 0;
 

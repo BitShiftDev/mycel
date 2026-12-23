@@ -1,10 +1,17 @@
 import { t } from '@mycel/i18n';
 import { type CommandDefinition, type MarkdownView, type Workspace } from '@mycel/api-v2';
-import { insertLink, insertWikiLink, toggleFormat } from '@mycel/api-v2/editor-tools';
+import {
+  editCell,
+  focusedCell,
+  formatChange,
+  linkChange,
+  wikiLinkChange,
+} from '@mycel/api-v2/editor-tools';
+import type { EditorState, TransactionSpec } from '@codemirror/state';
 import type { CorePluginContext } from '../session/core-plugin';
 
 type EditorCommand = Omit<CommandDefinition, 'run' | 'isEnabled'> & {
-  readonly edit: (view: MarkdownView['editorView']) => void;
+  readonly change: (state: EditorState) => TransactionSpec;
 };
 
 /** IDs wie die gleichnamigen Befehle in Obsidian, damit eigene Kürzel und Plugins sie finden. */
@@ -14,39 +21,39 @@ const COMMANDS: readonly EditorCommand[] = [
     name: t('commands.bold'),
     icon: 'bold',
     hotkeys: [{ modifiers: ['Mod'], key: 'B' }],
-    edit: (view) => toggleFormat(view, 'bold'),
+    change: (state) => formatChange(state, 'bold'),
   },
   {
     id: 'editor:toggle-italics',
     name: t('commands.italic'),
     icon: 'italic',
     hotkeys: [{ modifiers: ['Mod'], key: 'I' }],
-    edit: (view) => toggleFormat(view, 'italic'),
+    change: (state) => formatChange(state, 'italic'),
   },
   {
     id: 'editor:toggle-highlight',
     name: t('commands.highlight'),
     icon: 'highlighter',
-    edit: (view) => toggleFormat(view, 'highlight'),
+    change: (state) => formatChange(state, 'highlight'),
   },
   {
     id: 'editor:insert-link',
     name: t('commands.insertLink'),
     icon: 'link',
     hotkeys: [{ modifiers: ['Mod'], key: 'K' }],
-    edit: insertLink,
+    change: linkChange,
   },
   {
     id: 'editor:insert-wikilink',
     name: t('commands.insertNoteLink'),
     icon: 'link',
-    edit: insertWikiLink,
+    change: wikiLinkChange,
   },
 ];
 
 /**
- * Ob gerade woanders als im Text getippt wird, etwa in einer Tabellenzelle, einer Eigenschaft oder
- * der Suchleiste. Ein Dialog wie die Befehlspalette gibt den Fokus an die Notiz zurück.
+ * Ob gerade woanders als im Text getippt wird, etwa in einer Eigenschaft oder der
+ * Suchleiste. Ein Dialog wie die Befehlspalette gibt den Fokus an die Notiz zurück.
  */
 function isTypingElsewhere(view: MarkdownView): boolean {
   const { contentDOM } = view.editorView;
@@ -55,7 +62,7 @@ function isTypingElsewhere(view: MarkdownView): boolean {
   return focused.matches('input, textarea, select') || (focused as HTMLElement).isContentEditable;
 }
 
-/** Fett, Kursiv, Markieren und Links als Befehle mit den üblichen Kürzeln. */
+/** Fett, Kursiv, Markieren und Links als Befehle mit den üblichen Kürzeln, auch in Tabellenzellen. */
 export function registerFormatCommands(
   { workbench, disposables }: CorePluginContext,
   workspace: Workspace,
@@ -63,18 +70,21 @@ export function registerFormatCommands(
   const target = (): MarkdownView | null => {
     const { view } = workbench.activeEditor;
     if (!view?.file || view.getMode() !== 'source') return null;
-    return workspace.getMostRecentContentLeaf()?.view === view && !isTypingElsewhere(view)
-      ? view
-      : null;
+    if (workspace.getMostRecentContentLeaf()?.view !== view) return null;
+    return focusedCell(view.editorView) || !isTypingElsewhere(view) ? view : null;
   };
-  for (const { edit, ...command } of COMMANDS) {
+  for (const { change, ...command } of COMMANDS) {
     disposables.add(
       workbench.commands.register({
         ...command,
         isEnabled: () => target() !== null,
         run: () => {
-          const view = target();
-          if (view) edit(view.editorView);
+          const editor = target()?.editorView;
+          if (!editor) return;
+          const cell = focusedCell(editor);
+          if (cell) return editCell(cell, change);
+          editor.dispatch(change(editor.state));
+          editor.focus();
         },
       }),
     );

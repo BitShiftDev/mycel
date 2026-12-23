@@ -1,11 +1,15 @@
-import { t } from '@mycel/i18n';
+import { templatesSettingsFromJson } from '@mycel/api-v2';
+import { currentLanguage, t, type Language } from '@mycel/i18n';
+import { TEMPLATES_ID } from '../templates/templates-id';
 import { nameMentions, peopleIn, type Person } from './task-people';
 import type { CachedMetadata, MetadataCache, Vault, VaultConfig, VaultFile } from '@mycel/core';
 
-/** Eine offene Aufgabe (`- [ ]`) in einer Notiz. */
+/** Eine offene (`- [ ]`) oder begonnene (`- [/]`) Aufgabe in einer Notiz. */
 export interface OpenTask {
   readonly file: VaultFile;
   readonly text: string;
+  /** Ob sie schon in Arbeit ist. */
+  readonly isStarted: boolean;
   /** Tag, bis zu dem sie erledigt sein soll (`2026-10-25`); `null`, wenn keiner dabeisteht. */
   readonly due: string | null;
   /** Wer zuständig ist, siehe {@link peopleIn}. */
@@ -44,6 +48,10 @@ const FIRST: Readonly<Record<TaskGroup['kind'], number>> = {
 /** Ohne Datum je Notiz nur wenige: Eine lange Checkliste verdeckte sonst alle anderen. */
 const FIRST_PER_NOTE = 3;
 
+function isOpen(task: string | undefined): boolean {
+  return task !== undefined && OPEN.has(task);
+}
+
 /** Der Text eines Listenpunkts ohne Kästchen und Auszeichnung, nur die erste Zeile. */
 export function taskText(source: string): string {
   const [line = ''] = source.split('\n');
@@ -56,44 +64,77 @@ export function taskText(source: string): string {
     .trim();
 }
 
-// check:texts Daten: Wochentage vor einem Datum in Notizen.
-const DAY = String.raw`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So|Tue|Wed|Thu|Sun)[a-zäöü]*[.,]*\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4})(?!\d)`;
-/** Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“ oder „by“. */
-// check:texts Daten: Wörter vor einer Frist in Notizen.
-const DUE = [
-  new RegExp(`📅\\s*${DAY}`, 'u'),
-  new RegExp(`\\bdue::\\s*${DAY}`, 'iu'),
-  new RegExp(`^${DAY}`, 'u'),
-  new RegExp(
-    `(?:^|[^\\p{L}])(?:bis|fällig|Frist|Abgabe|by|due|until|deadline)(?:\\s+(?:spätestens|zum|am|by|on))*:?\\s+${DAY}`,
-    'iu',
-  ),
-];
+/** Zeichen einer Aufgabe, die noch zu tun ist. */
+const OPEN = new Set([' ', '/']);
 
-/** Ein Datum am Anfang samt Wochentag in Klammern und Trennzeichen dahinter. */
-const LEADING_DAY = new RegExp(`^${DAY}(?:\\s*\\(\\p{L}+\\.?\\))?[\\s:,·–—-]*`, 'u');
+// check:texts Daten: Wochentage vor einem Datum in Notizen.
+const WEEKDAY = String.raw`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So|Tue|Wed|Thu|Sun)[a-zäöü]*[.,]*\s+)?`;
+const DAY = String.raw`\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4}`;
+// check:texts Daten: englische Monate in Notizen.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH = String.raw`(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?`;
+/**
+ * `12/24/2026`, `Dec 24, 2026` und `24 December 2026`. Nur auf Englisch: Auf Deutsch wäre bei
+ * `03/12/2026` offen, ob der Monat vorn steht.
+ */
+const ENGLISH_DAY = String.raw`\d{1,2}/\d{1,2}/\d{4}|${MONTH}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+${MONTH},?\s+\d{4}`;
+
+interface DayPatterns {
+  readonly due: readonly RegExp[];
+  /** Ein Datum am Anfang samt Wochentag in Klammern und Trennzeichen dahinter. */
+  readonly leading: RegExp;
+}
+
+// check:texts Daten: Wörter vor einer Frist in Notizen.
+const BEFORE_DAY =
+  '(?:bis|fällig|Frist|Abgabe|by|due|until|deadline)(?:\\s+(?:spätestens|zum|am|by|on))*';
+
+function dayPatterns(days: string): DayPatterns {
+  const day = `${WEEKDAY}(${days})(?!\\d)`;
+  return {
+    // Ein Datum gilt am Anfang, hinter 📅 oder `due::` und hinter Wörtern wie „bis“ oder „by“.
+    due: [
+      new RegExp(`📅\\s*${day}`, 'u'),
+      new RegExp(`\\bdue::\\s*${day}`, 'iu'),
+      new RegExp(`^${day}`, 'u'),
+      new RegExp(`(?:^|[^\\p{L}])${BEFORE_DAY}:?\\s+${day}`, 'iu'),
+    ],
+    leading: new RegExp(`^${day}(?:\\s*\\(\\p{L}+\\.?\\))?[\\s:,·–—-]*`, 'u'),
+  };
+}
+
+const PATTERNS: Readonly<Record<Language, DayPatterns>> = {
+  de: dayPatterns(DAY),
+  en: dayPatterns(`${DAY}|${ENGLISH_DAY}`),
+};
 
 /** Der Text ohne das Datum am Anfang; ein unmögliches bleibt stehen, damit der Tippfehler auffällt. */
-export function withoutDay(text: string): string {
-  const leading = LEADING_DAY.exec(text)?.[0] ?? '';
-  return (dueDay(leading) && text.slice(leading.length)) || text;
+export function withoutDay(text: string, language = currentLanguage()): string {
+  const leading = PATTERNS[language].leading.exec(text)?.[0] ?? '';
+  return (dueDay(leading, language) && text.slice(leading.length)) || text;
 }
 
 /** Fälligkeit aus dem Text einer Aufgabe; andere Daten darin („Klausur vom …“) zählen nicht. */
-export function dueDay(text: string): string | null {
-  for (const pattern of DUE) {
+export function dueDay(text: string, language = currentLanguage()): string | null {
+  for (const pattern of PATTERNS[language].due) {
     const found = pattern.exec(text)?.[1];
-    if (!found) continue;
-    const day = found.includes('-')
-      ? found
-      : found
-          .split('.')
-          .map((part) => part.trim().padStart(2, '0'))
-          .reverse()
-          .join('-');
-    if (isRealDay(day)) return day;
+    const day = found === undefined ? null : isoDay(found);
+    if (day !== null && isRealDay(day)) return day;
   }
   return null;
+}
+
+/** Ein gefundenes Datum als `2026-12-24`. */
+function isoDay(found: string): string {
+  if (/^\d{4}-/.test(found)) return found;
+  const [first = '', second = '', year = ''] = found.match(/\d+|\p{L}{3,}/gu) ?? [];
+  const join = (month: string | number, day: string) =>
+    [year, String(month).padStart(2, '0'), day.padStart(2, '0')].join('-');
+  if (found.includes('/')) return join(first, second);
+  const monthOf = (name: string) =>
+    MONTHS.findIndex((month) => name.toLowerCase().startsWith(month.toLowerCase())) + 1;
+  if (monthOf(first) > 0) return join(monthOf(first), second);
+  return join(monthOf(second) || second, first);
 }
 
 /** Den 31. Februar nähme JavaScript als 3. März. */
@@ -107,6 +148,12 @@ export function excludedTasks(config: VaultConfig): readonly string[] {
   const { excluded } = config.pluginOptions(TASKS_CONFIG_ID);
   if (!Array.isArray(excluded)) return DEFAULT_EXCLUDED;
   return excluded.filter((entry): entry is string => typeof entry === 'string' && entry !== '');
+}
+
+/** Der Ordner der Vorlagen, wie {@link isExcluded} ihn versteht. */
+export function templatePaths(config: VaultConfig): readonly string[] {
+  const { folder } = templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
+  return folder === '' ? [] : [`/${folder}`];
 }
 
 /**
@@ -140,7 +187,7 @@ export class TaskReader {
   ): Promise<readonly OpenTask[] | null> {
     const notes = files.flatMap((file) => {
       const metadata = metadataCache.getFileCache(file);
-      return metadata?.listItems?.some((item) => item.task === ' ') ? [{ file, metadata }] : [];
+      return metadata?.listItems?.some(({ task }) => isOpen(task)) ? [{ file, metadata }] : [];
     });
     const tasks: OpenTask[] = [];
     for (let start = 0; start < notes.length; start += BATCH) {
@@ -165,13 +212,23 @@ export class TaskReader {
     const source = await vault.cachedRead(file).catch(() => null);
     if (source === null) return [];
     const tasks = (metadata.listItems ?? []).flatMap(({ task, position }): OpenTask[] => {
-      if (task !== ' ') return [];
+      if (!isOpen(task)) return [];
       const { start, end } = position;
       const item = source.slice(start.offset, end.offset);
       const text = taskText(item);
       if (text === '') return [];
       const people = peopleIn(item.split('\n')[0]!);
-      return [{ file, text, due: dueDay(text), people, from: start.offset, to: end.offset }];
+      return [
+        {
+          file,
+          text,
+          isStarted: task === '/',
+          due: dueDay(text),
+          people,
+          from: start.offset,
+          to: end.offset,
+        },
+      ];
     });
     this.known.set(metadata, tasks);
     return tasks;

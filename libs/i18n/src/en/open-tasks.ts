@@ -7,6 +7,7 @@ export const openTasks: TranslationOf<typeof de>['openTasks'] = {
   today: 'Today',
   upcoming: 'Upcoming',
   undated: 'No date',
+  started: 'In progress',
   showMore: 'Show {{count, number}} more',
   hideFromNote: 'Hide tasks from “{{name}}”',
   hideInFolder: 'Hide tasks in the folder “{{name}}”',

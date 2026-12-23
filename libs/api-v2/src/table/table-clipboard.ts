@@ -35,6 +35,25 @@ export function clipboardMarkdown(data: ClipboardSource): TableModel | null {
   return text.startsWith('|') ? parseTable(text) : null;
 }
 
+/**
+ * Die Tabelle, die beim Einfügen in den Text entstehen soll; die erste Zeile wird die Kopfzeile.
+ * Strenger als {@link parseClipboardTable}, denn hier ist auch einfacher Text möglich: Es braucht
+ * mindestens zwei Zeilen und Spalten, und bei Text mit Tabulatoren gleich viele in jeder Zeile.
+ * Eingerückter Code, dessen Zeilen mit einem Tabulator beginnen, bleibt Text.
+ */
+export function clipboardTableModel(data: ClipboardSource, document: Document): TableModel | null {
+  const own = clipboardMarkdown(data);
+  if (own) return own;
+  const html = parseHtmlTable(data.getData('text/html'), document);
+  const text = html ? null : parseTabSeparated(data.getData('text/plain'));
+  const isEven = text?.every((row) => row.length === text[0]!.length) ?? false;
+  const source = html ?? (isEven && text!.some((row) => row[0] !== '') ? text : null);
+  const block = source && trimEmptyEnd(source);
+  const columns = block?.[0]?.length ?? 0;
+  if (!block || block.length < 2 || columns < 2) return null;
+  return { cells: block, align: Array.from({ length: columns }, () => null) };
+}
+
 /** Ganze markierte Spalten eines Tabellenblatts bringen sonst hunderte leere Zeilen mit. */
 function trimEmptyEnd(block: Block): Block {
   let height = 0;

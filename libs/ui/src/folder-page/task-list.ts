@@ -1,5 +1,5 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
-import { Menu, showNotice, templatesSettingsFromJson, type Workbench } from '@mycel/api-v2';
+import { Menu, showNotice, type Workbench } from '@mycel/api-v2';
 import { askForText } from '@mycel/api-v2/editor-tools';
 import type { VaultConfig, VaultFile, VaultFolder } from '@mycel/core';
 import { isStudyPlanPath, isStudyTask } from '@mycel/core/study';
@@ -14,6 +14,7 @@ import {
   shownTasks,
   TaskReader,
   TASKS_CONFIG_ID,
+  templatePaths,
   type OpenTask,
 } from './open-tasks';
 import { localDay } from './folder-content';
@@ -32,9 +33,7 @@ function isStudyUnit({ file, text }: OpenTask): boolean {
 
 /** Was die Listen auslassen; Vorlagen enthalten keine echten Aufgaben. */
 function skippedPaths(config: VaultConfig): readonly string[] {
-  const { folder } = templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
-  const excluded = excludedTasks(config);
-  return folder === '' ? excluded : [...excluded, `/${folder}`];
+  return [...excludedTasks(config), ...templatePaths(config)];
 }
 
 /**

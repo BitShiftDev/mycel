@@ -19,7 +19,7 @@ const files = new Map<string, VaultFile>();
 function task(path: string, from: number, due: string | null = null): OpenTask {
   const file = files.get(path) ?? ({ path } as VaultFile);
   files.set(path, file);
-  return { file, text: `${path} ${from}`, due, people: [], from, to: from + 1 };
+  return { file, text: `${path} ${from}`, isStarted: false, due, people: [], from, to: from + 1 };
 }
 
 describe('taskText', () => {
@@ -46,6 +46,24 @@ describe('dueDay', () => {
     expect(dueDay('Worksheet 3 by 2026-12-24')).toBe('2026-12-24');
     expect(dueDay('Worksheet 3 (due on 2026-12-24)')).toBe('2026-12-24');
     expect(dueDay('Standby 2026-12-24')).toBeNull();
+  });
+
+  it('liest amerikanische und ausgeschriebene Daten nur auf Englisch', () => {
+    for (const text of [
+      '12/24/2026 Worksheet',
+      'Worksheet by 12/24/2026',
+      'Dec 24, 2026: Worksheet',
+      'Worksheet due Thursday, December 24th, 2026',
+      'Worksheet 📅 24 Dec 2026',
+      'Worksheet until 24.12.2026',
+    ]) {
+      expect(dueDay(text, 'en')).toBe('2026-12-24');
+    }
+    expect(dueDay('Worksheet by 24/12/2026', 'en')).toBeNull();
+    expect(dueDay('Read page 12/24/20261', 'en')).toBeNull();
+    expect(dueDay('Notes from Dec 24, 2026', 'en')).toBeNull();
+    expect(dueDay('12/24/2026 Blatt', 'de')).toBeNull();
+    expect(withoutDay('Dec 24, 2026: Worksheet', 'en')).toBe('Worksheet');
   });
 
   it('übergeht andere Daten und unmögliche Tage', () => {

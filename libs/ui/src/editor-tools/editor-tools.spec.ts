@@ -10,12 +10,14 @@ import {
   Workbench,
   Workspace,
 } from '@mycel/api-v2';
+import { useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import { WorkspaceLayout } from '@mycel/core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecentChoices } from '../search-field/recent-choices';
 import { editorToolsPlugin } from './editor-tools-plugin';
 import { findLinkTrigger, linkRest } from './link-suggest';
+import { findPersonTrigger } from './person-suggest';
 import { findTagTrigger, rankTags } from './tag-suggest';
 
 beforeAll(() => {
@@ -31,8 +33,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function setup(text = '') {
+async function setup(text = '', files: Record<string, string> = {}) {
   const adapter = new MemoryVaultAdapter({
+    ...files,
     'Uni/Mathe/Notiz.md': text,
     'Uni/Statistik.md':
       '---\naliases: [Stochastik]\n---\n# Mittelwert\n\n## Median\n\n#klausur #klausur/ws',
@@ -174,6 +177,60 @@ describe('Vorschläge für Tags', () => {
   });
 });
 
+describe('Vorschläge für Personen', () => {
+  const FILES = {
+    'Projekt.md':
+      '- [ ] Angebot @Ben\n- [x] Texte @Ben\n- [ ] Fotos @[[Personen/Carla Voss|Carla]]',
+    'Personen/Carla Voss.md': '',
+    'Personen/Anna Berger.md': '---\naliases: [Änne]\n---\n',
+    '@Dora.md': '',
+    'Notiz.md': 'Kein Name in einer Aufgabe: @Emil',
+  };
+  beforeEach(() => useProfile('work'));
+  afterEach(() => useProfile('study'));
+
+  it('erkennt den Auslöser, aber keine Adressen', () => {
+    expect(findPersonTrigger('- [ ] Texte @An')).toEqual({ offset: 12, query: 'An' });
+    expect(findPersonTrigger('(@')).toEqual({ offset: 1, query: '' });
+    expect(findPersonTrigger('@Anna Be')).toEqual({ offset: 0, query: 'Anna Be' });
+    expect(findPersonTrigger('info@fir')).toBeNull();
+    expect(findPersonTrigger('@Anna fragt nach')).toBeNull();
+  });
+
+  it('nennt Personen aus Aufgaben und Notizen und behält ihre Schreibweise', async () => {
+    const { type, press, titles, content } = await setup('- [ ] Texte ', FILES);
+    type('@');
+    await vi.waitFor(() => expect(titles()).toEqual(['Ben', 'Carla Voss', 'Anna Berger', 'Dora']));
+    type('car');
+    await vi.waitFor(() => expect(titles()).toEqual(['Carla Voss']));
+    press('Enter');
+    type('und @änn');
+    await vi.waitFor(() => expect(titles()).toEqual(['Änne']));
+    press('Enter');
+    type('und @Dor');
+    await vi.waitFor(() => expect(titles()).toEqual(['Dora']));
+    press('Tab');
+    expect(content()).toBe(
+      '- [ ] Texte @[[Personen/Carla Voss|Carla]] und @[[Anna Berger]] und [[@Dora]] ',
+    );
+  });
+
+  it('schweigt bei fertigen Namen und im Profil „Studium“', async () => {
+    const { type, titles } = await setup('- [ ] Texte ', FILES);
+    type('@Be');
+    await vi.waitFor(() => expect(titles()).toEqual(['Ben', 'Anna Berger']));
+    type('n');
+    await vi.waitFor(() => expect(titles()).toEqual([]));
+    // Ein Tippfehler findet trotzdem, wer gemeint ist.
+    type(' @Crla');
+    await vi.waitFor(() => expect(titles()).toEqual(['Carla Voss']));
+    useProfile('study');
+    type(' @');
+    await Promise.resolve();
+    expect(titles()).toEqual([]);
+  });
+});
+
 describe('Formatbefehle', () => {
   it('formatieren per Kürzel, aber nicht aus einem anderen Feld heraus', async () => {
     const { press, content, workbench, cm } = await setup('Wort');
@@ -262,5 +319,97 @@ describe('Bilder einfügen', () => {
     paste(cm.contentDOM, [new File(['x'], 'a.exe')]);
     await Promise.resolve();
     expect(vault.files().length).toBe(before);
+  });
+});
+
+describe('In einer Tabellenzelle', () => {
+  const TABLE = '| Name | Ort |\n| ---- | --- |\n| Ada  |     |';
+
+  async function openCell(row: number, column: number) {
+    const tools = await setup(`Text\n\n${TABLE}\n\n`);
+    const { cm } = tools;
+    const find = () =>
+      cm.dom.querySelector<HTMLTextAreaElement>(
+        `textarea[data-row="${row}"][data-column="${column}"]`,
+      );
+    await vi.waitFor(() => expect(find()).not.toBeNull());
+    const cell = find()!;
+    cell.closest<HTMLElement>('.table-cell')!.click();
+    const write = (text: string) => {
+      cell.setRangeText(text, cell.selectionStart, cell.selectionEnd, 'end');
+      cell.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    };
+    const line = () => cm.state.doc.line(5).text.replace(/ +/g, ' ');
+    return { ...tools, cell, write, line };
+  }
+
+  it('schlägt nach [[ Notizen vor und schreibt weiter, wo der Link endet', async () => {
+    const { cell, write, press, titles, line } = await openCell(1, 1);
+    write('in [[Statis');
+    expect(titles()).toEqual(['Statistik']);
+    press('Enter');
+    expect(line()).toBe('| Ada | in [[Statistik]] |');
+    expect(document.activeElement).toBe(cell);
+    expect(cell.value).toBe('in [[Statistik]]');
+    expect(cell.selectionStart).toBe(cell.value.length);
+    write(', auch [[Stoch');
+    press('Tab');
+    // Im Text der Tabelle trennte ein bloßes `|` zwei Zellen.
+    expect(line()).toBe('| Ada | in [[Statistik]], auch [[Statistik\\|Stochastik]] |');
+    expect(document.querySelector('.cm-table-widget')).not.toBeNull();
+    write(' #klau');
+    press('Enter');
+    write('neu');
+    expect(cell.value).toMatch(/ #klausur neu$/);
+  });
+
+  it('schließt die Vorschläge mit Escape und beim Verlassen der Zelle', async () => {
+    const { cell, write, press, titles } = await openCell(1, 0);
+    write(' [[Statis');
+    press('Escape');
+    expect(titles()).toEqual([]);
+    expect(document.activeElement).toBe(cell);
+    write('t');
+    expect(titles()).toEqual(['Statistik']);
+    cell.blur();
+    expect(titles()).toEqual([]);
+  });
+
+  it('formatiert per Kürzel und nimmt es einzeln zurück', async () => {
+    const { cell, press, line } = await openCell(1, 0);
+    cell.setSelectionRange(0, 3);
+    press('b', { ctrlKey: true });
+    expect(line()).toBe('| **Ada** | |');
+    expect([cell.selectionStart, cell.selectionEnd]).toEqual([2, 5]);
+    press('i', { ctrlKey: true });
+    expect(line()).toBe('| ***Ada*** | |');
+    press('z', { ctrlKey: true });
+    expect(line()).toBe('| **Ada** | |');
+  });
+
+  it('öffnet mit Strg+F die Suche der Notiz', async () => {
+    const { cm, press } = await openCell(1, 0);
+    press('f', { ctrlKey: true, keyCode: 70 });
+    expect(cm.dom.querySelector('.mycel-find')).not.toBeNull();
+  });
+
+  it('nimmt eingefügte und hineingezogene Bilder an', async () => {
+    const { cell, cm, vault, line } = await openCell(1, 1);
+    const send = (type: string, key: string, target: Element, name: string) => {
+      const file = new File([new Uint8Array([1])], name, { type: 'image/png' });
+      Object.assign(file, { arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) });
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { [key]: { files: [file], types: ['Files'], getData: () => '' } });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(send('paste', 'clipboardData', cell, 'Skizze.png')).toBe(true);
+    await vi.waitFor(() => expect(line()).toBe('| Ada | ![[Skizze.png]] |'));
+    expect(vault.files().some((file) => file.name === 'Skizze.png')).toBe(true);
+    cell.blur();
+    const other = cm.dom.querySelector('textarea[data-row="0"]')!.parentElement!;
+    expect(send('dragover', 'dataTransfer', other, 'x.png')).toBe(true);
+    expect(send('drop', 'dataTransfer', other, 'Foto.png')).toBe(true);
+    await vi.waitFor(() => expect(cm.state.doc.line(3).text).toContain('Name![[Foto.png]]'));
   });
 });

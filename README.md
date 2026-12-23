@@ -130,7 +130,8 @@ lecture notes become minutes and exams become deadlines; study plan and flashcar
   “Start minutes” uses its template by itself. To change them, copy them to the vault under
   Settings → Templates.
 - **People** are mentioned in the task with <kbd>@</kbd>: `- [ ] Send the quote @Anna by 2026-12-24`,
-  names with spaces as a link: `@[[Anna Berger]]`. You can also assign them by right-clicking the task.
+  names with spaces as a link: `@[[Anna Berger]]`. While you type, Mycel suggests known names and notes
+  from a “People” folder. You can also assign them by right-clicking the task.
   “Today” and the project pages can then show only the tasks of one person.
 
 The profile applies per vault, and you can change it at any time under Settings → Appearance. Changing

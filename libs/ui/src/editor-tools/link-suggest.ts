@@ -57,6 +57,8 @@ export function linkRest(textAfter: string): { length: number; hasAlias: boolean
  * Überschriften der Notiz.
  */
 export class LinkSuggest extends EditorSuggest<LinkItem> {
+  override readonly worksInCells = true;
+
   constructor(private readonly core: CorePluginContext) {
     super(core.workbench);
     this.setInstructions([

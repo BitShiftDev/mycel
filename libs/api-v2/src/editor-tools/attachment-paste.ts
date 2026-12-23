@@ -5,6 +5,7 @@ import { t } from '@mycel/i18n';
 import type { MarkdownView } from '../editor/markdown-view';
 import { isMediaExtension } from '../markdown/media-types';
 import { attachmentFolder, availableAttachmentPath } from './attachment-folder';
+import { insertInCell } from './edit-cell';
 
 export interface AttachmentPasteOptions {
   readonly vault: Vault;
@@ -50,6 +51,10 @@ function isEmbeddable(file: File): boolean {
   return isMediaExtension(extension) || extension.toLowerCase() === 'pdf';
 }
 
+function embeddable(data: DataTransfer | null): File[] {
+  return [...(data?.files ?? [])].filter(isEmbeddable);
+}
+
 function timestamp(now: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   const day = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
@@ -78,17 +83,13 @@ export function attachmentPaste(note: MarkdownView, options: AttachmentPasteOpti
     },
   }));
 
-  const insert = async (
-    view: EditorView,
+  /** Legt die Dateien im Vault ab; liefert, was davon angekommen ist. */
+  const store = async (
     files: readonly File[],
-    range: { readonly from: number; readonly to: number },
+    target: VaultFile,
     isPasted: boolean,
-  ): Promise<void> => {
-    const { vault, metadataCache, onError, onDetached } = options;
-    const target = note.file;
-    if (!target) return;
-    const place: Place = { from: range.from, to: range.to };
-    places.add(place);
+  ): Promise<VaultFile[]> => {
+    const { vault, onError } = options;
     const added: VaultFile[] = [];
     for (const file of files) {
       try {
@@ -107,15 +108,32 @@ export function attachmentPaste(note: MarkdownView, options: AttachmentPasteOpti
         onError(file.name, error);
       }
     }
+    return added;
+  };
+
+  const embeds = (files: readonly VaultFile[], target: VaultFile): string =>
+    files
+      .map((file) => `![[${options.metadataCache.fileToLinktext(file, target.path, false)}]]`)
+      .join('\n');
+
+  const insert = async (
+    view: EditorView,
+    files: readonly File[],
+    range: { readonly from: number; readonly to: number },
+    isPasted: boolean,
+  ): Promise<void> => {
+    const target = note.file;
+    if (!target) return;
+    const place: Place = { from: range.from, to: range.to };
+    places.add(place);
+    const added = await store(files, target, isPasted);
     places.delete(place);
     if (added.length === 0) return;
     if (note.file !== target || !view.dom.isConnected) {
-      added.forEach(onDetached);
+      added.forEach(options.onDetached);
       return;
     }
-    const text = added
-      .map((file) => `![[${metadataCache.fileToLinktext(file, target.path, false)}]]`)
-      .join('\n');
+    const text = embeds(added, target);
     view.dispatch({
       changes: { from: place.from, to: place.to, insert: text },
       selection: { anchor: place.from + text.length },
@@ -124,12 +142,63 @@ export function attachmentPaste(note: MarkdownView, options: AttachmentPasteOpti
     });
   };
 
+  const insertIntoCell = async (
+    input: HTMLTextAreaElement,
+    files: readonly File[],
+    isPasted: boolean,
+  ): Promise<void> => {
+    const target = note.file;
+    if (!target) return;
+    const added = await store(files, target, isPasted);
+    if (added.length === 0) return;
+    if (note.file !== target || !input.isConnected) added.forEach(options.onDetached);
+    else insertInCell(input, embeds(added, target));
+  };
+
+  /**
+   * Zellen einer Tabelle sind eigene Felder; der Editor bekommt deren Ereignisse nicht. Deshalb am
+   * Rahmen des Editors, und bevor sie bei der Zelle ankommen.
+   */
+  const cells = ViewPlugin.define((view) => {
+    const inputAt = (event: Event): HTMLTextAreaElement | null => {
+      const cell = (event.target as Element | null)?.closest?.('.table-cell');
+      const input = cell?.querySelector<HTMLTextAreaElement>('.table-cell-input');
+      return input && !input.readOnly ? input : null;
+    };
+    const take = (event: ClipboardEvent | DragEvent, data: DataTransfer | null): void => {
+      const input = inputAt(event);
+      const files = input && note.file ? embeddable(data) : [];
+      const isPasted = event.type === 'paste';
+      if (!input || files.length === 0 || (isPasted && data?.getData('text/plain'))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void insertIntoCell(input, files, isPasted);
+    };
+    const paste = (event: ClipboardEvent) => take(event, event.clipboardData);
+    const drop = (event: DragEvent) => take(event, event.dataTransfer);
+    const dragover = (event: DragEvent) => {
+      // Ohne das nimmt die Zelle nichts an; sie ist nur zum Schreiben ein Textfeld.
+      if (event.dataTransfer?.types.includes('Files') && inputAt(event)) event.preventDefault();
+    };
+    view.dom.addEventListener('paste', paste, true);
+    view.dom.addEventListener('drop', drop, true);
+    view.dom.addEventListener('dragover', dragover, true);
+    return {
+      destroy: () => {
+        view.dom.removeEventListener('paste', paste, true);
+        view.dom.removeEventListener('drop', drop, true);
+        view.dom.removeEventListener('dragover', dragover, true);
+      },
+    };
+  });
+
   return [
     follow,
+    cells,
     EditorView.domEventHandlers({
       paste(event, view) {
         const data = event.clipboardData;
-        const files = [...(data?.files ?? [])].filter(isEmbeddable);
+        const files = embeddable(data);
         // Aus Word oder Excel kommt neben dem Text ein Bild davon; gemeint ist der Text.
         if (files.length === 0 || !note.file || data?.getData('text/plain')) return false;
         event.preventDefault();
@@ -137,7 +206,7 @@ export function attachmentPaste(note: MarkdownView, options: AttachmentPasteOpti
         return true;
       },
       drop(event, view) {
-        const files = [...(event.dataTransfer?.files ?? [])].filter(isEmbeddable);
+        const files = embeddable(event.dataTransfer);
         if (files.length === 0 || !note.file) return false;
         event.preventDefault();
         const pos =

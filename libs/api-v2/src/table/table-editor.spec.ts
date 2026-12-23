@@ -1082,6 +1082,140 @@ describe('Einfügen aus der Zwischenablage', () => {
   });
 });
 
+describe('Tabelle aus der Zwischenablage im Text', () => {
+  const EVEN = TABLE.replace('Ort |', 'Ort  |').replace('| --- |', '| ---- |');
+  const EXCEL = { 'text/plain': 'Name\tOrt\r\nAda\tWien\r\n' };
+  const notice = () => document.querySelector<HTMLElement>('.notice');
+
+  it('wird zur Tabelle und lässt sich als Text behalten', () => {
+    const view = open('Davor weg\n', 9);
+    view.dispatch({ selection: { anchor: 6, head: 9 } });
+    expect(clipboard('paste', view.contentDOM, EXCEL).handled).toBe(true);
+    expect(view.state.doc.toString()).toBe(`Davor \n\n${EVEN}\n\n`);
+    expect(view.dom.querySelector('.cm-table-widget')).not.toBeNull();
+    expect(notice()?.textContent).toContain('Als Tabelle eingefügt');
+    click(notice()!.querySelector('button, a'));
+    expect(view.state.doc.toString()).toBe('Davor Name\tOrt\nAda\tWien\n\n');
+    undo(view);
+    expect(view.state.doc.toString()).toBe('Davor weg\n');
+  });
+
+  it('lässt eingerückten Code, eine einzelne Zeile und Text in Code in Ruhe', () => {
+    const view = open('```\n\n```\n\n', 10);
+    for (const text of ['\ta\n\tb', 'a\tb', 'a\tb\nc', 'a\nb']) {
+      expect(clipboard('paste', view.contentDOM, { 'text/plain': text }).data).toBeDefined();
+      expect(view.dom.querySelector('.cm-table-widget')).toBeNull();
+      expect(notice()).toBeNull();
+    }
+    view.dispatch({ selection: { anchor: 4 } });
+    clipboard('paste', view.contentDOM, EXCEL);
+    expect(notice()).toBeNull();
+  });
+});
+
+describe('Lange Tabellen', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('halten beim Schreiben ihre Spalten fest und passen sie in Pausen an', () => {
+    vi.useFakeTimers();
+    let width = 80;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 0, width, 20),
+    );
+    const rows = Array.from({ length: 120 }, (_, row) => `| ${row} | x |`);
+    const view = open(['Text', '', '| a | b |', '| --- | --- |', ...rows].join('\n'));
+    const table = widget(view).querySelector('table')!;
+    const widths = () => [...table.querySelectorAll('col')].map((col) => col.style.width);
+    const cell = enter(view, 5, 0);
+    expect(widths()).toEqual(['80px', '80px']);
+    width = 120;
+    type(cell, 'länger');
+    expect(widths()).toEqual(['80px', '80px']);
+    vi.runOnlyPendingTimers();
+    expect(widths()).toEqual(['120px', '120px']);
+    enter(view, 6, 0);
+    expect(widths()).toHaveLength(2);
+    input(view, 6, 0).blur();
+    expect(widths()).toEqual([]);
+    expect(table.style.tableLayout).toBe('');
+  });
+});
+
+describe('Tabelle am Anfang der Notiz', () => {
+  const NOTE = `${TABLE}\n\nEnde`;
+
+  it('steht beim Öffnen als Tabelle da, der Quelltext erst auf Wunsch', () => {
+    const view = open(NOTE);
+    type(enter(view, 1, 0), 'Eva');
+    undo(view);
+    expect(input(view, 1, 0).value).toBe('Ada');
+    click(widget(view).querySelector('.table-source-btn'));
+    expect(view.dom.querySelector('.cm-table-widget')).toBeNull();
+  });
+
+  it('verliert durch Entf nichts und rückt mit Enter nach unten', () => {
+    const view = open(NOTE);
+    view.dispatch({ changes: { from: 0, to: 1 }, userEvent: 'delete.forward' });
+    expect(view.state.doc.toString()).toBe(NOTE);
+    view.dispatch({ changes: { from: 0, insert: '\n' }, userEvent: 'input' });
+    expect(view.state.doc.toString()).toBe(`\n${NOTE}`);
+  });
+
+  it('bekommt beim Tippen davor einen Absatz über sich', () => {
+    const view = open(NOTE);
+    view.dispatch({
+      changes: { from: 0, insert: 'x' },
+      selection: { anchor: 1 },
+      userEvent: 'input.type',
+    });
+    expect(view.state.doc.toString()).toBe(`x\n\n${NOTE}`);
+    expect(view.state.selection.main.head).toBe(1);
+    widget(view);
+  });
+
+  it('nimmt mit Pfeil nach unten den Cursor in die erste Zelle', () => {
+    const view = open(NOTE);
+    key(view.contentDOM, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(input(view, 0, 0));
+  });
+
+  it('bekommt eine eingefügte Tabelle vor sich', () => {
+    const view = open(NOTE);
+    insertTable(view, 1, 1);
+    expect(view.dom.querySelectorAll('.cm-table-widget')).toHaveLength(2);
+    expect(view.state.doc.toString()).toMatch(/^\|\s+\|\n\| --- \|\n\|\s+\|\n\n\| Name/);
+  });
+});
+
+describe('Tabellen in Zitaten, Callouts und Listen', () => {
+  const EVEN = TABLE.replace('Ort |', 'Ort  |').replace('| --- |', '| ---- |');
+  const nested = (prefix: string) => EVEN.replaceAll(/^/gm, prefix);
+
+  it.each([
+    ['Zitat', '> Text\n>\n', '> '],
+    ['Callout', '> [!note] Titel\n', '> '],
+    ['Zitat im Zitat', '> > Text\n> >\n', '> > '],
+    ['Liste', '- Punkt\n\n', '  '],
+    ['Zitat in der Liste', '- Punkt\n\n  > Text\n  >\n', '  > '],
+  ])('bearbeitet eine Tabelle im %s und behält, was davor steht', (_name, before, prefix) => {
+    const view = open(`${before}${nested(prefix)}\n\nEnde`);
+    type(enter(view, 1, 1), 'Linz');
+    key(input(view, 1, 1), { key: 'Enter' });
+    type(input(view, 2, 1), 'Graz');
+    expect(view.state.doc.toString()).toBe(
+      `${before}${nested(prefix).replace('Wien', 'Linz')}\n${prefix}|      | Graz |\n\nEnde`,
+    );
+  });
+
+  it('lässt eine Tabelle hinter dem Listenzeichen als Quelltext stehen', () => {
+    const view = open(`Text\n\n- ${TABLE.replaceAll('\n', '\n  ')}\n`);
+    expect(view.dom.querySelector('.cm-table-widget')).toBeNull();
+  });
+});
+
 describe('Links in der Zelle', () => {
   it('bearbeitet bei einem Klick die Zelle, statt der Adresse zu folgen', () => {
     const view = open(DOC.replace('Wien', '[[Wien]]'));

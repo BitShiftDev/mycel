@@ -512,7 +512,7 @@ export {
 export { entryLabel, sortedChildren } from './file-explorer/sort-entries';
 export { fileNameForTitle, firstHeadingText, headingFileName } from './file-explorer/heading-title';
 export { IMAGE_TYPES, isMediaExtension } from './markdown/media-types';
-export { toggleTaskInText } from './markdown/toggle-task';
+export { completeTaskInText, toggleTaskInText } from './markdown/toggle-task';
 export {
   availableChildPath,
   childPath,

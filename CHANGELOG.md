@@ -30,7 +30,8 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
   Kalender, die zu keinem Projekt gehören.
 - Aufgaben haben Zuständige: `@Anna` oder `@[[Anna Berger]]` in der Aufgabe, eingetragen von Hand oder
   per Rechtsklick. „Heute“ und Projektseiten zeigen auf Wunsch nur die Aufgaben einer Person; die
-  Auswahl merkt sich Mycel je Gerät.
+  Auswahl merkt sich Mycel je Gerät. Beim Tippen schlägt `@` alle vor, die schon in Aufgaben stehen
+  oder eine Notiz haben, etwa im Ordner „Personen“.
 
 ### Sprache
 
@@ -133,6 +134,15 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 - Wörter in Tabellen brechen nicht mehr mittendrin um. Jede Spalte ist so breit wie ihr längstes Wort;
   nur überlange wie Webadressen laufen über mehrere Zeilen. Der Rollbalken erscheint nur noch, wenn
   die Tabelle wirklich nicht passt.
+- Breite Tabellen reichen im Editor über die Textspalte hinaus. Passen sie auch dann nicht, blendet
+  der Rand ab, an dem es weitergeht.
+- In Tabellenzellen funktionieren Fett, Kursiv, Link und die Suche per Kürzel, nach `[[`, `#` und `@`
+  erscheinen Vorschläge, und eingefügte oder hineingezogene Bilder landen in der Zelle.
+- Eine kopierte Tabelle aus Excel, Calc oder Google Sheets wird auch im Text daneben eine Tabelle.
+  „Als Text einfügen“ im Hinweis oder Strg+Z macht daraus wieder den kopierten Text.
+- Tabellen in Zitaten, Callouts und Listen lassen sich wie alle anderen bearbeiten. Beginnt eine Notiz
+  mit einer Tabelle, öffnet sie nicht mehr als Quelltext.
+- In Tabellen mit hunderten Zeilen geht das Tippen deutlich schneller.
 
 ### Oberfläche
 
@@ -141,6 +151,8 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
   `_Archiv`, Feynman-Aufträgen und Probeklausuren sind ausgeblendet; „Einstellungen → Aufgaben“ und
   ein Rechtsklick auf eine Aufgabe ändern das. „Weitere anzeigen“ klappt die Liste auf, statt die
   Suche zu öffnen.
+- Begonnene Aufgaben (`- [/]`) stehen mit in den Aufgabenlisten, gekennzeichnet als „In Arbeit“.
+- Auf Englisch erkennt Mycel auch `12/24/2026`, `Dec 24, 2026` und `24 December 2026` als Frist.
 - Neue Oberfläche: In den Seitenleisten zeigt nur der aktive Tab seinen Namen, die übrigen ihr
   Symbol mit Tooltip. Abgeschnittene Namen wie „Lesezeich…“ gibt es nicht mehr.
 - Diagramme zeichnet Mermaid 13.
@@ -158,6 +170,8 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- Direkt nach dem Wechsel zur neuen Oberfläche ging verloren, was man gleich nach Strg+P oder
+  Strg+O tippte. Das Suchfeld ist jetzt sofort bereit.
 - Tabellen im Editor verlieren keinen Text mehr. Hat eine Zeile mehr Zellen als die Kopfzeile, etwa
   durch `[[Ziel|Alias]]` ohne `\` vor dem Strich, stehen die überzähligen in eigenen Spalten. Bisher
   fehlten sie und verschwanden beim nächsten Tippen aus der Datei.
