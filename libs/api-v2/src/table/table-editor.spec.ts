@@ -4,7 +4,7 @@ import { forceParsing } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { mycelMarkdownLanguage, setSpellcheck, spellcheck } from '@mycel/markdown';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IconRegistry } from '../icons/icon-registry';
 import { insertTable, tableEditor } from './table-editor';
 
@@ -161,10 +161,10 @@ describe('Tabellen-Widget', () => {
     expect(tableText(view)).toBe(TABLE);
   });
 
-  it('maskiert senkrechte Striche und macht aus Zeilenumbrüchen Leerzeichen', () => {
+  it('maskiert senkrechte Striche und schreibt Zeilenumbrüche als <br>', () => {
     const view = open();
     type(input(view, 1, 0), 'a|b\nc');
-    expect(tableText(view)).toContain('a\\|b c');
+    expect(tableText(view)).toContain('a\\|b<br>c');
   });
 });
 
@@ -538,15 +538,17 @@ describe('Ruhe und Lesbarkeit', () => {
 });
 
 describe('Ergänzen', () => {
-  it('fügt Spalten und Zeilen per Plus-Knopf ein', () => {
+  it('fügt Spalten und Zeilen ein: an den Leisten am Ende, am Plus dazwischen', () => {
     const view = open();
-    click(widget(view).querySelector('th:last-child .table-col-btn:not(.mod-before)'));
+    click(widget(view).querySelector('.table-col-btn.mod-end'));
     expect(tableText(view).split('\n')[0]).toBe('| Name | Ort  |     |');
-    click(widget(view).querySelector('.table-row-btn:not(.mod-before)'));
+    click(widget(view).querySelector('th:first-child .table-col-btn:not(.mod-before)'));
+    expect(tableText(view).split('\n')[0]).toBe('| Name |     | Ort  |     |');
+    click(widget(view).querySelector('.table-row-btn.mod-end'));
     expect(tableText(view).split('\n')).toHaveLength(4);
     click(widget(view).querySelector('.table-row-btn.mod-before'));
     expect(tableText(view).split('\n')).toHaveLength(5);
-    expect(tableText(view).split('\n')[2]).toMatch(/^\| +\| +\| +\|$/);
+    expect(tableText(view).split('\n')[2]).toMatch(/^(\| +){4}\|$/);
     // Der Fokus landet in der neuen Zelle, damit man gleich tippen kann.
     expect(document.activeElement).toBe(input(view, 1, 0));
   });
@@ -637,6 +639,401 @@ describe('Ergänzen', () => {
   });
 });
 
+/** Feste Maße, weil jsdom nichts anordnet: Spalten 100 und Zeilen 30 Punkte groß, ab (0, 0). */
+function layout(): void {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const row = this.closest('tr');
+    const table = this.closest('table');
+    if (!row || !table) return new DOMRect(0, 0, 0, 0);
+    const top = [...table.rows].indexOf(row) * 30;
+    const cell = this.closest<HTMLTableCellElement>('th, td');
+    return cell
+      ? new DOMRect(cell.cellIndex * 100, top, 100, 30)
+      : new DOMRect(0, top, row.cells.length * 100, 30);
+  });
+}
+
+function pointer(el: Element | Window, type: string, x: number, y: number, init = {}): void {
+  el.dispatchEvent(
+    new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, ...init }),
+  );
+}
+
+/** Lässt los, samt dem Klick, den der Browser danach meldet. */
+function release(el: Element, x: number, y: number, init = {}): void {
+  pointer(window, 'pointerup', x, y, init);
+  click(el, init);
+}
+
+/** Drückt auf `el`, zieht über die Stellen und lässt los. */
+function drag(el: Element, from: [number, number], ...path: [number, number][]): void {
+  pointer(el, 'pointerdown', ...from);
+  for (const point of path) pointer(window, 'pointermove', ...point);
+  release(el, ...(path.at(-1) ?? from));
+}
+
+const GRID_LINES = [
+  '| a | b | c |',
+  '| - | - | - |',
+  '| 1 | 2 | 3 |',
+  '| 4 | 5 | 6 |',
+  '| 7 | 8 | 9 |',
+];
+const GRID = `Text\n\n${GRID_LINES.join('\n')}\n\nEnde`;
+
+/** Die Zellen ohne Leerraum, je Zeile ein Text. */
+function rowsOf(view: EditorView): string[] {
+  return [...widget(view).querySelectorAll('tr')].map((tr) =>
+    [...tr.querySelectorAll('textarea')].map(({ value }) => value || '_').join(''),
+  );
+}
+
+function selected(view: EditorView): string {
+  return [...widget(view).querySelectorAll('.table-cell.is-selected textarea')]
+    .map((el) => (el as HTMLTextAreaElement).value || '_')
+    .join('');
+}
+
+/** Meldet Kopieren, Ausschneiden oder Einfügen am Element; liefert den Inhalt danach. */
+function clipboard(
+  type: 'copy' | 'cut' | 'paste',
+  target: Element,
+  data: Record<string, string> = {},
+): { data: Record<string, string>; handled: boolean } {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, {
+    clipboardData: {
+      files: [],
+      getData: (format: string) => data[format] ?? '',
+      setData: (format: string, value: string) => (data[format] = value),
+    },
+  });
+  target.dispatchEvent(event);
+  return { data, handled: event.defaultPrevented };
+}
+
+describe('Ziehen am Griff', () => {
+  beforeEach(layout);
+  afterEach(() => vi.restoreAllMocks());
+
+  const line = (view: EditorView) => widget(view).querySelector<HTMLElement>('.table-line')!;
+
+  it('sortiert eine Zeile um, markiert sie und öffnet kein Menü', () => {
+    const view = open(GRID);
+    drag(handle(view, 'row', 1), [0, 45], [0, 50], [0, 118]);
+    expect(rowsOf(view)).toEqual(['abc', '456', '789', '123']);
+    expect(selected(view)).toBe('123');
+    expect(document.activeElement).toBe(handle(view, 'row', 3));
+    expect(menuItems()).toHaveLength(0);
+    expect(line(view).classList.contains('is-shown')).toBe(false);
+    undo(view);
+    expect(tableText(view)).toBe(GRID_LINES.join('\n'));
+  });
+
+  it('zeigt beim Ziehen, wo die Spalte landet, und nie über der Kopfzeile', () => {
+    const view = open(GRID);
+    pointer(handle(view, 'column', 2), 'pointerdown', 250, 0);
+    pointer(window, 'pointermove', 110, 5);
+    expect(line(view).className).toBe('table-line mod-column is-shown');
+    expect(line(view).style.left).toBe('100px');
+    release(widget(view), 110, 5);
+    expect(rowsOf(view)[0]).toBe('acb');
+    pointer(handle(view, 'row', 3), 'pointerdown', 0, 105);
+    pointer(window, 'pointermove', 0, 2);
+    expect(line(view).style.top).toBe('30px');
+    release(widget(view), 0, 2);
+    expect(rowsOf(view)).toEqual(['acb', '798', '132', '465']);
+  });
+
+  it('nimmt alle markierten Zeilen mit', () => {
+    const view = open(GRID);
+    click(handle(view, 'row', 1));
+    click(handle(view, 'row', 2), { shiftKey: true });
+    drag(handle(view, 'row', 2), [0, 75], [0, 119]);
+    expect(rowsOf(view)).toEqual(['abc', '789', '123', '456']);
+    expect(selected(view)).toBe('123456');
+  });
+
+  it('bleibt bei kleinem Zittern ein Klick und bricht mit Escape ab', () => {
+    const view = open(GRID);
+    drag(handle(view, 'row', 1), [0, 45], [1, 46]);
+    expect(menuItems()).not.toHaveLength(0);
+    key(item('Löschen'), { key: 'Escape' });
+    key(handle(view, 'row', 1), { key: 'Escape' });
+
+    pointer(handle(view, 'row', 1), 'pointerdown', 0, 45);
+    pointer(window, 'pointermove', 0, 118);
+    key(handle(view, 'row', 1), { key: 'Escape' });
+    release(handle(view, 'row', 1), 0, 118);
+    expect(rowsOf(view)).toEqual(['abc', '123', '456', '789']);
+    expect(selected(view)).toBe('');
+    expect(menuItems()).toHaveLength(0);
+  });
+
+  it('bricht ab, wenn sich der Text währenddessen ändert', () => {
+    const view = open(GRID);
+    pointer(handle(view, 'row', 1), 'pointerdown', 0, 45);
+    pointer(window, 'pointermove', 0, 118);
+    view.dispatch({ changes: { from: GRID.indexOf('9'), insert: '9' } });
+    release(handle(view, 'row', 1), 0, 118);
+    expect(menuItems()).toHaveLength(0);
+    expect(rowsOf(view)).toEqual(['abc', '123', '456', '7899']);
+  });
+});
+
+describe('Einfügelinie', () => {
+  beforeEach(layout);
+  afterEach(() => vi.restoreAllMocks());
+
+  const hover = (el: Element, x: number, y: number) => pointer(el, 'pointermove', x, y);
+  const near = (view: EditorView) =>
+    [...widget(view).querySelectorAll<HTMLElement>('[data-edge].is-near')].map(
+      ({ dataset }) => `${dataset['edge']} ${dataset['at']}`,
+    );
+  const shown = (view: EditorView) =>
+    widget(view).querySelector('.table-line')!.classList.contains('is-shown');
+
+  it('erscheint nur nah an einer Kante, an der sich einfügen lässt', () => {
+    const view = open(GRID);
+    const at = (row: number, column: number, x: number, y: number) => {
+      hover(input(view, row, column), x, y);
+      return near(view);
+    };
+    expect(at(1, 1, 150, 45)).toEqual([]);
+    expect(shown(view)).toBe(false);
+    expect(at(1, 1, 198, 45)).toEqual(['column 2']);
+    expect(shown(view)).toBe(true);
+    expect(at(1, 1, 150, 58)).toEqual(['row 2']);
+    // Oben über der Kopfzeile und am Ende gibt es keine; dort stehen die Leisten.
+    expect(at(0, 1, 150, 1)).toEqual([]);
+    expect(at(3, 2, 298, 105)).toEqual([]);
+    expect(at(3, 1, 150, 119)).toEqual([]);
+    widget(view).querySelector('.table-wrapper')?.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(shown(view)).toBe(false);
+  });
+
+  it('lässt an den Griffen Platz für beides und fügt mit einem Klick ein', () => {
+    const view = open(GRID);
+    hover(handle(view, 'row', 1), 0, 45);
+    expect(near(view)).toEqual([]);
+    hover(handle(view, 'row', 1), 0, 54);
+    expect(near(view)).toEqual(['row 2']);
+    hover(handle(view, 'column', 0), 20, 0);
+    expect(near(view)).toEqual(['column 0']);
+    hover(handle(view, 'column', 0), 95, 0);
+    const plus = widget(view).querySelector('.is-near[data-edge]')!;
+    // Auf dem Plus selbst bleibt es, auch weiter weg von der Kante.
+    hover(plus, 111, 0);
+    expect(near(view)).toEqual(['column 1']);
+    pointer(plus, 'pointerdown', 111, 0);
+    expect(near(view)).toEqual(['column 1']);
+    click(plus);
+    expect(rowsOf(view)[0]).toBe('a_bc');
+    expect(shown(view)).toBe(false);
+  });
+});
+
+describe('Zellbereiche', () => {
+  beforeEach(layout);
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Markiert vom ersten zum zweiten Punkt, gezählt in Zeilen und Spalten. */
+  const mark = (view: EditorView, from: [number, number], to: [number, number]) =>
+    drag(
+      input(view, ...from).closest('.table-cell')!,
+      [from[1] * 100 + 50, from[0] * 30 + 15],
+      [to[1] * 100 + 50, to[0] * 30 + 15],
+    );
+
+  it('markiert beim Ziehen über Zellen ein Rechteck, in alle Richtungen', () => {
+    const view = open(GRID);
+    mark(view, [2, 2], [1, 1]);
+    expect(selected(view)).toBe('2356');
+    // Der Klick nach dem Loslassen setzt den Cursor nicht in eine Zelle.
+    expect(document.activeElement).toBe(widget(view));
+    enter(view, 1, 0);
+    expect(selected(view)).toBe('');
+  });
+
+  it('lässt Ziehen in der eigenen Zelle beim Text', () => {
+    const view = open(GRID);
+    drag(input(view, 1, 1).closest('.table-cell')!, [110, 40], [180, 50]);
+    expect(selected(view)).toBe('');
+    expect(document.activeElement).toBe(input(view, 1, 1));
+  });
+
+  it('reicht mit Umschalt+Klick von der Zelle mit dem Cursor bis hierher', () => {
+    const view = open(GRID);
+    enter(view, 1, 0);
+    const target = input(view, 2, 1).closest('.table-cell')!;
+    pointer(target, 'pointerdown', 150, 75, { shiftKey: true });
+    release(target, 150, 75, { shiftKey: true });
+    expect(selected(view)).toBe('1245');
+    const further = input(view, 3, 0).closest('.table-cell')!;
+    pointer(further, 'pointerdown', 50, 105, { shiftKey: true });
+    release(further, 50, 105, { shiftKey: true });
+    expect(selected(view)).toBe('147');
+  });
+
+  it('beginnt mit Umschalt+Pfeil am Rand der Zelle und wächst und schrumpft weiter', () => {
+    const view = open(GRID.replace('| 5 |', '| 55 |'));
+    const cell = enter(view, 2, 1);
+    cell.setSelectionRange(1, 1);
+    expect(key(cell, { key: 'ArrowRight', shiftKey: true }).defaultPrevented).toBe(false);
+    expect(selected(view)).toBe('');
+    cell.setSelectionRange(1, 2);
+    key(cell, { key: 'ArrowRight', shiftKey: true });
+    expect(selected(view)).toBe('556');
+    key(widget(view), { key: 'ArrowUp', shiftKey: true });
+    expect(selected(view)).toBe('23556');
+    key(widget(view), { key: 'ArrowLeft', shiftKey: true });
+    key(widget(view), { key: 'ArrowLeft', shiftKey: true });
+    key(widget(view), { key: 'ArrowLeft', shiftKey: true });
+    expect(selected(view)).toBe('12455');
+    // Escape führt zurück in die Zelle, ein Pfeil in die daneben.
+    key(widget(view), { key: 'Escape' });
+    expect(document.activeElement).toBe(cell);
+    cell.setSelectionRange(0, 2, 'backward');
+    key(cell, { key: 'ArrowLeft', shiftKey: true });
+    key(widget(view), { key: 'ArrowDown' });
+    expect(selected(view)).toBe('');
+    expect(document.activeElement).toBe(input(view, 3, 1));
+  });
+
+  it('leert mit Entf nur diese Zellen und bietet Rückgängig an', () => {
+    const view = open(GRID.replace('| 1 |', '| |'));
+    type(enter(view, 1, 0), '1');
+    mark(view, [1, 0], [2, 1]);
+    key(widget(view), { key: 'Delete' });
+    expect(rowsOf(view)).toEqual(['abc', '__3', '__6', '789']);
+    expect(notice()?.textContent).toContain('4 Zellen geleert');
+    // Rückgängig nimmt nur das Leeren zurück, auch wenn gerade erst etwas anderes geschah.
+    click(notice()!.querySelector('.notice-action'));
+    expect(rowsOf(view)).toEqual(['abc', '123', '456', '789']);
+  });
+
+  it('kopiert mit Tabulatoren und als Markdown, auch wenn der Editor das Ereignis meldet', () => {
+    const view = open(GRID.replace('| 2 |', '| **2** |'));
+    mark(view, [1, 1], [2, 2]);
+    const { data, handled } = clipboard('copy', view.contentDOM);
+    expect(handled).toBe(true);
+    expect(data).toEqual({
+      'text/plain': '2\t3\n5\t6',
+      'text/markdown': '| **2** | 3   |\n| ----- | --- |\n| 5     | 6   |',
+    });
+    // Ohne Markierung gehört Kopieren wieder dem Editor.
+    enter(view, 1, 0);
+    expect(clipboard('copy', input(view, 1, 0)).data).toEqual({});
+  });
+
+  it('schneidet aus: Zellen werden leer, ganze Zeilen verschwinden', () => {
+    const view = open(GRID);
+    mark(view, [1, 0], [1, 1]);
+    expect(clipboard('cut', view.contentDOM).data['text/plain']).toBe('1\t2');
+    expect(rowsOf(view)).toEqual(['abc', '__3', '456', '789']);
+    click(handle(view, 'row', 2));
+    key(item('Löschen'), { key: 'Escape' });
+    expect(clipboard('cut', view.contentDOM).data['text/plain']).toBe('4\t5\t6');
+    expect(rowsOf(view)).toEqual(['abc', '__3', '789']);
+  });
+
+  it('bietet im Menü Kopieren und Leeren an und die Zeilen und Spalten des Rechtecks', () => {
+    const view = open(GRID);
+    mark(view, [0, 0], [2, 1]);
+    const cell = input(view, 1, 1).closest('.table-cell')!;
+    pointer(cell, 'pointerdown', 150, 45, { button: 2 });
+    pointer(cell, 'contextmenu', 150, 45);
+    expect(menuTitles()).toEqual([
+      '6 Zellen markiert',
+      'Als Markdown kopieren',
+      'Für Tabellenkalkulation kopieren',
+      'Inhalt leeren',
+      'Zeile',
+      'Spalte',
+    ]);
+    key(item('Zeile'), { key: 'ArrowRight' });
+    expect(selected(view)).toBe('123456');
+    click(item('2 Zeilen löschen'));
+    expect(rowsOf(view)).toEqual(['abc', '789']);
+  });
+});
+
+describe('Einfügen aus der Zwischenablage', () => {
+  it('füllt ab der Zelle, erweitert die Tabelle und markiert das Eingefügte', () => {
+    const view = open(GRID);
+    const cell = enter(view, 3, 2);
+    expect(clipboard('paste', cell, { 'text/plain': 'x\ty\nz\t0\n' }).handled).toBe(true);
+    expect(rowsOf(view)).toEqual(['abc_', '123_', '456_', '78xy', '__z0']);
+    expect(selected(view)).toBe('xyz0');
+    expect(document.activeElement).toBe(widget(view));
+    undo(view);
+    expect(tableText(view)).toBe(GRID_LINES.join('\n'));
+  });
+
+  it('fügt in ein Rechteck ab seiner Ecke ein', () => {
+    const view = open(GRID);
+    const cell = enter(view, 2, 1);
+    key(cell, { key: 'ArrowRight', shiftKey: true });
+    clipboard('paste', view.contentDOM, { 'text/plain': 'x\ty' });
+    expect(rowsOf(view)).toEqual(['abc', '123', '4xy', '789']);
+    clipboard('paste', view.contentDOM, { 'text/plain': 'eins\r\nzwei' });
+    expect(input(view, 2, 1).value).toBe('eins\nzwei');
+    expect(tableText(view)).toContain('eins<br>zwei');
+  });
+
+  it('setzt eine einzelne Zelle und mehrzeiligen Text an den Cursor', () => {
+    const view = open(GRID);
+    const cell = enter(view, 1, 0);
+    clipboard('paste', cell, {
+      'text/html': '<table><tr><td>oben<br>unten</td></tr></table>',
+      'text/plain': '"oben\nunten"\r\n',
+    });
+    expect(cell.value).toBe('1oben\nunten');
+    cell.setSelectionRange(0, 1);
+    clipboard('paste', cell, { 'text/plain': 'x\r\ny\r\n' });
+    expect(cell.value).toBe('x\nyoben\nunten');
+    expect(cell.selectionStart).toBe(3);
+    // Eine Zeile überlässt die Zelle dem Browser.
+    expect(clipboard('paste', cell, { 'text/plain': 'nur Text' }).handled).toBe(false);
+  });
+
+  it('macht aus kopierten Zellen im Text daneben eine Tabelle', () => {
+    const view = open('Davor\n\nweg', 7);
+    view.dispatch({ selection: { anchor: 7, head: 10 } });
+    const markdown = '| a   |\n| --- |\n| 1   |';
+    clipboard('paste', view.contentDOM, { 'text/markdown': markdown, 'text/plain': 'a\n1' });
+    expect(view.state.doc.toString()).toBe(`Davor\n\n\n\n${markdown}\n`);
+    expect(view.dom.querySelector('.cm-table-widget')).not.toBeNull();
+  });
+});
+
+describe('Links in der Zelle', () => {
+  it('bearbeitet bei einem Klick die Zelle, statt der Adresse zu folgen', () => {
+    const view = open(DOC.replace('Wien', '[[Wien]]'));
+    const link = widget(view).querySelector('a.internal-link')!;
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input(view, 1, 1));
+  });
+});
+
+describe('Umbruch in der Zelle', () => {
+  it('schreibt mit Umschalt+Enter <br> und zeigt es als Umbruch', () => {
+    const view = open();
+    const cell = enter(view, 1, 1);
+    cell.setSelectionRange(2, 2);
+    expect(key(cell, { key: 'Enter', shiftKey: true }).defaultPrevented).toBe(true);
+    expect(cell.value).toBe('Wi\nen');
+    expect(cell.selectionStart).toBe(3);
+    expect(tableText(view)).toContain('| Wi<br>en |');
+    cell.blur();
+    const display = cell.closest('.table-cell')!.querySelector('.table-cell-display')!;
+    expect(display.querySelectorAll('br')).toHaveLength(1);
+    expect(input(open(DOC.replace('Wien', 'a<br/>b')), 1, 1).value).toBe('a\nb');
+  });
+});
+
 describe('Tabelle einfügen', () => {
   it('setzt eine leere Tabelle mit Leerzeilen an den Cursor und fokussiert die erste Zelle', () => {
     const view = open('Absatz', 6);
@@ -672,7 +1069,17 @@ describe('Nur Lesen', () => {
     expect(widget(view).classList.contains('is-readonly')).toBe(true);
     expect(input(view, 1, 0).readOnly).toBe(true);
     type(input(view, 1, 0), 'Bob');
-    click(widget(view).querySelector('.table-row-btn'));
+    for (const button of widget(view).querySelectorAll('.table-row-btn, .table-col-btn')) {
+      click(button);
+    }
+    clipboard('paste', input(view, 1, 0), { 'text/plain': 'a\tb' });
+    key(enter(view, 1, 0), { key: 'Enter', shiftKey: true });
+    // Markieren und Kopieren geht trotzdem.
+    key(input(view, 1, 0), { key: 'ArrowRight', shiftKey: true });
+    expect(clipboard('copy', view.contentDOM).data['text/plain']).toBe('Ada\tWien');
+    clipboard('cut', view.contentDOM);
+    clipboard('paste', view.contentDOM, { 'text/plain': 'a\tb' });
+    key(widget(view), { key: 'Delete' });
     expect(view.state.doc.toString()).toBe(DOC);
   });
 });

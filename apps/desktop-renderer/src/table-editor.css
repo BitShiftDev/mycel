@@ -1,12 +1,12 @@
 /*
  * Tabellen-Editor der Live Preview (Bauplan 5, P4). Strukturklassen wie in den Themes üblich;
- * Farben nur über Rollen. In Ruhe sieht die Tabelle aus wie Text: Griffe, Plus-Knöpfe und
+ * Farben nur über Rollen. In Ruhe sieht die Tabelle aus wie Text: Griffe, Leisten und
  * „Quelltext“ sind da, aber durchsichtig, bis die Maus über der Tabelle steht oder der Fokus in ihr
  * ist. Wer sie immer zeigen will, setzt nur `--mycel-table-tools-opacity` auf 1.
  */
 .markdown-source-view .cm-table-widget {
   --mycel-table-tools-opacity: 0;
-  --mycel-table-add-size: 18px;
+  --mycel-table-add-size: 16px;
   /* Platz innen für alles, was über die Kante ragt; reicht er nicht, scrollt die Tabelle. */
   --mycel-table-space-top: 20px;
   --mycel-table-space-left: 8px;
@@ -32,6 +32,14 @@
 .cm-table-widget .table-wrapper {
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+/* So breit wie die Tabelle samt Rand, auch wenn sie scrollt: Linie und Leisten richten sich danach. */
+.cm-table-widget .table-canvas {
+  position: relative;
+  width: fit-content;
+  /* Bei krummen Breiten ragte die Leiste rechts sonst einen Pixel heraus, und alles würde scrollen. */
+  overflow: clip;
   padding: var(--mycel-table-space-top) var(--mycel-table-space-end) var(--mycel-table-space-end)
     var(--mycel-table-space-left);
 }
@@ -162,6 +170,10 @@
   padding: 0;
   border: 0;
   background: none;
+  cursor: grab;
+}
+
+.cm-table-widget .table-corner-handle {
   cursor: pointer;
 }
 
@@ -237,7 +249,28 @@
   outline-offset: -1px;
 }
 
-/* Plus-Knöpfe: am Rand der überfahrenen Zelle und, solange man in der Tabelle ist, am Ende. */
+/*
+ * Einfügen: Nah an einer Kante erscheint darüber die Linie und an ihrem Ende das Plus. Erst dann ist
+ * es klickbar, sonst läge seine Fläche auf den Griffen.
+ */
+.cm-table-widget .table-line {
+  position: absolute;
+  z-index: 1;
+  background: var(--interactive-accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cm-table-widget .table-line.mod-row {
+  height: 2px;
+  margin-top: -1px;
+}
+
+.cm-table-widget .table-line.mod-column {
+  width: 2px;
+  margin-left: -1px;
+}
+
 .cm-table-widget :is(.table-col-btn, .table-row-btn) {
   position: absolute;
   z-index: 2;
@@ -247,18 +280,28 @@
   width: var(--mycel-table-add-size);
   height: var(--mycel-table-add-size);
   padding: 0;
-  border: 1px solid var(--background-modifier-border-hover);
+  border: 0;
   border-radius: 50%;
-  background: var(--background-primary);
-  color: var(--text-muted);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
   font: inherit;
   line-height: 1;
   cursor: pointer;
   opacity: var(--mycel-table-tools-opacity);
 }
 
+.cm-table-widget [data-edge]:not(.is-near) {
+  pointer-events: none;
+}
+
+/* Etwas verzögert, damit es beim Überfahren der Tabelle nicht flackert. */
+.cm-table-widget :is([data-edge].is-near, .table-line.is-shown) {
+  opacity: 1;
+  transition: opacity 80ms 80ms;
+}
+
 .cm-table-widget .table-col-btn {
-  top: -10px;
+  top: -9px;
   right: calc(var(--mycel-table-add-size) / -2);
 }
 
@@ -270,7 +313,7 @@
 
 .cm-table-widget .table-row-btn {
   bottom: calc(var(--mycel-table-add-size) / -2);
-  left: -8px;
+  left: -9px;
 }
 
 .cm-table-widget .table-row-btn.mod-before {
@@ -279,32 +322,72 @@
 }
 
 /* Größere Trefferfläche als das sichtbare Plus. */
-.cm-table-widget :is(.table-col-btn, .table-row-btn)::before {
+.cm-table-widget [data-edge]::before {
   position: absolute;
   inset: -4px;
   content: '';
 }
 
-.cm-table-widget .table-cell:hover > :is(.table-col-btn, .table-row-btn),
-.cm-table-widget :is(.table-col-btn, .table-row-btn):focus-visible,
-.cm-table-widget
-  .table-frame:is(:hover, :focus-within)
-  :is(th:last-child > .table-col-btn, tr:last-child > td > .table-row-btn):not(.mod-before) {
+/* Links schneidet der Rand der Tabelle sie ab. */
+.cm-table-widget .table-row-btn::before {
+  right: -9px;
+}
+
+/* Leisten zum Anhängen über die ganze Länge, solange man in der Tabelle ist. */
+.cm-table-widget .mod-end {
+  right: 0;
+  bottom: 0;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  background-clip: content-box;
+  color: var(--text-muted);
+}
+
+.cm-table-widget .table-col-btn.mod-end {
+  top: var(--mycel-table-space-top);
+  bottom: var(--mycel-table-space-end);
+  width: var(--mycel-table-space-end);
+  height: auto;
+  padding-left: 2px;
+}
+
+.cm-table-widget .table-row-btn.mod-end {
+  right: var(--mycel-table-space-end);
+  left: var(--mycel-table-space-left);
+  width: auto;
+  height: var(--mycel-table-space-end);
+  padding-top: 2px;
+}
+
+.cm-table-widget .table-frame:is(:hover, :focus-within) .mod-end {
   opacity: 1;
 }
 
-.cm-table-widget :is(.table-col-btn, .table-row-btn):hover {
-  border-color: var(--interactive-accent);
-  background: var(--interactive-accent);
+.cm-table-widget .mod-end:hover {
+  background-color: var(--interactive-accent);
   color: var(--text-on-accent);
 }
 
-/* Wechsel in den Quelltext: über der Tabelle, links neben dem Plus der letzten Spalte. */
+/* Beim Ziehen gilt der Zeiger der Bewegung; Tooltips darunter verdeckten sonst die Ablagestelle. */
+.cm-table-widget:is(.is-moving, .is-selecting) {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.cm-table-widget.is-selecting {
+  cursor: cell;
+}
+
+.cm-table-widget:is(.is-moving, .is-selecting) .table-canvas {
+  pointer-events: none;
+}
+
+/* Wechsel in den Quelltext: über der Tabelle, an ihrem rechten Rand. */
 .cm-table-widget .table-source-btn {
   position: absolute;
   z-index: 2;
   top: -6px;
-  right: calc(var(--mycel-table-space-end) + 12px);
+  right: var(--mycel-table-space-end);
   display: flex;
   align-items: center;
   padding: 2px 4px;

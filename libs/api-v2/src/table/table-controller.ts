@@ -1,4 +1,4 @@
-import { redo, undo } from '@codemirror/commands';
+import { isolateHistory, redo, undo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { formatNumber, t, textComparer } from '@mycel/i18n';
@@ -7,8 +7,12 @@ import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { showNotice } from '../notice/notice';
 import { renderCell, visibleText } from './table-cell-text';
+import { MARKDOWN_TYPE, parseClipboardTable } from './table-clipboard';
+import { trackDrag, type Drag, type DragOptions } from './table-drag';
+import { gapAt, slotAt } from './table-geometry';
 import {
   canMove,
+  fillRangeMenu,
   fillTableMenu,
   fillTargetMenu,
   type TableMenuActions,
@@ -24,26 +28,52 @@ import {
   insertColumn,
   insertRow,
   moveColumn,
+  moveColumnsTo,
   moveRow,
+  moveRowsTo,
   parseTable,
+  pasteCells,
+  pickCells,
   rowCount,
   serializeTable,
   setAlign,
   setCell,
   sortByColumn,
   toCellText,
+  toInputText,
   toTabSeparated,
   type TableAlign,
   type TableModel,
 } from './table-model';
 import { tableUndoOffer } from './table-undo-offer';
 
-/** Was in einer Tabelle markiert ist: ganze Zeilen oder ganze Spalten. */
-interface TableSelection {
+/** Ganze Zeilen oder ganze Spalten. */
+interface LineSelection {
   readonly kind: 'row' | 'column';
   readonly items: ReadonlySet<number>;
   /** Letzter einzeln angeklickter Griff; von dort reicht Umschalt+Klick einen Bereich auf. */
   readonly anchor: number;
+}
+
+interface CellPosition {
+  readonly row: number;
+  readonly column: number;
+}
+
+/** Ein Rechteck von Zellen: Es beginnt bei `anchor`, `head` wandert mit Maus oder Pfeiltasten. */
+interface RangeSelection {
+  readonly kind: 'cells';
+  readonly anchor: CellPosition;
+  readonly head: CellPosition;
+}
+
+/** Was in einer Tabelle markiert ist. */
+type TableSelection = LineSelection | RangeSelection;
+
+/** Zeilen und Spalten, in deren Schnitt die markierten Zellen liegen; aufsteigend. */
+interface PickedCells {
+  readonly rows: readonly number[];
+  readonly columns: readonly number[];
 }
 
 /** Stelle des Cursors in einer Zelle; eine Zahl zählt die Zeichen davor. */
@@ -56,8 +86,32 @@ type PendingFocus =
   | 'root'
   | null;
 
+/** Kante, an der ein Klick auf das Plus einfügt; `at` zählt wie in `insertRow` und `insertColumn`. */
+interface InsertEdge {
+  readonly kind: 'row' | 'column';
+  readonly at: number;
+}
+
 /** Abstand zwischen einem Griff und seinem Menü. */
 const MENU_GAP = 4;
+
+/** So nah muss die Maus einer Kante in den Zellen kommen, damit die Einfügelinie erscheint. */
+const EDGE_REACH = 4;
+/** An den Griffen ist es der Radius des Plus, das dort steht. */
+const EDGE_REACH_AT_HANDLE = 8;
+/** Vor der ersten Spalte steht das Plus weiter innen, neben dem Griff der Ecke. */
+const EDGE_REACH_AT_START = 28;
+
+/** Ab diesem Weg ist es Ziehen und kein Klick mit unruhiger Hand. */
+const DRAG_THRESHOLD = 4;
+
+/** Schritt je Pfeiltaste. */
+const ARROWS: Readonly<Record<string, CellPosition>> = {
+  ArrowUp: { row: -1, column: 0 },
+  ArrowDown: { row: 1, column: 0 },
+  ArrowLeft: { row: 0, column: -1 },
+  ArrowRight: { row: 0, column: 1 },
+};
 
 const HANDLES = '.table-col-handle, .table-row-handle, .table-corner-handle';
 
@@ -76,6 +130,16 @@ function markLongWord(el: HTMLElement, text: string): void {
   el.classList.toggle('mod-long-word', long);
 }
 
+/** Alle ganzen Zahlen von der kleineren bis zur größeren. */
+function span(a: number, b: number): number[] {
+  const from = Math.min(a, b);
+  return Array.from({ length: Math.abs(a - b) + 1 }, (_, index) => from + index);
+}
+
+function samePosition(a: CellPosition, b: CellPosition): boolean {
+  return a.row === b.row && a.column === b.column;
+}
+
 /** Stelle einer Tabelle im Dokument: ganze Zeilen vom Kopf bis zur letzten Zeile. */
 export interface TableRange {
   readonly from: number;
@@ -84,8 +148,9 @@ export interface TableRange {
 
 /**
  * Die Oberfläche einer Tabelle in der Live Preview (Bauplan 5, P4): Zellen zum Bearbeiten,
- * Griffe, die ganze Zeilen und Spalten markieren und dazu ein Menü öffnen, und Plus-Knöpfe zum
- * Ergänzen. Reines DOM; Quelle der Wahrheit bleibt der Text im Editor, jede Änderung geht
+ * Griffe, die ganze Zeilen und Spalten markieren, dazu ein Menü öffnen und sich ziehen lassen,
+ * eine Einfügelinie zwischen Zeilen und Spalten und Leisten zum Anhängen. Ziehen über Zellen
+ * markiert ein Rechteck. Reines DOM; Quelle der Wahrheit bleibt der Text im Editor, jede Änderung geht
  * als Editor-Änderung durch (Rückgängig, Speichern).
  *
  * In Ruhe sieht die Tabelle aus wie Text; Griffe und Knöpfe erscheinen, solange die Maus über ihr
@@ -100,6 +165,10 @@ export class TableController {
   /** So breit wie die Tabelle; der Knopf für den Quelltext sitzt daran und scrollt nicht mit. */
   private readonly frame: HTMLElement;
   private readonly wrapper: HTMLElement;
+  /** Rollt mit der Tabelle; daran richten sich die Linie und die Leisten aus. */
+  private readonly canvas: HTMLElement;
+  /** Zeigt, wo eingefügt oder beim Ziehen abgelegt wird. */
+  private readonly line: HTMLElement;
   private table: HTMLTableElement | null = null;
   private cells: HTMLTableCellElement[][] = [];
   private model: TableModel;
@@ -112,6 +181,8 @@ export class TableController {
   /** Zelle unter der Maus und Zelle mit dem Cursor: An ihrer Zeile und Spalte steht der Griff. */
   private hovered: Element | null = null;
   private entered: Element | null = null;
+  private edge: InsertEdge | null = null;
+  private drag: Drag | null = null;
   private pendingFocus: PendingFocus = null;
   private readonly doc: Document;
 
@@ -127,13 +198,21 @@ export class TableController {
     this.dom.tabIndex = -1;
     this.wrapper = this.doc.createElement('div');
     this.wrapper.className = 'table-wrapper';
+    this.canvas = this.doc.createElement('div');
+    this.canvas.className = 'table-canvas';
+    this.line = this.doc.createElement('div');
+    this.line.className = 'table-line';
+    this.canvas.append(this.line, this.appendBar('column'), this.appendBar('row'));
+    this.wrapper.append(this.canvas);
     this.frame = this.doc.createElement('div');
     this.frame.className = 'table-frame';
     this.frame.append(this.wrapper, this.sourceButton());
     this.dom.append(this.frame);
     this.dom.addEventListener('keydown', (event) => this.onKeyDown(event));
     this.dom.addEventListener('contextmenu', (event) => this.onContextMenu(event));
+    this.dom.addEventListener('paste', (event) => this.onPaste(event));
     this.trackCell();
+    this.trackPointer();
     this.build();
   }
 
@@ -154,8 +233,9 @@ export class TableController {
     const sameShape =
       next.cells.length === this.model.cells.length &&
       next.align.length === this.model.align.length;
-    // Ein offenes Menü meint Zeilen und Spalten von vorhin.
+    // Ein offenes Menü meint Zeilen und Spalten von vorhin, ebenso ein angefangenes Ziehen.
     this.menu?.hide();
+    this.drag?.cancel();
     const focused = this.focusedCell();
     this.model = next;
     this.clampSelection();
@@ -170,6 +250,7 @@ export class TableController {
 
   destroy(): void {
     this.menu?.hide();
+    this.drag?.cancel();
     this.watchOutside(false);
   }
 
@@ -238,10 +319,11 @@ export class TableController {
     table.append(thead, tbody);
     this.table?.remove();
     this.table = table;
-    this.wrapper.prepend(table);
+    this.canvas.prepend(table);
     this.dom.classList.toggle('is-readonly', !this.editable);
     this.hovered = null;
     this.entered = null;
+    this.showEdge(null);
     this.paintSelection();
   }
 
@@ -292,8 +374,8 @@ export class TableController {
     input.className = 'table-cell-input';
     input.rows = 1;
     input.hidden = true;
-    input.value = text;
-    markLongWord(input, text);
+    input.value = toInputText(text);
+    markLongWord(input, input.value);
     input.readOnly = !this.editable;
     // Zellen sind Prosa, wie der Editor; Quelltext-Ansicht und Namensfelder prüfen nichts.
     input.spellcheck = isSpellcheckEnabled(this.view.state);
@@ -319,15 +401,19 @@ export class TableController {
     wrapper.append(display, input);
     cell.append(wrapper);
     cell.addEventListener('click', (event) => {
-      if ((event.target as Element).closest('button')) return;
+      const target = event.target as Element;
+      if (target.closest('button')) return;
+      // Sonst lüde das Fenster das Ziel eines Wiki-Links als Adresse; Links öffnet `linkClicks`.
+      if (target.closest('a:not(.external-link)')) event.preventDefault();
       this.focusCell(row, column, 'end');
     });
 
     if (row === 0) {
-      cell.append(
-        this.handle('column', column),
-        this.addButton('column', column + 1, t('table.insertColumnRight')),
-      );
+      cell.append(this.handle('column', column));
+      // Hinter der letzten Spalte und der letzten Zeile hängen die Leisten am Rand an.
+      if (column + 1 < columnCount(this.model)) {
+        cell.append(this.addButton('column', column + 1, t('table.insertColumnRight')));
+      }
       if (column === 0) {
         cell.append(
           this.addButton('column', 0, t('table.insertColumnLeft'), 'mod-before'),
@@ -335,10 +421,10 @@ export class TableController {
         );
       }
     } else if (column === 0) {
-      cell.append(
-        this.handle('row', row),
-        this.addButton('row', row + 1, t('table.insertRowBelow')),
-      );
+      cell.append(this.handle('row', row));
+      if (row + 1 < rowCount(this.model)) {
+        cell.append(this.addButton('row', row + 1, t('table.insertRowBelow')));
+      }
       if (row === 1) cell.append(this.addButton('row', 1, t('table.insertRowAbove'), 'mod-before'));
     }
     return cell;
@@ -364,8 +450,8 @@ export class TableController {
         const input = cell?.querySelector<HTMLTextAreaElement>('.table-cell-input');
         if (!cell || !input) return;
         cell.style.textAlign = this.model.align[column] ?? '';
-        if (!this.composing && toCellText(input.value) !== text) input.value = text;
-        markLongWord(input, text);
+        if (!this.composing && toCellText(input.value) !== text) input.value = toInputText(text);
+        markLongWord(input, input.value);
         if (!cell.classList.contains('is-editing')) this.showCell(row, column);
       }),
     );
@@ -421,6 +507,20 @@ export class TableController {
       `table-${kind === 'column' ? 'col' : 'row'}-btn ${extra}`.trim(),
       label,
       () => this.insert(kind, at, 1),
+    );
+    button.dataset['edge'] = kind;
+    button.dataset['at'] = String(at);
+    button.textContent = '+';
+    return button;
+  }
+
+  /** Leiste über die ganze Länge rechts oder unten: Ein Klick hängt eine Spalte oder Zeile an. */
+  private appendBar(kind: 'row' | 'column'): HTMLButtonElement {
+    const isRow = kind === 'row';
+    const button = this.button(
+      `table-${isRow ? 'row' : 'col'}-btn mod-end`,
+      t(isRow ? 'table.appendRow' : 'table.appendColumn'),
+      () => this.insert(kind, isRow ? rowCount(this.model) : columnCount(this.model), 1),
     );
     button.textContent = '+';
     return button;
@@ -478,6 +578,8 @@ export class TableController {
         to: range.from + oldEnd,
         insert: text.slice(start, textEnd),
       },
+      // Nur Tippen fasst Rückgängig zusammen; jede andere Aktion nimmt es für sich zurück.
+      ...(userEvent !== 'input.type' && { annotations: isolateHistory.of('full') }),
       userEvent,
     });
     this.pendingFocus = null;
@@ -486,12 +588,15 @@ export class TableController {
 
   private onInput(input: HTMLTextAreaElement, row: number, column: number): void {
     if (this.composing || !this.editable) return;
-    if (input.value.includes('\n')) {
-      const caret = input.selectionStart;
-      input.value = input.value.replace(/\s*\n\s*/g, ' ');
-      input.setSelectionRange(caret, caret);
-    }
     this.apply(setCell(this.model, row, column, toCellText(input.value)), 'input.type');
+  }
+
+  /** Setzt Text an den Cursor in einer Zelle, anstelle dessen, was dort markiert ist. */
+  private insertText(input: HTMLTextAreaElement, text: string): void {
+    if (!this.editable) return;
+    input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+    const { row, column } = this.positionOf(input);
+    this.onInput(input, row, column);
   }
 
   private insert(kind: 'row' | 'column', at: number, count: number): void {
@@ -580,6 +685,18 @@ export class TableController {
     return order.reduce((model, index) => move(model, index, index + delta), this.model);
   }
 
+  /** Zieht Zeilen oder Spalten zusammen in eine Lücke, siehe `moveRowsTo`. */
+  private moveTo({ kind, items }: TableTarget, gap: number): void {
+    const next = (kind === 'row' ? moveRowsTo : moveColumnsTo)(this.model, items, gap);
+    const first = gap - items.filter((index) => index < gap).length;
+    this.selection = {
+      kind,
+      items: new Set(span(first, first + items.length - 1)),
+      anchor: first,
+    };
+    this.apply(next, 'input.table', { handle: kind, index: first });
+  }
+
   private move(target: TableTarget, delta: -1 | 1): void {
     if (!canMove(this.model, target, delta)) return;
     const { kind } = target;
@@ -591,8 +708,7 @@ export class TableController {
 
   /** Verschiebt Zeile oder Spalte der Zelle, in der man schreibt; der Cursor geht mit. */
   private moveFromCell(kind: 'row' | 'column', delta: -1 | 1, input: HTMLTextAreaElement): void {
-    const row = Number(input.dataset['row']);
-    const column = Number(input.dataset['column']);
+    const { row, column } = this.positionOf(input);
     const target: TableTarget = { kind, items: [kind === 'row' ? row : column] };
     // Die Kopfzeile lässt sich nicht verschieben.
     if (!this.editable || (kind === 'row' && row === 0) || !canMove(this.model, target, delta)) {
@@ -627,16 +743,89 @@ export class TableController {
     const text =
       format === 'markdown'
         ? this.view.state.sliceDoc(range.from, range.to)
-        : toTabSeparated(this.model, (cell) => visibleText(this.doc, cell));
+        : this.tabSeparated(this.model);
+    await this.writeClipboard(text, t('table.copied'));
+  }
+
+  private async copyRange(format: 'markdown' | 'tabs'): Promise<void> {
+    const model = this.pickedModel();
+    if (!model) return;
+    const text = format === 'markdown' ? serializeTable(model) : this.tabSeparated(model);
+    await this.writeClipboard(text, t('table.cellsCopied'));
+  }
+
+  private tabSeparated(model: TableModel): string {
+    return toTabSeparated(model, (cell) => visibleText(this.doc, cell));
+  }
+
+  private async writeClipboard(text: string, message: string): Promise<void> {
     try {
       const clipboard = this.doc.defaultView?.navigator.clipboard;
       if (!clipboard) throw new Error(t('editorMenu.noClipboard'));
       await clipboard.writeText(text);
-      showNotice(this.doc, t('table.copied'));
+      showNotice(this.doc, message);
     } catch (error) {
       console.error('Tabelle nicht kopiert:', error);
       showNotice(this.doc, t('table.copyFailed'));
     }
+  }
+
+  // --- Zwischenablage ---
+
+  /**
+   * Strg+C, Strg+X und Strg+V für die Markierung. Am Fenster, weil der Browser sie dort meldet, wo
+   * seine Textauswahl steht: Der Editor nähme sonst die Zeile, in der sein Cursor zuletzt war.
+   */
+  private readonly onClipboard = (event: ClipboardEvent): void => {
+    const picked = this.picked();
+    const active = this.doc.activeElement;
+    if (!picked || !this.dom.contains(active) || this.focusedInput()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.clipboardData) return;
+    if (event.type === 'paste') {
+      const start = { row: picked.rows[0]!, column: picked.columns[0]! };
+      const { clipboardData } = event;
+      const text = clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').trim();
+      const block =
+        parseClipboardTable(clipboardData, this.doc) ?? (text ? [[toCellText(text)]] : null);
+      if (block) this.pasteBlock(start, block);
+      return;
+    }
+    const model = this.pickedModel()!;
+    event.clipboardData.setData('text/plain', this.tabSeparated(model));
+    event.clipboardData.setData(MARKDOWN_TYPE, serializeTable(model));
+    if (event.type === 'cut') this.removeSelected();
+  };
+
+  /** Einfügen in eine Zelle: Eine Tabelle füllt ab hier, anderer Text kommt an den Cursor. */
+  private onPaste(event: ClipboardEvent): void {
+    const input = this.focusedInput();
+    const data = event.clipboardData;
+    if (!input || !data || !this.editable) return;
+    const block = parseClipboardTable(data, this.doc);
+    const text = data.getData('text/plain').replace(/\r\n?/g, '\n');
+    // Eine einzelne Zelle gehört in den Text, an dem man gerade schreibt.
+    if (block?.length === 1 && block[0]!.length === 1) {
+      this.insertText(input, toInputText(block[0]![0]!));
+    } else if (block) this.pasteBlock(this.positionOf(input), block);
+    // Umbrüche am Rand gehören meist zur kopierten Zeile, nicht zu ihrem Inhalt.
+    else if (text.includes('\n')) this.insertText(input, text.replace(/^\n+|\n+$/g, ''));
+    else return;
+    event.preventDefault();
+  }
+
+  /** Schreibt einen Block ab einer Zelle und markiert ihn, damit man sieht, was dazukam. */
+  private pasteBlock(start: CellPosition, block: readonly (readonly string[])[]): void {
+    if (!this.editable) return;
+    const next = pasteCells(this.model, start.row, start.column, block);
+    const width = Math.max(...block.map((row) => row.length));
+    this.selection = {
+      kind: 'cells',
+      anchor: start,
+      head: { row: start.row + block.length - 1, column: start.column + width - 1 },
+    };
+    this.apply(next, 'input.paste', 'root');
   }
 
   // --- Markieren ---
@@ -651,7 +840,8 @@ export class TableController {
     const toggles = handle !== null && this.pressedOpen === handle;
     this.pressedOpen = null;
     this.menu?.hide();
-    const current = this.selection?.kind === kind ? this.selection : null;
+    const lines = this.lineSelection();
+    const current = lines?.kind === kind ? lines : null;
     let items: Set<number>;
     let anchor = index;
     if (event.shiftKey && current) {
@@ -684,35 +874,98 @@ export class TableController {
   /** Worauf ein Menü an dieser Zeile oder Spalte wirkt: die Markierung, wenn sie dazugehört. */
   private targetAt(kind: 'row' | 'column', index: number): TableTarget {
     const selection = this.selection;
-    const items =
-      selection?.kind === kind && selection.items.has(index) ? [...selection.items] : [index];
-    return { kind, items: items.sort((a, b) => a - b) };
+    let marked: readonly number[] = [];
+    if (selection?.kind === kind) marked = [...selection.items].sort((a, b) => a - b);
+    else if (selection?.kind === 'cells') {
+      marked = span(selection.anchor[kind], selection.head[kind]).filter(
+        // Die Kopfzeile bleibt, wo sie ist, auch wenn das Rechteck sie berührt.
+        (item) => kind === 'column' || item > 0,
+      );
+    }
+    return { kind, items: marked.includes(index) ? marked : [index] };
+  }
+
+  private lineSelection(): LineSelection | null {
+    return this.selection && this.selection.kind !== 'cells' ? this.selection : null;
   }
 
   private selectedTarget(): TableTarget | null {
-    const selection = this.selection;
+    const selection = this.lineSelection();
     return selection && this.targetAt(selection.kind, [...selection.items][0]!);
+  }
+
+  private picked(): PickedCells | null {
+    const selection = this.selection;
+    if (!selection) return null;
+    if (selection.kind === 'cells') {
+      const { anchor, head } = selection;
+      return { rows: span(anchor.row, head.row), columns: span(anchor.column, head.column) };
+    }
+    const items = [...selection.items].sort((a, b) => a - b);
+    return selection.kind === 'row'
+      ? { rows: items, columns: [...this.model.align.keys()] }
+      : { rows: [...this.model.cells.keys()], columns: items };
+  }
+
+  private pickedModel(): TableModel | null {
+    const picked = this.picked();
+    return picked && pickCells(this.model, picked.rows, picked.columns);
+  }
+
+  /** Markiert ein Rechteck; die Zelle, in der man schrieb, gibt den Fokus ab. */
+  private selectCells(anchor: CellPosition, head: CellPosition): void {
+    this.selection = { kind: 'cells', anchor, head };
+    this.dom.focus({ preventScroll: true });
+    this.paintSelection();
+  }
+
+  /** Entf und Strg+X: Zeilen und Spalten verschwinden, ein Rechteck wird leer. */
+  private removeSelected(): void {
+    const target = this.selectedTarget();
+    if (target) this.remove(target);
+    else this.clearRange();
+  }
+
+  private clearRange(): void {
+    const picked = this.picked();
+    if (!picked) return;
+    const { rows, columns } = picked;
+    const next = clearCells(this.model, (r, c) => rows.includes(r) && columns.includes(c));
+    if (this.apply(next, 'delete.table')) {
+      this.offerUndo(t('table.cellsCleared', { count: rows.length * columns.length }));
+    }
   }
 
   private clampSelection(): void {
     const selection = this.selection;
     if (!selection) return;
+    if (selection.kind === 'cells') {
+      const clamp = ({ row, column }: CellPosition): CellPosition => ({
+        row: Math.min(row, rowCount(this.model) - 1),
+        column: Math.min(column, columnCount(this.model) - 1),
+      });
+      this.selection = {
+        kind: 'cells',
+        anchor: clamp(selection.anchor),
+        head: clamp(selection.head),
+      };
+      return;
+    }
     const limit = selection.kind === 'row' ? rowCount(this.model) : columnCount(this.model);
     const items = new Set([...selection.items].filter((index) => index < limit));
     this.selection = items.size > 0 ? { ...selection, items } : null;
   }
 
   private paintSelection(): void {
-    const selection = this.selection;
-    this.watchOutside(selection !== null);
-    this.cells.forEach((cells, row) =>
-      cells.forEach((cell, column) => {
-        const on =
-          selection !== null &&
-          (selection.kind === 'column' ? selection.items.has(column) : selection.items.has(row));
-        cell.classList.toggle('is-selected', on);
-      }),
-    );
+    const selection = this.lineSelection();
+    const picked = this.picked();
+    this.watchOutside(picked !== null);
+    this.cells.forEach((cells, row) => {
+      const inRow = picked?.rows.includes(row) ?? false;
+      cells.forEach((cell, column) =>
+        cell.classList.toggle('is-selected', inRow && picked!.columns.includes(column)),
+      );
+    });
     this.table?.querySelectorAll<HTMLElement>('[data-kind]').forEach((handle) => {
       const index = Number(handle.dataset['index']);
       const on =
@@ -729,12 +982,15 @@ export class TableController {
     this.paintSelection();
   }
 
-  /** Ein Klick neben Griffe und Menü hebt die Markierung auf. */
+  /** Ein Klick neben Griffe und Menü hebt die Markierung auf; bis dahin gilt ihr Strg+C. */
   private watchOutside(on: boolean): void {
     // Am Fenster statt am Dokument: So läuft das hier, bevor das Menü sich selbst schließt.
     const view = this.doc.defaultView;
-    if (on) view?.addEventListener('pointerdown', this.onPointerDown, true);
-    else view?.removeEventListener('pointerdown', this.onPointerDown, true);
+    const change = on ? view?.addEventListener : view?.removeEventListener;
+    change?.call(view, 'pointerdown', this.onPointerDown as EventListener, true);
+    for (const type of ['copy', 'cut', 'paste']) {
+      change?.call(view, type, this.onClipboard as EventListener, true);
+    }
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
@@ -746,12 +1002,185 @@ export class TableController {
       return;
     }
     if (target?.closest('.menu')) return;
+    // Umschalt+Klick erweitert ein Rechteck, siehe `dragCells`.
+    if (
+      event.shiftKey &&
+      this.selection?.kind === 'cells' &&
+      target &&
+      this.wrapper.contains(target)
+    )
+      return;
     // Ein Rechtsklick ins Markierte öffnet gleich das Menü dafür.
     const selected = target?.closest('.table-cell.is-selected');
     if (event.button === 2 && selected && this.dom.contains(selected)) return;
     this.menu?.hide();
     this.clearSelection();
   };
+
+  // --- Maus ---
+
+  private trackPointer(): void {
+    this.wrapper.addEventListener('pointerdown', (event) => this.onPress(event));
+    this.wrapper.addEventListener('mousedown', (event) => {
+      // Sonst markierte der Browser beim Ziehen über Zellen deren Text oder zöge einen Link mit.
+      const target = event.target as Element;
+      if (event.button === 0 && target.closest('.table-cell-display')) event.preventDefault();
+    });
+    this.wrapper.addEventListener('pointermove', (event) => {
+      if (!this.drag && event.buttons === 0) this.showEdge(this.edgeAt(event));
+    });
+    this.wrapper.addEventListener('pointerleave', () => {
+      if (!this.drag) this.showEdge(null);
+    });
+  }
+
+  private onPress(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    const target = event.target as Element;
+    // Das Plus bleibt bis zum Klick stehen, sonst träfe der, was darunter liegt.
+    if (target.closest('[data-edge]')) return;
+    this.showEdge(null);
+    const handle = target.closest<HTMLElement>('[data-kind]');
+    if (handle) {
+      if (this.editable) this.dragLines(handle, event);
+      return;
+    }
+    const input = target.closest('.table-cell')?.querySelector<HTMLElement>('.table-cell-input');
+    if (input && !target.closest('button')) this.dragCells(this.positionOf(input), event);
+  }
+
+  private startDrag(className: string, options: Omit<DragOptions, 'scrollers' | 'end'>): void {
+    const view = this.doc.defaultView;
+    if (!view) return;
+    this.drag?.cancel();
+    this.drag = trackDrag(view, {
+      ...options,
+      scrollers: [this.wrapper, this.view.scrollDOM],
+      move: (point) => {
+        const active = options.move(point);
+        if (active) this.dom.classList.add(className);
+        return active;
+      },
+      end: () => {
+        this.drag = null;
+        this.dom.classList.remove(className);
+        this.showEdge(null);
+      },
+    });
+  }
+
+  /** Kanten der Zeilen oder Spalten im Fenster, siehe `table-geometry.ts`. */
+  private edges(kind: 'row' | 'column'): number[] {
+    if (kind === 'row') {
+      const rects = [...(this.table?.rows ?? [])].map((row) => row.getBoundingClientRect());
+      return [rects[0]?.top ?? 0, ...rects.map(({ bottom }) => bottom)];
+    }
+    const rects = (this.cells[0] ?? []).map((cell) => cell.getBoundingClientRect());
+    return [rects[0]?.left ?? 0, ...rects.map(({ right }) => right)];
+  }
+
+  /** Ziehen am Griff sortiert um: seine Zeile oder Spalte, oder alle markierten zusammen. */
+  private dragLines(handle: HTMLElement, event: PointerEvent): void {
+    const kind = handle.dataset['kind'] as 'row' | 'column';
+    const target = this.targetAt(kind, Number(handle.dataset['index']));
+    const before = this.selection;
+    const start = { x: event.clientX, y: event.clientY };
+    let gap: number | null = null;
+    this.startDrag('is-moving', {
+      move: ({ x, y }) => {
+        if (gap === null) {
+          if (Math.hypot(x - start.x, y - start.y) < DRAG_THRESHOLD) return false;
+          this.menu?.hide();
+          this.selection = { kind, items: new Set(target.items), anchor: target.items[0]! };
+          this.paintSelection();
+        }
+        // Über der Kopfzeile lässt sich keine Zeile ablegen.
+        gap = Math.max(gapAt(this.edges(kind), kind === 'row' ? y : x), kind === 'row' ? 1 : 0);
+        this.showLine(kind, gap);
+        return true;
+      },
+      drop: () => this.moveTo(target, gap!),
+      cancel: () => {
+        this.selection = before;
+        this.paintSelection();
+      },
+    });
+  }
+
+  /** Ziehen über Zellen markiert ein Rechteck; in der eigenen Zelle markiert es wie sonst Text. */
+  private dragCells(cell: CellPosition, event: PointerEvent): void {
+    const before = event.shiftKey ? this.rangeStart() : null;
+    const anchor = before ?? cell;
+    let active = false;
+    this.startDrag('is-selecting', {
+      ...(before && { start: { x: event.clientX, y: event.clientY } }),
+      move: ({ x, y }) => {
+        const head = { row: slotAt(this.edges('row'), y), column: slotAt(this.edges('column'), x) };
+        if (!active && samePosition(anchor, head)) return false;
+        active = true;
+        this.selectCells(anchor, head);
+        return true;
+      },
+      drop: () => undefined,
+      cancel: () => this.clearSelection(),
+    });
+  }
+
+  /** Woran Umschalt+Klick anknüpft: das Rechteck oder die Zelle, in der man schreibt. */
+  private rangeStart(): CellPosition | null {
+    return this.selection?.kind === 'cells' ? this.selection.anchor : this.focusedCell();
+  }
+
+  /** Die Kante unter der Maus, an der sich einfügen lässt. */
+  private edgeAt(event: PointerEvent): InsertEdge | null {
+    const target = event.target as Element;
+    // Auf dem Plus bleibt die Linie, auch wo seine Fläche über die Reichweite hinausragt.
+    if (target.closest('[data-edge].is-near')) return this.edge;
+    const input = target.closest('.table-cell')?.querySelector<HTMLElement>('.table-cell-input');
+    if (!input || !this.editable || target.closest('.table-corner-handle')) return null;
+    const near = (kind: 'row' | 'column', reach: number): (InsertEdge & { far: number }) | null => {
+      const edges = this.edges(kind);
+      const position = kind === 'row' ? event.clientY : event.clientX;
+      const at = gapAt(edges, position);
+      const far = Math.abs(edges[at]! - position);
+      // Über der Kopfzeile gibt es keine Zeile, hinter der letzten die Leiste.
+      const isInside = at < edges.length - 1 && (kind === 'column' || at > 0);
+      return isInside && far <= reach ? { kind, at, far } : null;
+    };
+    const handle = target.closest<HTMLElement>('[data-kind]')?.dataset['kind'];
+    if (handle === 'row') return near('row', EDGE_REACH_AT_HANDLE);
+    if (handle === 'column') {
+      const first = near('column', EDGE_REACH_AT_START);
+      return first?.at === 0 ? first : near('column', EDGE_REACH_AT_HANDLE);
+    }
+    const row = near('row', EDGE_REACH);
+    const column = near('column', EDGE_REACH);
+    return row && column ? (row.far < column.far ? row : column) : (row ?? column);
+  }
+
+  private showEdge(edge: InsertEdge | null): void {
+    this.edge = edge;
+    for (const button of this.table?.querySelectorAll<HTMLElement>('[data-edge]') ?? []) {
+      const { edge: kind, at } = button.dataset;
+      button.classList.toggle('is-near', kind === edge?.kind && at === String(edge?.at));
+    }
+    this.line.classList.toggle('is-shown', edge !== null);
+    if (edge) this.showLine(edge.kind, edge.at);
+  }
+
+  /** Legt die Linie über die ganze Länge an eine Kante. */
+  private showLine(kind: 'row' | 'column', at: number): void {
+    const rect = this.table?.getBoundingClientRect();
+    if (!rect) return;
+    const origin = this.canvas.getBoundingClientRect();
+    const position = this.edges(kind)[at] ?? 0;
+    const isRow = kind === 'row';
+    this.line.className = `table-line mod-${isRow ? 'row' : 'column'} is-shown`;
+    this.line.style.left = `${(isRow ? rect.left : position) - origin.left}px`;
+    this.line.style.top = `${(isRow ? position : rect.top) - origin.top}px`;
+    this.line.style.width = isRow ? `${rect.width}px` : '';
+    this.line.style.height = isRow ? '' : `${rect.height}px`;
+  }
 
   // --- Menüs ---
 
@@ -766,6 +1195,8 @@ export class TableController {
     copy: (format) => void this.copy(format),
     editSource: () => this.editSource(),
     removeTable: () => this.deleteTable(),
+    copyRange: (format) => void this.copyRange(format),
+    clearRange: () => this.clearRange(),
   };
 
   private openMenu(menu: Menu, position: { x: number; y: number }, onHide: () => void): void {
@@ -799,11 +1230,12 @@ export class TableController {
   }
 
   private onContextMenu(event: MouseEvent): void {
-    if (!this.editable) return;
     const target = event.target as Element;
     const handle = target.closest<HTMLElement>(HANDLES);
     const cell = target.closest('.table-cell');
     if (!handle && !cell) return;
+    // Ohne Schreibrecht bleibt nur, markierte Zellen zu kopieren.
+    if (!this.editable && !cell?.classList.contains('is-selected')) return;
     event.preventDefault();
     event.stopPropagation();
     if (handle) this.openFromHandle(handle);
@@ -814,14 +1246,16 @@ export class TableController {
   private openFromHandle(handle: HTMLElement): void {
     const { kind, index } = handle.dataset;
     if (kind !== 'row' && kind !== 'column') return this.selectAll();
-    if (this.selection?.kind === kind && this.selection.items.has(Number(index))) {
+    const lines = this.lineSelection();
+    if (lines?.kind === kind && lines.items.has(Number(index))) {
       this.openHandleMenu(handle);
     } else this.select(kind, Number(index), { shiftKey: false, ctrlKey: false, metaKey: false });
   }
 
   /**
    * Menü in einer Zelle: dieselben Menüs wie an den Griffen von Zeile und Spalte, je als Untermenü.
-   * In der Kopfzeile gibt es nur die Spalte, deren Menü geht direkt auf.
+   * In der Kopfzeile gibt es nur die Spalte, deren Menü geht direkt auf. In einem markierten
+   * Rechteck steht davor, was mit dessen Zellen geht.
    */
   private openCellMenu(cell: Element, position: { x: number; y: number }): void {
     const data = cell.querySelector<HTMLElement>('.table-cell-input')?.dataset;
@@ -829,6 +1263,8 @@ export class TableController {
     const row = Number(data['row']);
     const column = this.targetAt('column', Number(data['column']));
     const before = this.selection;
+    const picked =
+      before?.kind === 'cells' && cell.classList.contains('is-selected') ? this.picked() : null;
     const show = (selection: TableSelection | null) => {
       this.selection = selection;
       this.paintSelection();
@@ -842,8 +1278,12 @@ export class TableController {
         .onHide(() => show(before));
     };
     const menu = new Menu(this.icons);
-    if (row === 0) filled(menu, column);
-    else {
+    if (picked) {
+      const count = picked.rows.length * picked.columns.length;
+      fillRangeMenu(menu, count, this.editable, this.actions);
+    }
+    if (row === 0 && !picked) filled(menu, column);
+    else if (this.editable) {
       const entry = (title: string, icon: string, target: TableTarget) =>
         menu.addItem({
           title,
@@ -851,7 +1291,7 @@ export class TableController {
           submenu: filled(new Menu(this.icons), target),
           onClick: () => undefined,
         });
-      entry(t('table.row'), 'rows-2', this.targetAt('row', row));
+      if (row > 0) entry(t('table.row'), 'rows-2', this.targetAt('row', row));
       entry(t('table.column'), 'columns-2', column);
     }
     const input = this.focusedInput();
@@ -874,9 +1314,13 @@ export class TableController {
     return active instanceof HTMLTextAreaElement && this.dom.contains(active) ? active : null;
   }
 
-  private focusedCell(): { row: number; column: number } | null {
+  private positionOf(input: HTMLElement): CellPosition {
+    return { row: Number(input.dataset['row']), column: Number(input.dataset['column']) };
+  }
+
+  private focusedCell(): CellPosition | null {
     const input = this.focusedInput();
-    return input && { row: Number(input.dataset['row']), column: Number(input.dataset['column']) };
+    return input && this.positionOf(input);
   }
 
   private onKeyDown(event: KeyboardEvent): void {
@@ -891,6 +1335,7 @@ export class TableController {
     }
     const target = event.target as HTMLElement;
     if (target instanceof HTMLTextAreaElement) this.onCellKey(event, target);
+    else if (this.selection?.kind === 'cells') this.onRangeKey(event, this.selection);
     else this.onHandleKey(event, target);
   }
 
@@ -930,8 +1375,7 @@ export class TableController {
       this.openCellMenu(cell, { x: rect.left, y: rect.bottom });
       return;
     }
-    const row = Number(input.dataset['row']);
-    const column = Number(input.dataset['column']);
+    const { row, column } = this.positionOf(input);
     const rows = rowCount(this.model);
     const columns = columnCount(this.model);
     const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
@@ -942,6 +1386,11 @@ export class TableController {
       this.focusCell(r, c, caret);
     };
     const mod = event.ctrlKey || event.metaKey;
+    const step = ARROWS[event.key];
+    if (step && event.shiftKey && !mod && !event.altKey) {
+      if (this.extendFromCell(input, step)) event.preventDefault();
+      return;
+    }
     switch (event.key) {
       case 'Tab': {
         const index = row * columns + column + (event.shiftKey ? -1 : 1);
@@ -956,6 +1405,7 @@ export class TableController {
       }
       case 'Enter': {
         event.preventDefault();
+        if (event.shiftKey) return this.insertText(input, '\n');
         if (row + 1 < rows) this.focusCell(row + 1, column, 'end');
         else if (this.editable) {
           this.apply(insertRow(this.model, rows), 'input.table', {
@@ -972,24 +1422,76 @@ export class TableController {
         return;
       case 'ArrowUp':
         if (mod) return this.focusHandle('column', column, event);
-        if (!atStart || event.shiftKey) return;
+        if (!atStart) return;
         if (row === 0) return this.leave('before', event);
         return go(row - 1, column, 'end');
       case 'ArrowDown':
-        if (mod || !atEnd || event.shiftKey) return;
+        if (mod || !atEnd) return;
         if (row + 1 >= rows) return this.leave('after', event);
         return go(row + 1, column, 'end');
       case 'ArrowLeft':
         if (mod) return row > 0 ? this.focusHandle('row', row, event) : undefined;
-        if (!atStart || event.shiftKey) return;
+        if (!atStart) return;
         if (column > 0) return go(row, column - 1, 'end');
         if (row > 0) return go(row - 1, columns - 1, 'end');
         return;
       case 'ArrowRight':
-        if (mod || !atEnd || event.shiftKey) return;
+        if (mod || !atEnd) return;
         if (column + 1 < columns) return go(row, column + 1, 'start');
         if (row + 1 < rows) return go(row + 1, 0, 'start');
         return;
+    }
+  }
+
+  /** Die Zelle einen Schritt weiter; am Rand der Tabelle dieselbe. */
+  private neighbor({ row, column }: CellPosition, step: CellPosition): CellPosition {
+    return {
+      row: Math.min(Math.max(row + step.row, 0), rowCount(this.model) - 1),
+      column: Math.min(Math.max(column + step.column, 0), columnCount(this.model) - 1),
+    };
+  }
+
+  /**
+   * Umschalt+Pfeil markiert erst Text; ist er am Rand der Zelle angekommen, beginnt mit dem
+   * nächsten Druck ein Rechteck.
+   */
+  private extendFromCell(input: HTMLTextAreaElement, step: CellPosition): boolean {
+    const caret =
+      input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd;
+    const isForward = step.row + step.column > 0;
+    if (caret !== (isForward ? input.value.length : 0)) return false;
+    const from = this.positionOf(input);
+    const to = this.neighbor(from, step);
+    if (samePosition(from, to)) return false;
+    this.selectCells(from, to);
+    return true;
+  }
+
+  private onRangeKey(event: KeyboardEvent, { anchor, head }: RangeSelection): void {
+    const cell = this.cells[head.row]?.[head.column];
+    if (cell && this.isMenuKey(event)) {
+      event.preventDefault();
+      const rect = cell.getBoundingClientRect();
+      this.openCellMenu(cell, { x: rect.left, y: rect.bottom });
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const step = ARROWS[event.key];
+    if (step && event.shiftKey) {
+      event.preventDefault();
+      const next = this.neighbor(head, step);
+      this.selectCells(anchor, next);
+      this.cells[next.row]?.[next.column]?.scrollIntoView?.({
+        block: 'nearest',
+        inline: 'nearest',
+      });
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      this.clearRange();
+    } else if (step || ['Escape', 'Enter', 'F2'].includes(event.key)) {
+      event.preventDefault();
+      const { row, column } = step ? this.neighbor(anchor, step) : anchor;
+      this.focusCell(row, column);
     }
   }
 

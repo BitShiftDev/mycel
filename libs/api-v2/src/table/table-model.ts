@@ -85,14 +85,19 @@ export function serializeTable(model: TableModel): string {
   return [line(header ?? []), delimiter, ...rows.map(line)].join('\n');
 }
 
-/** Zellentext für das Modell: Zeilenumbrüche werden Leerzeichen, `|` wird maskiert. */
+/** Zellentext für das Modell: Zeilenumbrüche werden `<br>`, `|` wird maskiert. */
 export function toCellText(text: string): string {
   return text
-    .replace(/\s*\n\s*/g, ' ')
+    .replace(/[^\S\n]*\n[^\S\n]*/g, '<br>')
     .replace(/(\\*)\|/g, (match, slashes: string) =>
       slashes.length % 2 === 0 ? `${slashes}\\|` : match,
     )
     .trim();
+}
+
+/** Gegenstück zu `toCellText` fürs Eingabefeld: `<br>` steht dort als Umbruch. */
+export function toInputText(cell: string): string {
+  return cell.replace(/<br\s*\/?>/gi, '\n');
 }
 
 function emptyRow(columns: number): string[] {
@@ -175,6 +180,66 @@ export function moveColumn(model: TableModel, from: number, to: number): TableMo
   return {
     cells: model.cells.map((row) => move(row, from, to)),
     align: move(model.align, from, to),
+  };
+}
+
+/**
+ * Reihenfolge, wenn die Stellen in `items` (aufsteigend) zusammen in die Lücke vor `gap` ziehen;
+ * `gap` zählt am bisherigen Stand, `count` ist die Lücke am Ende.
+ */
+function orderWithBlockAt(count: number, items: readonly number[], gap: number): number[] {
+  const block = new Set(items);
+  const others = Array.from({ length: count }, (_, index) => index).filter((i) => !block.has(i));
+  return [...others.filter((i) => i < gap), ...items, ...others.filter((i) => i >= gap)];
+}
+
+/** Zieht Zeilen (ab 1) als Block vor die Zeile `gap`; die Kopfzeile bleibt oben. */
+export function moveRowsTo(model: TableModel, rows: readonly number[], gap: number): TableModel {
+  const order = orderWithBlockAt(rowCount(model), rows, Math.max(gap, 1));
+  return { ...model, cells: order.map((row) => model.cells[row]!) };
+}
+
+/** Zieht Spalten samt Ausrichtung als Block vor die Spalte `gap`. */
+export function moveColumnsTo(
+  model: TableModel,
+  columns: readonly number[],
+  gap: number,
+): TableModel {
+  const order = orderWithBlockAt(columnCount(model), columns, gap);
+  return {
+    cells: model.cells.map((row) => order.map((column) => row[column]!)),
+    align: order.map((column) => model.align[column]!),
+  };
+}
+
+/** Nur die Zellen dieser Zeilen und Spalten; die erste davon wird zur Kopfzeile. */
+export function pickCells(
+  model: TableModel,
+  rows: readonly number[],
+  columns: readonly number[],
+): TableModel {
+  return {
+    cells: rows.map((row) => columns.map((column) => model.cells[row]?.[column] ?? '')),
+    align: columns.map((column) => model.align[column] ?? null),
+  };
+}
+
+/** Schreibt einen Block von Zellen ab einer Stelle; wo die Tabelle endet, wächst sie mit. */
+export function pasteCells(
+  model: TableModel,
+  row: number,
+  column: number,
+  block: readonly (readonly string[])[],
+): TableModel {
+  const width = Math.max(0, ...block.map((cells) => cells.length));
+  const rows = Math.max(rowCount(model), row + block.length);
+  const columns = Math.max(columnCount(model), column + width);
+  const pasted = (r: number, c: number) => block[r - row]?.[c - column];
+  return {
+    cells: Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: columns }, (_, c) => pasted(r, c) ?? model.cells[r]?.[c] ?? ''),
+    ),
+    align: Array.from({ length: columns }, (_, c) => model.align[c] ?? null),
   };
 }
 

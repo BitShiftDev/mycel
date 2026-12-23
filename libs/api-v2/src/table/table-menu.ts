@@ -20,6 +20,8 @@ export interface TableMenuActions {
   copy(format: 'markdown' | 'tabs'): void;
   editSource(): void;
   removeTable(): void;
+  copyRange(format: 'markdown' | 'tabs'): void;
+  clearRange(): void;
 }
 
 const ALIGNMENTS = [
@@ -134,20 +136,47 @@ function removeLabel(model: TableModel, { kind, items }: TableTarget): string {
   return t(kind === 'row' ? 'table.deleteRows' : 'table.deleteColumns', { count });
 }
 
-/** Menü an der Ecke, für die Tabelle als Ganzes. */
-export function fillTableMenu(menu: Menu, actions: TableMenuActions): void {
-  menu
+function addCopyItems(menu: Menu, copy: TableMenuActions['copy']): Menu {
+  return menu
     .addItem({
       title: t('table.copyMarkdown'),
       icon: 'copy',
-      onClick: () => actions.copy('markdown'),
+      onClick: () => copy('markdown'),
     })
     .addItem({
       title: t('table.copyForSpreadsheet'),
       icon: 'file-spreadsheet',
-      onClick: () => actions.copy('tabs'),
+      onClick: () => copy('tabs'),
     })
-    .addSeparator()
+    .addSeparator();
+}
+
+/** Einträge für ein markiertes Rechteck; die für seine Zeilen und Spalten kommen danach. */
+export function fillRangeMenu(
+  menu: Menu,
+  count: number,
+  editable: boolean,
+  actions: TableMenuActions,
+): void {
+  menu.addItem({
+    title: t('table.cellsSelected', { count }),
+    label: true,
+    onClick: () => undefined,
+  });
+  addCopyItems(menu, actions.copyRange);
+  if (!editable) return;
+  menu
+    .addItem({
+      title: t('table.clear'),
+      icon: 'eraser',
+      onClick: () => actions.clearRange(),
+    })
+    .addSeparator();
+}
+
+/** Menü an der Ecke, für die Tabelle als Ganzes. */
+export function fillTableMenu(menu: Menu, actions: TableMenuActions): void {
+  addCopyItems(menu, actions.copy)
     .addItem({
       title: t('table.source'),
       icon: 'code-xml',

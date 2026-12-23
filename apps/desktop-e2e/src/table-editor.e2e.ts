@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -125,12 +126,10 @@ test('Tabellen bearbeiten: Zellen, Spalten und Zeilen markieren, löschen und er
     await window.locator('.cm-line', { hasText: 'Text davor' }).click();
     await expect(widget.locator('td.is-selected')).toHaveCount(0);
 
-    // Per Klick ergänzen: Spalte rechts außen und eine Zeile am Ende.
-    await widget.locator('thead th').last().hover();
-    await widget.locator('thead th .table-col-btn:not(.mod-before)').last().click();
+    // Per Klick ergänzen: Die Leisten am Rand hängen eine Spalte und eine Zeile an.
+    await widget.getByRole('button', { name: 'Spalte anhängen' }).click();
     await expect(widget.locator('thead th')).toHaveCount(3);
-    await widget.locator('tbody tr').last().locator('td').first().hover();
-    await widget.locator('tbody tr .table-row-btn:not(.mod-before)').last().click();
+    await widget.getByRole('button', { name: 'Zeile anhängen' }).click();
     await expect(widget.locator('tbody tr')).toHaveCount(4);
     await window.screenshot({ path: 'test-results/table-added.png' });
 
@@ -202,6 +201,18 @@ test('Tabelle in Ruhe: ganze Wörter, unsichtbare Griffe, ein Zustand zur Zeit',
       );
     }
 
+    // Auch bei krummen Breiten, die je nach Schrift entstehen, bleibt kein Pixel zum Scrollen.
+    const scrolling = await widget.locator('.table-wrapper').evaluate((el: HTMLElement) => {
+      const sizes = Array.from({ length: 60 }, (_, index) => 12 + index * 0.13);
+      const found = sizes.filter((size) => {
+        el.style.fontSize = `${size}px`;
+        return el.scrollWidth > el.clientWidth;
+      });
+      el.style.fontSize = '';
+      return found;
+    });
+    expect(scrolling).toEqual([]);
+
     // In Ruhe ist kein Werkzeug zu sehen, unter der Maus nur das an dieser Stelle.
     const visible = (selector: string) =>
       widget
@@ -215,10 +226,10 @@ test('Tabelle in Ruhe: ganze Wörter, unsichtbare Griffe, ein Zustand zur Zeit',
     expect(await visible('.table-row-handle .table-grip')).toBe(1);
     expect(await visible('.table-source-btn')).toBe(1);
 
-    // „Quelltext“ liegt frei: nicht auf dem Plus der letzten Spalte.
+    // „Quelltext“ liegt frei: nicht auf der Leiste rechts.
     const source = await widget.locator('.table-source-btn').boundingBox();
-    const plus = await widget.locator('th:last-child .table-col-btn').boundingBox();
-    expect(source!.x + source!.width).toBeLessThanOrEqual(plus!.x);
+    const bar = await widget.locator('.table-col-btn.mod-end').boundingBox();
+    expect(source!.x + source!.width).toBeLessThanOrEqual(bar!.x + 1);
 
     // Markiert heißt: Fläche in den Zellen, kein Fokusring dazu. Schreiben hebt es auf.
     const rings = () =>
@@ -234,6 +245,185 @@ test('Tabelle in Ruhe: ganze Wörter, unsichtbare Griffe, ein Zustand zur Zeit',
     await expect(widget.locator('.table-cell.is-selected')).toHaveCount(0);
     expect(await rings()).toBe(1);
 
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Was jsdom nicht kann: ob der Browser beim Ziehen Text markiert, wo Kopieren und Einfügen ankommen
+ * und ob Griff, Plus und Leiste sich nicht verdecken.
+ */
+test('Tabelle mit der Maus: ziehen, einfügen, Zellen markieren und übertragen', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-mouse-'));
+  try {
+    const file = path.join(root, 'Maus.md');
+    const rows = ['| Kopf | Ort | Zahl |', '| --- | --- | --- |', '| eins | [[Ziel]] | 1 |'];
+    rows.push('| zwei | **Graz** | 2 |', '| drei | Linz | 3 |');
+    await writeFile(file, `Text davor\n\n${rows.join('\n')}\n\nText danach\n`);
+    await writeFile(path.join(root, 'Ziel.md'), 'Angekommen\n');
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Maus.md"]').click();
+    const widget = window.locator('.markdown-source-view .cm-table-widget');
+    await expect(widget).toBeVisible();
+    const { mouse, keyboard } = window;
+
+    const texts = () =>
+      widget
+        .locator('tr')
+        .evaluateAll((trs) =>
+          trs.map((tr) => [...tr.querySelectorAll('textarea')].map(({ value }) => value).join(' ')),
+        );
+    const cell = (row: number, column: number) =>
+      widget.locator(`.table-cell:has([data-row="${row}"][data-column="${column}"])`);
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    const center = async (locator: Locator) => {
+      const { x, y, width, height } = await box(locator);
+      return [x + width / 2, y + height / 2] as const;
+    };
+    const drag = async (from: Locator, to: Locator, shot?: string) => {
+      await mouse.move(...(await center(from)));
+      await mouse.down();
+      await mouse.move(...(await center(to)), { steps: 8 });
+      if (shot) await window.screenshot({ path: `test-results/${shot}.png` });
+      await mouse.up();
+    };
+    const line = widget.locator('.table-line');
+
+    // Am Griff ziehen: Die Zeile landet, wo die Linie steht, und es geht kein Menü auf.
+    const last = await box(cell(3, 0));
+    await mouse.move(...(await center(widget.locator('.table-row-handle').first())));
+    await mouse.down();
+    await mouse.move(last.x, last.y + last.height - 4, { steps: 8 });
+    await expect(line).toHaveClass(/is-shown/);
+    const drop = await box(line);
+    const target = await box(cell(3, 0));
+    expect(Math.abs(drop.y + 1 - (target.y + target.height))).toBeLessThanOrEqual(1.5);
+    // Kein Tooltip verdeckt die Stelle, auch wenn man dort wartet.
+    await window.waitForTimeout(800);
+    await expect(window.locator('.tooltip')).toHaveCount(0);
+    await window.screenshot({ path: 'test-results/table-drag-row.png' });
+    await mouse.up();
+    await expect
+      .poll(texts)
+      .toEqual(['Kopf Ort Zahl', 'zwei **Graz** 2', 'drei Linz 3', 'eins [[Ziel]] 1']);
+    await expect(window.locator('.menu')).toHaveCount(0);
+    await expect(line).not.toHaveClass(/is-shown/);
+    await drag(widget.locator('.table-col-handle').nth(2), cell(1, 0));
+    await expect.poll(texts).toContain('2 zwei **Graz**');
+    await keyboard.press('Control+z');
+    await keyboard.press('Control+z');
+    await expect.poll(texts).toContain('eins [[Ziel]] 1');
+
+    // Einfügelinie: erscheint an der Kante, das Plus ist groß genug und liegt frei.
+    const first = await box(cell(1, 0));
+    await mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+    await expect(line).not.toHaveClass(/is-shown/);
+    await mouse.move(first.x + first.width / 2, first.y + first.height - 2);
+    await expect(line).toHaveCSS('opacity', '1');
+    const plus = widget.locator('[data-edge].is-near');
+    await mouse.move(first.x, first.y + first.height - 2, { steps: 4 });
+    await expect(plus).toHaveCSS('opacity', '1');
+    await window.screenshot({ path: 'test-results/table-insert-line.png' });
+    const size = await plus.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const [x, y] = [rect.x + rect.width / 2, rect.y + rect.height / 2];
+      const steps = Array.from({ length: 61 }, (_, index) => index - 30);
+      return [
+        steps.filter((offset) => document.elementFromPoint(x + offset, y) === el).length,
+        steps.filter((offset) => document.elementFromPoint(x, y + offset) === el).length,
+      ];
+    });
+    expect(Math.min(...size)).toBeGreaterThanOrEqual(24);
+    await plus.click();
+    await expect(widget.locator('tbody tr')).toHaveCount(4);
+    await keyboard.type('neu');
+    await expect.poll(texts).toContain('neu  ');
+
+    // Über Zellen ziehen, auch aus einer, in der man schreibt: ein Rechteck, kein markierter Text.
+    await cell(2, 0).click();
+    await drag(cell(2, 0), cell(3, 1), 'table-range');
+    await expect(widget.locator('.is-selected')).toHaveCount(4);
+    await expect(widget.locator('.is-editing')).toHaveCount(0);
+    await drag(cell(3, 1), cell(4, 2));
+    await expect(widget.locator('.is-selected')).toHaveCount(4);
+    expect(await window.evaluate(() => document.getSelection()?.toString() ?? '')).toBe('');
+    await expect(widget).toBeVisible();
+
+    // Kopieren legt Text mit Tabulatoren ab, Einfügen in eine Zelle nimmt das Markdown.
+    await keyboard.press('Control+c');
+    const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText());
+    await expect.poll(clipboard).toBe('Graz\t2\nLinz\t3');
+    await cell(4, 1).click();
+    await keyboard.press('Control+v');
+    await expect.poll(texts).toContain('drei **Graz** 2');
+    await expect(widget.locator('tbody tr')).toHaveCount(5);
+    await expect(widget.locator('.is-selected')).toHaveCount(4);
+    await keyboard.press('Delete');
+    await expect.poll(texts).toContain('drei  ');
+    await keyboard.press('Control+z');
+    await keyboard.press('Control+z');
+    await expect(widget.locator('tbody tr')).toHaveCount(4);
+
+    // Aus einer Tabellenkalkulation: HTML mit Umbruch in der Zelle.
+    await app.evaluate(({ clipboard, ClipboardItem }) =>
+      clipboard.write([
+        new ClipboardItem({
+          'text/plain': '"a\nb"\tc',
+          'text/html': '<table><tr><td>a<br>b</td><td>c</td></tr></table>',
+        }),
+      ]),
+    );
+    await cell(2, 0).click();
+    await keyboard.press('Control+v');
+    await expect.poll(texts).toContain('a\nb c ');
+    await expect.poll(() => readFile(file, 'utf8')).toContain('| a<br>b |');
+
+    // Umschalt+Enter bricht um, die Zelle wächst mit.
+    await cell(4, 0).click();
+    const before = (await box(cell(4, 0))).height;
+    await keyboard.press('Shift+Enter');
+    await keyboard.type('unten');
+    expect((await box(cell(4, 0))).height).toBeGreaterThan(before + 10);
+    await expect.poll(() => readFile(file, 'utf8')).toContain('| drei<br>unten |');
+
+    // Mit der Tastatur: Umschalt+Pfeil am Rand der Zelle, Escape führt zurück.
+    await keyboard.press('Shift+ArrowRight');
+    await keyboard.press('Shift+ArrowUp');
+    await expect(widget.locator('.is-selected')).toHaveCount(4);
+    await keyboard.press('Escape');
+    await expect(cell(4, 0).locator('textarea')).toBeFocused();
+    await window.screenshot({ path: 'test-results/table-mouse-end.png' });
+
+    // Im Text daneben wird aus kopierten Zellen wieder eine Tabelle.
+    await keyboard.press('Shift+ArrowUp');
+    await drag(cell(3, 1), cell(4, 2));
+    await keyboard.press('Control+c');
+    await window.locator('.cm-line', { hasText: 'Text danach' }).click();
+    await keyboard.press('Control+v');
+    await expect(window.locator('.markdown-source-view .cm-table-widget')).toHaveCount(2);
+
+    // Strg+Klick öffnet den Link in einer Zelle, ein einfacher Klick bearbeitet sie.
+    await keyboard.press('Control+z');
+    await expect(widget).toHaveCount(1);
+    await cell(1, 1).locator('a').click();
+    await expect(cell(1, 1).locator('textarea')).toBeFocused();
+    await keyboard.press('Escape');
+    await cell(1, 1)
+      .locator('a')
+      .click({ modifiers: ['Control'] });
+    await expect(window.locator('.cm-content', { hasText: 'Angekommen' })).toBeVisible();
     expect(consoleErrors).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });
