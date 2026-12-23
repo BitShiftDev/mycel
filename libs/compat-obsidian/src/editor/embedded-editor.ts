@@ -2,6 +2,7 @@ import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { markdownEditingExtensions } from '@mycel/api-v2';
 import type { App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
 import { Component } from '../api/component';
 import { createElement } from '../dom/create-element';
 import { CodeMirrorEditor } from './codemirror-editor';
@@ -81,7 +82,7 @@ export class EmbeddedMarkdownEditor extends Component {
   /** Die Erweiterungen des Editors; Unterklassen hängen eigene an die Liste. */
   buildLocalExtensions(): Extension[] {
     return [
-      ...markdownEditingExtensions(),
+      ...markdownEditingExtensions(workbenchOf(this.app).icons),
       editorInfoField.init(() => this.owner),
       editorEditorField.init(() => this.cm),
       editorLivePreviewField.init(() => true),

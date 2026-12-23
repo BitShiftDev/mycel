@@ -140,12 +140,17 @@ export class CanvasNodeView {
     this.preview?.refreshLinks();
   }
 
-  startEdit(options: Omit<CardEditorOptions, 'parentEl' | 'text'>): void {
+  startEdit(options: Omit<CardEditorOptions, 'parentEl' | 'text' | 'icons'>): void {
     if (this.node.type !== 'text' || this.editor) return;
     this.mounted = true;
     this.clearContent();
     this.el.classList.add('is-editing');
-    this.editor = createCardEditor({ ...options, parentEl: this.contentEl, text: this.node.text });
+    this.editor = createCardEditor({
+      ...options,
+      parentEl: this.contentEl,
+      text: this.node.text,
+      icons: this.host.renderer.icons,
+    });
   }
 
   endEdit(): void {

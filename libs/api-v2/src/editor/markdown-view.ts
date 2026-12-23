@@ -678,7 +678,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       livePreview(),
       folding(),
       spellcheck(),
-      lazyTableEditor(),
+      lazyTableEditor(this.renderer?.icons),
       this.richExtensions(),
       this.calloutExtensions(),
       this.embedExtensions(),

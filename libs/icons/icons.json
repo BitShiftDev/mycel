@@ -1525,5 +1525,11 @@
     "group": "Dateien",
     "meaning": "Eingang",
     "idea": "Ablagefach von vorn mit runder Mulde"
+  },
+  "grip-horizontal": {
+    "wave": 6,
+    "group": "Arbeitsbereich",
+    "meaning": "Ziehen, waagerecht",
+    "idea": "sechs Punkte in zwei Zeilen"
   }
 }

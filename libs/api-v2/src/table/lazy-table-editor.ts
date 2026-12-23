@@ -1,5 +1,6 @@
 import { Compartment, type Extension } from '@codemirror/state';
 import { ViewPlugin } from '@codemirror/view';
+import type { IconRegistry } from '../icons/icon-registry';
 
 type TableModule = typeof import('./table-editor');
 
@@ -17,8 +18,8 @@ export function loadTableEditor(): Promise<TableModule> {
  * Chunk geladen, steht die Erweiterung sofort da, sonst kommt sie nach dem Laden dazu und der
  * Quelltext der Tabelle steht bis dahin im Text.
  */
-export function lazyTableEditor(): Extension {
-  if (loaded) return loaded.tableEditor();
+export function lazyTableEditor(icons?: IconRegistry): Extension {
+  if (loaded) return loaded.tableEditor(icons);
   const slot = new Compartment();
   return [
     slot.of([]),
@@ -26,7 +27,7 @@ export function lazyTableEditor(): Extension {
       let destroyed = false;
       loadTableEditor().then(
         (module) => {
-          if (!destroyed) view.dispatch({ effects: slot.reconfigure(module.tableEditor()) });
+          if (!destroyed) view.dispatch({ effects: slot.reconfigure(module.tableEditor(icons)) });
         },
         (error: unknown) => console.error('Tabellen-Editor konnte nicht geladen werden:', error),
       );

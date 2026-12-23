@@ -105,6 +105,90 @@ test('Tabellen bearbeiten: Zellen, Spalten und Zeilen markieren, löschen und er
   }
 });
 
+test('Tabelle in Ruhe: ganze Wörter, unsichtbare Griffe, ein Zustand zur Zeit', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-rest-'));
+  try {
+    const word = 'Entscheidungsunterstützungssystem';
+    const address = `https://example.org/${'pfad/'.repeat(20)}`;
+    const table = ['| System | Aufgabe |', '| --- | --- |', `| ${word} | Szenarien |`];
+    const wide = ['| Lang | Kurz |', '| --- | --- |', `| ${address} | x |`];
+    await writeFile(
+      path.join(root, 'Ruhe.md'),
+      `Text\n\n${table.join('\n')}\n\nText\n\n${wide.join('\n')}\n\nEnde\n`,
+    );
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Ruhe.md"]').click();
+    const widgets = window.locator('.markdown-source-view .cm-table-widget');
+    await expect(widgets).toHaveCount(2);
+    const widget = widgets.first();
+
+    // Das lange Wort steht in einer Zeile, die Webadresse bricht um, und nichts scrollt.
+    const lines = (text: string) =>
+      widgets
+        .locator('.table-cell-display', { hasText: text })
+        .first()
+        .evaluate((el) => {
+          const range = el.ownerDocument.createRange();
+          range.selectNodeContents(el);
+          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        });
+    expect(await lines(word)).toBe(1);
+    expect(await lines('example.org')).toBeGreaterThan(1);
+    for (const wrapper of await widgets.locator('.table-wrapper').all()) {
+      expect(await wrapper.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(await wrapper.evaluate((el: HTMLElement) => el.offsetHeight - el.clientHeight)).toBe(
+        0,
+      );
+    }
+
+    // In Ruhe ist kein Werkzeug zu sehen, unter der Maus nur das an dieser Stelle.
+    const visible = (selector: string) =>
+      widget
+        .locator(selector)
+        .evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity === '1').length);
+    const tools = '.table-grip, .table-col-btn, .table-row-btn, .table-source-btn';
+    await window.mouse.move(1, 1);
+    await expect.poll(() => visible(tools)).toBe(0);
+    await widget.locator('.table-cell-display', { hasText: 'Szenarien' }).hover();
+    await expect.poll(() => visible('.table-col-handle .table-grip')).toBe(1);
+    expect(await visible('.table-row-handle .table-grip')).toBe(1);
+    expect(await visible('.table-source-btn')).toBe(1);
+
+    // „Quelltext“ liegt frei: nicht auf dem Plus der letzten Spalte.
+    const source = await widget.locator('.table-source-btn').boundingBox();
+    const plus = await widget.locator('th:last-child .table-col-btn').boundingBox();
+    expect(source!.x + source!.width).toBeLessThanOrEqual(plus!.x);
+
+    // Markiert heißt: Fläche in den Zellen, kein Fokusring dazu. Schreiben hebt es auf.
+    const rings = () =>
+      widget
+        .locator('.table-cell')
+        .evaluateAll(
+          (els) => els.filter((el) => getComputedStyle(el).outlineStyle !== 'none').length,
+        );
+    await widget.locator('.table-row-handle').click();
+    await expect(widget.locator('.table-cell.is-selected')).toHaveCount(2);
+    expect(await rings()).toBe(0);
+    await widget.locator('.table-cell-display', { hasText: 'Szenarien' }).click();
+    await expect(widget.locator('.table-cell.is-selected')).toHaveCount(0);
+    expect(await rings()).toBe(1);
+
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('Tabelle einfügen über die Befehlspalette', async ({ app, window, consoleErrors }) => {
   const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-new-'));
   try {

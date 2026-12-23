@@ -215,6 +215,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<circle cx="12" cy="12.5" r="2.5"/><circle cx="12" cy="4" r="1.75"/><circle cx="19.36" cy="16.75" r="1.75"/><circle cx="4.64" cy="16.75" r="1.75"/><path d="M12 9L12 6.75M15.03 14.25L16.98 15.38M8.97 14.25L7.02 15.38"/>',
   'grid-3x3':
     '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
+  'grip-horizontal':
+    '<circle cx="5" cy="9" r="1"/><circle cx="12" cy="9" r="1"/><circle cx="19" cy="9" r="1"/><circle cx="5" cy="15" r="1"/><circle cx="12" cy="15" r="1"/><circle cx="19" cy="15" r="1"/>',
   'grip-vertical':
     '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
   group:

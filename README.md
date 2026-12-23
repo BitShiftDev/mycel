@@ -134,8 +134,8 @@ cursor is inside. Wrapped list items are indented neatly.
 - **Images** can be pasted from the clipboard or dragged into the note. You set the folder for them
   under Settings → Attachments, separated by semester and subject or by project if you
   like.
-- **Tables** are edited right in the cells, with visible handles for rows and columns and buttons
-  to add more.
+- **Tables** are edited right in the cells, with handles for rows and columns and buttons to
+  add more that appear once the pointer is over the table or the cursor is in it.
 - **Properties** from the frontmatter appear as a form above the note; links in them are clickable.
 - **Spell checking** with suggestions in the context menu. Code, links, formulas and frontmatter are
   not checked; languages and your own words are under Settings → Spelling.
