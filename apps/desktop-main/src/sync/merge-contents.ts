@@ -1,5 +1,7 @@
-import { mergeText } from '@mycel/core';
+import { isHiddenPath, mergeText } from '@mycel/core';
+import { sameCalendar } from '@mycel/core/calendar';
 import { mergeCanvas, parseCanvas, serializeCanvas } from '@mycel/core/canvas';
+import { mergeJson, restoreLineEndings } from '@mycel/core/merge';
 
 export interface MergedContents {
   readonly data: Uint8Array;
@@ -40,9 +42,37 @@ function decode(data: Uint8Array): string | null {
   }
 }
 
+function isSameCalendar(a: string, b: string): boolean {
+  try {
+    return sameCalendar(a, b);
+  } catch {
+    // Mindestens eine Datei ist beschädigt.
+    return false;
+  }
+}
+
+/** Einstellungen nach Schlüsseln; `null`, wenn eine Fassung kein gültiges JSON ist. */
+function mergeSettings(from: string, own: string, other: string): MergedContents | null {
+  const parse = (text: string): unknown => JSON.parse(text.replace(/^\uFEFF/, ''));
+  try {
+    const { value, conflict } = mergeJson(
+      from === '' ? undefined : parse(from),
+      parse(own),
+      parse(other),
+    );
+    const indent = /^[[{]\s*?\n([ \t]+)/.exec(own.replace(/\r/g, ''))?.[1];
+    const end = /\s*$/.exec(own)?.[0] ?? '';
+    const text = restoreLineEndings(JSON.stringify(value, null, indent) + end, own);
+    return { data: Buffer.from(text), conflict };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Führt zwei Fassungen einer Datei zusammen, nach denselben Regeln wie beim Speichern: Text nach
- * Zeilen, Canvas nach Karten. Was sich nicht zusammenführen lässt, etwa PDFs und Bilder, behält die
+ * Zeilen, Canvas nach Karten, Einstellungen nach Schlüsseln. Bei Kalendern zählt nur, ob sich an den
+ * Terminen etwas geändert hat. Was sich nicht zusammenführen lässt, etwa PDFs und Bilder, behält die
  * eigene Fassung. `base` ist `null`, wenn beide Seiten die Datei neu angelegt haben.
  */
 export function mergeContents(
@@ -59,6 +89,18 @@ export function mergeContents(
   const extension = extensionOf(path);
   const texts = [base ?? new Uint8Array(), mine, theirs].map(decode);
   const [from, own, other] = texts;
+  if (extension === 'ics' && own != null && other != null) {
+    // Zwei Geräte, die dasselbe Abo abrufen, bekommen dieselben Termine mit anderem Zeitstempel.
+    if (isSameCalendar(own, other)) return { data: mine, conflict: false };
+    if (base && from != null) {
+      if (isSameCalendar(from, other)) return { data: mine, conflict: false };
+      if (isSameCalendar(from, own)) return { data: theirs, conflict: false };
+    }
+  }
+  // Nur in `.mycel/` und `.obsidian/` steht fest, dass JSON Einstellungen je Schlüssel enthält.
+  if (extension === 'json' && isHiddenPath(path) && from != null && own != null && other != null) {
+    return mergeSettings(from, own, other) ?? { data: mine, conflict: true };
+  }
   if (from == null || own == null || other == null || STRUCTURED.has(extension)) {
     return { data: mine, conflict: true };
   }
@@ -72,6 +114,6 @@ export function mergeContents(
   }
   const merged = mergeText(from, own, other);
   // Der Abgleich rechnet mit einfachen Zeilenenden; die Datei behält ihre.
-  const text = own.includes('\r\n') ? merged.text.replace(/\n/g, '\r\n') : merged.text;
+  const text = restoreLineEndings(merged.text, own);
   return { data: Buffer.from(text), conflict: merged.conflict };
 }

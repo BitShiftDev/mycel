@@ -157,6 +157,18 @@ describe('Heute', () => {
     expect(texts('[aria-labelledby="mycel-today-recent"] li')).toHaveLength(3);
   });
 
+  it('zählt Konfliktkopien nicht mit', async () => {
+    const { show, texts } = await setup({
+      'Plan.md': '- [ ] Pilze suchen',
+      'Plan (Konflikt, Handy, 2026-12-22).md': '- [ ] Pilze suchen',
+    });
+    await show();
+    await vi.waitFor(() =>
+      expect(texts('[aria-labelledby="mycel-today-tasks"] li')).toHaveLength(1),
+    );
+    expect(texts('[aria-labelledby="mycel-today-recent"] li')).toHaveLength(1);
+  });
+
   it('nimmt Vorlesungen, Klausuren und Abgaben aus dem Kalender dazu', async () => {
     const event = (days: number, title: string, time: string, ...lines: string[]) =>
       [

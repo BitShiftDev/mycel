@@ -76,6 +76,68 @@ describe('GitSync', { timeout: 60_000 }, () => {
     await expectSame();
   });
 
+  it('hält ein Kalender-Abo mit neuem Zeitstempel nicht für geändert', async () => {
+    const calendar = (stamp: string, title: string) =>
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:1',
+        `DTSTAMP:${stamp}`,
+        'DTSTART:20270104T100000Z',
+        `SUMMARY:${title}`,
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n');
+    const file = 'Kalender/Uni.ics';
+    await start({ [file]: calendar('20261201T000000Z', 'Alt') });
+    await laptop.write(file, calendar('20261202T000000Z', 'Neu'));
+    await desktop.write(file, calendar('20261203T000000Z', 'Neu'));
+    await laptop.run();
+    expect((await desktop.run()).conflicts).toEqual([]);
+    await laptop.run();
+    await expectSame();
+
+    // Nur eine Seite hat wirklich etwas geändert.
+    await laptop.write(file, calendar('20261204T000000Z', 'Neu'));
+    await desktop.write(file, calendar('20261205T000000Z', 'Verlegt'));
+    await desktop.run();
+    expect((await laptop.run()).conflicts).toEqual([]);
+    expect(await laptop.read(file)).toContain('Verlegt');
+    await desktop.run();
+    await expectSame();
+
+    await laptop.write(file, calendar('20261206T000000Z', 'Links'));
+    await desktop.write(file, calendar('20261206T000000Z', 'Rechts'));
+    await laptop.run();
+    expect((await desktop.run()).conflicts).toHaveLength(1);
+  });
+
+  it('führt Einstellungen nach Schlüsseln zusammen', async () => {
+    const file = '.mycel/hotkeys.json';
+    const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+    const key = (name: string) => [{ modifiers: ['Mod'], key: name }];
+    await start({ [file]: json({ a: key('1'), b: key('1') }), 'Daten.json': '{"a":1,"b":1}' });
+    await laptop.write(file, json({ a: key('2'), b: key('1') }));
+    await desktop.write(file, json({ a: key('1'), b: key('1'), c: key('3') }));
+    await laptop.write('Daten.json', '{"a":2,"b":1}');
+    await desktop.write('Daten.json', '{"a":1,"b":2}');
+    await laptop.run();
+    // Bei JSON außerhalb der Einstellungen bleiben wie bisher beide Fassungen.
+    expect((await desktop.run()).conflicts.map(({ path: each }) => each)).toEqual(['Daten.json']);
+    expect(await desktop.read(file)).toBe(json({ a: key('2'), b: key('1'), c: key('3') }));
+    await laptop.run();
+    await expectSame();
+
+    await laptop.write(file, json({ a: key('4'), b: key('1'), c: key('3') }));
+    await desktop.write(file, json({ a: key('5'), b: key('6'), c: key('3') }));
+    await desktop.run();
+    const copy = `.mycel/hotkeys (Konflikt, Desktop, ${day}).json`;
+    expect((await laptop.run()).conflicts).toEqual([{ path: file, copy }]);
+    expect(await laptop.read(file)).toBe(json({ a: key('4'), b: key('6'), c: key('3') }));
+  });
+
   it('gleicht Canvas nach Karten ab', async () => {
     const card = (id: string, text: string) => ({
       id,
