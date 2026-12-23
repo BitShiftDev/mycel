@@ -13,6 +13,13 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
   let sidebarToggles: SidebarToggles | null = null;
   const active = (): WorkspaceLeaf | null => workspace?.activeLeaf ?? null;
+  /** Strg+W aus der Seitenleiste meint den Tab daneben, nicht Dateibaum oder Gliederung. */
+  const closable = (): WorkspaceLeaf | null => {
+    const leaf = active();
+    const side = leaf && workspace?.layout.sideOf(leaf.model);
+    const isDocked = side === 'left' || side === 'right';
+    return isDocked ? (workspace?.getMostRecentContentLeaf() ?? null) : leaf;
+  };
   const report = (error: unknown) => console.error('Befehl fehlgeschlagen:', error);
 
   return {
@@ -76,8 +83,9 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           id: 'workspace:close',
           name: 'Tab schließen',
           icon: 'x',
-          isEnabled: () => active() !== null,
-          run: () => active()?.detach(),
+          hotkeys: [{ modifiers: ['Mod'], key: 'W' }],
+          isEnabled: () => closable() !== null,
+          run: () => closable()?.detach(),
         }),
       );
       // Strg+Tab und Strg+Umschalt+Tab wie in Browsern und Editoren. Die Tab-Taste allein bleibt

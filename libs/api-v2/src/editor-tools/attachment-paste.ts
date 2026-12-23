@@ -1,0 +1,151 @@
+import type { Extension } from '@codemirror/state';
+import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import type { MetadataCache, Vault, VaultFile } from '@mycel/core';
+import type { MarkdownView } from '../editor/markdown-view';
+import { isMediaExtension } from '../markdown/media-types';
+import { attachmentFolder, availableAttachmentPath } from './attachment-folder';
+
+export interface AttachmentPasteOptions {
+  readonly vault: Vault;
+  readonly metadataCache: MetadataCache;
+  /** Eingestellter Ordner, siehe `attachmentFolderSetting`. */
+  readonly folder: () => string;
+  /** Eine Datei ließ sich nicht ablegen. */
+  readonly onError: (name: string, error: unknown) => void;
+  /** Der Anhang liegt im Vault, aber die Notiz ist inzwischen zu. */
+  readonly onDetached: (file: VaultFile) => void;
+  /** Austauschbar für Tests. */
+  readonly now?: () => Date;
+}
+
+/** In Namen auf einem der Systeme nicht erlaubt oder in Links nicht möglich. */
+const FORBIDDEN = /[\\/:*?"<>|#^[\]]/g;
+
+/** Endung für Bilder aus der Zwischenablage, deren Datei keinen brauchbaren Namen hat. */
+const EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/avif': '.avif',
+  'image/bmp': '.bmp',
+  'image/svg+xml': '.svg',
+};
+
+function splitName(file: File): { readonly base: string; readonly suffix: string } {
+  const name = file.name.normalize('NFC');
+  const dot = name.lastIndexOf('.');
+  const suffix = dot > 0 ? name.slice(dot) : (EXTENSIONS[file.type] ?? '');
+  const base = (dot > 0 ? name.slice(0, dot) : name)
+    .replace(FORBIDDEN, '-')
+    // Mit einem Punkt am Anfang bliebe die Datei im Vault unsichtbar.
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  return { base, suffix };
+}
+
+/** Bilder, Audio, Video und PDF bettet Mycel ein; andere Dateien bleiben dem Editor. */
+function isEmbeddable(file: File): boolean {
+  const extension = splitName(file).suffix.slice(1);
+  return isMediaExtension(extension) || extension.toLowerCase() === 'pdf';
+}
+
+function timestamp(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
+  return `${day} ${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+}
+
+/** Eine Stelle im Text, die mitwandert, während die Dateien noch in den Vault kommen. */
+interface Place {
+  from: number;
+  to: number;
+}
+
+/**
+ * Bilder und andere Medien aus der Zwischenablage oder aus dem Dateimanager in die Notiz: Mycel
+ * legt sie im Vault ab und bettet sie ein. Beide Handler laufen nach denen der Plugins.
+ */
+export function attachmentPaste(note: MarkdownView, options: AttachmentPasteOptions): Extension {
+  const places = new Set<Place>();
+  const follow = ViewPlugin.define(() => ({
+    update({ changes, docChanged }: ViewUpdate) {
+      if (!docChanged) return;
+      for (const place of places) {
+        place.from = changes.mapPos(place.from, 1);
+        place.to = Math.max(place.from, changes.mapPos(place.to, -1));
+      }
+    },
+  }));
+
+  const insert = async (
+    view: EditorView,
+    files: readonly File[],
+    range: { readonly from: number; readonly to: number },
+    isPasted: boolean,
+  ): Promise<void> => {
+    const { vault, metadataCache, onError, onDetached } = options;
+    const target = note.file;
+    if (!target) return;
+    const place: Place = { from: range.from, to: range.to };
+    places.add(place);
+    const added: VaultFile[] = [];
+    for (const file of files) {
+      try {
+        const data = await file.arrayBuffer();
+        const { base, suffix } = splitName(file);
+        // Chromium nennt jedes Bild aus der Zwischenablage „image.png“.
+        const isNameless = base === '' || (isPasted && base === 'image');
+        const name = isNameless
+          ? `Eingefügt ${timestamp((options.now ?? (() => new Date()))())}`
+          : base;
+        const folder = attachmentFolder(options.folder(), target.path);
+        added.push(
+          await vault.createBinary(availableAttachmentPath(vault, folder, name, suffix), data),
+        );
+      } catch (error) {
+        onError(file.name, error);
+      }
+    }
+    places.delete(place);
+    if (added.length === 0) return;
+    if (note.file !== target || !view.dom.isConnected) {
+      added.forEach(onDetached);
+      return;
+    }
+    const text = added
+      .map((file) => `![[${metadataCache.fileToLinktext(file, target.path, false)}]]`)
+      .join('\n');
+    view.dispatch({
+      changes: { from: place.from, to: place.to, insert: text },
+      selection: { anchor: place.from + text.length },
+      userEvent: 'input.paste',
+      scrollIntoView: true,
+    });
+  };
+
+  return [
+    follow,
+    EditorView.domEventHandlers({
+      paste(event, view) {
+        const data = event.clipboardData;
+        const files = [...(data?.files ?? [])].filter(isEmbeddable);
+        // Aus Word oder Excel kommt neben dem Text ein Bild davon; gemeint ist der Text.
+        if (files.length === 0 || !note.file || data?.getData('text/plain')) return false;
+        event.preventDefault();
+        void insert(view, files, view.state.selection.main, true);
+        return true;
+      },
+      drop(event, view) {
+        const files = [...(event.dataTransfer?.files ?? [])].filter(isEmbeddable);
+        if (files.length === 0 || !note.file) return false;
+        event.preventDefault();
+        const pos =
+          view.posAtCoords({ x: event.clientX, y: event.clientY }) ??
+          view.state.selection.main.head;
+        view.focus();
+        void insert(view, files, { from: pos, to: pos }, false);
+        return true;
+      },
+    }),
+  ];
+}

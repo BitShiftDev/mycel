@@ -668,7 +668,8 @@ export class MarkdownView extends BaseView implements HoverParent {
           run: () => this.preview !== null && (void this.toggleMode(), true),
           preventDefault: true,
         },
-        ...defaultKeymap,
+        // Strg+I gehört „Kursiv“; CodeMirror wählte damit den umgebenden Knoten aus.
+        ...defaultKeymap.filter(({ key }) => key !== 'Mod-i'),
         ...historyKeymap,
         ...searchKeymap,
         indentWithTab,
