@@ -49,6 +49,9 @@ export function isHiddenPath(path: string): boolean {
   return path.split('/').some((part) => part.startsWith('.'));
 }
 
+/** So viele Dateien fragt das Einlesen gleichzeitig ab. */
+const STAT_BATCH = 64;
+
 function parentPathOf(path: string): string {
   const index = path.lastIndexOf('/');
   return index < 0 ? '/' : path.slice(0, index);
@@ -360,13 +363,24 @@ export class Vault {
       if (isHiddenPath(path) || this.entries.has(path)) continue;
       await this.loadFolder(this.addFolder(path, folder));
     }
-    for (const path of files) {
-      if (isHiddenPath(path) || this.entries.has(path)) continue;
-      const stat = await this.adapter.stat(path).catch((error: unknown) => {
-        console.warn(`Datei „${path}“ lässt sich nicht lesen:`, error);
-        return null;
+    const fresh = files.filter((path) => !isHiddenPath(path) && !this.entries.has(path));
+    // Jede Abfrage geht zum Main-Prozess und zurück; einzeln abgewartet summiert sich das.
+    for (let start = 0; start < fresh.length; start += STAT_BATCH) {
+      const batch = fresh.slice(start, start + STAT_BATCH);
+      const stats = await Promise.all(batch.map((path) => this.statIfReadable(path)));
+      batch.forEach((path, index) => {
+        const stat = stats[index];
+        if (stat?.type === 'file') this.addFile(path, folder, toFileStat(stat));
       });
-      if (stat?.type === 'file') this.addFile(path, folder, toFileStat(stat));
+    }
+  }
+
+  private async statIfReadable(path: string): Promise<VaultEntryStat | null> {
+    try {
+      return await this.adapter.stat(path);
+    } catch (error) {
+      console.warn(`Datei „${path}“ lässt sich nicht lesen:`, error);
+      return null;
     }
   }
 

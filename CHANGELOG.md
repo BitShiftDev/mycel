@@ -170,6 +170,9 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- Große Vaults sind viel schneller bereit: Mit 10.000 Notizen war der Index in der Messung nach etwa
+  15 statt 45 Sekunden fertig, und der Vault ist in der halben Zeit offen. Kommen nach einem Sync viele
+  Dateien auf einmal an, hängt Mycel nicht mehr minutenlang nach.
 - Direkt nach dem Wechsel zur neuen Oberfläche ging verloren, was man gleich nach Strg+P oder
   Strg+O tippte. Das Suchfeld ist jetzt sofort bereit.
 - Tabellen im Editor verlieren keinen Text mehr. Hat eine Zeile mehr Zellen als die Kopfzeile, etwa

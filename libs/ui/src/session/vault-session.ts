@@ -27,6 +27,7 @@ import { mycelIconEntries } from '@mycel/icons';
 import { conflictNotices } from './conflict-notices';
 import { CORE_PLUGINS } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
+import { PacedUpdates } from './paced-updates';
 import { saveOpenViews } from './save-open-views';
 import { SEARCH_BACKEND } from './search-backend';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
@@ -97,7 +98,10 @@ export class VaultSession {
   readonly lastActiveFile = signal<string | null>(null);
   /** Zählt Änderungen an der Dateistruktur (anlegen, löschen, umbenennen). */
   readonly treeVersion = signal(0);
-  /** Zählt Änderungen im Index: Metadaten einer Notiz oder aufgelöste Links. */
+  /**
+   * Zählt Änderungen im Index: Metadaten einer Notiz oder aufgelöste Links; viele auf einmal
+   * zusammengefasst ({@link PacedUpdates}).
+   */
   readonly metadataVersion = signal(0);
   /**
    * Zählt Wechsel des aktiven Editors und Änderungen an seinem Text (`workbench.activeEditor`;
@@ -356,10 +360,14 @@ export class VaultSession {
     }
     const metadataCache = new MetadataCache(vault, { parser: this.metadataParser });
     disposables.add(() => metadataCache.dispose());
+    const indexChanges = new PacedUpdates(() =>
+      this.metadataVersion.update((version) => version + 1),
+    );
+    disposables.add(() => indexChanges.dispose());
     disposables.add(
       metadataCache.on((event) => {
-        // `resolved` folgt auf eine Reihe von Änderungen, die schon gezählt sind.
-        if (event.type !== 'resolved') this.metadataVersion.update((version) => version + 1);
+        // `resolved` folgt auf eine Reihe von Änderungen, die schon gemeldet sind.
+        if (event.type !== 'resolved') indexChanges.request();
       }),
     );
     // Vor dem ersten Durchlauf des Index anlegen, sonst fehlen der Suche die ersten Notizen.
