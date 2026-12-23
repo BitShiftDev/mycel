@@ -1,11 +1,14 @@
+import { isolateHistory } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import {
+  EditorState,
   Facet,
   Prec,
   StateField,
-  type EditorState,
   type Extension,
+  type ChangeSet,
   type Range,
+  type Transaction,
 } from '@codemirror/state';
 import {
   Decoration,
@@ -16,13 +19,16 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
+import { t } from '@mycel/i18n';
 import { isSpellcheckEnabled } from '@mycel/markdown';
+import { isProseAt } from '../editor-tools/is-prose';
 import { refreshesEmbeds } from '../editor/embed-preview';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { CellContext } from './table-cell-contents';
 import { TableController } from './table-controller';
-import { clipboardMarkdown } from './table-clipboard';
-import { emptyTable, parseTable, serializeTable } from './table-model';
+import { clipboardTableModel } from './table-clipboard';
+import { findTables, readTable, type TableContent } from './table-blocks';
+import { emptyTable, serializeTable } from './table-model';
 import { tableUndoOffer } from './table-undo-offer';
 
 /** Steuerung zu jedem Widget-Element, damit `updateDOM` die Oberfläche behalten kann. */
@@ -38,35 +44,45 @@ interface TableContext {
 
 class TableWidget extends WidgetType {
   constructor(
-    readonly source: string,
+    readonly table: TableContent,
     private readonly context: TableContext,
   ) {
     super();
   }
 
+  private isNestedLike({ table }: TableWidget): boolean {
+    return table.quoteDepth === this.table.quoteDepth && table.listDepth === this.table.listDepth;
+  }
+
   override eq(other: TableWidget): boolean {
-    return other.source === this.source;
+    return other.table.text === this.table.text && this.isNestedLike(other);
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const controller = new TableController(
-      view,
-      this.source,
-      this.context.icons,
-      this.context.content,
-    );
-    controllers.set(controller.dom, controller);
-    return controller.dom;
+    const { icons, content } = this.context;
+    const controller = new TableController(view, this.table.model, icons, content);
+    const { dom } = controller;
+    const { quoteDepth, listDepth } = this.table;
+    if (quoteDepth > 0) {
+      dom.classList.add('HyperMD-quote');
+      dom.classList.toggle('HyperMD-quote-nested', quoteDepth > 1);
+      dom.style.setProperty('--mycel-quote-depth', String(quoteDepth));
+    } else if (listDepth > 0) {
+      dom.classList.add('mod-list');
+      dom.style.setProperty('--mycel-list-depth', String(listDepth));
+    }
+    controllers.set(dom, controller);
+    return dom;
   }
 
   /**
    * Eine geänderte Tabelle behält ihre Oberfläche: Der Cursor in einer Zelle bleibt, wo er ist,
-   * auch wenn jeder Tastendruck den Text der ganzen Tabelle neu schreibt.
+   * auch wenn ein Tastendruck den Text der ganzen Tabelle neu schreibt.
    */
-  override updateDOM(dom: HTMLElement, view: EditorView): boolean {
+  override updateDOM(dom: HTMLElement, view: EditorView, from: TableWidget): boolean {
     const controller = controllers.get(dom);
-    if (!controller) return false;
-    controller.update(this.source, view);
+    if (!controller || !this.isNestedLike(from)) return false;
+    controller.update(this.table.model, view);
     return true;
   }
 
@@ -76,7 +92,7 @@ class TableWidget extends WidgetType {
   }
 
   override get estimatedHeight(): number {
-    return (this.source.split('\n').length - 1) * 33 + 38;
+    return this.table.model.cells.length * 33 + 38;
   }
 
   override ignoreEvent(): boolean {
@@ -84,67 +100,109 @@ class TableWidget extends WidgetType {
   }
 }
 
-interface TableBlock {
-  readonly from: number;
-  readonly to: number;
-}
-
 function touchesSelection(state: EditorState, from: number, to: number): boolean {
   return state.selection.ranges.some((range) => range.from <= to && range.to >= from);
-}
-
-/** Oberste Tabellen im Dokument, ganze Zeilen. */
-function findTables(state: EditorState): TableBlock[] {
-  const tables: TableBlock[] = [];
-  for (let node = syntaxTree(state).topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name !== 'Table') continue;
-    tables.push({ from: state.doc.lineAt(node.from).from, to: state.doc.lineAt(node.to).to });
-  }
-  return tables;
 }
 
 interface TableField {
   readonly decorations: DecorationSet;
   /** Tabellen, die gerade als Widget statt als Quelltext stehen. */
-  readonly shown: readonly TableBlock[];
+  readonly shown: readonly TableContent[];
+  /**
+   * Der Cursor steht noch, wo er beim Öffnen der Notiz war, also an ihrem Anfang. Beginnt sie mit
+   * einer Tabelle, hat ihn niemand dorthin gesetzt, und sie bleibt eine Tabelle.
+   */
+  readonly isUntouched: boolean;
 }
 
 /**
  * Ersetzt Tabellen durch das Widget, solange die Auswahl sie nicht berührt; dort steht der
- * Quelltext, wie bei Formeln. Nur oberste Tabellen: In Listen und Zitaten gehören Zeichen am
- * Zeilenanfang nicht zur Tabelle, ein Ersatz über ganze Zeilen würde sie verschlucken.
+ * Quelltext, wie bei Formeln.
  */
-function build(state: EditorState, context: TableContext): TableField {
+function build(
+  state: EditorState,
+  isUntouched: boolean,
+  known: readonly TableContent[] = [],
+): TableField {
+  const context = state.facet(tableContext);
   const ranges: Range<Decoration>[] = [];
-  const shown: TableBlock[] = [];
-  for (const table of findTables(state)) {
-    if (touchesSelection(state, table.from, table.to)) continue;
-    const source = state.sliceDoc(table.from, table.to);
-    if (!parseTable(source)) continue;
+  const shown: TableContent[] = [];
+  for (const block of findTables(state)) {
+    if (!isUntouched && touchesSelection(state, block.from, block.to)) continue;
+    const table = readTable(state, block, known);
+    if (!table) continue;
     shown.push(table);
     ranges.push(
-      Decoration.replace({ widget: new TableWidget(source, context), block: true }).range(
+      Decoration.replace({ widget: new TableWidget(table, context), block: true }).range(
         table.from,
         table.to,
       ),
     );
   }
-  return { decorations: Decoration.set(ranges), shown };
+  return { decorations: Decoration.set(ranges), shown, isUntouched };
 }
 
 const tableContext = Facet.define<TableContext, TableContext>({
   combine: (values) => values[0] ?? {},
 });
 
+function isAtStart(state: EditorState): boolean {
+  const { ranges, main } = state.selection;
+  return ranges.length === 1 && main.empty && main.head === 0;
+}
+
+/** Ob der Cursor nach einer Änderung noch als unberührt gilt, siehe `TableField.isUntouched`. */
+function staysUntouched(value: TableField, tr: Transaction): boolean {
+  if (!value.isUntouched || !isAtStart(tr.state)) return false;
+  // Rückgängig setzt den Cursor nur dorthin zurück, wo er schon stand.
+  return !tr.selection || tr.isUserEvent('undo') || tr.isUserEvent('redo');
+}
+
 const tableField = StateField.define<TableField>({
-  create: (state) => build(state, state.facet(tableContext)),
+  create: (state) => build(state, isAtStart(state)),
   update(value, tr) {
     if (tr.docChanged || tr.selection || syntaxTree(tr.startState) !== syntaxTree(tr.state)) {
-      return build(tr.state, tr.state.facet(tableContext));
+      return build(tr.state, staysUntouched(value, tr), value.shown);
     }
     return value;
   },
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
+});
+
+/** Die Tabelle, mit der die Notiz beginnt, solange der Cursor unberührt davor steht. */
+function untouchedTable(state: EditorState): TableContent | null {
+  const field = state.field(tableField, false);
+  const first = field?.isUntouched ? field.shown[0] : undefined;
+  return first?.from === 0 ? first : null;
+}
+
+/**
+ * Tippen vor einer Tabelle, mit der die Notiz beginnt, setzt einen Absatz darüber. Der Cursor steht
+ * dort unsichtbar in ihrer ersten Zeile; das Zeichen machte sie sonst kaputt.
+ */
+const typeAboveTable = EditorState.transactionFilter.of((tr) => {
+  const isTyped = tr.isUserEvent('input');
+  if (!tr.docChanged || (!isTyped && !tr.isUserEvent('delete'))) return tr;
+  if (!untouchedTable(tr.startState)) return tr;
+  let isAtTop = true;
+  let isDeleting = false;
+  let inserted = '';
+  tr.changes.iterChanges((from, to, _fromB, _toB, text) => {
+    isAtTop &&= from === 0;
+    isDeleting ||= to > from;
+    inserted += text.toString();
+  });
+  if (!isAtTop || inserted.endsWith('\n\n')) return tr;
+  if (!isTyped) return [];
+  // Die Tabelle selbst schreibt ihre Zellen neu.
+  if (isDeleting) return tr;
+  if (inserted.trim() === '') {
+    return [
+      { changes: { from: 0, insert: inserted }, selection: { anchor: 0 }, userEvent: 'input' },
+    ];
+  }
+  const gap = inserted.endsWith('\n') ? '\n' : '\n\n';
+  return [tr, { changes: { from: inserted.length, insert: gap }, sequential: true }];
 });
 
 /** Das Widget zu einer Tabelle, die bei `from` beginnt; `null`, wenn sie nicht gezeigt wird. */
@@ -162,11 +220,8 @@ function controllerAt(view: EditorView, from: number): TableController | null {
 export function focusTable(view: EditorView, from: number, where: 'start' | 'end'): boolean {
   const controller = controllerAt(view, from);
   if (!controller) return false;
-  const table = view.state.field(tableField, false)?.shown.find((entry) => entry.from === from);
-  const model = parseTable(view.state.sliceDoc(table?.from ?? from, table?.to ?? from));
-  if (!model) return false;
   if (where === 'start') controller.focusCell(0, 0, 'start');
-  else controller.focusCell(model.cells.length - 1, 0, 'end');
+  else controller.focusCell(Number.POSITIVE_INFINITY, 0, 'end');
   return true;
 }
 
@@ -178,6 +233,7 @@ function enterTable(view: EditorView, direction: 'up' | 'down' | 'left' | 'right
   if (!field || !range.empty || field.shown.length === 0) return false;
   const line = state.doc.lineAt(range.head);
   if (direction === 'down' || direction === 'right') {
+    if (untouchedTable(state)) return focusTable(view, 0, 'start');
     const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
     const table = next && field.shown.find((entry) => entry.from === next.from);
     if (!table) return false;
@@ -214,12 +270,35 @@ const cellSync = ViewPlugin.fromClass(
   },
 );
 
-/** In einer Tabelle kopierte Zellen werden im Text daneben wieder eine Tabelle. */
-const pasteCopiedCells = EditorView.domEventHandlers({
+/** Zellen aus einer Tabelle oder Tabellenkalkulation werden im Text eine Tabelle. */
+const pasteAsTable = EditorView.domEventHandlers({
   paste(event, view) {
-    const model = event.clipboardData && clipboardMarkdown(event.clipboardData);
-    if (!model || view.state.readOnly) return false;
-    placeTable(view, serializeTable(model), 'input.paste');
+    const data = event.clipboardData;
+    const { state } = view;
+    if (!data || state.readOnly) return false;
+    if (!isProseAt(state, state.selection.main.from, { properties: false })) return false;
+    const model = clipboardTableModel(data, view.dom.ownerDocument);
+    if (!model) return false;
+    const { changes, anchor } = placement(state, serializeTable(model), 'input.paste');
+    const text = data.getData('text/plain').replace(/\r\n?/g, '\n');
+    // Erst als Text, dann als Tabelle: So führt ein Rückgängig zum Text und nicht ins Leere.
+    const isolated = isolateHistory.of('full');
+    const asText = state.update(state.replaceSelection(text), {
+      userEvent: 'input.paste',
+      annotations: isolated,
+    });
+    if (text !== '') view.dispatch(asText);
+    view.dispatch({
+      changes: text === '' ? changes : asText.changes.invert(state.doc).compose(changes),
+      selection: { anchor },
+      scrollIntoView: true,
+      userEvent: 'input.paste',
+      annotations: isolated,
+    });
+    view.focus();
+    if (text !== '') {
+      view.plugin(tableUndoOffer)?.show(t('table.pastedAsTable'), t('table.keepAsText'));
+    }
     return true;
   },
 });
@@ -232,9 +311,10 @@ export function tableEditor(icons?: IconRegistry, content?: CellContext): Extens
   return [
     tableContext.of({ icons, content }),
     tableField,
+    typeAboveTable,
     cellSync,
     tableUndoOffer,
-    pasteCopiedCells,
+    pasteAsTable,
     Prec.high(
       keymap.of([
         { key: 'ArrowDown', run: (view) => enterTable(view, 'down') },
@@ -247,11 +327,19 @@ export function tableEditor(icons?: IconRegistry, content?: CellContext): Extens
 }
 
 /**
- * Setzt eine Tabelle an die Stelle des Cursors, mit Leerzeilen drumherum, und den Cursor dahinter.
- * Liefert, wo sie beginnt. Markierter Text weicht ihr nur beim Einfügen aus der Zwischenablage.
+ * Die Änderung, die eine Tabelle an die Stelle des Cursors setzt, mit Leerzeilen drumherum. `anchor`
+ * liegt dahinter, `start` ist ihr Anfang. Markierter Text weicht ihr nur beim Einfügen aus der
+ * Zwischenablage.
  */
-function placeTable(view: EditorView, text: string, userEvent: string): number {
-  const { state } = view;
+function placement(
+  state: EditorState,
+  text: string,
+  userEvent: string,
+): { changes: ChangeSet; anchor: number; start: number } {
+  if (untouchedTable(state)) {
+    const changes = state.changes({ from: 0, insert: `${text}\n\n` });
+    return { changes, anchor: text.length + 1, start: 0 };
+  }
   const selected = state.selection.main;
   const line = state.doc.lineAt(userEvent === 'input.paste' ? selected.to : selected.head);
   const previous = line.number > 1 ? state.doc.line(line.number - 1) : null;
@@ -267,10 +355,8 @@ function placeTable(view: EditorView, text: string, userEvent: string): number {
   }
   const replaced = userEvent === 'input.paste' ? [{ from: selected.from, to: selected.to }] : [];
   const changes = state.changes([...replaced, { from, insert }]);
-  const end = changes.mapPos(from, 1);
-  view.dispatch({ changes, selection: { anchor: end }, scrollIntoView: true, userEvent });
-  view.focus();
-  return end - insert.length + insert.indexOf('|');
+  const anchor = changes.mapPos(from, 1);
+  return { changes, anchor, start: anchor - insert.length + insert.indexOf('|') };
 }
 
 /**
@@ -278,6 +364,10 @@ function placeTable(view: EditorView, text: string, userEvent: string): number {
  * und `rows` zählen ohne Kopfzeile bei den Zeilen.
  */
 export function insertTable(view: EditorView, columns = 3, rows = 2): void {
-  const from = placeTable(view, serializeTable(emptyTable(columns, rows)), 'input.table');
-  focusTable(view, from, 'start');
+  const userEvent = 'input.table';
+  const source = serializeTable(emptyTable(columns, rows));
+  const { changes, anchor, start } = placement(view.state, source, userEvent);
+  view.dispatch({ changes, selection: { anchor }, scrollIntoView: true, userEvent });
+  view.focus();
+  focusTable(view, start, 'start');
 }

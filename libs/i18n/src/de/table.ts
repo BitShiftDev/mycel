@@ -31,6 +31,8 @@ export const table = {
   cellsCopied: 'Zellen kopiert.',
   appendColumn: 'Spalte anhängen',
   appendRow: 'Zeile anhängen',
+  pastedAsTable: 'Als Tabelle eingefügt',
+  keepAsText: 'Als Text einfügen',
   tableDeleted: 'Tabelle gelöscht',
   row: 'Zeile',
   column: 'Spalte',

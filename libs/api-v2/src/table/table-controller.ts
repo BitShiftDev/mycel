@@ -1,11 +1,11 @@
 import { isolateHistory, redo, undo } from '@codemirror/commands';
-import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { currentLanguage, formatNumber, t, textComparer } from '@mycel/i18n';
 import { isSpellcheckEnabled } from '@mycel/markdown';
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { showNotice } from '../notice/notice';
+import { findTables, withPrefix, type TableBlock } from './table-blocks';
 import { CellContents, type CellContext } from './table-cell-contents';
 import { visibleText } from './table-cell-text';
 import { MARKDOWN_TYPE, parseClipboardTable } from './table-clipboard';
@@ -32,7 +32,6 @@ import {
   moveColumnsTo,
   moveRow,
   moveRowsTo,
-  parseTable,
   pasteCells,
   pickCells,
   rowCount,
@@ -144,12 +143,6 @@ function samePosition(a: CellPosition, b: CellPosition): boolean {
   return a.row === b.row && a.column === b.column;
 }
 
-/** Stelle einer Tabelle im Dokument: ganze Zeilen vom Kopf bis zur letzten Zeile. */
-export interface TableRange {
-  readonly from: number;
-  readonly to: number;
-}
-
 /**
  * Die Oberfläche einer Tabelle in der Live Preview (Bauplan 5, P4): Zellen zum Bearbeiten,
  * Griffe, die ganze Zeilen und Spalten markieren, dazu ein Menü öffnen und sich ziehen lassen,
@@ -177,6 +170,8 @@ export class TableController {
   private cells: HTMLTableCellElement[][] = [];
   private model: TableModel;
   private selection: TableSelection | null = null;
+  /** Ob Zellen oder Griffe gerade als markiert gezeichnet sind. */
+  private hasPaintedSelection = false;
   private menu: Menu | null = null;
   /** Griff, dessen Menü offen ist, und der, auf den man bei offenem Menü gedrückt hat. */
   private menuHandle: Element | null = null;
@@ -195,13 +190,13 @@ export class TableController {
 
   constructor(
     private view: EditorView,
-    source: string,
+    model: TableModel,
     private readonly icons?: IconRegistry,
     content?: CellContext,
   ) {
     this.doc = view.dom.ownerDocument;
     this.contents = new CellContents(content, () => this.view.requestMeasure());
-    this.model = parseTable(source) ?? { cells: [['']], align: [null] };
+    this.model = model;
     this.dom = this.doc.createElement('div');
     this.dom.className = 'cm-embed-block cm-table-widget';
     this.dom.tabIndex = -1;
@@ -242,26 +237,24 @@ export class TableController {
   }
 
   /** Neuer Stand des Textes: Zellen angleichen, bei geänderter Form neu aufbauen. */
-  update(source: string, view: EditorView): void {
+  update(next: TableModel, view: EditorView): void {
     this.view = view;
-    const next = parseTable(source);
-    if (!next) return;
+    const before = this.model;
     const sameShape =
-      next.cells.length === this.model.cells.length &&
-      next.align.length === this.model.align.length;
+      next.cells.length === before.cells.length && next.align.length === before.align.length;
     // Ein offenes Menü meint Zeilen und Spalten von vorhin, ebenso ein angefangenes Ziehen.
     this.menu?.hide();
     this.drag?.cancel();
     const focused = this.focusedCell();
     this.model = next;
     this.clampSelection();
-    if (sameShape) this.patch();
+    if (sameShape) this.patch(before);
     else this.build();
     const target = this.pendingFocus;
     this.pendingFocus = null;
     if (target) this.focusPending(target);
     else if (focused && !sameShape) this.focusCell(focused.row, focused.column, 'end');
-    this.paintSelection();
+    if (this.selection || this.hasPaintedSelection) this.paintSelection();
   }
 
   destroy(): void {
@@ -272,20 +265,14 @@ export class TableController {
   }
 
   /** Die Stelle im Dokument; `null`, wenn die Tabelle nicht mehr im Text steht. */
-  range(): TableRange | null {
+  range(): TableBlock | null {
     let pos: number;
     try {
       pos = this.view.posAtDOM(this.dom);
     } catch {
       return null;
     }
-    const { state } = this.view;
-    for (let node = syntaxTree(state).topNode.firstChild; node; node = node.nextSibling) {
-      if (node.name === 'Table' && state.doc.lineAt(node.from).from === pos) {
-        return { from: pos, to: state.doc.lineAt(node.to).to };
-      }
-    }
-    return null;
+    return findTables(this.view.state).find(({ from }) => from === pos) ?? null;
   }
 
   /** Bringt den Cursor in eine Zelle. */
@@ -458,14 +445,20 @@ export class TableController {
     }
   }
 
-  /** Gleicht eine Tabelle derselben Form an den neuen Text an, ohne den Fokus zu stören. */
-  private patch(): void {
+  /**
+   * Gleicht eine Tabelle derselben Form an den neuen Text an, ohne den Fokus zu stören. Nur Zellen,
+   * die sich geändert haben: In einer langen Tabelle dauerte es sonst bei jedem Tastendruck.
+   */
+  private patch(before: TableModel): void {
     this.model.cells.forEach((cells, row) =>
       cells.forEach((text, column) => {
+        const align = this.model.align[column] ?? null;
+        const isSame = text === before.cells[row]?.[column];
+        if (isSame && align === before.align[column]) return;
         const cell = this.cells[row]?.[column];
         const input = cell?.querySelector<HTMLTextAreaElement>('.table-cell-input');
         if (!cell || !input) return;
-        cell.style.textAlign = this.model.align[column] ?? '';
+        cell.style.textAlign = align ?? '';
         if (!this.composing && toCellText(input.value) !== text) input.value = toInputText(text);
         markLongWord(input, input.value);
         if (!cell.classList.contains('is-editing')) this.showCell(row, column);
@@ -573,7 +566,7 @@ export class TableController {
     const range = this.range();
     if (!range || !this.editable) return false;
     const old = this.view.state.sliceDoc(range.from, range.to);
-    const text = serializeTable(next);
+    const text = withPrefix(serializeTable(next), range);
     if (text === old) {
       if (focus) this.focusPending(focus);
       this.paintSelection();
@@ -761,7 +754,10 @@ export class TableController {
     if (!range) return;
     const text =
       format === 'markdown'
-        ? this.view.state.sliceDoc(range.from, range.to)
+        ? // Aus einem Zitat ohne dessen Zeichen.
+          range.prefix === ''
+          ? this.view.state.sliceDoc(range.from, range.to)
+          : serializeTable(this.model)
         : this.tabSeparated(this.model);
     await this.writeClipboard(text, t('table.copied'));
   }
@@ -978,6 +974,7 @@ export class TableController {
   private paintSelection(): void {
     const selection = this.lineSelection();
     const picked = this.picked();
+    this.hasPaintedSelection = picked !== null;
     this.watchOutside(picked !== null);
     this.cells.forEach((cells, row) => {
       const inRow = picked?.rows.includes(row) ?? false;
