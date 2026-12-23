@@ -38,6 +38,8 @@
 .cm-table-widget .table-canvas {
   position: relative;
   width: fit-content;
+  /* Bei krummen Breiten ragte die Leiste rechts sonst einen Pixel heraus, und alles würde scrollen. */
+  overflow: clip;
   padding: var(--mycel-table-space-top) var(--mycel-table-space-end) var(--mycel-table-space-end)
     var(--mycel-table-space-left);
 }

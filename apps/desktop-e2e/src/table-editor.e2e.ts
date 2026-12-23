@@ -201,6 +201,18 @@ test('Tabelle in Ruhe: ganze Wörter, unsichtbare Griffe, ein Zustand zur Zeit',
       );
     }
 
+    // Auch bei krummen Breiten, die je nach Schrift entstehen, bleibt kein Pixel zum Scrollen.
+    const scrolling = await widget.locator('.table-wrapper').evaluate((el: HTMLElement) => {
+      const sizes = Array.from({ length: 60 }, (_, index) => 12 + index * 0.13);
+      const found = sizes.filter((size) => {
+        el.style.fontSize = `${size}px`;
+        return el.scrollWidth > el.clientWidth;
+      });
+      el.style.fontSize = '';
+      return found;
+    });
+    expect(scrolling).toEqual([]);
+
     // In Ruhe ist kein Werkzeug zu sehen, unter der Maus nur das an dieser Stelle.
     const visible = (selector: string) =>
       widget
