@@ -1,24 +1,13 @@
-import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
-import { mycelMarkdownLanguage } from '@mycel/markdown';
 import { describe, expect, it } from 'vitest';
-import { formatChange, linkChange, wikiLinkChange, type InlineFormat } from './toggle-format';
-
-/** `|` ist der Cursor, `‹…›` die Auswahl; das Ergebnis kommt in derselben Schreibweise. */
-function run(marked: string, change: (state: EditorState) => TransactionSpec): string {
-  const from = marked.search(/[|‹]/);
-  const to = marked.includes('›') ? marked.indexOf('›') - 1 : from;
-  const before = EditorState.create({
-    doc: marked.replace(/[|‹›]/g, ''),
-    selection: EditorSelection.single(from, to),
-    extensions: [mycelMarkdownLanguage()],
-  });
-  const { state } = before.update(change(before));
-  const text = state.doc.toString();
-  const { main } = state.selection;
-  return main.empty
-    ? `${text.slice(0, main.from)}|${text.slice(main.from)}`
-    : `${text.slice(0, main.from)}‹${text.slice(main.from, main.to)}›${text.slice(main.to)}`;
-}
+import { run, stateOf } from './marked-text.testing';
+import {
+  embedChange,
+  formatChange,
+  inlineFormats,
+  linkChange,
+  wikiLinkChange,
+  type InlineFormat,
+} from './toggle-format';
 
 const toggle = (marked: string, format: InlineFormat = 'bold') =>
   run(marked, (state) => formatChange(state, format));
@@ -53,6 +42,17 @@ describe('formatChange', () => {
     expect(toggle('***‹Wort›***', 'bold')).toBe('*‹Wort›*');
   });
 
+  it('kennt Durchgestrichenes, Code und Formeln', () => {
+    expect(toggle('ein ‹Wort› hier', 'strikethrough')).toBe('ein ~~‹Wort›~~ hier');
+    expect(toggle('ein ~~Wo|rt~~ hier', 'strikethrough')).toBe('ein Wo|rt hier');
+    expect(toggle('ein ‹Wort› hier', 'code')).toBe('ein `‹Wort›` hier');
+    expect(toggle('ein `zwei Wör|ter` hier', 'code')).toBe('ein zwei Wör|ter hier');
+    expect(toggle('ein ``a`b c|d`` hier', 'code')).toBe('ein a`b c|d hier');
+    expect(toggle('mit ‹x^2›', 'math')).toBe('mit $‹x^2›$');
+    expect(toggle('mit $x^2 + y|^2$', 'math')).toBe('mit x^2 + y|^2');
+    expect(toggle('mit |', 'math')).toBe('mit $|$');
+  });
+
   it('nimmt mitten in einer längeren Stelle die ganze Auszeichnung weg', () => {
     expect(toggle('**zwei Wör|ter** hier')).toBe('zwei Wör|ter hier');
     expect(toggle('**‹zwei› Wörter** hier')).toBe('‹zwei› Wörter hier');
@@ -66,6 +66,20 @@ describe('formatChange', () => {
   });
 });
 
+describe('inlineFormats', () => {
+  const formats = (marked: string) => [...inlineFormats(stateOf(marked))];
+
+  it('nennt, was am Cursor oder für die ganze Auswahl gilt', () => {
+    expect(formats('ein ***Wo|rt***')).toEqual(['bold', 'italic']);
+    expect(formats('ein **zwei Wör|ter**')).toEqual(['bold']);
+    expect(formats('ein **Wort**| hier')).toEqual([]);
+    expect(formats('‹**eins**\n- **zwei**›')).toEqual(['bold']);
+    expect(formats('‹**eins** zwei›')).toEqual([]);
+    expect(formats('~~==Wo|rt==~~')).toEqual(['strikethrough', 'highlight']);
+    expect(formats('eins\n|\nzwei')).toEqual([]);
+  });
+});
+
 describe('Links einfügen', () => {
   it('stellt den Cursor dorthin, wo noch etwas fehlt', () => {
     expect(run('ein ‹Wort›', linkChange)).toBe('ein [Wort](|)');
@@ -73,5 +87,6 @@ describe('Links einfügen', () => {
     expect(run('‹https://mycel.app/a›', linkChange)).toBe('[|](https://mycel.app/a)');
     expect(run('siehe |', wikiLinkChange)).toBe('siehe [[|]]');
     expect(run('siehe ‹Mathe›', wikiLinkChange)).toBe('siehe [[Mathe|]]');
+    expect(run('|', embedChange)).toBe('![[|]]');
   });
 });

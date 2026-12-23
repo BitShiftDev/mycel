@@ -25,6 +25,8 @@ import { isSpellcheckEnabled } from '@mycel/markdown';
 import { isProseAt } from '../editor-tools/is-prose';
 import { cellFieldOf } from '../editor/cell-field';
 import { refreshesEmbeds } from '../editor/embed-preview';
+import { ownBlock } from '../editor/own-block';
+import { enterText } from '../editor/text-start';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { CellContext } from './table-cell-contents';
 import { TableController } from './table-controller';
@@ -384,18 +386,8 @@ function placement(
     return { changes, anchor: text.length + 1, start: 0 };
   }
   const selected = state.selection.main;
-  const line = state.doc.lineAt(userEvent === 'input.paste' ? selected.to : selected.head);
-  const previous = line.number > 1 ? state.doc.line(line.number - 1) : null;
-  const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
-  let from: number;
-  let insert: string;
-  if (line.text.trim() === '') {
-    from = line.from;
-    insert = `${previous && previous.text.trim() !== '' ? '\n' : ''}${text}\n`;
-  } else {
-    from = line.to;
-    insert = `\n\n${text}\n${next && next.text.trim() !== '' ? '\n' : ''}`;
-  }
+  const pos = userEvent === 'input.paste' ? selected.to : selected.head;
+  const { from, insert } = ownBlock(state.doc, pos, text);
   const replaced = userEvent === 'input.paste' ? [{ from: selected.from, to: selected.to }] : [];
   const changes = state.changes([...replaced, { from, insert }]);
   const anchor = changes.mapPos(from, 1);
@@ -407,6 +399,7 @@ function placement(
  * und `rows` zählen ohne Kopfzeile bei den Zeilen.
  */
 export function insertTable(view: EditorView, columns = 3, rows = 2): void {
+  enterText(view);
   const userEvent = 'input.table';
   const source = serializeTable(emptyTable(columns, rows));
   const { changes, anchor, start } = placement(view.state, source, userEvent);

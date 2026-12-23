@@ -8,6 +8,8 @@
   height: 100%;
   /* Breite Tabellen messen daran, wie viel Platz neben der Textspalte ist. */
   container: mycel-editor / inline-size;
+  /* CodeMirror stapelt seine Leisten auf Ebene 300; sie lägen sonst über Menüs und Hinweisen. */
+  isolation: isolate;
 }
 
 .markdown-source-view .cm-editor {

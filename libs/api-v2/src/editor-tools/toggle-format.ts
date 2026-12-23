@@ -8,7 +8,7 @@ import {
 } from '@codemirror/state';
 
 /** Auszeichnungen, die ein Kürzel setzt und wieder nimmt. */
-export type InlineFormat = 'bold' | 'italic' | 'highlight';
+export type InlineFormat = 'bold' | 'italic' | 'strikethrough' | 'highlight' | 'code' | 'math';
 
 interface Span {
   readonly from: number;
@@ -19,15 +19,24 @@ interface Span {
 const MARKS: Readonly<Record<InlineFormat, readonly string[]>> = {
   bold: ['**', '__'],
   italic: ['*', '_'],
+  strikethrough: ['~~'],
   highlight: ['=='],
+  code: ['`'],
+  math: ['$'],
 };
 
 /** Knoten im Syntaxbaum, der die Auszeichnung samt Zeichen umfasst. */
 const NODES: Readonly<Record<InlineFormat, string>> = {
   bold: 'StrongEmphasis',
   italic: 'Emphasis',
+  strikethrough: 'Strikethrough',
   highlight: 'Highlight',
+  code: 'InlineCode',
+  math: 'InlineMath',
 };
+
+/** So viele Zeichen einer Auswahl sieht sich {@link inlineFormats} an. */
+const MAX_INSPECTED = 5000;
 
 interface Marked {
   /** Der Text zwischen den Zeichen. */
@@ -52,8 +61,7 @@ function runLength(doc: Text, pos: number, char: string, direction: 1 | -1): num
 
 /** Ob `count` Zeichen `*` die Auszeichnung enthalten: `***` ist fett und kursiv. */
 function includesMark(count: number, mark: string): boolean {
-  if (mark.length === 1) return count === 1 || count === 3;
-  return mark === '==' ? count === 2 : count === 2 || count === 3;
+  return count === mark.length || (count === 3 && /[*_]/.test(mark));
 }
 
 /** Zieht Auszeichnung am Rand der Auswahl aus ihr heraus: `[**fett**]` wird `**[fett]**`. */
@@ -80,10 +88,11 @@ function markAround(state: EditorState, span: Span, format: InlineFormat): Marke
   const innermost = syntaxTree(state).resolveInner(span.from, 1);
   for (let node: typeof innermost | null = innermost; node; node = node.parent) {
     if (node.name !== NODES[format] || node.to < span.to) continue;
-    const length = format === 'italic' ? 1 : 2;
+    // Code und Formeln dürfen mehrere Zeichen haben, etwa ``a`b``.
+    const start = node.firstChild?.to ?? node.from;
     return {
-      inner: { from: node.from + length, to: node.to - length },
-      mark: state.sliceDoc(node.from, node.from + length),
+      inner: { from: start, to: node.to - (start - node.from) },
+      mark: state.sliceDoc(node.from, start),
     };
   }
   return null;
@@ -189,6 +198,22 @@ export function formatChange(state: EditorState, format: InlineFormat): Transact
   };
 }
 
+/** Welche Auszeichnungen für den ganzen markierten Text oder das Wort am Cursor gelten. */
+export function inlineFormats(state: EditorState): ReadonlySet<InlineFormat> {
+  const { from, to, empty } = state.selection.main;
+  // Nach „Alles markieren“ genügt der Anfang; sonst dauerte es in langen Notizen bei jeder Taste.
+  const spans = empty
+    ? [state.wordAt(from) ?? { from, to }]
+    : textSpans(state.doc, from, Math.min(to, from + MAX_INSPECTED));
+  const formats = Object.keys(MARKS) as InlineFormat[];
+  return new Set(
+    formats.filter(
+      (format) =>
+        spans.length > 0 && spans.every((span) => markAround(state, span, format) !== null),
+    ),
+  );
+}
+
 const ADDRESS = /^(?:https?:\/\/|mailto:)\S+$/i;
 
 /** Macht aus der Auswahl einen Link `[Text](Adresse)`; der Cursor steht, wo noch etwas fehlt. */
@@ -208,14 +233,19 @@ export function linkChange(state: EditorState): TransactionSpec {
 }
 
 /** Setzt `[[…]]` um die Auswahl; der Cursor steht darin, und die Vorschläge erscheinen. */
-export function wikiLinkChange(state: EditorState): TransactionSpec {
+export const wikiLinkChange = (state: EditorState): TransactionSpec => bracketChange(state, '[[');
+
+/** Wie {@link wikiLinkChange}, bettet das Ziel aber ein, etwa ein Bild aus dem Vault. */
+export const embedChange = (state: EditorState): TransactionSpec => bracketChange(state, '![[');
+
+function bracketChange(state: EditorState, open: string): TransactionSpec {
   return {
     ...state.changeByRange(({ from, to }) => ({
       changes: [
-        { from, insert: '[[' },
+        { from, insert: open },
         { from: to, insert: ']]' },
       ],
-      range: EditorSelection.cursor(to + 2),
+      range: EditorSelection.cursor(to + open.length),
     })),
     // Wie getippt, damit die Vorschlagsliste aufgeht.
     userEvent: 'input.type',

@@ -340,6 +340,15 @@ export class TableController {
     input.setSelectionRange(at, at);
   }
 
+  /** Zurück in ein Feld, etwa aus einem Menü, mit der Auswahl von vorher. */
+  private resumeCell(input: HTMLTextAreaElement, row: number, column: number): boolean {
+    if (!input.isConnected) return false;
+    const { selectionStart, selectionEnd, selectionDirection } = input;
+    this.focusCell(row, column);
+    input.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    return true;
+  }
+
   private focusPending(target: NonNullable<PendingFocus>): void {
     if (target === 'root') this.dom.focus({ preventScroll: true });
     else if ('handle' in target) this.handleEl(target.handle, target.index)?.focus();
@@ -489,7 +498,11 @@ export class TableController {
       this.onInput(input, row, column);
     });
     input.addEventListener('focus', () => {
-      setCellField(this.view, { input, position: () => this.caretPosition(input) });
+      setCellField(this.view, {
+        input,
+        position: () => this.caretPosition(input),
+        resume: () => this.resumeCell(input, row, column),
+      });
       if (!this.table?.style.tableLayout) this.holdColumns();
     });
     input.addEventListener('blur', () => {

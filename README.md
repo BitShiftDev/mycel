@@ -143,6 +143,8 @@ The editor shows Markdown in a **live preview**: headings, links, tags, lists, t
 formulas, diagrams and embedded images appear formatted, and the source comes back as soon as the
 cursor is inside. Wrapped list items are indented neatly.
 
+- **Formatting toolbar** above the note: bold, headings, lists, quotes, links, images, tables and
+  formulas with a click, in table cells too. Whatever applies at the cursor is highlighted.
 - **Suggestions as you type:** <kbd>[[</kbd> offers notes and their headings, <kbd>#</kbd> the tags
   of the vault.
 - **Images** can be pasted from the clipboard or dragged into the note. You set the folder for them

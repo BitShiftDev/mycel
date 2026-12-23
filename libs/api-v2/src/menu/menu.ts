@@ -152,10 +152,19 @@ export class Menu {
     document.body.append(menuEl);
     this.dom = menuEl;
     menuEl.addEventListener('keydown', this.onKeyDown);
+    menuEl.addEventListener('mousedown', this.onMouseDown);
     return menuEl;
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => this.handleKey(event);
+
+  /**
+   * Der Klick nähme dem Text darunter sonst die Auswahl, und der Cursor stünde nach dem Menü am Anfang
+   * der Notiz. Felder, die ein Plugin in einen Eintrag setzt, brauchen ihn aber für den Fokus.
+   */
+  private readonly onMouseDown = (event: MouseEvent): void => {
+    if (!(event.target as Element).closest('input, textarea, select')) event.preventDefault();
+  };
 
   /** Öffnet ein Untermenü neben seinem Eintrag, rechts davon oder, wenn dort kein Platz ist, links. */
   private openSubmenu(child: Menu, itemEl: HTMLElement, focus: boolean): void {
@@ -249,6 +258,7 @@ export class Menu {
     for (const run of this.cleanup) run();
     this.cleanup = [];
     dom.removeEventListener('keydown', this.onKeyDown);
+    dom.removeEventListener('mousedown', this.onMouseDown);
     dom.remove();
     const parent = this.parent;
     if (parent?.openChild?.menu === this) {

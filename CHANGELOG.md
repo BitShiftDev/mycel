@@ -105,6 +105,13 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Schreiben
 
+- Formatierungsleiste über der Notiz: Ein Klick macht die Auswahl fett, kursiv, durchgestrichen,
+  markiert oder zu Code, die Zeile zu Überschrift, Liste, Aufgabe oder Zitat; ein zweiter nimmt es
+  zurück. Dazu kommen Link, Bild, Tabelle, Formel und Trennlinie. Was am Cursor gilt, ist
+  hervorgehoben, was dort nicht geht, gesperrt. In schmalen Fenstern steht der Rest unter „Mehr“.
+- Alles aus der Leiste gibt es auch als Befehl, etwa „Überschrift 2“ oder „Aufgabenliste“: in der
+  Befehlspalette, nach `/` und mit eigenem Tastenkürzel. Bilder und andere Dateien lassen sich vom
+  Computer auswählen, statt sie hineinzuziehen.
 - Vorschläge beim Tippen: Nach `[[` erscheinen Notizen, Aliasse und andere Dateien, nach
   `[[Notiz#` deren Überschriften und nach `#` die Tags des Vaults.
 - Fett (Strg+B), Kursiv (Strg+I), Markieren, Link (Strg+K) und Link zu einer Notiz gibt es als
@@ -173,6 +180,9 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 - Große Vaults sind viel schneller bereit: Mit 10.000 Notizen war der Index in der Messung nach etwa
   15 statt 45 Sekunden fertig, und der Vault ist in der halben Zeit offen. Kommen nach einem Sync viele
   Dateien auf einmal an, hängt Mycel nicht mehr minutenlang nach.
+- Nach dem Menü der rechten Maustaste sprang der Cursor an den Anfang der Notiz, etwa nach
+  „Kopieren“. Er bleibt jetzt, wo er war, und die Auswahl mit ihm.
+- Die Suchleiste der Notiz liegt nicht mehr über Menüs und Hinweisen.
 - Direkt nach dem Wechsel zur neuen Oberfläche ging verloren, was man gleich nach Strg+P oder
   Strg+O tippte. Das Suchfeld ist jetzt sofort bereit.
 - Tabellen im Editor verlieren keinen Text mehr. Hat eine Zeile mehr Zellen als die Kopfzeile, etwa

@@ -115,6 +115,21 @@ describe('Menu', () => {
     expect(menu.isOpen).toBe(false);
   });
 
+  it('leaves the selection of the text alone, but not the fields a plugin puts in', () => {
+    const title = document.createDocumentFragment();
+    title.append(document.createElement('input'));
+    new Menu()
+      .addItem({ title: 'Eins', onClick: () => undefined })
+      .addItem({ title, onClick: () => undefined })
+      .showAtPosition({ x: 0, y: 0 }, document);
+    const press = (selector: string) =>
+      document
+        .querySelector(selector)!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    expect(press('.menu-item')).toBe(false);
+    expect(press('.menu-item input')).toBe(true);
+  });
+
   it('closes when the window changes its size, for example in full screen', () => {
     const menu = new Menu().addItem({ title: 'Eins', onClick: () => undefined });
     menu.showAtPosition({ x: 0, y: 0 }, document);
