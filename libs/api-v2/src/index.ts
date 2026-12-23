@@ -343,6 +343,7 @@ export {
   type SavedWorkspacesAccess,
   type SystemShell,
 } from './workbench/workbench';
+export { LanguageRow, type LanguageControl } from './appearance/language-row';
 export {
   createMascot,
   MASCOT_CLASS,

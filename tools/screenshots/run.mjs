@@ -1,10 +1,11 @@
 // Nimmt die Bilder für README und Doku auf: startet den letzten Build mit einem Wegwerf-Profil,
 // öffnet eine Kopie des Beispiel-Vaults aus `tools/screenshots/vault/` und fotografiert die
-// wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`. Die Startseite (`startseite-…`)
+// wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`, mit `--language en` auf Englisch und
+// mit englischem Vault (`vault-en/`) nach `docs/images/en/`. Die Startseite (`startseite-…`)
 // bekommt je Bild ein eigenes Wegwerf-Profil, damit Liste und Zustand genau stimmen.
 //
 // Aufruf nach `npm run build`:
-//   node tools/screenshots/run.mjs [--only name,name] [--headless] [--scale 1.4]
+//   node tools/screenshots/run.mjs [--language en] [--only name,name] [--headless] [--scale 1.4]
 //
 // Gleiche Maße wie die eingecheckten Bilder (2016 × 1260) gibt es unter Linux verlässlich so:
 //   env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x24' \
@@ -19,16 +20,16 @@ import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { MODULE, writeStudyModule } from './studium.mjs';
+import { moduleFolder, writeStudyModule } from './studium.mjs';
+import { TEXTS } from './texts.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const vaultSource = path.join(import.meta.dirname, 'vault');
-const outDir = path.join(root, 'docs/images');
 const WIDTH = 1440;
 const HEIGHT = 900;
 
 const { values } = parseArgs({
   options: {
+    language: { type: 'string', default: 'de' },
     only: { type: 'string' },
     headless: { type: 'boolean', default: false },
     // Gerätepixel je CSS-Pixel. Die eingecheckten Bilder haben 1,4; ohne den Schalter gilt der
@@ -37,6 +38,16 @@ const { values } = parseArgs({
   },
 });
 const only = values.only ? new Set(values.only.split(',')) : null;
+
+const { language } = values;
+if (language !== 'de' && language !== 'en') {
+  console.error('--language kennt nur `de` und `en`.');
+  process.exit(1);
+}
+const texts = TEXTS[language];
+const MODULE = moduleFolder(language);
+const vaultSource = path.join(import.meta.dirname, texts.vault);
+const outDir = path.join(root, texts.outDir);
 const wanted = (name) => !only || only.has(name);
 
 if (!existsSync(path.join(root, 'dist/desktop-main/main.cjs'))) {
@@ -45,22 +56,22 @@ if (!existsSync(path.join(root, 'dist/desktop-main/main.cjs'))) {
 }
 
 const work = await mkdtemp(path.join(tmpdir(), 'mycel-screenshots-'));
-const vault = path.join(work, 'Pilzgarten');
+const vault = path.join(work, texts.vaultName);
 const profile = path.join(work, 'profil');
 await cp(vaultSource, vault, { recursive: true });
-await writeStudyModule(vault);
+await writeStudyModule(vault, language);
 // Ein Vault mit `.obsidian/` bliebe klassisch und bekäme die Frage nach der neuen Oberfläche ins Bild.
 await mkdir(path.join(vault, '.mycel'), { recursive: true });
 await writeFile(path.join(vault, '.mycel', 'appearance.json'), '{ "mycelDesign": "mycel" }\n');
 
 // „Zuletzt bearbeitet“ soll aussehen wie nach ein paar Tagen Arbeit, nicht wie frisch kopiert.
 const RECENT_HOURS = new Map([
-  ['Projekte/Pilzzucht auf dem Balkon.md', 1],
-  [`${MODULE}/Vorlesungen/4. Vorlesung Sporen.md`, 26],
-  [`${MODULE}/Skripte/Pilzkunde_06_Mykorrhiza.pdf`, 29],
-  ['Wissen/Substrat.md', 50],
-  [`${MODULE}/Klausur/Lernzettel.md`, 74],
-  ['Pilzzucht.canvas', 99],
+  [texts.project, 1],
+  [`${MODULE}/${texts.lecture}`, 26],
+  [`${MODULE}/${texts.slides}`, 29],
+  [texts.substrate, 50],
+  [`${MODULE}/${texts.cheatSheet}`, 74],
+  [texts.canvas, 99],
 ]);
 for (const entry of await readdir(vault, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
@@ -102,7 +113,8 @@ const launch = (profileDir, env = {}) =>
       MYCEL_USER_DATA_DIR: profileDir,
       // Auch Läufe gegen ein Paket sollen GitHub nicht fragen.
       MYCEL_UPDATE_CHECK: 'off',
-      LANG: 'de_DE.UTF-8',
+      LANG: `${texts.locale}.UTF-8`,
+      MYCEL_LANGUAGE: language,
       ...env,
     },
   });
@@ -143,18 +155,18 @@ async function shootWelcome(state, modes) {
   const opened = (days) => now - days * DAY - 6 * HOUR;
   // Ordner, die erst nach dem Start entstehen: so bleibt die Startseite stehen (`openLast` öffnet
   // sonst den jüngsten vorhandenen Vault), und die Karten zeigen trotzdem „vorhanden“.
-  const present = [
-    { path: path.join(home, 'Notizen', 'Pilzzucht'), name: 'Pilzzucht', openedAt: opened(1) },
-    { path: path.join(home, 'Dokumente', 'Studium'), name: 'Studium', openedAt: opened(4) },
-  ];
+  const [first, second, last] = texts.recent.map((folders, index) => ({
+    path: path.join(home, ...folders),
+    name: folders.at(-1),
+    openedAt: opened([1, 4, 60][index]),
+  }));
   // Der Ordner fehlt und wird nie angelegt, wie ein Laufwerk, das nicht eingehängt ist.
-  const missing = { path: '/mnt/extern/Archiv', name: 'Archiv', openedAt: opened(21) };
-  const later = {
-    path: path.join(home, 'Notizen', 'Reisen'),
-    name: 'Reisen',
-    openedAt: opened(60),
+  const missing = {
+    path: texts.missing,
+    name: path.basename(texts.missing),
+    openedAt: opened(21),
   };
-  const vaults = [present[0], present[1], missing, later];
+  const vaults = [first, second, missing, last];
 
   if (state === 'vaults') {
     await writeFile(
@@ -180,7 +192,7 @@ async function shootWelcome(state, modes) {
         .waitFor();
       // Jetzt die Ordner anlegen und der Seite sagen, dass das Fenster den Fokus bekommen hat:
       // Sie liest die Liste neu (`refreshRecent`), und die Karten verlieren „fehlt“.
-      for (const vault of [...present, later]) await mkdir(vault.path, { recursive: true });
+      for (const vault of [first, second, last]) await mkdir(vault.path, { recursive: true });
       await win.evaluate(() => window.dispatchEvent(new Event('focus')));
       await win.locator('.mycel-recent-item.is-missing').nth(0).waitFor();
       await win.waitForFunction(
@@ -202,7 +214,7 @@ async function shootWelcome(state, modes) {
       const name = `startseite-${state}-${mode}`;
       await win.waitForTimeout(900);
       await win.screenshot({ path: path.join(outDir, `${name}.png`) });
-      console.log(`docs/images/${name}.png`);
+      console.log(`${texts.outDir}/${name}.png`);
     }
   } finally {
     await welcomeApp.close();
@@ -236,7 +248,7 @@ try {
     if (only && !only.has(name)) return;
     await settle();
     await page.screenshot({ path: path.join(outDir, `${name}.png`) });
-    console.log(`docs/images/${name}.png`);
+    console.log(`${texts.outDir}/${name}.png`);
   };
   const run = (id) =>
     page.evaluate((commandId) => {
@@ -255,20 +267,20 @@ try {
   const theme = (mode) => run(mode === 'dunkel' ? 'theme:use-dark' : 'theme:use-light');
 
   // Von der Startseite aus den Beispiel-Vault öffnen (die Bilder der Startseite entstehen oben).
-  await page.getByRole('button', { name: 'Vault öffnen …' }).waitFor();
+  await page.getByRole('button', { name: texts.openVault }).waitFor();
   await app.evaluate(({ dialog }, vaultRoot) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [vaultRoot] });
   }, vault);
-  await page.getByRole('button', { name: 'Vault öffnen …' }).click();
-  await page.locator('.mod-left-split [data-path="Arten.base"]').waitFor();
+  await page.getByRole('button', { name: texts.openVault }).click();
+  await page.locator(`.mod-left-split [data-path="${texts.base}"]`).waitFor();
 
   // Der Vault aktiviert das Beispiel-Plugin; beim ersten Öffnen fragt Mycel nach.
   const trust = page.locator('.mycel-trust-prompt');
   await trust.waitFor();
   await shot('plugins-vertrauen');
-  await trust.getByRole('button', { name: 'Vertrauen und aktivieren' }).click();
+  await trust.getByRole('button', { name: texts.trust }).click();
   await page.waitForFunction(() => window.app?.workspace && window.app.commands);
-  await page.locator('.status-bar-item', { hasText: 'Letzte Ernte' }).waitFor();
+  await page.locator('.status-bar-item', { hasText: texts.pluginStatus }).waitFor();
 
   const bothModes = async (name, ms = 600) => {
     for (const mode of ['dunkel', 'hell']) {
@@ -288,16 +300,20 @@ try {
   await bothModes('heute');
 
   // Seite eines Fachs: ein Termin je Zeile.
-  await folder('Studium');
+  await folder(texts.studyFolder);
   await folder(MODULE);
-  await page.locator('.mod-root .mycel-folder-page').getByText('Mykorrhiza').waitFor();
+  await page
+    .locator('.mod-root .mycel-folder-page')
+    .getByText(texts.currentTopic)
+    .first()
+    .waitFor();
   await parkMouse();
   await bothModes('fach');
 
   // Mitschrift und Skript nebeneinander: Der Link öffnet das PDF als Spalte.
-  await openFile(`${MODULE}/Vorlesungen/4. Vorlesung Sporen.md`);
+  await openFile(`${MODULE}/${texts.lecture}`);
   await page
-    .locator('.mod-root .cm-hmd-internal-link', { hasText: 'Pilzkunde_04_Sporen' })
+    .locator('.mod-root .cm-hmd-internal-link', { hasText: texts.linkedSlides })
     .first()
     .click();
   await page.locator('.mod-root .pdf-toolbar').waitFor();
@@ -306,21 +322,21 @@ try {
   await bothModes('nebeneinander');
 
   // Karte mit der Umgebung der Mitschrift.
-  await openFile(`${MODULE}/Vorlesungen/4. Vorlesung Sporen.md`);
+  await openFile(`${MODULE}/${texts.lecture}`);
   await run('mycel-map:open');
   const map = page.locator('.mod-root .mycel-map');
-  await map.getByRole('button', { name: 'Einen Schritt weiter' }).click();
+  await map.getByRole('button', { name: texts.zoomOut }).click();
   await map.locator('.mycel-map-node.mod-far').first().waitFor();
   await parkMouse();
   await bothModes('karte');
   await folder(MODULE);
-  await folder('Studium');
+  await folder(texts.studyFolder);
 
   // Ordner im Dateibaum aufklappen, die gezeigt werden.
-  for (const target of ['Projekte', 'Wissen']) await folder(target);
+  for (const target of texts.folders) await folder(target);
 
   // Hauptbild: Notiz in Live Preview, rechts das Umfeld.
-  await openFile('Projekte/Pilzzucht auf dem Balkon.md');
+  await openFile(texts.project);
   await run('app:toggle-right-sidebar');
   await page.locator('.cm-content').first().waitFor();
   await page.locator('.cm-table-widget').first().waitFor();
@@ -329,7 +345,7 @@ try {
   await bothModes('editor');
 
   // Leseansicht mit Diagramm.
-  await openFile('Wissen/Lebenszyklus der Pilze.md');
+  await openFile(texts.lifeCycle);
   await run('markdown:toggle-preview');
   await page.locator('.markdown-preview-view svg').first().waitFor({ timeout: 15_000 });
   await bothModes('leseansicht');
@@ -340,28 +356,28 @@ try {
   const graph = page.locator('.workspace-leaf-content[data-type="graph"]');
   await graph.locator('canvas.graph-canvas[data-drawn-nodes]').waitFor({ timeout: 15_000 });
   await page.waitForFunction(
-    () => !document.querySelector('.graph-status')?.textContent?.includes('ordnet an'),
-    undefined,
+    (busy) => !document.querySelector('.graph-status')?.textContent?.includes(busy),
+    texts.graphBusy,
     { timeout: 20_000 },
   );
   await parkMouse();
   await bothModes('graph', 1500);
 
   // Canvas.
-  await openFile('Pilzzucht.canvas');
+  await openFile(texts.canvas);
   await page.locator('.workspace-leaf-content[data-type="canvas"] .canvas-node').first().waitFor();
   await bothModes('canvas', 1200);
 
   // Bases.
-  await openFile('Arten.base');
+  await openFile(texts.base);
   await page.locator('.workspace-leaf-content[data-type="bases"] tbody tr').first().waitFor();
   await bothModes('bases');
 
   // Suchfeld über der Notiz: erst über alles, dann nur Befehle.
-  await openFile('Projekte/Pilzzucht auf dem Balkon.md');
+  await openFile(texts.project);
   for (const [keys, query, name] of [
-    ['Control+Shift+O', 'myzel', 'suche'],
-    ['Control+P', 'öffnen', 'befehlspalette'],
+    ['Control+Shift+O', texts.search, 'suche'],
+    ['Control+P', texts.commandSearch, 'befehlspalette'],
   ]) {
     for (const mode of ['dunkel', 'hell']) {
       await theme(mode);
@@ -391,7 +407,7 @@ try {
   for (const mode of ['dunkel', 'hell']) {
     await theme(mode);
     await run('app:open-settings');
-    await page.locator('.mycel-settings-search').fill('schrift');
+    await page.locator('.mycel-settings-search').fill(texts.settingsSearch);
     await page.locator('.mycel-settings-result').first().waitFor();
     await parkMouse();
     await shot(`einstellungen-${mode}`);
@@ -402,19 +418,19 @@ try {
 
   // Einstellungen: Community-Plugins und Rechtschreibung.
   for (const [tab, name] of [
-    ['Community-Plugins', 'plugins-einstellungen'],
-    ...(hasDictionary ? [['Rechtschreibung', 'rechtschreibung']] : []),
+    [texts.communityPlugins, 'plugins-einstellungen'],
+    ...(hasDictionary ? [[texts.spellcheck, 'rechtschreibung']] : []),
   ]) {
     for (const mode of ['dunkel', 'hell']) {
       await theme(mode);
       await run('app:open-settings');
       await page.locator('.mod-settings').waitFor();
       await page.locator('.vertical-tab-nav-item', { hasText: tab }).click();
-      if (tab === 'Rechtschreibung') {
+      if (tab === texts.spellcheck) {
         // Nicht ewig auf ein Wörterbuch warten, das nicht kommt.
         await page
           .locator('.mod-settings')
-          .getByText('Bereit')
+          .getByText(texts.ready)
           .first()
           .waitFor({ timeout: 5000 })
           .catch(() => console.warn('Das Wörterbuch meldet nicht „Bereit“.'));
@@ -428,23 +444,24 @@ try {
   // Umbenennen im Dateibaum: Links in anderen Notizen ziehen mit, der Hinweis bietet „Rückgängig“
   // statt einer Rückfrage vorher. Zuletzt, weil es den Vault ändert; „Rückgängig“ stellt ihn für
   // das zweite Bild wieder her.
-  await openFile('Projekte/Pilzzucht auf dem Balkon.md');
+  await openFile(texts.project);
+  const renamedFile = page.locator(`.mod-left-split .nav-file-title[data-path="${texts.renamed}"]`);
   const notices = page.locator('.notice-container .notice');
   for (const mode of ['dunkel', 'hell']) {
     await theme(mode);
-    await page.locator('.mod-left-split .nav-file-title[data-path="Wissen/Myzel.md"]').click({
+    await renamedFile.click({
       button: 'right',
     });
-    await page.locator('.menu .menu-item', { hasText: 'Umbenennen' }).click();
-    await page.keyboard.type('Pilzgeflecht');
+    await page.locator('.menu .menu-item', { hasText: texts.rename }).click();
+    await page.keyboard.type(texts.newName);
     await page.keyboard.press('Enter');
-    const notice = notices.filter({ hasText: 'umbenannt' });
+    const notice = notices.filter({ hasText: texts.renamedNotice });
     await notice.waitFor();
-    await page.locator('.cm-content:visible', { hasText: 'Pilzgeflecht' }).first().waitFor();
+    await page.locator('.cm-content:visible', { hasText: texts.newName }).first().waitFor();
     await page.mouse.move(WIDTH / 2, HEIGHT - 8);
     await shot(`umbenennen-${mode}`);
-    await notice.getByRole('button', { name: 'Rückgängig' }).click();
-    await page.locator('.mod-left-split .nav-file-title[data-path="Wissen/Myzel.md"]').waitFor();
+    await notice.getByRole('button', { name: texts.undo }).click();
+    await renamedFile.waitFor();
     // Hinweise verschwinden erst nach Sekunden; für das nächste Bild weg damit.
     await page.evaluate(() => document.querySelectorAll('.notice').forEach((el) => el.remove()));
   }

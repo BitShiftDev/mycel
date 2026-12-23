@@ -27,7 +27,7 @@ export interface MaterialName {
 const MAX_LESSON_NUMBER = 40;
 
 const KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
-  ['summary', /zusammenfassung|summary/i],
+  ['summary', /zusammenfassung|summary|summaries/i],
   ['exercise', /[üu]e?bung|aufgabe|arbeitsbl[aä]tt|exercise|worksheet|tutorium|l(?:ö|oe)sung/i],
   ['script', /skript|script|folien|slides/i],
   ['notes', /mitschrift|notizen|notes/i],

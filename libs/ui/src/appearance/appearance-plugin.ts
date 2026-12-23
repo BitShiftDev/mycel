@@ -1,8 +1,10 @@
 import { t } from '@mycel/i18n';
-import { AppearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
+import { AppearanceSettingTab, LanguageRow, MascotSetting, showNotice } from '@mycel/api-v2';
+import { LANGUAGE_CHANNELS, type IpcInvoke, type LanguageState } from '@mycel/core';
 import { offerNewDesign } from './design-offer';
+import { VAULT_BRIDGE } from '../session/vault-bridge';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
-import type { NoticeHandle, Workbench } from '@mycel/api-v2';
+import type { LanguageControl, NoticeHandle, Workbench } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 
 /** IDs wie die gleichnamigen Befehle, die Plugins per `executeCommandById` aufrufen. */
@@ -20,6 +22,14 @@ function report(action: Promise<void>): void {
   );
 }
 
+function languageControl(invoke: IpcInvoke): LanguageControl {
+  return {
+    status: async () => (await invoke(LANGUAGE_CHANNELS.status)) as LanguageState,
+    choose: async (choice) => (await invoke(LANGUAGE_CHANNELS.choose, choice)) as LanguageState,
+    restart: async () => void (await invoke(LANGUAGE_CHANNELS.restart)),
+  };
+}
+
 /** Gesetzt in `load`; das Angebot kommt erst, wenn die Oberfläche steht. */
 let current: Workbench | null = null;
 let offer: NoticeHandle | null = null;
@@ -32,8 +42,9 @@ let offer: NoticeHandle | null = null;
  */
 export const appearancePlugin: CorePlugin = {
   id: 'appearance',
-  load({ workbench, disposables }) {
+  load({ workbench, disposables, injector }) {
     const { appearance } = workbench;
+    const bridge = injector.get(VAULT_BRIDGE);
     current = workbench;
     disposables.add(() => {
       offer?.hide();
@@ -65,6 +76,7 @@ export const appearancePlugin: CorePlugin = {
               duration: UNDO_DURATION_MS,
               action: { label: t('app.undo'), run: () => report(undo()) },
             }),
+          bridge ? new LanguageRow(languageControl(bridge.invoke)) : null,
         ),
       ),
     );

@@ -20,6 +20,11 @@ export const appearance = {
   fontCodeHint: 'Codeblöcke und Inline-Code',
   title: 'Darstellung',
   themeDeleted: 'Farbtheme „{{name}}“ gelöscht.',
+  language: 'Sprache / Language',
+  languageHint:
+    'Gilt für alle Vaults auf diesem Gerät. Für die Rechtschreibprüfung wählst du Sprachen in ihrem eigenen Tab.',
+  languageAfterRestart: 'Mycel startet beim nächsten Mal auf {{language}}.',
+  restart: 'Jetzt neu starten',
   design: 'Oberfläche',
   designFromTheme: 'Farben und Schriften kommen gerade vom gewählten Theme.',
   designHint:

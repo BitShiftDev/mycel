@@ -3,7 +3,13 @@ export const LANGUAGES = ['de', 'en'] as const;
 
 export type Language = (typeof LANGUAGES)[number];
 
-/** Gilt, solange die Sprachwahl nicht freigeschaltet ist und nichts anderes angegeben wurde. */
+/** Jede Sprache in sich selbst, damit man die eigene auch in einer fremden Oberfläche findet. */
+export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
+  de: 'Deutsch',
+  en: 'English',
+};
+
+/** Gilt, wenn niemand eine Sprache angibt, etwa in Tests; die Wahl des Nutzers kennt der Main-Prozess. */
 export const DEFAULT_LANGUAGE: Language = 'de';
 
 /** Macht aus einer Angabe wie `en`, `EN` oder `en-GB` eine Sprache; `null`, wenn es sie nicht gibt. */

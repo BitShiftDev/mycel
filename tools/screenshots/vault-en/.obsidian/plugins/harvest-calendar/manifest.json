@@ -1,0 +1,9 @@
+{
+  "id": "harvest-calendar",
+  "name": "Harvest Calendar",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Sample plugin for the pictures in the Mycel docs: shows the last harvest from the journal.",
+  "author": "Mycel",
+  "isDesktopOnly": false
+}

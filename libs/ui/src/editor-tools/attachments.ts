@@ -32,7 +32,7 @@ export function installAttachments(context: CorePluginContext): void {
   /** Beispiel aus der offenen Notiz, damit man sieht, was die Platzhalter ergeben. */
   const preview = (value: string): string => {
     const setting = value || attachmentFolderSetting(config);
-    const path = workbench.activeEditor.view?.file?.path ?? '1. Semester/Mathe/Notiz.md';
+    const path = workbench.activeEditor.view?.file?.path ?? t('attachments.exampleNote');
     return t('attachments.preview', {
       folder: attachmentFolder(setting, path) || t('attachments.vaultRoot'),
       path,

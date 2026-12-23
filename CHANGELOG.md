@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Sprache
+
+- Mycel gibt es auf Englisch: Unter „Einstellungen → Darstellung“ stehen „Wie das System“, „Deutsch“
+  und „English“. Die Wahl gilt für alle Vaults auf dem Gerät, nach einem Neustart, den Mycel per Knopf
+  anbietet. Neue Installationen folgen dem System; ist dessen Sprache nicht dabei, gilt Englisch. Wer
+  Mycel schon nutzt, bleibt bei Deutsch. Die Rechtschreibprüfung behält ihre eigenen Sprachen.
+- Was im Vault steht, bleibt beim Wechsel der Sprache unverändert. Mycel liest „Termine“ und
+  „Sessions“, `klausur` und `exam` oder „Eingang“ und „Inbox“ immer in beiden Sprachen und schreibt
+  in der weiter, die schon da ist.
+- Die README ist englisch, die deutsche Fassung steht in [README.de.md](README.de.md).
+
 ### Lernen
 
 - „Heute“ zeigt in der neuen Oberfläche, was der Lernplan für den Tag vorsieht, mit Dauer und
@@ -96,6 +107,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ### Behoben
 
+- Einstellungen im schmalen Fenster: Breite Bedienelemente rutschen unter die Beschreibung, statt sie
+  zu überdecken, etwa bei den Tastenkürzeln und unter „Über Mycel“.
 - Treffer in PDFs mit Formeln zeigen keine Kästchen mehr für Zeichen, die keine Schrift kennt.
 - Neue Oberfläche: Tooltips sind im hellen Modus wieder lesbar, ebenso die Schrift auf der roten
   Fehlerleiste.
@@ -310,7 +323,7 @@ von Hand.
 ## [0.1.0-beta.1] – 2026-12-20
 
 Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Windows und macOS
-übergehst, steht in der [README](README.md#installieren).
+übergehst, steht in der [README](README.de.md#installieren).
 
 ### Schreiben und Lesen
 
@@ -383,7 +396,7 @@ Die erste öffentliche Beta. Sie ist nicht signiert; wie du die Warnung von Wind
 
 ### Bekannt
 
-Die Einschränkungen stehen in der [README](README.md#bekannte-einschränkungen): nur deutsche
+Die Einschränkungen stehen in der [README](README.de.md#bekannte-einschränkungen): nur deutsche
 Oberfläche, neun der 100 getesteten Plugins bestehen den Test nicht, Bases ohne Bearbeiten und ohne
 Plugin-Schnittstelle, Rechtschreibprüfung nur im Editor der Notizen und nur unter Linux
 ausprobiert, Messungen mit 10.000 Notizen nur unter Linux.

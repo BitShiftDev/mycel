@@ -222,6 +222,23 @@ input[type='search']::-webkit-search-cancel-button {
   gap: 8px;
 }
 
+/* Schmales Fenster: Breite Bedienelemente rutschen unter die Beschreibung, statt sie zu überdecken. */
+@media (max-width: 900px) {
+  .setting-item {
+    flex-wrap: wrap;
+  }
+
+  .setting-item-info {
+    flex-basis: 160px;
+  }
+
+  .setting-item-control {
+    flex-wrap: wrap;
+    max-width: 100%;
+    margin-left: auto;
+  }
+}
+
 .setting-item-heading {
   margin-top: 16px;
   padding-bottom: 6px;
@@ -700,6 +717,8 @@ input[type='search']::-webkit-search-cancel-button {
 .mycel-about-value {
   color: var(--text-muted);
   font-family: var(--font-monospace);
+  text-align: right;
+  overflow-wrap: anywhere;
   user-select: text;
 }
 

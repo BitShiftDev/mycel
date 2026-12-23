@@ -4,6 +4,7 @@ export const attachments = {
   noteClosed:
     '„{{path}}“ liegt im Vault, steht aber nicht in der Notiz, weil sie inzwischen zu ist.',
   preview: '{{folder}} (für „{{path}}“)',
+  exampleNote: '1. Semester/Mathe/Notiz.md',
   vaultRoot: 'Stamm des Vaults',
   title: 'Anhänge',
   folder: 'Ordner für Anhänge',

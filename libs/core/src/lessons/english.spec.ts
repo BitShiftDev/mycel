@@ -89,6 +89,7 @@ describe('Dateinamen auf Englisch', () => {
     ['Exercises/Worksheet 2.pdf', 'exercise', 2],
     ['Notes 7 Spores.md', 'notes', 7],
     ['Summary 4 Spores.md', 'summary', 4],
+    ['Summaries/Mycology_04_Spores.md', 'summary', 4],
   ])('liest Art und Nummer aus „%s“', (path, kind, number) => {
     expect(readMaterialName(file(path))).toMatchObject({ kind, number });
   });
