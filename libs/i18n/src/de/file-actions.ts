@@ -8,6 +8,7 @@ export const fileActions = {
   nameHidden: 'Namen mit „.“ am Anfang blendet der Vault aus; beginne mit einem anderen Zeichen.',
   nameEnd: 'Der Name darf nicht mit „.“ oder Leerzeichen enden.',
   nameForbidden: '„{{character}}“ ist in Namen nicht erlaubt.',
+  nameReserved: '„{{name}}“ ist unter Windows für ein Gerät reserviert; wähle einen anderen Namen.',
   nameTooLong: 'Der Name ist zu lang.',
   folderExists: 'Im Ordner gibt es schon einen Ordner „{{name}}“.',
   fileExists: 'Im Ordner gibt es schon eine Datei „{{name}}“.',

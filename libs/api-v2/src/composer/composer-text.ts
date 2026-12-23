@@ -1,4 +1,4 @@
-import { parseLinktext, stripHeading, type CachedMetadata } from '@mycel/core';
+import { isReservedName, parseLinktext, stripHeading, type CachedMetadata } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import { extractMetadata, getFrontMatterInfo, updateFrontMatter } from '@mycel/markdown';
 import { mergeTemplateProperties, prepareTemplate } from '../templates/note-template';
@@ -208,5 +208,7 @@ export function noteNameProblem(name: string): string | null {
   if (parts.some((part) => part.trim() === '')) return t('noteComposer.nameIncomplete');
   if (parts.some((part) => part.startsWith('.'))) return t('noteComposer.nameHidden');
   const found = parts.map((part) => FORBIDDEN.exec(part)?.[0]).find((char) => char !== undefined);
-  return found ? t('fileActions.nameForbidden', { character: found }) : null;
+  if (found) return t('fileActions.nameForbidden', { character: found });
+  const reserved = parts.find(isReservedName);
+  return reserved === undefined ? null : t('fileActions.nameReserved', { name: reserved.trim() });
 }

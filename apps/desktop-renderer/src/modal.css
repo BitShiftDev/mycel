@@ -385,3 +385,17 @@
 .mycel-text-dialog input[type='text']:focus-visible {
   outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
 }
+
+.mycel-text-dialog input[aria-invalid] {
+  border-color: var(--text-error);
+}
+
+.mycel-text-dialog-problem {
+  margin: 6px 0 0;
+  color: var(--text-error);
+  font-size: 0.8125rem;
+
+  &:empty {
+    display: none;
+  }
+}

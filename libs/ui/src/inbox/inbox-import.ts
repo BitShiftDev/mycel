@@ -1,6 +1,6 @@
 import { availableChildPath, type VaultChanges } from '@mycel/api-v2';
 import { newVaultWords } from '@mycel/i18n';
-import type { Vault } from '@mycel/core';
+import { avoidReservedName, type Vault } from '@mycel/core';
 import { findInboxFolder } from './inbox-folder';
 
 /** In Dateinamen auf einem der Systeme nicht erlaubt; macOS und Linux lassen einiges davon zu. */
@@ -16,7 +16,7 @@ export function nameInVault(name: string): { readonly base: string; readonly suf
   if (suffix.toLowerCase() === '.md') base = base.replace(FORBIDDEN_IN_NOTES, '-');
   // Mit einem Punkt am Anfang bliebe die Datei im Vault unsichtbar.
   base = base.replace(/^[.\s]+|[.\s]+$/g, '');
-  return { base: base === '' ? newVaultWords().file : base, suffix };
+  return { base: base === '' ? newVaultWords().file : avoidReservedName(base), suffix };
 }
 
 export interface ImportResult {

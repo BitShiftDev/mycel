@@ -10,6 +10,7 @@ export const fileActions: TranslationOf<typeof de>['fileActions'] = {
   nameHidden: 'The vault hides names that start with “.”; start with a different character.',
   nameEnd: 'The name must not end with “.” or a space.',
   nameForbidden: '“{{character}}” is not allowed in names.',
+  nameReserved: 'Windows reserves “{{name}}” for a device; choose a different name.',
   nameTooLong: 'The name is too long.',
   folderExists: 'This folder already contains a folder “{{name}}”.',
   fileExists: 'This folder already contains a file “{{name}}”.',
