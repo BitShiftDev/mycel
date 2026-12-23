@@ -25,6 +25,7 @@ export { mathBlockChange, ruleChange } from './insert-block';
 export { isProseAt } from './is-prose';
 export { headingChange, listChange, quoteChange, type ListFormat } from './line-format';
 export { searchPanel } from './search-panel';
+export { isBlockSnippet, isSnippetSet, snippetChange, type SnippetText } from './snippet';
 export { trackDrag, type Drag } from '../table/table-drag';
 export { enterText } from '../editor/text-start';
 export {

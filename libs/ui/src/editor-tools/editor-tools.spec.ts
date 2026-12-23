@@ -603,6 +603,93 @@ describe('Formatierungsleiste', () => {
       tab.hide();
     });
 
+    describe('mit eigenen Knöpfen', () => {
+      const saveOwn = (...entries: object[]) => save({ entries });
+      const snippet = (name: string, before: string, after: string) => ({
+        id: `mycel-snippet:${name}`,
+        snippet: { name, icon: 'star', before, after },
+      });
+
+      it('setzt einen Baustein und nimmt ihn zurück', async () => {
+        saveOwn(snippet('Taste', '<kbd>', '</kbd>'));
+        const { cm, content, workbench } = await setup('Strg');
+        cm.dispatch({ selection: { anchor: 0, head: 4 } });
+        click(button('Taste'));
+        expect(content()).toBe('<kbd>Strg</kbd>');
+        expect(button('Taste').getAttribute('aria-pressed')).toBe('true');
+        // Auch als Befehl, für ein eigenes Tastenkürzel.
+        workbench.commands.execute('mycel-snippet:Taste');
+        expect(content()).toBe('Strg');
+        expect(button('Taste').getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('sperrt Befehle und mehrzeilige Bausteine in Zellen, in Formeln aber nichts', async () => {
+        saveOwn(
+          { id: 'app:x', command: { name: 'X' } },
+          snippet('Kasten', '> [!note]\n> ', ''),
+          snippet('Bruch', '\\frac{', '}{}'),
+        );
+        const text = 'Text\n\n| Name |\n| ---- |\n| Ada  |\n\n$$\ny\n$$\n';
+        const { cm, content, workbench } = await setup(text);
+        workbench.commands.register({ id: 'app:x', name: 'X', run: () => undefined });
+        cm.dispatch({ selection: { anchor: text.indexOf('y'), head: text.indexOf('y') + 1 } });
+        expect(isDisabled('Kasten')).toBe(false);
+        expect(isDisabled('X')).toBe(false);
+        click(button('Bruch'));
+        expect(content()).toContain('$$\n\\frac{y}{}\n$$');
+        const find = () => cm.dom.querySelector<HTMLTextAreaElement>('textarea[data-row="1"]');
+        await vi.waitFor(() => expect(find()).not.toBeNull());
+        const cell = find()!;
+        cell.closest<HTMLElement>('.table-cell')!.click();
+        cell.setSelectionRange(0, 3);
+        cell.dispatchEvent(new Event('selectionchange', { bubbles: true }));
+        expect(isDisabled('Kasten')).toBe(true);
+        expect(isDisabled('X')).toBe(true);
+        click(button('Bruch'));
+        expect(cell.value).toBe('\\frac{Ada}{}');
+      });
+
+      it('sperrt Bausteine in den Eigenschaften', async () => {
+        saveOwn(snippet('Taste', '<kbd>', '</kbd>'));
+        const { cm } = await setup('---\nart: Pilz\n---\nWort');
+        cm.dispatch({ selection: { anchor: 6 } });
+        expect(isDisabled('Taste')).toBe(true);
+      });
+
+      it('zeigt Befehle von Plugins, sobald es sie gibt', async () => {
+        saveOwn(
+          { id: 'editor:toggle-bold' },
+          { id: 'separator' },
+          { id: 'plugin:x', command: { name: 'Alt', icon: 'bell' } },
+        );
+        const { workbench, content, cm } = await setup('---\nart: Pilz\n---\nWort');
+        expect(labels()).toEqual(['Fett']);
+        expect(bar().querySelector('[role="separator"]')).toBeNull();
+        let isEnabled = true;
+        const registration = workbench.commands.register({
+          id: 'plugin:x',
+          name: 'Einfügen',
+          isEnabled: () => isEnabled,
+          run: () => cm.dispatch(cm.state.replaceSelection('Neu ')),
+        });
+        expect(labels()).toEqual(['Fett', 'Einfügen']);
+        const before = bar();
+        workbench.commands.register({ id: 'plugin:y', name: 'Y', run: () => undefined });
+        expect(bar()).toBe(before);
+        // Nach dem Öffnen steht der Cursor noch vor den Eigenschaften.
+        cm.dispatch({ selection: { anchor: 0 } });
+        click(button('Einfügen'));
+        expect(content()).toBe('---\nart: Pilz\n---\nNeu Wort');
+        isEnabled = false;
+        click(button('Einfügen'));
+        expect(document.querySelector('.notice')?.textContent).toContain(
+          '„Einfügen“ geht hier gerade nicht.',
+        );
+        registration.dispose();
+        expect(labels()).toEqual(['Fett']);
+      });
+    });
+
     it('schwebt, solange im Text etwas markiert ist', async () => {
       save({ position: 'floating' });
       const { cm, content, press } = await setup('Wort und `Code`');

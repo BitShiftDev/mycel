@@ -14,5 +14,6 @@ export const editor = {
   toolbarLink: 'Link',
   toolbarImage: 'Bild',
   toolbarFormula: 'Formel',
+  toolbarUnavailable: '„{{name}}“ geht hier gerade nicht.',
   notSaved: '„{{path}}“ ließ sich nicht speichern.',
 } as const;

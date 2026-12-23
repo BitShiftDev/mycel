@@ -109,6 +109,7 @@ export const templatesPlugin: CorePlugin = (() => {
         workbench.commands.register({
           id: INSERT_DATE_COMMAND,
           name: t('commands.insertDate'),
+          icon: 'calendar-days',
           isEnabled: () => activeEditor() !== null,
           run: () => insertNow('{{date}}'),
         }),
@@ -117,6 +118,7 @@ export const templatesPlugin: CorePlugin = (() => {
         workbench.commands.register({
           id: INSERT_TIME_COMMAND,
           name: t('commands.insertTime'),
+          icon: 'clock',
           isEnabled: () => activeEditor() !== null,
           run: () => insertNow('{{time}}'),
         }),

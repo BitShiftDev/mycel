@@ -16,5 +16,6 @@ export const editor: TranslationOf<typeof de>['editor'] = {
   toolbarLink: 'Link',
   toolbarImage: 'Image',
   toolbarFormula: 'Formula',
+  toolbarUnavailable: '“{{name}}” cannot be used here right now.',
   notSaved: '“{{path}}” could not be saved.',
 };

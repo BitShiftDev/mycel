@@ -42,14 +42,23 @@ export class CommandRegistry {
   private custom: ReadonlyMap<string, readonly Hotkey[]> = new Map();
   private readonly addedDefaults = new Map<string, readonly Hotkey[]>();
   private readonly hotkeyChanges = new Emitter<void>();
+  private readonly changes = new Emitter<void>();
 
   /** Registriert einen Befehl. `dispose()` auf dem Ergebnis meldet ihn wieder ab. */
   register(command: CommandDefinition): Disposable {
     if (this.commands.has(command.id)) throw new DuplicateCommandError(command.id);
     this.commands.set(command.id, command);
+    this.changes.emit();
     return toDisposable(() => {
-      if (this.commands.get(command.id) === command) this.commands.delete(command.id);
+      if (this.commands.get(command.id) !== command) return;
+      this.commands.delete(command.id);
+      this.changes.emit();
     });
+  }
+
+  /** Meldet jeden Befehl, der dazukommt oder wegfällt, etwa mit seinem Plugin. */
+  onChange(listener: () => void): Unsubscribe {
+    return this.changes.on(listener);
   }
 
   get(id: string): CommandDefinition | undefined {

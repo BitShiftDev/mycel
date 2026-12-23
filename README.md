@@ -146,7 +146,8 @@ cursor is inside. Wrapped list items are indented neatly.
 - **Formatting toolbar** above the note: bold, headings, lists, quotes, links, images, tables and
   formulas with a click, in table cells too. Whatever applies at the cursor is highlighted. Choose
   its buttons, order and position under Settings → Formatting toolbar; it can also float at the
-  selected text.
+  selected text. You can add your own buttons: commands, including those of plugins, and snippets
+  that put your text before and after the selection.
 - **Suggestions as you type:** <kbd>[[</kbd> offers notes and their headings, <kbd>#</kbd> the tags
   of the vault.
 - **Images** can be pasted from the clipboard or dragged into the note. You set the folder for them
@@ -364,15 +365,15 @@ value.
 Notes, search and index stay on your computer, unless you sync the vault to your own Git repository.
 Other than that, Mycel sends nothing about you or your vault. It only connects in these cases:
 
-| Reason | Destination | When | Turn off |
-| --- | --- | --- | --- |
-| Notice about new versions | public release list on GitHub and, for a new version, its update file | on startup, at most once a day | Settings → About Mycel |
-| Downloading a new version (Windows and AppImage on Linux) | release on GitHub | only when you click | – |
-| Dictionary for the spell checker (Windows, Linux) | Google’s server, through Chromium | once per language, the first one on the very first start | Settings → Spelling |
-| Connecting a vault | the address you enter; GitHub for signing in | only when you click; Mycel renews a GitHub sign-in while syncing | – |
-| Syncing a vault | the Git repository set as the remote in the vault | when you click; if you turn it on for the vault, also on opening, in pauses while writing, when you return to the window, otherwise about every half hour, and before quitting | Settings → Sync, off at first |
-| Installing a plugin or checking for updates | public GitHub API | only when you click | – |
-| Community plugins | whatever the plugin itself requests | if you trust the vault | restricted mode |
+| Reason                                                    | Destination                                                           | When                                                                                                                                                                           | Turn off                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| Notice about new versions                                 | public release list on GitHub and, for a new version, its update file | on startup, at most once a day                                                                                                                                                 | Settings → About Mycel        |
+| Downloading a new version (Windows and AppImage on Linux) | release on GitHub                                                     | only when you click                                                                                                                                                            | –                             |
+| Dictionary for the spell checker (Windows, Linux)         | Google’s server, through Chromium                                     | once per language, the first one on the very first start                                                                                                                       | Settings → Spelling           |
+| Connecting a vault                                        | the address you enter; GitHub for signing in                          | only when you click; Mycel renews a GitHub sign-in while syncing                                                                                                               | –                             |
+| Syncing a vault                                           | the Git repository set as the remote in the vault                     | when you click; if you turn it on for the vault, also on opening, in pauses while writing, when you return to the window, otherwise about every half hour, and before quitting | Settings → Sync, off at first |
+| Installing a plugin or checking for updates               | public GitHub API                                                     | only when you click                                                                                                                                                            | –                             |
+| Community plugins                                         | whatever the plugin itself requests                                   | if you trust the vault                                                                                                                                                         | restricted mode               |
 
 The notice about new versions works without signing in. The small update file lists the version and
 checksums and is signed with a key that is not stored on GitHub. If the signature is wrong, Mycel does
@@ -385,11 +386,11 @@ On macOS the system does the checking, and Mycel downloads nothing.
 The packages are on the [releases page](https://github.com/BitShiftDev/mycel/releases). Pick the file
 for your system:
 
-| System | File | Note |
-| --- | --- | --- |
-| Windows (x64) | `Mycel-Setup-<version>-x64.exe` | Installs per user, without administrator rights; you choose the folder. |
-| macOS (Apple Silicon, Intel) | `Mycel-<version>-arm64.dmg`, `Mycel-<version>-x64.dmg` | Drag the app from the image to “Applications”. |
-| Linux (x64, arm64) | `Mycel-<version>-x86_64.AppImage`, `Mycel-<version>-arm64.AppImage` | Make it executable (`chmod +x`) and start it. If `libfuse2` is missing, install it or start with `--appimage-extract-and-run`. |
+| System                       | File                                                                | Note                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Windows (x64)                | `Mycel-Setup-<version>-x64.exe`                                     | Installs per user, without administrator rights; you choose the folder.                                                        |
+| macOS (Apple Silicon, Intel) | `Mycel-<version>-arm64.dmg`, `Mycel-<version>-x64.dmg`              | Drag the app from the image to “Applications”.                                                                                 |
+| Linux (x64, arm64)           | `Mycel-<version>-x86_64.AppImage`, `Mycel-<version>-arm64.AppImage` | Make it executable (`chmod +x`) and start it. If `libfuse2` is missing, install it or start with `--appimage-extract-and-run`. |
 
 During the beta, the packages have **no certificate from Microsoft or Apple**. That is why a warning
 appears on the first start:
@@ -480,12 +481,12 @@ the folders themselves are not touched.
 
 ### What Mycel writes to your vault
 
-| Place | What Mycel writes there |
-| --- | --- |
-| Notes and files | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash. |
-| `.mycel/` | All of its own settings and state (appearance, profile, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes. |
-| `.obsidian/` | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings. |
-| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer. |
+| Place                                | What Mycel writes there                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Notes and files                      | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash. |
+| `.mycel/`                            | All of its own settings and state (appearance, profile, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes.                                                                                                                                                                                                                                                             |
+| `.obsidian/`                         | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings.                                                                                                                                                                                                                                                                                        |
+| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer.                                                                                                                                            |
 
 **Make a backup before you open an important vault for the first time** (copy the folder or put it
 under version control). That goes for any new software that rewrites files, and especially for a beta.
@@ -556,16 +557,16 @@ every plugin starts in its own test vault, opens its views and is unloaded again
 all 100 load. Without internet, **84** pass, another 12 only fail because of the test environment
 (internet, additional program, setup), and 4 because of individual views.
 
-| Phase | Content | Status |
-| --- | --- | --- |
-| P0 | Foundation, plugin loader, corpus analysis of the top 100 plugins | ✅ done |
-| P1 | Editor with live preview, workspace with tabs and splits, file tree | ✅ done |
-| P2 | Wiki links, metadata index, backlinks, full-text search, command palette, reading view | ✅ done |
-| P3 | Public plugin API, settings, themes and CSS snippets | ✅ done |
-| P4 | Properties, daily notes, templates, graph, canvas, PDF, math, diagrams | ✅ done |
-| Gate | **ready for everyday use:** window frame, usability, file management, polish | ✅ done |
-| P5 | Compatibility with internal interfaces, Bases, manual test of the top 20 | 🔨 in progress |
-| P6 | Sync (through Git, with setup in the app, is available), publishing, CLI, mobile | ⏳ later |
+| Phase | Content                                                                                | Status         |
+| ----- | -------------------------------------------------------------------------------------- | -------------- |
+| P0    | Foundation, plugin loader, corpus analysis of the top 100 plugins                      | ✅ done        |
+| P1    | Editor with live preview, workspace with tabs and splits, file tree                    | ✅ done        |
+| P2    | Wiki links, metadata index, backlinks, full-text search, command palette, reading view | ✅ done        |
+| P3    | Public plugin API, settings, themes and CSS snippets                                   | ✅ done        |
+| P4    | Properties, daily notes, templates, graph, canvas, PDF, math, diagrams                 | ✅ done        |
+| Gate  | **ready for everyday use:** window frame, usability, file management, polish           | ✅ done        |
+| P5    | Compatibility with internal interfaces, Bases, manual test of the top 20               | 🔨 in progress |
+| P6    | Sync (through Git, with setup in the app, is available), publishing, CLI, mobile       | ⏳ later       |
 
 The beta is the first version to download. Version 1.0 is reached when 85% of the 100 most downloaded
 plugins pass the test and the top 20 have been checked by hand. What changes between versions is in the

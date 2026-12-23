@@ -1,10 +1,23 @@
-import type { CommandRegistry, MarkdownView, Workspace } from '@mycel/api-v2';
-import { formatToolbar, type ToolbarItem, type ToolbarRule } from '@mycel/api-v2/editor-tools';
+import type { CommandRegistry, Disposable, MarkdownView, Workspace } from '@mycel/api-v2';
+import {
+  formatToolbar,
+  isBlockSnippet,
+  isSnippetSet,
+  snippetChange,
+  type ToolbarItem,
+  type ToolbarRule,
+} from '@mycel/api-v2/editor-tools';
 import type { Extension } from '@codemirror/state';
 import { t } from '@mycel/i18n';
 import type { CorePluginContext } from '../session/core-plugin';
-import { FORMAT_COMMANDS } from './format-commands';
-import { SEPARATOR, visibleIds, type ToolbarSettingsStore } from './toolbar-settings';
+import { FORMAT_COMMANDS, registerEditorCommand } from './format-commands';
+import {
+  SEPARATOR,
+  visibleEntries,
+  type Snippet,
+  type ToolbarEntry,
+  type ToolbarSettingsStore,
+} from './toolbar-settings';
 
 const TABLE = 'editor:insert-table';
 
@@ -32,8 +45,14 @@ const MENUS: Readonly<Record<string, Exclude<ToolbarItem, 'separator' | { comman
   },
 };
 
-function itemOf(id: string): ToolbarItem {
-  return id === SEPARATOR ? id : (MENUS[id] ?? { command: id });
+function itemOf({ id, command }: ToolbarEntry): ToolbarItem {
+  if (id === SEPARATOR) return id;
+  return MENUS[id] ?? { command: id, ...(command?.icon ? { icon: command.icon } : {}) };
+}
+
+/** Ob es den Knopf im offenen Vault gibt; Befehle von Plugins kommen und gehen mit ihnen. */
+export function isAvailable({ id }: ToolbarEntry, commands: CommandRegistry): boolean {
+  return id === SEPARATOR || id in MENUS || commands.get(id) !== undefined;
 }
 
 /** Wie ein Knopf in den Einstellungen heißt und aussieht. */
@@ -43,12 +62,18 @@ export interface ButtonLook {
   readonly hasMenu: boolean;
 }
 
-/** `null`, wenn es den Befehl hinter dem Knopf nicht gibt. */
-export function describeButton(id: string, commands: CommandRegistry): ButtonLook | null {
+export function describeButton(
+  { id, command: chosen, snippet }: ToolbarEntry,
+  commands: CommandRegistry,
+): ButtonLook {
   const menu = MENUS[id];
   if (menu) return { name: menu.label, icon: menu.icon, hasMenu: true };
   const command = commands.get(id);
-  return command ? { name: command.name, icon: command.icon ?? 'square', hasMenu: false } : null;
+  return {
+    name: snippet?.name ?? command?.name ?? chosen?.name ?? id,
+    icon: snippet?.icon ?? chosen?.icon ?? command?.icon ?? 'square',
+    hasMenu: false,
+  };
 }
 
 const RULES: ReadonlyMap<string, ToolbarRule> = new Map<string, ToolbarRule>([
@@ -56,28 +81,83 @@ const RULES: ReadonlyMap<string, ToolbarRule> = new Map<string, ToolbarRule>([
   [TABLE, { isBlock: true }],
 ]);
 
+/** Ein Baustein kann auch LaTeX oder Quelltext sein, deshalb geht er in Formeln und Code. */
+function ruleOf(snippet: Snippet): ToolbarRule {
+  return {
+    isBlock: isBlockSnippet(snippet),
+    worksInCode: true,
+    // Mit nur einer Seite fügt er jedes Mal ein und ist nie gedrückt.
+    ...(snippet.before && snippet.after
+      ? { isActive: (_status, state) => isSnippetSet(state, snippet) }
+      : {}),
+  };
+}
+
+/** Hält für jeden Baustein aus den Einstellungen einen Befehl angemeldet, auch für ausgeblendete. */
+function syncSnippetCommands(
+  context: CorePluginContext,
+  workspace: Workspace,
+  store: ToolbarSettingsStore,
+): void {
+  const { disposables } = context;
+  const registered = new Map<string, { snippet: Snippet; registration: Disposable }>();
+  const sync = () => {
+    const wanted = new Map(
+      store.settings.entries.flatMap(({ id, snippet }) =>
+        snippet ? [[id, snippet] as const] : [],
+      ),
+    );
+    for (const [id, { snippet, registration }] of registered) {
+      if (wanted.get(id) === snippet) continue;
+      registration.dispose();
+      registered.delete(id);
+    }
+    for (const [id, snippet] of wanted) {
+      if (registered.has(id)) continue;
+      const registration = registerEditorCommand(context, workspace, {
+        id,
+        name: snippet.name,
+        icon: snippet.icon,
+        isBlock: isBlockSnippet(snippet),
+        change: (state) => snippetChange(state, snippet),
+      });
+      registered.set(id, { snippet, registration });
+    }
+  };
+  sync();
+  disposables.add(store.onChange(sync));
+  disposables.add(() => {
+    for (const { registration } of registered.values()) registration.dispose();
+  });
+}
+
 /**
  * Die Formatierungsleiste für jede Notiz, so wie sie eingestellt ist; die Befehle dahinter müssen
  * schon angemeldet sein.
  */
 export function installFormatToolbar(
-  { workbench, disposables }: CorePluginContext,
+  context: CorePluginContext,
   workspace: Workspace,
   store: ToolbarSettingsStore,
 ): void {
+  const { workbench, disposables } = context;
   const { commands, icons, editorExtensions } = workbench;
+  syncSnippetCommands(context, workspace, store);
   // Jede Anmeldung baut die Erweiterungen aller Notizen neu; dieselbe behält ihre Leiste.
   let known = new WeakMap<MarkdownView, Extension>();
   const build = (view: MarkdownView): Extension => {
     const { isEnabled, position, entries } = store.settings;
-    const ids = visibleIds(entries);
-    if (!isEnabled || ids.length === 0) return [];
+    const shown = visibleEntries(entries.filter((entry) => isAvailable(entry, commands)));
+    if (!isEnabled || shown.length === 0) return [];
     return formatToolbar(view, {
       position,
       commands,
       icons,
-      items: ids.map(itemOf),
-      rules: RULES,
+      items: shown.map(itemOf),
+      rules: new Map([
+        ...RULES,
+        ...shown.flatMap(({ id, snippet }) => (snippet ? [[id, ruleOf(snippet)] as const] : [])),
+      ]),
       activate: ({ leaf }) => workspace.setActiveLeaf(leaf),
     });
   };
@@ -88,10 +168,21 @@ export function installFormatToolbar(
       return extension;
     }),
   );
+  /** Die gewählten Befehle, die es gerade gibt; Plugins laden erst nach der Leiste. */
+  const chosenCommands = () =>
+    JSON.stringify(
+      store.settings.entries.map(({ id, command }) => command && commands.get(id)?.name),
+    );
+  let chosen = chosenCommands();
+  const rebuild = () => {
+    chosen = chosenCommands();
+    known = new WeakMap();
+    editorExtensions.refresh();
+  };
+  disposables.add(store.onChange(rebuild));
   disposables.add(
-    store.onChange(() => {
-      known = new WeakMap();
-      editorExtensions.refresh();
+    commands.onChange(() => {
+      if (chosenCommands() !== chosen) rebuild();
     }),
   );
 }

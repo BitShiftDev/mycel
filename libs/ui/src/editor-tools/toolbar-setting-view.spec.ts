@@ -1,17 +1,24 @@
 import { MemoryVaultAdapter, Workbench } from '@mycel/api-v2';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FORMAT_COMMANDS } from './format-commands';
 import { ToolbarSettingView } from './toolbar-setting-view';
-import { DEFAULT_TOOLBAR, SEPARATOR, SLIM_ENTRIES, ToolbarSettingsStore } from './toolbar-settings';
+import {
+  ALL_ENTRIES,
+  DEFAULT_TOOLBAR,
+  SEPARATOR,
+  SLIM_ENTRIES,
+  ToolbarSettingsStore,
+} from './toolbar-settings';
 
 let containerEl: HTMLElement;
 let store: ToolbarSettingsStore;
 let view: ToolbarSettingView;
+let workbench: Workbench;
 
 beforeEach(() => {
   containerEl = document.createElement('div');
   document.body.append(containerEl);
-  const workbench = new Workbench({
+  workbench = new Workbench({
     document,
     vault: new MemoryVaultAdapter({}),
     ribbonEl: document.createElement('div'),
@@ -128,6 +135,153 @@ describe('Tab „Formatierungsleiste“', () => {
     expect(store.settings).toEqual(DEFAULT_TOOLBAR);
     expect(labelled('Leiste anzeigen').getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(button('Zurücksetzen'));
+  });
+
+  describe('eigene Knöpfe', () => {
+    const dialog = () => document.querySelector<HTMLElement>('.mycel-button-dialog')!;
+    const field = (label: string) =>
+      [...dialog().querySelectorAll('label')]
+        .find((el) => el.firstElementChild?.textContent === label)!
+        .querySelector<HTMLInputElement>('input, textarea, select')!;
+    const fill = (label: string, value: string) => {
+      field(label).value = value;
+      field(label).dispatchEvent(new Event('input', { bubbles: true }));
+      field(label).dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const pick = (icon: string) =>
+      dialog().querySelector<HTMLInputElement>(`input[aria-label="${icon}"]`)!.click();
+    const submit = () => dialog().querySelector<HTMLElement>('.mod-cta')!.click();
+    const closed = () => vi.waitFor(() => expect(dialog()).toBeNull());
+    const last = () => store.settings.entries.at(-1)!;
+    const undo = () =>
+      [...document.querySelectorAll<HTMLElement>('.notice button')].at(-1)!.click();
+    const choose = async (query: string) => {
+      button('Befehl hinzufügen …').click();
+      const input = document.querySelector<HTMLInputElement>('.prompt-input')!;
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+      await vi.waitFor(() =>
+        expect(document.querySelector('.suggestion-title')?.textContent).toContain(query),
+      );
+      document.querySelector<HTMLElement>('.suggestion-item')!.click();
+    };
+
+    beforeEach(() => {
+      workbench.commands.register({
+        id: 'templates:insert-template',
+        name: 'Vorlage einfügen',
+        icon: 'file-text',
+        run: () => undefined,
+      });
+      workbench.commands.register({ id: 'plugin:x', name: 'Ohne Icon', run: () => undefined });
+    });
+
+    it('legt einen Befehl in die Leiste und entfernt ihn wieder', async () => {
+      await choose('Vorlage');
+      await vi.waitFor(() =>
+        expect(last()).toEqual({
+          id: 'templates:insert-template',
+          isHidden: false,
+          command: { name: 'Vorlage einfügen' },
+        }),
+      );
+      expect(rows().at(-1)!.contains(document.activeElement)).toBe(true);
+      expect(preview()).toMatch(/, Vorlage einfügen$/);
+      button('Befehl hinzufügen …').click();
+      await vi.waitFor(() =>
+        expect(document.querySelectorAll('.suggestion-title').length).toBeGreaterThan(0),
+      );
+      expect(document.querySelector('.prompt')?.textContent).not.toContain('Vorlage einfügen');
+      press('Escape');
+      document.querySelector<HTMLElement>('.modal-bg')?.click();
+      labelled('„Vorlage einfügen“ entfernen').click();
+      expect(store.settings).toEqual(DEFAULT_TOOLBAR);
+      undo();
+      expect(last().id).toBe('templates:insert-template');
+    });
+
+    it('fragt nach einem Symbol, wenn der Befehl keins hat, und ändert es', async () => {
+      await choose('Ohne Icon');
+      await vi.waitFor(() => expect(dialog()).not.toBeNull());
+      pick('Glocke');
+      submit();
+      await vi.waitFor(() => expect(last().command).toEqual({ name: 'Ohne Icon', icon: 'bell' }));
+      labelled('„Ohne Icon“ bearbeiten').click();
+      pick('Haus');
+      submit();
+      await vi.waitFor(() => expect(last().command?.icon).toBe('house'));
+      expect(document.activeElement).toBe(labelled('„Ohne Icon“ bearbeiten'));
+      await closed();
+    });
+
+    it('legt Bausteine an, mit Beispielen, und prüft die Angaben', async () => {
+      button('Baustein hinzufügen …').click();
+      submit();
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toMatch(/Namen/);
+      fill('Name', 'Taste');
+      submit();
+      expect(dialog().querySelector('[role="alert"]')?.textContent).toMatch(/vor oder hinter/);
+      fill('Text davor', '<kbd>');
+      fill('Text danach', '</kbd>');
+      expect(dialog().querySelector('pre')?.textContent).toBe('<kbd>markierter Text</kbd>');
+      submit();
+      await vi.waitFor(() =>
+        expect(last().snippet).toEqual({
+          name: 'Taste',
+          icon: 'star',
+          before: '<kbd>',
+          after: '</kbd>',
+        }),
+      );
+      const { id } = last();
+      labelled('„Taste“ bearbeiten').click();
+      fill('Name', 'Tasten');
+      submit();
+      await vi.waitFor(() => expect(names().at(-1)).toBe('Tasten'));
+      expect(last().id).toBe(id);
+
+      button('Baustein hinzufügen …').click();
+      fill('Beginnen mit', 'callout');
+      submit();
+      await vi.waitFor(() =>
+        expect(last().snippet).toEqual({
+          name: 'Hinweiskasten',
+          icon: 'info',
+          before: '> [!note] Hinweis\n> ',
+          after: '',
+        }),
+      );
+    });
+
+    it('bricht mit Escape ab, ohne etwas anzulegen', async () => {
+      button('Baustein hinzufügen …').click();
+      fill('Name', 'Taste');
+      dialog().parentElement!.querySelector<HTMLElement>('.modal-bg')!.click();
+      await closed();
+      expect(store.settings).toEqual(DEFAULT_TOOLBAR);
+    });
+
+    it('verliert sie nicht durch Vorlagen und Zurücksetzen', async () => {
+      await choose('Vorlage');
+      await vi.waitFor(() => expect(last().command).toBeDefined());
+      const own = last();
+      button('Schlank').click();
+      expect(store.settings.entries).toEqual([...SLIM_ENTRIES, own]);
+      labelled('„Vorlage einfügen“ anzeigen').click();
+      expect(last()).toEqual({ ...own, isHidden: true });
+      labelled('„Vorlage einfügen“ anzeigen').click();
+      button('Zurücksetzen').click();
+      expect(store.settings.entries).toEqual([...ALL_ENTRIES, { ...own, isHidden: true }]);
+    });
+
+    it('sagt, wenn es den Befehl in diesem Vault nicht gibt', () => {
+      const entry = { id: 'fehlt:x', isHidden: false, command: { name: 'Fehlt' } };
+      store.update({ entries: [...ALL_ENTRIES, entry] });
+      view.display();
+      expect(names().at(-1)).toBe('Fehlt');
+      expect(rows().at(-1)!.textContent).toContain('gibt es den Befehl gerade nicht');
+      expect(preview()).not.toContain('Fehlt');
+    });
   });
 
   it('sagt, wenn kein Knopf übrig ist', () => {

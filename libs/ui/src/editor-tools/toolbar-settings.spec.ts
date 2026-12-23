@@ -5,14 +5,17 @@ import {
   moveEntry,
   SEPARATOR,
   SLIM_ENTRIES,
+  snippetEntry,
   TOOLBAR_STORAGE_KEY,
   ToolbarSettingsStore,
-  visibleIds,
+  visibleEntries,
+  withOwnEntries,
   type ToolbarEntry,
 } from './toolbar-settings';
 
 const entry = (id: string, isHidden = false): ToolbarEntry => ({ id, isHidden });
 const ids = (entries: readonly ToolbarEntry[]) => entries.map(({ id }) => id);
+const visibleIds = (entries: readonly ToolbarEntry[]) => ids(visibleEntries(entries));
 
 function storage(raw?: string) {
   const data = new Map<string, string>(raw === undefined ? [] : [[TOOLBAR_STORAGE_KEY, raw]]);
@@ -24,7 +27,7 @@ function storage(raw?: string) {
   };
 }
 
-describe('visibleIds', () => {
+describe('visibleEntries', () => {
   it('lässt Ausgeblendetes weg und Trenner, die dann nichts mehr trennen', () => {
     expect(
       visibleIds([
@@ -63,7 +66,51 @@ describe('moveEntry', () => {
   });
 });
 
+const template: ToolbarEntry = {
+  id: 'templates:insert-template',
+  isHidden: false,
+  command: { name: 'Vorlage einfügen' },
+};
+const snippet = { name: 'Taste', icon: 'star', before: '<kbd>', after: '</kbd>' };
+
+describe('withOwnEntries', () => {
+  it('stellt eigene Knöpfe hinter die Vorlage, ein- wie ausgeblendet', () => {
+    const own = { ...snippetEntry(snippet), isHidden: true };
+    const entries = withOwnEntries(SLIM_ENTRIES, [own, ...moveEntry(ALL_ENTRIES, 0, 3), template]);
+    expect(entries).toEqual([...SLIM_ENTRIES, own, template]);
+  });
+});
+
 describe('ToolbarSettingsStore', () => {
+  it('merkt sich eigene Knöpfe samt Text und Icon', () => {
+    const saved = storage();
+    const entries = [
+      template,
+      ...ALL_ENTRIES,
+      { ...template, id: 'x:y', isHidden: true, command: { name: 'X', icon: 'pin' } },
+      snippetEntry(snippet),
+    ];
+    new ToolbarSettingsStore(saved).update({ entries });
+    expect(new ToolbarSettingsStore(saved).settings.entries).toEqual(entries);
+  });
+
+  it('übergeht unvollständige eigene Knöpfe', () => {
+    const { settings } = new ToolbarSettingsStore(
+      storage(
+        JSON.stringify({
+          entries: [
+            { id: 'mycel-snippet:1', snippet: { name: 'Ohne Text', icon: 'star' } },
+            { id: 'mycel-snippet:2' },
+            { id: 'a:b', command: null },
+            { id: 'a:c', command: { name: 'C', icon: 3 } },
+          ],
+        }),
+      ),
+    );
+    expect(settings.entries[0]).toEqual({ id: 'a:c', isHidden: false, command: { name: 'C' } });
+    expect(settings.entries).toHaveLength(1 + new Set(ids(ALL_ENTRIES)).size - 1);
+  });
+
   it('speichert nur Abweichungen und liest sie wieder', () => {
     const saved = storage();
     const store = new ToolbarSettingsStore(saved);

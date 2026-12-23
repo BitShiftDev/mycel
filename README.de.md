@@ -145,7 +145,8 @@ zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber e
 - **Formatierungsleiste** über der Notiz: Fett, Überschriften, Listen, Zitate, Links, Bilder, Tabellen
   und Formeln per Klick, auch in Tabellenzellen. Was gerade gilt, ist hervorgehoben. Knöpfe,
   Reihenfolge und Position legst du unter Einstellungen → Formatierungsleiste fest; auf Wunsch
-  schwebt sie am markierten Text.
+  schwebt sie am markierten Text. Dazu kommen eigene Knöpfe: Befehle, auch von Plugins, und
+  Bausteine, die deinen Text vor und hinter das Markierte setzen.
 - **Vorschläge beim Tippen:** <kbd>[[</kbd> bietet Notizen und ihre Überschriften an, <kbd>#</kbd>
   die Tags des Vaults.
 - **Bilder** fügst du aus der Zwischenablage ein oder ziehst sie in die Notiz. Den Ordner dafür
@@ -368,15 +369,15 @@ Notizen, Suche und Index bleiben auf deinem Rechner, außer du synchronisierst d
 eigenes Git-Repository. Mycel sendet sonst nichts über dich oder deinen Vault. Verbindungen gibt es
 nur in diesen Fällen:
 
-| Anlass | Ziel | Wann | Abschalten |
-| --- | --- | --- | --- |
-| Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
-| Neue Version laden (Windows und AppImage unter Linux) | Release auf GitHub | nur auf deinen Klick | – |
-| Wörterbuch der Rechtschreibprüfung (Windows, Linux) | Server von Google, über Chromium | einmal je Sprache, die erste schon beim ersten Start | Einstellungen → Rechtschreibung |
-| Vault verbinden | die Adresse, die du eingibst; für die Anmeldung GitHub | nur auf deinen Klick; eine Anmeldung bei GitHub erneuert Mycel beim Synchronisieren | – |
-| Vault synchronisieren | das Git-Repository, das im Vault als Remote eingetragen ist | auf deinen Klick; wenn du es für den Vault einschaltest, auch beim Öffnen, in Schreibpausen, bei Rückkehr ins Fenster, sonst etwa halbstündlich und vor dem Beenden | Einstellungen → Synchronisierung, anfangs aus |
-| Plugin installieren oder nach Updates suchen | öffentliche API von GitHub | nur auf deinen Klick | – |
-| Community-Plugins | was das Plugin selbst anfragt | wenn du dem Vault vertraust | eingeschränkter Modus |
+| Anlass                                                | Ziel                                                                                  | Wann                                                                                                                                                                | Abschalten                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Hinweis auf neue Versionen                            | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag                                                                                                                                 | Einstellungen → Über Mycel                    |
+| Neue Version laden (Windows und AppImage unter Linux) | Release auf GitHub                                                                    | nur auf deinen Klick                                                                                                                                                | –                                             |
+| Wörterbuch der Rechtschreibprüfung (Windows, Linux)   | Server von Google, über Chromium                                                      | einmal je Sprache, die erste schon beim ersten Start                                                                                                                | Einstellungen → Rechtschreibung               |
+| Vault verbinden                                       | die Adresse, die du eingibst; für die Anmeldung GitHub                                | nur auf deinen Klick; eine Anmeldung bei GitHub erneuert Mycel beim Synchronisieren                                                                                 | –                                             |
+| Vault synchronisieren                                 | das Git-Repository, das im Vault als Remote eingetragen ist                           | auf deinen Klick; wenn du es für den Vault einschaltest, auch beim Öffnen, in Schreibpausen, bei Rückkehr ins Fenster, sonst etwa halbstündlich und vor dem Beenden | Einstellungen → Synchronisierung, anfangs aus |
+| Plugin installieren oder nach Updates suchen          | öffentliche API von GitHub                                                            | nur auf deinen Klick                                                                                                                                                | –                                             |
+| Community-Plugins                                     | was das Plugin selbst anfragt                                                         | wenn du dem Vault vertraust                                                                                                                                         | eingeschränkter Modus                         |
 
 Der Hinweis auf neue Versionen kommt ohne Anmeldung aus. Die kleine Update-Datei nennt Version und
 Prüfsummen und ist mit einem Schlüssel signiert, der nicht auf GitHub liegt. Stimmt die Signatur
@@ -389,11 +390,11 @@ Unter macOS prüft das System, dort lädt Mycel nichts.
 Die Pakete stehen auf der [Seite der Releases](https://github.com/BitShiftDev/mycel/releases).
 Nimm die Datei für dein System:
 
-| System | Datei | Hinweis |
-| --- | --- | --- |
-| Windows (x64) | `Mycel-Setup-<Version>-x64.exe` | Installation je Nutzer, ohne Administratorrechte; den Ordner wählst du selbst. |
-| macOS (Apple Silicon, Intel) | `Mycel-<Version>-arm64.dmg`, `Mycel-<Version>-x64.dmg` | Die App aus dem Image nach „Programme“ ziehen. |
-| Linux (x64, arm64) | `Mycel-<Version>-x86_64.AppImage`, `Mycel-<Version>-arm64.AppImage` | Ausführbar machen (`chmod +x`) und starten. Fehlt `libfuse2`, installiere es oder starte mit `--appimage-extract-and-run`. |
+| System                       | Datei                                                               | Hinweis                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Windows (x64)                | `Mycel-Setup-<Version>-x64.exe`                                     | Installation je Nutzer, ohne Administratorrechte; den Ordner wählst du selbst.                                             |
+| macOS (Apple Silicon, Intel) | `Mycel-<Version>-arm64.dmg`, `Mycel-<Version>-x64.dmg`              | Die App aus dem Image nach „Programme“ ziehen.                                                                             |
+| Linux (x64, arm64)           | `Mycel-<Version>-x86_64.AppImage`, `Mycel-<Version>-arm64.AppImage` | Ausführbar machen (`chmod +x`) und starten. Fehlt `libfuse2`, installiere es oder starte mit `--appimage-extract-and-run`. |
 
 Die Pakete haben in der Beta **kein Zertifikat von Microsoft oder Apple**. Beim ersten Start
 erscheint deshalb eine Warnung:
@@ -485,12 +486,12 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 
 ### Was Mycel in deinem Vault schreibt
 
-| Ort | Was Mycel dort schreibt |
-| --- | --- |
-| Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
-| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, Profil, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
-| `.obsidian/` | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen. |
-| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, die Sprache der Oberfläche, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
+| Ort                             | Was Mycel dort schreibt                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notizen und Dateien             | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
+| `.mycel/`                       | Alle eigenen Einstellungen und Zustände (Darstellung, Profil, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen.                                                                                                                                                    |
+| `.obsidian/`                    | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen.                                                                                                                                                                                       |
+| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, die Sprache der Oberfläche, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner.                  |
 
 **Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
 Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt, und in
@@ -564,16 +565,16 @@ Community-Plugins: Jedes Plugin startet in einem eigenen Test-Vault, öffnet sei
 wieder entladen. Stand Dezember 2026 laden alle 100. Ohne Internet bestehen **84**, 12 weitere
 scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an einzelnen Ansichten.
 
-| Phase | Inhalt | Stand |
-| --- | --- | --- |
-| P0 | Fundament, Plugin-Loader, Korpus-Analyse der Top-100-Plugins | ✅ fertig |
-| P1 | Editor mit Live Preview, Workspace mit Tabs und Teilungen, Dateibaum | ✅ fertig |
-| P2 | Wiki-Links, Metadaten-Index, Backlinks, Volltextsuche, Befehlspalette, Leseansicht | ✅ fertig |
-| P3 | Öffentliche Plugin-API, Einstellungen, Themes und CSS-Snippets | ✅ fertig |
-| P4 | Eigenschaften, tägliche Notizen, Vorlagen, Graph, Canvas, PDF, Mathe, Diagramme | ✅ fertig |
-| Gate | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff | ✅ fertig |
-| P5 | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20 | 🔨 läuft |
-| P6 | Sync (über Git, mit Einrichtung in der App, ist da), Veröffentlichen, CLI, Mobile | ⏳ später |
+| Phase | Inhalt                                                                             | Stand     |
+| ----- | ---------------------------------------------------------------------------------- | --------- |
+| P0    | Fundament, Plugin-Loader, Korpus-Analyse der Top-100-Plugins                       | ✅ fertig |
+| P1    | Editor mit Live Preview, Workspace mit Tabs und Teilungen, Dateibaum               | ✅ fertig |
+| P2    | Wiki-Links, Metadaten-Index, Backlinks, Volltextsuche, Befehlspalette, Leseansicht | ✅ fertig |
+| P3    | Öffentliche Plugin-API, Einstellungen, Themes und CSS-Snippets                     | ✅ fertig |
+| P4    | Eigenschaften, tägliche Notizen, Vorlagen, Graph, Canvas, PDF, Mathe, Diagramme    | ✅ fertig |
+| Gate  | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff        | ✅ fertig |
+| P5    | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20             | 🔨 läuft  |
+| P6    | Sync (über Git, mit Einrichtung in der App, ist da), Veröffentlichen, CLI, Mobile  | ⏳ später |
 
 Die Beta ist die erste Version zum Herunterladen. Version 1.0 ist erreicht, wenn 85 % der 100
 meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind. Was sich

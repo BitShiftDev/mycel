@@ -77,8 +77,17 @@ function blockAt(
 
 /** Ob die Stelle in Code, einer abgesetzten Formel oder den Eigenschaften liegt. */
 export function isLiteralAt(state: EditorState, pos: number): boolean {
-  // Auch direkt davor und dahinter: Der Cursor steht dann in der ersten oder letzten Zeile.
-  return ([-1, 1] as const).some((side) => ancestor(state, pos, side, (name) => LITERAL.has(name)));
+  return isInside(state, pos, (name) => LITERAL.has(name));
+}
+
+/** Ob die Stelle in den Eigenschaften am Anfang der Notiz liegt. */
+export function isPropertiesAt(state: EditorState, pos: number): boolean {
+  return isInside(state, pos, (name) => name === 'Frontmatter');
+}
+
+/** Auch direkt davor und dahinter: Der Cursor steht dann in der ersten oder letzten Zeile. */
+function isInside(state: EditorState, pos: number, matches: (name: string) => boolean): boolean {
+  return ([-1, 1] as const).some((side) => ancestor(state, pos, side, matches));
 }
 
 /** Zeilen der Auswahl; endet sie am Anfang einer Zeile, gehört diese nicht mehr dazu. */
