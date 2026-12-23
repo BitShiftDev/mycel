@@ -45,7 +45,7 @@ export async function serveRelease(app: ElectronApplication): Promise<void> {
             {
               tag_name: `v${version}`,
               html_url: `${repo}/tag/v${version}`,
-              prerelease: true,
+              prerelease: false,
               draft: false,
               assets: [...names, nodePath.basename(next)].map((name) => ({ name })),
             },
