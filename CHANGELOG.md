@@ -120,6 +120,16 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
   mehrere zugleich. Der Griff an der Ecke kopiert die ganze Tabelle, als Markdown oder für eine
   Tabellenkalkulation. Die Leiste unter der Tabelle gibt es nicht mehr.
 - Alt+Pfeil verschiebt in einer Tabelle die Zeile oder Spalte, in der der Cursor steht.
+- Zeilen und Spalten lassen sich am Griff an eine andere Stelle ziehen, auch mehrere markierte
+  zusammen. Nah an der Kante zwischen zweien erscheint eine Linie mit einem Plus zum Einfügen, und
+  die Leisten rechts und unten hängen eine Spalte oder Zeile an.
+- Ziehen über Zellen oder Umschalt+Pfeil am Rand einer Zelle markiert ein Rechteck. Strg+C kopiert es
+  für Tabellenkalkulationen und als Markdown, Strg+X schneidet es aus, Entf leert es.
+- Zellen aus Excel, Calc oder Google Sheets füllen beim Einfügen die Tabelle ab der Zelle mit dem
+  Cursor; reicht der Platz nicht, wächst sie.
+- Umschalt+Enter bricht in einer Zelle um. Mehrzeiliger Text behält beim Einfügen seine Umbrüche.
+- Klassische Oberfläche: Strg+Klick öffnet einen Link in einer Tabelle, ein einfacher Klick
+  bearbeitet die Zelle.
 - Wörter in Tabellen brechen nicht mehr mittendrin um. Jede Spalte ist so breit wie ihr längstes Wort;
   nur überlange wie Webadressen laufen über mehrere Zeilen. Der Rollbalken erscheint nur noch, wenn
   die Tabelle wirklich nicht passt.

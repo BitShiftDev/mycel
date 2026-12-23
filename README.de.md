@@ -148,9 +148,10 @@ zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber e
   legst du unter Einstellungen → Anhänge fest, auf Wunsch getrennt nach Semester und Fach oder nach
   Projekt.
 - **Tabellen** bearbeitest du direkt in den Zellen, mit Griffen für Zeilen und Spalten und
-  Knöpfen zum Ergänzen, die erscheinen, sobald die Maus über der Tabelle steht oder der Cursor
-  darin. Ein Klick auf einen Griff oder ein Rechtsklick in der Zelle öffnet das Menü zum
-  Verschieben, Sortieren, Ausrichten und Löschen; <kbd>Alt</kbd>+Pfeil verschiebt direkt.
+  Leisten zum Anhängen, die erscheinen, sobald die Maus über der Tabelle steht oder der Cursor
+  darin. Am Griff ziehst du Zeilen und Spalten an eine andere Stelle; ein Klick darauf oder ein
+  Rechtsklick in der Zelle öffnet das Menü zum Sortieren, Ausrichten und Löschen. Markierte Zellen
+  kopierst du nach Excel, Calc oder Google Sheets und fügst sie von dort ein.
 - **Eigenschaften** aus dem Frontmatter stehen als Formular über der Notiz; Links darin lassen sich
   anklicken.
 - **Rechtschreibprüfung** mit Vorschlägen im Kontextmenü. Code, Links, Formeln und Frontmatter

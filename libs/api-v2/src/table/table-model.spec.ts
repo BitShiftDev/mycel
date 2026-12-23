@@ -9,15 +9,20 @@ import {
   insertColumn,
   insertRow,
   moveColumn,
+  moveColumnsTo,
   moveRow,
+  moveRowsTo,
   parseCellNumber,
   parseTable,
+  pasteCells,
+  pickCells,
   serializeTable,
   setAlign,
   setCell,
   sortByColumn,
   splitTableRow,
   toCellText,
+  toInputText,
   toTabSeparated,
   type ColumnOrder,
   type TableModel,
@@ -136,11 +141,61 @@ describe('Änderungen', () => {
 });
 
 describe('toCellText', () => {
-  it('maskiert Striche und macht aus Zeilenumbrüchen Leerzeichen', () => {
+  it('maskiert Striche und schreibt Zeilenumbrüche als <br>', () => {
     expect(toCellText('a | b')).toBe('a \\| b');
     expect(toCellText('a \\| b')).toBe('a \\| b');
     expect(toCellText('a\\\\| b')).toBe('a\\\\\\| b');
-    expect(toCellText(' a\nb ')).toBe('a b');
+    expect(toCellText(' a \n b ')).toBe('a<br>b');
+    expect(toCellText('a\n')).toBe('a<br>');
+  });
+
+  it('zeigt <br> im Eingabefeld als Umbruch und schreibt es unverändert zurück', () => {
+    expect(toInputText('a<br>b<br/>c<BR />')).toBe('a\nb\nc\n');
+    expect(toCellText(toInputText('a<br>`b\\|c`<br>'))).toBe('a<br>`b\\|c`<br>');
+  });
+});
+
+describe('Blöcke von Zellen', () => {
+  const grid = parseTable(
+    '| a | b | c |\n| :- | - | -: |\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n| 7 | 8 | 9 |',
+  )!;
+  const rows = (table: TableModel) => table.cells.map((row) => row.join(''));
+
+  it('zieht Zeilen gemeinsam in eine Lücke, nie über die Kopfzeile', () => {
+    expect(rows(moveRowsTo(grid, [1], 3))).toEqual(['abc', '456', '123', '789']);
+    expect(rows(moveRowsTo(grid, [1, 3], 3))).toEqual(['abc', '456', '123', '789']);
+    expect(rows(moveRowsTo(grid, [3], 0))).toEqual(['abc', '789', '123', '456']);
+    // Direkt davor und dahinter bleibt alles, wie es ist.
+    expect(moveRowsTo(grid, [2], 2)).toEqual(grid);
+    expect(moveRowsTo(grid, [2], 3)).toEqual(grid);
+  });
+
+  it('zieht Spalten samt Ausrichtung', () => {
+    const moved = moveColumnsTo(grid, [0, 1], 3);
+    expect(rows(moved)).toEqual(['cab', '312', '645', '978']);
+    expect(moved.align).toEqual(['right', 'left', null]);
+  });
+
+  it('greift Zellen heraus, die erste Zeile wird Kopfzeile', () => {
+    const picked = pickCells(grid, [1, 3], [1, 2]);
+    expect(rows(picked)).toEqual(['23', '89']);
+    expect(picked.align).toEqual([null, 'right']);
+  });
+
+  it('fügt einen Block ein und erweitert die Tabelle nur, wo er übersteht', () => {
+    expect(rows(pasteCells(grid, 1, 0, [['x', 'y'], ['z']]))).toEqual(['abc', 'xy3', 'z56', '789']);
+    const wider = pasteCells(grid, 3, 2, [
+      ['x', 'y'],
+      ['z', ''],
+    ]);
+    expect(wider.cells).toEqual([
+      ['a', 'b', 'c', ''],
+      ['1', '2', '3', ''],
+      ['4', '5', '6', ''],
+      ['7', '8', 'x', 'y'],
+      ['', '', 'z', ''],
+    ]);
+    expect(wider.align).toEqual(['left', null, 'right', null]);
   });
 });
 

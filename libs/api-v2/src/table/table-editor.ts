@@ -19,6 +19,7 @@ import {
 import { isSpellcheckEnabled } from '@mycel/markdown';
 import type { IconRegistry } from '../icons/icon-registry';
 import { TableController } from './table-controller';
+import { clipboardMarkdown } from './table-clipboard';
 import { emptyTable, parseTable, serializeTable } from './table-model';
 import { tableUndoOffer } from './table-undo-offer';
 
@@ -194,9 +195,19 @@ const spellcheckSync = ViewPlugin.fromClass(
   },
 );
 
+/** In einer Tabelle kopierte Zellen werden im Text daneben wieder eine Tabelle. */
+const pasteCopiedCells = EditorView.domEventHandlers({
+  paste(event, view) {
+    const model = event.clipboardData && clipboardMarkdown(event.clipboardData);
+    if (!model || view.state.readOnly) return false;
+    placeTable(view, serializeTable(model), 'input.paste');
+    return true;
+  },
+});
+
 /**
  * Tabellen-Editor der Live Preview (Bauplan 5, P4): Zellen bearbeiten, ganze Zeilen und Spalten
- * markieren, per Menü ändern und per Klick ergänzen. Siehe `TableController`.
+ * markieren, ziehen, per Menü ändern und per Klick ergänzen. Siehe `TableController`.
  */
 export function tableEditor(icons?: IconRegistry): Extension {
   return [
@@ -204,6 +215,7 @@ export function tableEditor(icons?: IconRegistry): Extension {
     tableField,
     spellcheckSync,
     tableUndoOffer,
+    pasteCopiedCells,
     Prec.high(
       keymap.of([
         { key: 'ArrowDown', run: (view) => enterTable(view, 'down') },
@@ -216,13 +228,13 @@ export function tableEditor(icons?: IconRegistry): Extension {
 }
 
 /**
- * Setzt eine leere Tabelle an die Stelle des Cursors, mit Leerzeilen drumherum, und bringt den
- * Cursor in ihre erste Zelle. `columns` und `rows` zählen ohne Kopfzeile bei den Zeilen.
+ * Setzt eine Tabelle an die Stelle des Cursors, mit Leerzeilen drumherum, und den Cursor dahinter.
+ * Liefert, wo sie beginnt. Markierter Text weicht ihr nur beim Einfügen aus der Zwischenablage.
  */
-export function insertTable(view: EditorView, columns = 3, rows = 2): void {
+function placeTable(view: EditorView, text: string, userEvent: string): number {
   const { state } = view;
-  const line = state.doc.lineAt(state.selection.main.head);
-  const text = serializeTable(emptyTable(columns, rows));
+  const selected = state.selection.main;
+  const line = state.doc.lineAt(userEvent === 'input.paste' ? selected.to : selected.head);
   const previous = line.number > 1 ? state.doc.line(line.number - 1) : null;
   const next = line.number < state.doc.lines ? state.doc.line(line.number + 1) : null;
   let from: number;
@@ -234,13 +246,19 @@ export function insertTable(view: EditorView, columns = 3, rows = 2): void {
     from = line.to;
     insert = `\n\n${text}\n${next && next.text.trim() !== '' ? '\n' : ''}`;
   }
-  const tableFrom = from + insert.indexOf('|');
-  view.dispatch({
-    changes: { from, insert },
-    selection: { anchor: from + insert.length },
-    scrollIntoView: true,
-    userEvent: 'input.table',
-  });
+  const replaced = userEvent === 'input.paste' ? [{ from: selected.from, to: selected.to }] : [];
+  const changes = state.changes([...replaced, { from, insert }]);
+  const end = changes.mapPos(from, 1);
+  view.dispatch({ changes, selection: { anchor: end }, scrollIntoView: true, userEvent });
   view.focus();
-  focusTable(view, tableFrom, 'start');
+  return end - insert.length + insert.indexOf('|');
+}
+
+/**
+ * Setzt eine leere Tabelle an die Stelle des Cursors und bringt ihn in ihre erste Zelle. `columns`
+ * und `rows` zählen ohne Kopfzeile bei den Zeilen.
+ */
+export function insertTable(view: EditorView, columns = 3, rows = 2): void {
+  const from = placeTable(view, serializeTable(emptyTable(columns, rows)), 'input.table');
+  focusTable(view, from, 'start');
 }

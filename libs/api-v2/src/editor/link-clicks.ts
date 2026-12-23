@@ -43,6 +43,7 @@ function isBeingEdited(view: EditorView, link: EditorLink): boolean {
 /**
  * Interne Links in der Live Preview öffnen mit einem Klick, auch in Tabellen. Steht der Cursor
  * schon im Link, setzt ein Klick ihn wie gewohnt um; mit Zusatztaste öffnet der Link auch dann.
+ * Ist das aus, bearbeitet ein Klick in der Tabelle die Zelle, und nur die Zusatztaste öffnet.
  *
  * Die Klicks werden vor dem Editor abgefangen (`capture`): Sonst setzte schon das Drücken der
  * Maustaste den Cursor in den Link, dessen Quelltext erschiene, und der Text spränge unter dem
@@ -55,8 +56,9 @@ export function linkClicks(options: LinkClickOptions): Extension {
 
     const targetOf = (event: MouseEvent): string | null => {
       const target = event.target as Element | null;
-      if (!renderer.linkOpener || !target?.closest || !options.enabled()) return null;
+      if (!renderer.linkOpener || !target?.closest) return null;
       const inTable = target.closest<HTMLElement>(TABLE_LINK);
+      if (!options.enabled() && !(inTable && Keymap.isModEvent(event))) return null;
       if (inTable) return inTable.dataset['href'] ?? inTable.getAttribute('href');
       const element = target.closest(EDITOR_LINK);
       const link = element && linkAt(view, element);

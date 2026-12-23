@@ -111,6 +111,23 @@ describe('linkClicks', () => {
   it('ist klassisch aus', () => {
     const { openLink, element, click } = setup({ enabled: false });
     expect(click(element('dort'))).toBe(true);
+    expect(click(element('dort'), { ctrlKey: true })).toBe(true);
     expect(openLink).not.toHaveBeenCalled();
+  });
+
+  it('öffnet klassisch in Tabellen nur mit Zusatztaste, sonst wird die Zelle bearbeitet', () => {
+    const { view, openLink, click } = setup({ enabled: false });
+    const table = document.createElement('div');
+    table.className = 'cm-table-widget';
+    table.innerHTML = '<a class="internal-link" data-href="Skript.pdf">Skript</a>';
+    const cell = vi.fn();
+    table.addEventListener('click', cell);
+    view.dom.append(table);
+    click(table.querySelector('a')!);
+    expect(openLink).not.toHaveBeenCalled();
+    expect(cell).toHaveBeenCalledOnce();
+    click(table.querySelector('a')!, { ctrlKey: true });
+    expect(openLink).toHaveBeenCalledExactlyOnceWith('Skript.pdf', 'Quelle.md', 'tab');
+    expect(cell).toHaveBeenCalledOnce();
   });
 });
