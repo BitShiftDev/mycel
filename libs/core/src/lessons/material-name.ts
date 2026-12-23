@@ -1,3 +1,5 @@
+import { currentProfile } from '@mycel/i18n';
+
 /** Arten von Unterlagen zu einem Termin, in der Reihenfolge der Spalten. */
 export const MATERIAL_KINDS = ['script', 'notes', 'summary', 'exercise'] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
@@ -30,11 +32,20 @@ const KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
   ['summary', /zusammenfassung|summary|summaries/i],
   ['exercise', /[üu]e?bung|aufgabe|arbeitsbl[aä]tt|exercise|worksheet|tutorium|l(?:ö|oe)sung/i],
   ['script', /skript|script|folien|slides/i],
-  ['notes', /mitschrift|notizen|notes/i],
+  // „Protokoll 3 Budget“ legt Mycel im Profil „Arbeit“ selbst an. Ohne Nummer am Anfang ist es im
+  // Studium eher ein Netzwerkprotokoll.
+  ['notes', /mitschrift|notizen|notes|^(?:protokoll|minutes)[\s._-]*\d/i],
 ];
 /** „Vorlesung 3“ heißt die Notiz dazu ebenso wie das Foliendeck; die Endung entscheidet. */
 const LECTURE_WORDS =
   /vorlesung|lecture|sitzung|(?<!\p{L})vl(?!\p{L})|(?<!\p{L})(?:session|lesson)[\s._-]*\d|^(?:sessions|lessons)$/iu;
+
+/** Kommt im Profil „Arbeit“ dazu; anderswo nennen diese Wörter meist ein Thema. */
+const WORK_KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
+  ['script', /pr(?:ä|ae)sentation|presentation/i],
+  ['notes', /protokoll|(?<!\p{L})minutes(?!\p{L})/iu],
+];
+const MEETING_WORDS = /besprechung|(?<!\p{L})(?:meetings?|jour[\s._-]?fixe|workshops?)(?!\p{L})/iu;
 
 const DATE_PATTERNS: readonly (readonly [RegExp, (match: RegExpExecArray) => string | null])[] = [
   [
@@ -84,7 +95,8 @@ const LESSON_WORDS = String.raw`termin|vorlesung|vl|sitzung|woche|lecture|week`;
 // check:texts Daten: Wörter in Dateinamen.
 const PART_WORDS = String.raw`kapitel|kap|einheit|lektion|skript|foliensatz|folien|mitschrift|zusammenfassung|[üu]e?bung(?:sblatt)?|arbeitsblatt|blatt|teil`;
 /** Kommen auch in Themen vor („Unit Testing“); nur mit einer Nummer dahinter zählen sie. */
-const ENGLISH_PART_WORDS = String.raw`session|lesson|chapter|unit|part|slides|script|notes|summary|exercise|worksheet`;
+// check:texts Daten: Wörter in Dateinamen.
+const AMBIGUOUS_PART_WORDS = String.raw`session|lesson|chapter|unit|part|slides|script|notes|summary|exercise|worksheet|protokoll|minutes|besprechung|meeting`;
 const NOT_IN_WORD = String.raw`(?<!\p{L})`;
 
 const NUMBER_PATTERNS: readonly RegExp[] = [
@@ -93,7 +105,7 @@ const NUMBER_PATTERNS: readonly RegExp[] = [
   new RegExp(String.raw`(?<!\d)${NUMBER}\.\s*(?:${LESSON_WORDS})`, 'iu'),
   new RegExp(String.raw`${NOT_IN_WORD}(?:${LESSON_WORDS})[\s._-]*${NUMBER}`, 'iu'),
   new RegExp(
-    String.raw`${NOT_IN_WORD}(?:${PART_WORDS}|${ENGLISH_PART_WORDS})[\s._-]*${NUMBER}`,
+    String.raw`${NOT_IN_WORD}(?:${PART_WORDS}|${AMBIGUOUS_PART_WORDS})[\s._-]*${NUMBER}`,
     'iu',
   ),
 ];
@@ -139,7 +151,7 @@ export function withoutDateAndVersion(text: string): string {
 
 /** Zusätze am Ende, hinter denen die Nummer stehen kann: „…_04_zusammenfassung“. */
 const TRAILING_ADDITIONS =
-  /[\s._-]+(?:zusammenfassung|l(?:ö|oe)sung(?:en)?|mitschrift|notizen|summary|solutions?|notes|ki|\s)+\s*$/iu;
+  /[\s._-]+(?:zusammenfassung|l(?:ö|oe)sung(?:en)?|mitschrift|notizen|protokoll|summary|solutions?|notes|ki|\s)+\s*$/iu;
 
 function findNumber(basename: string): Found<number> | null {
   const text = withoutDateAndVersion(basename);
@@ -172,10 +184,12 @@ const SLIDE_EXTENSIONS = new Set(['pdf', 'ppt', 'pptx', 'odp', 'key']);
 /** Bilder neben den Unterlagen sind Anhänge von Notizen. */
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp']);
 
-/** Die Art, die ein Name nennt. Bei „Vorlesung“ entscheidet die Endung. */
+/** Die Art, die ein Name nennt. Bei „Vorlesung“ und „Besprechung“ entscheidet die Endung. */
 export function kindOfName(name: string, extension: string): MaterialKind | null {
+  const isWork = currentProfile() === 'work';
   for (const [kind, words] of KIND_WORDS) if (words.test(name)) return kind;
-  if (!LECTURE_WORDS.test(name)) return null;
+  if (isWork) for (const [kind, words] of WORK_KIND_WORDS) if (words.test(name)) return kind;
+  if (!LECTURE_WORDS.test(name) && !(isWork && MEETING_WORDS.test(name))) return null;
   return SLIDE_EXTENSIONS.has(extension) ? 'script' : 'notes';
 }
 
@@ -245,15 +259,21 @@ const NO_TOPIC = new RegExp(
   'giu',
 );
 
+/** Dasselbe für die Wörter, die nur im Profil „Arbeit“ eine Art nennen. */
+// check:texts Daten: Wörter in Dateinamen.
+const NO_WORK_TOPIC =
+  /(?<!\p{L})(?:besprechung(?:en)?|meetings?|protokolle?|minutes|pr(?:ä|ae)sentation(?:en)?|presentations?)(?!\p{L})/giu;
+
 /** „Unit 3 Sporen“ ohne die Nummer. */
-const ENGLISH_PART_AT_END = new RegExp(
-  String.raw`${NOT_IN_WORD}(?:${ENGLISH_PART_WORDS})[\s._-]*$`,
+const AMBIGUOUS_PART_AT_END = new RegExp(
+  String.raw`${NOT_IN_WORD}(?:${AMBIGUOUS_PART_WORDS})[\s._-]*$`,
   'iu',
 );
 
 /** Ersetzt Wörter, die nur Art oder Reihenfolge nennen, durch Leerzeichen. */
 export function withoutKindWords(text: string): string {
-  return text.replace(NO_TOPIC, ' ');
+  const rest = text.replace(NO_TOPIC, ' ');
+  return currentProfile() === 'work' ? rest.replace(NO_WORK_TOPIC, ' ') : rest;
 }
 
 /** Was vom Namen einer Unterlage als Thema übrig bleibt; leer, wenn nichts bleibt. */
@@ -262,7 +282,7 @@ export function topicOf(basename: string, folderName: string): string {
   const number = findNumber(rest);
   if (number) {
     const before = rest.slice(0, number.start).replace(/(?<=^|[\s._-])0+$/, '');
-    rest = `${before.replace(ENGLISH_PART_AT_END, '').replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
+    rest = `${before.replace(AMBIGUOUS_PART_AT_END, '').replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
   }
   rest = withoutKindWords(withoutDateAndVersion(rest).replaceAll('_', ' ')).replace(/\s+/g, ' ');
   const folder = folderName.normalize('NFC').toLowerCase();

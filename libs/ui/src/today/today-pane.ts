@@ -11,7 +11,7 @@ import {
 import { entryLabel, Keymap, templatesSettingsFromJson } from '@mycel/api-v2';
 import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
 import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
-import { formatTime, t } from '@mycel/i18n';
+import { currentProfile, formatTime, t } from '@mycel/i18n';
 import { whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar } from '../calendar/subject-calendar';
 import { fileIcon, localDay, longDay, shortDay } from '../folder-page/folder-content';
@@ -89,6 +89,8 @@ export class TodayPane {
 
   protected readonly tasks = inject(TaskList);
 
+  /** Lernplan und Karteikarten gehören nur zum Profil „Studium“. */
+  protected readonly showsStudy = currentProfile() === 'study';
   protected readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
   /** Fächer mit Terminen; `null`, bis sie zum ersten Mal ausgewertet sind. */
@@ -289,7 +291,7 @@ export class TodayPane {
     const { folder } = templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
     const notes = files.filter(({ path }) => folder === '' || !path.startsWith(`${folder}/`));
     const tasks = await this.tasks.read(byLastChange(notes), isCurrent);
-    if (tasks) this.tasks.set(tasks.filter((task) => !isStudyUnit(task)));
+    if (tasks) this.tasks.set(this.showsStudy ? tasks.filter((task) => !isStudyUnit(task)) : tasks);
   }
 
   private async loadDailyNote(isCurrent: () => boolean): Promise<void> {

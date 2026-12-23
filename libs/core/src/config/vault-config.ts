@@ -137,6 +137,7 @@ export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = [
   'flashcards',
   'graph',
   'note-composer',
+  'profile',
   'tasks',
   'templates',
 ];

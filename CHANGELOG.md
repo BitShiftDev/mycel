@@ -6,6 +6,16 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Studium oder Arbeit
+
+- Mycel passt sich an, wofür man es nutzt: Beim ersten Start wählt man „Studium“ oder „Arbeit“. Mit
+  „Arbeit“ stehen Projekte, Besprechungen, Protokolle und Fristen da statt Fächer, Vorlesungen,
+  Mitschriften und Klausuren, und Lernplan und Karteikarten sind ausgeblendet.
+- Das Profil gilt je Vault und lässt sich unter „Einstellungen → Darstellung“ wechseln. Wer
+  Mycel schon nutzt, bleibt bei „Studium“, und alles sieht aus wie bisher.
+- Dateien ändert der Wechsel nicht. Mycel liest `klausur` und `frist` in beiden Profilen und schreibt
+  mit dem Wort weiter, das in der Notiz schon steht.
+
 ### Sprache
 
 - Mycel gibt es auf Englisch: Unter „Einstellungen → Darstellung“ stehen „Wie das System“, „Deutsch“

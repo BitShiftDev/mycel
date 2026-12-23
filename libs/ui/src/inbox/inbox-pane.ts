@@ -15,7 +15,7 @@ import { SubjectCalendar } from '../calendar/subject-calendar';
 import {
   fileIcon,
   filesUnder,
-  KIND_NAMES,
+  kindName,
   lessonNoteTitle,
   localDay,
 } from '../folder-page/folder-content';
@@ -227,7 +227,7 @@ export class InboxPane {
         : [
             nameOf(module),
             number === null ? '' : t('lessons.session', { number }),
-            kind ? KIND_NAMES[kind] : folder.path === module ? '' : nameOf(folder.path),
+            kind ? kindName(kind) : folder.path === module ? '' : nameOf(folder.path),
           ]
             .filter(Boolean)
             .join(', ');

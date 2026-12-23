@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { loadLanguage, useProfile } from '@mycel/i18n';
+import { afterEach, describe, expect, it } from 'vitest';
 import { parseCalendar } from './calendar';
 import {
   groupKey,
@@ -8,6 +9,7 @@ import {
   type SubjectRule,
   type SubjectText,
 } from './subject-rules';
+import { readSubject } from './subjects';
 
 const event = (title: string, more: Partial<SubjectText> = {}): SubjectText => ({
   title,
@@ -23,6 +25,8 @@ const rule = (more: Partial<SubjectRule>): SubjectRule => ({
   text: '',
   ...more,
 });
+
+afterEach(() => loadLanguage('de'));
 
 describe('subjectDecider', () => {
   it('ordnet Titel mit Kursnummern zu, die jede Woche anders lauten', () => {
@@ -99,4 +103,41 @@ it('verlangt von einer Regel eine Bedingung und eine Folge', () => {
   expect(isCompleteRule(rule({ text: 'Pilze' }))).toBe(false);
   expect(isCompleteRule(rule({ text: 'Pilze', folder: null }))).toBe(true);
   expect(isCompleteRule(rule({ where: 'every', kind: 'exam' }))).toBe(true);
+});
+
+describe('Profil „Arbeit“', () => {
+  it('liest Besprechungen und Fristen aus dem Titel', async () => {
+    await useProfile('work');
+    const read = (title: string) => {
+      const { subject, kind } = readSubject({ title, description: '' });
+      return [subject, kind];
+    };
+    expect(read('Besprechung Website')).toEqual(['Website', 'lesson']);
+    expect(read('Jour fixe: Website')).toEqual(['Website', 'lesson']);
+    expect(read('Meeting for Website')).toEqual(['Website', 'lesson']);
+    expect(read('Website Frist')).toEqual(['Website', 'exam']);
+    expect(read('Angebotsfrist Website')).toEqual(['Website', 'exam']);
+    expect(read('Website Abgabefrist')).toEqual(['Website', 'submission']);
+    expect(read('Deadline Website')).toEqual(['Website', 'submission']);
+  });
+
+  it('behält Zuordnungen beim Wechsel in beide Richtungen', async () => {
+    const meeting = event('Besprechung Website');
+    const folderIn = (title: string) =>
+      subjectDecider([{ title, folder: 'A' }], [])(meeting).folder;
+    // So speichern „Studium“ und „Arbeit“ denselben Termin.
+    expect(folderIn('Besprechung Website')).toBe('A');
+    expect(folderIn('Website')).toBe('A');
+    await useProfile('work');
+    expect(folderIn('Besprechung Website')).toBe('A');
+    expect(folderIn('Website')).toBe('A');
+    const both = subjectDecider(
+      [
+        { title: 'Besprechung Website', folder: 'alt' },
+        { title: 'Website', folder: 'neu' },
+      ],
+      [],
+    );
+    expect(both(meeting).folder).toBe('neu');
+  });
 });

@@ -1,4 +1,4 @@
-import { t } from '@mycel/i18n';
+import { currentProfile, t } from '@mycel/i18n';
 import { type EnvironmentInjector } from '@angular/core';
 import { type Workspace, type WorkspaceLeaf } from '@mycel/api-v2';
 import { isConflictCopy } from '@mycel/core';
@@ -34,7 +34,10 @@ class FlashcardsView extends AngularView<FlashcardsPane> {
   }
 }
 
-/** Karteikarten abfragen: Ansicht, Befehle und Einträge in den Menüs der Dateien. */
+/**
+ * Karteikarten abfragen: Ansicht, Befehle und Einträge in den Menüs der Dateien. Im Profil „Arbeit“
+ * bleibt nur die Ansicht, damit ein gespeicherter Tab weiter aufgeht.
+ */
 export function registerFlashcards(
   { workbench, injector, disposables }: CorePluginContext,
   workspaceOf: () => Workspace | null,
@@ -48,6 +51,7 @@ export function registerFlashcards(
   disposables.add(
     workbench.views.register(FLASHCARDS_VIEW_TYPE, (leaf) => new FlashcardsView(leaf, injector)),
   );
+  if (currentProfile() !== 'study') return;
   disposables.add(
     workbench.commands.register({
       id: OPEN_FLASHCARDS_COMMAND,

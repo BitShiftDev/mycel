@@ -1,5 +1,6 @@
-import { currentLanguage } from './texts';
 import { LANGUAGES, type Language } from './language';
+import type { Profile } from './profile';
+import { currentLanguage, currentProfile } from './texts';
 
 /** Wörter, die Mycel in den Vault schreibt. */
 export interface VaultWords {
@@ -9,7 +10,7 @@ export interface VaultWords {
   readonly lessonColumns: Readonly<
     Record<'number' | 'date' | 'topic' | 'script' | 'notes' | 'summary' | 'exercise', string>
   >;
-  /** Eigenschaft mit dem Tag der Prüfung. */
+  /** Eigenschaft mit dem Tag der Prüfung, im Profil „Arbeit“ mit der Frist. */
   readonly exam: string;
   /** Anfang des Namens neuer Notizen zu einem Termin. */
   readonly newNotes: Readonly<Record<'notes' | 'summary', string>>;
@@ -23,10 +24,10 @@ export interface VaultWords {
 
 /**
  * Anders als die übrigen Texte sind sie Daten: Der Vault behält sie, wenn die Sprache der Oberfläche
- * wechselt. Deshalb sind immer alle Sprachen da. Gelesen werden alle, geschrieben wird, was schon
- * im Vault steht, sonst {@link newVaultWords}.
+ * wechselt. Deshalb sind immer alle Sprachen und Profile da ({@link vaultWords}). Gelesen werden alle,
+ * geschrieben wird, was schon im Vault steht, sonst {@link newVaultWords}.
  */
-export const VAULT_WORDS: Readonly<Record<Language, VaultWords>> = {
+const STUDY_WORDS: Readonly<Record<Language, VaultWords>> = {
   de: {
     lessonNote: 'Termine',
     lessonColumns: {
@@ -65,18 +66,52 @@ export const VAULT_WORDS: Readonly<Record<Language, VaultWords>> = {
   },
 };
 
+/** Was im Profil „Arbeit“ anders heißt. Ordner und Notizen heißen in beiden Profilen gleich. */
+const WORK_WORDS: Readonly<
+  Record<
+    Language,
+    Pick<VaultWords, 'exam' | 'newNotes'> & {
+      readonly lessonColumns: Partial<VaultWords['lessonColumns']>;
+    }
+  >
+> = {
+  de: {
+    lessonColumns: { script: 'Präsentation', notes: 'Protokoll', exercise: 'Aufgabe' },
+    exam: 'frist',
+    newNotes: { notes: 'Protokoll', summary: 'Zusammenfassung' },
+  },
+  en: {
+    lessonColumns: { script: 'Presentation', notes: 'Minutes', exercise: 'Task' },
+    exam: 'deadline',
+    newNotes: { notes: 'Minutes', summary: 'Summary' },
+  },
+};
+
+/** Die Wörter einer Sprache in einem Profil. */
+export function vaultWords(language: Language, profile: Profile): VaultWords {
+  const words = STUDY_WORDS[language];
+  if (profile === 'study') return words;
+  const { lessonColumns, ...changes } = WORK_WORDS[language];
+  return { ...words, ...changes, lessonColumns: { ...words.lessonColumns, ...lessonColumns } };
+}
+
 /**
  * Steht im Namen von Konfliktkopien: „Notiz (Konflikt, Laptop, 2026-12-22).md“. In jeder Sprache
  * gleich, damit auch ältere Versionen von Mycel auf anderen Geräten die Kopien erkennen.
  */
 export const CONFLICT_WORD = 'Konflikt';
 
-/** Wörter für das, was im Vault neu entsteht: in der Sprache der Oberfläche. */
+/** Wörter für das, was im Vault neu entsteht: in der Sprache der Oberfläche und passend zum Profil. */
 export function newVaultWords(): VaultWords {
-  return VAULT_WORDS[currentLanguage()];
+  return vaultWords(currentLanguage(), currentProfile());
 }
 
-/** Ein Wort in jeder Sprache, in fester Reihenfolge, unabhängig von der Oberfläche. */
-export function inEveryLanguage(pick: (words: VaultWords) => string): string[] {
-  return LANGUAGES.map((language) => pick(VAULT_WORDS[language]));
+/**
+ * Name einer Datei oder eines Ordners in jeder Sprache, in fester Reihenfolge, unabhängig von der
+ * Oberfläche. Was sich zwischen den Profilen unterscheidet, geht hier nicht.
+ */
+export function inEveryLanguage(
+  pick: (words: Omit<VaultWords, 'lessonColumns' | 'exam' | 'newNotes'>) => string,
+): string[] {
+  return LANGUAGES.map((language) => pick(STUDY_WORDS[language]));
 }

@@ -28,8 +28,9 @@
 
 **Mycel** öffnet bestehende Obsidian-Vaults unverändert und führt Community-Plugins über eine eigene
 Kompatibilitätsschicht aus. Notizen bleiben normale Markdown-Dateien in einem Ordner; Mycel braucht
-kein Konto und keinen fremden Server. PDFs, Skripte und Übungen gehören genauso dazu: Mycel ordnet
-sie Terminen zu, durchsucht ihren Text und zeigt sie neben der Notiz.
+kein Konto und keinen fremden Server. PDFs, Präsentationen und Übungen gehören genauso dazu: Mycel
+ordnet sie Terminen zu, durchsucht ihren Text und zeigt sie neben der Notiz. Ob Studium oder Firma,
+wählst du beim ersten Start; danach richten sich [Begriffe und Ansichten](#für-studium-und-arbeit).
 
 <table>
   <tr>
@@ -92,6 +93,36 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
   Vorhandene Vaults bleiben klassisch, bis du unter Einstellungen → Darstellung umschaltest.
   „Heute“, „Eingang“, „Karte“, Ordnerseiten und Spalten gibt es nur in der neuen.
 
+### Für Studium und Arbeit
+
+Beim ersten Start wählst du, wofür du Mycel nutzt. Mit dem Profil **Studium** sieht Mycel aus wie auf
+den Bildern oben. Mit dem Profil **Arbeit** werden aus Fächern Projekte, aus Vorlesungen Besprechungen,
+aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten entfallen.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/arbeit-heute-dunkel.png">
+        <img src="docs/images/arbeit-heute-hell.png" alt="„Heute“ im Vault einer Firma: oben die Besprechung des Tages zum Projekt „Website Bäckerei Lindner“ mit dem Knopf „Protokoll beginnen“, darunter offene Aufgaben, zwei Projekte mit den Tagen bis zur Frist und zuletzt bearbeitete Dateien.">
+      </picture>
+      <p><b>Heute bei der Arbeit:</b> die nächste Besprechung, Fristen mit den Tagen bis dahin und
+      offene Aufgaben, auch die aus den Protokollen.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/arbeit-projekt-dunkel.png">
+        <img src="docs/images/arbeit-projekt-hell.png" alt="Seite des Projekts „Website Bäckerei Lindner“: je Termin eine Zeile mit Präsentation, Protokoll, Zusammenfassung und Aufgabe, darüber die Frist und wie viele Unterlagen fehlen.">
+      </picture>
+      <p><b>Ein Projekt auf einen Blick:</b> je Termin eine Zeile mit Präsentation und Protokoll,
+      darüber die Frist. Sie steht als <code>frist</code> in der Notiz „Termine“.</p>
+    </td>
+  </tr>
+</table>
+
+Das Profil gilt je Vault und lässt sich unter Einstellungen → Darstellung jederzeit wechseln. Deine
+Dateien ändert der Wechsel nicht. Nutzt du Mycel schon, bleibt es beim Studium, bis du umstellst.
+
 ### Schreiben
 
 Der Editor zeigt Markdown in einer **Live Preview**: Überschriften, Links, Tags, Listen, Aufgaben,
@@ -101,7 +132,8 @@ zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber e
 - **Vorschläge beim Tippen:** <kbd>[[</kbd> bietet Notizen und ihre Überschriften an, <kbd>#</kbd>
   die Tags des Vaults.
 - **Bilder** fügst du aus der Zwischenablage ein oder ziehst sie in die Notiz. Den Ordner dafür
-  legst du unter Einstellungen → Anhänge fest, auf Wunsch getrennt nach Semester und Fach.
+  legst du unter Einstellungen → Anhänge fest, auf Wunsch getrennt nach Semester und Fach oder nach
+  Projekt.
 - **Tabellen** bearbeitest du direkt in den Zellen, mit sichtbaren Griffen für Zeilen und Spalten
   und Knöpfen zum Ergänzen.
 - **Eigenschaften** aus dem Frontmatter stehen als Formular über der Notiz; Links darin lassen sich
@@ -139,6 +171,8 @@ Links öffnen sich als Spalte daneben, auch PDFs: Mitschrift und Folien stehen s
   die Leseansicht sie zeigt, in hellen Farben und mit aufgeklappten Callouts.
 
 ### Lernen
+
+Lernplan und Karteikarten gehören zum Profil „Studium“.
 
 - **Heute lernen:** Notizen, deren Name mit „Lernplan“ beginnt, bestimmen, was auf „Heute“ steht.
   Eine Einheit ist eine Aufgabe mit Datum am Anfang: `- [ ] **2026-12-23 (Mi) · 45 min** — Termin 4`.
@@ -434,7 +468,7 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 | Ort | Was Mycel dort schreibt |
 | --- | --- |
 | Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
-| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
+| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, Profil, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
 | `.obsidian/` | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen. |
 | Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, die Sprache der Oberfläche, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
 

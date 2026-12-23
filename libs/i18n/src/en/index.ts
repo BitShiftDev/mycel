@@ -56,6 +56,7 @@ import { pluginErrors } from './plugin-errors';
 import { pluginLoading } from './plugin-loading';
 import { pluginUi } from './plugin-ui';
 import { print } from './print';
+import { profile } from './profile';
 import { properties } from './properties';
 import { rendering } from './rendering';
 import { search } from './search';
@@ -137,6 +138,7 @@ export const en: TranslationOf<typeof de> = {
   pluginLoading,
   pluginUi,
   print,
+  profile,
   properties,
   rendering,
   search,

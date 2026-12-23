@@ -50,6 +50,20 @@ export type TranslationOf<S extends Texts> = {
   readonly [Area in keyof S]: { readonly [Key in keyof S[Area]]: string };
 };
 
+/** Einzelne Texte der Vorlage, die etwa in einem Profil anders lauten. */
+export type TextChanges<S extends Texts> = {
+  readonly [Area in keyof S]?: { readonly [Key in keyof S[Area]]?: string };
+};
+
+/** Die Texte mit den Änderungen darüber. */
+export function withChanges<S extends Texts>(texts: S, changes: TextChanges<S>): S {
+  const changed = Object.entries(changes).map(([area, entries]) => [
+    area,
+    { ...texts[area], ...entries },
+  ]);
+  return { ...texts, ...Object.fromEntries(changed) } as S;
+}
+
 /**
  * Die Funktion, die Texte einer Sprache liefert. Dahinter steht ein eigenes Exemplar von i18next,
  * getrennt vom globalen, das Plugins bekommen: Es lässt sich nicht von ihnen umstellen.

@@ -72,7 +72,9 @@
   @if (isReady()) {
     <div class="mycel-today-grid">
       <div class="mycel-today-column">
-        <my-study-today [today]="today()" />
+        @if (showsStudy) {
+          <my-study-today [today]="today()" />
+        }
         <section aria-labelledby="mycel-today-tasks">
           <h2 id="mycel-today-tasks">{{ t('openTasks.heading') }}</h2>
           @if (tasks.groups().length > 0) {

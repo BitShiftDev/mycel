@@ -125,6 +125,27 @@
           </button>
         </div>
       } @else {
+        <fieldset class="mycel-welcome-profiles">
+          <legend>{{ t('profile.question') }}</legend>
+          @for (each of profiles; track each.id) {
+            <label>
+              <input
+                type="radio"
+                name="mycel-profile"
+                aria-describedby="mycel-profile-later"
+                [value]="each.id"
+                [checked]="each.id === profile()"
+                [disabled]="opening()"
+                (change)="chooseProfile.emit(each.id)"
+              />
+              <span>
+                <b>{{ t(each.name) }}</b>
+                <small>{{ t(each.text) }}</small>
+              </span>
+            </label>
+          }
+          <p id="mycel-profile-later">{{ t('profile.later') }}</p>
+        </fieldset>
         <div class="mycel-welcome-actions is-cards">
           <button
             type="button"
