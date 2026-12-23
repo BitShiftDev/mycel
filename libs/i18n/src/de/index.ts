@@ -35,6 +35,7 @@ import { git } from './git';
 import { graph } from './graph';
 import { hotkeys } from './hotkeys';
 import { imageViewer } from './image-viewer';
+import { iconNames } from './icon-names';
 import { inbox } from './inbox';
 import { internalErrors } from './internal-errors';
 import { issueReport } from './issue-report';
@@ -119,6 +120,7 @@ export const de = {
   graph,
   hotkeys,
   imageViewer,
+  iconNames,
   inbox,
   internalErrors,
   issueReport,

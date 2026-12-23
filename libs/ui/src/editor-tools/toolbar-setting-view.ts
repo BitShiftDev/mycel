@@ -9,16 +9,21 @@ import {
   type Workbench,
 } from '@mycel/api-v2';
 import { trackDrag, type Drag } from '@mycel/api-v2/editor-tools';
-import { describeButton, type ButtonLook } from './toolbar-items';
+import { askForIcon, askForSnippet } from './toolbar-button-dialog';
+import { ToolbarCommandPicker } from './toolbar-command-picker';
+import { describeButton, isAvailable, type ButtonLook } from './toolbar-items';
 import {
   ALL_ENTRIES,
   DEFAULT_TOOLBAR,
+  isOwnEntry,
   isSameEntries,
   moveEntry,
   SEPARATOR,
   SLIM_ENTRIES,
+  snippetEntry,
   TOOLBAR_POSITIONS,
-  visibleIds,
+  visibleEntries,
+  withOwnEntries,
   type ToolbarEntry,
   type ToolbarSettings,
   type ToolbarSettingsStore,
@@ -92,19 +97,32 @@ export class ToolbarSettingView implements SettingTabView {
       name: t('toolbarSettings.presets'),
       desc: t('toolbarSettings.presetsHint'),
     });
-    for (const [name, entries] of [
+    for (const [name, preset] of [
       [t('toolbarSettings.slim'), SLIM_ENTRIES],
       [t('toolbarSettings.all'), ALL_ENTRIES],
     ] as const) {
       addButton(presets.controlEl, {
         text: name,
         onClick: () => {
+          const entries = withOwnEntries(preset, store.settings.entries);
           if (isSameEntries(entries, store.settings.entries)) return;
           this.replace({ entries }, t('toolbarSettings.presetApplied', { name }));
           this.renderButtons();
         },
       });
     }
+    const own = createSettingRow(containerEl, {
+      name: t('toolbarSettings.own'),
+      desc: t('toolbarSettings.ownHint'),
+    });
+    addButton(own.controlEl, {
+      text: t('toolbarSettings.addCommand'),
+      onClick: () => this.addCommand(),
+    });
+    addButton(own.controlEl, {
+      text: t('toolbarSettings.addSnippet'),
+      onClick: () => void this.addSnippet(),
+    });
     const buttons = createSettingRow(containerEl, {
       name: t('toolbarSettings.buttons'),
       desc: t('toolbarSettings.buttonsHint'),
@@ -112,10 +130,7 @@ export class ToolbarSettingView implements SettingTabView {
     });
     addButton(buttons.controlEl, {
       text: t('toolbarSettings.addSeparator'),
-      onClick: () => {
-        const { entries } = store.settings;
-        this.setEntries([...entries, { id: SEPARATOR, isHidden: false }], entries.length);
-      },
+      onClick: () => this.append({ id: SEPARATOR, isHidden: false }),
     });
     containerEl.append(this.previewEl, this.listEl, this.statusEl);
     this.renderButtons();
@@ -126,7 +141,10 @@ export class ToolbarSettingView implements SettingTabView {
     return addButton(reset.controlEl, {
       text: t('toolbarSettings.reset'),
       onClick: () => {
-        this.replace(DEFAULT_TOOLBAR, t('toolbarSettings.wasReset'));
+        // Was der Nutzer selbst angelegt hat, soll ein Klick nicht löschen.
+        const own = store.settings.entries.filter(isOwnEntry);
+        const entries = [...ALL_ENTRIES, ...own.map((entry) => ({ ...entry, isHidden: true }))];
+        this.replace({ ...DEFAULT_TOOLBAR, entries }, t('toolbarSettings.wasReset'));
         this.render().focus();
       },
     });
@@ -151,7 +169,72 @@ export class ToolbarSettingView implements SettingTabView {
   private setEntries(entries: readonly ToolbarEntry[], focused: number): void {
     this.store.update({ entries });
     this.renderButtons();
-    this.rows[focused]?.querySelector<HTMLElement>('.mycel-setting-handle')?.focus();
+    this.focusRow(focused);
+  }
+
+  private focusRow(index: number, control = '.mycel-setting-handle'): void {
+    this.rows[index]?.querySelector<HTMLElement>(control)?.focus();
+  }
+
+  // --- Eigene Knöpfe ---
+
+  private append(entry: ToolbarEntry): void {
+    const { entries } = this.store.settings;
+    this.setEntries([...entries, entry], entries.length);
+  }
+
+  private addCommand(): void {
+    const { store, workbench } = this;
+    const taken = new Set(store.settings.entries.map(({ id }) => id));
+    const picker = new ToolbarCommandPicker(workbench, taken, async ({ id, name, icon }) => {
+      // Ohne eigenes Icon sähen solche Knöpfe alle gleich aus.
+      const chosen = icon ? null : await askForIcon(workbench, name, 'star');
+      if (!this.isShown || !(icon ?? chosen)) return;
+      this.append({ id, isHidden: false, command: { name, ...(chosen ? { icon: chosen } : {}) } });
+    });
+    void picker.open();
+  }
+
+  private async addSnippet(): Promise<void> {
+    const snippet = await askForSnippet(this.workbench);
+    if (snippet && this.isShown) this.append(snippetEntry(snippet));
+  }
+
+  private async edit(entry: ToolbarEntry): Promise<void> {
+    const changed = await this.askForChange(entry);
+    if (!changed || !this.isShown) return;
+    const entries = this.store.settings.entries.map((each) =>
+      each.id === entry.id ? { ...each, ...changed } : each,
+    );
+    this.store.update({ entries });
+    this.renderButtons();
+    this.focusRow(
+      entries.findIndex(({ id }) => id === entry.id),
+      '.mycel-toolbar-edit',
+    );
+  }
+
+  private async askForChange({
+    snippet,
+    ...entry
+  }: ToolbarEntry): Promise<Pick<ToolbarEntry, 'command' | 'snippet'> | null> {
+    if (snippet) {
+      const changed = await askForSnippet(this.workbench, snippet);
+      return changed && { snippet: changed };
+    }
+    const { name, icon } = this.describe(entry);
+    const chosen = await askForIcon(this.workbench, name, icon);
+    return chosen === null ? null : { command: { name, icon: chosen } };
+  }
+
+  private remove(entry: ToolbarEntry): void {
+    const { entries } = this.store.settings;
+    const index = entries.findIndex(({ id }) => id === entry.id);
+    const rest = entries.filter((_, each) => each !== index);
+    const { name } = this.describe(entry);
+    this.replace({ entries: rest }, t('toolbarSettings.removed', { name }));
+    this.renderButtons();
+    this.focusRow(Math.min(index, rest.length - 1));
   }
 
   private move(from: number, to: number): void {
@@ -160,18 +243,17 @@ export class ToolbarSettingView implements SettingTabView {
     if (moved === entries) return;
     this.setEntries(moved, to);
     this.statusEl.textContent = t('toolbarSettings.moved', {
-      name: this.describe(entries[from]!.id).name,
+      name: this.describe(entries[from]!).name,
       position: to + 1,
       count: entries.length,
     });
   }
 
-  private describe(id: string): ButtonLook {
-    if (id === SEPARATOR) {
+  private describe(entry: ToolbarEntry): ButtonLook {
+    if (entry.id === SEPARATOR) {
       return { name: t('toolbarSettings.separator'), icon: 'separator-vertical', hasMenu: false };
     }
-    const look = describeButton(id, this.workbench.commands);
-    return look ?? { name: id, icon: 'square', hasMenu: false };
+    return describeButton(entry, this.workbench.commands);
   }
 
   // --- Vorschau und Liste ---
@@ -184,25 +266,28 @@ export class ToolbarSettingView implements SettingTabView {
 
   private renderPreview(): void {
     const { isEnabled, entries } = this.store.settings;
-    const ids = visibleIds(entries);
+    const { commands } = this.workbench;
+    const shown = visibleEntries(entries.filter((entry) => isAvailable(entry, commands)));
     const { previewEl } = this;
     previewEl.classList.toggle('is-disabled', !isEnabled);
-    if (ids.length === 0) {
+    if (shown.length === 0) {
       previewEl.removeAttribute('role');
       previewEl.removeAttribute('aria-label');
       previewEl.textContent = t('toolbarSettings.previewEmpty');
       return;
     }
-    const names = ids.filter((id) => id !== SEPARATOR).map((id) => this.describe(id).name);
+    const names = shown
+      .filter(({ id }) => id !== SEPARATOR)
+      .map((entry) => this.describe(entry).name);
     previewEl.setAttribute('role', 'img');
     previewEl.setAttribute(
       'aria-label',
       t('toolbarSettings.preview', { buttons: names.join(', ') }),
     );
     previewEl.replaceChildren(
-      ...ids.map((id) => {
-        if (id === SEPARATOR) return this.element('span', 'mycel-toolbar-preview-separator');
-        const { icon, hasMenu } = this.describe(id);
+      ...shown.map((entry) => {
+        if (entry.id === SEPARATOR) return this.element('span', 'mycel-toolbar-preview-separator');
+        const { icon, hasMenu } = this.describe(entry);
         const el = this.icon(icon, 'mycel-toolbar-preview-button');
         if (hasMenu) el.append(this.icon('chevron-down', 'mycel-toolbar-preview-arrow'));
         return el;
@@ -210,9 +295,15 @@ export class ToolbarSettingView implements SettingTabView {
     );
   }
 
-  private row({ id, isHidden }: ToolbarEntry, index: number): HTMLElement {
-    const { name, icon } = this.describe(id);
-    const { settingEl, controlEl } = createSettingRow(this.listEl, { name });
+  private row(entry: ToolbarEntry, index: number): HTMLElement {
+    const { id, isHidden } = entry;
+    const { name, icon } = this.describe(entry);
+    const { settingEl, controlEl } = createSettingRow(this.listEl, {
+      name,
+      ...(isAvailable(entry, this.workbench.commands)
+        ? {}
+        : { desc: t('toolbarSettings.unavailable') }),
+    });
     settingEl.classList.toggle('is-hidden-button', isHidden);
     settingEl.prepend(this.handle(name, index), this.icon(icon, 'mycel-toolbar-list-icon'));
     if (id === SEPARATOR) {
@@ -229,14 +320,24 @@ export class ToolbarSettingView implements SettingTabView {
       });
       return settingEl;
     }
+    if (isOwnEntry(entry)) {
+      controlEl.append(
+        this.iconButton('pencil', 'mycel-toolbar-edit', t('toolbarSettings.edit', { name }), () =>
+          this.edit(entry),
+        ),
+        this.iconButton('trash-2', '', t('toolbarSettings.remove', { name }), () =>
+          this.remove(entry),
+        ),
+      );
+    }
     addToggle(controlEl, {
       value: !isHidden,
       label: t('toolbarSettings.showButton', { name }),
       onChange: (isOn) => {
         settingEl.classList.toggle('is-hidden-button', !isOn);
         this.store.update({
-          entries: this.store.settings.entries.map((entry, each) =>
-            each === index ? { id, isHidden: !isOn } : entry,
+          entries: this.store.settings.entries.map((each, at) =>
+            at === index ? { ...each, isHidden: !isOn } : each,
           ),
         });
         this.renderPreview();
@@ -310,10 +411,25 @@ export class ToolbarSettingView implements SettingTabView {
     });
   }
 
+  private iconButton(
+    icon: string,
+    className: string,
+    label: string,
+    onClick: () => unknown,
+  ): HTMLButtonElement {
+    const el = this.workbench.document.createElement('button');
+    el.type = 'button';
+    el.className = `clickable-icon ${className}`.trim();
+    el.setAttribute('aria-label', label);
+    el.append(this.icon(icon, 'mycel-toolbar-list-icon'));
+    el.addEventListener('click', () => void onClick());
+    return el;
+  }
+
   private icon(name: string, className: string): HTMLElement {
     const el = this.element('div', className);
     const { icons, document } = this.workbench;
-    const svg = icons.createElement(document, name);
+    const svg = icons.createElement(document, name, { placeholder: true });
     if (svg) el.append(svg);
     return el;
   }

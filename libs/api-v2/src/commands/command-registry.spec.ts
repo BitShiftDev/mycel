@@ -22,6 +22,19 @@ describe('CommandRegistry', () => {
     expect(registry.get('a')).toBeUndefined();
   });
 
+  it('meldet, wenn Befehle dazukommen und wegfallen', () => {
+    const registry = new CommandRegistry();
+    const changed = vi.fn();
+    const stop = registry.onChange(changed);
+    const registration = registry.register({ id: 'a', name: 'A', run: () => undefined });
+    expect(changed).toHaveBeenCalledTimes(1);
+    registration.dispose();
+    expect(changed).toHaveBeenCalledTimes(2);
+    stop();
+    registry.register({ id: 'a', name: 'A', run: () => undefined });
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects duplicate ids', () => {
     const registry = new CommandRegistry();
     registry.register({ id: 'a', name: 'A', run: () => undefined });

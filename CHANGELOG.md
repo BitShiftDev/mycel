@@ -113,6 +113,10 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
   Notiz steht, am markierten Text schwebt oder ganz fehlt. Knöpfe lassen sich ausblenden, per Ziehen
   oder mit den Pfeiltasten sortieren und mit Trennern gliedern, dazu gibt es die Vorlagen „Schlank“
   und „Alles“. Die Wahl gilt für alle Vaults auf dem Gerät.
+- Eigene Knöpfe für die Leiste: jeder Befehl aus der Befehlspalette, auch von Plugins, etwa „Vorlage
+  einfügen“, und eigene Bausteine, die Text vor und hinter das Markierte setzen, zum Beispiel einen
+  Hinweiskasten. Bausteine stehen auch in der Befehlspalette und nach `/` und können ein eigenes
+  Tastenkürzel bekommen.
 - Alles aus der Leiste gibt es auch als Befehl, etwa „Überschrift 2“ oder „Aufgabenliste“: in der
   Befehlspalette, nach `/` und mit eigenem Tastenkürzel. Bilder und andere Dateien lassen sich vom
   Computer auswählen, statt sie hineinzuziehen.
@@ -181,6 +185,7 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- In Notizen mit Eigenschaften setzte ein Klick in den Text den Cursor oft eine Zeile zu tief.
 - Große Vaults sind viel schneller bereit: Mit 10.000 Notizen war der Index in der Messung nach etwa
   15 statt 45 Sekunden fertig, und der Vault ist in der halben Zeit offen. Kommen nach einem Sync viele
   Dateien auf einmal an, hängt Mycel nicht mehr minutenlang nach.

@@ -1,5 +1,5 @@
 import { t } from '@mycel/i18n';
-import { type CommandDefinition, type MarkdownView, type Workspace } from '@mycel/api-v2';
+import type { CommandDefinition, Disposable, MarkdownView, Workspace } from '@mycel/api-v2';
 import {
   attachFiles,
   editCell,
@@ -23,7 +23,7 @@ import type { EditorState, TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { CorePluginContext } from '../session/core-plugin';
 
-type EditorCommand = Omit<CommandDefinition, 'run' | 'isEnabled'> &
+export type EditorCommand = Omit<CommandDefinition, 'run' | 'isEnabled'> &
   ToolbarRule & {
     /** Was der Befehl am Text ändert, oder `run` für alles, was erst noch fragt. */
     readonly change?: (state: EditorState) => TransactionSpec;
@@ -184,35 +184,42 @@ function isTypingElsewhere(view: MarkdownView): boolean {
   return focused.matches('input, textarea, select') || (focused as HTMLElement).isContentEditable;
 }
 
-/** Alles zum Formatieren als Befehle, die üblichen mit Kürzel; im Text auch in Tabellenzellen. */
-export function registerFormatCommands(
-  { workbench, disposables }: CorePluginContext,
+/**
+ * Meldet einen Befehl für den Text der Notiz an, in der gerade geschrieben wird; ohne `isBlock` geht
+ * er auch in Tabellenzellen.
+ */
+export function registerEditorCommand(
+  { workbench }: CorePluginContext,
   workspace: Workspace,
-): void {
-  const target = (isBlock = false): MarkdownView | null => {
+  { change, run, isActive: _, isBlock, worksInCode: _code, ...command }: EditorCommand,
+): Disposable {
+  const target = (): MarkdownView | null => {
     const { view } = workbench.activeEditor;
     if (!view?.file || view.getMode() !== 'source') return null;
     if (workspace.getMostRecentContentLeaf()?.view !== view) return null;
     if (focusedCell(view.editorView)) return isBlock ? null : view;
     return isTypingElsewhere(view) ? null : view;
   };
-  for (const { change, run, isActive: _, isBlock, ...command } of FORMAT_COMMANDS) {
-    disposables.add(
-      workbench.commands.register({
-        ...command,
-        isEnabled: () => target(isBlock) !== null,
-        run: () => {
-          const editor = target(isBlock)?.editorView;
-          if (!editor) return;
-          const cell = focusedCell(editor);
-          if (!cell) enterText(editor);
-          if (run) return run(editor);
-          if (!change) return;
-          if (cell) return editCell(cell, change);
-          editor.dispatch(change(editor.state));
-          editor.focus();
-        },
-      }),
-    );
+  return workbench.commands.register({
+    ...command,
+    isEnabled: () => target() !== null,
+    run: () => {
+      const editor = target()?.editorView;
+      if (!editor) return;
+      const cell = focusedCell(editor);
+      if (!cell) enterText(editor);
+      if (run) return run(editor);
+      if (!change) return;
+      if (cell) return editCell(cell, change);
+      editor.dispatch(change(editor.state));
+      editor.focus();
+    },
+  });
+}
+
+/** Alles zum Formatieren als Befehle, die üblichen mit Kürzel. */
+export function registerFormatCommands(context: CorePluginContext, workspace: Workspace): void {
+  for (const command of FORMAT_COMMANDS) {
+    context.disposables.add(registerEditorCommand(context, workspace, command));
   }
 }

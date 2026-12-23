@@ -5,12 +5,13 @@ import { t } from '@mycel/i18n';
 import type { CommandRegistry } from '../commands/command-registry';
 import { cellFieldOf } from '../editor/cell-field';
 import type { MarkdownView } from '../editor/markdown-view';
-import { textStart } from '../editor/text-start';
+import { enterText, textStart } from '../editor/text-start';
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
+import { showNotice } from '../notice/notice';
 import { cellState, focusedCell } from './edit-cell';
 import { floatingToolbar } from './floating-toolbar';
-import { isLiteralAt, lineFormats, type LineFormats } from './line-format';
+import { isLiteralAt, isPropertiesAt, lineFormats, type LineFormats } from './line-format';
 import { inlineFormats, type InlineFormat } from './toggle-format';
 
 /** Was an der Auswahl gilt; danach richten sich gedrückte und gesperrte Knöpfe. */
@@ -21,14 +22,19 @@ export interface FormatStatus extends LineFormats {
 /** Ein Knopf für einen Befehl, ein Knopf mit Menü für mehrere oder ein Trenner. */
 export type ToolbarItem =
   | 'separator'
-  | { readonly command: string }
+  | { readonly command: string; readonly icon?: string }
   | { readonly label: string; readonly icon: string; readonly commands: readonly string[] };
 
-/** Wie sich der Knopf eines Befehls verhält; ohne Eintrag ist er immer frei und nie gedrückt. */
+/**
+ * Wie sich der Knopf eines Befehls verhält; ohne Eintrag ist er nie gedrückt und nur in Tabellenzellen
+ * gesperrt.
+ */
 export interface ToolbarRule {
-  isActive?(status: FormatStatus): boolean;
+  isActive?(status: FormatStatus, state: EditorState): boolean;
   /** Betrifft ganze Zeilen; in einer Tabellenzelle ist der Knopf gesperrt. */
   readonly isBlock?: boolean;
+  /** Bleibt in Code und Formeln frei; in den Eigenschaften ist auch dieser Knopf gesperrt. */
+  readonly worksInCode?: boolean;
 }
 
 /** Fest über oder unter dem Text, oder schwebend an dem, was markiert ist. */
@@ -123,8 +129,11 @@ export class FormatToolbar implements Panel {
   private readonly more: HTMLButtonElement;
   private readonly resizes: ResizeObserver | null;
   private status: FormatStatus;
+  /** Wofür {@link status} gilt: der Text der Notiz oder der Tabellenzelle. */
+  private state: EditorState;
   private inCell = false;
   private isLiteral = false;
+  private inProperties = false;
   private menu: Menu | null = null;
   /** Der eine Knopf, den Tab erreicht; zwischen den übrigen wandern die Pfeiltasten. */
   private tabStop: HTMLElement | null = null;
@@ -135,6 +144,7 @@ export class FormatToolbar implements Panel {
     private readonly options: FormatToolbarOptions,
   ) {
     this.top = options.position === 'top';
+    this.state = view.state;
     this.status = statusOf(view.state);
     this.dom = this.document.createElement('div');
     this.dom.className = 'mycel-format-toolbar';
@@ -220,7 +230,8 @@ export class FormatToolbar implements Panel {
     }
     const command = this.options.commands.get(item.command);
     if (!command) return null;
-    const el = this.button(command.name, command.icon ?? 'square', () => this.run(command.id));
+    const icon = item.icon ?? command.icon ?? 'square';
+    const el = this.button(command.name, icon, () => this.run(command.id));
     el.dataset['tooltipCommand'] = command.id;
     return { el, item, commands: [command.id] };
   }
@@ -232,7 +243,8 @@ export class FormatToolbar implements Panel {
     el.tabIndex = -1;
     el.setAttribute('aria-label', label);
     el.dataset['tooltipPosition'] = this.top ? 'bottom' : 'top';
-    const svg = this.options.icons.createElement(this.document, icon);
+    // Icons von Plugins kennt Mycel nicht alle; ein Knopf ohne Icon wäre nicht zu sehen.
+    const svg = this.options.icons.createElement(this.document, icon, { placeholder: true });
     if (svg) el.append(svg);
     el.addEventListener('click', (event) => {
       if (el.getAttribute('aria-disabled') !== 'true') run(event);
@@ -253,7 +265,9 @@ export class FormatToolbar implements Panel {
     const { from, to } = state.selection.main;
     this.inCell = cell !== null;
     this.isLiteral = !cell && isLiteralAt(state, from) && isLiteralAt(state, to);
-    this.status = statusOf(cell ? cellState(cell) : state);
+    this.inProperties = this.isLiteral && isPropertiesAt(state, from);
+    this.state = cell ? cellState(cell) : state;
+    this.status = statusOf(this.state);
     for (const { el, item, commands } of this.entries) {
       if (item === 'separator') continue;
       const isActive = commands.some((id) => this.isActive(id));
@@ -266,30 +280,46 @@ export class FormatToolbar implements Panel {
   }
 
   private isActive(id: string): boolean {
-    return !this.isLiteral && (this.options.rules.get(id)?.isActive?.(this.status) ?? false);
+    const rule = this.options.rules.get(id);
+    if (this.isLiteral && !rule?.worksInCode) return false;
+    return rule?.isActive?.(this.status, this.state) ?? false;
   }
 
   private isEnabled(id: string): boolean {
-    return !this.isLiteral && !(this.inCell && this.options.rules.get(id)?.isBlock);
+    const rule = this.options.rules.get(id);
+    // Fremde Befehle kennen Zellen nicht und schrieben an die letzte Stelle im Text daneben.
+    if (!rule) return !this.inCell;
+    if (this.inCell && rule.isBlock) return false;
+    return !this.isLiteral || (rule.worksInCode === true && !this.inProperties);
   }
 
   // --- Ausführen ---
 
   private run(id: string): void {
     this.options.activate(this.note);
-    if (!focusedCell(this.view)) this.view.focus();
-    this.options.commands.execute(id);
+    if (!focusedCell(this.view)) {
+      // Auch Befehle, die nichts von den Eigenschaften wissen, schreiben so in den Text.
+      enterText(this.view);
+      this.view.focus();
+    }
+    const { commands } = this.options;
+    const name = commands.get(id)?.name;
+    // Ob ein Befehl gerade geht, sagt erst der Klick: Bei Plugins kann schon die Frage dauern.
+    if (!commands.execute(id) && name !== undefined) {
+      showNotice(this.document, t('editor.toolbarUnavailable', { name }));
+    }
     this.refresh();
   }
 
-  private addCommands(menu: Menu, ids: readonly string[]): void {
+  private addCommands(menu: Menu, ids: readonly string[], ownIcon?: string): void {
     for (const id of ids) {
       const command = this.options.commands.get(id);
       if (!command) continue;
       const isToggle = this.options.rules.get(id)?.isActive !== undefined;
+      const icon = ownIcon ?? command.icon;
       menu.addItem({
         title: command.name,
-        ...(command.icon ? { icon: command.icon } : {}),
+        ...(icon ? { icon } : {}),
         ...(isToggle ? { checked: this.isActive(id) } : {}),
         disabled: !this.isEnabled(id),
         onClick: () => this.run(id),
@@ -302,7 +332,7 @@ export class FormatToolbar implements Panel {
       for (const { el, item, commands } of this.entries) {
         if (!el.hidden) continue;
         if (item === 'separator') menu.addSeparator();
-        else if ('command' in item) this.addCommands(menu, commands);
+        else if ('command' in item) this.addCommands(menu, commands, item.icon);
         else {
           const submenu = new Menu(this.options.icons);
           this.addCommands(submenu, commands);
