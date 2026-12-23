@@ -2,10 +2,10 @@ import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 import { MarkdownView } from './markdown-view';
 
 /**
- * Setzt den Cursor in die Notiz eines Tabs, etwa nach dem Anlegen, damit man gleich losschreiben
- * kann. In der Leseansicht und in anderen Views bleibt der Fokus, wo er ist.
+ * Setzt den Fokus in die Notiz eines Tabs, etwa nach dem Öffnen oder Anlegen: beim Bearbeiten den
+ * Cursor in den Text, damit man gleich losschreiben kann, sonst in die Leseansicht, damit die
+ * Pfeiltasten scrollen. Andere Views lässt es in Ruhe.
  */
 export function focusEditor(leaf: WorkspaceLeaf | null): void {
-  const view = leaf?.view;
-  if (view instanceof MarkdownView && view.getMode() === 'source') view.editorView.focus();
+  if (leaf?.view instanceof MarkdownView) leaf.view.focus();
 }
