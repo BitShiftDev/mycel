@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { currentProfile, loadLanguage } from '@mycel/i18n';
 import type { MarkdownView, Workspace } from '@mycel/api-v2';
 import {
   MemoryVaultAdapter,
@@ -101,6 +102,52 @@ function setup(files: Record<string, string>, recent: RecentVault[] = []) {
   };
   return { adapter, session, shell, emit, opened, modes, picks, requestClose, bridge };
 }
+
+describe('Profil', () => {
+  afterEach(async () => {
+    localStorage.clear();
+    await loadLanguage('de');
+  });
+
+  it('ist ohne Wahl „Studium“, und Mycel schreibt dafür nichts in den Vault', async () => {
+    const { session, shell, adapter } = setup({ 'a.md': '' });
+    await session.open(shell);
+    expect(currentProfile()).toBe('study');
+    expect(await adapter.stat('.mycel/profile.json')).toBeNull();
+  });
+
+  it('gilt nach der Wahl auf der Startseite für neue Vaults und solche ohne eigenes', async () => {
+    const { session, shell, adapter } = setup({});
+    session.chooseProfile('work');
+    await session.create(shell);
+    expect(currentProfile()).toBe('work');
+    expect(JSON.parse(await adapter.read('.mycel/profile.json'))).toEqual({ profile: 'work' });
+
+    TestBed.resetTestingModule();
+    const other = setup({ 'a.md': '' });
+    await other.session.open(other.shell);
+    expect(currentProfile()).toBe('work');
+    expect(await other.adapter.stat('.mycel/profile.json')).toBeNull();
+  });
+
+  it('kommt aus dem Vault, wenn der eines hat, und wechselt beim Neuladen', async () => {
+    const { session, shell, adapter, opened } = setup({
+      'a.md': 'A',
+      '.mycel/profile.json': '{"profile":"study"}',
+    });
+    session.chooseProfile('work');
+    await session.open(shell);
+    expect(currentProfile()).toBe('study');
+    await session.workspace()!.openFile('a.md');
+
+    await adapter.write('.mycel/profile.json', '{"profile":"work"}');
+    await session.reopen();
+    expect(session.error()).toBeNull();
+    expect(opened).toEqual(['/vaults/Test', '/vaults/Test']);
+    expect(currentProfile()).toBe('work');
+    expect(session.layout()?.activeFile).toBe('a.md');
+  });
+});
 
 describe('VaultSession', () => {
   it('creates a vault through the same dialog, asking for the create mode', async () => {

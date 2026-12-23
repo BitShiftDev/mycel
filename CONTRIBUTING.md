@@ -116,6 +116,11 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   `klausur`, sind Daten und stehen in `vault-words.ts`. Mycel liest sie in allen Sprachen, egal
   welche die Oberfläche hat, schreibt in der Sprache weiter, die schon da ist, und benennt nichts um.
   Nur Neues folgt der Oberfläche (`newVaultWords()`).
+- **Das Profil „Arbeit“ tauscht Texte aus**: `de/work.ts` und `en/work.ts` enthalten nur, was anders
+  heißt als im Studium, etwa „Projekt“ statt „Fach“. `VaultSession` ruft beim Öffnen eines Vaults
+  `useProfile()` auf, danach liefert `t()` die passenden Texte. Texte, die dort stehen, holt deshalb
+  erst der Aufruf, nie das Laden des Moduls. Wörter im Vault liest Mycel in beiden Profilen;
+  mehrdeutige wie „Präsentation“ zählen nur im Profil „Arbeit“.
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
 - **In `libs/core`, `libs/markdown` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden
@@ -260,7 +265,8 @@ npm run screenshots -- --language en
 Es baut die App, startet sie mit einem Wegwerf-Profil, öffnet eine Kopie des Beispiel-Vaults aus
 `tools/screenshots/vault/` oder `vault-en/` (samt kleinem Beispiel-Plugin) und nimmt jede Ansicht hell und dunkel auf.
 Das Fenster erscheint dabei kurz auf dem Bildschirm. Wer eine neue Ansicht zeigen will, ergänzt den
-Vault, `tools/screenshots/run.mjs` und die Wörter je Sprache in `texts.mjs`. Nach einem Build nimmt
+Vault, `tools/screenshots/run.mjs` und die Wörter je Sprache in `texts.mjs`. Den Vault der Firma auf
+den Bildern `arbeit-…` schreibt `firma.mjs`. Nach einem Build nimmt
 `node tools/screenshots/run.mjs --only editor-hell,graph-dunkel` einzelne Bilder neu auf.
 
 Die eingecheckten Bilder haben 1440 × 900 Punkte bei Faktor 1,4 (2016 × 1260 Pixel). Unter Linux

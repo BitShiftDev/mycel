@@ -17,6 +17,8 @@
             [starting]="starting()"
             [canOpen]="session.canOpen"
             [homeDir]="homeDir()"
+            [profile]="session.deviceProfile() ?? defaultProfile"
+            (chooseProfile)="session.chooseProfile($event)"
             (open)="openVault()"
             (create)="createVault()"
             (openRecent)="openRecent($event)"

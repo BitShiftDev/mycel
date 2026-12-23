@@ -8,7 +8,15 @@ export {
   parseLanguage,
   type Language,
 } from './language';
-export { currentLanguage, loadLanguage, t, type TextKey } from './texts';
+export { DEFAULT_PROFILE, parseProfile, PROFILES, type Profile } from './profile';
+export {
+  currentLanguage,
+  currentProfile,
+  loadLanguage,
+  t,
+  useProfile,
+  type TextKey,
+} from './texts';
 export {
   formatDate,
   formatDateRange,
@@ -22,6 +30,6 @@ export {
   CONFLICT_WORD,
   inEveryLanguage,
   newVaultWords,
-  VAULT_WORDS,
+  vaultWords,
   type VaultWords,
 } from './vault-words';

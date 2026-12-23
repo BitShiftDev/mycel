@@ -13,7 +13,7 @@ import {
 import { Keymap, Menu, readCurrent } from '@mycel/api-v2';
 import { describeError, VaultFolder, type VaultFile } from '@mycel/core';
 import { parseCalendar, readEvent, type Calendar, type EventDraft } from '@mycel/core/calendar';
-import { newVaultWords, t } from '@mycel/i18n';
+import { newVaultWords, t, type TextKey } from '@mycel/i18n';
 import { ActiveDesign } from '../appearance/active-design';
 import { lessonNotePath, localDay, longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
@@ -73,10 +73,10 @@ type CalendarMode = (typeof VIEWS)[number]['id'];
 
 /** Was aus den Notizen kommt und sich wie ein Kalender ausblenden lässt. */
 const NOTE_SOURCES = [
-  { id: 'lesson', label: t('calendar.lectures') },
-  { id: 'exam', label: t('calendar.exams') },
-  { id: 'daily', label: t('calendar.dailyNotes') },
-] as const;
+  { id: 'lesson', label: 'calendar.lectures' },
+  { id: 'exam', label: 'calendar.exams' },
+  { id: 'daily', label: 'calendar.dailyNotes' },
+] as const satisfies readonly { readonly id: string; readonly label: TextKey }[];
 type NoteSource = (typeof NOTE_SOURCES)[number]['id'];
 
 /** Eine gelesene Datei; `calendar` fehlt, wenn sie sich nicht lesen lässt. */
@@ -280,6 +280,7 @@ export class CalendarPane {
     if (this.foundNotes().size > 0) kinds.add('daily');
     return NOTE_SOURCES.filter(({ id }) => kinds.has(id)).map((source) => ({
       ...source,
+      label: t(source.label),
       color: source.id === 'daily' ? '' : `var(--mycel-calendar-${source.id})`,
       isShown: !this.hiddenNotes().has(source.id),
     }));

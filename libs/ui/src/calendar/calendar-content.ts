@@ -1,6 +1,6 @@
 import type { VaultFile } from '@mycel/core';
 import type { AssignedKind, CalendarOccurrence, SubjectText } from '@mycel/core/calendar';
-import { formatDate, formatTime, formatTimeRange, t } from '@mycel/i18n';
+import { formatDate, formatTime, formatTimeRange, t, type TextKey } from '@mycel/i18n';
 import { daysBetween, localDay, shortDay } from '../folder-page/folder-content';
 
 /** So viele Farbrollen `--mycel-calendar-…` gibt es. */
@@ -20,13 +20,17 @@ export interface EntrySubject extends Pick<NoteDate, 'folder' | 'lessonNotes'> {
   readonly kind: AssignedKind;
 }
 
-/** So heißen die Arten in der Oberfläche. */
-export const KIND_NAMES: Readonly<Record<AssignedKind, string>> = {
-  lesson: t('calendar.lecture'),
-  exam: t('calendar.exam'),
-  submission: t('calendar.submission'),
-  other: t('calendar.otherEvent'),
-};
+const KIND_TEXTS = {
+  lesson: 'calendar.lecture',
+  exam: 'calendar.exam',
+  submission: 'calendar.submission',
+  other: 'calendar.otherEvent',
+} as const satisfies Record<AssignedKind, TextKey>;
+
+export const KINDS = Object.keys(KIND_TEXTS) as readonly AssignedKind[];
+
+/** So heißt die Art in der Oberfläche; das hängt am Profil des Vaults, steht also nicht fest. */
+export const kindName = (kind: AssignedKind): string => t(KIND_TEXTS[kind]);
 
 /** Ein Termin mit dem Kalender oder dem Fach, aus dem er stammt. */
 export interface AgendaEntry {
@@ -133,7 +137,7 @@ export function timeText(occurrence: CalendarOccurrence, day: string): string {
 
 /** Was in der Zeile vor dem Titel steht. Notizen kennen nur den Tag, dann steht dort die Art. */
 export function leadText({ note, occurrence }: AgendaEntry, day: string): string {
-  if (note) return KIND_NAMES[note.kind];
+  if (note) return kindName(note.kind);
   return timeText(occurrence, day);
 }
 

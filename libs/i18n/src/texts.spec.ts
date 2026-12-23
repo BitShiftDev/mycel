@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from './de';
+import { work } from './de/work';
 import { en } from './en';
+import { work as englishWork } from './en/work';
 import {
   formatDate,
   formatDateRange,
@@ -11,7 +13,7 @@ import {
   textComparer,
 } from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
-import { currentLanguage, loadLanguage, t } from './texts';
+import { currentLanguage, currentProfile, loadLanguage, t, useProfile } from './texts';
 
 afterEach(() => loadLanguage('de'));
 
@@ -49,6 +51,57 @@ describe('texts', () => {
     vi.resetModules();
     const fresh = await import('./texts');
     expect(() => fresh.t('welcome.open')).toThrow('welcome.open');
+  });
+});
+
+describe('profile', () => {
+  it('changes only texts that exist, with the same placeholders and all plural forms', () => {
+    for (const [base, changes] of [
+      [de, work],
+      [en, englishWork],
+    ] as const) {
+      const texts = new Map(flatten(base));
+      const changed = new Map(flatten(changes));
+      for (const [key, text] of changed) {
+        expect(placeholders(text), key).toEqual(placeholders(texts.get(key) ?? 'fehlt'));
+        expect(text, key).not.toBe(texts.get(key));
+        const plural = /^(.*)_(?:one|other)$/.exec(key)?.[1];
+        if (plural)
+          expect(changed.has(`${plural}_one`) && changed.has(`${plural}_other`)).toBe(true);
+      }
+    }
+  });
+
+  it('leaves no word from university in the texts for work', () => {
+    const academic =
+      /klausur|vorlesung|mitschrift|\bf(?:ach|ächer)\b|semester|stundenplan|lecture|exam\b|course|timetable/i;
+    // Der Lernbereich ist im Profil „Arbeit“ ausgeblendet, die Auswahl nennt beide Profile.
+    const hidden = /^(?:study|profile)\./;
+    for (const [base, changes] of [
+      [de, work],
+      [en, englishWork],
+    ] as const) {
+      const texts = new Map([...flatten(base), ...flatten(changes)]);
+      const left = [...texts].filter(([key, text]) => !hidden.test(key) && academic.test(text));
+      expect(left).toEqual([]);
+    }
+  });
+
+  it('switches back and forth, and starts over with a new language', async () => {
+    expect(currentProfile()).toBe('study');
+    await useProfile('work');
+    expect(t('today.beginNotes')).toBe('Protokoll beginnen');
+    expect(t('subjects.lectures', { count: 2 })).toBe('2 Besprechungen');
+    expect(t('today.dailyNote')).toBe('Tagesnotiz');
+    await useProfile('study');
+    expect(t('today.beginNotes')).toBe('Mitschrift beginnen');
+
+    await loadLanguage('en');
+    await useProfile('work');
+    expect(t('calendar.lecture')).toBe('Meeting');
+    await loadLanguage('de');
+    expect(currentProfile()).toBe('study');
+    expect(t('calendar.lecture')).toBe('Vorlesung');
   });
 });
 

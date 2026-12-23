@@ -27,7 +27,7 @@ import { ActiveDesign } from '../appearance/active-design';
 import { localDay, longDay } from '../folder-page/folder-content';
 import { VaultSession } from '../session/vault-session';
 import { showError } from '../workspace/offer-undo';
-import { KIND_NAMES } from './calendar-content';
+import { kindName, KINDS } from './calendar-content';
 import { SubjectCalendar, type Subject, type SubjectFolders } from './subject-calendar';
 
 /** Auswahl für Termine, die zu keinem Fach gehören; kein Ordner heißt so. */
@@ -35,7 +35,6 @@ const NO_SUBJECT = '\0';
 /** So viele Titel stehen zuerst da; ein privater Kalender kann Hunderte haben. */
 const ROWS_AT_FIRST = 8;
 
-const KINDS = Object.entries(KIND_NAMES).map(([id, label]) => ({ id: id as AssignedKind, label }));
 const SCOPES: readonly { readonly id: RuleScope; readonly label: string }[] = [
   { id: 'title', label: t('subjects.titleContains') },
   { id: 'anywhere', label: t('subjects.anywhereContains') },
@@ -90,7 +89,7 @@ export class SubjectForm {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly noSubject = NO_SUBJECT;
-  protected readonly kinds = KINDS;
+  protected readonly kinds = KINDS.map((id) => ({ id, label: kindName(id) }));
   protected readonly scopes = SCOPES;
   private readonly found = signal<readonly Subject[]>([]);
   protected readonly folders = signal<SubjectFolders>({ modules: [], others: [] });
@@ -367,7 +366,7 @@ function kindHint(decided: readonly AssignedKind[], read: readonly AssignedKind[
   const isAutomatic = decided.every((kind, index) => kind === read[index]);
   const [kind, ...more] = new Set(decided);
   if (!kind || more.length > 0) return t(isAutomatic ? 'subjects.automatic' : 'subjects.byRule');
-  const name = KIND_NAMES[kind];
+  const name = kindName(kind);
   return t(isAutomatic ? 'subjects.automaticNamed' : 'subjects.byRuleNamed', { name });
 }
 

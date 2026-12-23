@@ -14,12 +14,8 @@ import { childPath, sortedChildren } from '@mycel/api-v2';
 
 export { fileIcon } from './file-icon';
 
-export const KIND_NAMES: Readonly<Record<MaterialKind, string>> = {
-  script: t('lessons.script'),
-  notes: t('lessons.notes'),
-  summary: t('lessons.summary'),
-  exercise: t('lessons.exercise'),
-};
+/** So heißt die Art in der Oberfläche; das hängt am Profil des Vaults, steht also nicht fest. */
+export const kindName = (kind: MaterialKind): string => t(`lessons.${kind}`);
 
 /**
  * Pfad der Notiz, in der ein Ordner seine Termine festhält: die vorhandene, egal in welcher Sprache

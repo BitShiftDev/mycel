@@ -1,10 +1,14 @@
 import {
   currentLanguage,
+  currentProfile,
   inEveryLanguage,
   LANGUAGES,
   newVaultWords,
-  VAULT_WORDS,
+  PROFILES,
+  vaultWords,
   type Language,
+  type Profile,
+  type VaultWords,
 } from '@mycel/i18n';
 import type { PendingDates } from './calendar-dates';
 import { MATERIAL_KINDS, parseDay, type MaterialKind } from './material-name';
@@ -34,7 +38,7 @@ export interface LessonNoteRow {
 
 export interface LessonNote {
   readonly rows: readonly LessonNoteRow[];
-  /** Tag der Prüfung aus der Eigenschaft `klausur` oder `exam`. */
+  /** Tag der Prüfung oder Frist aus der Eigenschaft `klausur`, `exam`, `frist` oder `deadline`. */
   readonly exam: string | null;
 }
 
@@ -53,26 +57,26 @@ const COLUMN_PATTERNS: Readonly<Record<Language, readonly (readonly [Column, Reg
     ['number', /^(?:termin|nr\.?|nummer)$/i],
     ['date', /^(?:datum|tag)$/i],
     ['topic', /^(?:thema|titel|inhalt)$/i],
-    ['script', /^(?:skripte?|folien)$/i],
-    ['notes', /^(?:mitschrift(?:en)?|notiz(?:en)?)$/i],
+    ['script', /^(?:skripte?|folien|präsentation(?:en)?)$/i],
+    ['notes', /^(?:mitschrift(?:en)?|notiz(?:en)?|protokolle?)$/i],
     ['summary', /^zusammenfassung(?:en)?$/i],
-    ['exercise', /^übung(?:en)?$/i],
+    ['exercise', /^(?:übung(?:en)?|aufgaben?)$/i],
   ],
   en: [
     ['number', /^(?:session|lesson|lecture|no\.?|number)$/i],
     ['date', /^(?:date|day)$/i],
     ['topic', /^(?:topic|title|content)$/i],
-    ['script', /^(?:slides?|scripts?)$/i],
-    ['notes', /^(?:notes?)$/i],
+    ['script', /^(?:slides?|scripts?|presentations?)$/i],
+    ['notes', /^(?:notes?|minutes)$/i],
     ['summary', /^(?:summary|summaries)$/i],
-    ['exercise', /^(?:exercises?|worksheets?)$/i],
+    ['exercise', /^(?:exercises?|worksheets?|tasks?)$/i],
   ],
 };
 
 /** Steht statt einer Nummer in der Zeile für Dateien ohne Termin. */
 const NO_LESSON = '–';
-/** Die Eigenschaft mit dem Tag der Prüfung. */
-const EXAM_LINE = /^(?:klausur|prüfung|exam)\s*:(.*)$/i;
+/** Die Eigenschaft mit dem Tag der Prüfung oder der Frist. */
+const EXAM_LINE = /^(?:klausur|prüfung|exam|frist|deadline)\s*:(.*)$/i;
 
 interface Table {
   /** Erste Zeile und Zeile hinter der Tabelle. */
@@ -112,8 +116,9 @@ function columnOf(name: string): Column | null {
 function languageOf(lines: readonly string[], table: Table | null): Language {
   const evidence = (language: Language): number => {
     if (table) return table.header.filter((name) => columnIn(name, language)).length;
-    const { exam, lessonNote } = VAULT_WORDS[language];
-    const start = new RegExp(`^(?:${exam}\\s*:|#\\s+${lessonNote}\\s*$)`, 'i');
+    const exams = PROFILES.map((profile) => vaultWords(language, profile).exam).join('|');
+    const { lessonNote } = vaultWords(language, 'study');
+    const start = new RegExp(`^(?:(?:${exams})\\s*:|#\\s+${lessonNote}\\s*$)`, 'i');
     return lines.filter((line) => start.test(line)).length;
   };
   const current = currentLanguage();
@@ -121,6 +126,29 @@ function languageOf(lines: readonly string[], table: Table | null): Language {
     (best, language) => (evidence(language) > evidence(best) ? language : best),
     current,
   );
+}
+
+/**
+ * Die Wörter, mit denen die Notiz weitergeht: in ihrer Sprache und mit den Begriffen des Profils,
+ * aus dem ihre Spalten und ihre Eigenschaft stammen. Sagen die nichts, gilt das Profil des Vaults.
+ */
+function wordsOf(lines: readonly string[], table: Table | null): VaultWords {
+  const language = languageOf(lines, table);
+  const header = (table?.header ?? []).map((name) => name.normalize('NFC').toLowerCase());
+  const evidence = (profile: Profile): number => {
+    const { exam, lessonColumns } = vaultWords(language, profile);
+    const columns = Object.values(lessonColumns).map((name) => name.toLowerCase());
+    const start = new RegExp(`^${exam}\\s*:`, 'i');
+    return (
+      header.filter((name) => columns.includes(name)).length +
+      Number(lines.some((line) => start.test(line)))
+    );
+  };
+  const profile = PROFILES.reduce(
+    (best, each) => (evidence(each) > evidence(best) ? each : best),
+    currentProfile(),
+  );
+  return vaultWords(language, profile);
 }
 
 /** Die erste Tabelle mit einer Spalte „Termin“ oder „Session“. */
@@ -217,7 +245,7 @@ export function createLessonNote(
   rows: readonly LessonNoteDraftRow[],
   language: Language = currentLanguage(),
 ): string {
-  const { exam, lessonNote, lessonColumns } = VAULT_WORDS[language];
+  const { exam, lessonNote, lessonColumns } = vaultWords(language, currentProfile());
   const cells = rows.length > 0 ? rows : [{ number: 1, date: null, topic: '' }];
   return [
     '---',
@@ -274,7 +302,7 @@ export function assignInLessonNote(
     let column = columns.get(assignment.kind);
     if (column === undefined) {
       column = header.length;
-      header.push(VAULT_WORDS[languageOf(lines, table)].lessonColumns[assignment.kind]);
+      header.push(wordsOf(lines, table).lessonColumns[assignment.kind]);
       columns.set(assignment.kind, column);
     }
     const numberColumn = columns.get('number')!;
@@ -327,7 +355,7 @@ function setRowDates(text: string, dates: PendingDates['rows']): string {
   let column = table.columns.get('date');
   if (column === undefined) {
     column = header.length;
-    header.push(VAULT_WORDS[language].lessonColumns.date);
+    header.push(wordsOf(lines, table).lessonColumns.date);
   }
   for (const { number, date } of dates) {
     let row = rows.find((cells) => numberOf(cells[numberColumn]) === number);
@@ -341,12 +369,12 @@ function setRowDates(text: string, dates: PendingDates['rows']): string {
   return withRows(lines, table, header, rows).join(newline);
 }
 
-/** Setzt die Eigenschaft `klausur` oder `exam` und legt sie an, wenn sie fehlt. */
+/** Setzt die Eigenschaft mit der Prüfung oder Frist und legt sie an, wenn sie fehlt. */
 function setExam(text: string, exam: string): string {
   const newline = text.includes('\r\n') ? '\r\n' : '\n';
   const lines = text.split(/\r?\n/);
   const end = frontmatterEnd(lines);
-  const line = `${VAULT_WORDS[languageOf(lines, findTable(lines))].exam}: ${exam}`;
+  const line = `${wordsOf(lines, findTable(lines)).exam}: ${exam}`;
   if (end === 0) return ['---', line, '---', '', ...lines].join(newline);
   const at = lines.findIndex(
     (each, index) => index > 0 && index < end && EXAM_LINE.test(each.normalize('NFC')),

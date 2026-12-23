@@ -1,3 +1,4 @@
+import { currentProfile, PROFILES, type Profile } from '@mycel/i18n';
 import { fold } from '../lessons/words';
 import type { CalendarOccurrence } from './calendar';
 import { readSubject, subjectKey, type SubjectEventKind } from './subjects';
@@ -47,8 +48,25 @@ export interface SubjectDecision {
  * Gleich für alle Termine, die zusammen zugeordnet werden. Nennt der Titel kein Fach, etwa nur
  * „Klausur“, zählt er selbst.
  */
-export function groupKey(event: Pick<SubjectText, 'title' | 'description'>): string {
-  return subjectKey(readSubject(event).subject) || subjectKey(event.title);
+export function groupKey(
+  event: Pick<SubjectText, 'title' | 'description'>,
+  profile: Profile = currentProfile(),
+): string {
+  return subjectKey(readSubject(event, profile).subject) || subjectKey(event.title);
+}
+
+/**
+ * Die Zuordnung zu einem Termin. Das andere Profil liest aus „Besprechung Website“ ein anderes Fach;
+ * was dort festgelegt wurde, gilt nach dem Wechsel weiter, bis hier etwas anderes gewählt ist.
+ */
+export function assignmentFor<T>(
+  assignments: ReadonlyMap<string, T>,
+  event: Pick<SubjectText, 'title' | 'description'>,
+): T | undefined {
+  const own = assignments.get(groupKey(event));
+  if (own !== undefined) return own;
+  const other = PROFILES.find((profile) => profile !== currentProfile());
+  return other && assignments.get(groupKey(event, other));
 }
 
 const normalized = (text: string) => fold(text).replace(/\s+/g, ' ').trim();
@@ -94,7 +112,7 @@ export function subjectDecider(
   const byTitle = new Map(assignments.map((each) => [subjectKey(each.title), each]));
   const sorted = byPrecision(rules);
   return (event) => {
-    const assignment = byTitle.get(groupKey(event));
+    const assignment = assignmentFor(byTitle, event);
     let { folder, kind } = assignment ?? {};
     if (folder === undefined || kind === undefined) {
       const matching = sorted.filter((rule) => matchesRule(rule, event));

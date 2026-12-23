@@ -28,6 +28,7 @@ async function setup(initial: RecentVault[] = [], options: { starting?: boolean 
       outputBinding('create', () => events.push('create')),
       outputBinding<string>('openRecent', (path) => events.push(`openRecent ${path}`)),
       outputBinding<string>('forget', (path) => events.push(`forget ${path}`)),
+      outputBinding<string>('chooseProfile', (profile) => events.push(`profile ${profile}`)),
       outputBinding('refresh', () => events.push('refresh')),
     ],
   });
@@ -87,6 +88,23 @@ describe('WelcomeScreen', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('asks what Mycel is for only as long as there is no vault', async () => {
+    const { root, recent, events, fixture, destroy } = await setup();
+    const choices = () => [
+      ...root.querySelectorAll<HTMLInputElement>('.mycel-welcome-profiles input'),
+    ];
+    expect(choices().map(({ value, checked }) => [value, checked])).toEqual([
+      ['study', true],
+      ['work', false],
+    ]);
+    choices()[1]!.click();
+    expect(events).toEqual(['profile work']);
+    recent.set([vault('Pilzzucht', 1)]);
+    await fixture.whenStable();
+    expect(choices()).toEqual([]);
+    destroy();
   });
 
   it('is the main area of the window and a drag surface', async () => {

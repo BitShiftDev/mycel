@@ -1,24 +1,59 @@
 import type { de } from './de';
 import { DEFAULT_LANGUAGE, type Language } from './language';
-import { createTranslator, type KeyOf, type Translate } from './translator';
+import { DEFAULT_PROFILE, type Profile } from './profile';
+import {
+  createTranslator,
+  withChanges,
+  type KeyOf,
+  type TextChanges,
+  type Translate,
+} from './translator';
 
 export type TextKey = KeyOf<typeof de>;
 
 let current: Language = DEFAULT_LANGUAGE;
+let profile: Profile = DEFAULT_PROFILE;
+/** Texte der geladenen Sprache ohne Änderungen durch ein Profil. */
+let base: typeof de | null = null;
 let translate: Translate<typeof de> | null = null;
 
 /**
  * Lädt die Texte einer Sprache und stellt {@link t} darauf ein. Muss fertig sein, bevor ein Modul
  * lädt, das Texte braucht: Viele legen sie schon beim Laden fest. Jede Sprache ist ein eigener
- * Chunk, damit die App nur eine davon lädt.
+ * Chunk, damit die App nur eine davon lädt. Danach gilt {@link DEFAULT_PROFILE}.
  */
 export async function loadLanguage(language: Language): Promise<void> {
   // Die Typprüfung stellt sicher, dass `en` dieselben Schlüssel hat; nur die Texte sind andere.
   const texts = (
     language === 'de' ? (await import('./de')).de : (await import('./en')).en
   ) as typeof de;
+  base = texts;
   translate = createTranslator(language, texts);
   current = language;
+  profile = DEFAULT_PROFILE;
+}
+
+/**
+ * Stellt {@link t} auf ein Profil um, sobald dessen Texte da sind. Das Profil gehört zum Vault und
+ * wechselt mit ihm; Texte, die sich darin unterscheiden, darf deshalb kein Modul beim Laden
+ * festlegen.
+ */
+export async function useProfile(next: Profile): Promise<void> {
+  if (next === profile) return;
+  if (!base) throw new Error('Profil gewählt, bevor eine Sprache geladen war.');
+  const changes: TextChanges<typeof de> =
+    next === 'study'
+      ? {}
+      : current === 'de'
+        ? (await import('./de/work')).work
+        : (await import('./en/work')).work;
+  translate = createTranslator(current, withChanges(base, changes));
+  profile = next;
+}
+
+/** Das Profil des offenen Vaults. */
+export function currentProfile(): Profile {
+  return profile;
 }
 
 /** Die Sprache der Oberfläche. */

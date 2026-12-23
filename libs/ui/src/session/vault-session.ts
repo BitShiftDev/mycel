@@ -1,4 +1,4 @@
-import { t } from '@mycel/i18n';
+import { DEFAULT_PROFILE, t, useProfile, type Profile } from '@mycel/i18n';
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import {
   DisposableGroup,
@@ -30,6 +30,12 @@ import { METADATA_PARSER } from './metadata-parser';
 import { saveOpenViews } from './save-open-views';
 import { SEARCH_BACKEND } from './search-backend';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
+import {
+  PROFILE_STORAGE_KEY,
+  saveVaultProfile,
+  storedProfile,
+  vaultProfile,
+} from './vault-profile';
 
 /** Container der App-Shell, in die Plugins Ribbon- und Statusleisten-Einträge hängen. */
 export interface ShellElements {
@@ -115,6 +121,11 @@ export class VaultSession {
   /** Die zuletzt geöffneten Vaults, neueste zuerst; für die Startseite. */
   readonly recent = signal<readonly RecentVault[]>([]);
 
+  /** Was auf der Startseite gewählt wurde; `null` ohne Wahl. */
+  readonly deviceProfile = signal(storedProfile(this.document.defaultView?.localStorage));
+
+  /** Container des offenen Vaults, für {@link reopen}. */
+  private shell: ShellElements | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSaved = '';
 
@@ -133,10 +144,24 @@ export class VaultSession {
     await this.openVault(shell, undefined, 'create');
   }
 
+  /** Merkt sich das Profil für neue Vaults und solche ohne eigenes. */
+  chooseProfile(profile: Profile): void {
+    this.deviceProfile.set(profile);
+    this.document.defaultView?.localStorage.setItem(PROFILE_STORAGE_KEY, profile);
+  }
+
+  /** Lädt den offenen Vault neu, damit überall die Begriffe eines anderen Profils stehen. */
+  async reopen(): Promise<void> {
+    const root = this.info()?.root;
+    if (this.shell && root !== undefined) await this.openVault(this.shell, root, 'open', true);
+  }
+
   private async openVault(
     shell: ShellElements,
     path: string | undefined,
     mode: VaultOpenMode,
+    /** Auch dann, wenn der Vault schon offen ist. */
+    again = false,
   ): Promise<void> {
     const bridge = this.bridge;
     if (!bridge) {
@@ -148,7 +173,7 @@ export class VaultSession {
     this.error.set(null);
     try {
       const target = path ?? (await bridge.choose(mode));
-      if (target === null || target === this.info()?.root) return;
+      if (target === null || (target === this.info()?.root && !again)) return;
       this.openingPath.set(target);
       await this.switchTo(bridge, target, shell, mode === 'create');
     } catch (error) {
@@ -303,6 +328,7 @@ export class VaultSession {
     shell: ShellElements,
     created = false,
   ): Promise<OpenVault> {
+    this.shell = shell;
     const adapter = new IpcVaultAdapter(bridge.invoke);
     const vault = new Vault(adapter, {
       name: info.name,
@@ -354,7 +380,11 @@ export class VaultSession {
       !(await adapter.stat(config.ownDir))
     ) {
       await config.updateAppearance({ design: 'mycel' }).catch(report);
+      const chosen = this.deviceProfile();
+      if (chosen) await saveVaultProfile(config, chosen).catch(report);
     }
+    // Vor Workbench und Plugins: Sie holen ihre Texte beim Laden.
+    await useProfile(vaultProfile(config) ?? this.deviceProfile() ?? DEFAULT_PROFILE);
     const workbench = new Workbench({
       document: this.document,
       vault: adapter,

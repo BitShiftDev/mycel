@@ -344,6 +344,7 @@ export {
   type SystemShell,
 } from './workbench/workbench';
 export { LanguageRow, type LanguageControl } from './appearance/language-row';
+export { ProfileRow, type ProfileControl } from './appearance/profile-row';
 export {
   createMascot,
   MASCOT_CLASS,

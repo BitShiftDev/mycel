@@ -14,6 +14,7 @@ import {
   type WorkspaceLeaf,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
+import { loadLanguage, useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import moment from 'moment';
 import { localDay } from '../folder-page/folder-content';
@@ -303,6 +304,25 @@ describe('Heute', () => {
       expect(await read(plan)).toContain(`- [x] **${inDays(0)} (Di) · 45`),
     );
     await vi.waitFor(() => expect(texts('.mycel-study h2')).toEqual(['Heute lernen']));
+  });
+
+  it('spricht im Profil „Arbeit“ von Protokoll und Frist und lässt den Lernplan weg', async () => {
+    await useProfile('work');
+    try {
+      const { show, texts } = await setup({
+        ...MODULE,
+        'Uni/Pilzkunde/Lernplan.md': `- [ ] **${inDays(0)} · 45 min** — Einarbeitung`,
+        'Uni/Pilzkunde/Karteikarten Hut.csv': 'Frage,Antwort',
+      });
+      await show();
+      expect(texts('.mycel-today-lesson button')).toEqual(['Protokoll beginnen', 'Ordner öffnen']);
+      expect(texts('#mycel-today-exams')).toEqual(['Fristen']);
+      // Was sonst unter „Heute lernen“ steht, bleibt als Aufgabe da.
+      await vi.waitFor(() => expect(texts('.mycel-today-task')).toHaveLength(1));
+      expect(texts('my-study-today')).toEqual([]);
+    } finally {
+      await loadLanguage('de');
+    }
   });
 
   it('nennt an einem freien Tag die nächste Einheit', async () => {

@@ -25,6 +25,7 @@ export {
   type SubjectEventKind,
 } from './subjects';
 export {
+  assignmentFor,
   groupKey,
   isCompleteRule,
   matchesRule,

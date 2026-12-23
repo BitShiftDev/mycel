@@ -80,12 +80,14 @@
 
 .mycel-welcome-hero,
 .mycel-recent,
+.mycel-welcome-profiles,
 .mycel-welcome-actions,
 .mycel-welcome-facts {
   animation: mycel-welcome-rise 360ms ease-out backwards;
 }
 
 .mycel-recent,
+.mycel-welcome-profiles,
 .mycel-welcome-actions {
   animation-delay: 90ms;
 }
@@ -162,6 +164,71 @@
   cursor: default;
 }
 
+/* Erststart: Wofür man Mycel nutzt, zwei Felder über den Einstiegen. */
+.mycel-welcome-profiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  width: min(560px, 100%);
+  margin: 24px auto 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+.mycel-welcome-profiles legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.mycel-welcome-profiles label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.mycel-welcome-profiles label:has(:checked) {
+  border-color: var(--interactive-accent);
+  background: color-mix(in oklab, var(--interactive-accent) 8%, transparent);
+}
+
+.mycel-welcome-profiles label:has(:focus-visible) {
+  outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
+  outline-offset: var(--mycel-focus-ring-offset);
+}
+
+.mycel-welcome-profiles input {
+  margin: 4px 0 0;
+  accent-color: var(--interactive-accent);
+}
+
+.mycel-welcome-profiles b,
+.mycel-welcome-profiles small {
+  display: block;
+}
+
+.mycel-welcome-profiles b {
+  font-weight: 600;
+}
+
+.mycel-welcome-profiles small,
+.mycel-welcome-profiles p {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.mycel-welcome-profiles p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 /* Erststart: Was ein Klick tut, steht in der Karte; der erste Einstieg trägt den Akzent. */
 .mycel-welcome-actions.is-cards {
   display: grid;
@@ -173,6 +240,7 @@
 }
 
 @media (max-width: 520px) {
+  .mycel-welcome-profiles,
   .mycel-welcome-actions.is-cards {
     grid-template-columns: minmax(0, 1fr);
   }

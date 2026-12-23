@@ -1,6 +1,7 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import type { VaultFile } from '@mycel/core';
 import {
+  assignmentFor,
   groupKey,
   matchFolder,
   parseCalendar,
@@ -174,7 +175,7 @@ export class SubjectCalendar {
         return [subjectKey(each.title), isGone ? { ...each, folder: undefined } : each];
       }),
     );
-    const collected = await this.collect(groupKey);
+    const collected = await this.collect((event) => groupKey(event));
     // Was nur weit zurückliegt, muss niemand mehr zuordnen.
     const recent = [...collected].filter(([, { events }]) => events.length > 0);
     const subjects = recent.map(([key, each]): Subject => {
@@ -188,7 +189,7 @@ export class SubjectCalendar {
         title: each.title,
         events: each.events,
         dates: datesOf(each),
-        assignment: assignments.get(key) ?? null,
+        assignment: assignmentFor(assignments, each.events[0]!) ?? null,
         suggestion: match.best?.path ?? null,
         isLikely: match.isKnown,
       };

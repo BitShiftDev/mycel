@@ -36,7 +36,7 @@ import {
   fileType,
   folderPlan,
   foldersBetween,
-  KIND_NAMES,
+  kindName,
   lessonNotePath,
   lessonNoteTitle,
   localDay,
@@ -136,7 +136,7 @@ export class FolderPagePane {
   private readonly notes = signal<LoadedNotes | null>(null);
   /** Was der Kalender je Ordner sagt; `null`, bis er gelesen ist. */
   private readonly dates = signal<ReadonlyMap<string, CalendarDates> | null>(null);
-  protected readonly kindNames = MATERIAL_KINDS.map((kind) => KIND_NAMES[kind]);
+  protected readonly kindNames = MATERIAL_KINDS.map(kindName);
 
   /** Bei jedem Ordner beginnt die Seite mit seinen Terminen und einer kurzen Liste. */
   protected readonly showsFiles = linkedSignal({ source: this.path, computation: () => false });
@@ -255,7 +255,7 @@ export class FolderPagePane {
   protected readonly unplaced = computed(() =>
     (this.plan()?.unplaced ?? []).flatMap(({ file, kind }) => {
       const row = this.rowAt(file.path);
-      return row ? [{ ...row, kind, kindName: KIND_NAMES[kind] }] : [];
+      return row ? [{ ...row, kind, kindName: kindName(kind) }] : [];
     }),
   );
 
@@ -469,7 +469,7 @@ export class FolderPagePane {
         const lessons = this.createMenu() ?? new Menu();
         this.addLessons(lessons, plan, file, each, assign);
         menu.addItem({
-          title: t('folderPage.assignAs', { kind: KIND_NAMES[each] }),
+          title: t('folderPage.assignAs', { kind: kindName(each) }),
           submenu: lessons,
           onClick: () => undefined,
         });
@@ -599,7 +599,7 @@ export class FolderPagePane {
 
 function cellOf(plan: LessonPlan, lesson: Lesson, kind: MaterialKind): Cell {
   const files = lesson.files[kind];
-  const name = KIND_NAMES[kind];
+  const name = kindName(kind);
   const isMissing = files.length === 0 && lesson.state === 'past' && plan.usedKinds.has(kind);
   const [first] = files;
   const isNote = kind === 'notes' || kind === 'summary';

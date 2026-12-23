@@ -8,7 +8,7 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { t } from '@mycel/i18n';
+import { DEFAULT_PROFILE, t } from '@mycel/i18n';
 import {
   AppUpdates,
   IssueReporting,
@@ -40,6 +40,7 @@ const RIBBON_WIDTH = 44;
 })
 export class App {
   protected readonly t = t;
+  protected readonly defaultProfile = DEFAULT_PROFILE;
   protected readonly session = inject(VaultSession);
   /** Öffnet und schließt die Popout-Fenster passend zum Layout (Bauplan 5, P1). */
   private readonly popouts = inject(PopoutWindows);

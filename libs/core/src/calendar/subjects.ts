@@ -1,3 +1,4 @@
+import { currentProfile, type Profile } from '@mycel/i18n';
 import { fold, isSameWord } from '../lessons/words';
 import type { CalendarOccurrence } from './calendar';
 
@@ -10,35 +11,60 @@ export interface SubjectEvent {
   readonly kind: SubjectEventKind;
 }
 
+interface TitlePatterns {
+  readonly atEnd: RegExp;
+  readonly atStart: RegExp;
+  readonly isSubmission: RegExp;
+  readonly isLesson: RegExp;
+  /** Steht das allein in einer Zeile der Beschreibung, ist es die Art des Termins. */
+  readonly examLine: RegExp;
+}
+
+function titlePatterns(exam: string, lesson: string, connector: string): TitlePatterns {
+  // check:texts Daten: Wörter in den Titeln von Terminen.
+  const submission = String.raw`(?:schriftliche\s+)?abgabe(?:termin|frist)?|deadline|submission`;
+  const kind = `${exam}|${submission}|${lesson}`;
+  return {
+    atEnd: new RegExp(String.raw`(?:^|[\s:–(-]+)(${kind})\)?\s*$`, 'iu'),
+    atStart: new RegExp(String.raw`^(${kind})(?:\s+(?:${connector}))?[\s:–-]+`, 'iu'),
+    isSubmission: new RegExp(String.raw`^(?:${submission})$`, 'iu'),
+    isLesson: new RegExp(String.raw`^(?:${lesson})$`, 'iu'),
+    examLine: new RegExp(String.raw`^(?:${exam})$`, 'iu'),
+  };
+}
+
 // check:texts Daten: Wörter in den Titeln von Terminen.
 const EXAM = String.raw`(?:nach|abschluss)?(?:klausur|prüfung)|(?:(?:final|midterm)\s+)?exam|midterm`;
-const SUBMISSION = String.raw`(?:schriftliche\s+)?abgabe(?:termin|frist)?|deadline|submission`;
 const LESSON = String.raw`vorlesung|vl|lecture`;
-const KIND = `${EXAM}|${SUBMISSION}|${LESSON}`;
-const AT_END = new RegExp(String.raw`(?:^|[\s:–(-]+)(${KIND})\)?\s*$`, 'iu');
-const AT_START = new RegExp(String.raw`^(${KIND})(?:\s+in)?[\s:–-]+`, 'iu');
-const IS_SUBMISSION = new RegExp(String.raw`^(?:${SUBMISSION})$`, 'iu');
-const IS_LESSON = new RegExp(String.raw`^(?:${LESSON})$`, 'iu');
-/** Steht das allein in einer Zeile der Beschreibung, ist es die Art des Termins. */
-const EXAM_LINE = new RegExp(String.raw`^(?:${EXAM})$`, 'iu');
 
-/** Liest aus Titel und Beschreibung, um welches Fach es geht und ob es eine Prüfung ist. */
-export function readSubject({
-  title,
-  description,
-}: Pick<CalendarOccurrence, 'title' | 'description'>): SubjectEvent {
+const PATTERNS: Readonly<Record<Profile, TitlePatterns>> = {
+  study: titlePatterns(EXAM, LESSON, 'in'),
+  // check:texts Daten: Wörter in den Titeln von Terminen.
+  work: titlePatterns(
+    String.raw`${EXAM}|\p{L}*frist|meilenstein|milestone`,
+    String.raw`${LESSON}|besprechung|meeting|jour\s+fixe|workshop`,
+    'in|zum|zur|zu|for|on',
+  ),
+};
+
+/** Liest aus Titel und Beschreibung, um welches Fach es geht und ob es eine Prüfung ist. Im Profil „Arbeit“ ist das Fach ein Projekt. */
+export function readSubject(
+  { title, description }: Pick<CalendarOccurrence, 'title' | 'description'>,
+  profile: Profile = currentProfile(),
+): SubjectEvent {
+  const { atEnd, atStart, isLesson, isSubmission, examLine } = PATTERNS[profile];
   const text = title.normalize('NFC').trim();
-  const atEnd = AT_END.exec(text);
-  const match = atEnd ?? AT_START.exec(text);
-  const rest = atEnd ? text.slice(0, atEnd.index) : text.slice(match?.[0].length ?? 0);
+  const end = atEnd.exec(text);
+  const match = end ?? atStart.exec(text);
+  const rest = end ? text.slice(0, end.index) : text.slice(match?.[0].length ?? 0);
   const subject = rest.trim();
-  if (match && !IS_LESSON.test(match[1]!)) {
-    return { subject, kind: IS_SUBMISSION.test(match[1]!) ? 'submission' : 'exam' };
+  if (match && !isLesson.test(match[1]!)) {
+    return { subject, kind: isSubmission.test(match[1]!) ? 'submission' : 'exam' };
   }
   const isExam = description
     .normalize('NFC')
     .split('\n')
-    .some((line) => EXAM_LINE.test(line.trim()));
+    .some((line) => examLine.test(line.trim()));
   return { subject, kind: isExam ? 'exam' : 'lesson' };
 }
 

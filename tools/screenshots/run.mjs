@@ -2,7 +2,8 @@
 // öffnet eine Kopie des Beispiel-Vaults aus `tools/screenshots/vault/` und fotografiert die
 // wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`, mit `--language en` auf Englisch und
 // mit englischem Vault (`vault-en/`) nach `docs/images/en/`. Die Startseite (`startseite-…`)
-// bekommt je Bild ein eigenes Wegwerf-Profil, damit Liste und Zustand genau stimmen.
+// bekommt je Bild ein eigenes Wegwerf-Profil, damit Liste und Zustand genau stimmen. Die Bilder zum
+// Profil „Arbeit“ (`arbeit-…`) zeigen den Vault einer Firma aus `firma.mjs`.
 //
 // Aufruf nach `npm run build`:
 //   node tools/screenshots/run.mjs [--language en] [--only name,name] [--headless] [--scale 1.4]
@@ -20,6 +21,7 @@ import { existsSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { companyName, companyProject, writeCompany } from './firma.mjs';
 import { moduleFolder, writeStudyModule } from './studium.mjs';
 import { TEXTS } from './texts.mjs';
 
@@ -226,8 +228,52 @@ for (const state of ['erststart', 'vaults']) {
   if (modes.length > 0) await shootWelcome(state, modes);
 }
 
-// Die übrigen Bilder brauchen den Beispiel-Vault; wer nur Startseiten wollte, ist hier fertig.
-if (only && [...only].every((name) => name.startsWith('startseite-'))) {
+/** Nimmt „Heute“ und die Seite eines Projekts im Profil „Arbeit“ auf. */
+async function shootWork() {
+  const companyVault = path.join(work, companyName(language));
+  await writeCompany(companyVault, language);
+  const companyApp = await launch(path.join(work, 'profil-arbeit'));
+  try {
+    const page = await companyApp.firstWindow();
+    page.on('pageerror', (error) => console.warn('Fehler im Renderer:', error.message));
+    await page.waitForLoadState('domcontentloaded');
+    await resizeWindow(companyApp);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await companyApp.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [vaultRoot] });
+    }, companyVault);
+    await page.getByRole('button', { name: texts.openVault }).click();
+    await page.locator('.mod-root .mycel-today-lesson').waitFor();
+    const { projects, folder } = companyProject(language);
+    const open = (target) =>
+      page.locator(`.mod-left-split .nav-folder-title[data-path="${target}"]`).click();
+    const shoot = async (name) => {
+      await page.mouse.move(WIDTH / 2, HEIGHT - 8);
+      for (const mode of ['dunkel', 'hell']) {
+        await page.evaluate(
+          (id) => window.app.commands.executeCommandById(id),
+          mode === 'dunkel' ? 'theme:use-dark' : 'theme:use-light',
+        );
+        await page.waitForTimeout(1200);
+        if (!wanted(`${name}-${mode}`)) continue;
+        await page.screenshot({ path: path.join(outDir, `${name}-${mode}.png`) });
+        console.log(`${texts.outDir}/${name}-${mode}.png`);
+      }
+    };
+    await shoot('arbeit-heute');
+    await open(projects);
+    await open(folder);
+    await page.locator('.mod-root .mycel-folder-page').waitFor();
+    await shoot('arbeit-projekt');
+  } finally {
+    await companyApp.close();
+  }
+}
+
+if (!only || [...only].some((name) => name.startsWith('arbeit-'))) await shootWork();
+
+// Die übrigen Bilder brauchen den Beispiel-Vault; wer nur die davor wollte, ist hier fertig.
+if (only && [...only].every((name) => /^(?:startseite|arbeit)-/.test(name))) {
   await rm(work, { recursive: true, force: true });
   process.exit(0);
 }

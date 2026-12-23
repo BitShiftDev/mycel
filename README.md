@@ -29,7 +29,8 @@
 **Mycel** opens existing Obsidian vaults unchanged and runs community plugins through its own
 compatibility layer. Notes stay plain Markdown files in a folder; Mycel needs no account and no
 third-party server. PDFs, slides and exercises are part of it too: Mycel assigns them to sessions,
-searches their text and shows them next to your note.
+searches their text and shows them next to your note. You choose studies or work when you first start
+Mycel, and its [terms and views](#for-studies-and-work) follow that choice.
 
 <table>
   <tr>
@@ -92,6 +93,36 @@ there would otherwise be an empty space and tells you what to do next.
   vaults stay classic until you switch under Settings → Appearance. “Today”, “Inbox”, “Map”, folder
   pages and columns are only available in the new one.
 
+### For studies and work
+
+When you first start Mycel, you choose what you use it for. With the profile **Studies**, Mycel looks
+like the pictures above. With the profile **Work**, courses become projects, lectures become meetings,
+lecture notes become minutes and exams become deadlines; study plan and flashcards are left out.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/arbeit-heute-dunkel.png">
+        <img src="docs/images/en/arbeit-heute-hell.png" alt="“Today” in the vault of a company: at the top today’s meeting for the project “Website Linden Bakery” with a button to start the minutes, below it open tasks, two projects with the days left until their deadline and recently edited files.">
+      </picture>
+      <p><b>Today at work:</b> the next meeting, deadlines with the days left until then and open
+      tasks, including those from the minutes.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/arbeit-projekt-dunkel.png">
+        <img src="docs/images/en/arbeit-projekt-hell.png" alt="Page of the project “Website Linden Bakery”: one row per session with presentation, minutes, summary and task, above it the deadline and how many documents are missing.">
+      </picture>
+      <p><b>A project at a glance:</b> one row per session with presentation and minutes, above it the
+      deadline. It is stored as <code>deadline</code> in the note “Sessions”.</p>
+    </td>
+  </tr>
+</table>
+
+The profile applies per vault, and you can change it at any time under Settings → Appearance. Changing
+it leaves your files alone. If you already use Mycel, it keeps the profile Studies until you switch.
+
 ### Write
 
 The editor shows Markdown in a **live preview**: headings, links, tags, lists, tasks, callouts,
@@ -101,7 +132,8 @@ cursor is inside. Wrapped list items are indented neatly.
 - **Suggestions as you type:** <kbd>[[</kbd> offers notes and their headings, <kbd>#</kbd> the tags
   of the vault.
 - **Images** can be pasted from the clipboard or dragged into the note. You set the folder for them
-  under Settings → Attachments, separated by semester and subject if you like.
+  under Settings → Attachments, separated by semester and subject or by project if you
+  like.
 - **Tables** are edited right in the cells, with visible handles for rows and columns and buttons
   to add more.
 - **Properties** from the frontmatter appear as a form above the note; links in them are clickable.
@@ -138,6 +170,8 @@ on your path stay as narrow strips and come back with a click.
   shows it, in light colors and with callouts expanded.
 
 ### Study
+
+Study plan and flashcards belong to the profile “Studies”.
 
 - **Study today:** Notes whose name starts with “Study plan” decide what appears in “Today”. A unit
   is a task that starts with a date: `- [ ] **2026-12-23 (Wed) · 45 min** — Session 4`.
@@ -429,7 +463,7 @@ the folders themselves are not touched.
 | Place | What Mycel writes there |
 | --- | --- |
 | Notes and files | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash. |
-| `.mycel/` | All of its own settings and state (appearance, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes. |
+| `.mycel/` | All of its own settings and state (appearance, profile, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes. |
 | `.obsidian/` | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings. |
 | The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer. |
 

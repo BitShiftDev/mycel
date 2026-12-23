@@ -176,7 +176,7 @@ const MODULES = {
 export const moduleFolder = (language) => MODULES[language].folder;
 
 /** @param {number} offset @returns {string} Tag als `JJJJ-MM-TT` in Ortszeit */
-function day(offset) {
+export function day(offset) {
   const date = new Date();
   date.setDate(date.getDate() + offset);
   const pad = (/** @type {number} */ value) => String(value).padStart(2, '0');
@@ -185,9 +185,10 @@ function day(offset) {
 
 /**
  * Ein kleines PDF im Querformat, je Folie eine Überschrift und Stichpunkte.
- * @param {StudyModule} study @param {string} title @param {number} lesson @returns {Buffer}
+ * @param {Pick<StudyModule, 'lesson' | 'slides'>} study @param {string} title @param {number} lesson
+ * @returns {Buffer}
  */
-function slidesPdf(study, title, lesson) {
+export function slidesPdf(study, title, lesson) {
   const escape = (/** @type {string} */ text) => text.replace(/[\\()]/g, '\\$&');
   const pages = [[title, [`${study.lesson} ${lesson}`]], ...study.slides];
   const fonts = ['Helvetica-Bold', 'Helvetica'].map(
