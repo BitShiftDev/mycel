@@ -134,12 +134,9 @@
               "apps/desktop-renderer/src/menu.css",
               "apps/desktop-renderer/src/file-explorer.css",
               "apps/desktop-renderer/src/modal.css",
-              "apps/desktop-renderer/src/image-viewer.css",
               "apps/desktop-renderer/src/settings.css",
               "apps/desktop-renderer/src/properties.css",
               "apps/desktop-renderer/src/canvas.css",
-              "apps/desktop-renderer/src/pdf.css",
-              "apps/desktop-renderer/src/bases.css",
               "apps/desktop-renderer/src/link-panes.css",
               "apps/desktop-renderer/src/graph.css",
               "apps/desktop-renderer/src/search.css",
@@ -148,7 +145,27 @@
               "apps/desktop-renderer/src/notice.css",
               "apps/desktop-renderer/src/tooltip.css",
               "apps/desktop-renderer/src/window-chrome.css",
-              "apps/desktop-renderer/src/design.css"
+              "apps/desktop-renderer/src/design.css",
+              {
+                "input": "apps/desktop-renderer/src/image-viewer.css",
+                "bundleName": "on-demand",
+                "inject": false
+              },
+              {
+                "input": "apps/desktop-renderer/src/pdf.css",
+                "bundleName": "on-demand",
+                "inject": false
+              },
+              {
+                "input": "apps/desktop-renderer/src/bases.css",
+                "bundleName": "on-demand",
+                "inject": false
+              },
+              {
+                "input": "apps/desktop-renderer/src/on-demand.css",
+                "bundleName": "on-demand",
+                "inject": false
+              }
             ],
             "outputPath": "dist/desktop-renderer"
           },

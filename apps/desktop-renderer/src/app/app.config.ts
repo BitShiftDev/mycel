@@ -37,6 +37,7 @@ import {
   newTabPlugin,
   METADATA_PARSER,
   noteComposerPlugin,
+  onDemandPlugin,
   outgoingLinkPlugin,
   outlinePlugin,
   pagePreviewPlugin,
@@ -124,6 +125,8 @@ export const appConfig: ApplicationConfig = {
         pdfPlugin,
         // Bases für `.base`-Dateien; ebenfalls nach markdownEditorPlugin.
         basesPlugin,
+        // Karteikarten, Drucken und Diagramme; nach markdownEditorPlugin wegen des Renderers.
+        onDemandPlugin,
         workspaceCommandsPlugin,
         // Neue Oberfläche: Links öffnen Spalten nebeneinander.
         trailPlugin,

@@ -74,6 +74,7 @@
   @if (isReady()) {
     <div class="mycel-today-grid">
       <div class="mycel-today-column">
+        <my-study-today [today]="today()" />
         <section aria-labelledby="mycel-today-tasks">
           <h2 id="mycel-today-tasks">Offene Aufgaben</h2>
           @if (tasks.groups().length > 0) {

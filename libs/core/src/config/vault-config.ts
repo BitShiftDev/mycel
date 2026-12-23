@@ -133,6 +133,7 @@ export const CORE_PLUGIN_CONFIG_IDS: readonly string[] = [
   'daily-notes',
   'file-explorer',
   'file-recovery',
+  'flashcards',
   'graph',
   'note-composer',
   'tasks',

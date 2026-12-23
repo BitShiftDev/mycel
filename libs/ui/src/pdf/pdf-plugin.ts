@@ -20,6 +20,7 @@ const VIEWER_COMMANDS: readonly (readonly [
   ['pdf:zoom-out', 'Verkleinern', 'zoom-out', (viewer) => viewer.zoomOut()],
   ['pdf:fit-width', 'Auf Seitenbreite', 'maximize', (viewer) => viewer.setZoom('page-width')],
   ['pdf:fit-page', 'Ganze Seite zeigen', 'scan', (viewer) => viewer.setZoom('page-fit')],
+  ['pdf:quote', 'Markierung in der Notiz zitieren', 'quote', (viewer) => viewer.quoteSelection()],
   ['pdf:copy-page-link', 'Link zur Seite kopieren', 'link', (viewer) => viewer.copyPageLink()],
 ];
 

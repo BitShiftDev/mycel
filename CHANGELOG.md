@@ -6,8 +6,32 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+### Lernen
+
+- „Heute“ zeigt in der neuen Oberfläche, was der Lernplan für den Tag vorsieht, mit Dauer und
+  Verweisen. Mycel liest dafür Notizen, deren Name mit „Lernplan“ beginnt. Abhaken geht gleich dort,
+  frühere offene Einheiten stehen darunter, und an freien Tagen steht da, wann es weitergeht.
+- Karteikarten abfragen: Mycel findet Karten in Notizen und CSV-Dateien, deren Name mit
+  „Karteikarten“ beginnt, und fragt sie ab, auch nur mit der Tastatur. Gewusste Karten kommen nach
+  immer längerem Abstand wieder, nicht gewusste am selben Tag. Der Stand liegt in
+  `.mycel/flashcards.json` und zieht beim Synchronisieren mit um.
+- Aus dem Skript zitieren: Text im PDF markieren und „Zitieren“ wählen. Das Zitat landet mit
+  Seitenzahl in der Notiz daneben, und der Link darunter führt zurück und hebt die Stelle hervor.
+  Ist keine Notiz daneben offen, liegt es in der Zwischenablage.
+
+### Ansehen und ausgeben
+
+- Notiz als PDF speichern oder drucken, über das Menü der Datei oder die Befehle „Notiz als PDF
+  speichern …“ und „Notiz drucken …“. Formeln, Diagramme und Bilder kommen mit, immer in hellen
+  Farben, und zugeklappte Callouts sind auf dem Papier offen.
+- draw.io-Diagramme (`.drawio`) öffnen sich in Mycel, mit Zoom und Seitenwahl, und erscheinen als
+  Bild, wenn eine Notiz sie einbettet. Bearbeitet werden sie weiter in draw.io. Formen aus
+  Bibliotheken, die Mycel nicht kennt, stehen als Rechteck da, mit Hinweis.
+
 ### Sync
 
+- Bei GitHub anmelden: Fehlen Git die Zugangsdaten, meldet man sich direkt in Mycel an, mit einem
+  Code im Browser. Den Zugriff gibt man nur für die Repositorys frei, die man auswählt.
 - Vaults, die ein Git-Repository mit einem Remote sind, synchronisiert Mycel auf Knopfdruck:
   „Synchronisieren“ sichert die eigenen Änderungen, holt die der anderen Geräte, führt beides
   zusammen und lädt es hoch. Mycel nutzt dafür das installierte Git (ab 2.38) mit dessen Anmeldung

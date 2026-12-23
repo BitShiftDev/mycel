@@ -73,6 +73,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/lr": "^1.4.13",
     "@lezer/markdown": "^1.8.3",
+    "@maxgraph/core": "^0.25.3",
     "@parcel/watcher": "^2.6.0",
     "d3-force": "^3.0.1",
     "dompurify": "^3.5.0",

@@ -15,6 +15,7 @@ const subEntries = [
   ['core/merge', 'core/src/merge'],
   ['core/graph', 'core/src/graph'],
   ['core/lessons', 'core/src/lessons'],
+  ['core/study', 'core/src/study'],
 ];
 
 export default defineConfig({

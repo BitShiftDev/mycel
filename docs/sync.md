@@ -29,17 +29,23 @@ steht in Konfliktkopien; gib deinen Rechnern verschiedene Namen, damit du sie au
 
 ### Anmeldung
 
-Mycel nutzt zuerst die Zugangsdaten, die Git auf dem Rechner schon kennt. Fehlen sie, hängt es vom
-System ab:
+Mycel nutzt zuerst die Zugangsdaten, die Git auf dem Rechner schon kennt. Fehlen sie und liegt das
+Repository auf GitHub, bietet der Assistent „Bei GitHub anmelden“ an:
+
+1. Mycel zeigt einen Code und öffnet GitHub im Browser. Gib den Code dort ein und bestätige.
+2. Installiere die GitHub App [mycel-sync](https://github.com/apps/mycel-sync), wenn Mycel danach
+   fragt, und wähle nur das Repository deines Vaults aus.
+
+Die Anmeldung liegt verschlüsselt auf diesem Rechner, nicht im Vault. Auf GitHub widerrufst du sie
+unter „Settings → Applications“.
+
+Ohne diese Anmeldung, und für Repositorys außerhalb von GitHub, hängt es vom System ab:
 
 - **Windows:** Der Git Credential Manager öffnet den Browser und merkt sich die Anmeldung.
 - **Linux und macOS:** Richte die Anmeldung einmal ein, mit dem
   [Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager), der
   [GitHub CLI](https://cli.github.com) (`gh auth login`, danach `gh auth setup-git`) oder einem
   SSH-Schlüssel. Bei SSH beginnt die Adresse mit `git@github.com:`.
-
-Vorbereitet, aber noch nicht eingeschaltet ist eine eigene Anmeldung bei GitHub mit einem Code im
-Browser. Sie braucht eine registrierte GitHub App (`apps/desktop-main/src/sync/github-app.ts`).
 
 ## Android-Handy
 

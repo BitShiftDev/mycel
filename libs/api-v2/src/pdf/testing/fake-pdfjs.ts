@@ -61,11 +61,13 @@ function loadingTask(text: string, log: FakePdfLog): PdfLoadingTask {
 export function createFakePdfLibraries(document: Document) {
   const log: FakePdfLog = { sources: [], drawn: [], cleaned: [], destroyed: 0, scripts: [] };
   class TextLayer {
+    readonly textDivs: HTMLElement[] = [];
     constructor(private readonly options: { textContentSource: unknown; container: HTMLElement }) {}
     async render(): Promise<void> {
       const span = this.options.container.ownerDocument.createElement('span');
       span.textContent = String(this.options.textContentSource);
       this.options.container.append(span);
+      this.textDivs.push(span);
     }
     cancel(): void {}
   }

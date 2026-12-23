@@ -1,0 +1,227 @@
+/* Karteikarten. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+.workspace-leaf-content[data-type='mycel-flashcards'] > .view-header {
+  /* Der Titel steht in der Seite selbst. */
+  display: none;
+}
+
+.mycel-flashcards {
+  accent-color: var(--interactive-accent);
+  overflow: auto;
+  color: var(--text-normal);
+
+  & :is(h1, h2) {
+    margin: 0;
+    font-family: var(--mycel-heading-font, inherit);
+    line-height: 1.2;
+  }
+
+  & h1 {
+    font-size: 2rem;
+  }
+
+  & h2 {
+    font-size: 1.0625rem;
+  }
+
+  & small {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+}
+
+.mycel-flashcards-content {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 860px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+}
+
+.mycel-flashcards-hint {
+  max-width: 640px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+}
+
+.mycel-flashcards-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 18px;
+}
+
+.mycel-flashcards-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+
+  & label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+}
+
+.mycel-flashcards-button {
+  flex: none;
+  height: auto;
+  padding: 7px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--interactive-normal);
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--interactive-hover);
+  }
+
+  &.mod-cta {
+    border-color: transparent;
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+  }
+
+  &.mod-cta:hover {
+    background: var(--interactive-accent-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  & kbd {
+    margin-inline-start: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    opacity: 0.8;
+  }
+}
+
+.mycel-flashcards-module {
+  margin-top: 28px;
+
+  & > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 0;
+    border-top: 1px solid var(--background-modifier-border);
+  }
+
+  & meter {
+    flex: none;
+    width: 72px;
+  }
+}
+
+.mycel-flashcards .mycel-flashcards-deck {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  min-width: 0;
+  height: auto;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &:hover span {
+    text-decoration: underline;
+  }
+}
+
+.mycel-flashcards-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  & progress {
+    flex: 1;
+    min-width: 40px;
+    height: 8px;
+    border-radius: var(--radius-s);
+    overflow: hidden;
+    appearance: none;
+  }
+
+  & progress::-webkit-progress-bar {
+    background: var(--background-modifier-border);
+  }
+
+  & progress::-webkit-progress-value {
+    background: var(--interactive-accent);
+  }
+}
+
+.mycel-flashcards-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 0;
+  outline: none;
+}
+
+.mycel-flashcard {
+  padding: 24px 28px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  overflow-wrap: anywhere;
+
+  &.mod-summary {
+    text-align: center;
+  }
+}
+
+.mycel-flashcard-question {
+  margin-top: 8px;
+  font-size: 1.25rem;
+}
+
+.mycel-flashcard-answer {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.mycel-flashcards-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}

@@ -94,9 +94,10 @@ export class PdfView extends BaseView {
 
   /** Springt zu `#page=3` aus einem Link. */
   revealSubpath(subpath: string): void {
-    const { page } = parsePdfSubpath(subpath);
+    const { page, range } = parsePdfSubpath(subpath);
     if (page === undefined) return;
-    this.current?.goToPage(page);
+    if (range) this.current?.revealRange(page, range);
+    else this.current?.goToPage(page);
     this.current?.focus();
   }
 
@@ -122,6 +123,18 @@ export class PdfView extends BaseView {
           return vault.readBinary(file);
         },
         name: () => this.currentFile?.name ?? 'PDF',
+        quote: async (quote) => {
+          const file = this.currentFile;
+          if (!file) return;
+          const { insertQuote } = await import('./insert-quote');
+          await insertQuote(quote, {
+            workspace: this.leaf.workspace,
+            vault,
+            metadataCache,
+            file,
+            document: this.contentEl.ownerDocument,
+          });
+        },
         pageLink: (number) => {
           const file = this.currentFile;
           return file ? pdfPageLink(metadataCache.fileToLinktext(file, '', false), number) : '';
