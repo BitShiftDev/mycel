@@ -323,8 +323,20 @@
 
 /* Im Editor steht der Block wie eine Zeile Text, nur ohne Cursor. */
 .markdown-source-view .cm-content > .metadata-container {
+  position: relative;
+  /* Kein Außenabstand: CodeMirror misst ihn nicht mit, und Klicks träfen die Zeile darunter. */
+  margin: 0;
+  padding-bottom: 25px;
+  border-bottom: none;
   white-space: normal;
   cursor: default;
+}
+
+.markdown-source-view .cm-content > .metadata-container::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 16px;
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 /* Leseansicht: Kopf über den Abschnitten; das YAML entfällt, solange der Editor es zeigt. */

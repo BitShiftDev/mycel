@@ -181,6 +181,7 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- In Notizen mit Eigenschaften setzte ein Klick in den Text den Cursor oft eine Zeile zu tief.
 - Große Vaults sind viel schneller bereit: Mit 10.000 Notizen war der Index in der Messung nach etwa
   15 statt 45 Sekunden fertig, und der Vault ist in der halben Zeit offen. Kommen nach einem Sync viele
   Dateien auf einmal an, hängt Mycel nicht mehr minutenlang nach.
