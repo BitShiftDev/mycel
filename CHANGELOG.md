@@ -170,6 +170,8 @@ Alles hier gehört zum Profil „Arbeit“; „Studium“ bleibt, wie es war.
 
 ### Behoben
 
+- Direkt nach dem Wechsel zur neuen Oberfläche ging verloren, was man gleich nach Strg+P oder
+  Strg+O tippte. Das Suchfeld ist jetzt sofort bereit.
 - Tabellen im Editor verlieren keinen Text mehr. Hat eine Zeile mehr Zellen als die Kopfzeile, etwa
   durch `[[Ziel|Alias]]` ohne `\` vor dem Strich, stehen die überzähligen in eigenen Spalten. Bisher
   fehlten sie und verschwanden beim nächsten Tippen aus der Datei.

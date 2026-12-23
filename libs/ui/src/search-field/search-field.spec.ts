@@ -19,6 +19,7 @@ import { LinkNavigation } from '../links/link-navigation';
 import { PdfSearchStatus } from '../pdf/pdf-search-status';
 import { VaultSession } from '../session/vault-session';
 import { SWITCHER_COMMAND, switcherPlugin } from '../switcher/switcher-plugin';
+import { SearchField } from './search-field';
 import { SEARCH_FIELD_COMMAND, searchFieldPlugin } from './search-field-plugin';
 
 async function setup(files: Record<string, string>, design = 'mycel') {
@@ -221,5 +222,17 @@ describe('gemeinsames Suchfeld', () => {
     expect(workbench.commands.execute(SEARCH_FIELD_COMMAND)).toBe(false);
     await open(SWITCHER_COMMAND);
     expect(document.querySelector('.mycel-search-field')).toBeNull();
+  });
+
+  it('ist nach dem Wechsel zur neuen Oberfläche sofort bereit', async () => {
+    const { workbench } = await setup(FILES, 'obsidian');
+    const field = TestBed.inject(SearchField);
+    const preload = vi.spyOn(field, 'preload');
+    await workbench.appearance.setDesign('mycel');
+    await vi.waitFor(() => expect(preload).toHaveBeenCalled());
+    await preload.mock.results[0]!.value;
+    // Ohne Warten: Was man gleich nach dem Kürzel tippt, muss im Feld landen.
+    workbench.commands.execute(COMMAND_PALETTE_COMMAND);
+    expect(document.activeElement).toBe(document.querySelector('.mycel-search-field input'));
   });
 });

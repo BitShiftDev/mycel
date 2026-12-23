@@ -33,6 +33,12 @@ export const searchFieldPlugin: CorePlugin = (() => {
         if (appearance.usesNewDesign) void injector.get(SearchField).preload();
       };
       disposables.add(() => (preload = null));
+      // Wer erst später zur neuen Oberfläche wechselt, tippt sonst beim ersten Öffnen ins Leere.
+      disposables.add(
+        appearance.onCssChange(() => {
+          if (isOpen) preload?.();
+        }),
+      );
     },
     onLayoutReady() {
       preload?.();
