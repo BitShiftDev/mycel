@@ -383,6 +383,13 @@ export {
   type AppInfo,
 } from './app-info/app-info';
 export {
+  isLanguageChoice,
+  LANGUAGE_CHANNELS,
+  languageOfSystem,
+  type LanguageChoice,
+  type LanguageState,
+} from './language/app-language';
+export {
   compareVersions,
   canDownloadUpdate,
   describeRejectedUpdate,

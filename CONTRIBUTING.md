@@ -96,7 +96,7 @@ klassisch steht er in einem eigenen Tab.
 
 ## Texte und Sprachen
 
-Mycel wird schrittweise zweisprachig, Deutsch und Englisch. Jeder Bereich hat je Sprache eine Datei,
+Mycel gibt es auf Deutsch und Englisch. Jeder Bereich hat je Sprache eine Datei,
 etwa `libs/i18n/src/de/welcome.ts` und `libs/i18n/src/en/welcome.ts`. Deutsch ist die Vorlage: Fehlt
 ein Schlüssel auf Englisch, scheitert die Typprüfung. Der Code holt Texte mit `t()`:
 
@@ -127,8 +127,11 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
 Umlauten und häufigen Wörtern, also nicht jeden. Sind die Wörter Daten, etwa zum Erkennen von
 Dateinamen, steht vor der Anweisung ein Kommentar `// check:texts Daten:` mit dem Grund.
 
-Eine Sprachwahl gibt es erst, wenn alles übersetzt ist. Zum Testen startet Mycel mit
-`MYCEL_LANGUAGE=en npm run dev` auf Englisch.
+Die Sprache wählt man unter „Einstellungen → Darstellung“; `language.json` im Profil merkt sie sich
+(`desktop-main/src/language`). `MYCEL_LANGUAGE=en npm run dev` geht der Wahl vor, die Tests laufen so
+fest auf Deutsch. Eine weitere Sprache braucht ihre Textdateien, einen Eintrag in `LANGUAGES` und
+`LANGUAGE_NAMES`, Wörter in `vault-words.ts` und die Sprachdatei von Moment
+(`app/moment-locale.ts`).
 
 ## Befehle
 
@@ -245,16 +248,19 @@ schreibt nur den Vault, etwa zum Ausprobieren von Hand.
 
 ## Bilder für README und Doku
 
-Die Bilder in `docs/images/` entstehen mit einem Skript, nicht von Hand:
+`README.md` ist englisch, `README.de.md` deutsch; wer eine ändert, ändert auch die andere. Die Bilder
+in `docs/images/` (deutsch) und `docs/images/en/` (englisch) entstehen mit einem Skript, nicht von
+Hand:
 
 ```bash
 npm run screenshots
+npm run screenshots -- --language en
 ```
 
 Es baut die App, startet sie mit einem Wegwerf-Profil, öffnet eine Kopie des Beispiel-Vaults aus
-`tools/screenshots/vault/` (samt kleinem Beispiel-Plugin) und nimmt jede Ansicht hell und dunkel auf.
+`tools/screenshots/vault/` oder `vault-en/` (samt kleinem Beispiel-Plugin) und nimmt jede Ansicht hell und dunkel auf.
 Das Fenster erscheint dabei kurz auf dem Bildschirm. Wer eine neue Ansicht zeigen will, ergänzt den
-Vault und `tools/screenshots/run.mjs`. Nach einem Build nimmt
+Vault, `tools/screenshots/run.mjs` und die Wörter je Sprache in `texts.mjs`. Nach einem Build nimmt
 `node tools/screenshots/run.mjs --only editor-hell,graph-dunkel` einzelne Bilder neu auf.
 
 Die eingecheckten Bilder haben 1440 × 900 Punkte bei Faktor 1,4 (2016 × 1260 Pixel). Unter Linux
@@ -267,7 +273,7 @@ env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x
 
 ## Eine Version veröffentlichen
 
-1. Per Pull Request die Version in `package.json`, `package-lock.json` und README anheben, im
+1. Per Pull Request die Version in `package.json`, `package-lock.json` und beiden README anheben, im
    CHANGELOG den Abschnitt „Unveröffentlicht“ mit Version und Datum versehen und
    `.github/release-notes.md` anpassen.
 2. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
@@ -308,6 +314,6 @@ Das prüft Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typen und all
 Icon-Prüfung braucht es Python 3. Wer an Main-Prozess oder App-Start arbeitet, lässt zusätzlich
 `npm run test:e2e` laufen. Wer die Oberfläche sichtbar ändert, nimmt die Bilder neu auf.
 
-Kommentare, Fehlermeldungen, Commit-Nachrichten und Doku sind auf Deutsch, Bezeichner im Code auf Englisch.
+Kommentare, Fehlermeldungen, Commit-Nachrichten und Doku sind auf Deutsch (nur `README.md` ist englisch), Bezeichner im Code auf Englisch.
 Commit-Betreffzeilen enden mit dem Infinitiv („Tabellen im Editor ergänzen“), darunter ein kurzer
 Absatz zum Warum.

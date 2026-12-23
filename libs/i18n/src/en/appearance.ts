@@ -22,6 +22,11 @@ export const appearance: TranslationOf<typeof de>['appearance'] = {
   fontCodeHint: 'Code blocks and inline code',
   title: 'Appearance',
   themeDeleted: 'Deleted color theme “{{name}}”.',
+  language: 'Language',
+  languageHint:
+    'Applies to all vaults on this device. Languages for the spell checker have their own tab.',
+  languageAfterRestart: 'Mycel will use {{language}} the next time it starts.',
+  restart: 'Restart now',
   design: 'Interface',
   designFromTheme: 'Colors and fonts currently come from the selected theme.',
   designHint:

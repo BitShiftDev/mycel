@@ -1,0 +1,45 @@
+# All species in the vault, sorted by time to harvest
+filters: file.inFolder("Species")
+formulas:
+  weeks: '"about " + (days_to_harvest / 7).round() + " weeks"'
+properties:
+  species:
+    displayName: Scientific name
+  days_to_harvest:
+    displayName: Days to harvest
+  formula.weeks:
+    displayName: Roughly
+  substrate:
+    displayName: Substrate
+  temperature:
+    displayName: Temperature
+  difficulty:
+    displayName: Growing
+  edible:
+    displayName: Edible
+views:
+  - type: table
+    name: All species
+    order:
+      - file.name
+      - species
+      - substrate
+      - temperature
+      - days_to_harvest
+      - formula.weeks
+      - difficulty
+      - edible
+    sort:
+      - property: days_to_harvest
+        direction: ASC
+    summaries:
+      days_to_harvest: Average
+  - type: table
+    name: By substrate
+    order:
+      - file.name
+      - temperature
+      - days_to_harvest
+    groupBy:
+      property: substrate
+      direction: ASC

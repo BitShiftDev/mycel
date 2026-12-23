@@ -1,4 +1,11 @@
-import { DEFAULT_LANGUAGE, languageArgument, loadLanguage, parseLanguage, t } from '@mycel/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  languageArgument,
+  loadLanguage,
+  parseLanguage,
+  t,
+  type Language,
+} from '@mycel/i18n';
 import { RESOURCE_SCHEME, SPELLCHECK_CHANNELS } from '@mycel/core';
 import {
   app,
@@ -26,6 +33,8 @@ import { UPDATE_KEYS } from './app-update/update-signature';
 import { isRegisteredInstallation, WindowsTarget } from './app-update/windows-target';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
+import { registerLanguageIpc } from './language/language-ipc';
+import { LanguageSetting } from './language/language-setting';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
 import { registerPluginReleaseIpc } from './plugin-release/plugin-release-ipc';
 import { registerPrintIpc } from './print/print-ipc';
@@ -70,11 +79,8 @@ const userDataDir = process.env['MYCEL_USER_DATA_DIR'];
  */
 const updateCheckDefault = process.env['MYCEL_UPDATE_CHECK'];
 
-/**
- * Sprache der Oberfläche. Bis alle Texte übersetzt sind, lässt sie sich nur zum Testen mit
- * `MYCEL_LANGUAGE=en` umstellen.
- */
-const language = parseLanguage(process.env['MYCEL_LANGUAGE']) ?? DEFAULT_LANGUAGE;
+/** Sprache der Oberfläche; steht fest, bevor das erste Fenster aufgeht ({@link LanguageSetting}). */
+let language: Language = DEFAULT_LANGUAGE;
 
 /** Name, unter dem der Renderer Popout-Fenster öffnet (`POPOUT_NAME_PREFIX` in @mycel/ui). */
 const POPOUT_NAME_PREFIX = 'mycel-popout-';
@@ -103,6 +109,9 @@ function iconPath(): string {
 
 /** Wurde das Beenden der App angefordert (statt nur ein Fenster zu schließen)? */
 let quitRequested = false;
+
+/** Soll Mycel nach dem Beenden wieder starten, etwa in einer anderen Sprache? */
+let restartRequested = false;
 
 /**
  * Das Hauptfenster: In seinem JavaScript-Kontext läuft die App. Popouts öffnet der Renderer mit
@@ -155,6 +164,7 @@ function createMainWindow(): BrowserWindow {
     },
     onKeepOpen: () => {
       quitRequested = false;
+      restartRequested = false;
       updateInstaller?.unschedule();
     },
   });
@@ -439,10 +449,11 @@ function start(): void {
     enabledByDefault:
       updateCheckDefault === 'on' || (updateCheckDefault !== 'off' && app.isPackaged),
   });
+  const target = installTarget();
   const installer = new UpdateInstaller({
     checker,
     fetch: updateFetch,
-    target: installTarget(),
+    target,
     outcomePath: path.join(app.getPath('userData'), 'update-install.json'),
     currentVersion: app.getVersion(),
   });
@@ -455,6 +466,28 @@ function start(): void {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, state);
     },
     quit: () => app.quit(),
+  });
+
+  // Sprachwahl. `MYCEL_LANGUAGE` geht vor, damit Tests und Entwicklung eine feste Sprache haben.
+  const languageSetting = new LanguageSetting({
+    filePath: path.join(app.getPath('userData'), 'language.json'),
+    recentVaultsPath: path.join(app.getPath('userData'), 'vaults.json'),
+    systemLanguages: () => app.getPreferredSystemLanguages(),
+    override: parseLanguage(process.env['MYCEL_LANGUAGE']),
+  });
+  registerLanguageIpc({
+    ipcMain,
+    setting: languageSetting,
+    restart: async () => {
+      // Liegt ein Update zum Einsetzen bereit, startet dessen Installer Mycel neu; beides zugleich
+      // käme sich in die Quere.
+      const update = await installer.state();
+      const byInstaller =
+        update.phase === 'ready' && update.onQuit && installer.schedule('restart');
+      restartRequested = !byInstaller;
+      // Erst nach der Antwort beenden, sonst bleibt der Aufruf im Renderer offen.
+      setImmediate(() => app.quit());
+    },
   });
 
   // `window.electron.remote` der Plugins, auf eine feste Liste von Aufrufen beschränkt.
@@ -479,7 +512,14 @@ function start(): void {
   // Alle Fenster sind zu und haben gesichert: Erst jetzt ersetzt Mycel sich, wenn man das wollte.
   app.on('will-quit', (event) => {
     const pending = creationTimes.beforeExit() ?? installer.beforeExit();
-    if (!pending) return;
+    if (!pending) {
+      if (!restartRequested) return;
+      restartRequested = false;
+      // Eine AppImage kann `app.relaunch` nicht neu starten, deshalb weiß es die Installation selbst.
+      if (target) target.relaunchAfterExit();
+      else app.relaunch();
+      return;
+    }
     event.preventDefault();
     void pending.finally(() => app.quit());
   });
@@ -493,9 +533,9 @@ function start(): void {
   });
 
   // Vor `ready` läuft nur der synchrone Teil von `start`; Texte braucht erst, was danach kommt.
-  const texts = loadLanguage(language);
   void app.whenReady().then(async () => {
-    await texts;
+    language = (await languageSetting.load()).next;
+    await loadLanguage(language);
     if (await installer.isBeingReplaced()) {
       await explainRunningInstaller();
       app.quit();

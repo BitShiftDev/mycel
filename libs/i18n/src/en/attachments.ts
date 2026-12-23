@@ -6,6 +6,7 @@ export const attachments: TranslationOf<typeof de>['attachments'] = {
   noteClosed:
     '“{{path}}” is in the vault but not in the note, because the note has been closed in the meantime.',
   preview: '{{folder}} (for “{{path}}”)',
+  exampleNote: '1st semester/Math/Note.md',
   vaultRoot: 'Vault root',
   title: 'Attachments',
   folder: 'Attachment folder',

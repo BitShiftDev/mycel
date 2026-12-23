@@ -5,577 +5,574 @@
 <h1 align="center">Mycel</h1>
 
 <p align="center">
-  Freie Desktop-App für Notizen und Unterlagen, kompatibel mit Obsidian-Plugins.<br>
-  Eigener Code, eigener Name, quelloffen unter der MPL 2.0.
+  A free desktop app for notes and course materials, compatible with Obsidian plugins.<br>
+  Its own code, its own name, open source under the MPL 2.0.
 </p>
 
+<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a></p>
+
 <p align="center">
-  <a href="https://github.com/BitShiftDev/mycel/releases">Herunterladen</a> ·
-  <a href="#was-mycel-kann">Was Mycel kann</a> ·
-  <a href="#installieren">Installieren</a> ·
-  <a href="#bekannte-einschränkungen">Einschränkungen</a> ·
-  <a href="#mitmachen">Mitmachen</a>
+  <a href="https://github.com/BitShiftDev/mycel/releases">Download</a> ·
+  <a href="#what-mycel-can-do">What Mycel can do</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#known-limitations">Limitations</a> ·
+  <a href="#contributing">Contributing</a>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dunkel.png">
-    <img src="docs/images/editor-hell.png" alt="Mycel mit einer Notiz in der Live Preview: links die dunkelgrüne Navigation mit Suche, Heute, Kalender, Eingang, Karte und Dateibaum, in der Mitte Eigenschaften mit verlinkten Pilzarten und eine bearbeitbare Tabelle, rechts das Umfeld mit kleiner Karte, Gliederung und Erwähnungen.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/editor-dunkel.png">
+    <img src="docs/images/en/editor-hell.png" alt="Mycel with a note in live preview: on the left the dark green navigation with search, Today, Calendar, Inbox, Map and the file tree, in the middle properties with linked mushroom species and an editable table, on the right the context with a small map, outline and mentions.">
   </picture>
 </p>
 
-**Mycel** öffnet bestehende Obsidian-Vaults unverändert und führt Community-Plugins über eine eigene
-Kompatibilitätsschicht aus. Notizen bleiben normale Markdown-Dateien in einem Ordner; Mycel braucht
-kein Konto und keinen fremden Server. PDFs, Skripte und Übungen gehören genauso dazu: Mycel ordnet
-sie Terminen zu, durchsucht ihren Text und zeigt sie neben der Notiz.
+**Mycel** opens existing Obsidian vaults unchanged and runs community plugins through its own
+compatibility layer. Notes stay plain Markdown files in a folder; Mycel needs no account and no
+third-party server. PDFs, slides and exercises are part of it too: Mycel assigns them to sessions,
+searches their text and shows them next to your note.
 
 <table>
   <tr>
-    <td width="25%" align="center"><b>Reines Markdown</b><br>Die Dateien bleiben deine, in einem Ordner deiner Wahl.</td>
-    <td width="25%" align="center"><b>Plugins weiter nutzen</b><br>Alle 100 meistgeladenen Community-Plugins laden, 84 bestehen den Test auch ohne Internet.</td>
-    <td width="25%" align="center"><b>Graph und Canvas eingebaut</b><br>Dazu Bases, PDF, Formeln und Diagramme.</td>
-    <td width="25%" align="center"><b>Läuft lokal</b><br>Ohne Konto, ohne Cloud, auch ohne Netz.</td>
+    <td width="25%" align="center"><b>Plain Markdown</b><br>The files stay yours, in a folder of your choice.</td>
+    <td width="25%" align="center"><b>Keep using plugins</b><br>All of the 100 most downloaded community plugins load, 84 pass the test even without internet.</td>
+    <td width="25%" align="center"><b>Graph and canvas built in</b><br>Plus Bases, PDF, formulas and diagrams.</td>
+    <td width="25%" align="center"><b>Runs locally</b><br>No account, no cloud, even offline.</td>
   </tr>
 </table>
 
 > [!WARNING]
-> Mycel ist in der **Beta** (Version 0.1.0-beta.2). Es schreibt in deine Notizen und benennt
-> Dateien um, auch wenn Links mitziehen. Mach vor dem ersten Öffnen eines Vaults ein Backup, siehe
-> [Installieren](#installieren) und [Was Mycel in deinem Vault schreibt](#was-mycel-in-deinem-vault-schreibt).
+> Mycel is in **beta** (version 0.1.0-beta.2). It writes to your notes and renames files, although
+> links follow along. Make a backup before you open a vault for the first time, see
+> [Installation](#installation) and [What Mycel writes to your vault](#what-mycel-writes-to-your-vault).
 
-Der Name kommt vom Myzel, dem Pilzgeflecht, das unter der Erde alles verbindet, so wie Links die
-Notizen. Myko, das Maskottchen, steht auf genau so einem Geflecht; in der App zeigt er sich, wo
-sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
+The name comes from mycelium, the fungal network that connects everything below the ground, just as
+links connect notes. Myko, the mascot, stands on exactly such a network; in the app, Myko appears where
+there would otherwise be an empty space and tells you what to do next.
 
 <p align="center">
-  <img src="build/mascot/myko-gross-winkt.svg" alt="Myko, ein kleiner Pilz in Pixelgrafik, steht auf seinem Geflecht und winkt." width="96" height="92">
+  <img src="build/mascot/myko-gross-winkt.svg" alt="Myko, a small pixel-art mushroom, stands on its network and waves." width="96" height="92">
 </p>
 
-## Was Mycel kann
+## What Mycel can do
 
-### Den Überblick behalten
-
-<table>
-  <tr>
-    <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/heute-dunkel.png">
-        <img src="docs/images/heute-hell.png" alt="Startansicht „Heute“: oben die Vorlesung des Tages mit den Knöpfen „Mitschrift beginnen“ und „Ordner öffnen“, darunter ein Feld für Gedanken, offene Aufgaben, die nächste Klausur in 37 Tagen und zuletzt bearbeitete Dateien.">
-      </picture>
-      <p><b>Heute</b> ist die Startansicht: die nächste Vorlesung, Klausuren mit den Tagen bis dahin,
-      was der Lernplan heute vorsieht, offene Aufgaben nach Fälligkeit und was du zuletzt
-      bearbeitet hast.</p>
-    </td>
-    <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/fach-dunkel.png">
-        <img src="docs/images/fach-hell.png" alt="Seite des Fachs Pilzkunde: je Termin eine Zeile mit Skript, Mitschrift, Zusammenfassung und Übung; was fehlt, lässt sich mit „Anlegen“ ergänzen. Rechts stehen offene Aufgaben.">
-      </picture>
-      <p><b>Ordner haben eine Seite.</b> Gehören Dateien zu Terminen, steht jeder Termin in einer
-      Zeile, und man sieht, was fehlt. Datum und Thema stehen lesbar in der Notiz „Termine“.</p>
-    </td>
-  </tr>
-</table>
-
-- **Eingang:** Neue Dateien ziehst du auf „Eingang“. Mycel schlägt je Datei einen Platz vor, etwa
-  „Pilzkunde, Termin 5, Skript“, und legt sie erst nach deinem Klick dort ab.
-- **Kalender:** Kalenderdateien (`.ics`), etwa aus dem Stundenplan, zieht man hinein; die Termine
-  stehen dann als Liste, Woche oder Monat da, auch Serien und Ausfälle, zusammen mit Klausuren und
-  Vorlesungen aus deinen Notizen. Über einen webcal-Link abonniert, bleibt ein Kalender von selbst
-  aktuell. Eigene Termine und Serien trägst du dort auch ein.
-  Ordnest du die Fächer des Stundenplans einmal deinen Ordnern zu, stehen Uhrzeit, Raum und
-  Klausuren auch auf „Heute“ und auf der Seite des Fachs. Für Kalender mit anderem Aufbau gibt es
-  eigene Regeln, etwa „Titel enthält BIO-204“.
-- **Neu oder klassisch:** Die Bilder zeigen die neue Oberfläche, mit der neue Vaults beginnen.
-  Vorhandene Vaults bleiben klassisch, bis du unter Einstellungen → Darstellung umschaltest.
-  „Heute“, „Eingang“, „Karte“, Ordnerseiten und Spalten gibt es nur in der neuen.
-
-### Schreiben
-
-Der Editor zeigt Markdown in einer **Live Preview**: Überschriften, Links, Tags, Listen, Aufgaben,
-Callouts, Formeln, Diagramme und eingebettete Bilder erscheinen formatiert, der Quelltext kommt
-zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber ein.
-
-- **Vorschläge beim Tippen:** <kbd>[[</kbd> bietet Notizen und ihre Überschriften an, <kbd>#</kbd>
-  die Tags des Vaults.
-- **Bilder** fügst du aus der Zwischenablage ein oder ziehst sie in die Notiz. Den Ordner dafür
-  legst du unter Einstellungen → Anhänge fest, auf Wunsch getrennt nach Semester und Fach.
-- **Tabellen** bearbeitest du direkt in den Zellen, mit sichtbaren Griffen für Zeilen und Spalten
-  und Knöpfen zum Ergänzen.
-- **Eigenschaften** aus dem Frontmatter stehen als Formular über der Notiz; Links darin lassen sich
-  anklicken.
-- **Rechtschreibprüfung** mit Vorschlägen im Kontextmenü. Code, Links, Formeln und Frontmatter
-  bleiben ungeprüft; Sprachen und eigene Wörter stehen unter Einstellungen → Rechtschreibung.
-- **Gespeichert wird automatisch**, beim Beenden noch einmal, und eine Notiz, die sich nicht
-  speichern lässt, meldet sich mit „Erneut versuchen“.
-- Dazu tägliche Notizen, Vorlagen, Wortzähler, Fußnoten, Dateiwiederherstellung und Note Composer.
-
-### Lesen
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/leseansicht-dunkel.png">
-  <img src="docs/images/leseansicht-hell.png" alt="Leseansicht einer Notiz mit Mermaid-Diagramm, nummerierter Liste und Callout; rechts das Umfeld mit kleiner Karte und den Erwähnungen samt Textstelle.">
-</picture>
-
-Die Leseansicht (<kbd>Strg</kbd>+<kbd>E</kbd>) rendert Callouts, Fußnoten, Formeln (MathJax),
-Diagramme (Mermaid), farbigen Code und eingebettete Notizen, Bilder und PDFs. Das
-„Umfeld“ rechts zeigt Gliederung, Links und wo eine Notiz erwähnt wird, mit der Textstelle dazu.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/nebeneinander-dunkel.png">
-  <img src="docs/images/nebeneinander-hell.png" alt="Links die Mitschrift zur vierten Vorlesung, rechts daneben die Folien derselben Vorlesung als PDF.">
-</picture>
-
-Links öffnen sich als Spalte daneben, auch PDFs: Mitschrift und Folien stehen so nebeneinander.
-Ältere Dateien des Wegs bleiben als schmale Streifen stehen und kommen mit einem Klick zurück.
-
-- **Zitieren:** Markierst du Text im PDF, setzt „Zitieren“ ihn mit Seitenzahl in die Notiz daneben.
-  Der Link darunter führt zurück und hebt die Stelle hervor.
-- **draw.io-Diagramme** (`.drawio`) öffnen sich mit Zoom und Seitenwahl und erscheinen eingebettet
-  in der Notiz. Bearbeiten lassen sie sich weiter in draw.io.
-- **PDF und Druck:** „Notiz als PDF speichern …“ und „Notiz drucken …“ geben eine Notiz so aus, wie
-  die Leseansicht sie zeigt, in hellen Farben und mit aufgeklappten Callouts.
-
-### Lernen
-
-- **Heute lernen:** Notizen, deren Name mit „Lernplan“ beginnt, bestimmen, was auf „Heute“ steht.
-  Eine Einheit ist eine Aufgabe mit Datum am Anfang: `- [ ] **2026-12-23 (Mi) · 45 min** — Termin 4`.
-- **Karteikarten:** Mycel fragt Karten aus Notizen und CSV-Dateien ab, deren Name mit „Karteikarten“
-  beginnt. In Notizen ist eine Karte ein Callout `> [!question] Frage` mit der Antwort in einem
-  Callout darin, in CSV-Dateien eine Zeile `Frage,Antwort`. Was du weißt, kommt nach immer längerem
-  Abstand wieder.
-
-### Finden
+### Keep track of things
 
 <table>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/suche-dunkel.png">
-        <img src="docs/images/suche-hell.png" alt="Suchfeld mit der Eingabe „myzel“: oben passende Dateien, darunter Treffer in Notizen mit markierter Textstelle; die Auswahl lässt sich auf Dateien, Notizen, PDFs, Ordner oder Befehle eingrenzen.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/heute-dunkel.png">
+        <img src="docs/images/en/heute-hell.png" alt="The start view “Today”: at the top today’s lecture with the buttons “Start notes” and “Open folder”, below it a field for thoughts, open tasks, the next exam in 37 days and recently edited files.">
       </picture>
-      <p><b>Ein Suchfeld für alles</b> (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>O</kbd>):
-      Dateien, Ordner, Befehle und der Text in Notizen und PDFs. Ein Treffer im PDF öffnet gleich
-      die richtige Seite.</p>
+      <p><b>Today</b> is the start view: the next lecture, exams with the days left until then, what
+      your study plan has in store for today, open tasks by due date and what you edited
+      recently.</p>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/befehlspalette-dunkel.png">
-        <img src="docs/images/befehlspalette-hell.png" alt="Dasselbe Suchfeld, auf Befehle eingestellt, mit der Eingabe „öffnen“ und den Tastenkürzeln der Treffer.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/fach-dunkel.png">
+        <img src="docs/images/en/fach-hell.png" alt="Page of the subject Mycology: one row per session with slides, notes, summary and exercise; “Create” adds what is missing. Open tasks are on the right.">
       </picture>
-      <p><b>Befehlspalette</b> (<kbd>Strg</kbd>+<kbd>P</kbd>): Jede Funktion ist ein Befehl,
-      auffindbar mit unscharfer Suche und mit <kbd>/</kbd> direkt im Editor. Nur Dateien sucht
-      <kbd>Strg</kbd>+<kbd>O</kbd>.</p>
+      <p><b>Folders have a page.</b> If files belong to sessions, every session gets a row, and you
+      can see what is missing. Date and topic are readable in the note “Sessions”.</p>
     </td>
   </tr>
 </table>
 
-Für genaue Abfragen gibt es weiter die **Volltextsuche** in der Seitenleiste
-(<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>) mit Operatoren wie `path:`, `tag:`, `line:` und
+- **Inbox:** Drag new files onto “Inbox”. Mycel suggests a place for each file, such as “Mycology,
+  session 5, slides”, and only files it there once you click.
+- **Calendar:** Drag calendar files (`.ics`) in, for example from your timetable; the events then
+  appear as a list, week or month, including recurring and canceled ones, together with exams and
+  lectures from your notes. Subscribed through a webcal link, a calendar stays up to date by itself.
+  You can also add your own events and series there.
+  Once you assign the subjects of your timetable to your folders, time, room and exams also show up
+  in “Today” and on the subject’s page. For calendars with a different structure there are custom
+  rules, such as “Title contains BIO-204”.
+- **New or classic:** The pictures show the new interface, which new vaults start with. Existing
+  vaults stay classic until you switch under Settings → Appearance. “Today”, “Inbox”, “Map”, folder
+  pages and columns are only available in the new one.
+
+### Write
+
+The editor shows Markdown in a **live preview**: headings, links, tags, lists, tasks, callouts,
+formulas, diagrams and embedded images appear formatted, and the source comes back as soon as the
+cursor is inside. Wrapped list items are indented neatly.
+
+- **Suggestions as you type:** <kbd>[[</kbd> offers notes and their headings, <kbd>#</kbd> the tags
+  of the vault.
+- **Images** can be pasted from the clipboard or dragged into the note. You set the folder for them
+  under Settings → Attachments, separated by semester and subject if you like.
+- **Tables** are edited right in the cells, with visible handles for rows and columns and buttons
+  to add more.
+- **Properties** from the frontmatter appear as a form above the note; links in them are clickable.
+- **Spell checking** with suggestions in the context menu. Code, links, formulas and frontmatter are
+  not checked; languages and your own words are under Settings → Spelling.
+- **Saving is automatic**, once more when you quit, and a note that cannot be saved tells you so and
+  offers “Try again”.
+- Plus daily notes, templates, word count, footnotes, file recovery and Note Composer.
+
+### Read
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/leseansicht-dunkel.png">
+  <img src="docs/images/en/leseansicht-hell.png" alt="Reading view of a note with a Mermaid diagram, a numbered list and a callout; on the right the context with a small map and the mentions with their text passages.">
+</picture>
+
+Reading view (<kbd>Ctrl</kbd>+<kbd>E</kbd>) renders callouts, footnotes, formulas (MathJax),
+diagrams (Mermaid), colored code and embedded notes, images and PDFs. “Context” on the right shows
+the outline, links and where a note is mentioned, together with the text passage.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/nebeneinander-dunkel.png">
+  <img src="docs/images/en/nebeneinander-hell.png" alt="On the left the notes for the fourth lecture, next to them the slides of the same lecture as a PDF.">
+</picture>
+
+Links open as a column alongside, including PDFs, so notes and slides sit side by side. Earlier files
+on your path stay as narrow strips and come back with a click.
+
+- **Quoting:** Select text in a PDF and “Quote” puts it into the note next to it, with its page
+  number. The link below leads back and highlights the passage.
+- **draw.io diagrams** (`.drawio`) open with zoom and page selection and appear embedded in notes.
+  You still edit them in draw.io.
+- **PDF and printing:** “Save note as PDF …” and “Print note …” output a note the way reading view
+  shows it, in light colors and with callouts expanded.
+
+### Study
+
+- **Study today:** Notes whose name starts with “Study plan” decide what appears in “Today”. A unit
+  is a task that starts with a date: `- [ ] **2026-12-23 (Wed) · 45 min** — Session 4`.
+- **Flashcards:** Mycel quizzes you on cards from notes and CSV files whose name starts with
+  “Flashcards”. In notes, a card is a callout `> [!question] Question` with the answer in a callout
+  inside it; in CSV files it is a line `question,answer`. What you know comes back at increasingly
+  longer intervals.
+
+### Find
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/suche-dunkel.png">
+        <img src="docs/images/en/suche-hell.png" alt="Search field with the input “mycelium”: matching files at the top, below them matches in notes with the passage highlighted; the selection can be narrowed to files, notes, PDFs, folders or commands.">
+      </picture>
+      <p><b>One search field for everything</b>
+      (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>): files, folders, commands and the text in notes
+      and PDFs. A match in a PDF opens the right page straight away.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/befehlspalette-dunkel.png">
+        <img src="docs/images/en/befehlspalette-hell.png" alt="The same search field, set to commands, with the input “open” and the hotkeys of the matches.">
+      </picture>
+      <p><b>Command palette</b> (<kbd>Ctrl</kbd>+<kbd>P</kbd>): Every function is a command, found
+      with fuzzy search and with <kbd>/</kbd> right in the editor. <kbd>Ctrl</kbd>+<kbd>O</kbd>
+      searches files only.</p>
+    </td>
+  </tr>
+</table>
+
+For precise queries there is still the **full-text search** in the sidebar
+(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) with operators such as `path:`, `tag:`, `line:` and
 `task:`.
 
-### Verknüpfen und ordnen
+### Connect and organize
 
 <table>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/karte-dunkel.png">
-        <img src="docs/images/karte-hell.png" alt="Karte der Mitschrift „4. Vorlesung Sporen“: in der Mitte die Notiz, daneben verlinkte Notizen, das Skript und die Übung desselben Termins, außen deren Verbindungen.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/karte-dunkel.png">
+        <img src="docs/images/en/karte-hell.png" alt="Map of the lecture notes “Lecture 4 Spores”: the note in the middle, next to it linked notes, the slides and the exercise of the same session, and their connections further out.">
       </picture>
-      <p><b>Karte</b> (<kbd>Strg</kbd>+<kbd>G</kbd>). Womit die offene Notiz verbunden ist: über
-      Links und über den gemeinsamen Termin, also auch mit Skript und Übung. Ein Klick rückt eine
-      andere Datei in die Mitte.</p>
+      <p><b>Map</b> (<kbd>Ctrl</kbd>+<kbd>G</kbd>). What the open note is connected to: through links
+      and through the shared session, so also to slides and exercises. A click moves another file to
+      the center.</p>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/graph-dunkel.png">
-        <img src="docs/images/graph-hell.png" alt="Graph-Ansicht: Notizen als Kreise, nach Ordnern eingefärbt, mit Linien für Links.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/graph-dunkel.png">
+        <img src="docs/images/en/graph-hell.png" alt="Graph view: notes as circles, colored by folder, with lines for links.">
       </picture>
-      <p><b>Graph.</b> Alle Notizen des Vaults und ihre Links, gezeichnet mit WebGL, mit
-      Farbgruppen und Filter über die Suche. In der neuen Oberfläche liegt er unter „Mehr“, in der
-      klassischen auf <kbd>Strg</kbd>+<kbd>G</kbd>.</p>
+      <p><b>Graph.</b> All notes of the vault and their links, drawn with WebGL, with color groups
+      and filters based on search. In the new interface it is under “More”, in the classic one on
+      <kbd>Ctrl</kbd>+<kbd>G</kbd>.</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dunkel.png">
-        <img src="docs/images/canvas-hell.png" alt="Canvas mit Textkarten, Notizkarten, einer Gruppe und beschrifteten Verbindungen.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/canvas-dunkel.png">
+        <img src="docs/images/en/canvas-hell.png" alt="Canvas with text cards, note cards, a group and labeled connections.">
       </picture>
-      <p><b>Canvas.</b> Karten mit Text, Notizen, Bildern und Weblinks auf einer freien Fläche,
-      im offenen Format <a href="https://jsoncanvas.org/">JSON Canvas</a>.</p>
+      <p><b>Canvas.</b> Cards with text, notes, images and web links on an open surface, in the open
+      format <a href="https://jsoncanvas.org/">JSON Canvas</a>.</p>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/bases-dunkel.png">
-        <img src="docs/images/bases-hell.png" alt="Bases-Tabelle mit fünf Notizen, ihren Eigenschaften, einer Formelspalte und einem Mittelwert.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/bases-dunkel.png">
+        <img src="docs/images/en/bases-hell.png" alt="Bases table with five notes, their properties, a formula column and an average.">
       </picture>
-      <p><b>Bases.</b> <code>.base</code>-Dateien zeigen Notizen als Tabelle, mit Filtern,
-      Formeln, Sortierung, Gruppen und Zusammenfassungen.</p>
+      <p><b>Bases.</b> <code>.base</code> files show notes as a table, with filters, formulas,
+      sorting, groups and summaries.</p>
     </td>
   </tr>
 </table>
 
-Und außerdem:
+And also:
 
-- Wiki-Links, Backlinks und ausgehende Links
-- Tags, auch verschachtelt, und alle Eigenschaften des Vaults
-- Gliederung mit Filter, Lesezeichen mit Gruppen
-- PDF-Ansicht mit Seitenlinks (`[[Datei.pdf#page=3]]`)
-- Tabs, Teilungen und eigene Fenster; <kbd>Strg</kbd>+<kbd>Tab</kbd> wechselt
-- Arbeitsbereiche zum Speichern ganzer Layouts
-- Dateien ohne eigene Ansicht öffnet das Standardprogramm des Systems
+- Wiki links, backlinks and outgoing links
+- Tags, including nested ones, and all properties of the vault
+- Outline with a filter, bookmarks with groups
+- PDF view with page links (`[[File.pdf#page=3]]`)
+- Tabs, splits and separate windows; <kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches
+- Workspaces for saving entire layouts
+- Files without a view of their own open in the system’s default app
 
-### Angenehmer bedienen
+### Easier to use
 
-Kompatibel heißt nicht nachgebaut. Fest sind nur die Klassen und CSS-Variablen, die Themes und
-Plugins nutzen; die Bedienung darf besser werden.
+Compatible does not mean copied. Only the classes and CSS variables that themes and plugins use are
+fixed; the way you use the app is allowed to get better.
 
 <table>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/umbenennen-dunkel.png">
-        <img src="docs/images/umbenennen-hell.png" alt="Die Notiz „Myzel“ ist im Dateibaum in „Pilzgeflecht“ umbenannt; der Link im Text heißt jetzt auch so. Oben rechts der Hinweis „Links in 7 Notizen angepasst“ mit dem Knopf „Rückgängig“.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/umbenennen-dunkel.png">
+        <img src="docs/images/en/umbenennen-hell.png" alt="The note “Mycelium” has been renamed to “Fungal network” in the file tree; the link in the text now has that name too. At the top right the message “Updated links in 7 notes” with the button “Undo”.">
       </picture>
-      <p><b>Rückgängig statt Rückfrage.</b> Umbenennen, Verschieben und Löschen geschehen sofort,
-      Links in anderen Notizen ziehen mit, und ein Hinweis bietet „Rückgängig“ an. Gefragt wird
-      nur, wenn sich etwas wirklich nicht zurücknehmen lässt.</p>
+      <p><b>Undo instead of asking.</b> Renaming, moving and deleting happen right away, links in
+      other notes follow, and a message offers “Undo”. Mycel only asks when something really cannot
+      be taken back.</p>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/neuer-tab-dunkel.png">
-        <img src="docs/images/neuer-tab-hell.png" alt="Leerer Tab mit Myko und den Einstiegen „Neue Notiz“, „Datei suchen …“ mit Strg+O, „Befehle durchsuchen …“ mit Strg+P und „Tab schließen“.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/neuer-tab-dunkel.png">
+        <img src="docs/images/en/neuer-tab-hell.png" alt="Empty tab with Myko and the entries “New note”, “Search files …” with Ctrl+O, “Search commands …” with Ctrl+P and “Close tab”.">
       </picture>
-      <p><b>Sichtbar statt versteckt.</b> Ein leerer Tab zeigt die Wege weiter samt Tastenkürzel,
-      statt nur „Keine Datei geöffnet“. Griffe in Tabellen, Knöpfe im Canvas und Werkzeuge im Graph
-      stehen da, wo man sie braucht.</p>
+      <p><b>Visible instead of hidden.</b> An empty tab shows where to go next, including hotkeys,
+      instead of just “No file is open”. Handles in tables, buttons in the canvas and tools in the
+      graph are where you need them.</p>
     </td>
   </tr>
 </table>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/einstellungen-dunkel.png">
-  <img src="docs/images/einstellungen-hell.png" alt="Einstellungen mit der Eingabe „schrift“ im Suchfeld: Treffer aus mehreren Tabs, nach Tab gegliedert, jeweils mit Erklärung.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/einstellungen-dunkel.png">
+  <img src="docs/images/en/einstellungen-hell.png" alt="Settings with the input “font” in the search field: the matching settings, grouped by tab, each with its explanation.">
 </picture>
 
-- **Einstellungen durchsuchen:** Das Suchfeld findet Einstellungen in allen Tabs, auch über ihre
-  Erklärung, und springt mit einem Klick zur richtigen Zeile.
-- **Fehler in Klartext** mit dem nächsten Schritt: Nimmt der Papierkorb eine Datei nicht an, sagt
-  Mycel das und wie du sie trotzdem loswirst, statt eine technische Meldung zu zeigen.
-- **Alles per Tastatur**, mit sichtbarem Fokus; Kontraste nach WCAG AA; „Bewegung reduzieren“ des
-  Systems gilt in der ganzen App.
-- **Fensterrahmen ohne Systemleiste:** Die Tab-Leiste ist zugleich die Titelleiste.
-- **Dateiname folgt der Überschrift**, wenn du willst (Einstellungen → Dateibaum): Ändert sich die
-  erste Überschrift `# Titel`, heißt die Datei danach genauso, Links ziehen mit.
-- **Aufgeräumter Dateibaum:** Er zeigt nur Formate, mit denen Mycel etwas anfangen kann; welche
-  weiteren er zeigt, stellst du je Format ein.
+- **Search the settings:** The search field finds settings in all tabs, also through their
+  explanations, and jumps to the right row with a click.
+- **Errors in plain language** with the next step: If the trash does not accept a file, Mycel says so
+  and tells you how to get rid of it anyway, instead of showing a technical message.
+- **Everything by keyboard**, with a visible focus; contrast according to WCAG AA; the system’s
+  “reduce motion” setting applies throughout the app.
+- **English or German:** Mycel follows your system’s language; you can switch under
+  Settings → Appearance. What is already in your vault, such as the note “Sessions”, stays the way it
+  is and works in both languages.
+- **Window frame without a system title bar:** The tab bar is also the title bar.
+- **File name follows the heading**, if you want (Settings → File tree): When the first heading
+  `# Title` changes, the file gets the same name, and links follow.
+- **Tidy file tree:** It only shows formats that Mycel can do something with; you choose for each
+  format which others it shows.
 
-### Plugins und Themes
+### Plugins and themes
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/images/plugins-vertrauen.png" alt="Dialog „Community-Plugins aktivieren?“ mit dem Plugin Erntekalender und dem Hinweis, dass es das Netzwerk nutzt.">
+      <img src="docs/images/en/plugins-vertrauen.png" alt="Dialog “Enable community plugins?” with the plugin Harvest Calendar and the note that it uses the network.">
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/plugins-einstellungen-dunkel.png">
-        <img src="docs/images/plugins-einstellungen-hell.png" alt="Einstellungen, Tab Community-Plugins: eingeschränkter Modus, Feld zum Installieren aus GitHub, installierte Plugins mit Schalter und Ergebnis der Code-Analyse.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/plugins-einstellungen-dunkel.png">
+        <img src="docs/images/en/plugins-einstellungen-hell.png" alt="Settings, tab Community plugins: restricted mode, a field for installing from GitHub, installed plugins with a switch and the result of the code analysis.">
       </picture>
     </td>
   </tr>
 </table>
 
-Community-Plugins laufen unverändert aus `.obsidian/plugins/`. Ein Vault darf sie erst laden,
-wenn du ihm vertraust; die Entscheidung liegt außerhalb des Vaults, damit sich ein fremder Vault
-nicht selbst freigibt. Vorher zeigt Mycel, worauf ein Plugin zugreift (Dateisystem, Netzwerk,
-Prozesse, dynamischer Code).
+Community plugins run unchanged from `.obsidian/plugins/`. A vault may only load them once you trust
+it; that decision is stored outside the vault, so that someone else’s vault cannot unlock itself.
+Before that, Mycel shows what a plugin accesses (file system, network, processes, dynamic code).
 
-Neue Plugins installierst du unter Einstellungen → Community-Plugins aus dem neuesten Release
-eines GitHub-Repos: `owner/repo` oder die Adresse eingeben, prüfen, installieren. Updates findet
-„Nach Updates suchen“, Deinstallieren lässt sich rückgängig machen. Ein kuratiertes Verzeichnis
-gibt es noch nicht; Plugins prüft niemand für Mycel.
+You install new plugins under Settings → Community plugins from the latest release of a GitHub
+repository: enter `owner/repo` or the address, review, install. “Check for updates” finds updates, and
+uninstalling can be undone. There is no curated directory yet; nobody reviews plugins for Mycel.
 
-Themes und CSS-Snippets aus `.obsidian/themes/` und `.obsidian/snippets/` wirken wie gewohnt.
-Sechs Farbthemes bringt Mycel mit; eigene legst du ohne CSS unter Einstellungen → Darstellung an.
-Alle Farben der Oberfläche laufen über dieselben CSS-Variablen; eine Vorschauseite zeigt jede
-Farbrolle mit ihrem aktuellen Wert.
+Themes and CSS snippets from `.obsidian/themes/` and `.obsidian/snippets/` work as usual. Mycel comes
+with six color themes; you create your own without CSS under Settings → Appearance. All colors of the
+interface go through the same CSS variables; a preview page shows every color role with its current
+value.
 
-### Wann Mycel ins Netz geht
+### When Mycel goes online
 
-Notizen, Suche und Index bleiben auf deinem Rechner, außer du synchronisierst den Vault in dein
-eigenes Git-Repository. Mycel sendet sonst nichts über dich oder deinen Vault. Verbindungen gibt es
-nur in diesen Fällen:
+Notes, search and index stay on your computer, unless you sync the vault to your own Git repository.
+Other than that, Mycel sends nothing about you or your vault. It only connects in these cases:
 
-| Anlass | Ziel | Wann | Abschalten |
+| Reason | Destination | When | Turn off |
 | --- | --- | --- | --- |
-| Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
-| Neue Version laden (Windows und AppImage unter Linux) | Release auf GitHub | nur auf deinen Klick | – |
-| Wörterbuch der Rechtschreibprüfung (Windows, Linux) | Server von Google, über Chromium | einmal je Sprache, die erste schon beim ersten Start | Einstellungen → Rechtschreibung |
-| Vault verbinden | die Adresse, die du eingibst; für die Anmeldung GitHub | nur auf deinen Klick; eine Anmeldung bei GitHub erneuert Mycel beim Synchronisieren | – |
-| Vault synchronisieren | das Git-Repository, das im Vault als Remote eingetragen ist | auf deinen Klick; wenn du es für den Vault einschaltest, auch beim Öffnen, in Schreibpausen, bei Rückkehr ins Fenster, sonst etwa halbstündlich und vor dem Beenden | Einstellungen → Synchronisierung, anfangs aus |
-| Plugin installieren oder nach Updates suchen | öffentliche API von GitHub | nur auf deinen Klick | – |
-| Community-Plugins | was das Plugin selbst anfragt | wenn du dem Vault vertraust | eingeschränkter Modus |
+| Notice about new versions | public release list on GitHub and, for a new version, its update file | on startup, at most once a day | Settings → About Mycel |
+| Downloading a new version (Windows and AppImage on Linux) | release on GitHub | only when you click | – |
+| Dictionary for the spell checker (Windows, Linux) | Google’s server, through Chromium | once per language, the first one on the very first start | Settings → Spelling |
+| Connecting a vault | the address you enter; GitHub for signing in | only when you click; Mycel renews a GitHub sign-in while syncing | – |
+| Syncing a vault | the Git repository set as the remote in the vault | when you click; if you turn it on for the vault, also on opening, in pauses while writing, when you return to the window, otherwise about every half hour, and before quitting | Settings → Sync, off at first |
+| Installing a plugin or checking for updates | public GitHub API | only when you click | – |
+| Community plugins | whatever the plugin itself requests | if you trust the vault | restricted mode |
 
-Der Hinweis auf neue Versionen kommt ohne Anmeldung aus. Die kleine Update-Datei nennt Version und
-Prüfsummen und ist mit einem Schlüssel signiert, der nicht auf GitHub liegt. Stimmt die Signatur
-nicht, weist Mycel nicht auf die Version hin und sagt das unter „Über Mycel“. Die Rechtschreibprüfung ist die von Chromium: Nach dem Download prüft es
-offline, Mycel selbst sendet keinen Text, und deine eigenen Wörter bleiben im Profil der App.
-Unter macOS prüft das System, dort lädt Mycel nichts.
+The notice about new versions works without signing in. The small update file lists the version and
+checksums and is signed with a key that is not stored on GitHub. If the signature is wrong, Mycel does
+not point out the version and says so under “About Mycel”. The spell checker is Chromium’s: after the
+download it checks offline, Mycel itself sends no text, and your own words stay in the app’s profile.
+On macOS the system does the checking, and Mycel downloads nothing.
 
-## Installieren
+## Installation
 
-Die Pakete stehen auf der [Seite der Releases](https://github.com/BitShiftDev/mycel/releases).
-Nimm die Datei für dein System:
+The packages are on the [releases page](https://github.com/BitShiftDev/mycel/releases). Pick the file
+for your system:
 
-| System | Datei | Hinweis |
+| System | File | Note |
 | --- | --- | --- |
-| Windows (x64) | `Mycel-Setup-<Version>-x64.exe` | Installation je Nutzer, ohne Administratorrechte; den Ordner wählst du selbst. |
-| macOS (Apple Silicon, Intel) | `Mycel-<Version>-arm64.dmg`, `Mycel-<Version>-x64.dmg` | Die App aus dem Image nach „Programme“ ziehen. |
-| Linux (x64, arm64) | `Mycel-<Version>-x86_64.AppImage`, `Mycel-<Version>-arm64.AppImage` | Ausführbar machen (`chmod +x`) und starten. Fehlt `libfuse2`, installiere es oder starte mit `--appimage-extract-and-run`. |
+| Windows (x64) | `Mycel-Setup-<version>-x64.exe` | Installs per user, without administrator rights; you choose the folder. |
+| macOS (Apple Silicon, Intel) | `Mycel-<version>-arm64.dmg`, `Mycel-<version>-x64.dmg` | Drag the app from the image to “Applications”. |
+| Linux (x64, arm64) | `Mycel-<version>-x86_64.AppImage`, `Mycel-<version>-arm64.AppImage` | Make it executable (`chmod +x`) and start it. If `libfuse2` is missing, install it or start with `--appimage-extract-and-run`. |
 
-Die Pakete haben in der Beta **kein Zertifikat von Microsoft oder Apple**. Beim ersten Start
-erscheint deshalb eine Warnung:
+During the beta, the packages have **no certificate from Microsoft or Apple**. That is why a warning
+appears on the first start:
 
-- **Windows:** SmartScreen meldet „Der PC wurde durch Windows geschützt“. Klicke auf „Weitere
-  Informationen“ und dann auf „Trotzdem ausführen“.
-- **macOS:** Gatekeeper lehnt das erste Öffnen ab. Öffne Systemeinstellungen → Datenschutz &
-  Sicherheit und wähle bei Mycel „Dennoch öffnen“.
-- **Linux:** Es gibt keine Warnung.
+- **Windows:** SmartScreen reports “Windows protected your PC”. Click “More info” and then “Run
+  anyway”.
+- **macOS:** Gatekeeper refuses to open the app the first time. Open System Settings → Privacy &
+  Security and choose “Open Anyway” for Mycel.
+- **Linux:** There is no warning.
 
 <details>
-<summary><b>Download prüfen:</b> Prüfsumme, Herkunftsnachweis und Paketliste</summary>
+<summary><b>Verify the download:</b> checksum, attestation and package list</summary>
 
-Wer der Datei nicht blind traut, vergleicht die Prüfsumme mit `SHA256SUMS.txt` aus demselben
-Release:
+If you do not want to trust the file blindly, compare its checksum with `SHA256SUMS.txt` from the same
+release:
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
-Unter macOS heißt der Befehl `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`, unter Windows
-gibt `Get-FileHash <Datei>` in PowerShell die Summe zum Vergleichen aus.
+On macOS the command is `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`; on Windows,
+`Get-FileHash <file>` in PowerShell prints the checksum to compare.
 
-Dass eine Datei wirklich aus dem Build dieses Repositorys stammt, belegt ein signierter
-Herkunftsnachweis. Mit der [GitHub CLI](https://cli.github.com/) prüfst du ihn so:
+A signed attestation proves that a file really comes from the build of this repository. You verify it
+with the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify <Datei> --repo BitShiftDev/mycel
+gh attestation verify <file> --repo BitShiftDev/mycel
 ```
 
-Neben den Paketen liegt eine Liste aller mitgelieferten npm-Pakete im Format CycloneDX
-(`Mycel-<Version>-sbom.cdx.json`).
+Next to the packages there is a list of all included npm packages in CycloneDX format
+(`Mycel-<version>-sbom.cdx.json`).
 
 </details>
 
-### Aktualisieren
+### Updating
 
-Unter **Windows** und **Linux** aktualisiert sich Mycel selbst, aber nie ungefragt: Der Hinweis auf
-eine neue Version bietet „Herunterladen“ an, den Fortschritt zeigt Einstellungen → Über Mycel. Danach
-wählst du „Neu starten und aktualisieren“ oder „Beim Beenden aktualisieren“. Mycel sichert erst deine
-Notizen und installiert nur, was zur signierten Update-Datei passt.
+On **Windows** and **Linux**, Mycel updates itself, but never without asking: the notice about a new
+version offers “Download”, and Settings → About Mycel shows the progress. Then you choose “Restart and
+update” or “Update on quit”. Mycel saves your notes first and only installs what matches the signed
+update file.
 
-**Windows:** Nach dem Beenden arbeitet der Installer ohne Fenster, meist unter einer Minute, auf
-langsamen Rechnern ein paar Minuten. Er behält den Ordner und deine Verknüpfungen und braucht keine
-Administratorrechte. Gebraucht wird rund 1 GB freier Platz. Startet Windows den Installer nicht,
-etwa wegen Smart App Control, läuft die bisherige Version weiter und nennt den Grund. Hast du Mycel
-für alle Nutzer installiert oder den Programmordner kopiert, bleibt es beim Link zum Release.
+**Windows:** After you quit, the installer works without a window, usually for less than a minute, on
+slow computers for a few minutes. It keeps the folder and your shortcuts and needs no administrator
+rights. It requires about 1 GB of free space. If Windows does not start the installer, for example
+because of Smart App Control, the current version keeps running and tells you the reason. If you
+installed Mycel for all users or copied the program folder, you only get the link to the release.
 
-**Linux:** Der Dateiname der AppImage bleibt gleich, damit eigene Starter weiter funktionieren. Bis
-die neue Version das erste Mal gestartet ist, liegt die alte als `<Name>.vorher.AppImage` daneben.
-Startet die neue nicht, öffne diese Datei. Darf Mycel in den Ordner der AppImage nicht schreiben,
-bleibt es beim Link zum Release.
+**Linux:** The file name of the AppImage stays the same, so that your own launchers keep working. Until
+the new version has started for the first time, the old one is next to it as
+`<name>.vorher.AppImage`. If the new one does not start, open that file. If Mycel may not write to the
+AppImage’s folder, you only get the link to the release.
 
-Unter **macOS** lädst du neue Versionen von der Seite des Release und installierst sie wie beim ersten
-Mal. Das gilt auf jedem System auch für den Umstieg von 0.1.0-beta.1, das noch keine Updates laden
-kann.
+On **macOS**, you download new versions from the release page and install them like the first time. On
+every system, the same goes for moving on from 0.1.0-beta.1, which cannot download updates yet.
 
-### Der erste Start
+### The first start
 
-Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an.
+On the first start, you choose a folder as your vault or create a new one.
 
 <table>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-erststart-dunkel.png">
-        <img src="docs/images/startseite-erststart-hell.png" alt="Startseite beim ersten Start: Myko, ein kleiner Pixel-Pilz, winkt über dem Namen; darunter zwei große Karten „Vault öffnen …“ und „Neuen Vault anlegen …“, darunter vier Stichpunkte, was Mycel ausmacht.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/startseite-erststart-dunkel.png">
+        <img src="docs/images/en/startseite-erststart-hell.png" alt="Start page on the first start: Myko, a small pixel mushroom, waves above the name; below are two large cards “Open vault …” and “Create new vault …”, and below them four points about what makes Mycel special.">
       </picture>
-      <p><b>Erster Start.</b> Myko winkt. Zwei Karten sagen, was der Klick tut; darunter steht in
-      einer Leiste, was Mycel ausmacht.</p>
+      <p><b>First start.</b> Myko waves. Two cards say what a click does; below them, a bar sums up
+      what makes Mycel special.</p>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-vaults-dunkel.png">
-        <img src="docs/images/startseite-vaults-hell.png" alt="Startseite mit Myko neben der Liste „Zuletzt geöffnet“: der jüngste Vault als große Karte, darunter drei weitere; bei einem steht, dass der Ordner nicht gefunden wurde, mit dem Knopf „Entfernen“.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/startseite-vaults-dunkel.png">
+        <img src="docs/images/en/startseite-vaults-hell.png" alt="Start page with Myko next to the list “Recently opened”: the latest vault as a large card, three more below; one of them says that the folder was not found, with the button “Remove”.">
       </picture>
-      <p><b>Zuletzt geöffnet.</b> Jeder Vault zeigt Pfad und die Zeit des letzten Öffnens. Ein
-      fehlender Ordner steht ausgegraut mit Hinweis und „Entfernen“ da.</p>
+      <p><b>Recently opened.</b> Every vault shows its path and when it was last opened. A missing
+      folder is grayed out with a hint and “Remove”.</p>
     </td>
   </tr>
 </table>
 
-Danach öffnet Mycel beim Start den zuletzt benutzten Vault, dessen Ordner noch da ist. Fehlt der
-jüngste, geht der nächste aus der Liste auf, statt mit einer Fehlermeldung zu scheitern. Sind alle
-Ordner weg (etwa weil ein Laufwerk nicht eingehängt ist), bleibt die Startseite stehen, und jede
-Karte sagt „Ordner nicht gefunden“; kommt der Ordner wieder, zeigt die Liste es, sobald das Fenster
-den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</kbd>) aus der Liste,
-„Rückgängig“ setzt sie an ihren Platz zurück; die Ordner selbst bleiben unberührt.
+After that, Mycel starts with the most recently used vault whose folder still exists. If the latest one
+is missing, the next one on the list opens instead of failing with an error. If all folders are gone
+(for example because a drive is not mounted), the start page stays, and every card says “Folder not
+found”; when the folder returns, the list shows it as soon as the window gets the focus. You remove
+entries from the list with a click (or with <kbd>Del</kbd>), and “Undo” puts them back in their place;
+the folders themselves are not touched.
 
-### Was Mycel in deinem Vault schreibt
+### What Mycel writes to your vault
 
-| Ort | Was Mycel dort schreibt |
+| Place | What Mycel writes there |
 | --- | --- |
-| Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
-| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
-| `.obsidian/` | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen. |
-| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
+| Notes and files | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash. |
+| `.mycel/` | All of its own settings and state (appearance, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes. |
+| `.obsidian/` | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings. |
+| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer. |
 
-**Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
-Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt, und in
-einer Beta besonders. Plugins laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb
-vorher, ob du einem Vault traust.
+**Make a backup before you open an important vault for the first time** (copy the folder or put it
+under version control). That goes for any new software that rewrites files, and especially for a beta.
+Plugins run with full access to your computer; that is why Mycel asks first whether you trust a vault.
 
-### Bekannte Einschränkungen
+### Known limitations
 
-- **Nur deutsche Oberfläche.** Weitere Sprachen gibt es noch nicht.
-- **Nicht alle Plugins laufen.** Die 100 meistgeladenen Community-Plugins laden alle. Im Testlauf
-  ohne Internet bestehen 84. Weitere 12 scheitern nur daran, dass der Testumgebung etwas fehlt:
-  Internet, ein Zusatzprogramm (Agent Client, Media Extended) oder eine Einrichtung (LiveSync,
-  Homepage). Bei Copilot, Git, TagFolder und Terminal öffnen einzelne Ansichten nicht, wenn der
-  Test sie ohne den Zustand startet, den das Plugin selbst mitgibt. Von Hand geprüft ist das alles
-  noch nicht. „Fehler melden“ nimmt fehlende Funktionen eines Plugins in den Bericht auf.
-- **Bases:** `.base`-Dateien lassen sich lesen, filtern und als Tabelle ansehen. Zellen bearbeiten,
-  Karten- und Listenansicht und die Plugin-Schnittstelle für Bases fehlen.
-- **Rechtschreibprüfung:** Sie prüft nur die Schreibweise, keine Grammatik. Chromium markiert
-  Fehler im Absatz, in dem der Cursor steht, und in jedem weiteren, den du betrittst, nicht sofort
-  im ganzen Dokument. „Für diese Sitzung ignorieren“ gibt es nicht, nur „Zum Wörterbuch
-  hinzufügen“ (mit „Rückgängig“). Das Kontextmenü mit Vorschlägen gibt es im Editor der Notizen,
-  noch nicht in Canvas-Karten, Tabellenzellen, Eigenschaften-Feldern und der Leseansicht. Block-IDs
-  (`^abc123`) und der Typ im Kopf eines Callouts (`[!tip]`) werden mitgeprüft. Unter Windows und
-  macOS ist die Funktion noch nicht ausprobiert.
-- **Große Vaults:** Mit 10.000 Notizen ist ein Vault nach rund einer Sekunde bedienbar. Der Index
-  für Backlinks, Suche und Graph baut sich danach im Hintergrund auf (gemessen etwa 20 Sekunden);
-  bis dahin fehlen dort Treffer, und die Suche sagt das. Gemessen ist das nur unter Linux.
-- **Sync nur über Git.** Auf dem Rechner muss Git ab Version 2.38 installiert sein. Unter
-  „Einstellungen → Synchronisierung“ verbindest du einen Vault mit einem Repository, etwa einem
-  privaten auf GitHub; [Sync einrichten](docs/sync.md) erklärt den Weg, auch fürs Handy. Dateien über 100 MB und Git-Repositorys innerhalb des
-  Vaults überträgt der Sync nicht und sagt es; leere Ordner kennt Git nicht. Welche Tabs offen
-  sind, bleibt je Gerät. Von selbst läuft der Sync nur, solange Mycel offen ist.
-- **Keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht. Auf Android
-  erreichst du deine Notizen [über GitSync und Obsidian](docs/sync.md#android-handy).
-- **Unter macOS keine Updates in der App.** Mycel weist dort auf neue Versionen hin und prüft ihre
-  Signatur; laden und installieren musst du sie selbst.
-- **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
-  GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
-- **`obsidian://`-Links** öffnen Mycel nicht.
-- **Unter Linux ohne Schlüsselbund** speichert Mycel keine Geheimnisse für Plugins und keine Links
-  abonnierter Kalender (`safeStorage` braucht dort einen Schlüsselbunddienst) und sagt es.
+- **Two languages.** The interface is available in English and German. The sync guide, the changelog,
+  the contribution guide and the issue forms on GitHub are only available in German so far.
+- **Not all plugins work.** The 100 most downloaded community plugins all load. In the test run
+  without internet, 84 pass. Another 12 only fail because the test environment lacks something:
+  internet, an additional program (Agent Client, Media Extended) or some setup (LiveSync, Homepage).
+  In Copilot, Git, TagFolder and Terminal, individual views do not open when the test starts them
+  without the state the plugin itself passes along. None of this has been checked by hand yet.
+  “Report a problem” includes a plugin’s missing functions in the report.
+- **Bases:** `.base` files can be read, filtered and viewed as a table. Editing cells, card and list
+  views and the plugin interface for Bases are missing.
+- **Spell checker:** It only checks spelling, not grammar. Chromium marks mistakes in the paragraph
+  with the cursor and in every other one you enter, not in the whole document right away. There is no
+  “Ignore for this session”, only “Add to dictionary” (with “Undo”). The context menu with suggestions
+  is available in the note editor, but not yet in canvas cards, table cells, property fields and
+  reading view. Block IDs (`^abc123`) and the type in a callout’s header (`[!tip]`) are checked too.
+  The feature has not been tried on Windows and macOS yet.
+- **Large vaults:** With 10,000 notes, a vault is usable after about a second. The index for backlinks,
+  search and graph is then built in the background (measured at about 20 seconds); until then, matches
+  are missing there, and search tells you so. This has only been measured on Linux.
+- **Sync only through Git.** Git 2.38 or later has to be installed on the computer. Under
+  “Settings → Sync” you connect a vault to a repository, such as a private one on GitHub;
+  [Sync einrichten](docs/sync.md) (in German) explains how, also for your phone. Sync does not transfer
+  files over 100 MB or Git repositories inside the vault and tells you so; Git does not know empty
+  folders. Which tabs are open stays separate for each device. Automatic sync only runs while Mycel is
+  open.
+- **No mobile app, no publishing.** That will come later or not at all. On Android you reach your notes
+  [through GitSync and Obsidian](docs/sync.md#android-handy) (in German).
+- **No in-app updates on macOS.** Mycel points out new versions there and verifies their signature; you
+  have to download and install them yourself.
+- **No plugins from a directory**; plugins are installed from the latest release of a GitHub
+  repository. Plugins without a release cannot be installed this way.
+- **`obsidian://` links** do not open Mycel.
+- **On Linux without a keyring**, Mycel does not store secrets for plugins or links of subscribed
+  calendars (`safeStorage` needs a keyring service there) and tells you so.
 
-Fehler und Wünsche meldest du in der App (Befehl „Fehler melden …“, auch unter Einstellungen →
-Über Mycel). Der Bericht entsteht lokal, du siehst ihn vorher und bearbeitest ihn; Mycel sendet
-nichts selbst: Es legt den Bericht in die Zwischenablage und öffnet das passende Formular für ein
-Issue auf GitHub. Sicherheitslücken meldest du
-bitte privat, siehe [SECURITY.md](SECURITY.md).
+You report problems and ideas in the app (command “Report a problem …”, also under Settings → About
+Mycel). The report is created locally, and you see and edit it first; Mycel sends nothing by itself: it
+puts the report on the clipboard and opens the matching issue form on GitHub. Please report security
+vulnerabilities privately, see [SECURITY.md](SECURITY.md) (in German).
 
-## Ziele
+## Goals
 
-- **Dateien sind die Wahrheit.** Notizen bleiben normale Markdown-Dateien in einem Ordner. Index und
-  Suche sind nur ein Cache, der sich jederzeit neu aufbauen lässt.
-- **Bestehende Vaults öffnen.** Markdown, Wiki-Links, Frontmatter, JSON Canvas, `.base`-Dateien und
-  der Ordner `.obsidian/` werden gelesen, ohne etwas umzuschreiben. Eigene Einstellungen legt Mycel
-  in `.mycel/` ab, damit beide Apps denselben Vault nutzen können.
-- **Plugins weiterverwenden.** Community-Plugins sollen ohne Anpassung laufen. Ziel für Version 1.0:
-  85 % der 100 meistgenutzten Plugins, die 20 wichtigsten einzeln geprüft.
-- **Sicherer mit Plugins umgehen.** Plugins sind standardmäßig aus, und Mycel zeigt vorher, worauf
-  sie zugreifen.
-- **Angenehmer bedienen.** Wichtiges ist sichtbar statt versteckt, harmlose Aktionen lassen sich
-  rückgängig machen statt vorher abzufragen, alles ist per Tastatur erreichbar.
-- **Offen bleiben.** Quelloffen, ohne Konto und ohne Abhängigkeit von fremden Servern.
+- **Files are the truth.** Notes stay plain Markdown files in a folder. Index and search are only a
+  cache that can be rebuilt at any time.
+- **Open existing vaults.** Markdown, wiki links, frontmatter, JSON Canvas, `.base` files and the
+  `.obsidian/` folder are read without rewriting anything. Mycel keeps its own settings in `.mycel/`,
+  so that both apps can use the same vault.
+- **Keep using plugins.** Community plugins should run without changes. The goal for version 1.0: 85%
+  of the 100 most used plugins, with the top 20 checked one by one.
+- **Handle plugins more safely.** Plugins are off by default, and Mycel first shows what they access.
+- **Be more pleasant to use.** Important things are visible instead of hidden, harmless actions can be
+  undone instead of being confirmed first, and everything can be reached by keyboard.
+- **Stay open.** Open source, without an account and without depending on third-party servers.
 
-## Stand
+## Status
 
-Mycel misst seine Kompatibilität mit einem automatischen Test über die 100 meistgeladenen
-Community-Plugins: Jedes Plugin startet in einem eigenen Test-Vault, öffnet seine Ansichten und wird
-wieder entladen. Stand Dezember 2026 laden alle 100. Ohne Internet bestehen **84**, 12 weitere
-scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an einzelnen Ansichten.
+Mycel measures its compatibility with an automated test of the 100 most downloaded community plugins:
+every plugin starts in its own test vault, opens its views and is unloaded again. As of December 2026,
+all 100 load. Without internet, **84** pass, another 12 only fail because of the test environment
+(internet, additional program, setup), and 4 because of individual views.
 
-| Phase | Inhalt | Stand |
+| Phase | Content | Status |
 | --- | --- | --- |
-| P0 | Fundament, Plugin-Loader, Korpus-Analyse der Top-100-Plugins | ✅ fertig |
-| P1 | Editor mit Live Preview, Workspace mit Tabs und Teilungen, Dateibaum | ✅ fertig |
-| P2 | Wiki-Links, Metadaten-Index, Backlinks, Volltextsuche, Befehlspalette, Leseansicht | ✅ fertig |
-| P3 | Öffentliche Plugin-API, Einstellungen, Themes und CSS-Snippets | ✅ fertig |
-| P4 | Eigenschaften, tägliche Notizen, Vorlagen, Graph, Canvas, PDF, Mathe, Diagramme | ✅ fertig |
-| Gate | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff | ✅ fertig |
-| P5 | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20 | 🔨 läuft |
-| P6 | Sync (über Git, mit Einrichtung in der App, ist da), Veröffentlichen, CLI, Mobile | ⏳ später |
+| P0 | Foundation, plugin loader, corpus analysis of the top 100 plugins | ✅ done |
+| P1 | Editor with live preview, workspace with tabs and splits, file tree | ✅ done |
+| P2 | Wiki links, metadata index, backlinks, full-text search, command palette, reading view | ✅ done |
+| P3 | Public plugin API, settings, themes and CSS snippets | ✅ done |
+| P4 | Properties, daily notes, templates, graph, canvas, PDF, math, diagrams | ✅ done |
+| Gate | **ready for everyday use:** window frame, usability, file management, polish | ✅ done |
+| P5 | Compatibility with internal interfaces, Bases, manual test of the top 20 | 🔨 in progress |
+| P6 | Sync (through Git, with setup in the app, is available), publishing, CLI, mobile | ⏳ later |
 
-Die Beta ist die erste Version zum Herunterladen. Version 1.0 ist erreicht, wenn 85 % der 100
-meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind. Was sich
-zwischen den Versionen ändert, steht im [CHANGELOG](CHANGELOG.md).
+The beta is the first version to download. Version 1.0 is reached when 85% of the 100 most downloaded
+plugins pass the test and the top 20 have been checked by hand. What changes between versions is in the
+[CHANGELOG](CHANGELOG.md) (in German).
 
-## Aus dem Quelltext starten
+## Running from source
 
-Voraussetzung: [Node.js](https://nodejs.org/) 22.22 oder neuer. Im geklonten Repository:
+You need [Node.js](https://nodejs.org/) 22.22 or later. In the cloned repository:
 
 ```bash
 npm install
 npm run dev
 ```
 
-`npm run dev` startet die App im Entwicklungsmodus. Beim ersten Start lädt Electron sein Binary nach.
+`npm run dev` starts the app in development mode. On the first start, Electron downloads its binary.
 
-Ein Paket für das eigene System (AppImage unter Linux, Installer unter Windows, DMG unter macOS)
-entsteht mit:
+You build a package for your own system (AppImage on Linux, installer on Windows, DMG on macOS) with:
 
 ```bash
 npm run package
 ```
 
-Es landet in `release/`. Gebaut wird immer für das System, auf dem der Befehl läuft.
+It ends up in `release/`. The build is always for the system the command runs on.
 
-## Technik
+## Technology
 
-Electron mit Angular im Renderer (ohne zone.js, mit Signals), CodeMirror 6 als Editor, eine eigene
-Lezer-Grammatik für den Markdown-Dialekt, PixiJS für den Graphen, PDF.js, MathJax und Mermaid.
-Kern, Markdown, die eigene Plugin-API und die Kompatibilitätsschicht sind reines TypeScript ohne
-Angular. Jede eigene Funktion ist ein internes Plugin auf der eigenen API; Community-Plugins sehen
-nur die Kompatibilitätsschicht darüber.
+Electron with Angular in the renderer (without zone.js, with signals), CodeMirror 6 as the editor, a
+custom Lezer grammar for the Markdown dialect, PixiJS for the graph, PDF.js, MathJax and Mermaid. Core,
+Markdown, Mycel’s own plugin API and the compatibility layer are pure TypeScript without Angular. Every
+built-in feature is an internal plugin on that API; community plugins only see the compatibility layer
+on top of it.
 
 ```mermaid
 flowchart TB
-  plugins["Community-Plugins"] --> compat["compat-obsidian<br>Modul obsidian, Plugin-Loader"]
-  compat --> api["api-v2<br>eigene Plugin-API, Views, Editor"]
-  ui["ui<br>Angular-Oberfläche, interne Plugins"] --> api
-  api --> markdown["markdown<br>Grammatik, Live Preview, Leseansicht"]
-  api --> core["core<br>Vault, Index, Layout, Suche"]
+  plugins["Community plugins"] --> compat["compat-obsidian<br>module obsidian, plugin loader"]
+  compat --> api["api-v2<br>own plugin API, views, editor"]
+  ui["ui<br>Angular interface, internal plugins"] --> api
+  api --> markdown["markdown<br>grammar, live preview, reading view"]
+  api --> core["core<br>vault, index, layout, search"]
   markdown --> core
-  worker["worker<br>Index, Suche, Graph-Layout"] --> core
-  main["desktop-main<br>Electron, Dateisystem"] --> core
+  worker["worker<br>index, search, graph layout"] --> core
+  main["desktop-main<br>Electron, file system"] --> core
 ```
 
-Aufbau und Schichtgrenzen beschreibt [CONTRIBUTING.md](CONTRIBUTING.md#aufbau). Icons, App-Icon
-und Myko sind eigene Zeichnungen ([Icon-Set](libs/icons/README.md), [App-Icon](build/README.md),
-[Maskottchen](docs/maskottchen/README.md)).
+[CONTRIBUTING.md](CONTRIBUTING.md#aufbau) describes the structure and layer boundaries (in German). The
+icons, the app icon and Myko are original drawings ([icon set](libs/icons/README.md),
+[app icon](build/README.md), [mascot](docs/maskottchen/README.md)).
 
-## Mitmachen
+## Contributing
 
-Die Kompatibilitätsschicht ist eine eigene Implementierung. Grundlage sind nur öffentliche Quellen:
-die MIT-lizenzierten Typdefinitionen `obsidian.d.ts`, die öffentliche Entwicklerdokumentation,
-offene Quelltexte von Community-Plugins im Rahmen ihrer Lizenz und Verhalten, das sich über die
-öffentliche Plugin-API beobachten lässt.
+The compatibility layer is an independent implementation. It is based on public sources only: the
+MIT-licensed type definitions `obsidian.d.ts`, the public developer documentation, open source code of
+community plugins within the terms of their licenses, and behavior that can be observed through the
+public plugin API.
 
-Beiträge sind willkommen. Bitte vorher [CONTRIBUTING.md](CONTRIBUTING.md) lesen: Mycel folgt einer
-strengen Clean-Room-Regel und enthält keinen Code aus Obsidian.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) (in German) first: Mycel
+follows a strict clean-room rule and contains no code from Obsidian.
 
-## Lizenz
+## License
 
-[Mozilla Public License 2.0](LICENSE). Wer Dateien von Mycel ändert und weitergibt, muss diese
-Änderungen unter derselben Lizenz veröffentlichen. Plugins, Themes und andere eigenständige Dateien
-dürfen unter jeder Lizenz stehen.
+[Mozilla Public License 2.0](LICENSE). If you change files of Mycel and pass them on, you have to
+publish those changes under the same license. Plugins, themes and other independent files may use any
+license.
 
-Mycel ist ein unabhängiges Projekt und steht in keiner Verbindung zu Obsidian. „Obsidian“ ist eine
-Marke ihrer jeweiligen Inhaber und wird hier nur beschreibend verwendet.
+Mycel is an independent project and is not affiliated with Obsidian. “Obsidian” is a trademark of its
+respective owners and is only used here descriptively.

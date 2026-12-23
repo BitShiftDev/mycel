@@ -1,6 +1,7 @@
 /** @mycel/i18n: Texte der Oberfläche in allen Sprachen, dazu Formate für Zahlen und Daten. */
 export {
   DEFAULT_LANGUAGE,
+  LANGUAGE_NAMES,
   languageArgument,
   languageFromArguments,
   LANGUAGES,

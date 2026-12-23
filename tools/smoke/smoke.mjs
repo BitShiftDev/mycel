@@ -68,7 +68,13 @@ async function launchApp(options, onError) {
     .launch({
       args: [...(options.electronArgs ?? []), options.root],
       cwd: options.root,
-      env: { ...process.env, MYCEL_DEV_SERVER_URL: '', MYCEL_USER_DATA_DIR: profile },
+      // Fest auf Deutsch: Der Ablauf findet Knöpfe über ihren Text.
+      env: {
+        ...process.env,
+        MYCEL_DEV_SERVER_URL: '',
+        MYCEL_USER_DATA_DIR: profile,
+        MYCEL_LANGUAGE: 'de',
+      },
       timeout: options.timeoutMs,
     })
     .catch(async (error) => {

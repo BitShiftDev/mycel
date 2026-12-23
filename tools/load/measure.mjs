@@ -387,6 +387,7 @@ export async function measureVault(vaultRoot, vault, options) {
         ...process.env,
         MYCEL_DEV_SERVER_URL: '',
         MYCEL_USER_DATA_DIR: profile,
+        MYCEL_LANGUAGE: 'de',
         MYCEL_UPDATE_CHECK: 'off',
       },
       timeout: options.timeoutMs,

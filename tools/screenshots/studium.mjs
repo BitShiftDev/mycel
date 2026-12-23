@@ -3,65 +3,177 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-export const MODULE = 'Studium/Pilzkunde';
-
-/** Thema je Termin und Tage bis dahin; der sechste ist heute. */
-const LESSONS = [
-  ['Was ein Pilz ist', -35],
-  ['Hyphen und Myzel', -28],
-  ['Fruchtkörper', -21],
-  ['Sporen', -14],
-  ['Lebenszyklus', -7],
-  ['Mykorrhiza', 0],
-  ['Pilze im Wald', 14],
-  ['Zucht auf Stroh', 21],
-];
 const EXAM_IN_DAYS = 37;
 
-/** Folien je Skript: Überschrift und Stichpunkte. */
-const SLIDES = [
-  [
-    'Lernziele',
-    ['Begriffe sicher verwenden', 'Aufbau zeichnen und beschriften', 'Beispiele nennen'],
-  ],
-  [
-    'Aufbau',
-    ['Hyphen wachsen an der Spitze', 'Viele Hyphen bilden ein Myzel', 'Zellwände aus Chitin'],
-  ],
-  ['Zusammenfassung', ['Der Pilz lebt verborgen', 'Der Fruchtkörper dient den Sporen']],
-];
+/** Tage bis zu jedem Termin; der sechste ist heute. */
+const OFFSETS = [-35, -28, -21, -14, -7, 0, 14, 21];
 
-const NOTES = {
-  1: 'Pilze sind weder Pflanzen noch Tiere. Sie bauen keine Nährstoffe auf, sondern schließen vorhandene auf, siehe [[Substrat]].',
-  2: 'Eine [[Hyphen|Hyphe]] ist ein einzelner Faden. Viele zusammen heißen Myzel.\n\n- [ ] Zeichnung aus Folie 2 nachholen',
-  3: 'Der [[Fruchtkörper]] ist nur der sichtbare Teil. Er entsteht, wenn Temperatur, Licht und Luft passen.',
-  4: [
-    'Skript: [[Pilzkunde_04_Sporen.pdf]]',
-    '',
-    '## Wie Sporen entstehen',
-    '',
-    'An den Lamellen sitzen Ständerzellen mit je vier Sporen. Ein [[Fruchtkörper]] gibt davon Milliarden ab, die meisten keimen nie.',
-    '',
-    '| Farbe | Beispiel |',
-    '| --- | --- |',
-    '| weiß | [[Austernseitling]] |',
-    '| braun | Champignon |',
-    '| rosa | Dachpilz |',
-    '',
-    '## Verbreitung',
-    '',
-    '- Wind trägt sie am weitesten',
-    '- Tiere fressen Fruchtkörper und tragen Sporen fort',
-    '- Regen spritzt sie aus Bovisten',
-    '',
-    '> [!tip] Für die Klausur',
-    '> Sporenabdruck erklären können: Hut mit den Lamellen nach unten auf Papier legen, über Nacht warten.',
-    '',
-    '- [ ] Sporenabdruck selbst ausprobieren',
-    '',
-    'Weiter mit dem [[Lebenszyklus der Pilze]].',
-  ].join('\n'),
+/**
+ * @typedef {object} StudyModule
+ * @property {string} folder
+ * @property {string} subject
+ * @property {readonly string[]} topics Thema je Termin
+ * @property {readonly (readonly [heading: string, points: readonly string[]])[]} slides
+ * @property {readonly string[]} notes Text der Mitschriften ab dem ersten Termin
+ * @property {string} lessonNote Name der Notiz mit den Terminen
+ * @property {string} exam Eigenschaft mit dem Tag der Prüfung
+ * @property {string} columns Kopf der Tabelle darin
+ * @property {readonly [file: string, content: string]} cheatSheet
+ * @property {string} lesson Zeile auf der ersten Folie, vor der Nummer
+ * @property {string} linkToNotes
+ * @property {string} exerciseOn
+ * @property {(lesson: number, topic: string) => string} lecture Name der Mitschrift
+ * @property {(name: string) => string} script
+ * @property {(name: string) => string} summary
+ * @property {(number: string) => string} exercise
+ */
+
+/** @type {Readonly<Record<'de' | 'en', StudyModule>>} */
+const MODULES = {
+  de: {
+    folder: 'Studium/Pilzkunde',
+    subject: 'Pilzkunde',
+    topics: [
+      'Was ein Pilz ist',
+      'Hyphen und Myzel',
+      'Fruchtkörper',
+      'Sporen',
+      'Lebenszyklus',
+      'Mykorrhiza',
+      'Pilze im Wald',
+      'Zucht auf Stroh',
+    ],
+    slides: [
+      [
+        'Lernziele',
+        ['Begriffe sicher verwenden', 'Aufbau zeichnen und beschriften', 'Beispiele nennen'],
+      ],
+      [
+        'Aufbau',
+        ['Hyphen wachsen an der Spitze', 'Viele Hyphen bilden ein Myzel', 'Zellwände aus Chitin'],
+      ],
+      ['Zusammenfassung', ['Der Pilz lebt verborgen', 'Der Fruchtkörper dient den Sporen']],
+    ],
+    notes: [
+      'Pilze sind weder Pflanzen noch Tiere. Sie bauen keine Nährstoffe auf, sondern schließen vorhandene auf, siehe [[Substrat]].',
+      'Eine [[Hyphen|Hyphe]] ist ein einzelner Faden. Viele zusammen heißen Myzel.\n\n- [ ] Zeichnung aus Folie 2 nachholen',
+      'Der [[Fruchtkörper]] ist nur der sichtbare Teil. Er entsteht, wenn Temperatur, Licht und Luft passen.',
+      [
+        'Skript: [[Pilzkunde_04_Sporen.pdf]]',
+        '',
+        '## Wie Sporen entstehen',
+        '',
+        'An den Lamellen sitzen Ständerzellen mit je vier Sporen. Ein [[Fruchtkörper]] gibt davon Milliarden ab, die meisten keimen nie.',
+        '',
+        '| Farbe | Beispiel |',
+        '| --- | --- |',
+        '| weiß | [[Austernseitling]] |',
+        '| braun | Champignon |',
+        '| rosa | Dachpilz |',
+        '',
+        '## Verbreitung',
+        '',
+        '- Wind trägt sie am weitesten',
+        '- Tiere fressen Fruchtkörper und tragen Sporen fort',
+        '- Regen spritzt sie aus Bovisten',
+        '',
+        '> [!tip] Für die Klausur',
+        '> Sporenabdruck erklären können: Hut mit den Lamellen nach unten auf Papier legen, über Nacht warten.',
+        '',
+        '- [ ] Sporenabdruck selbst ausprobieren',
+        '',
+        'Weiter mit dem [[Lebenszyklus der Pilze]].',
+      ].join('\n'),
+    ],
+    lessonNote: 'Termine.md',
+    exam: 'klausur',
+    columns: '| Termin | Datum | Thema |',
+    cheatSheet: [
+      'Klausur/Lernzettel.md',
+      '# Lernzettel\n\n- [ ] Begriffe aus Termin 1 bis 3 wiederholen\n- Verbreitung aus [[4. Vorlesung Sporen]]\n',
+    ],
+    lesson: 'Pilzkunde, Termin',
+    linkToNotes: 'Zur Mitschrift:',
+    exerciseOn: 'Übung zu',
+    lecture: (lesson, topic) => `Vorlesungen/${lesson}. Vorlesung ${topic}`,
+    script: (name) => `Skripte/${name}.pdf`,
+    summary: (name) => `Zusammenfassungen/${name}_zusammenfassung.md`,
+    exercise: (number) => `Übungen/Übung_${number}.pdf`,
+  },
+  en: {
+    folder: 'Studies/Mycology',
+    subject: 'Mycology',
+    topics: [
+      'What a fungus is',
+      'Hyphae and mycelium',
+      'Fruiting bodies',
+      'Spores',
+      'Life cycle',
+      'Mycorrhiza',
+      'Fungi in the forest',
+      'Growing on straw',
+    ],
+    slides: [
+      [
+        'Learning goals',
+        ['Use the terms with confidence', 'Draw and label the structure', 'Give examples'],
+      ],
+      [
+        'Structure',
+        ['Hyphae grow at the tip', 'Many hyphae form a mycelium', 'Cell walls made of chitin'],
+      ],
+      ['Summary', ['The fungus lives out of sight', 'The fruiting body serves the spores']],
+    ],
+    notes: [
+      'Fungi are neither plants nor animals. They do not build up nutrients but break down existing ones, see [[Substrate]].',
+      'A [[Hyphae|hypha]] is a single thread. Many of them together are called mycelium.\n\n- [ ] Redraw the figure from slide 2',
+      'The [[Fruiting bodies|fruiting body]] is only the visible part. It forms when temperature, light and air are right.',
+      [
+        'Slides: [[Mycology_04_Spores.pdf]]',
+        '',
+        '## How spores form',
+        '',
+        'The gills carry cells with four spores each. One of the [[Fruiting bodies]] releases billions of them, and most never germinate.',
+        '',
+        '| Color | Example |',
+        '| --- | --- |',
+        '| white | [[Oyster mushroom]] |',
+        '| brown | Button mushroom |',
+        '| pink | Deer mushroom |',
+        '',
+        '## Dispersal',
+        '',
+        '- Wind carries them the farthest',
+        '- Animals eat fruiting bodies and carry spores away',
+        '- Rain splashes them out of puffballs',
+        '',
+        '> [!tip] For the exam',
+        '> Be able to explain a spore print: put the cap on paper with the gills facing down and wait overnight.',
+        '',
+        '- [ ] Try making a spore print',
+        '',
+        'Continue with the [[Life cycle of fungi]].',
+      ].join('\n'),
+    ],
+    lessonNote: 'Sessions.md',
+    exam: 'exam',
+    columns: '| Session | Date | Topic |',
+    cheatSheet: [
+      'Exam/Cheat sheet.md',
+      '# Cheat sheet\n\n- [ ] Review the terms from sessions 1 to 3\n- Dispersal from [[Lecture 4 Spores]]\n',
+    ],
+    lesson: 'Mycology, session',
+    linkToNotes: 'Lecture notes:',
+    exerciseOn: 'Exercise on',
+    lecture: (lesson, topic) => `Lectures/Lecture ${lesson} ${topic}`,
+    script: (name) => `Slides/${name}.pdf`,
+    summary: (name) => `Summaries/${name}_summary.md`,
+    exercise: (number) => `Exercises/Exercise_${number}.pdf`,
+  },
 };
+
+/** Ordner des Fachs im Vault. @param {'de' | 'en'} language */
+export const moduleFolder = (language) => MODULES[language].folder;
 
 /** @param {number} offset @returns {string} Tag als `JJJJ-MM-TT` in Ortszeit */
 function day(offset) {
@@ -73,11 +185,11 @@ function day(offset) {
 
 /**
  * Ein kleines PDF im Querformat, je Folie eine Überschrift und Stichpunkte.
- * @param {string} title @param {number} lesson @returns {Buffer}
+ * @param {StudyModule} study @param {string} title @param {number} lesson @returns {Buffer}
  */
-function slidesPdf(title, lesson) {
+function slidesPdf(study, title, lesson) {
   const escape = (/** @type {string} */ text) => text.replace(/[\\()]/g, '\\$&');
-  const pages = [[title, [`Pilzkunde, Termin ${lesson}`]], ...SLIDES];
+  const pages = [[title, [`${study.lesson} ${lesson}`]], ...study.slides];
   const fonts = ['Helvetica-Bold', 'Helvetica'].map(
     (name) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`,
   );
@@ -118,44 +230,46 @@ function slidesPdf(title, lesson) {
   return Buffer.from(text, 'latin1');
 }
 
-/** Schreibt das Fach in die Kopie des Beispiel-Vaults. @param {string} vault */
-export async function writeStudyModule(vault) {
+/**
+ * Schreibt das Fach in die Kopie des Beispiel-Vaults.
+ * @param {string} vault @param {'de' | 'en'} language
+ */
+export async function writeStudyModule(vault, language) {
+  const study = MODULES[language];
+  const [cheatSheet, cheatSheetText] = study.cheatSheet;
   /** @type {Record<string, string | Buffer>} */
   const files = {
-    'Termine.md': [
+    [study.lessonNote]: [
       '---',
-      `klausur: ${day(EXAM_IN_DAYS)}`,
+      `${study.exam}: ${day(EXAM_IN_DAYS)}`,
       '---',
-      '| Termin | Datum | Thema |',
+      study.columns,
       '| --- | --- | --- |',
-      ...LESSONS.map(
-        ([topic, offset], index) => `| ${index + 1} | ${day(Number(offset))} | ${topic} |`,
+      ...study.topics.map(
+        (topic, index) => `| ${index + 1} | ${day(Number(OFFSETS[index]))} | ${topic} |`,
       ),
       '',
     ].join('\n'),
-    'Klausur/Lernzettel.md':
-      '# Lernzettel\n\n- [ ] Begriffe aus Termin 1 bis 3 wiederholen\n- Verbreitung aus [[4. Vorlesung Sporen]]\n',
+    [cheatSheet]: cheatSheetText,
   };
-  LESSONS.forEach(([topic], index) => {
+  study.topics.forEach((topic, index) => {
     const lesson = index + 1;
     const number = String(lesson).padStart(2, '0');
-    const name = `Pilzkunde_${number}_${String(topic).replaceAll(' ', '_')}`;
+    const name = `${study.subject}_${number}_${topic.replaceAll(' ', '_')}`;
+    const lecture = study.lecture(lesson, topic);
     // Die letzten beiden Skripte gibt es noch nicht, und zu Termin 5 fehlt die Mitschrift.
-    if (lesson <= 6) files[`Skripte/${name}.pdf`] = slidesPdf(String(topic), lesson);
-    if (lesson <= 4) {
-      const note = NOTES[/** @type {1 | 2 | 3 | 4} */ (lesson)];
-      files[`Vorlesungen/${lesson}. Vorlesung ${topic}.md`] = `# ${topic}\n\n${note}\n`;
-    }
+    if (lesson <= 6) files[study.script(name)] = slidesPdf(study, topic, lesson);
+    if (lesson <= 4) files[`${lecture}.md`] = `# ${topic}\n\n${study.notes[index]}\n`;
     if (lesson <= 3) {
-      files[`Zusammenfassungen/${name}_zusammenfassung.md`] =
-        `# ${topic}\n\nZur Mitschrift: [[${lesson}. Vorlesung ${topic}]]\n`;
+      files[study.summary(name)] =
+        `# ${topic}\n\n${study.linkToNotes} [[${path.basename(lecture)}]]\n`;
     }
     if (lesson % 2 === 0 && lesson <= 4) {
-      files[`Übungen/Übung_${number}.pdf`] = slidesPdf(`Übung zu ${topic}`, lesson);
+      files[study.exercise(number)] = slidesPdf(study, `${study.exerciseOn} ${topic}`, lesson);
     }
   });
   for (const [file, content] of Object.entries(files)) {
-    const target = path.join(vault, MODULE, file);
+    const target = path.join(vault, study.folder, file);
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, content);
   }

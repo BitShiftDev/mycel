@@ -19,6 +19,7 @@ import {
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { Appearance, FontKind } from './appearance';
 import { ColorThemeEditor } from './color-theme-editor';
+import type { LanguageRow } from './language-row';
 import { PRESET_THEMES, type PresetTheme } from './preset-themes';
 
 export const APPEARANCE_TAB_ID = 'appearance';
@@ -78,6 +79,8 @@ export class AppearanceSettingTab implements SettingTabContribution {
     /** Bietet an, das Löschen eines Farbthemes zurückzunehmen. */
     private readonly offerUndo:
       ((message: string, undo: () => Promise<void>) => void) | null = null,
+    /** Zeile „Sprache“; ohne sie, etwa im Browser, fehlt sie im Tab. */
+    private readonly language: LanguageRow | null = null,
   ) {
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'vertical-tab-content mycel-appearance-settings';
@@ -157,6 +160,8 @@ export class AppearanceSettingTab implements SettingTabContribution {
     // Neuzeichnen ersetzt die Elemente; der Fokus springt danach zurück aufs gleiche Bedienelement.
     const focusedKey = containerEl.ownerDocument.activeElement?.getAttribute('data-setting');
     containerEl.replaceChildren();
+
+    this.language?.render(containerEl);
 
     const design = createSettingRow(containerEl, {
       name: t('appearance.design'),

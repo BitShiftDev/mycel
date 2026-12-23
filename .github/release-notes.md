@@ -68,7 +68,7 @@ Die mitgelieferten npm-Pakete stehen in `Mycel-<Version>-sbom.cdx.json` (Cyclone
 
 ## Gut zu wissen
 
-- Nur deutsche Oberfläche.
+- Oberfläche auf Deutsch und Englisch, umstellbar unter Einstellungen → Darstellung.
 - Die 100 meistgeladenen Community-Plugins laden alle, 84 bestehen den Test ohne Internet. Woran die
   übrigen scheitern, steht in der README unter „Bekannte Einschränkungen“.
 - Mycel fragt beim Start höchstens einmal am Tag die öffentliche Release-Liste auf GitHub ab
@@ -81,7 +81,7 @@ Die mitgelieferten npm-Pakete stehen in `Mycel-<Version>-sbom.cdx.json` (Cyclone
   unter Linux.
 - Fehler meldest du über den Befehl „Fehler melden …“ in der App.
 
-Alles Weitere: [README](https://github.com/BitShiftDev/mycel#installieren) und
+Alles Weitere: [README](https://github.com/BitShiftDev/mycel/blob/main/README.de.md#installieren) und
 [CHANGELOG](https://github.com/BitShiftDev/mycel/blob/main/CHANGELOG.md).
 
 ## Änderungen seit der letzten Version
