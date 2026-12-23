@@ -45,6 +45,8 @@ export class SyncSettingView {
   private readonly history: SyncHistory;
   private shown = 0;
   private refreshed = 0;
+  /** Warum hier gerade kein Abgleich möglich ist, etwa weil kein Branch aktiv ist. */
+  private obstacle: string | null = null;
   /** Anzahl offener Konflikte bei Einstellungen. */
   private settingsConflicts = 0;
   private stopListening: (() => void) | null = null;
@@ -123,11 +125,20 @@ export class SyncSettingView {
     const { shown } = this;
     const refreshed = ++this.refreshed;
     const isCurrent = () => shown === this.shown && refreshed === this.refreshed;
+    let place: SyncPlace;
     try {
-      const [place, conflicts] = await Promise.all([
-        this.info.place(),
-        settingsConflicts(this.options.vault.adapter),
-      ]);
+      place = await this.info.place();
+      if (!isCurrent()) return;
+      this.obstacle = null;
+    } catch (error) {
+      if (!isCurrent()) return;
+      this.obstacle = describeError(error);
+      this.renderState(stateEl, null, null);
+      statisticsEl.replaceChildren();
+      return;
+    }
+    try {
+      const conflicts = await settingsConflicts(this.options.vault.adapter);
       if (!isCurrent()) return;
       this.settingsConflicts = conflicts.length;
       this.renderState(stateEl, place, null);
@@ -175,27 +186,37 @@ export class SyncSettingView {
     const { activeElement } = el.ownerDocument;
     const hadFocus = activeElement !== null && el.contains(activeElement);
     // Solange nichts Neues da ist, bleiben die alten Angaben stehen, statt kurz zu verschwinden.
-    const old = place === null ? [...el.children].slice(1) : [];
+    const { obstacle } = this;
+    const old = place === null && obstacle === null ? [...el.children].slice(1) : [];
     el.replaceChildren();
     const [last] = this.history.entries;
     const row = createSettingRow(el, {
       name: sync.isRunning
         ? 'Wird gerade synchronisiert …'
-        : !last
-          ? 'Noch nicht synchronisiert'
-          : last.error === undefined
-            ? `Zuletzt synchronisiert: ${describeMoment(last.time)}`
-            : `Zuletzt gescheitert: ${describeMoment(last.time)}`,
-      desc: last ? describeEntry(last) : 'Der erste Abgleich zeigt vorher, wohin der Vault geht.',
+        : obstacle !== null
+          ? 'Synchronisieren geht gerade nicht'
+          : !last
+            ? 'Noch nicht synchronisiert'
+            : last.error === undefined
+              ? `Zuletzt synchronisiert: ${describeMoment(last.time)}`
+              : `Zuletzt gescheitert: ${describeMoment(last.time)}`,
+      desc:
+        obstacle ??
+        (last ? describeEntry(last) : 'Der erste Abgleich zeigt vorher, wohin der Vault geht.'),
     });
+    if (obstacle !== null) {
+      addButton(row.controlEl, { text: 'Erneut prüfen', onClick: () => this.show() });
+    }
     row.nameEl.setAttribute('role', 'status');
     const button = addButton(row.controlEl, {
       text: 'Jetzt synchronisieren',
-      onClick: () => sync.run(),
+      onClick: () => {
+        if (this.obstacle === null) sync.run();
+      },
     });
     button.classList.add('mod-cta');
     // Nicht `disabled`: Der Knopf verlöre beim Klicken den Fokus.
-    button.setAttribute('aria-disabled', String(!sync.canRun));
+    button.setAttribute('aria-disabled', String(!sync.canRun || obstacle !== null));
     if (hadFocus) button.focus();
     el.append(...old);
     if (!place) return;

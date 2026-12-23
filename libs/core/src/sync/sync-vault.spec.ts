@@ -18,6 +18,7 @@ async function setup(apply: (adapter: MemoryVaultAdapter) => Promise<SyncApplied
     prepare: async () => (steps.push('prepare'), PREPARED),
     apply: async () => (steps.push('apply'), apply(adapter)),
     publish: async () => (steps.push('publish'), answers.shift() ?? 'published'),
+    unlock: async () => undefined,
   };
   return { adapter, vault, transport, steps, answers };
 }

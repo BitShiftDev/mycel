@@ -1,3 +1,4 @@
+import { SYNC_STALE_LOCK } from '@mycel/core';
 import { execFileSync } from 'node:child_process';
 import {
   appendFile,
@@ -8,10 +9,12 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { STALE_LOCK_MS } from './stale-locks';
 import {
   day,
   desktop,
@@ -41,6 +44,7 @@ describe('GitSync: Schutz vor Verlust', { timeout: 60_000 }, () => {
         isFirst = false;
         return laptop.sync.publish();
       },
+      unlock: () => laptop.sync.unlock(),
     });
     expect(report).toMatchObject({ sent: 1, received: 1 });
     await desktop.run();
@@ -75,6 +79,25 @@ describe('GitSync: Schutz vor Verlust', { timeout: 60_000 }, () => {
     await laptop.run();
     await expectSame();
     expect(await laptop.read('C.md')).toBe('Desktop');
+  });
+
+  it('erkennt eine alte Sperre und entfernt nur sie', async () => {
+    await start({ 'Notiz.md': 'x' });
+    await laptop.write('Notiz.md', 'y');
+    const lock = laptop.file('.git/index.lock');
+    await writeFile(lock, '');
+    // Eben erst angelegt: Da arbeitet vermutlich noch jemand.
+    await expect(laptop.run()).rejects.toThrow('gleich noch einmal');
+    await laptop.sync.unlock();
+    expect((await stat(lock)).isFile()).toBe(true);
+
+    const old = new Date(Date.now() - STALE_LOCK_MS - 60_000);
+    await utimes(lock, old, old);
+    await expect(laptop.run()).rejects.toThrow(SYNC_STALE_LOCK);
+    await laptop.sync.unlock();
+    await expect(stat(lock)).rejects.toThrow('ENOENT');
+    expect(await laptop.run()).toMatchObject({ sent: 1 });
+    expect(await laptop.read('Notiz.md')).toBe('y');
   });
 
   it('macht nach einem Abbruch mitten im Übernehmen richtig weiter', async () => {

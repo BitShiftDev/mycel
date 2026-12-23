@@ -23,6 +23,7 @@
       "@mycel/core/lessons": ["./libs/core/src/lessons/index.ts"],
       "@mycel/markdown": ["./libs/markdown/src/index.ts"],
       "@mycel/api-v2": ["./libs/api-v2/src/index.ts"],
+      "@mycel/api-v2/editor-tools": ["./libs/api-v2/src/editor-tools/index.ts"],
       "@mycel/compat-obsidian": ["./libs/compat-obsidian/src/index.ts"],
       "@mycel/worker": ["./libs/worker/src/index.ts"],
       "@mycel/ui": ["./libs/ui/src/index.ts"],

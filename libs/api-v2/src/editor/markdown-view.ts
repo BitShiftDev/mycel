@@ -666,7 +666,8 @@ export class MarkdownView extends BaseView implements HoverParent {
       EditorView.lineWrapping,
       keymap.of([
         { key: 'Mod-s', run: () => (void this.save(), true), preventDefault: true },
-        ...defaultKeymap,
+        // Strg+I gehört „Kursiv“; CodeMirror wählte damit den umgebenden Knoten aus.
+        ...defaultKeymap.filter(({ key }) => key !== 'Mod-i'),
         ...historyKeymap,
         ...SEARCH_KEYMAP,
         indentWithTab,

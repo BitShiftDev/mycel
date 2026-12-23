@@ -138,7 +138,7 @@ describe('dailyNotesPlugin', () => {
     const { adapter, workbench, disposables } = await setup({});
     const tab = workbench.settingTabs.list().find((entry) => entry.id === 'daily-notes');
     expect(tab?.name).toBe('Tägliche Notizen');
-    tab?.display();
+    await tab?.display();
     const input = tab?.containerEl.querySelector<HTMLInputElement>(
       'input[aria-label="Ordner für neue Notizen"]',
     );

@@ -1,5 +1,6 @@
 import {
   conflictPath,
+  SYNC_STALE_LOCK,
   type SyncApplied,
   type SyncConflict,
   type SyncPrepared,
@@ -15,7 +16,8 @@ import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CreationTimes } from '../vault/creation-times';
 import { Git, JOIN_SETTING, NETWORK_TIMEOUT_MS } from './git';
-import { GitError, withoutCredentials } from './git-errors';
+import { GitError, isLockError, withoutCredentials } from './git-errors';
+import { removeStaleLocks, staleLocks } from './stale-locks';
 import {
   commitAt,
   DEVICE_TRAILER,
@@ -179,6 +181,10 @@ export class GitSync implements VaultSyncTransport {
     });
   }
 
+  unlock(): Promise<void> {
+    return this.exclusive(() => removeStaleLocks(this.git, this.options.root));
+  }
+
   /** Ab jetzt gibt es einen gemeinsamen Stand; fremde Repositorys mischt Mycel nicht mehr dazu. */
   private async endJoining(): Promise<void> {
     // 5: Die Einstellung gab es nicht.
@@ -195,6 +201,11 @@ export class GitSync implements VaultSyncTransport {
     this.isBusy = true;
     try {
       return await task();
+    } catch (error) {
+      if (!isLockError(error) || (await staleLocks(this.git, this.options.root)).length === 0) {
+        throw error;
+      }
+      throw new GitError(SYNC_STALE_LOCK, error.output);
     } finally {
       this.isBusy = false;
     }

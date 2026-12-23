@@ -76,33 +76,39 @@
       <div class="mycel-today-column">
         <section aria-labelledby="mycel-today-tasks">
           <h2 id="mycel-today-tasks">Offene Aufgaben</h2>
-          @if (tasks().length > 0) {
-            <ul class="mycel-today-list">
-              @for (task of tasks(); track task.file.path + task.from + task.text) {
-                <li class="mycel-today-task">
-                  <input
-                    #box
-                    type="checkbox"
-                    [attr.aria-label]="'„' + task.text + '“ abhaken'"
-                    (change)="completeTask(task, box)"
-                  />
-                  <button
-                    type="button"
-                    (click)="openTask(task, $event)"
-                    (auxclick)="openTask(task, $event)"
-                  >
-                    <span>{{ task.text }}</span>
-                    <small>{{ task.file.basename }}</small>
-                  </button>
-                </li>
+          @if (tasks.groups().length > 0) {
+            @for (group of tasks.groups(); track group.name) {
+              <!-- Steht nirgends ein Datum, sagt die Überschrift nichts. -->
+              @if (tasks.groups().length > 1 || group.name !== 'Ohne Datum') {
+                <h3 [class.is-overdue]="group.name === 'Überfällig'">{{ group.name }}</h3>
               }
-            </ul>
+              <ul class="mycel-today-list">
+                @for (task of group.tasks; track task.file.path + task.from + task.text) {
+                  <li class="mycel-today-task" (contextmenu)="tasks.showMenu(task, $event)">
+                    <input
+                      #box
+                      type="checkbox"
+                      [attr.aria-label]="'„' + task.text + '“ abhaken'"
+                      (change)="completeTask(task, box)"
+                    />
+                    <button
+                      type="button"
+                      (click)="openTask(task, $event)"
+                      (auxclick)="openTask(task, $event)"
+                    >
+                      <span>{{ task.text }}</span>
+                      <small>{{ task.file.basename }}</small>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
             @if (moreTasks(); as more) {
-              <button type="button" class="mycel-today-more" (click)="showAllTasks()">
+              <button type="button" class="mycel-today-more" (click)="tasks.showMore()">
                 {{ more }}
               </button>
             }
-          } @else if (hasTaskList()) {
+          } @else if (tasks.isLoaded()) {
             <p class="mycel-today-empty">Alles erledigt.</p>
           } @else {
             <p class="mycel-today-empty">Mycel liest deine Notizen noch.</p>

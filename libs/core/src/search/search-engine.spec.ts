@@ -211,4 +211,11 @@ describe('SearchEngine', () => {
     engine.set('Notiz.md', 'Hypervisor', null);
     expect(engine.search('file:notiz hypervisor')[0]?.excerpts[0]).not.toHaveProperty('page');
   });
+
+  it('lässt in Dateien mit Seiten Zeichen weg, die nur die Schrift des PDF kennt', () => {
+    const engine = new SearchEngine();
+    engine.setPages('Skript.pdf', ['Die Summe \uf0e5\uf0e5 von 𝑥\u0001 und 𝟐\ufffd ergibt ∑ α²']);
+    const [hit] = engine.search('summe');
+    expect(hit?.excerpts[0]?.text).toBe('Die Summe von x und 2 ergibt ∑ α²');
+  });
 });
