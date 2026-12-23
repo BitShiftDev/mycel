@@ -45,6 +45,17 @@ export function sanitizeToFragment(html: string, document: Document): DocumentFr
 }
 
 /**
+ * Wie `sanitizeToFragment`, aber als Text. Das Ergebnis hängt an keinem Dokument, deshalb lädt der
+ * Browser keine Bilder daraus, bevor der Aufrufer sie aussortiert hat.
+ */
+export function sanitizeToHtml(html: string, document: Document): string {
+  const window = document.defaultView;
+  if (!window) throw new Error('Das Dokument gehört zu keinem Fenster.');
+  const { ADD_ATTR, FORBID_TAGS } = CONFIG;
+  return purifierFor(window).sanitize(html, { ADD_ATTR, FORBID_TAGS });
+}
+
+/**
  * Zweite Schranke für erzeugte Diagramme: Mermaid prüft selbst, aber der Renderer hat Node-Zugriff,
  * da darf kein Skript aus dem Quelltext einer Notiz durchrutschen. `<style>` bleibt, weil die
  * Regeln eines Diagramms auf seine ID begrenzt sind.

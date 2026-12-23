@@ -12,6 +12,7 @@ import {
   session,
   shell,
 } from 'electron';
+import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
@@ -26,6 +27,8 @@ import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
 import { registerHttpIpc } from './http/http-ipc';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
 import { registerPluginReleaseIpc } from './plugin-release/plugin-release-ipc';
+import { registerPrintIpc } from './print/print-ipc';
+import { openPrintPage } from './print/print-window';
 import { registerRemoteIpc } from './remote/remote-ipc';
 import { createResourceHandler } from './resource/resource-protocol';
 import { SecretStore, type SecretCipher } from './secrets/secret-store';
@@ -371,6 +374,26 @@ function start(): void {
   });
   registerSyncInfoIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id) });
   registerSyncSetupIpc({ ipcMain, vaultOf: (id) => vaults.vaultOf(id), login: gitHubLogin });
+
+  // Notizen als PDF speichern und drucken; das Ziel wählt der Nutzer im Dialog.
+  registerPrintIpc({
+    ipcMain,
+    openPage: openPrintPage,
+    choosePath: async (senderId, fileName) => {
+      const window = BrowserWindow.getAllWindows().find((w) => w.webContents.id === senderId);
+      const dialogOptions: Electron.SaveDialogOptions = {
+        title: 'Als PDF speichern',
+        defaultPath: path.join(app.getPath('documents'), fileName),
+        filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      };
+      const { canceled, filePath } = await (window
+        ? dialog.showSaveDialog(window, dialogOptions)
+        : dialog.showSaveDialog(dialogOptions));
+      return canceled || !filePath ? null : filePath;
+    },
+    writeFile,
+    reveal: (absolutePath) => shell.showItemInFolder(absolutePath),
+  });
 
   // `requestUrl` der Plugins ohne CORS-Beschränkung (Bauplan 6.2, Stufe 1).
   // Über IPC kommen Bytes immer mit eigenem `ArrayBuffer`; die Typen von `fetch` verlangen genau das.

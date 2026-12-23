@@ -139,3 +139,4 @@ export {
   workspacesPlugin,
 } from './workspaces/workspaces-plugin';
 export { WindowChrome } from './window/window-chrome';
+export { onDemandPlugin } from './on-demand/on-demand-plugin';

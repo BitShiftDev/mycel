@@ -235,6 +235,53 @@ describe('Heute', () => {
     expect(texts('[aria-labelledby="mycel-today-tasks"] p')).toEqual(['Alles erledigt.']);
   });
 
+  it('zeigt Einheiten aus dem Lernplan statt unter den Aufgaben und hakt sie dort ab', async () => {
+    const plan = 'Uni/Pilzkunde/Klausur/Lernplan Pilzkunde.md';
+    const { show, texts, read } = await setup({
+      [plan]: [
+        `- [ ] **${inDays(-1)} (Mo) · 30 min** — Termin 01`,
+        `- [ ] **${inDays(0)} (Di) · 45 min, abends** — [[Karteikarten Hut|Karten]] lernen`,
+        `- [x] **${inDays(0)} (Di) · 20 min** — Brain Dump`,
+        '- [ ] Klausurraum nachsehen',
+      ].join('\n'),
+      'Uni/Pilzkunde/Klausur/Karteikarten Hut.md':
+        '> [!question] Was ist ein Hut?\n> > [!success]- Antwort\n> > Der obere Teil.\n',
+    });
+    await show();
+    const today = '.mycel-study > ul .mycel-study-unit';
+    await vi.waitFor(() => expect(texts(today)).toHaveLength(2));
+    expect(texts('.mycel-study h2')).toEqual(['Heute lernen noch 45 min']);
+    expect(texts(today)[0]).toContain('Pilzkunde45 min, abends');
+    expect(texts(`${today} .mycel-study-link`)).toEqual(['Karten']);
+    expect(texts('.mycel-study-overdue summary')).toEqual([
+      expect.stringContaining('1 frühere Einheit ist noch offen'),
+    ]);
+    expect(texts('.mycel-study-cards span')).toEqual(['1 noch nie abgefragt']);
+    await vi.waitFor(() =>
+      expect(texts('.mycel-today-task button')).toEqual([
+        'Klausurraum nachsehenLernplan Pilzkunde',
+      ]),
+    );
+    document.querySelector<HTMLInputElement>(`${today} input`)!.click();
+    await vi.waitFor(async () =>
+      expect(await read(plan)).toContain(`- [x] **${inDays(0)} (Di) · 45`),
+    );
+    await vi.waitFor(() => expect(texts('.mycel-study h2')).toEqual(['Heute lernen']));
+  });
+
+  it('nennt an einem freien Tag die nächste Einheit', async () => {
+    const { show, texts } = await setup({
+      'Uni/IT/Lernplan IT.md': `- [ ] **${inDays(1)} · 120 min** — Termin 02`,
+    });
+    await show();
+    await vi.waitFor(() =>
+      expect(texts('.mycel-study p')).toEqual([
+        'Heute steht nichts im Lernplan. Weiter geht es morgen mit IT, 2 h.',
+      ]),
+    );
+    expect(texts('.mycel-study-cards')).toEqual([]);
+  });
+
   it('hält einen Gedanken in der Tagesnotiz fest und legt sie dafür an', async () => {
     const { show, texts, read, vault } = await setup({ 'a.md': '' });
     await show();

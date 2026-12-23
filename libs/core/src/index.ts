@@ -458,3 +458,4 @@ export {
   type IssueReportSection,
 } from './issue-report/issue-report';
 export { redactPrivate, type RedactedFolder, type RedactOptions } from './issue-report/redact';
+export { IpcPrinter, PRINT_CHANNELS, type PrintJob } from './print/print';

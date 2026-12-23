@@ -55,6 +55,8 @@ export interface PdfLoadingTask {
 }
 
 export interface PdfTextLayer {
+  /** Je Textstück ein Element, in der Reihenfolge des Dokuments. */
+  readonly textDivs: readonly HTMLElement[];
   render(): Promise<unknown>;
   cancel(): void;
 }

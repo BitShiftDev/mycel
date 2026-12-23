@@ -1,0 +1,88 @@
+/* „Heute lernen“ auf der Startansicht. Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
+my-study-today:empty {
+  display: none;
+}
+
+.mycel-study h2 small {
+  margin-inline-start: 8px;
+  font-family: var(--font-interface);
+  font-weight: 400;
+}
+
+.mycel-study-unit {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+
+  & > input {
+    flex: none;
+    margin: 4px 0 0;
+  }
+
+  & > div {
+    min-width: 0;
+  }
+
+  & p {
+    margin: 2px 0 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  &.is-done {
+    color: var(--text-muted);
+
+    & strong {
+      text-decoration: line-through;
+    }
+  }
+}
+
+.mycel-study :is(.mycel-study-title, .mycel-study-link) {
+  display: inline;
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.mycel-study .mycel-study-link {
+  color: var(--link-color);
+}
+
+.mycel-study-title small {
+  margin-inline-start: 8px;
+}
+
+.mycel-study-overdue {
+  margin-top: 8px;
+
+  & > summary {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+}
+
+.mycel-study-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+}
+
+.mycel-today .mycel-today-grid .mycel-study-cards .mycel-today-button {
+  margin-top: 0;
+}

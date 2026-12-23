@@ -1,5 +1,6 @@
 import type { PdfDocumentProxy, PdfJsApi, PdfPageProxy } from '../libraries/pdf-types';
 import { CSS_UNITS, outputScale, type Size } from './pdf-layout';
+import { rangeBoxes, type PdfTextRange } from './pdf-quote';
 
 interface Running {
   readonly key: string;
@@ -14,6 +15,8 @@ export class PdfPageSlot {
   readonly el: HTMLElement;
   private readonly wrapperEl: HTMLElement;
   private textEl: HTMLElement | null = null;
+  private currentTexts: readonly HTMLElement[] = [];
+  private markEl: HTMLElement | null = null;
   private proxy: PdfPageProxy | null = null;
   private scale = 1;
   private shownKey: string | null = null;
@@ -26,6 +29,7 @@ export class PdfPageSlot {
     private size: Size,
     private readonly onResize: () => void,
     private readonly onError: (error: unknown) => void,
+    private readonly onShown: () => void = () => {},
   ) {
     this.el = document.createElement('div');
     this.el.className = 'page';
@@ -35,6 +39,39 @@ export class PdfPageSlot {
     this.wrapperEl = document.createElement('div');
     this.wrapperEl.className = 'canvasWrapper';
     this.el.append(this.wrapperEl);
+  }
+
+  /** Textstücke der gezeichneten Seite; leer, solange sie nicht gezeichnet ist. */
+  get texts(): readonly HTMLElement[] {
+    return this.currentTexts;
+  }
+
+  /**
+   * Hebt eine Stelle hervor und liefert ihren oberen Rand als Anteil der Seitenhöhe; `null`, wenn
+   * es sie nicht gibt, etwa weil sich das PDF geändert hat.
+   */
+  mark(range: PdfTextRange): number | null {
+    this.clearMark();
+    const boxes = rangeBoxes(this.el, this.currentTexts, range);
+    if (boxes.length === 0) return null;
+    const document = this.el.ownerDocument;
+    const markEl = document.createElement('div');
+    markEl.className = 'pdf-quote-mark';
+    for (const box of boxes) {
+      const el = document.createElement('div');
+      for (const [side, value] of Object.entries(box)) {
+        el.style.setProperty(side, `${value * 100}%`);
+      }
+      markEl.append(el);
+    }
+    this.wrapperEl.after(markEl);
+    this.markEl = markEl;
+    return Math.min(...boxes.map(({ top }) => top));
+  }
+
+  clearMark(): void {
+    this.markEl?.remove();
+    this.markEl = null;
   }
 
   setScale(scale: number): void {
@@ -99,7 +136,9 @@ export class PdfPageSlot {
       await Promise.all([task.promise, layer.render()]);
       if (cancelled) return;
       this.show(canvas, textEl);
+      this.currentTexts = layer.textDivs;
       this.shownKey = key;
+      this.onShown();
     };
     void draw()
       .catch((error: unknown) => {
@@ -122,6 +161,7 @@ export class PdfPageSlot {
     this.wrapperEl.replaceChildren();
     this.textEl?.remove();
     this.textEl = null;
+    this.currentTexts = [];
     this.proxy?.cleanup();
   }
 

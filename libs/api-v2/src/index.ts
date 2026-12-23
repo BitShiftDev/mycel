@@ -571,3 +571,6 @@ export type {
   IssueReportSource,
 } from './issue-report/issue-reporter';
 export type { IssueReportPlugin, IssueReportSection } from '@mycel/core';
+export { createDrawioEmbed } from './drawio/drawio-embed';
+export { DRAWIO_EXTENSION, DRAWIO_VIEW_TYPE, DrawioView } from './drawio/drawio-view';
+export { buildPrintDocument } from './print/print-document';

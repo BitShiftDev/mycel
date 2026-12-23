@@ -18,6 +18,8 @@ import {
   type Size,
 } from './pdf-layout';
 import { PdfPageSlot } from './pdf-page';
+import { quoteFrom, type PdfQuote, type PdfTextRange } from './pdf-quote';
+import { PdfQuoteButton } from './pdf-quote-button';
 import { PdfStatus } from './pdf-status';
 import { PdfToolbar } from './pdf-toolbar';
 
@@ -40,6 +42,8 @@ export interface PdfViewerOptions {
   readonly embedded?: boolean;
   /** Link auf eine Seite zum Kopieren; ohne ihn fehlt der Knopf. */
   readonly pageLink?: (page: number) => string;
+  /** Zitiert die markierte Stelle in einer Notiz; ohne sie fehlt der Knopf an der Markierung. */
+  readonly quote?: (quote: PdfQuote) => Promise<void>;
   /** Öffnet die Datei in einem Tab auf dieser Seite; für Einbettungen. */
   readonly openInTab?: (page: number) => void;
   readonly onError?: (error: unknown) => void;
@@ -72,6 +76,9 @@ export class PdfViewer {
   /** Rollposition, die der Viewer selbst gesetzt hat; deren Ereignis ändert die Seite nicht. */
   private ownScrollTop = -1;
   private observedSize = '';
+  /** Stelle aus einem Link, die beim nächsten Zeichnen ihrer Seite hervorgehoben wird. */
+  private pendingMark: { readonly page: number; readonly range: PdfTextRange } | null = null;
+  private readonly quoteButton: PdfQuoteButton | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private generation = 0;
   private destroyed = false;
@@ -114,6 +121,12 @@ export class PdfViewer {
     this.containerEl.addEventListener('keydown', (event) => this.onKey(event));
     if (!options.embedded) {
       this.scrollEl.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+    }
+    if (options.quote) {
+      this.quoteButton = new PdfQuoteButton(this.scrollEl, options.icons, {
+        read: () => this.readQuote(),
+        quote: () => void this.quoteSelection(),
+      });
     }
     this.observeSize();
     this.refreshToolbar();
@@ -181,6 +194,31 @@ export class PdfViewer {
     this.refresh();
   }
 
+  /** Springt zu einer zitierten Stelle und hebt sie hervor. */
+  revealRange(page: number, range: PdfTextRange): void {
+    for (const slot of this.slots) slot.clearMark();
+    this.goToPage(page);
+    this.pendingMark = { page: this.currentPage, range };
+    this.markPending();
+  }
+
+  /** Zitiert, was gerade markiert ist. */
+  async quoteSelection(): Promise<void> {
+    const owner = this.containerEl.ownerDocument;
+    const quote = this.readQuote();
+    if (!quote) {
+      showNotice(owner, 'Markiere zuerst eine Stelle im PDF.');
+      return;
+    }
+    try {
+      await this.options.quote?.(quote);
+      owner.getSelection()?.removeAllRanges();
+    } catch (error) {
+      this.onError(error);
+      showNotice(owner, 'Das Zitat ließ sich nicht einfügen.');
+    }
+  }
+
   nextPage(): void {
     this.goToPage(this.currentPage + 1);
   }
@@ -225,6 +263,7 @@ export class PdfViewer {
   /** In einem anderen Fenster: Schriften und Beobachter gehören zum Dokument. */
   onDocumentChange(): void {
     this.observeSize();
+    this.quoteButton?.onDocumentChange();
     void this.load();
   }
 
@@ -233,6 +272,7 @@ export class PdfViewer {
     this.destroyed = true;
     this.generation++;
     this.resizeObserver?.disconnect();
+    this.quoteButton?.destroy();
     this.discard(this.pendingTask);
     this.pendingTask = null;
     this.releaseDocument();
@@ -249,7 +289,14 @@ export class PdfViewer {
     this.slots = Array.from(
       { length: document.numPages },
       (_, index) =>
-        new PdfPageSlot(owner, index + 1, this.baseSize, () => this.restoreAnchor(), this.onError),
+        new PdfPageSlot(
+          owner,
+          index + 1,
+          this.baseSize,
+          () => this.restoreAnchor(),
+          this.onError,
+          () => this.markPending(),
+        ),
     );
     this.pagesEl.replaceChildren(...this.slots.map((slot) => slot.el));
     this.currentPage = clampPage(this.anchor.index + 1, this.pageCount);
@@ -258,6 +305,25 @@ export class PdfViewer {
     }
     this.status.clear();
     this.relayout();
+  }
+
+  private readQuote(): PdfQuote | null {
+    const pages = [...this.drawn]
+      .sort((a, b) => a.pageNumber - b.pageNumber)
+      .map(({ pageNumber: page, texts }) => ({ page, texts }));
+    return quoteFrom(this.containerEl.ownerDocument.getSelection(), pages);
+  }
+
+  private markPending(): void {
+    const slot = this.pendingMark && this.slots[this.pendingMark.page - 1];
+    if (!this.pendingMark || !slot || slot.texts.length === 0) return;
+    const top = slot.mark(this.pendingMark.range);
+    this.pendingMark = null;
+    if (top === null) return;
+    // Etwas Text darüber zeigt den Zusammenhang.
+    this.anchor = { index: slot.pageNumber - 1, offset: Math.max(0, top - 0.12) };
+    this.restoreAnchor();
+    this.refresh();
   }
 
   private fail(error: unknown): void {

@@ -23,6 +23,7 @@ import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
 import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
+import { StudyToday, withoutStudyUnits } from '../study/study-today';
 import { TEMPLATES_ID } from '../templates/templates-plugin';
 import { TodayActions } from './today-actions';
 import {
@@ -73,7 +74,7 @@ interface RecentRow {
  */
 @Component({
   selector: 'my-today-pane',
-  imports: [Icon, MascotImage],
+  imports: [Icon, MascotImage, StudyToday],
   templateUrl: './today-pane.html',
   styleUrl: './today-pane.css',
   encapsulation: ViewEncapsulation.None,
@@ -87,7 +88,7 @@ export class TodayPane {
   private readonly search = inject(GlobalSearch);
   private readonly calendar = inject(SubjectCalendar);
 
-  private readonly today = signal(localDay());
+  protected readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
   /** Fächer mit Terminen; `null`, bis sie zum ersten Mal ausgewertet sind. */
   private readonly modules = signal<readonly PlannedModule[] | null>(null);
@@ -299,7 +300,10 @@ export class TodayPane {
     const notes = files.filter(
       ({ path }) => path.endsWith('.md') && (folder === '' || !path.startsWith(`${folder}/`)),
     );
-    const places = openTaskPlaces(byLastChange(notes), metadataCache);
+    const places = await withoutStudyUnits(
+      vault,
+      openTaskPlaces(byLastChange(notes), metadataCache),
+    );
     const items: OpenTask[] = [];
     for (const place of firstTasks(places, TASK_LIMITS)) {
       const source = await vault.cachedRead(place.file).catch(() => '');

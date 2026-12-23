@@ -52,7 +52,7 @@ export {
   type ReadingSectionType,
   type RenderSectionOptions,
 } from './render/markdown-document';
-export { sanitizeSvg, sanitizeToFragment } from './render/sanitize';
+export { sanitizeSvg, sanitizeToFragment, sanitizeToHtml } from './render/sanitize';
 export { mathSource } from './syntax/math-source';
 export {
   buildBlockPreviews,

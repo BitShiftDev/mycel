@@ -1,0 +1,95 @@
+@if (isShown()) {
+  <section class="mycel-study" aria-labelledby="mycel-study-heading">
+    <h2 id="mycel-study-heading">
+      Heute lernen
+      @if (remaining(); as time) {
+        <small>{{ time }}</small>
+      }
+    </h2>
+    @if (todayRows().length > 0) {
+      <ul class="mycel-today-list">
+        @for (row of todayRows(); track row.key) {
+          <ng-container [ngTemplateOutlet]="unit" [ngTemplateOutletContext]="{ $implicit: row }" />
+        }
+      </ul>
+    } @else if (emptyText(); as text) {
+      <p class="mycel-today-empty">{{ text }}</p>
+    }
+    @if (overdueLabel(); as label) {
+      <details class="mycel-study-overdue">
+        <summary>{{ label }}</summary>
+        <ul class="mycel-today-list">
+          @for (row of overdue(); track row.key) {
+            <ng-container
+              [ngTemplateOutlet]="unit"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          }
+        </ul>
+      </details>
+    }
+    @if (hasDecks()) {
+      <div class="mycel-study-cards">
+        <span>{{ cards().text }}</span>
+        @if (cards().open) {
+          <button type="button" class="mycel-today-button" (click)="quizDue()">
+            Karteikarten abfragen
+          </button>
+        }
+        <button type="button" class="mycel-today-more" (click)="showDecks()">Alle Stapel</button>
+      </div>
+    }
+  </section>
+}
+
+<ng-template #unit let-row>
+  <li class="mycel-study-unit" [class.is-done]="row.unit.isDone">
+    <input
+      #box
+      type="checkbox"
+      [checked]="row.unit.isDone"
+      [disabled]="row.unit.isDone"
+      [attr.aria-label]="'Einheit „' + row.unit.module + '“ abhaken'"
+      (change)="complete(row, box)"
+    />
+    <div>
+      <button
+        type="button"
+        class="mycel-study-title"
+        title="Im Lernplan zeigen"
+        (click)="openUnit(row, $event)"
+        (auxclick)="openUnit(row, $event)"
+      >
+        <strong>{{ row.unit.module }}</strong>
+        @if (row.meta) {
+          <small>{{ row.meta }}</small>
+        }
+      </button>
+      <p>
+        @for (part of row.parts; track $index) {
+          @if (part.link; as link) {
+            <button
+              type="button"
+              class="mycel-study-link"
+              (click)="openLink(row, link, $event)"
+              (auxclick)="openLink(row, link, $event)"
+            >
+              {{ part.text }}
+            </button>
+          } @else {
+            {{ part.text }}
+          }
+        }
+      </p>
+      @if (row.decks.length > 0 && !row.unit.isDone) {
+        <button type="button" class="mycel-today-button" (click)="quiz(row.decks)">
+          {{
+            row.decks.length === 1
+              ? 'Karteikarten dazu abfragen'
+              : row.decks.length + ' Stapel dazu abfragen'
+          }}
+        </button>
+      }
+    </div>
+  </li>
+</ng-template>

@@ -63,7 +63,8 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
         <img src="docs/images/heute-hell.png" alt="Startansicht „Heute“: oben die Vorlesung des Tages mit den Knöpfen „Mitschrift beginnen“ und „Ordner öffnen“, darunter ein Feld für Gedanken, offene Aufgaben, die nächste Klausur in 37 Tagen und zuletzt bearbeitete Dateien.">
       </picture>
       <p><b>Heute</b> ist die Startansicht: die nächste Vorlesung, Klausuren mit den Tagen bis dahin,
-      offene Aufgaben aus allen Notizen und was du zuletzt bearbeitet hast.</p>
+      was der Lernplan heute vorsieht, offene Aufgaben aus allen Notizen und was du zuletzt
+      bearbeitet hast.</p>
     </td>
     <td width="50%">
       <picture>
@@ -123,6 +124,22 @@ Diagramme (Mermaid), farbigen Code und eingebettete Notizen, Bilder und PDFs. Da
 
 Links öffnen sich als Spalte daneben, auch PDFs: Mitschrift und Folien stehen so nebeneinander.
 Ältere Dateien des Wegs bleiben als schmale Streifen stehen und kommen mit einem Klick zurück.
+
+- **Zitieren:** Markierst du Text im PDF, setzt „Zitieren“ ihn mit Seitenzahl in die Notiz daneben.
+  Der Link darunter führt zurück und hebt die Stelle hervor.
+- **draw.io-Diagramme** (`.drawio`) öffnen sich mit Zoom und Seitenwahl und erscheinen eingebettet
+  in der Notiz. Bearbeiten lassen sie sich weiter in draw.io.
+- **PDF und Druck:** „Notiz als PDF speichern …“ und „Notiz drucken …“ geben eine Notiz so aus, wie
+  die Leseansicht sie zeigt, in hellen Farben und mit aufgeklappten Callouts.
+
+### Lernen
+
+- **Heute lernen:** Notizen, deren Name mit „Lernplan“ beginnt, bestimmen, was auf „Heute“ steht.
+  Eine Einheit ist eine Aufgabe mit Datum am Anfang: `- [ ] **2026-12-23 (Mi) · 45 min** — Termin 4`.
+- **Karteikarten:** Mycel fragt Karten aus Notizen und CSV-Dateien ab, deren Name mit „Karteikarten“
+  beginnt. In Notizen ist eine Karte ein Callout `> [!question] Frage` mit der Antwort in einem
+  Callout darin, in CSV-Dateien eine Zeile `Frage,Antwort`. Was du weißt, kommt nach immer längerem
+  Abstand wieder.
 
 ### Finden
 
@@ -293,7 +310,7 @@ nur in diesen Fällen:
 | Hinweis auf neue Versionen | öffentliche Release-Liste auf GitHub, bei einer neuen Version auch deren Update-Datei | beim Start, höchstens einmal am Tag | Einstellungen → Über Mycel |
 | Neue Version laden (Windows und AppImage unter Linux) | Release auf GitHub | nur auf deinen Klick | – |
 | Wörterbuch der Rechtschreibprüfung (Windows, Linux) | Server von Google, über Chromium | einmal je Sprache, die erste schon beim ersten Start | Einstellungen → Rechtschreibung |
-| Vault verbinden | die Adresse, die du eingibst; für die Anmeldung GitHub | nur auf deinen Klick | – |
+| Vault verbinden | die Adresse, die du eingibst; für die Anmeldung GitHub | nur auf deinen Klick; eine Anmeldung bei GitHub erneuert Mycel beim Synchronisieren | – |
 | Vault synchronisieren | das Git-Repository, das im Vault als Remote eingetragen ist | auf deinen Klick; wenn du es für den Vault einschaltest, auch beim Öffnen, in Schreibpausen, bei Rückkehr ins Fenster, sonst etwa halbstündlich und vor dem Beenden | Einstellungen → Synchronisierung, anfangs aus |
 | Plugin installieren oder nach Updates suchen | öffentliche API von GitHub | nur auf deinen Klick | – |
 | Community-Plugins | was das Plugin selbst anfragt | wenn du dem Vault vertraust | eingeschränkter Modus |
@@ -408,7 +425,7 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 | Ort | Was Mycel dort schreibt |
 | --- | --- |
 | Notizen und Dateien | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
-| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
+| `.mycel/` | Alle eigenen Einstellungen und Zustände (Darstellung, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen. |
 | `.obsidian/` | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen. |
 | Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
 

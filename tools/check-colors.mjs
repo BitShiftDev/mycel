@@ -14,6 +14,8 @@ export const PALETTE_FILE = 'apps/desktop-renderer/src/theme/palette.css';
 export const DESIGN_FILE = 'apps/desktop-renderer/src/theme/waldboden.css';
 /** Mitgelieferte Farbthemes: Farbwerte als Daten, wie sie auch der Nutzer im Editor anlegt. */
 export const PRESETS_FILE = 'libs/api-v2/src/appearance/preset-themes.ts';
+/** Farben von draw.io: Sie gehören zum Dokument und gelten auf weißem Papier, nicht im Theme. */
+export const DRAWIO_FILE = 'libs/api-v2/src/drawio/drawio-style.ts';
 /** Darf die Basispalette verwenden, aber keine Farbwerte. */
 export const ROLES_FILE = 'apps/desktop-renderer/src/theme/roles.css';
 
@@ -81,7 +83,7 @@ function valueSpans(file, source) {
  * @returns {ColorProblem[]}
  */
 export function findColorProblems(file, source) {
-  if ([PALETTE_FILE, DESIGN_FILE, PRESETS_FILE].includes(file)) return [];
+  if ([PALETTE_FILE, DESIGN_FILE, PRESETS_FILE, DRAWIO_FILE].includes(file)) return [];
   const clean = stripComments(source);
   /** @type {ColorProblem[]} */
   const problems = [];
