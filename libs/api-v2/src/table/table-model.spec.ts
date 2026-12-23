@@ -12,6 +12,7 @@ import {
   moveColumnsTo,
   moveRow,
   moveRowsTo,
+  parseCellDate,
   parseCellNumber,
   parseTable,
   pasteCells,
@@ -58,13 +59,20 @@ describe('parseTable und serializeTable', () => {
     });
   });
 
-  it('füllt zu kurze Zeilen auf und kürzt zu lange', () => {
-    const parsed = parseTable('| a | b |\n| - | - |\n| 1 |\n| 1 | 2 | 3 |');
-    expect(parsed?.cells).toEqual([
-      ['a', 'b'],
-      ['1', ''],
-      ['1', '2'],
-    ]);
+  it('füllt zu kurze Zeilen auf und behält Text rechts der letzten Spalte', () => {
+    const parsed = parseTable('| a | b |\n| - | -: |\n| 1 |\n| [[Ziel|Alias]] | 3 | |');
+    expect(parsed).toEqual({
+      cells: [
+        ['a', 'b', ''],
+        ['1', '', ''],
+        ['[[Ziel', 'Alias]]', '3'],
+      ],
+      align: [null, 'right', null],
+    });
+  });
+
+  it('macht aus leeren Zellen rechts der letzten Spalte keine neue', () => {
+    expect(parseTable('| a |\n| - |\n| 1 | | |')?.cells).toEqual([['a'], ['1']]);
   });
 
   it('lehnt Text ohne Trennzeile ab', () => {
@@ -265,6 +273,47 @@ describe('parseCellNumber', () => {
   });
 });
 
+describe('parseCellDate', () => {
+  const day = (text: string, monthFirst = false) => {
+    const time = parseCellDate(text, monthFirst);
+    return time === null ? null : new Date(time).toISOString().slice(0, 16);
+  };
+
+  it('liest deutsche und englische Schreibweisen', () => {
+    const written = [
+      '2026-03-12',
+      '12.03.2026',
+      '12. 3. 2026',
+      '12.03.26',
+      '12. März 2026',
+      'Do., 12.03.2026',
+      'Donnerstag, 12. Mrz. 2026',
+      '12 March 2026',
+      'Thu, Mar 12, 2026',
+      'March 12th 2026',
+      '12.03.2026 (Abgabe)',
+    ];
+    expect(written.map((text) => day(text))).toEqual(written.map(() => '2026-03-12T00:00'));
+    expect(day('12.03.2026, 9:30 Uhr')).toBe('2026-03-12T09:30');
+    expect(day('2026-03-12T18:05')).toBe('2026-03-12T18:05');
+    expect(day('03/12/2026')).toBe('2026-12-03T00:00');
+    expect(day('03/12/26', true)).toBe('2026-03-12T00:00');
+  });
+
+  it('lehnt unmögliche Tage, Nummern und Text ab', () => {
+    for (const text of [
+      '31.02.2027',
+      '2026-13-01',
+      '1.2.10',
+      '10.0.12.2026',
+      'Wort 12, 2026',
+      '',
+    ]) {
+      expect(day(text)).toBeNull();
+    }
+  });
+});
+
 describe('sortByColumn', () => {
   const order: ColumnOrder = {
     descending: false,
@@ -299,6 +348,28 @@ describe('sortByColumn', () => {
       'offen',
     ]);
     expect(sorted(['Termin 10', 'Termin 9'])).toEqual(['Termin 9', 'Termin 10']);
+  });
+
+  it('ordnet Datumsangaben nach dem Tag, zwischen Zahlen und Texten', () => {
+    expect(sorted(['05.01.2027', 'offen', '12.03.2026', '7', 'Mo., 2. Feb. 2026'])).toEqual([
+      '7',
+      'Mo., 2. Feb. 2026',
+      '12.03.2026',
+      '05.01.2027',
+      'offen',
+    ]);
+  });
+
+  it('erkennt an der Spalte, ob der Monat vorn steht', () => {
+    const [march, december] = ['03/12/2026', '12/01/2026'];
+    expect(sorted([december, march], { monthFirst: true })).toEqual([march, december]);
+    expect(sorted([march, december])).toEqual([december, march]);
+    expect(sorted([december, '03/25/2026', march])).toEqual([march, '03/25/2026', december]);
+    expect(sorted([march, '25/01/2026', december], { monthFirst: true })).toEqual([
+      december,
+      '25/01/2026',
+      march,
+    ]);
   });
 
   it('lässt leere Zellen in beiden Richtungen am Ende', () => {

@@ -430,6 +430,77 @@ test('Tabelle mit der Maus: ziehen, einfügen, Zellen markieren und übertragen'
   }
 });
 
+/** Was jsdom nicht kann: MathJax, geladene Bilder, Farben aus dem CSS und getippte Tasten. */
+test('Tabelle zeigt Formeln, Bilder und Markierungen, und Escape lässt die Tastatur frei', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-content-'));
+  try {
+    const image =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#888"/></svg>';
+    await writeFile(path.join(root, 'Bild.svg'), image);
+    const file = path.join(root, 'Inhalt.md');
+    const rows = [
+      '| Kennzahl | Formel |',
+      '| --- | --- |',
+      '| ==Marge== | $\\frac{a}{b}$ |',
+      '| ![[Bild.svg]] | `code` | Rest |',
+    ];
+    await writeFile(
+      file,
+      `Text ==hell==\n\n${rows.join('\n')}\n\nMitte\n\n> [!note] Titel\n> Inhalt\n\nEnde\n`,
+    );
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as unknown as typeof dialog.showOpenDialog;
+    }, root);
+    await window.getByRole('button', { name: 'Vault öffnen …' }).click();
+    await window.locator('.mod-left-split [data-path="Inhalt.md"]').click();
+    const editor = window.locator('.markdown-source-view');
+    const widget = editor.locator('.cm-table-widget');
+
+    await expect(widget.locator('.math mjx-container')).toBeVisible();
+    const loaded = () =>
+      widget.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth);
+    await expect.poll(loaded).toBe(80);
+    const background = (selector: string) =>
+      editor
+        .locator(selector)
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await background('.table-cell-display mark')).toBe(await background('.cm-highlight'));
+
+    // Ein Callout behält unter der Maus seine Fläche und bekommt keine zweite dahinter.
+    const callout = editor.locator('.cm-callout');
+    await callout.hover();
+    expect(await background('.cm-callout')).toBe('rgba(0, 0, 0, 0)');
+
+    // Nach Escape bleibt die Zelle markiert, und Tippen schreibt in ihr weiter.
+    await widget.locator('.table-cell-display', { hasText: 'Marge' }).click();
+    await window.keyboard.press('Escape');
+    await expect(widget.locator('.table-cell.is-selected')).toHaveCount(1);
+    await window.keyboard.type('!');
+    await expect(widget.locator('.table-cell.is-editing textarea')).toHaveValue('==Marge==!');
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('ArrowDown');
+    await expect(widget.locator('.table-cell.is-editing textarea')).toHaveValue('![[Bild.svg]]');
+
+    // Die Zelle ohne Überschrift übersteht das Tippen.
+    await window.keyboard.press('Control+s');
+    await expect
+      .poll(() => readFile(file, 'utf8'))
+      .toContain('| ![[Bild.svg]] | `code`        | Rest |');
+
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('Tabelle einfügen über die Befehlspalette', async ({ app, window, consoleErrors }) => {
   const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-table-new-'));
   try {

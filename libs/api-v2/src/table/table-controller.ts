@@ -1,12 +1,13 @@
 import { isolateHistory, redo, undo } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
-import { formatNumber, t, textComparer } from '@mycel/i18n';
+import { currentLanguage, formatNumber, t, textComparer } from '@mycel/i18n';
 import { isSpellcheckEnabled } from '@mycel/markdown';
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { showNotice } from '../notice/notice';
-import { renderCell, visibleText } from './table-cell-text';
+import { CellContents, type CellContext } from './table-cell-contents';
+import { visibleText } from './table-cell-text';
 import { MARKDOWN_TYPE, parseClipboardTable } from './table-clipboard';
 import { trackDrag, type Drag, type DragOptions } from './table-drag';
 import { gapAt, slotAt } from './table-geometry';
@@ -113,6 +114,9 @@ const ARROWS: Readonly<Record<string, CellPosition>> = {
   ArrowRight: { row: 0, column: 1 },
 };
 
+/** Bedienelemente in einer Zelle, die ihre Klicks selbst brauchen. */
+const CONTROLS = 'button, audio, video';
+
 const HANDLES = '.table-col-handle, .table-row-handle, .table-corner-handle';
 
 /**
@@ -184,14 +188,19 @@ export class TableController {
   private edge: InsertEdge | null = null;
   private drag: Drag | null = null;
   private pendingFocus: PendingFocus = null;
+  /** Zuletzt benutzte Zelle; dort geht es weiter, wenn nur die Tabelle den Fokus hat. */
+  private last: CellPosition = { row: 0, column: 0 };
+  private readonly contents: CellContents;
   private readonly doc: Document;
 
   constructor(
     private view: EditorView,
     source: string,
     private readonly icons?: IconRegistry,
+    content?: CellContext,
   ) {
     this.doc = view.dom.ownerDocument;
+    this.contents = new CellContents(content, () => this.view.requestMeasure());
     this.model = parseTable(source) ?? { cells: [['']], align: [null] };
     this.dom = this.doc.createElement('div');
     this.dom.className = 'cm-embed-block cm-table-widget';
@@ -211,6 +220,8 @@ export class TableController {
     this.dom.addEventListener('keydown', (event) => this.onKeyDown(event));
     this.dom.addEventListener('contextmenu', (event) => this.onContextMenu(event));
     this.dom.addEventListener('paste', (event) => this.onPaste(event));
+    // Bilder bekommen ihre Höhe erst nach dem Laden; `load` steigt nicht auf.
+    this.dom.addEventListener('load', () => this.view.requestMeasure(), true);
     this.trackCell();
     this.trackPointer();
     this.build();
@@ -223,6 +234,11 @@ export class TableController {
     for (const input of this.dom.querySelectorAll<HTMLTextAreaElement>('.table-cell-input')) {
       input.spellcheck = enabled;
     }
+  }
+
+  /** Zeigt Einbettungen, deren Datei inzwischen im Vault liegt. */
+  retryMissingEmbeds(): void {
+    this.contents.retryMissing();
   }
 
   /** Neuer Stand des Textes: Zellen angleichen, bei geänderter Form neu aufbauen. */
@@ -252,6 +268,7 @@ export class TableController {
     this.menu?.hide();
     this.drag?.cancel();
     this.watchOutside(false);
+    this.contents.clear();
   }
 
   /** Die Stelle im Dokument; `null`, wenn die Tabelle nicht mehr im Text steht. */
@@ -280,6 +297,7 @@ export class TableController {
     if (!cell || !input) return;
     // Entweder ist etwas markiert oder man schreibt; beides zugleich wäre nicht zu unterscheiden.
     if (this.selection) this.clearSelection();
+    this.last = { row: r, column: c };
     cell.classList.add('is-editing');
     input.hidden = false;
     input.focus({ preventScroll: false });
@@ -304,6 +322,7 @@ export class TableController {
     table.className = 'table-editor';
     const thead = this.doc.createElement('thead');
     const tbody = this.doc.createElement('tbody');
+    this.contents.clear();
     this.cells = [];
     this.model.cells.forEach((cells, row) => {
       const tr = this.doc.createElement('tr');
@@ -367,9 +386,7 @@ export class TableController {
     wrapper.className = 'table-cell-wrapper';
     const display = this.doc.createElement('div');
     display.className = 'table-cell-display';
-    display.dataset['source'] = text;
-    renderCell(display, text);
-    markLongWord(display, display.textContent);
+    markLongWord(display, this.contents.show(display, text));
     const input = this.doc.createElement('textarea');
     input.className = 'table-cell-input';
     input.rows = 1;
@@ -402,7 +419,8 @@ export class TableController {
     cell.append(wrapper);
     cell.addEventListener('click', (event) => {
       const target = event.target as Element;
-      if (target.closest('button')) return;
+      // Im Feld, in dem man schon schreibt, setzt der Browser den Cursor und markiert Text.
+      if (target === input || target.closest(CONTROLS)) return;
       // Sonst lüde das Fenster das Ziel eines Wiki-Links als Adresse; Links öffnet `linkClicks`.
       if (target.closest('a:not(.external-link)')) event.preventDefault();
       this.focusCell(row, column, 'end');
@@ -436,9 +454,7 @@ export class TableController {
     const text = this.model.cells[row]?.[column];
     if (!display || text === undefined) return;
     if (display.dataset['source'] !== text || display.childNodes.length === 0) {
-      display.dataset['source'] = text;
-      renderCell(display, text);
-      markLongWord(display, display.textContent);
+      markLongWord(display, this.contents.show(display, text));
     }
   }
 
@@ -621,6 +637,8 @@ export class TableController {
   private remove(target: TableTarget): void {
     const count = target.items.length;
     this.selection = null;
+    const [first = 0] = target.items;
+    this.last = target.kind === 'row' ? { row: first, column: 0 } : { row: 0, column: first };
     if (target.kind === 'row') {
       const next = deleteRows(this.model, target.items);
       if (this.apply(next, 'delete.table', 'root'))
@@ -731,6 +749,7 @@ export class TableController {
         descending,
         compare: textComparer(),
         decimal: formatNumber(1.5).includes(',') ? ',' : '.',
+        monthFirst: currentLanguage() === 'en',
         textOf: (cell) => visibleText(this.doc, cell),
       }),
       'input.table',
@@ -1024,7 +1043,8 @@ export class TableController {
     this.wrapper.addEventListener('mousedown', (event) => {
       // Sonst markierte der Browser beim Ziehen über Zellen deren Text oder zöge einen Link mit.
       const target = event.target as Element;
-      if (event.button === 0 && target.closest('.table-cell-display')) event.preventDefault();
+      if (event.button !== 0 || target.closest(CONTROLS)) return;
+      if (target.closest('.table-cell-display')) event.preventDefault();
     });
     this.wrapper.addEventListener('pointermove', (event) => {
       if (!this.drag && event.buttons === 0) this.showEdge(this.edgeAt(event));
@@ -1046,7 +1066,7 @@ export class TableController {
       return;
     }
     const input = target.closest('.table-cell')?.querySelector<HTMLElement>('.table-cell-input');
-    if (input && !target.closest('button')) this.dragCells(this.positionOf(input), event);
+    if (input && !target.closest(CONTROLS)) this.dragCells(this.positionOf(input), event);
   }
 
   private startDrag(className: string, options: Omit<DragOptions, 'scrollers' | 'end'>): void {
@@ -1336,7 +1356,9 @@ export class TableController {
     const target = event.target as HTMLElement;
     if (target instanceof HTMLTextAreaElement) this.onCellKey(event, target);
     else if (this.selection?.kind === 'cells') this.onRangeKey(event, this.selection);
-    else this.onHandleKey(event, target);
+    else if (target === this.dom && !this.selection) {
+      this.onRangeKey(event, { kind: 'cells', anchor: this.last, head: this.last });
+    } else this.onHandleKey(event, target);
   }
 
   /** Alt+Pfeil verschiebt: hoch und runter die Zeile, links und rechts die Spalte. */
@@ -1392,17 +1414,8 @@ export class TableController {
       return;
     }
     switch (event.key) {
-      case 'Tab': {
-        const index = row * columns + column + (event.shiftKey ? -1 : 1);
-        if (index < 0) return;
-        if (index >= rows * columns) {
-          if (!this.editable) return;
-          event.preventDefault();
-          this.insert('row', rows, 1);
-          return;
-        }
-        return go(Math.floor(index / columns), index % columns, event.shiftKey ? 'end' : 'start');
-      }
+      case 'Tab':
+        return this.onTab(event, { row, column });
       case 'Enter': {
         event.preventDefault();
         if (event.shiftKey) return this.insertText(input, '\n');
@@ -1418,7 +1431,8 @@ export class TableController {
       }
       case 'Escape':
         event.preventDefault();
-        this.dom.focus({ preventScroll: true });
+        // Die Zelle bleibt markiert, damit man sieht, wo es mit der Tastatur weitergeht.
+        this.selectCells({ row, column }, { row, column });
         return;
       case 'ArrowUp':
         if (mod) return this.focusHandle('column', column, event);
@@ -1441,6 +1455,29 @@ export class TableController {
         if (row + 1 < rows) return go(row + 1, 0, 'start');
         return;
     }
+  }
+
+  /** Tab geht zur nächsten Zelle, in der letzten mit einer neuen Zeile; Umschalt+Tab zurück. */
+  private onTab(event: KeyboardEvent, { row, column }: CellPosition): void {
+    const columns = columnCount(this.model);
+    const index = row * columns + column + (event.shiftKey ? -1 : 1);
+    const isBehind = index >= rowCount(this.model) * columns;
+    if (index < 0 || (isBehind && !this.editable)) return;
+    event.preventDefault();
+    if (isBehind) this.insert('row', rowCount(this.model), 1);
+    else {
+      const caret = event.shiftKey ? 'end' : 'start';
+      this.focusCell(Math.floor(index / columns), index % columns, caret);
+    }
+  }
+
+  /** Eine Taste, die ein Zeichen schreibt; AltGr meldet Windows als Strg+Alt. */
+  private isText(event: KeyboardEvent): boolean {
+    const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
+    return (
+      (event.key.length === 1 || event.key === 'Dead') &&
+      (!isShortcut || event.getModifierState('AltGraph'))
+    );
   }
 
   /** Die Zelle einen Schritt weiter; am Rand der Tabelle dieselbe. */
@@ -1467,6 +1504,7 @@ export class TableController {
     return true;
   }
 
+  /** Tasten, solange Zellen markiert sind oder nur die Tabelle den Fokus hat. */
   private onRangeKey(event: KeyboardEvent, { anchor, head }: RangeSelection): void {
     const cell = this.cells[head.row]?.[head.column];
     if (cell && this.isMenuKey(event)) {
@@ -1475,7 +1513,13 @@ export class TableController {
       this.openCellMenu(cell, { x: rect.left, y: rect.bottom });
       return;
     }
+    if (this.isText(event) && this.editable) {
+      // Ohne `preventDefault`: Das Zeichen landet in der Zelle, die jetzt den Fokus hat.
+      this.focusCell(anchor.row, anchor.column);
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Tab') return this.onTab(event, anchor);
     const step = ARROWS[event.key];
     if (step && event.shiftKey) {
       event.preventDefault();
@@ -1510,6 +1554,7 @@ export class TableController {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.clearSelection();
+      if (kind) this.last = { row: kind === 'row' ? index : 0, column: kind === 'row' ? 0 : index };
       this.dom.focus({ preventScroll: true });
       return;
     }

@@ -15,7 +15,7 @@ export interface Person {
  * (`info@…`), Paketnamen (`@angular/core`) und Angaben anderer Programme wie `@due(…)`.
  */
 const MENTION =
-  /(?<![\p{L}\p{N}_.@/[-])(?:@\[\[([^\][|#]+)(?:#[^\][|]*)?(?:\|[^\][]*)?\]\]|\[\[@([^\][|#]+)(?:#[^\][|]*)?(?:\|[^\][]*)?\]\]|@(\p{L}[\p{L}\p{N}_-]*(?:\.[\p{L}\p{N}_-]+)*)(?![\p{L}\p{N}_/@(-]))/gu;
+  /(?<![\p{L}\p{N}_.@/[-])(?:@\[\[([^\][|#]+)(?:#[^\][|]*)?(?:\|([^\][]*))?\]\]|\[\[@([^\][|#]+)(?:#[^\][|]*)?(?:\|([^\][]*))?\]\]|@(\p{L}[\p{L}\p{N}_-]*(?:\.[\p{L}\p{N}_-]+)*)(?![\p{L}\p{N}_/@(-]))/gu;
 
 /** Zeichen, vor denen neue Zuständige stehen: Das Plugin „Tasks“ liest seine Angaben am Zeilenende. */
 const TRAILING = /\s*(?:[📅⏳🛫✅➕❌🔁⏫🔼🔽🔺⏬🆔⛔🏁]|\^[\w-]+\s*$)/u;
@@ -33,13 +33,36 @@ function mentionFor(name: string): string {
 /** Zuständige in der Zeile einer Aufgabe, jede Person einmal. Code zählt nicht. */
 export function peopleIn(line: string): Person[] {
   const people = new Map<string, Person>();
-  for (const [mention, link, linkWithAt, plain] of withoutCode(line).matchAll(MENTION)) {
-    const name = (link ?? linkWithAt ?? plain ?? '').split('/').at(-1)!.trim();
+  for (const match of withoutCode(line).matchAll(MENTION)) {
+    const [mention] = match;
+    const name = nameIn(match);
     if (name === '') continue;
     const person = personOf(name, mention);
     if (!people.has(person.key)) people.set(person.key, person);
   }
   return [...people.values()];
+}
+
+/** Der Name ohne den Ordner, in dem die Notiz der Person liegt. */
+function nameIn([, link, , linkWithAt, , plain]: RegExpExecArray): string {
+  return (link ?? linkWithAt ?? plain ?? '').split('/').at(-1)!.trim();
+}
+
+/** So steht eine Person im Text der Aufgabe: mit dem Anzeigetext ihres Links, sonst mit Namen. */
+function shownName(match: RegExpExecArray): string {
+  const alias = (match[2] ?? match[4] ?? '').trim().replace(/^@/, '');
+  return `@${alias || nameIn(match)}`;
+}
+
+/** Ersetzt Links auf Personen durch das, was man davon sieht. Code bleibt, wie er ist. */
+export function nameMentions(line: string): string {
+  let text = '';
+  let end = 0;
+  for (const match of withoutCode(line).matchAll(MENTION)) {
+    text += line.slice(end, match.index) + shownName(match);
+    end = match.index + match[0].length;
+  }
+  return text + line.slice(end);
 }
 
 /** Gleich lang wie vorher, damit Stellen darin auch im Original stimmen. */
@@ -112,7 +135,7 @@ export interface TextPart {
 /** Zerlegt den Text einer Aufgabe, damit die Zuständigen darin hervorstechen. */
 export function textParts(text: string, people: readonly Person[]): TextPart[] {
   const names = people
-    .map(({ name }) => `@${name}`)
+    .flatMap(({ name, mention }) => [`@${name}`, nameMentions(mention)])
     .sort((a, b) => b.length - a.length)
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (names.length === 0) return [{ text, isPerson: false }];

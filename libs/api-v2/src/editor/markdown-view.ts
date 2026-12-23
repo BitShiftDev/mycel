@@ -678,7 +678,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       livePreview(),
       folding(),
       spellcheck(),
-      lazyTableEditor(this.renderer?.icons),
+      this.tableExtensions(),
       this.richExtensions(),
       this.calloutExtensions(),
       this.embedExtensions(),
@@ -704,6 +704,15 @@ export class MarkdownView extends BaseView implements HoverParent {
         }
       }),
     ];
+  }
+
+  private tableExtensions(): Extension {
+    const renderer = this.renderer;
+    if (!renderer) return lazyTableEditor();
+    return lazyTableEditor(renderer.icons, {
+      renderer,
+      sourcePath: () => this.currentFile?.path ?? '',
+    });
   }
 
   private richExtensions(): Extension {

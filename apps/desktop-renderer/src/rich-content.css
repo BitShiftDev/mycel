@@ -45,6 +45,11 @@
   background: var(--background-modifier-hover);
 }
 
+/* Callouts haben ihre eigene Fläche; eine zweite dahinter stünde oben und unten als Balken über. */
+.markdown-source-view .cm-callout:hover {
+  background: none;
+}
+
 /*
  * Der Editor zeigt Zeilenumbrüche, wie sie im Text stehen. Im gerenderten HTML folgt auf jedes `<br>`
  * noch einer, dort stünde sonst zwischen allen Zeilen eine leere.

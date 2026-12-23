@@ -1,5 +1,5 @@
 import { t } from '@mycel/i18n';
-import { peopleIn, type Person } from './task-people';
+import { nameMentions, peopleIn, type Person } from './task-people';
 import type { CachedMetadata, MetadataCache, Vault, VaultConfig, VaultFile } from '@mycel/core';
 
 /** Eine offene Aufgabe (`- [ ]`) in einer Notiz. */
@@ -47,7 +47,7 @@ const FIRST_PER_NOTE = 3;
 /** Der Text eines Listenpunkts ohne Kästchen und Auszeichnung, nur die erste Zeile. */
 export function taskText(source: string): string {
   const [line = ''] = source.split('\n');
-  return line
+  return nameMentions(line)
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+\[.\]\s*/, '')
     .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -71,7 +71,13 @@ const DUE = [
 ];
 
 /** Ein Datum am Anfang samt Wochentag in Klammern und Trennzeichen dahinter. */
-export const LEADING_DAY = new RegExp(`^${DAY}(?:\\s*\\(\\p{L}+\\.?\\))?[\\s:,·–—-]*`, 'u');
+const LEADING_DAY = new RegExp(`^${DAY}(?:\\s*\\(\\p{L}+\\.?\\))?[\\s:,·–—-]*`, 'u');
+
+/** Der Text ohne das Datum am Anfang; ein unmögliches bleibt stehen, damit der Tippfehler auffällt. */
+export function withoutDay(text: string): string {
+  const leading = LEADING_DAY.exec(text)?.[0] ?? '';
+  return (dueDay(leading) && text.slice(leading.length)) || text;
+}
 
 /** Fälligkeit aus dem Text einer Aufgabe; andere Daten darin („Klausur vom …“) zählen nicht. */
 export function dueDay(text: string): string | null {
@@ -85,9 +91,15 @@ export function dueDay(text: string): string | null {
           .map((part) => part.trim().padStart(2, '0'))
           .reverse()
           .join('-');
-    if (!Number.isNaN(Date.parse(day))) return day;
+    if (isRealDay(day)) return day;
   }
   return null;
+}
+
+/** Den 31. Februar nähme JavaScript als 3. März. */
+function isRealDay(day: string): boolean {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
 }
 
 /** Was die Aufgabenlisten auslassen, aus der Einstellungsdatei. */

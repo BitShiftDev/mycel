@@ -89,29 +89,28 @@
   margin: 0.6em 0;
 }
 
-/* Inline-Formatierung */
-.markdown-rendered mark {
+/* Inline-Formatierung, Links und Tags, auch in den Zellen der Tabellen im Editor */
+:is(.markdown-rendered, .table-cell-display) mark {
   background: var(--text-highlight-bg);
   color: inherit;
 }
 
-.markdown-rendered del {
+:is(.markdown-rendered, .table-cell-display) del {
   color: var(--text-muted);
 }
 
-.markdown-rendered code {
+:is(.markdown-rendered, .table-cell-display) code {
   font-family: var(--font-monospace);
   font-size: 0.9em;
   color: var(--code-normal);
 }
 
-.markdown-rendered :not(pre) > code {
+:is(.markdown-rendered, .table-cell-display) :not(pre) > code {
   padding: 0.1em 0.25em;
   border-radius: var(--radius-s);
   background: var(--code-background);
 }
 
-/* Links und Tags, auch in den Zellen der Tabellen im Editor */
 :is(.markdown-rendered, .table-cell-display) a {
   color: var(--link-color);
   text-decoration: underline;
@@ -209,7 +208,7 @@
   background: var(--table-header-background);
 }
 
-.markdown-rendered img {
+:is(.markdown-rendered, .table-cell-display) img {
   max-width: 100%;
 }
 
@@ -345,19 +344,19 @@
 }
 
 /* Einbettungen */
-.markdown-rendered .markdown-embed {
+:is(.markdown-rendered, .table-cell-display) .markdown-embed {
   display: block;
   margin: 0.6em 0;
   padding: 0 0 0 12px;
   border-left: 2px solid var(--embed-border-color);
 }
 
-.markdown-rendered .markdown-embed .markdown-preview-view {
+:is(.markdown-rendered, .table-cell-display) .markdown-embed .markdown-preview-view {
   height: auto;
   overflow: visible;
 }
 
-.markdown-rendered .file-embed {
+:is(.markdown-rendered, .table-cell-display) .file-embed {
   display: inline-block;
   padding: 4px 10px;
   border: 1px solid var(--embed-border-color);
@@ -365,8 +364,7 @@
   color: var(--text-muted);
 }
 
-.markdown-rendered .file-embed.mod-empty,
-.markdown-rendered .markdown-embed.mod-empty {
+:is(.markdown-rendered, .table-cell-display) :is(.file-embed, .markdown-embed).mod-empty {
   color: var(--text-faint);
   font-style: italic;
 }

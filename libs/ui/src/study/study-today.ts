@@ -13,7 +13,7 @@ import { getLinkpath } from '@mycel/api-v2';
 import { countCards, isStudyPlanPath, isStudyTask } from '@mycel/core/study';
 import { t } from '@mycel/i18n';
 import { daysBetween, shortDay } from '../folder-page/folder-content';
-import { taskText, type OpenTask } from '../folder-page/open-tasks';
+import { taskText } from '../folder-page/open-tasks';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { TodayActions } from '../today/today-actions';
@@ -39,11 +39,6 @@ export function duration(minutes: number): string {
   if (minutes < 90) return `${minutes} min`;
   const rest = minutes % 60;
   return `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;
-}
-
-/** Einheiten der Lernpläne stehen schon unter „Heute lernen“, nicht noch einmal als Aufgabe. */
-export function isStudyUnit({ file, text }: OpenTask): boolean {
-  return isStudyPlanPath(file.path) && isStudyTask(text);
 }
 
 /**

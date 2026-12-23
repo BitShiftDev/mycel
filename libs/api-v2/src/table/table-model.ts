@@ -46,18 +46,27 @@ function alignOf(cell: string): TableAlign {
   return left ? 'left' : null;
 }
 
-/** Liest eine Tabelle aus ihrem Quelltext; `null`, wenn die Trennzeile fehlt oder nicht passt. */
+/**
+ * Liest eine Tabelle aus ihrem Quelltext; `null`, wenn die Trennzeile fehlt oder nicht passt.
+ *
+ * Text rechts von der letzten Spalte bekommt eigene Spalten ohne Überschrift: Die Leseansicht lässt
+ * ihn weg, der Editor schriebe die Tabelle beim nächsten Tippen aber ohne ihn zurück. Typisch ist
+ * `[[Ziel|Alias]]` ohne `\`, das zu zwei Zellen wird.
+ */
 export function parseTable(source: string): TableModel | null {
   const lines = source.split('\n').filter((line) => line.trim() !== '');
   if (lines.length < 2) return null;
   const header = splitTableRow(lines[0]!);
   const delimiter = splitTableRow(lines[1]!);
   if (header.length === 0 || !delimiter.every((cell) => DELIMITER_CELL.test(cell))) return null;
-  const columns = header.length;
-  const fit = (row: readonly string[]): string[] =>
-    Array.from({ length: columns }, (_, index) => row[index] ?? '');
+  const rows = [header, ...lines.slice(2).map(splitTableRow)];
+  const columns = rows.reduce((most, row) => {
+    let used = row.length;
+    while (used > most && row[used - 1] === '') used--;
+    return Math.max(most, used);
+  }, header.length);
   return {
-    cells: [header, ...lines.slice(2).map((line) => fit(splitTableRow(line)))],
+    cells: rows.map((row) => Array.from({ length: columns }, (_, index) => row[index] ?? '')),
     align: Array.from({ length: columns }, (_, index) => alignOf(delimiter[index] ?? '')),
   };
 }
@@ -326,35 +335,109 @@ export function parseCellNumber(text: string, decimal: ',' | '.'): number | null
   return match[1] === '-' || match[1] === '−' ? -value : value;
 }
 
+/** Schreibweisen eines Datums am Anfang einer Zelle; `a` und `b` sind Tag und Monat oder umgekehrt. */
+const DATES: readonly RegExp[] = [
+  /^(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})/,
+  /^(?<day>\d{1,2})\.\s?(?<month>\d{1,2})\.\s?(?<year>\d{4})/,
+  // Zweistellige Jahre nur so, sonst gälte auch die Nummer `1.2.10` als Datum.
+  /^(?<day>\d{2})\.(?<month>\d{2})\.(?<year>\d{2})/,
+  /^(?<a>\d{1,2})\/(?<b>\d{1,2})\/(?<year>\d{4}|\d{2})/,
+  /^(?<day>\d{1,2})\.?\s*(?<name>\p{L}{3,})\.?,?\s+(?<year>\d{4})/u,
+  /^(?<name>\p{L}{3,})\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?<year>\d{4})/u,
+];
+const TIME = /^(?:T|,?\s+)(\d{1,2}):(\d{2})(?!\d)/;
+// check:texts Daten: Wochentage vor einem Datum in einer Zelle.
+const WEEKDAY =
+  /^(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)(?:\p{L}*tag|\p{L}*woch|nnabend)?|(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs?)?|Fri|Sat(?:ur)?|Sun)(?:day)?)[.,]*\s+(?=[\d\p{L}])/iu;
+// check:texts Daten: Monate in Tabellen, in allen Sprachen.
+const MONTHS: readonly (readonly string[])[] = [
+  ['januar', 'jänner', 'january'],
+  ['februar', 'february'],
+  ['märz', 'mrz', 'march'],
+  ['april'],
+  ['mai', 'may'],
+  ['juni', 'june'],
+  ['juli', 'july'],
+  ['august'],
+  ['september'],
+  ['oktober', 'october'],
+  ['november'],
+  ['dezember', 'december'],
+];
+
+/** Monat ab 1 zu seinem Namen, auch abgekürzt; 0, wenn es keiner ist. */
+function monthOf(name: string): number {
+  const wanted = name.toLowerCase();
+  return MONTHS.findIndex((names) => names.some((month) => month.startsWith(wanted))) + 1;
+}
+
+/**
+ * Datum am Anfang einer Zelle, auch hinter einem Wochentag, als Zahl zum Vergleichen; `null` für
+ * alles andere und für Tage, die es nicht gibt. Ob `03/12/2026` der 3. Dezember oder der 12. März
+ * ist, sagt `monthFirst`.
+ */
+export function parseCellDate(text: string, monthFirst: boolean): number | null {
+  const source = text.trim().replace(WEEKDAY, '');
+  for (const pattern of DATES) {
+    const match = pattern.exec(source);
+    const rest = source.slice(match?.[0].length);
+    if (!match?.groups || /^\.?\d/.test(rest)) continue;
+    const { year = '', name, a, b } = match.groups;
+    const day = Number(match.groups['day'] ?? (monthFirst ? b : a));
+    const month = name ? monthOf(name) : Number(match.groups['month'] ?? (monthFirst ? a : b));
+    const date = new Date(Date.UTC(Number(year.padStart(4, '20')), month - 1, day));
+    // Den 31. Februar nähme JavaScript als 3. März.
+    if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+    const [, hours = 0, minutes = 0] = TIME.exec(rest) ?? [];
+    return date.getTime() + (Number(hours) * 60 + Number(minutes)) * 60_000;
+  }
+  return null;
+}
+
+/** Ob in einer Spalte mit `03/12/2026` der Monat vorn steht; ein Tag über 12 verrät es. */
+function hasMonthFirst(texts: readonly string[], fallback: boolean): boolean {
+  const pairs = texts.flatMap((text) => {
+    const match = /^(\d{1,2})\/(\d{1,2})\/\d/.exec(text.replace(WEEKDAY, ''));
+    return match ? [[Number(match[1]), Number(match[2])] as const] : [];
+  });
+  if (pairs.some(([first]) => first > 12)) return false;
+  return fallback || pairs.some(([, second]) => second > 12);
+}
+
 export interface ColumnOrder {
   readonly descending: boolean;
   /** Vergleich zweier Texte in der Sprache der Oberfläche. */
   readonly compare: (a: string, b: string) => number;
   /** Dezimalzeichen der Sprache, siehe `parseCellNumber`. */
   readonly decimal: ',' | '.';
+  /** Ob in `03/12/2026` der Monat vorn steht, solange die Spalte es nicht selbst verrät. */
+  readonly monthFirst?: boolean;
   /** Der sichtbare Text einer Zelle, damit `**Zeta**` nicht unter dem Sternchen steht. */
   readonly textOf?: (cell: string) => string;
 }
 
 /**
- * Ordnet die Zeilen nach einer Spalte; die Kopfzeile bleibt oben. Zahlen zählen nach ihrem Wert und
- * stehen vor Texten, leere Zellen stehen in beiden Richtungen am Ende. Gleiches behält seine
- * Reihenfolge.
+ * Ordnet die Zeilen nach einer Spalte; die Kopfzeile bleibt oben. Zahlen zählen nach ihrem Wert,
+ * Datumsangaben nach dem Tag; erst kommen Zahlen, dann Daten, dann Texte. Leere Zellen stehen in
+ * beiden Richtungen am Ende. Gleiches behält seine Reihenfolge.
  */
 export function sortByColumn(model: TableModel, column: number, order: ColumnOrder): TableModel {
   const [header, ...rows] = model.cells;
   if (!header || column < 0 || column >= columnCount(model)) return model;
   const { compare, decimal, textOf = (cell: string) => cell } = order;
-  const keyed = rows.map((row) => {
-    const text = textOf(row[column] ?? '').trim();
-    return { row, text, number: parseCellNumber(text, decimal) };
+  const texts = rows.map((row) => textOf(row[column] ?? '').trim());
+  const monthFirst = hasMonthFirst(texts, order.monthFirst ?? false);
+  const keyed = rows.map((row, index) => {
+    const text = texts[index]!;
+    const number = parseCellNumber(text, decimal);
+    const value = number ?? parseCellDate(text, monthFirst);
+    return { row, text, value: value ?? 0, kind: number !== null ? 0 : value !== null ? 1 : 2 };
   });
   const direction = order.descending ? -1 : 1;
   keyed.sort((a, b) => {
     if (a.text === '' || b.text === '') return Number(a.text === '') - Number(b.text === '');
-    if (a.number !== null && b.number !== null) return direction * (a.number - b.number);
-    if (a.number !== null || b.number !== null) return a.number !== null ? -direction : direction;
-    return direction * compare(a.text, b.text);
+    if (a.kind !== b.kind) return direction * (a.kind - b.kind);
+    return direction * (a.kind === 2 ? compare(a.text, b.text) : a.value - b.value);
   });
   return { ...model, cells: [header, ...keyed.map(({ row }) => row)] };
 }

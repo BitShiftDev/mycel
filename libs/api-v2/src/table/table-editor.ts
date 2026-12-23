@@ -17,7 +17,9 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { isSpellcheckEnabled } from '@mycel/markdown';
+import { refreshesEmbeds } from '../editor/embed-preview';
 import type { IconRegistry } from '../icons/icon-registry';
+import type { CellContext } from './table-cell-contents';
 import { TableController } from './table-controller';
 import { clipboardMarkdown } from './table-clipboard';
 import { emptyTable, parseTable, serializeTable } from './table-model';
@@ -26,10 +28,18 @@ import { tableUndoOffer } from './table-undo-offer';
 /** Steuerung zu jedem Widget-Element, damit `updateDOM` die Oberfläche behalten kann. */
 const controllers = new WeakMap<HTMLElement, TableController>();
 
+/** Was der Editor den Tabellen mitgibt. */
+interface TableContext {
+  /** Für Griffe und Knöpfe; ohne sie bleiben die Griffe leere Flächen. */
+  readonly icons?: IconRegistry | undefined;
+  /** Für Formeln und Einbettungen; ohne ihn steht ihr Quelltext da. */
+  readonly content?: CellContext | undefined;
+}
+
 class TableWidget extends WidgetType {
   constructor(
     readonly source: string,
-    private readonly icons: IconRegistry | undefined,
+    private readonly context: TableContext,
   ) {
     super();
   }
@@ -39,7 +49,12 @@ class TableWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const controller = new TableController(view, this.source, this.icons);
+    const controller = new TableController(
+      view,
+      this.source,
+      this.context.icons,
+      this.context.content,
+    );
     controllers.set(controller.dom, controller);
     return controller.dom;
   }
@@ -99,7 +114,7 @@ interface TableField {
  * Quelltext, wie bei Formeln. Nur oberste Tabellen: In Listen und Zitaten gehören Zeichen am
  * Zeilenanfang nicht zur Tabelle, ein Ersatz über ganze Zeilen würde sie verschlucken.
  */
-function build(state: EditorState, icons: IconRegistry | undefined): TableField {
+function build(state: EditorState, context: TableContext): TableField {
   const ranges: Range<Decoration>[] = [];
   const shown: TableBlock[] = [];
   for (const table of findTables(state)) {
@@ -108,7 +123,7 @@ function build(state: EditorState, icons: IconRegistry | undefined): TableField 
     if (!parseTable(source)) continue;
     shown.push(table);
     ranges.push(
-      Decoration.replace({ widget: new TableWidget(source, icons), block: true }).range(
+      Decoration.replace({ widget: new TableWidget(source, context), block: true }).range(
         table.from,
         table.to,
       ),
@@ -117,16 +132,15 @@ function build(state: EditorState, icons: IconRegistry | undefined): TableField 
   return { decorations: Decoration.set(ranges), shown };
 }
 
-/** Icons für Griffe und Knöpfe; ohne sie bleiben die Griffe leere Flächen. */
-const tableIcons = Facet.define<IconRegistry | undefined, IconRegistry | undefined>({
-  combine: (values) => values[0],
+const tableContext = Facet.define<TableContext, TableContext>({
+  combine: (values) => values[0] ?? {},
 });
 
 const tableField = StateField.define<TableField>({
-  create: (state) => build(state, state.facet(tableIcons)),
+  create: (state) => build(state, state.facet(tableContext)),
   update(value, tr) {
     if (tr.docChanged || tr.selection || syntaxTree(tr.startState) !== syntaxTree(tr.state)) {
-      return build(tr.state, tr.state.facet(tableIcons));
+      return build(tr.state, tr.state.facet(tableContext));
     }
     return value;
   },
@@ -181,15 +195,20 @@ function enterTable(view: EditorView, direction: 'up' | 'down' | 'left' | 'right
 
 /**
  * Zellen prüfen die Rechtschreibung wie der Editor; wechselt dessen Schalter, ziehen die offenen
- * Zellen nach, statt erst beim nächsten Neuaufbau (Bauplan 9.1, Schritt 4).
+ * Zellen nach, statt erst beim nächsten Neuaufbau (Bauplan 9.1, Schritt 4). Ebenso, wenn eine
+ * eingebettete Datei erst nach dem Öffnen der Notiz in den Vault kommt.
  */
-const spellcheckSync = ViewPlugin.fromClass(
+const cellSync = ViewPlugin.fromClass(
   class {
     update(update: ViewUpdate): void {
       const enabled = isSpellcheckEnabled(update.state);
-      if (enabled === isSpellcheckEnabled(update.startState)) return;
+      const isSwitched = enabled !== isSpellcheckEnabled(update.startState);
+      const isRefreshed = refreshesEmbeds(update);
+      if (!isSwitched && !isRefreshed) return;
       for (const dom of update.view.dom.querySelectorAll<HTMLElement>('.cm-table-widget')) {
-        controllers.get(dom)?.setSpellcheck(enabled);
+        const controller = controllers.get(dom);
+        if (isSwitched) controller?.setSpellcheck(enabled);
+        if (isRefreshed) controller?.retryMissingEmbeds();
       }
     }
   },
@@ -209,11 +228,11 @@ const pasteCopiedCells = EditorView.domEventHandlers({
  * Tabellen-Editor der Live Preview (Bauplan 5, P4): Zellen bearbeiten, ganze Zeilen und Spalten
  * markieren, ziehen, per Menü ändern und per Klick ergänzen. Siehe `TableController`.
  */
-export function tableEditor(icons?: IconRegistry): Extension {
+export function tableEditor(icons?: IconRegistry, content?: CellContext): Extension {
   return [
-    tableIcons.of(icons),
+    tableContext.of({ icons, content }),
     tableField,
-    spellcheckSync,
+    cellSync,
     tableUndoOffer,
     pasteCopiedCells,
     Prec.high(

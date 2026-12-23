@@ -125,6 +125,10 @@ export function createDocId(): string {
   return `${Math.random().toString(36).slice(2, 8)}${docCounter.toString(36)}`;
 }
 
+function embedsIn(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('.internal-embed')];
+}
+
 /**
  * Macht gerenderte Abschnitte fertig (Bauplan 5, P2: Leseansicht, Wiki-Links, Einbettungen):
  * markiert Links ohne Ziel, füllt Einbettungen, setzt Callout-Icons und Kopierknöpfe und lässt
@@ -225,10 +229,7 @@ export class MarkdownRenderService {
     this.refreshLinks(el, context.sourcePath);
     this.decorateCallouts(el);
     await this.renderMathIn(el);
-    const embeds = [...el.querySelectorAll<HTMLElement>('.internal-embed')];
-    for (const embed of embeds) {
-      await this.fillEmbed(embed, context).catch(this.onError);
-    }
+    for (const embed of embedsIn(el)) await this.fillEmbed(embed, context).catch(this.onError);
     const frontmatter = this.metadataCache.getCache(context.sourcePath)?.frontmatter;
     for (const processor of this.postProcessors.list()) {
       try {
@@ -247,6 +248,13 @@ export class MarkdownRenderService {
     await this.renderDiagrams(el);
     this.addCopyButtons(el);
     await this.libraries?.highlightCodeBlocks(el);
+  }
+
+  /** Nur Formeln und Einbettungen, ohne Post-Processor, etwa für eine Tabellenzelle im Editor. */
+  async fillInline(el: HTMLElement, sourcePath: string, owner: RenderOwner): Promise<void> {
+    await this.renderMathIn(el);
+    const context = { docId: createDocId(), sourcePath, owner, sectionInfo: () => null };
+    for (const embed of embedsIn(el)) await this.fillEmbed(embed, context).catch(this.onError);
   }
 
   private async renderMathIn(root: HTMLElement): Promise<void> {

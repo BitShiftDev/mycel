@@ -6,7 +6,7 @@ import {
   type Extension,
   type Range,
 } from '@codemirror/state';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { MycelNode } from '@mycel/markdown';
 import { RenderedBlockWidget, touchesSelection, type RenderedBlockContext } from './rendered-block';
 
@@ -129,6 +129,11 @@ export function embedPreview(context: EmbedPreviewContext): Extension {
     },
     provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
   });
+}
+
+/** Ob Einbettungen neu rendern sollen; auch die in Tabellen hören darauf. */
+export function refreshesEmbeds(update: ViewUpdate): boolean {
+  return update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refreshEmbeds)));
 }
 
 /** Rendert die Einbettungen eines Editors neu; ohne `embedPreview` geschieht nichts. */
