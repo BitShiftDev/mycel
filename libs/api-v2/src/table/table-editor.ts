@@ -1,6 +1,7 @@
 import { isolateHistory } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import {
+  Annotation,
   EditorState,
   Facet,
   Prec,
@@ -22,13 +23,14 @@ import {
 import { t } from '@mycel/i18n';
 import { isSpellcheckEnabled } from '@mycel/markdown';
 import { isProseAt } from '../editor-tools/is-prose';
+import { cellFieldOf } from '../editor/cell-field';
 import { refreshesEmbeds } from '../editor/embed-preview';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { CellContext } from './table-cell-contents';
 import { TableController } from './table-controller';
 import { clipboardTableModel } from './table-clipboard';
 import { findTables, readTable, type TableContent } from './table-blocks';
-import { emptyTable, serializeTable } from './table-model';
+import { emptyTable, escapeCellText, serializeTable } from './table-model';
 import { tableUndoOffer } from './table-undo-offer';
 
 /** Steuerung zu jedem Widget-Element, damit `updateDOM` die Oberfläche behalten kann. */
@@ -169,6 +171,40 @@ const tableField = StateField.define<TableField>({
   provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
 });
 
+/** Wo der Cursor in der Zelle nach einem Vorschlag steht, als Stelle im Dokument. */
+const cellCaret = Annotation.define<number>();
+
+/**
+ * Ein Vorschlag, etwa das Ziel eines Links, gilt der Zelle, in der man schreibt: Ein `|` darin wird
+ * maskiert, und der Cursor des Editors bleibt, wo er ist. Käme er in die Tabelle, stünde statt ihr
+ * der Quelltext da.
+ */
+function completeInCell(): Extension {
+  let editor: EditorView | null = null;
+  const filter = EditorState.transactionFilter.of((tr) => {
+    if (!tr.docChanged || !tr.isUserEvent('input.complete')) return tr;
+    if (!editor || !cellFieldOf(editor)) return tr;
+    const changes: { from: number; to: number; insert: string }[] = [];
+    const { head } = tr.newSelection.main;
+    let caret = head;
+    tr.changes.iterChanges((from, to, fromB, toB, inserted) => {
+      const text = inserted.toString();
+      const insert = escapeCellText(text);
+      changes.push({ from, to, insert });
+      if (head >= toB) caret += insert.length - text.length;
+      else if (head > fromB) {
+        caret += escapeCellText(text.slice(0, head - fromB)).length - (head - fromB);
+      }
+    });
+    return [{ changes, annotations: cellCaret.of(caret), userEvent: 'input.complete' }];
+  });
+  const connect = ViewPlugin.define((view) => {
+    editor = view;
+    return { destroy: () => (editor = null) };
+  });
+  return [filter, connect];
+}
+
 /** Die Tabelle, mit der die Notiz beginnt, solange der Cursor unberührt davor steht. */
 function untouchedTable(state: EditorState): TableContent | null {
   const field = state.field(tableField, false);
@@ -257,6 +293,12 @@ function enterTable(view: EditorView, direction: 'up' | 'down' | 'left' | 'right
 const cellSync = ViewPlugin.fromClass(
   class {
     update(update: ViewUpdate): void {
+      for (const tr of update.transactions) {
+        const caret = tr.annotation(cellCaret);
+        const input = caret === undefined ? null : cellFieldOf(update.view)?.input;
+        const dom = input?.closest<HTMLElement>('.cm-table-widget');
+        if (dom) controllers.get(dom)?.completeAt(caret!);
+      }
       const enabled = isSpellcheckEnabled(update.state);
       const isSwitched = enabled !== isSpellcheckEnabled(update.startState);
       const isRefreshed = refreshesEmbeds(update);
@@ -312,6 +354,7 @@ export function tableEditor(icons?: IconRegistry, content?: CellContext): Extens
     tableContext.of({ icons, content }),
     tableField,
     typeAboveTable,
+    completeInCell(),
     cellSync,
     tableUndoOffer,
     pasteAsTable,

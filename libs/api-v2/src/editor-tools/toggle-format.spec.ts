@@ -1,43 +1,29 @@
-// @vitest-environment jsdom
-import { EditorSelection, EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
 import { mycelMarkdownLanguage } from '@mycel/markdown';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { insertLink, insertWikiLink, toggleFormat, type InlineFormat } from './toggle-format';
-
-beforeAll(() => {
-  // jsdom misst keinen Text; CodeMirror braucht die Rechtecke beim Fokussieren.
-  const empty = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
-  Range.prototype.getClientRects ??= empty as unknown as () => DOMRectList;
-  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-});
-
-afterEach(() => document.body.replaceChildren());
+import { describe, expect, it } from 'vitest';
+import { formatChange, linkChange, wikiLinkChange, type InlineFormat } from './toggle-format';
 
 /** `|` ist der Cursor, `‹…›` die Auswahl; das Ergebnis kommt in derselben Schreibweise. */
-function run(marked: string, action: (view: EditorView) => void): string {
+function run(marked: string, change: (state: EditorState) => TransactionSpec): string {
   const from = marked.search(/[|‹]/);
   const to = marked.includes('›') ? marked.indexOf('›') - 1 : from;
-  const view = new EditorView({
-    parent: document.body,
-    state: EditorState.create({
-      doc: marked.replace(/[|‹›]/g, ''),
-      selection: EditorSelection.single(from, to),
-      extensions: [mycelMarkdownLanguage()],
-    }),
+  const before = EditorState.create({
+    doc: marked.replace(/[|‹›]/g, ''),
+    selection: EditorSelection.single(from, to),
+    extensions: [mycelMarkdownLanguage()],
   });
-  action(view);
-  const text = view.state.doc.toString();
-  const { main } = view.state.selection;
+  const { state } = before.update(change(before));
+  const text = state.doc.toString();
+  const { main } = state.selection;
   return main.empty
     ? `${text.slice(0, main.from)}|${text.slice(main.from)}`
     : `${text.slice(0, main.from)}‹${text.slice(main.from, main.to)}›${text.slice(main.to)}`;
 }
 
 const toggle = (marked: string, format: InlineFormat = 'bold') =>
-  run(marked, (view) => toggleFormat(view, format));
+  run(marked, (state) => formatChange(state, format));
 
-describe('toggleFormat', () => {
+describe('formatChange', () => {
   it('setzt die Zeichen um die Auswahl und nimmt sie wieder weg', () => {
     expect(toggle('ein ‹Wort› hier')).toBe('ein **‹Wort›** hier');
     expect(toggle('ein **‹Wort›** hier')).toBe('ein ‹Wort› hier');
@@ -82,10 +68,10 @@ describe('toggleFormat', () => {
 
 describe('Links einfügen', () => {
   it('stellt den Cursor dorthin, wo noch etwas fehlt', () => {
-    expect(run('ein ‹Wort›', insertLink)).toBe('ein [Wort](|)');
-    expect(run('ein |', insertLink)).toBe('ein [|]()');
-    expect(run('‹https://mycel.app/a›', insertLink)).toBe('[|](https://mycel.app/a)');
-    expect(run('siehe |', insertWikiLink)).toBe('siehe [[|]]');
-    expect(run('siehe ‹Mathe›', insertWikiLink)).toBe('siehe [[Mathe|]]');
+    expect(run('ein ‹Wort›', linkChange)).toBe('ein [Wort](|)');
+    expect(run('ein |', linkChange)).toBe('ein [|]()');
+    expect(run('‹https://mycel.app/a›', linkChange)).toBe('[|](https://mycel.app/a)');
+    expect(run('siehe |', wikiLinkChange)).toBe('siehe [[|]]');
+    expect(run('siehe ‹Mathe›', wikiLinkChange)).toBe('siehe [[Mathe|]]');
   });
 });

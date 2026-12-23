@@ -1,6 +1,11 @@
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, type ChangeSpec, type EditorState, type Text } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
+import {
+  EditorSelection,
+  type ChangeSpec,
+  type EditorState,
+  type Text,
+  type TransactionSpec,
+} from '@codemirror/state';
 
 /** Auszeichnungen, die ein Kürzel setzt und wieder nimmt. */
 export type InlineFormat = 'bold' | 'italic' | 'highlight';
@@ -149,12 +154,11 @@ function toggleAtCursor(state: EditorState, pos: number, format: InlineFormat) {
  * schon da ist. Über mehrere Zeilen bekommt jede ihre eigene, denn Markdown setzt sie nicht über
  * Absätze und Listenpunkte fort.
  */
-export function toggleFormat(view: EditorView, format: InlineFormat): void {
-  const { state } = view;
+export function formatChange(state: EditorState, format: InlineFormat): TransactionSpec {
   const { doc } = state;
   const [mark = ''] = MARKS[format];
-  view.dispatch(
-    state.changeByRange((range) => {
+  return {
+    ...state.changeByRange((range) => {
       if (range.empty) return toggleAtCursor(state, range.head, format);
       const spans = textSpans(doc, range.from, range.to).map((span) => ({
         span,
@@ -180,18 +184,17 @@ export function toggleFormat(view: EditorView, format: InlineFormat): void {
       const to = Math.max(from, set.mapPos(range.to, -1));
       return { changes, range: EditorSelection.range(from, to) };
     }),
-    { userEvent: 'input.format', scrollIntoView: true },
-  );
-  view.focus();
+    userEvent: 'input.format',
+    scrollIntoView: true,
+  };
 }
 
 const ADDRESS = /^(?:https?:\/\/|mailto:)\S+$/i;
 
 /** Macht aus der Auswahl einen Link `[Text](Adresse)`; der Cursor steht, wo noch etwas fehlt. */
-export function insertLink(view: EditorView): void {
-  const { state } = view;
-  view.dispatch(
-    state.changeByRange(({ from, to }) => {
+export function linkChange(state: EditorState): TransactionSpec {
+  return {
+    ...state.changeByRange(({ from, to }) => {
       const text = state.sliceDoc(from, to);
       const isAddress = ADDRESS.test(text);
       return {
@@ -199,16 +202,15 @@ export function insertLink(view: EditorView): void {
         range: EditorSelection.cursor(from + (isAddress || text === '' ? 1 : text.length + 3)),
       };
     }),
-    { userEvent: 'input.format', scrollIntoView: true },
-  );
-  view.focus();
+    userEvent: 'input.format',
+    scrollIntoView: true,
+  };
 }
 
 /** Setzt `[[…]]` um die Auswahl; der Cursor steht darin, und die Vorschläge erscheinen. */
-export function insertWikiLink(view: EditorView): void {
-  const { state } = view;
-  view.dispatch(
-    state.changeByRange(({ from, to }) => ({
+export function wikiLinkChange(state: EditorState): TransactionSpec {
+  return {
+    ...state.changeByRange(({ from, to }) => ({
       changes: [
         { from, insert: '[[' },
         { from: to, insert: ']]' },
@@ -216,7 +218,7 @@ export function insertWikiLink(view: EditorView): void {
       range: EditorSelection.cursor(to + 2),
     })),
     // Wie getippt, damit die Vorschlagsliste aufgeht.
-    { userEvent: 'input.type', scrollIntoView: true },
-  );
-  view.focus();
+    userEvent: 'input.type',
+    scrollIntoView: true,
+  };
 }

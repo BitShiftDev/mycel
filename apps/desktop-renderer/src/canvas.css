@@ -149,6 +149,11 @@
   user-select: text;
 }
 
+/* Auf einer Karte füllt der Text die ganze Breite; daneben ist auch für Tabellen kein Platz. */
+.canvas-node-content .markdown-source-view {
+  --mycel-text-column: 100cqw;
+}
+
 .canvas-node-content .markdown-source-view .cm-content {
   max-width: none;
   padding: 10px 14px;

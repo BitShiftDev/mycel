@@ -1,11 +1,12 @@
 import { isolateHistory, redo, undo } from '@codemirror/commands';
-import { EditorView } from '@codemirror/view';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { currentLanguage, formatNumber, t, textComparer } from '@mycel/i18n';
 import { isSpellcheckEnabled } from '@mycel/markdown';
+import { setCellField } from '../editor/cell-field';
 import type { IconRegistry } from '../icons/icon-registry';
 import { Menu } from '../menu/menu';
 import { showNotice } from '../notice/notice';
-import { findTables, withPrefix, type TableBlock } from './table-blocks';
+import { cellRange, findTables, withPrefix, type TableBlock } from './table-blocks';
 import { CellContents, type CellContext } from './table-cell-contents';
 import { visibleText } from './table-cell-text';
 import { MARKDOWN_TYPE, parseClipboardTable } from './table-clipboard';
@@ -133,6 +134,12 @@ function markLongWord(el: HTMLElement, text: string): void {
   el.classList.toggle('mod-long-word', long);
 }
 
+/** Was der Browser als Eingabe meldet, in den Worten des Editors; nur Tippen fasst er zusammen. */
+function userEventOf(inputType: string | undefined): string {
+  if (inputType?.startsWith('format')) return 'input.format';
+  return inputType === 'insertFromPaste' ? 'input.paste' : 'input.type';
+}
+
 /** Alle ganzen Zahlen von der kleineren bis zur größeren. */
 function span(a: number, b: number): number[] {
   const from = Math.min(a, b);
@@ -183,6 +190,8 @@ export class TableController {
   private edge: InsertEdge | null = null;
   private drag: Drag | null = null;
   private pendingFocus: PendingFocus = null;
+  /** Stelle im Dokument, an der es nach einem Vorschlag weitergeht. */
+  private pendingCaret: number | null = null;
   /** Zuletzt benutzte Zelle; dort geht es weiter, wenn nur die Tabelle den Fokus hat. */
   private last: CellPosition = { row: 0, column: 0 };
   private readonly contents: CellContents;
@@ -255,6 +264,38 @@ export class TableController {
     if (target) this.focusPending(target);
     else if (focused && !sameShape) this.focusCell(focused.row, focused.column, 'end');
     if (this.selection || this.hasPaintedSelection) this.paintSelection();
+    if (this.pendingCaret !== null) this.resumeAt(this.pendingCaret);
+    this.pendingCaret = null;
+  }
+
+  /** Ein Vorschlag ändert gleich den Text der Zelle; `position` ist danach die des Cursors. */
+  completeAt(position: number): void {
+    this.pendingCaret = position;
+  }
+
+  /** Setzt den Cursor der Zelle an eine Stelle im Dokument; ein Leerzeichen davor bleibt stehen. */
+  private resumeAt(position: number): void {
+    const input = this.focusedInput();
+    const cell = input && this.cellRangeOf(input);
+    if (!input || !cell) return;
+    const { state } = this.view;
+    const before = toInputText(state.sliceDoc(cell.from, position));
+    input.value = before + toInputText(state.sliceDoc(position, Math.max(position, cell.to)));
+    input.setSelectionRange(before.length, before.length);
+  }
+
+  private cellRangeOf(input: HTMLTextAreaElement): { from: number; to: number } | null {
+    const table = this.range();
+    const { row, column } = this.positionOf(input);
+    return table && cellRange(this.view.state, table, row, column);
+  }
+
+  /** Stelle des Cursors einer Zelle im Dokument, siehe {@link CellField}. */
+  private caretPosition(input: HTMLTextAreaElement): number | null {
+    const { selectionStart, selectionEnd, value } = input;
+    const cell = selectionStart === selectionEnd ? this.cellRangeOf(input) : null;
+    // Leerraum am Ende steht im Feld, aber noch nicht im Text.
+    return cell && Math.min(cell.from + toCellText(value.slice(0, selectionStart)).length, cell.to);
   }
 
   destroy(): void {
@@ -391,11 +432,16 @@ export class TableController {
     );
     input.dataset['row'] = String(row);
     input.dataset['column'] = String(column);
-    input.addEventListener('input', () => this.onInput(input, row, column));
+    input.addEventListener('input', (event) =>
+      this.onInput(input, row, column, userEventOf((event as InputEvent).inputType)),
+    );
     input.addEventListener('compositionstart', () => (this.composing = true));
     input.addEventListener('compositionend', () => {
       this.composing = false;
       this.onInput(input, row, column);
+    });
+    input.addEventListener('focus', () => {
+      setCellField(this.view, { input, position: () => this.caretPosition(input) });
     });
     input.addEventListener('blur', () => {
       cell.classList.remove('is-editing');
@@ -595,9 +641,14 @@ export class TableController {
     return true;
   }
 
-  private onInput(input: HTMLTextAreaElement, row: number, column: number): void {
+  private onInput(
+    input: HTMLTextAreaElement,
+    row: number,
+    column: number,
+    userEvent = 'input.type',
+  ): void {
     if (this.composing || !this.editable) return;
-    this.apply(setCell(this.model, row, column, toCellText(input.value)), 'input.type');
+    this.apply(setCell(this.model, row, column, toCellText(input.value)), userEvent);
   }
 
   /** Setzt Text an den Cursor in einer Zelle, anstelle dessen, was dort markiert ist. */
@@ -1348,6 +1399,11 @@ export class TableController {
       event.stopPropagation();
       if (key === 'y' || event.shiftKey) redo(this.view);
       else undo(this.view);
+      return;
+    }
+    // Die Suche gehört dem Editor; er bekommt Tasten aus der Tabelle sonst nicht.
+    if ((mod && !event.altKey && key === 'f') || key === 'f3') {
+      if (runScopeHandlers(this.view, event, 'editor')) event.preventDefault();
       return;
     }
     const target = event.target as HTMLElement;

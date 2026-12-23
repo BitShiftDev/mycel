@@ -50,6 +50,8 @@ export function rankTags(tags: Readonly<Record<string, number>>, query: string):
 
 /** Vorschläge nach `#`: die Tags, die es im Vault schon gibt. */
 export class TagSuggest extends EditorSuggest<TagItem> {
+  override readonly worksInCells = true;
+
   constructor(private readonly core: CorePluginContext) {
     super(core.workbench);
     this.setInstructions([

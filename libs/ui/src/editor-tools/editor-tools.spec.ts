@@ -264,3 +264,95 @@ describe('Bilder einfügen', () => {
     expect(vault.files().length).toBe(before);
   });
 });
+
+describe('In einer Tabellenzelle', () => {
+  const TABLE = '| Name | Ort |\n| ---- | --- |\n| Ada  |     |';
+
+  async function openCell(row: number, column: number) {
+    const tools = await setup(`Text\n\n${TABLE}\n\n`);
+    const { cm } = tools;
+    const find = () =>
+      cm.dom.querySelector<HTMLTextAreaElement>(
+        `textarea[data-row="${row}"][data-column="${column}"]`,
+      );
+    await vi.waitFor(() => expect(find()).not.toBeNull());
+    const cell = find()!;
+    cell.closest<HTMLElement>('.table-cell')!.click();
+    const write = (text: string) => {
+      cell.setRangeText(text, cell.selectionStart, cell.selectionEnd, 'end');
+      cell.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    };
+    const line = () => cm.state.doc.line(5).text.replace(/ +/g, ' ');
+    return { ...tools, cell, write, line };
+  }
+
+  it('schlägt nach [[ Notizen vor und schreibt weiter, wo der Link endet', async () => {
+    const { cell, write, press, titles, line } = await openCell(1, 1);
+    write('in [[Statis');
+    expect(titles()).toEqual(['Statistik']);
+    press('Enter');
+    expect(line()).toBe('| Ada | in [[Statistik]] |');
+    expect(document.activeElement).toBe(cell);
+    expect(cell.value).toBe('in [[Statistik]]');
+    expect(cell.selectionStart).toBe(cell.value.length);
+    write(', auch [[Stoch');
+    press('Tab');
+    // Im Text der Tabelle trennte ein bloßes `|` zwei Zellen.
+    expect(line()).toBe('| Ada | in [[Statistik]], auch [[Statistik\\|Stochastik]] |');
+    expect(document.querySelector('.cm-table-widget')).not.toBeNull();
+    write(' #klau');
+    press('Enter');
+    write('neu');
+    expect(cell.value).toMatch(/ #klausur neu$/);
+  });
+
+  it('schließt die Vorschläge mit Escape und beim Verlassen der Zelle', async () => {
+    const { cell, write, press, titles } = await openCell(1, 0);
+    write(' [[Statis');
+    press('Escape');
+    expect(titles()).toEqual([]);
+    expect(document.activeElement).toBe(cell);
+    write('t');
+    expect(titles()).toEqual(['Statistik']);
+    cell.blur();
+    expect(titles()).toEqual([]);
+  });
+
+  it('formatiert per Kürzel und nimmt es einzeln zurück', async () => {
+    const { cell, press, line } = await openCell(1, 0);
+    cell.setSelectionRange(0, 3);
+    press('b', { ctrlKey: true });
+    expect(line()).toBe('| **Ada** | |');
+    expect([cell.selectionStart, cell.selectionEnd]).toEqual([2, 5]);
+    press('i', { ctrlKey: true });
+    expect(line()).toBe('| ***Ada*** | |');
+    press('z', { ctrlKey: true });
+    expect(line()).toBe('| **Ada** | |');
+  });
+
+  it('öffnet mit Strg+F die Suche der Notiz', async () => {
+    const { cm, press } = await openCell(1, 0);
+    press('f', { ctrlKey: true, keyCode: 70 });
+    expect(cm.dom.querySelector('.mycel-find')).not.toBeNull();
+  });
+
+  it('nimmt eingefügte und hineingezogene Bilder an', async () => {
+    const { cell, cm, vault, line } = await openCell(1, 1);
+    const send = (type: string, key: string, target: Element, name: string) => {
+      const file = new File([new Uint8Array([1])], name, { type: 'image/png' });
+      Object.assign(file, { arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) });
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { [key]: { files: [file], types: ['Files'], getData: () => '' } });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(send('paste', 'clipboardData', cell, 'Skizze.png')).toBe(true);
+    await vi.waitFor(() => expect(line()).toBe('| Ada | ![[Skizze.png]] |'));
+    expect(vault.getFiles().some((file) => file.name === 'Skizze.png')).toBe(true);
+    cell.blur();
+    const other = cm.dom.querySelector('textarea[data-row="0"]')!.parentElement!;
+    expect(send('dragover', 'dataTransfer', other, 'x.png')).toBe(true);
+    expect(send('drop', 'dataTransfer', other, 'Foto.png')).toBe(true);
+    await vi.waitFor(() => expect(cm.state.doc.line(3).text).toContain('Name![[Foto.png]]'));
+  });
+});

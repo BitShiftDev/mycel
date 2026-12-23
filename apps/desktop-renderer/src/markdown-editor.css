@@ -4,7 +4,10 @@
  * „Farbrollen“). Die Klassen der Syntax vergibt `mycelHighlightStyle` in libs/markdown.
  */
 .markdown-source-view {
+  --mycel-text-column: 46rem;
   height: 100%;
+  /* Breite Tabellen messen daran, wie viel Platz neben der Textspalte ist. */
+  container: mycel-editor / inline-size;
 }
 
 .markdown-source-view .cm-editor {
@@ -27,7 +30,7 @@
 .markdown-source-view .cm-content {
   box-sizing: border-box;
   width: 100%;
-  max-width: 46rem;
+  max-width: var(--mycel-text-column);
   margin: 0 auto;
   padding: 24px 24px 50vh;
   caret-color: var(--caret-color);

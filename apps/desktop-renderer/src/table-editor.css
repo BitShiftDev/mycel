@@ -24,19 +24,56 @@
   white-space: normal;
 }
 
+/* In Listen so weit eingerückt wie der Text darüber (`HyperMD-list-line`). */
+.markdown-source-view .cm-table-widget.mod-list {
+  padding-inline-start: calc(
+    (var(--mycel-list-depth) - 1) * var(--list-indent) + var(--mycel-list-marker)
+  );
+}
+
+/* Im Zitat gehören der Strich links und sein Abstand dazu (`HyperMD-quote`), eckig wie an den Zeilen. */
+.markdown-source-view .cm-table-widget.HyperMD-quote {
+  padding-left: calc(12px + (var(--mycel-quote-depth) - 1) * 15px);
+  border-radius: 0;
+}
+
 .cm-table-widget:focus {
   outline: none;
 }
 
+/* Eine breite Tabelle darf über die Textspalte hinaus bis fast an den rechten Rand der Notiz. */
 .cm-table-widget .table-frame {
   position: relative;
   width: fit-content;
-  max-width: 100%;
+  max-width: calc(
+    100% + max(0px, (100cqw - var(--mycel-text-column)) / 2 - var(--mycel-scrollbar-size))
+  );
 }
 
 .cm-table-widget .table-wrapper {
   overflow-x: auto;
   overflow-y: hidden;
+  animation: mycel-table-fade linear;
+  animation-timeline: scroll(self inline);
+}
+
+/*
+ * Wo es seitlich weitergeht, blendet der Rand ab; der Rollbalken steht bei langen Tabellen weit
+ * unten. Passt die Tabelle ganz hin, gibt es nichts zu rollen, und die Animation läuft nicht.
+ */
+@keyframes mycel-table-fade {
+  from {
+    mask-image: linear-gradient(to left, transparent, black 40px);
+  }
+
+  2%,
+  98% {
+    mask-image: linear-gradient(to right, transparent, black 40px calc(100% - 40px), transparent);
+  }
+
+  to {
+    mask-image: linear-gradient(to right, transparent, black 40px);
+  }
 }
 
 /* So breit wie die Tabelle samt Rand, auch wenn sie scrollt: Linie und Leisten richten sich danach. */

@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { parseTable, type TableModel } from './table-model';
+import { cellSpan, parseTable, type TableModel } from './table-model';
 
 /** Eine Tabelle im Dokument: ganze Zeilen vom Kopf bis zur letzten Zeile. */
 export interface TableBlock {
@@ -88,4 +88,22 @@ export function readTable(
   );
   const model = same?.model ?? parseTable(withoutPrefix(text, table));
   return model && { ...table, text, model };
+}
+
+/** Stelle einer Zelle im Dokument, ohne den Leerraum darum; `null`, wenn die Zeile kürzer ist. */
+export function cellRange(
+  state: EditorState,
+  table: TableBlock,
+  row: number,
+  column: number,
+): { from: number; to: number } | null {
+  // Unter der Kopfzeile steht die Trennzeile.
+  const number = state.doc.lineAt(table.from).number + (row === 0 ? 0 : row + 1);
+  if (number > state.doc.lines) return null;
+  const line = state.doc.line(number);
+  const before =
+    table.prefix === '' ? 0 : (linePrefix(table.quoteDepth).exec(line.text)?.[0].length ?? 0);
+  const span = cellSpan(line.text.slice(before), column);
+  const start = line.from + before;
+  return span && { from: start + span.from, to: start + span.to };
 }

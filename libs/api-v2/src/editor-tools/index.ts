@@ -9,6 +9,7 @@ export {
 } from './attachment-folder';
 export { askForText, type TextDialogOptions } from '../modal/text-dialog';
 export { attachmentPaste, type AttachmentPasteOptions } from './attachment-paste';
+export { editCell, focusedCell } from './edit-cell';
 export { isProseAt } from './is-prose';
 export { searchPanel } from './search-panel';
-export { insertLink, insertWikiLink, toggleFormat, type InlineFormat } from './toggle-format';
+export { formatChange, linkChange, wikiLinkChange, type InlineFormat } from './toggle-format';
