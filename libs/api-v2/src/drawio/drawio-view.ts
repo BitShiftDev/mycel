@@ -82,7 +82,7 @@ export class DrawioView extends BaseView {
       const el = this.contentEl.ownerDocument.createElement('div');
       el.className = 'pdf-status';
       el.textContent =
-        typeof path === 'string' ? `„${path}“ gibt es nicht (mehr).` : 'Kein Diagramm geöffnet.';
+        typeof path === 'string' ? t('common.missing', { name: path }) : t('drawio.notOpen');
       this.contentEl.append(el);
       return;
     }
@@ -96,7 +96,7 @@ export class DrawioView extends BaseView {
       zoom,
       name: () => this.currentFile?.name ?? file.name,
       open: openExternally && {
-        label: 'Im Standardprogramm öffnen',
+        label: t('drawio.openInDefaultApp'),
         run: () => this.currentFile && openExternally(this.currentFile),
       },
     });

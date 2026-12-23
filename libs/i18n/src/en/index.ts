@@ -4,14 +4,19 @@ import { about } from './about';
 import { app } from './app';
 import { appearance } from './appearance';
 import { attachments } from './attachments';
+import { baseErrors } from './base-errors';
 import { bases } from './bases';
 import { bookmarks } from './bookmarks';
 import { canvas } from './canvas';
+import { colorRoles } from './color-roles';
+import { colorThemes } from './color-themes';
+import { colors } from './colors';
 import { commandPalette } from './command-palette';
 import { commands } from './commands';
 import { common } from './common';
 import { dailyNotes } from './daily-notes';
 import { dialogs } from './dialogs';
+import { drawio } from './drawio';
 import { editor } from './editor';
 import { editorMenu } from './editor-menu';
 import { errors } from './errors';
@@ -20,16 +25,19 @@ import { fileRecovery } from './file-recovery';
 import { fileTree } from './file-tree';
 import { files } from './files';
 import { find } from './find';
+import { graph } from './graph';
 import { hotkeys } from './hotkeys';
 import { imageViewer } from './image-viewer';
 import { keys } from './keys';
 import { links } from './links';
+import { map } from './map';
 import { menu } from './menu';
 import { navigation } from './navigation';
 import { noteComposer } from './note-composer';
 import { outline } from './outline';
 import { pagePreview } from './page-preview';
 import { panes } from './panes';
+import { pdf } from './pdf';
 import { pluginUi } from './plugin-ui';
 import { print } from './print';
 import { properties } from './properties';
@@ -55,14 +63,19 @@ export const en: TranslationOf<typeof de> = {
   app,
   appearance,
   attachments,
+  baseErrors,
   bases,
   bookmarks,
   canvas,
+  colorRoles,
+  colorThemes,
+  colors,
   commandPalette,
   commands,
   common,
   dailyNotes,
   dialogs,
+  drawio,
   editor,
   editorMenu,
   errors,
@@ -71,16 +84,19 @@ export const en: TranslationOf<typeof de> = {
   fileTree,
   files,
   find,
+  graph,
   hotkeys,
   imageViewer,
   keys,
   links,
+  map,
   menu,
   navigation,
   noteComposer,
   outline,
   pagePreview,
   panes,
+  pdf,
   pluginUi,
   print,
   properties,

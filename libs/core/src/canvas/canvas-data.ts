@@ -6,6 +6,7 @@
  * Kanten und am Dokument erhalten, damit Mycel nichts löscht, was andere Programme oder Plugins
  * hineingeschrieben haben.
  */
+import { t } from '@mycel/i18n';
 
 export type CanvasSide = 'top' | 'right' | 'bottom' | 'left';
 export type CanvasEnd = 'none' | 'arrow';
@@ -129,7 +130,7 @@ function isEdge(value: unknown): value is CanvasEdge {
 function listOf(root: Record<string, unknown>, key: string): unknown[] {
   const value = root[key];
   if (value === undefined) return [];
-  if (!Array.isArray(value)) throw new CanvasFormatError(`„${key}“ ist keine Liste.`);
+  if (!Array.isArray(value)) throw new CanvasFormatError(t('canvas.notAList', { key }));
   return value;
 }
 
@@ -144,9 +145,9 @@ export function parseCanvas(text: string): CanvasDocument {
     root = JSON.parse(text);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new CanvasFormatError(`Die Datei enthält kein gültiges JSON: ${detail}`);
+    throw new CanvasFormatError(t('canvas.invalidJson', { reason: detail }));
   }
-  if (!isRecord(root)) throw new CanvasFormatError('Die Datei enthält kein Canvas-Objekt.');
+  if (!isRecord(root)) throw new CanvasFormatError(t('canvas.notACanvas'));
 
   const nodes: CanvasNode[] = [];
   const unknownNodes: unknown[] = [];

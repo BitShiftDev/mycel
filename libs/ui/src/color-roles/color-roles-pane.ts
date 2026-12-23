@@ -1,5 +1,6 @@
 import { Component, computed, DestroyRef, inject, signal, ViewEncapsulation } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { t } from '@mycel/i18n';
 import { VaultSession } from '../session/vault-session';
 import {
   groupColorRoles,
@@ -44,6 +45,7 @@ const SAMPLE_SURFACES = ['--background-primary', '--background-secondary'] as co
   host: { class: 'mycel-color-roles' },
 })
 export class ColorRolesPane {
+  protected readonly t = t;
   private readonly document = inject(DOCUMENT);
   private readonly session = inject(VaultSession);
 

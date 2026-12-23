@@ -2,6 +2,7 @@
  * Führt eine Ansicht einer Base aus: filtern, Formeln rechnen, sortieren, begrenzen, gruppieren
  * und zusammenfassen (Bauplan 5, P5; Reihenfolge wie in der öffentlichen Hilfe).
  */
+import { t } from '@mycel/i18n';
 import type { VaultFile } from '../vault/vault-entry';
 import {
   parsePropertyReference,
@@ -110,9 +111,8 @@ class Query {
       total: sorted.length,
       groups: view.groupBy ? this.group(rows, view.groupBy) : null,
       summaries: this.summarize(rows),
-      problems: [...this.failures].map(
-        ([source, { message, count }]) =>
-          `Filter „${source}“ scheiterte bei ${count} ${count === 1 ? 'Datei' : 'Dateien'}: ${message}`,
+      problems: [...this.failures].map(([filter, { message, count }]) =>
+        t('baseErrors.filterFailed', { filter, count, reason: message }),
       ),
     };
   }
@@ -123,7 +123,9 @@ class Query {
       try {
         expression = parseExpression(filter);
       } catch (error) {
-        throw new BaseQueryError(`Filter „${filter}“: ${messageOf(error)}`);
+        throw new BaseQueryError(
+          t('baseErrors.inFilter', { name: filter, reason: messageOf(error) }),
+        );
       }
       return (row) => {
         try {
@@ -152,13 +154,18 @@ class Query {
     return new Row(file, this.options, (name, row) => this.formula(name, row));
   }
 
-  private parsed(cache: Map<string, Formula>, name: string, source: string, kind: string): Formula {
+  private parsed(
+    cache: Map<string, Formula>,
+    name: string,
+    source: string,
+    label: 'baseErrors.inFormula' | 'baseErrors.inSummary',
+  ): Formula {
     let formula = cache.get(name);
     if (!formula) {
       try {
         formula = parseExpression(source);
       } catch (error) {
-        formula = new BasesError(`${kind} „${name}“: ${messageOf(error)}`);
+        formula = new BasesError(t(label, { name, reason: messageOf(error) }));
       }
       cache.set(name, formula);
     }
@@ -167,8 +174,9 @@ class Query {
 
   private formula(name: string, row: Row): BasesValue {
     const source = this.options.base.formulas.get(name);
-    if (source === undefined) throw new BasesEvaluationError(`Die Formel „${name}“ gibt es nicht.`);
-    const formula = this.parsed(this.formulas, name, source, 'Formel');
+    if (source === undefined)
+      throw new BasesEvaluationError(t('baseErrors.unknownFormula', { name }));
+    const formula = this.parsed(this.formulas, name, source, 'baseErrors.inFormula');
     if (formula instanceof BasesError) throw new BasesEvaluationError(formula.message);
     return evaluate(formula, row.scope);
   }
@@ -197,8 +205,7 @@ class Query {
     for (const row of rows) {
       const value = row.value(groupBy.property);
       const key = isMissing(value) ? null : value;
-      const id =
-        key === null ? '' : `${typeName(key)}:${valueToText(key, env).toLocaleLowerCase('de')}`;
+      const id = key === null ? '' : `${typeName(key)}:${valueToText(key, env).toLowerCase()}`;
       const group = groups.get(id);
       if (group) group.rows.push(row);
       else groups.set(id, { key, rows: [row] });
@@ -223,12 +230,11 @@ class Query {
     if (wanted === null || wanted === undefined || wanted === '') {
       return groups.find((group) => group.key === null) ?? { key: null, rows: [] };
     }
-    const text = String(wanted).toLocaleLowerCase('de');
+    const text = String(wanted).toLowerCase();
     const found = groups.find(
       ({ key }) =>
         key !== null &&
-        (valuesEqual(key, String(wanted), env) ||
-          valueToText(key, env).toLocaleLowerCase('de') === text),
+        (valuesEqual(key, String(wanted), env) || valueToText(key, env).toLowerCase() === text),
     );
     return found ?? { key: String(wanted), rows: [] };
   }
@@ -252,9 +258,9 @@ class Query {
       const builtin = builtinSummary(name);
       return builtin
         ? builtin(values, env)
-        : new BasesError(`Die Zusammenfassung „${name}“ gibt es nicht.`);
+        : new BasesError(t('baseErrors.unknownSummary', { name }));
     }
-    const formula = this.parsed(this.summaries, name, source, 'Zusammenfassung');
+    const formula = this.parsed(this.summaries, name, source, 'baseErrors.inSummary');
     if (formula instanceof BasesError) return formula;
     try {
       return evaluate(formula, {
@@ -262,7 +268,7 @@ class Query {
         file: null,
         thisFile,
         formula: () => {
-          throw new BasesEvaluationError('Zusammenfassungen sehen nur „values“.');
+          throw new BasesEvaluationError(t('baseErrors.summaryOnlyValues'));
         },
         locals: new Map([['values', values]]),
       });
@@ -315,7 +321,7 @@ class Row implements BaseRow {
     if (type === 'note') return noteProperty(this.file, name, this.scope.env);
     const value = fileField(this.file, name, this.scope.env);
     if (value === undefined) {
-      throw new BasesEvaluationError(`Die Datei-Eigenschaft „file.${name}“ gibt es nicht.`);
+      throw new BasesEvaluationError(t('baseErrors.unknownFileProperty', { name }));
     }
     return value;
   }
@@ -326,7 +332,7 @@ class Row implements BaseRow {
     if (known instanceof BasesError) throw new BasesEvaluationError(known.message);
     if (known !== undefined) return known;
     if (this.pending.has(name)) {
-      throw new BasesEvaluationError(`Die Formel „${name}“ verweist im Kreis auf sich selbst.`);
+      throw new BasesEvaluationError(t('baseErrors.circularFormula', { name }));
     }
     this.pending.add(name);
     try {

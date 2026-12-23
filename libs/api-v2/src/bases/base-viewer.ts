@@ -10,6 +10,7 @@ import {
 } from '@mycel/core/bases';
 import type { VaultFile } from '@mycel/core';
 import { parseYaml, updateYamlValue } from '@mycel/markdown';
+import { t } from '@mycel/i18n';
 import type { HoverParent } from '../hover/hover-links';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { showNotice } from '../notice/notice';
@@ -99,15 +100,15 @@ export class BaseViewer {
     const toolbar = create(header, 'div', 'bases-toolbar');
     this.tabsEl = create(toolbar, 'div', 'bases-views');
     this.tabsEl.setAttribute('role', 'group');
-    this.tabsEl.setAttribute('aria-label', 'Ansichten');
+    this.tabsEl.setAttribute('aria-label', t('bases.views'));
     this.countEl = create(toolbar, 'span', 'bases-result-count');
     this.countEl.setAttribute('role', 'status');
     this.searchEl = create(toolbar, 'input', 'bases-search');
     this.searchEl.type = 'search';
-    this.searchEl.placeholder = 'In Ergebnissen suchen';
-    this.searchEl.setAttribute('aria-label', 'In Ergebnissen suchen');
+    this.searchEl.placeholder = t('bases.searchResults');
+    this.searchEl.setAttribute('aria-label', t('bases.searchResults'));
     this.searchEl.addEventListener('input', () => {
-      this.query = this.searchEl.value.trim().toLocaleLowerCase('de');
+      this.query = this.searchEl.value.trim().toLowerCase();
       this.rowLimit = ROW_PAGE;
       this.render();
     });
@@ -256,7 +257,7 @@ export class BaseViewer {
     sourceButton.type = 'button';
     sourceButton.addEventListener('click', () => this.toggleSource());
     sourceEl.spellcheck = false;
-    sourceEl.setAttribute('aria-label', 'Quelltext der Base (YAML)');
+    sourceEl.setAttribute('aria-label', t('bases.source'));
     sourceEl.addEventListener('input', () => {
       this.take(sourceEl.value);
       this.unsaved = true;
@@ -281,7 +282,7 @@ export class BaseViewer {
       this.unsaved = true;
       showNotice(
         this.containerEl.ownerDocument,
-        `Die Base ließ sich nicht speichern: ${messageOf(error)} Strg+S im Quelltext versucht es erneut.`,
+        t('bases.saveFailed', { reason: messageOf(error) }),
       );
     }
   }
@@ -351,16 +352,15 @@ export class BaseViewer {
       // Etwa YAML-Verweise (`*name`), in die sich nichts schreiben lässt.
       showNotice(
         this.containerEl.ownerDocument,
-        `Die Sortierung ließ sich nicht in die Datei schreiben: ${messageOf(error)} ` +
-          'Im Quelltext lässt sie sich von Hand setzen.',
+        t('bases.sortNotWritten', { reason: messageOf(error) }),
       );
       return;
     }
     this.apply(changed);
     if (before.length > 1) {
-      showNotice(this.containerEl.ownerDocument, 'Die mehrstufige Sortierung wurde ersetzt.', {
+      showNotice(this.containerEl.ownerDocument, t('bases.sortReplaced'), {
         action: {
-          label: 'Rückgängig',
+          label: t('common.undo'),
           run: () => {
             // Seither Geändertes bleibt stehen.
             if (this.text === changed) this.apply(previous);
@@ -412,7 +412,7 @@ export class BaseViewer {
         ?.focus();
     }
     if (this.sourceButton) {
-      const label = this.showingSource ? 'Ergebnisse' : 'Quelltext';
+      const label = this.showingSource ? t('bases.results') : t('table.source');
       const icon = this.options.renderer.icons?.createElement(
         document,
         this.showingSource ? 'table' : 'code-xml',
@@ -427,17 +427,12 @@ export class BaseViewer {
     const messages: [text: string, kind: string][] = [];
     const view = this.activeView();
     if (this.broken) {
-      const hint = this.options.save
-        ? 'Die Datei bleibt unverändert; berichtige sie im Quelltext.'
-        : 'Berichtige die Base an ihrer Quelle.';
-      messages.push([`Die Base lässt sich nicht auswerten. ${this.broken} ${hint}`, 'mod-error']);
+      const hint = this.options.save ? t('bases.fixInSource') : t('bases.fixAtOrigin');
+      messages.push([t('bases.broken', { reason: this.broken, hint }), 'mod-error']);
     } else {
-      if (this.indexing) messages.push(['Der Index wird noch aufgebaut …', 'mod-info']);
+      if (this.indexing) messages.push([t('bases.indexing'), 'mod-info']);
       if (view && view.type !== 'table') {
-        messages.push([
-          `Die Ansichtsart „${view.type}“ kann Mycel noch nicht; hier steht sie als Tabelle.`,
-          'mod-info',
-        ]);
+        messages.push([t('bases.unknownView', { type: view.type }), 'mod-info']);
       }
       for (const problem of this.result?.problems ?? []) messages.push([problem, 'mod-warning']);
     }
@@ -457,7 +452,7 @@ export class BaseViewer {
     const context = { env: this.options.env, icons: this.options.renderer.icons };
     return result.rows.filter((row) =>
       result.columns.some((column) =>
-        cellText(row, column, context).toLocaleLowerCase('de').includes(this.query),
+        cellText(row, column, context).toLowerCase().includes(this.query),
       ),
     );
   }
@@ -496,15 +491,14 @@ export class BaseViewer {
     if (rows.length === 0 && !groups) {
       const empty = document.createElement('div');
       empty.className = 'bases-empty';
-      empty.textContent =
-        this.query === '' ? 'Keine Datei passt zu den Filtern.' : 'Kein Ergebnis passt zur Suche.';
+      empty.textContent = this.query === '' ? t('bases.noFileMatches') : t('bases.noResultMatches');
       container.append(empty);
     }
     if (hidden > 0) {
       const more = document.createElement('button');
       more.type = 'button';
       more.className = 'bases-more';
-      more.textContent = `Weitere ${Math.min(hidden, ROW_PAGE)} von ${hidden} zeigen`;
+      more.textContent = t('bases.showMore', { next: Math.min(hidden, ROW_PAGE), hidden });
       container.append(more);
     }
     this.viewEl.replaceChildren(container);
@@ -526,10 +520,8 @@ function focusedControl(root: HTMLElement): string | null {
 }
 
 function countText(shown: number, result: BaseResult, searching: boolean): string {
-  const noun = (count: number) => (count === 1 ? 'Datei' : 'Dateien');
-  if (searching) return `${shown} von ${result.rows.length} ${noun(result.rows.length)}`;
-  if (result.rows.length < result.total) {
-    return `${result.rows.length} von ${result.total} ${noun(result.total)} (begrenzt)`;
-  }
-  return `${result.total} ${noun(result.total)}`;
+  const { rows, total } = result;
+  if (searching) return t('bases.filesOf', { shown, count: rows.length });
+  if (rows.length < total) return t('bases.filesLimited', { shown: rows.length, count: total });
+  return t('bases.files', { count: total });
 }

@@ -5,6 +5,7 @@ import {
   type Vault,
   type VaultFile,
 } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { Keymap } from '../keymap/keymap';
 import { ModalFrame } from '../modal/modal-frame';
 import { PromptModal, type PromptModalHost } from '../suggest/prompt-modal';
@@ -25,12 +26,12 @@ export class CanvasFilePrompt extends PromptModal<FileSuggestion> {
     private readonly onChoose: (file: VaultFile) => void,
   ) {
     super(host);
-    this.emptyStateText = 'Keine Datei gefunden.';
-    this.setPlaceholder('Datei für die Karte wählen …');
+    this.emptyStateText = t('canvas.noFileFound');
+    this.setPlaceholder(t('canvas.chooseFile'));
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Als Karte einfügen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('canvas.insertAsCard') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 
@@ -100,7 +101,7 @@ export function askForText(options: TextDialogOptions): Promise<string | null> {
     buttonsEl.className = 'modal-button-container';
     const cancel = document.createElement('button');
     cancel.type = 'button';
-    cancel.textContent = 'Abbrechen';
+    cancel.textContent = t('common.cancel');
     cancel.addEventListener('click', () => finish(null));
     const submit = document.createElement('button');
     submit.type = 'submit';

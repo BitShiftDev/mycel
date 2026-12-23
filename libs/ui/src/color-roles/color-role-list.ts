@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Ein Ausschnitt der CSSOM-Regeln, so viel wie die Suche nach Rollen braucht (und testbar ohne DOM). */
 export interface RuleLike {
   readonly selectorText?: string;
@@ -53,21 +55,21 @@ export function roleNamesFromSheets(
 }
 
 const GROUPS: readonly { id: string; title: string; prefixes: readonly string[] }[] = [
-  { id: 'background', title: 'Flächen', prefixes: ['--background-'] },
-  { id: 'text', title: 'Text', prefixes: ['--text-'] },
-  { id: 'interactive', title: 'Bedienelemente', prefixes: ['--interactive-'] },
+  { id: 'background', title: t('colorRoles.surfaces'), prefixes: ['--background-'] },
+  { id: 'text', title: t('colorRoles.text'), prefixes: ['--text-'] },
+  { id: 'interactive', title: t('colorRoles.controls'), prefixes: ['--interactive-'] },
   {
     id: 'editor',
-    title: 'Editor und Code',
+    title: t('colorRoles.editorAndCode'),
     prefixes: ['--code-', '--tag-', '--callout-', '--link-'],
   },
   {
     id: 'views',
-    title: 'Ansichten',
+    title: t('colorRoles.views'),
     prefixes: ['--graph-', '--canvas-', '--pdf-', '--scrollbar-', '--bases-'],
   },
-  { id: 'mycel', title: 'Eigene Rollen (Mycel)', prefixes: ['--mycel-'] },
-  { id: 'palette', title: 'Basispalette', prefixes: ['--color-'] },
+  { id: 'mycel', title: t('colorRoles.own'), prefixes: ['--mycel-'] },
+  { id: 'palette', title: t('colorRoles.palette'), prefixes: ['--color-'] },
 ];
 
 /**
@@ -91,7 +93,7 @@ export function groupColorRoles(names: readonly string[]): ColorRoleGroup[] {
     const roles = groups.get(group.id);
     return roles ? [{ id: group.id, title: group.title, roles }] : [];
   });
-  if (other.length > 0) result.push({ id: 'other', title: 'Weitere', roles: other });
+  if (other.length > 0) result.push({ id: 'other', title: t('colorRoles.other'), roles: other });
   return result;
 }
 

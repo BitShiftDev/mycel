@@ -9,7 +9,7 @@
   ></canvas>
 
   @if (!available) {
-    <div class="graph-empty-state">Der Graph steht erst in der Desktop-App zur Verfügung.</div>
+    <div class="graph-empty-state">{{ t('graph.desktopOnly') }}</div>
   } @else if (renderError(); as message) {
     <div class="graph-empty-state graph-error" role="alert">
       @if (errorPose(); as pose) {
@@ -30,40 +30,40 @@
     <button
       type="button"
       class="clickable-icon"
-      aria-label="Alles einpassen (0)"
-      title="Alles einpassen (0)"
+      [attr.aria-label]="t('graph.fit')"
+      [attr.title]="t('graph.fit')"
       (click)="fit()"
       [myIcon]="'scan'"
     ></button>
     <button
       type="button"
       class="clickable-icon"
-      aria-label="Vergrößern (+)"
-      title="Vergrößern (+)"
+      [attr.aria-label]="t('canvas.zoomIn')"
+      [attr.title]="t('canvas.zoomIn')"
       (click)="zoom(1.25)"
       [myIcon]="'plus'"
     ></button>
     <button
       type="button"
       class="clickable-icon"
-      aria-label="Verkleinern (−)"
-      title="Verkleinern (−)"
+      [attr.aria-label]="t('canvas.zoomOut')"
+      [attr.title]="t('canvas.zoomOut')"
       (click)="zoom(0.8)"
       [myIcon]="'minus'"
     ></button>
     <button
       type="button"
       class="clickable-icon"
-      aria-label="Neu anordnen"
-      title="Neu anordnen"
+      [attr.aria-label]="t('graph.rearrange')"
+      [attr.title]="t('graph.rearrange')"
       (click)="reheat()"
       [myIcon]="'refresh-cw'"
     ></button>
     <button
       type="button"
       class="clickable-icon"
-      aria-label="Steuerung"
-      title="Steuerung"
+      [attr.aria-label]="t('graph.controls')"
+      [attr.title]="t('graph.controls')"
       aria-controls="graph-controls"
       [class.is-active]="controlsOpen()"
       [attr.aria-expanded]="controlsOpen()"
@@ -75,7 +75,7 @@
   <div class="graph-status" aria-live="polite">
     {{ summary() }}
     @if (running()) {
-      <span class="graph-status-running">· ordnet an …</span>
+      <span class="graph-status-running">{{ t('graph.arranging') }}</span>
     }
   </div>
 </div>
@@ -91,7 +91,7 @@
         (click)="toggleSection('collapse-filter')"
       >
         <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
-        Filter
+        {{ t('graph.filter') }}
       </button>
       @if (!o['collapse-filter']) {
         <div class="graph-control-section-body">
@@ -99,8 +99,8 @@
             <input
               type="search"
               spellcheck="false"
-              placeholder="Notizen suchen …"
-              aria-label="Graph nach Suchabfrage filtern"
+              [attr.placeholder]="t('graph.searchNotes')"
+              [attr.aria-label]="t('graph.filterByQuery')"
               [value]="o.search"
               (input)="setSearch($event)"
             />
@@ -108,7 +108,7 @@
               <button
                 type="button"
                 class="search-input-clear-button clickable-icon"
-                aria-label="Filter leeren"
+                [attr.aria-label]="t('graph.clearFilter')"
                 (click)="clearSearch()"
                 [myIcon]="'x'"
               ></button>
@@ -156,7 +156,7 @@
         (click)="toggleSection('collapse-color-groups')"
       >
         <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
-        Farbgruppen
+        {{ t('graph.colorGroups') }}
       </button>
       @if (!o['collapse-color-groups']) {
         <div class="graph-control-section-body">
@@ -169,7 +169,7 @@
               <input
                 type="color"
                 class="graph-color-group-swatch"
-                [attr.aria-label]="'Farbe der Gruppe ' + (i + 1)"
+                [attr.aria-label]="t('graph.groupColor', { number: i + 1 })"
                 [value]="colorToHex(group.color)"
                 (input)="setGroupColor(i, $event)"
               />
@@ -177,8 +177,8 @@
                 <input
                   type="search"
                   spellcheck="false"
-                  placeholder="Suchabfrage, etwa tag:#idee"
-                  [attr.aria-label]="'Abfrage der Gruppe ' + (i + 1)"
+                  [attr.placeholder]="t('graph.queryExample')"
+                  [attr.aria-label]="t('graph.groupQuery', { number: i + 1 })"
                   [value]="group.query"
                   (input)="setGroupQuery(i, $event)"
                 />
@@ -193,7 +193,7 @@
               <button
                 type="button"
                 class="clickable-icon"
-                [attr.aria-label]="'Gruppe ' + (i + 1) + ' nach oben'"
+                [attr.aria-label]="t('graph.groupUp', { number: i + 1 })"
                 [disabled]="first"
                 (click)="moveGroup(i, -1)"
                 [myIcon]="'chevron-up'"
@@ -201,7 +201,7 @@
               <button
                 type="button"
                 class="clickable-icon"
-                [attr.aria-label]="'Gruppe ' + (i + 1) + ' nach unten'"
+                [attr.aria-label]="t('graph.groupDown', { number: i + 1 })"
                 [disabled]="last"
                 (click)="moveGroup(i, 1)"
                 [myIcon]="'chevron-down'"
@@ -209,19 +209,18 @@
               <button
                 type="button"
                 class="clickable-icon"
-                [attr.aria-label]="'Gruppe ' + (i + 1) + ' entfernen'"
+                [attr.aria-label]="t('graph.removeGroup', { number: i + 1 })"
                 (click)="removeGroup(i)"
                 [myIcon]="'x'"
               ></button>
             </div>
           } @empty {
             <p class="graph-control-hint">
-              Notizen, die zu einer Abfrage passen, bekommen eine eigene Farbe. Die erste passende
-              Gruppe gewinnt.
+              {{ t('graph.groupsHint') }}
             </p>
           }
           <button type="button" class="mod-cta graph-control-button" (click)="addGroup()">
-            Neue Farbgruppe
+            {{ t('graph.newGroup') }}
           </button>
         </div>
       }
@@ -235,7 +234,7 @@
         (click)="toggleSection('collapse-display')"
       >
         <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
-        Darstellung
+        {{ t('graph.display') }}
       </button>
       @if (!o['collapse-display']) {
         <div class="graph-control-section-body">
@@ -261,7 +260,7 @@
         (click)="toggleSection('collapse-forces')"
       >
         <span class="graph-control-section-icon" [myIcon]="'right-triangle'"></span>
-        Kräfte
+        {{ t('graph.forces') }}
       </button>
       @if (!o['collapse-forces']) {
         <div class="graph-control-section-body">
@@ -275,7 +274,7 @@
     </section>
 
     <button type="button" class="graph-control-button" (click)="resetDisplay()">
-      Darstellung und Kräfte zurücksetzen
+      {{ t('graph.reset') }}
     </button>
   </div>
 }

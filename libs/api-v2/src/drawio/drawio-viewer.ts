@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 import { clampScale, nextZoomStep } from '../pdf/pdf-layout';
 import { readDrawio, type DrawioPage } from './drawio-file';
@@ -51,18 +52,18 @@ export class DrawioViewer {
     this.containerEl = create('div', 'pdf-container drawio-container');
     const toolbar = create('div', 'pdf-toolbar');
     toolbar.setAttribute('role', 'toolbar');
-    toolbar.setAttribute('aria-label', 'Diagramm-Werkzeuge');
+    toolbar.setAttribute('aria-label', t('drawio.tools'));
     this.pageSelect = create('select', 'dropdown pdf-zoom');
-    this.pageSelect.setAttribute('aria-label', 'Seite');
+    this.pageSelect.setAttribute('aria-label', t('pdf.page'));
     this.pageSelect.addEventListener('change', () => this.showPage(this.pageSelect.value));
     this.zoomLabel = create('span', 'pdf-page-count');
     toolbar.append(
       this.pageSelect,
       create('div', 'pdf-toolbar-spacer'),
-      this.button('zoom-out', 'Verkleinern', () => this.zoomBy(-1)),
+      this.button('zoom-out', t('menu.zoomOut'), () => this.zoomBy(-1)),
       this.zoomLabel,
-      this.button('zoom-in', 'Vergrößern', () => this.zoomBy(1)),
-      this.button('maximize', 'Auf Breite einpassen', () => this.setZoom('fit')),
+      this.button('zoom-in', t('menu.zoomIn'), () => this.zoomBy(1)),
+      this.button('maximize', t('drawio.fitWidth'), () => this.setZoom('fit')),
     );
     const { open } = options;
     if (open) toolbar.append(this.button('external-link', open.label, open.run));
@@ -70,7 +71,7 @@ export class DrawioViewer {
     this.scrollEl = create('div', 'drawio-scroll');
     this.scrollEl.tabIndex = 0;
     this.scrollEl.setAttribute('role', 'region');
-    this.scrollEl.setAttribute('aria-label', `Diagramm ${options.name()}`);
+    this.scrollEl.setAttribute('aria-label', t('drawio.diagramNamed', { name: options.name() }));
     this.statusEl = create('p', 'drawio-status');
     this.statusEl.hidden = true;
     this.containerEl.append(toolbar, this.statusEl, this.scrollEl);
@@ -128,8 +129,7 @@ export class DrawioViewer {
     const { unknownShapes } = this.drawing;
     this.statusEl.classList.remove('mod-error');
     this.statusEl.hidden = unknownShapes.length === 0;
-    this.statusEl.textContent =
-      'Einige Formen kennt Mycel nicht und zeigt sie als Rechteck: ' + unknownShapes.join(', ');
+    this.statusEl.textContent = t('drawio.unknownShapes', { shapes: unknownShapes.join(', ') });
     this.refresh();
   }
 
@@ -155,7 +155,7 @@ export class DrawioViewer {
     this.statusEl.hidden = false;
     this.statusEl.classList.add('mod-error');
     const reason = error instanceof Error ? error.message : String(error);
-    this.statusEl.textContent = `„${this.options.name()}“ ließ sich nicht anzeigen. ${reason}`;
+    this.statusEl.textContent = t('common.showFailed', { name: this.options.name(), reason });
     this.refresh();
   }
 
@@ -175,7 +175,9 @@ export class DrawioViewer {
     this.pageSelect.hidden = this.pages.length < 2;
     for (const control of this.controls) control.disabled = drawing === null;
     this.zoomLabel.textContent =
-      currentZoom === 'fit' ? 'Eingepasst' : `${Math.round(currentZoom * 100)} %`;
+      currentZoom === 'fit'
+        ? t('drawio.fitted')
+        : t('common.percent', { value: Math.round(currentZoom * 100) });
     if (!drawing) return;
     const { style } = drawing.svg;
     style.width = `${drawing.width * (currentZoom === 'fit' ? 1 : currentZoom)}px`;

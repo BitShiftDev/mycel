@@ -1,9 +1,10 @@
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 import { parseZoom, type PdfZoom } from './pdf-layout';
 
 const ZOOM_CHOICES: readonly (readonly [value: PdfZoom, label: string])[] = [
-  ['page-width', 'Seitenbreite'],
-  ['page-fit', 'Ganze Seite'],
+  ['page-width', t('pdf.pageWidth')],
+  ['page-fit', t('pdf.wholePage')],
   ...[0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((scale) => [scale, percent(scale)] as const),
 ];
 
@@ -51,16 +52,16 @@ export class PdfToolbar {
     this.el = document.createElement('div');
     this.el.className = 'pdf-toolbar';
     this.el.setAttribute('role', 'toolbar');
-    this.el.setAttribute('aria-label', 'PDF-Werkzeuge');
+    this.el.setAttribute('aria-label', t('pdf.tools'));
 
-    this.previousButton = this.button('chevron-left', '‹', 'Vorherige Seite', () =>
+    this.previousButton = this.button('chevron-left', '‹', t('commands.pdfPreviousPage'), () =>
       actions.previousPage(),
     );
     this.pageInput = document.createElement('input');
     this.pageInput.type = 'text';
     this.pageInput.inputMode = 'numeric';
     this.pageInput.className = 'pdf-page-input';
-    this.pageInput.setAttribute('aria-label', 'Seite');
+    this.pageInput.setAttribute('aria-label', t('pdf.page'));
     this.pageInput.addEventListener('focus', () => this.pageInput.select());
     this.pageInput.addEventListener('input', () => (this.typing = true));
     this.pageInput.addEventListener('blur', () => (this.typing = false));
@@ -73,15 +74,17 @@ export class PdfToolbar {
     this.controls.push(this.pageInput);
     this.countEl = document.createElement('span');
     this.countEl.className = 'pdf-page-count';
-    this.nextButton = this.button('chevron-right', '›', 'Nächste Seite', () => actions.nextPage());
+    this.nextButton = this.button('chevron-right', '›', t('commands.pdfNextPage'), () =>
+      actions.nextPage(),
+    );
 
     const spacer = document.createElement('div');
     spacer.className = 'pdf-toolbar-spacer';
 
-    const zoomOut = this.button('zoom-out', '−', 'Verkleinern', () => actions.zoomOut());
+    const zoomOut = this.button('zoom-out', '−', t('menu.zoomOut'), () => actions.zoomOut());
     this.zoomSelect = document.createElement('select');
     this.zoomSelect.className = 'dropdown pdf-zoom';
-    this.zoomSelect.setAttribute('aria-label', 'Zoom');
+    this.zoomSelect.setAttribute('aria-label', t('menu.zoom'));
     for (const [value, label] of ZOOM_CHOICES) this.zoomSelect.append(this.option(value, label));
     this.customOption = this.option(1, '');
     this.customOption.hidden = true;
@@ -92,7 +95,7 @@ export class PdfToolbar {
       if (zoom !== null) actions.setZoom(zoom);
     });
     this.controls.push(this.zoomSelect);
-    const zoomIn = this.button('zoom-in', '+', 'Vergrößern', () => actions.zoomIn());
+    const zoomIn = this.button('zoom-in', '+', t('menu.zoomIn'), () => actions.zoomIn());
 
     this.el.append(
       this.previousButton,
@@ -105,10 +108,10 @@ export class PdfToolbar {
       zoomIn,
     );
     if (actions.copyLink) {
-      this.el.append(this.button('link', '🔗', 'Link zur Seite kopieren', actions.copyLink));
+      this.el.append(this.button('link', '🔗', t('commands.pdfCopyLink'), actions.copyLink));
     }
     if (actions.openInTab) {
-      this.el.append(this.button('arrow-up-right', '↗', 'In neuem Tab öffnen', actions.openInTab));
+      this.el.append(this.button('arrow-up-right', '↗', t('menu.openInNewTab'), actions.openInTab));
     }
   }
 
@@ -119,7 +122,7 @@ export class PdfToolbar {
     this.previousButton.disabled = !loaded || state.page <= 1;
     this.nextButton.disabled = !loaded || state.page >= state.pageCount;
     if (!this.typing) this.pageInput.value = loaded ? String(state.page) : '';
-    this.countEl.textContent = loaded ? `von ${state.pageCount}` : '';
+    this.countEl.textContent = loaded ? t('pdf.ofPages', { count: state.pageCount }) : '';
     const value = String(state.zoom);
     const listed = ZOOM_CHOICES.some(([choice]) => String(choice) === value);
     this.customOption.hidden = listed;
@@ -158,5 +161,5 @@ export class PdfToolbar {
 }
 
 function percent(scale: number): string {
-  return `${Math.round(scale * 100)} %`;
+  return t('common.percent', { value: Math.round(scale * 100) });
 }

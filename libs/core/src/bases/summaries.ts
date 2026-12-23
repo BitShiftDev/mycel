@@ -1,4 +1,5 @@
 /** Die eingebauten Zusammenfassungen aus der öffentlichen Hilfe zu Bases (Bauplan 5, P5). */
+import { t } from '@mycel/i18n';
 import { BasesDate, dateDifference } from './dates';
 import { uniqueValues } from './functions';
 import { isEmptyValue, type BasesEnvironment, type BasesValue } from './values';
@@ -52,28 +53,32 @@ const BUILTIN: Readonly<Record<string, Summary>> = {
     ).length,
 };
 
-const LABELS: Readonly<Record<string, string>> = {
-  Average: 'Mittelwert',
-  Min: 'Minimum',
-  Max: 'Maximum',
-  Sum: 'Summe',
-  Median: 'Median',
-  Stddev: 'Standardabweichung',
-  Range: 'Spanne',
-  Earliest: 'Frühestes',
-  Latest: 'Spätestes',
-  Checked: 'Angehakt',
-  Unchecked: 'Nicht angehakt',
-  Empty: 'Leer',
-  Filled: 'Ausgefüllt',
-  Unique: 'Verschiedene',
-};
+const LABELS = {
+  Average: 'bases.average',
+  Min: 'bases.min',
+  Max: 'bases.max',
+  Sum: 'bases.sum',
+  Median: 'bases.median',
+  Stddev: 'bases.stddev',
+  Range: 'bases.range',
+  Earliest: 'bases.earliest',
+  Latest: 'bases.latest',
+  Checked: 'bases.checked',
+  Unchecked: 'bases.unchecked',
+  Empty: 'bases.empty',
+  Filled: 'bases.filled',
+  Unique: 'bases.unique',
+} as const;
+
+function hasLabel(name: string): name is keyof typeof LABELS {
+  return Object.hasOwn(LABELS, name);
+}
 
 export function builtinSummary(name: string): Summary | null {
   return Object.hasOwn(BUILTIN, name) ? BUILTIN[name]! : null;
 }
 
-/** Deutsche Bezeichnung einer eingebauten Zusammenfassung, sonst der Name selbst. */
+/** Bezeichnung einer eingebauten Zusammenfassung, sonst der Name selbst. */
 export function summaryLabel(name: string): string {
-  return Object.hasOwn(LABELS, name) ? LABELS[name]! : name;
+  return hasLabel(name) ? t(LABELS[name]) : name;
 }

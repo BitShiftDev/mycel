@@ -1,4 +1,5 @@
 import { GRAPH_NUMBER_RANGES, type GraphColor, type LocalGraphOptions } from '@mycel/core';
+import { formatNumber, t } from '@mycel/i18n';
 
 /**
  * Aufbau der Steuerung der Graph-Ansicht als Daten, damit das Template nur Listen zeigt. Texte und
@@ -32,52 +33,55 @@ function slider(key: NumberKey, label: string, format: (value: number) => string
   return { key, label, format, ...GRAPH_NUMBER_RANGES[key] };
 }
 
-const decimal = new Intl.NumberFormat('de', { maximumFractionDigits: 2 });
-const asFactor = (value: number) => `${decimal.format(value)}×`;
-const asNumber = (value: number) => decimal.format(value);
+const asNumber = (value: number) => formatNumber(value, { maximumFractionDigits: 2 });
+const asFactor = (value: number) => `${asNumber(value)}×`;
 
 export const FILTER_TOGGLES: readonly ToggleControl[] = [
-  { key: 'showTags', label: 'Tags', description: 'Tags als eigene Knoten' },
-  { key: 'showAttachments', label: 'Anhänge', description: 'Bilder, PDFs und andere Dateien' },
+  { key: 'showTags', label: t('properties.tags'), description: t('graph.tagsHint') },
+  {
+    key: 'showAttachments',
+    label: t('graph.attachments'),
+    description: t('graph.attachmentsHint'),
+  },
   {
     key: 'hideUnresolved',
-    label: 'Nur vorhandene Notizen',
-    description: 'Links auf noch nicht angelegte Notizen ausblenden',
+    label: t('graph.onlyExisting'),
+    description: t('graph.onlyExistingHint'),
   },
-  { key: 'showOrphans', label: 'Notizen ohne Links' },
+  { key: 'showOrphans', label: t('graph.orphans') },
 ];
 
 export const LOCAL_TOGGLES: readonly ToggleControl[] = [
-  { key: 'localForelinks', label: 'Ausgehende Links' },
-  { key: 'localBacklinks', label: 'Eingehende Links' },
+  { key: 'localForelinks', label: t('views.outgoingLinks') },
+  { key: 'localBacklinks', label: t('graph.incomingLinks') },
   {
     key: 'localInterlinks',
-    label: 'Links zwischen Nachbarn',
-    description: 'Auch Verbindungen, die nicht über die aktive Notiz laufen',
+    label: t('graph.neighborLinks'),
+    description: t('graph.neighborLinksHint'),
   },
 ];
 
-export const LOCAL_DEPTH = slider('localJumps', 'Tiefe', (value) =>
-  value === 1 ? '1 Schritt' : `${value} Schritte`,
+export const LOCAL_DEPTH = slider('localJumps', t('graph.depth'), (value) =>
+  t('graph.steps', { count: value }),
 );
 
 export const DISPLAY_TOGGLES: readonly ToggleControl[] = [
-  { key: 'showArrow', label: 'Pfeile', description: 'Richtung der Links zeigen' },
+  { key: 'showArrow', label: t('graph.arrows'), description: t('graph.arrowsHint') },
 ];
 
 export const DISPLAY_SLIDERS: readonly SliderControl[] = [
-  slider('textFadeMultiplier', 'Namen ab Zoomstufe', (value) =>
-    value < 0 ? 'früher' : value > 0 ? 'später' : 'normal',
+  slider('textFadeMultiplier', t('graph.namesFromZoom'), (value) =>
+    value < 0 ? t('graph.earlier') : value > 0 ? t('graph.later') : t('graph.normal'),
   ),
-  slider('nodeSizeMultiplier', 'Knotengröße', asFactor),
-  slider('lineSizeMultiplier', 'Linienstärke', asFactor),
+  slider('nodeSizeMultiplier', t('graph.nodeSize'), asFactor),
+  slider('lineSizeMultiplier', t('graph.lineSize'), asFactor),
 ];
 
 export const FORCE_SLIDERS: readonly SliderControl[] = [
-  slider('centerStrength', 'Zug zur Mitte', asNumber),
-  slider('repelStrength', 'Abstoßung', asNumber),
-  slider('linkStrength', 'Zug entlang der Links', asNumber),
-  slider('linkDistance', 'Linklänge', asNumber),
+  slider('centerStrength', t('graph.centerForce'), asNumber),
+  slider('repelStrength', t('graph.repelForce'), asNumber),
+  slider('linkStrength', t('graph.linkForce'), asNumber),
+  slider('linkDistance', t('graph.linkDistance'), asNumber),
 ];
 
 export type SectionKey =

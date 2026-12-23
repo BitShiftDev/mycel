@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { PdfQuote } from './pdf-quote';
 
@@ -22,10 +23,10 @@ export class PdfQuoteButton {
     this.el.type = 'button';
     this.el.className = 'pdf-quote-button';
     this.el.hidden = true;
-    this.el.title = 'Als Zitat mit Seitenzahl in die Notiz daneben einfügen';
+    this.el.title = t('pdf.quoteHint');
     const icon = icons?.createElement(this.document, 'quote');
     if (icon) this.el.append(icon);
-    this.el.append('Zitieren');
+    this.el.append(t('pdf.quote'));
     // Sonst nähme der Klick die Markierung weg, bevor sie gelesen ist.
     this.el.addEventListener('pointerdown', (event) => event.preventDefault());
     this.el.addEventListener('mousedown', (event) => event.preventDefault());

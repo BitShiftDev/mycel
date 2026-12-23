@@ -20,4 +20,7 @@ export const common: TranslationOf<typeof de>['common'] = {
   noMatches: 'No matches.',
   undo: 'Undo',
   quoted: '“{{name}}”',
+  percent: '{{value}}%',
+  missing: '“{{name}}” does not exist (anymore).',
+  showFailed: '“{{name}}” could not be displayed. {{reason}}',
 };

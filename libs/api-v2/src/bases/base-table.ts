@@ -10,6 +10,7 @@ import {
   type BaseSort,
   type BaseSummaryResult,
 } from '@mycel/core/bases';
+import { t } from '@mycel/i18n';
 import { fileLink, fileTitle, renderValue, type CellContext } from './base-cell';
 
 export interface BaseTableOptions extends CellContext {
@@ -70,10 +71,10 @@ function headerCell(document: Document, column: string, options: BaseTableOption
   }
   button.title =
     sort?.direction === 'ASC'
-      ? `${label}: absteigend sortieren`
+      ? t('bases.sortDescending', { column: label })
       : sort
-        ? `${label}: Sortierung aufheben`
-        : `Nach ${label} sortieren`;
+        ? t('bases.removeSort', { column: label })
+        : t('bases.sortBy', { column: label });
   cell.append(button);
   return cell;
 }
@@ -141,7 +142,9 @@ function groupHeading(
   if (icon) button.append(icon);
   const label = propertyLabel(options.base, options.groupBy!.property);
   const text =
-    group.key === null ? `Ohne ${label}` : `${label}: ${valueToText(group.key, options.env)}`;
+    group.key === null
+      ? t('bases.without', { column: label })
+      : `${label}: ${valueToText(group.key, options.env)}`;
   button.append(
     element(document, 'span', 'bases-group-name', text),
     element(document, 'span', 'bases-group-count', String(count)),

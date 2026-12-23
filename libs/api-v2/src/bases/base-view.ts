@@ -1,5 +1,6 @@
 import { keepMine, VaultFile, type VaultEvent } from '@mycel/core';
 import type { BasesEnvironment } from '@mycel/core/bases';
+import { t } from '@mycel/i18n';
 import type { HoverParent, PopoverHandle } from '../hover/hover-links';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { BaseView } from '../views/view';
@@ -81,7 +82,7 @@ export class BaseFileView extends BaseView implements HoverParent {
     this.requestedView = view;
     this.updateHeader();
     if (!file) {
-      this.showEmpty(typeof path === 'string' ? `„${path}“ gibt es nicht (mehr).` : null);
+      this.showEmpty(typeof path === 'string' ? t('common.missing', { name: path }) : null);
       return;
     }
     this.current = this.createViewer?.() ?? null;
@@ -143,7 +144,7 @@ export class BaseFileView extends BaseView implements HoverParent {
       console.error(`„${file.path}“ ließ sich nicht lesen:`, error);
       const detail = error instanceof Error ? error.message : String(error);
       await this.clear();
-      this.showEmpty(`„${file.name}“ ließ sich nicht lesen: ${detail}`);
+      this.showEmpty(t('bases.unreadable', { name: file.name, reason: detail }));
     }
   }
 
@@ -158,7 +159,7 @@ export class BaseFileView extends BaseView implements HoverParent {
   private showEmpty(reason: string | null): void {
     const el = this.contentEl.ownerDocument.createElement('div');
     el.className = 'bases-empty';
-    el.textContent = reason ?? 'Keine Base geöffnet.';
+    el.textContent = reason ?? t('bases.notOpen');
     this.contentEl.append(el);
   }
 

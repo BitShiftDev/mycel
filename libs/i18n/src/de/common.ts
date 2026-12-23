@@ -18,4 +18,7 @@ export const common = {
   noMatches: 'Keine Treffer.',
   undo: 'Rückgängig',
   quoted: '„{{name}}“',
+  percent: '{{value}} %',
+  missing: '„{{name}}“ gibt es nicht (mehr).',
+  showFailed: '„{{name}}“ ließ sich nicht anzeigen. {{reason}}',
 } as const;

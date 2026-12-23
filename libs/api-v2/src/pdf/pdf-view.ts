@@ -1,4 +1,5 @@
 import { VaultFile, type MetadataCache, type Vault, type VaultEvent } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { ExternalLibraries } from '../libraries/external-libraries';
 import type { IconRegistry } from '../icons/icon-registry';
 import { BaseView } from '../views/view';
@@ -84,7 +85,7 @@ export class PdfView extends BaseView {
     this.currentFile = file;
     this.updateHeader();
     if (!file) {
-      this.showEmpty(typeof path === 'string' ? `„${path}“ gibt es nicht (mehr).` : null);
+      this.showEmpty(typeof path === 'string' ? t('common.missing', { name: path }) : null);
       return;
     }
     this.current = this.createViewer?.(page, zoom) ?? null;
@@ -119,7 +120,7 @@ export class PdfView extends BaseView {
         zoom,
         read: () => {
           const file = this.currentFile;
-          if (!file) return Promise.reject(new Error('Es ist keine Datei geöffnet.'));
+          if (!file) return Promise.reject(new Error(t('pdf.noFile')));
           return vault.readBinary(file);
         },
         name: () => this.currentFile?.name ?? 'PDF',
@@ -158,7 +159,7 @@ export class PdfView extends BaseView {
   private showEmpty(reason: string | null): void {
     const el = this.contentEl.ownerDocument.createElement('div');
     el.className = 'pdf-status';
-    el.textContent = reason ?? 'Keine PDF-Datei geöffnet.';
+    el.textContent = reason ?? t('pdf.notOpen');
     this.contentEl.append(el);
   }
 

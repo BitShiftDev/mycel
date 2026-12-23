@@ -1,0 +1,20 @@
+/** Vorschauseite der Farbrollen. */
+export const colorRoles = {
+  hint: 'Alle Rollen, die Themes und Snippets überschreiben können, mit dem Wert, den sie gerade haben. Wechsle zwischen hell und dunkel oder lade ein Theme, die Seite folgt sofort.',
+  filterPlaceholder: 'Rolle oder Wert filtern',
+  filter: 'Rollen filtern',
+  count_one: '{{count, number}} Rolle',
+  count_other: '{{count, number}} Rollen',
+  legibility: 'Lesbarkeit',
+  textOnSurfaces: 'Text auf den Hauptflächen',
+  onSurface: 'auf {{surface}}',
+  noneMatching: 'Keine Rolle passt zu „{{filter}}“.',
+  surfaces: 'Flächen',
+  text: 'Text',
+  controls: 'Bedienelemente',
+  editorAndCode: 'Editor und Code',
+  views: 'Ansichten',
+  own: 'Eigene Rollen (Mycel)',
+  palette: 'Basispalette',
+  other: 'Weitere',
+} as const;

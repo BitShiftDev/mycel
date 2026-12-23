@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /** Meldungen über dem Dokument: Laden, Fehler mit nächstem Schritt und Passwortabfrage. */
 export class PdfStatus {
   readonly el: HTMLElement;
@@ -22,7 +24,7 @@ export class PdfStatus {
   error(text: string, retry: () => void): void {
     const button = this.document.createElement('button');
     button.type = 'button';
-    button.textContent = 'Erneut versuchen';
+    button.textContent = t('common.retry');
     button.addEventListener('click', retry);
     this.show(this.paragraph(text), button);
     this.el.classList.add('mod-error');
@@ -32,9 +34,7 @@ export class PdfStatus {
     const form = this.document.createElement('form');
     form.className = 'pdf-password';
     const label = this.document.createElement('label');
-    label.textContent = wrong
-      ? 'Das Passwort stimmt nicht. Bitte erneut versuchen:'
-      : 'Diese Datei ist mit einem Passwort geschützt:';
+    label.textContent = wrong ? t('pdf.wrongPassword') : t('pdf.askPassword');
     const input = this.document.createElement('input');
     input.type = 'password';
     input.autocomplete = 'off';
@@ -42,11 +42,11 @@ export class PdfStatus {
     const button = this.document.createElement('button');
     button.type = 'submit';
     button.className = 'mod-cta';
-    button.textContent = 'Öffnen';
+    button.textContent = t('common.open');
     form.append(label, button);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      this.message('PDF wird geladen …');
+      this.message(t('pdf.loading'));
       submit(input.value);
     });
     this.show(form);

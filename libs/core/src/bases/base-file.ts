@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 /**
  * Aufbau einer `.base`-Datei, wie `BasesConfigFile` in `obsidian.d.ts` und die öffentliche Hilfe
  * zur Bases-Syntax ihn beschreiben (Bauplan 5, P5). Das YAML liest der Aufrufer; hier wird das
@@ -75,20 +77,24 @@ export function propertyReference(id: string): string {
   return `${type}.${name}`;
 }
 
-const FILE_LABELS: Readonly<Record<string, string>> = {
-  name: 'Name',
-  basename: 'Name ohne Endung',
-  path: 'Pfad',
-  folder: 'Ordner',
-  ext: 'Endung',
-  size: 'Größe',
-  ctime: 'Erstellt',
-  mtime: 'Geändert',
-  tags: 'Tags',
-  links: 'Links',
-  embeds: 'Einbettungen',
-  backlinks: 'Backlinks',
-};
+const FILE_LABELS = {
+  name: 'bases.fileName',
+  basename: 'bases.fileBasename',
+  path: 'bases.filePath',
+  folder: 'bases.fileFolder',
+  ext: 'bases.fileExtension',
+  size: 'bases.fileSize',
+  ctime: 'bases.fileCreated',
+  mtime: 'bases.fileModified',
+  tags: 'bases.fileTags',
+  links: 'bases.fileLinks',
+  embeds: 'bases.fileEmbeds',
+  backlinks: 'bases.fileBacklinks',
+} as const;
+
+function isFileLabel(name: string): name is keyof typeof FILE_LABELS {
+  return Object.hasOwn(FILE_LABELS, name);
+}
 
 /** Überschrift einer Spalte: aus `properties.<id>.displayName`, sonst aus dem Namen. */
 export function propertyLabel(base: BaseDefinition, id: string): string {
@@ -97,7 +103,7 @@ export function propertyLabel(base: BaseDefinition, id: string): string {
     base.displayNames.get(`${type}.${name}`) ??
     (type === 'note' ? base.displayNames.get(name) : undefined);
   if (own !== undefined) return own;
-  return type === 'file' && Object.hasOwn(FILE_LABELS, name) ? FILE_LABELS[name]! : name;
+  return type === 'file' && isFileLabel(name) ? t(FILE_LABELS[name]) : name;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,13 +112,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function recordOf(value: unknown, where: string): Record<string, unknown> {
   if (value === null || value === undefined) return {};
-  if (!isRecord(value)) throw new BaseFormatError(`„${where}“ muss eine Zuordnung sein.`);
+  if (!isRecord(value)) throw new BaseFormatError(t('baseErrors.notAMap', { where }));
   return value;
 }
 
 function listOf(value: unknown, where: string): unknown[] {
   if (value === null || value === undefined) return [];
-  if (!Array.isArray(value)) throw new BaseFormatError(`„${where}“ muss eine Liste sein.`);
+  if (!Array.isArray(value)) throw new BaseFormatError(t('baseErrors.notAList', { where }));
   return value;
 }
 
@@ -120,7 +126,7 @@ function textMap(value: unknown, where: string): Map<string, string> {
   return new Map(
     Object.entries(recordOf(value, where)).map(([key, text]) => {
       if (typeof text !== 'string' && typeof text !== 'number' && typeof text !== 'boolean') {
-        throw new BaseFormatError(`„${where}.${key}“ muss ein Text sein.`);
+        throw new BaseFormatError(t('baseErrors.notAText', { where: `${where}.${key}` }));
       }
       return [key, String(text)];
     }),
@@ -142,9 +148,7 @@ function filterOf(value: unknown, where: string): BaseFilter | null {
       return { [key]: items } as unknown as BaseFilter;
     }
   }
-  throw new BaseFormatError(
-    `„${where}“ muss ein Ausdruck sein oder genau eines von „and“, „or“ oder „not“ enthalten.`,
-  );
+  throw new BaseFormatError(t('baseErrors.invalidFilter', { where }));
 }
 
 function sortOf(value: unknown, where: string): BaseSort | null {
@@ -172,7 +176,9 @@ function viewOf(value: unknown, index: number): BaseViewDefinition {
   return {
     type,
     name:
-      typeof name === 'string' || typeof name === 'number' ? String(name) : `Ansicht ${index + 1}`,
+      typeof name === 'string' || typeof name === 'number'
+        ? String(name)
+        : t('bases.viewNumbered', { number: index + 1 }),
     filters: filterOf(record['filters'], `${where}.filters`),
     order: order.length > 0 ? order : ['file.name'],
     sort: listOf(record['sort'], `${where}.sort`).flatMap((item) => {
@@ -214,7 +220,7 @@ export function parseBaseDefinition(data: unknown): BaseDefinition {
     formulas: textMap(record['formulas'], 'formulas'),
     summaries: textMap(record['summaries'], 'summaries'),
     displayNames,
-    views: views.length > 0 ? views : [viewOf({ type: 'table', name: 'Tabelle' }, 0)],
+    views: views.length > 0 ? views : [viewOf({ type: 'table', name: t('bases.table') }, 0)],
     implicitView: views.length === 0,
   };
 }

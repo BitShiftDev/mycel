@@ -1,3 +1,5 @@
+import { formatRelativeTime, t } from '@mycel/i18n';
+
 /**
  * Datum und Dauer in Bases (Bauplan 5, P5): Schreibweisen und Rechenregeln aus der öffentlichen
  * Hilfe. Rein, ohne Moment; formatiert wird über die Umgebung der Abfrage.
@@ -175,30 +177,30 @@ export function durationField(duration: BasesDuration, name: string): number | n
   return Object.hasOwn(DURATION_FIELDS, name) ? duration.total / DURATION_FIELDS[name]! : null;
 }
 
-const SPOKEN_UNITS: readonly (readonly [number, string, string])[] = [
-  [365 * DAY_MS, 'Jahr', 'Jahre'],
-  [AVERAGE_MONTH_MS, 'Monat', 'Monate'],
-  [DAY_MS, 'Tag', 'Tage'],
-  [3_600_000, 'Stunde', 'Stunden'],
-  [60_000, 'Minute', 'Minuten'],
-  [1000, 'Sekunde', 'Sekunden'],
-];
+const SPOKEN_UNITS = [
+  [365 * DAY_MS, 'bases.years'],
+  [AVERAGE_MONTH_MS, 'bases.months'],
+  [DAY_MS, 'bases.days'],
+  [3_600_000, 'bases.hours'],
+  [60_000, 'bases.minutes'],
+  [1000, 'bases.seconds'],
+] as const;
 
 /** Lesbare Dauer mit höchstens zwei Einheiten, etwa „3 Tage 4 Stunden“. */
 export function describeDuration(duration: BasesDuration): string {
   let rest = Math.abs(duration.total);
   const parts: string[] = [];
-  for (const [size, one, many] of SPOKEN_UNITS) {
+  for (const [size, unit] of SPOKEN_UNITS) {
     const count = Math.floor(rest / size);
     if (count === 0) {
       if (parts.length > 0) break;
       continue;
     }
-    parts.push(`${count} ${count === 1 ? one : many}`);
+    parts.push(t(unit, { count }));
     rest -= count * size;
     if (parts.length === 2) break;
   }
-  const text = parts.join(' ') || '0 Sekunden';
+  const text = parts.join(' ') || t('bases.seconds', { count: 0 });
   return duration.total < 0 && parts.length > 0 ? `-${text}` : text;
 }
 
@@ -213,16 +215,15 @@ const RELATIVE_UNITS: readonly (readonly [number, Intl.RelativeTimeFormatUnit])[
 
 /** „vor 3 Tagen“, „in 2 Stunden“. Ein Datum ohne Uhrzeit zählt in Tagen: „heute“, „morgen“. */
 export function relativeDate(date: BasesDate, now: Date): string {
-  const format = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
   const today = new BasesDate(now.getTime(), true).dayOnly();
   let difference = date.hasTime
     ? date.time - now.getTime()
     : dateDifference(date, today).milliseconds;
   if (!date.hasTime && Math.abs(difference) < AVERAGE_MONTH_MS) {
-    return format.format(Math.round(difference / DAY_MS), 'day');
+    return formatRelativeTime(Math.round(difference / DAY_MS), 'day');
   }
   const [size, unit] =
     RELATIVE_UNITS.find(([size]) => Math.abs(difference) >= size) ?? RELATIVE_UNITS.at(-1)!;
   difference /= size;
-  return format.format(Math.trunc(difference), unit);
+  return formatRelativeTime(Math.trunc(difference), unit);
 }

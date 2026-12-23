@@ -4,6 +4,7 @@
  * Punkt- und Klammerzugriff. Eigener Parser statt `eval`, weil `.base`-Dateien aus fremden Vaults
  * nie Code ausführen dürfen (Bauplan 6.4).
  */
+import { t } from '@mycel/i18n';
 
 export type BinaryOperator =
   '+' | '-' | '*' | '/' | '%' | '==' | '!=' | '<' | '>' | '<=' | '>=' | '&&' | '||';
@@ -31,7 +32,7 @@ export class ExpressionSyntaxError extends Error {
     /** Stelle im Ausdruck, ab 0. */
     readonly offset: number,
   ) {
-    super(`${message} (Zeichen ${offset + 1})`);
+    super(t('baseErrors.atCharacter', { message, position: offset + 1 }));
     this.name = 'ExpressionSyntaxError';
   }
 }
@@ -102,7 +103,7 @@ function readString(source: string, start: number): { value: string; end: number
       value += char;
     }
   }
-  throw new ExpressionSyntaxError('Der Text hat kein schließendes Anführungszeichen', start);
+  throw new ExpressionSyntaxError(t('baseErrors.quoteNotClosed'), start);
 }
 
 function readRegExp(source: string, start: number): Token & { end: number } {
@@ -123,7 +124,7 @@ function readRegExp(source: string, start: number): Token & { end: number } {
       };
     }
   }
-  throw new ExpressionSyntaxError('Der reguläre Ausdruck hat kein schließendes „/“', start);
+  throw new ExpressionSyntaxError(t('baseErrors.regExpNotClosed'), start);
 }
 
 function tokenize(source: string): Token[] {
@@ -155,7 +156,11 @@ function tokenize(source: string): Token[] {
       i = token.end;
     } else {
       const punct = PUNCTUATION.find((candidate) => source.startsWith(candidate, i));
-      if (!punct) throw new ExpressionSyntaxError(`Unerwartetes Zeichen „${char}“`, i);
+      if (!punct)
+        throw new ExpressionSyntaxError(
+          t('baseErrors.unexpectedCharacter', { character: char }),
+          i,
+        );
       tokens.push({ type: 'punct', value: punct, offset: i });
       i += punct.length;
     }
@@ -183,7 +188,7 @@ class Parser {
   parse(): Expression {
     const expression = this.expression();
     const rest = this.peek();
-    if (rest.type !== 'end') this.fail(`Unerwartet: „${rest.value}“`, rest);
+    if (rest.type !== 'end') this.fail(t('baseErrors.unexpected', { text: rest.value }), rest);
     return expression;
   }
 
@@ -198,7 +203,7 @@ class Parser {
     let links = 0;
     while (this.peek().type === 'punct' && operators.includes(this.peek().value)) {
       // Auch eine lange Kette `a + a + …` ergibt einen tiefen Baum.
-      if (++links > MAX_DEPTH * 10) this.fail('Der Ausdruck ist zu lang', this.peek());
+      if (++links > MAX_DEPTH * 10) this.fail(t('baseErrors.tooLong'), this.peek());
       const operator = this.next().value.replace(/^([!=]=)=$/, '$1') as BinaryOperator;
       left = { kind: 'binary', operator, left, right: this.binary(level + 1) };
     }
@@ -222,10 +227,10 @@ class Parser {
     let expression = this.primary();
     let links = 0;
     for (;;) {
-      if (++links > MAX_DEPTH * 10) this.fail('Der Ausdruck ist zu lang', this.peek());
+      if (++links > MAX_DEPTH * 10) this.fail(t('baseErrors.tooLong'), this.peek());
       if (this.take('.')) {
         const name = this.next();
-        if (name.type !== 'name') this.fail('Nach „.“ fehlt ein Name', name);
+        if (name.type !== 'name') this.fail(t('baseErrors.nameMissing'), name);
         expression = { kind: 'member', object: expression, name: name.value };
       } else if (this.take('[')) {
         const index = this.nested(() => this.expression());
@@ -265,9 +270,9 @@ class Parser {
           return { kind: 'list', items: this.nested(() => this.items(']')) };
         }
         if (token.value === '{') return this.nested(() => this.object());
-        return this.fail(`Unerwartet: „${token.value}“`, token);
+        return this.fail(t('baseErrors.unexpected', { text: token.value }), token);
       case 'end':
-        return this.fail('Der Ausdruck ist unvollständig', token);
+        return this.fail(t('baseErrors.incomplete'), token);
     }
   }
 
@@ -287,7 +292,7 @@ class Parser {
     const entries: [string, Expression][] = [];
     while (!this.take('}')) {
       const key = this.next();
-      if (key.type !== 'string' && key.type !== 'name') this.fail('Hier fehlt ein Schlüssel', key);
+      if (key.type !== 'string' && key.type !== 'name') this.fail(t('baseErrors.keyMissing'), key);
       this.expect(':');
       entries.push([key.value, this.expression()]);
       if (!this.take(',')) {
@@ -299,7 +304,7 @@ class Parser {
   }
 
   private nested<T>(parse: () => T): T {
-    if (++this.depth > MAX_DEPTH) this.fail('Der Ausdruck ist zu tief verschachtelt', this.peek());
+    if (++this.depth > MAX_DEPTH) this.fail(t('baseErrors.tooDeep'), this.peek());
     try {
       return parse();
     } finally {
@@ -325,7 +330,7 @@ class Parser {
   }
 
   private expect(punct: string): void {
-    if (!this.take(punct)) this.fail(`Hier fehlt „${punct}“`, this.peek());
+    if (!this.take(punct)) this.fail(t('baseErrors.missing', { text: punct }), this.peek());
   }
 
   private fail(message: string, token: Token): never {

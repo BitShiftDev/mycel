@@ -1,4 +1,5 @@
 import { VaultFile, type Vault, type VaultFolder } from '@mycel/core';
+import { t } from '@mycel/i18n';
 
 /**
  * Typ im `DataTransfer`, mit dem Dateien des Vaults gezogen werden, etwa aus dem Dateibaum:
@@ -15,9 +16,10 @@ export function createCanvasFile(
   folder: VaultFolder = vault.root,
 ): Promise<VaultFile> {
   const prefix = folder.isRoot() ? '' : `${folder.path}/`;
-  let path = `${prefix}Unbenannt.canvas`;
+  const name = t('fileActions.untitled');
+  let path = `${prefix}${name}.canvas`;
   for (let number = 1; vault.getEntry(path); number++) {
-    path = `${prefix}Unbenannt ${number}.canvas`;
+    path = `${prefix}${name} ${number}.canvas`;
   }
   return vault.create(path, EMPTY_FILE);
 }

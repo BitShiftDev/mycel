@@ -1,5 +1,6 @@
 import { getFrontMatterInfo } from '@mycel/markdown';
 import type { MetadataCache, Vault, VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { MarkdownView } from '../editor/markdown-view';
 import { VaultChanges } from '../editor/vault-changes';
 import { showNotice } from '../notice/notice';
@@ -22,7 +23,7 @@ export function quoteMarkdown(quote: PdfQuote, linktext: string, name: string): 
   const text = quote.text.replace(/^[#>+*-]/, '\\$&').replace(/^(\d+)([.)])/, '$1\\$2');
   const link = pdfPageLink(linktext, quote.page, {
     range: quote.range,
-    alias: `${name.replace(/[[\]|]/g, ' ')}, S. ${quote.page}`,
+    alias: t('pdf.quoteLabel', { name: name.replace(/[[\]|]/g, ' '), page: quote.page }),
   });
   return `> ${text}\n> ${link}`;
 }
@@ -77,10 +78,7 @@ export async function insertQuote(quote: PdfQuote, target: QuoteTarget): Promise
   const block = quoteMarkdown(quote, linktext, file.basename);
   if (!view || !note) {
     await document.defaultView?.navigator.clipboard.writeText(`${block}\n`);
-    showNotice(
-      document,
-      'Zitat kopiert. Öffne eine Notiz neben dem PDF, dann landet es gleich dort.',
-    );
+    showNotice(document, t('pdf.quoteCopied'));
     return;
   }
   const text = view.getViewData();
@@ -96,14 +94,14 @@ export async function insertQuote(quote: PdfQuote, target: QuoteTarget): Promise
     selection: { anchor: Math.min(result.end, state.doc.length) },
     scrollIntoView: true,
   });
-  showNotice(document, `In „${note.basename}“ zitiert.`, {
+  showNotice(document, t('pdf.quoted', { name: note.basename }), {
     duration: 8000,
     action: {
-      label: 'Rückgängig',
+      label: t('common.undo'),
       run: () =>
         void changes.undo().catch((error: unknown) => {
           console.error('Zitat ließ sich nicht zurücknehmen:', error);
-          showNotice(document, 'Rückgängig ist gescheitert.');
+          showNotice(document, t('pdf.undoFailed'));
         }),
     },
   });

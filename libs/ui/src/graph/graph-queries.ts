@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { SearchQueryError, type SearchHit } from '@mycel/core';
+import { t } from '@mycel/i18n';
 
 export type GraphQueryResult = { readonly paths: ReadonlySet<string> } | { readonly error: string };
 
@@ -58,7 +59,7 @@ export class GraphQueries {
     const search = this.search();
     const entries = await Promise.all(
       queries.map(async (query): Promise<[string, GraphQueryResult]> => {
-        if (!search) return [query, { error: 'Die Suche ist nicht verfügbar.' }];
+        if (!search) return [query, { error: t('graph.noSearch') }];
         try {
           const hits = await search(query);
           return [query, { paths: new Set(hits.map((hit) => hit.path)) }];
@@ -68,7 +69,9 @@ export class GraphQueries {
             query,
             {
               error:
-                error instanceof SearchQueryError ? message : `Suche fehlgeschlagen: ${message}`,
+                error instanceof SearchQueryError
+                  ? message
+                  : t('search.failed', { reason: message }),
             },
           ];
         }

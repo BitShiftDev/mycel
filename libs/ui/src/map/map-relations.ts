@@ -1,6 +1,7 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import { entryLabel } from '@mycel/api-v2';
 import type { VaultFile } from '@mycel/core';
+import { textComparer } from '@mycel/i18n';
 import { SubjectCalendar } from '../calendar/subject-calendar';
 import { fileIcon } from '../folder-page/file-icon';
 import { lessonNotePath, localDay } from '../folder-page/folder-content';
@@ -13,7 +14,7 @@ import { buildMap, collectRelations, type MapData, type Relations } from './map-
 const SETTLE_MS = 300;
 const NO_LESSONS: readonly (readonly string[])[] = [];
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 /** Was die Karte über eine Datei zeigt. */
 export interface MapLabel {
@@ -92,7 +93,7 @@ export class MapRelations {
     return buildMap(this.relations(), center, {
       limit,
       // Nach Ordnern, damit zusammensteht, was zusammengehört.
-      compare: (a, b) => collator.compare(folderOf(a), folderOf(b)) || collator.compare(a, b),
+      compare: (a, b) => compareNames(folderOf(a), folderOf(b)) || compareNames(a, b),
       changed: (path) => this.session.vault()?.getFile(path)?.stat.mtime ?? 0,
     });
   }

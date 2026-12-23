@@ -1,4 +1,5 @@
 import type { CanvasColorValue, CanvasPoint } from '@mycel/core/canvas';
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 import { applyCanvasColor, CANVAS_PRESET_COLORS } from './canvas-colors';
 
@@ -82,32 +83,25 @@ export class CanvasChrome {
     };
 
     this.hintEl = element('canvas-empty-hint');
-    this.hintEl.textContent =
-      'Doppelklick legt eine Karte an. Dateien lassen sich aus dem Dateibaum hineinziehen.';
+    this.hintEl.textContent = t('canvas.emptyHint');
 
     this.controlsEl = element('canvas-controls');
     const zoomGroup = element('canvas-control-group');
-    this.zoomButton = this.button('canvas-control-item mod-zoom-level', 'Zoom auf 100 % (0)', () =>
+    this.zoomButton = this.button('canvas-control-item mod-zoom-level', t('canvas.resetZoom'), () =>
       actions.resetZoom(),
     );
     zoomGroup.append(
-      this.iconButton('zoom-in', 'Vergrößern (+)', () => actions.zoomIn()),
+      this.iconButton('zoom-in', t('canvas.zoomIn'), () => actions.zoomIn()),
       this.zoomButton,
-      this.iconButton('zoom-out', 'Verkleinern (−)', () => actions.zoomOut()),
-      this.iconButton('maximize', 'Alles einpassen (1)', () => actions.zoomToFit()),
+      this.iconButton('zoom-out', t('canvas.zoomOut'), () => actions.zoomOut()),
+      this.iconButton('maximize', t('canvas.fitHint'), () => actions.zoomToFit()),
     );
     const historyGroup = element('canvas-control-group');
-    this.undoButton = this.iconButton('undo-2', 'Rückgängig (Strg+Z)', () => actions.undo());
-    this.redoButton = this.iconButton('redo-2', 'Wiederholen (Strg+Umschalt+Z)', () =>
-      actions.redo(),
-    );
+    this.undoButton = this.iconButton('undo-2', t('canvas.undoHint'), () => actions.undo());
+    this.redoButton = this.iconButton('redo-2', t('canvas.redoHint'), () => actions.redo());
     historyGroup.append(this.undoButton, this.redoButton);
     const snapGroup = element('canvas-control-group');
-    this.snapButton = this.iconButton(
-      'grid-3x3',
-      'Am Raster ausrichten (Alt beim Ziehen setzt aus)',
-      () => actions.toggleSnap(),
-    );
+    this.snapButton = this.iconButton('grid-3x3', t('canvas.snapHint'), () => actions.toggleSnap());
     snapGroup.append(this.snapButton);
     this.controlsEl.append(zoomGroup, historyGroup, snapGroup);
 
@@ -121,18 +115,18 @@ export class CanvasChrome {
       return button;
     };
     this.cardMenuEl.append(
-      card('sticky-note', 'Karte', 'Neue Textkarte', () => actions.addTextCard()),
-      card('file-plus', 'Datei', 'Notiz oder Datei aus dem Vault', () => actions.addFileCard()),
-      card('globe', 'Weblink', 'Neuer Weblink', () => actions.addLinkCard()),
-      card('group', 'Gruppe', 'Neue Gruppe, um die Auswahl oder leer', () => actions.addGroup()),
+      card('sticky-note', t('canvas.card'), t('canvas.newTextCard'), () => actions.addTextCard()),
+      card('file-plus', t('files.file'), t('canvas.fileFromVault'), () => actions.addFileCard()),
+      card('globe', t('canvas.link'), t('canvas.newLink'), () => actions.addLinkCard()),
+      card('group', t('canvas.group'), t('canvas.newGroupHint'), () => actions.addGroup()),
     );
 
     this.menuContainerEl = element('canvas-menu-container');
     const menuEl = element('canvas-menu');
     menuEl.setAttribute('role', 'toolbar');
-    menuEl.setAttribute('aria-label', 'Auswahl');
+    menuEl.setAttribute('aria-label', t('canvas.selection'));
     const colorsEl = element('canvas-color-picker');
-    for (const [value, name] of [['', 'Ohne Farbe'], ...CANVAS_PRESET_COLORS] as const) {
+    for (const [value, name] of [['', t('canvas.noColor')], ...CANVAS_PRESET_COLORS] as const) {
       const button = this.button('canvas-color-picker-item', name, () =>
         actions.setColor(value === '' ? undefined : value),
       );
@@ -141,17 +135,19 @@ export class CanvasChrome {
       this.colorButtons.push(button);
       colorsEl.append(button);
     }
-    this.editButton = this.iconButton('pencil', 'Bearbeiten', () => actions.editSelection());
-    this.duplicateButton = this.iconButton('copy', 'Duplizieren (Strg+D)', () =>
+    this.editButton = this.iconButton('pencil', t('menu.edit'), () => actions.editSelection());
+    this.duplicateButton = this.iconButton('copy', t('canvas.duplicateHint'), () =>
       actions.duplicateSelection(),
     );
-    this.groupButton = this.iconButton('group', 'Gruppieren', () => actions.groupSelection());
+    this.groupButton = this.iconButton('group', t('canvas.groupSelection'), () =>
+      actions.groupSelection(),
+    );
     menuEl.append(
       colorsEl,
       this.editButton,
       this.duplicateButton,
       this.groupButton,
-      this.iconButton('trash', 'Entfernen (Entf)', () => actions.removeSelection()),
+      this.iconButton('trash', t('canvas.removeHint'), () => actions.removeSelection()),
     );
     this.menuContainerEl.append(menuEl);
     this.menuContainerEl.hidden = true;
@@ -160,7 +156,7 @@ export class CanvasChrome {
   }
 
   update(state: CanvasChromeState): void {
-    this.zoomButton.textContent = `${Math.round(state.zoom * 100)} %`;
+    this.zoomButton.textContent = t('common.percent', { value: Math.round(state.zoom * 100) });
     this.undoButton.disabled = !state.canUndo;
     this.redoButton.disabled = !state.canRedo;
     this.snapButton.classList.toggle('is-active', state.snap);

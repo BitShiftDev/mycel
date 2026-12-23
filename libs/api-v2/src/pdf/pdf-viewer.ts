@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { ExternalLibraries } from '../libraries/external-libraries';
 import type { PdfDocumentProxy, PdfJsApi, PdfLoadingTask } from '../libraries/pdf-types';
 import type { IconRegistry } from '../icons/icon-registry';
@@ -108,7 +109,7 @@ export class PdfViewer {
     this.scrollEl = owner.createElement('div');
     this.scrollEl.className = 'pdf-viewer-container';
     this.scrollEl.tabIndex = 0;
-    this.scrollEl.setAttribute('aria-label', `Seiten von ${options.name()}`);
+    this.scrollEl.setAttribute('aria-label', t('pdf.pagesOf', { name: options.name() }));
     this.pagesEl = owner.createElement('div');
     this.pagesEl.className = 'pdf-viewer';
     this.scrollEl.append(this.pagesEl);
@@ -158,7 +159,7 @@ export class PdfViewer {
     const stale = () => generation !== this.generation;
     this.discard(this.pendingTask);
     this.pendingTask = null;
-    if (!this.document) this.status.message('PDF wird geladen …');
+    if (!this.document) this.status.message(t('pdf.loading'));
     try {
       const api = await this.options.libraries.loadPdfJs();
       const data = await this.options.read();
@@ -207,7 +208,7 @@ export class PdfViewer {
     const owner = this.containerEl.ownerDocument;
     const quote = this.readQuote();
     if (!quote) {
-      showNotice(owner, 'Markiere zuerst eine Stelle im PDF.');
+      showNotice(owner, t('pdf.selectFirst'));
       return;
     }
     try {
@@ -215,7 +216,7 @@ export class PdfViewer {
       owner.getSelection()?.removeAllRanges();
     } catch (error) {
       this.onError(error);
-      showNotice(owner, 'Das Zitat ließ sich nicht einfügen.');
+      showNotice(owner, t('pdf.quoteFailed'));
     }
   }
 
@@ -247,12 +248,12 @@ export class PdfViewer {
     const owner = this.containerEl.ownerDocument;
     try {
       const clipboard = owner.defaultView?.navigator.clipboard;
-      if (!clipboard) throw new Error('Die Zwischenablage ist nicht erreichbar.');
+      if (!clipboard) throw new Error(t('pdf.noClipboard'));
       await clipboard.writeText(link);
-      showNotice(owner, `Kopiert: ${link}`);
+      showNotice(owner, t('pdf.copied', { link }));
     } catch (error) {
       this.onError(error);
-      showNotice(owner, `Der Link ließ sich nicht kopieren: ${link}`);
+      showNotice(owner, t('pdf.copyFailed', { link }));
     }
   }
 
@@ -333,7 +334,7 @@ export class PdfViewer {
     this.refreshToolbar();
     this.onError(error);
     this.status.error(
-      `„${this.options.name()}“ ließ sich nicht anzeigen. ${reasonFor(error)}`,
+      t('common.showFailed', { name: this.options.name(), reason: reasonFor(error) }),
       () => void this.load(),
     );
   }
@@ -508,7 +509,7 @@ export class PdfViewer {
 /** Klartext zu den Fehlern von PDF.js. */
 function reasonFor(error: unknown): string {
   const name = (error as { name?: unknown } | null)?.name;
-  if (name === 'InvalidPDFException') return 'Sie ist kein lesbares PDF oder beschädigt.';
+  if (name === 'InvalidPDFException') return t('pdf.damaged');
   const message = error instanceof Error ? error.message : String(error);
   return message;
 }
