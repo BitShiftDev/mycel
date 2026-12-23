@@ -1,21 +1,15 @@
-import { bootstrapApplication } from '@angular/platform-browser';
-import { captureErrors, MascotSetting } from '@mycel/api-v2';
-import { appConfig } from './app/app.config';
-import { App } from './app/app';
-import { applyMomentLocale } from './app/moment-locale';
-import { ignoreResizeObserverNoise } from './app/resize-observer-noise';
-import { sessionErrors } from './app/session-errors';
+import { languageFromArguments, loadLanguage } from '@mycel/i18n';
 
-// Vor Angular, damit dessen globale Fehler-Listener die harmlosen Meldungen nicht sehen.
-ignoreResizeObserverNoise(window);
-// Danach, damit das Fehlerprotokoll die harmlosen Meldungen übergeht, und vor Angular, damit es
-// auch Fehler beim Start enthält (Bauplan 9.2, Zeile 5).
-captureErrors(window, sessionErrors);
+/** Startargumente aus dem Main-Prozess; im Browser gibt es keine. */
+const args = (globalThis as { process?: { argv?: string[] } }).process?.argv ?? [];
+const language = languageFromArguments(args);
 
-// Vor dem ersten Bild, damit Myko nicht kurz erscheint, wenn der Nutzer ihn ausgeschaltet hat.
-new MascotSetting(document, window.localStorage).apply();
+// Danach richten sich Moment und die Plugins (`getLanguage`).
+document.documentElement.lang = language;
 
-// Vor Angular und vor den Plugins, die beim Laden `moment.locale()` lesen.
-applyMomentLocale(document);
-
-bootstrapApplication(App, appConfig).catch((err) => console.error(err));
+// Erst die Texte, dann die App: Viele Module legen ihre Texte schon beim Laden fest. Deshalb darf
+// hier nichts aus der App statisch importiert sein.
+loadLanguage(language)
+  .then(() => import('./app/start-app'))
+  .then(({ startApp }) => startApp())
+  .catch((error: unknown) => console.error(error));

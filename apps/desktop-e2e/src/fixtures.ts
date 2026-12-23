@@ -41,12 +41,14 @@ export async function launchMycel(
       ? { executablePath: path.resolve(root, executable), args: [] }
       : { args: [root] }),
     cwd: root,
-    // Ohne Suche nach neuen Versionen, auch im Paket: Tests fragen GitHub nicht an.
+    // Ohne Suche nach neuen Versionen, auch im Paket: Tests fragen GitHub nicht an. Und auf Deutsch,
+    // egal was in der Umgebung steht.
     env: {
       ...process.env,
       MYCEL_DEV_SERVER_URL: '',
       MYCEL_USER_DATA_DIR: userDataDir,
       MYCEL_UPDATE_CHECK: 'off',
+      MYCEL_LANGUAGE: 'de',
       ...env,
     },
   });

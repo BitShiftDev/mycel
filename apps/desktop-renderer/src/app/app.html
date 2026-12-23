@@ -33,12 +33,12 @@
       <img class="mycel-error-mascot" [myMascot]="'traurig'" [scale]="1" [animate]="false" />
       <span class="mycel-error-text">{{ error }}</span>
       <button type="button" class="mycel-error-report" (click)="reportError(error)">
-        Fehler melden …
+        {{ t('app.reportError') }}
       </button>
       <button
         type="button"
         class="mycel-error-dismiss"
-        aria-label="Meldung schließen"
+        [attr.aria-label]="t('app.dismissError')"
         (click)="dismissError()"
       >
         ×

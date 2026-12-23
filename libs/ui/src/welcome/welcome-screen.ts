@@ -13,24 +13,20 @@ import {
 } from '@angular/core';
 import { applyDefaultAppearance } from '@mycel/api-v2';
 import type { RecentVault } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { MascotImage } from '../mascot/mascot-image';
-import {
-  describeRecentVault,
-  MISSING_FOLDER_MESSAGE,
-  pendingVault,
-  type RecentVaultView,
-} from './recent-vault-view';
+import { describeRecentVault, pendingVault, type RecentVaultView } from './recent-vault-view';
 
 /**
  * Die vier Argumente im Erststart (Bauplan 9.1, Punkt 8): was Mycel von anderen Notiz-Apps
  * unterscheidet, in einem Satz je Zeile. „Obsidian“ steht nur beschreibend da.
  */
 const FACTS = [
-  { icon: 'file-markdown', text: 'Reines Markdown, die Dateien bleiben deine' },
-  { icon: 'puzzle', text: 'Kompatibel mit Obsidian-Plugins' },
-  { icon: 'graph', text: 'Graph und Canvas eingebaut' },
-  { icon: 'hard-drive', text: 'Läuft lokal, auch ohne Netz' },
+  { icon: 'file-markdown', key: 'welcome.factMarkdown' },
+  { icon: 'puzzle', key: 'welcome.factPlugins' },
+  { icon: 'graph', key: 'welcome.factGraph' },
+  { icon: 'hard-drive', key: 'welcome.factLocal' },
 ] as const;
 
 /** Posen von Myko auf der Startseite. */
@@ -91,7 +87,7 @@ export class WelcomeScreen {
 
   protected readonly appName = 'Mycel';
   protected readonly facts = FACTS;
-  protected readonly missingMessage = MISSING_FOLDER_MESSAGE;
+  protected readonly t = t;
 
   /**
    * Was als Karten dasteht. Beim Start nur der Vault, der aufgeht, und zwar mit dem Namen aus der
@@ -134,7 +130,7 @@ export class WelcomeScreen {
     const path = this.openingPath();
     if (path === null) return '';
     const name = this.entries().find((vault) => vault.path === path)?.name;
-    return name ? `„${name}“ wird geöffnet …` : 'Vault wird geöffnet …';
+    return name ? t('welcome.openingNamed', { name }) : t('welcome.openingVault');
   });
 
   /** Zeile mit dem Fokus der Pfeiltasten (Roving Tabindex: nur sie ist per Tab erreichbar). */
