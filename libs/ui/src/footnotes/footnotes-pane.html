@@ -3,7 +3,7 @@
   @let missing = list().missing;
   @if (footnotes.length > 0 || !embedded()) {
     <div class="link-pane-header">
-      <span class="link-pane-header-title">Fußnoten</span>
+      <span class="link-pane-header-title">{{ t('views.footnotes') }}</span>
       <span class="tree-item-flair">{{ footnotes.length }}</span>
     </div>
     <div class="search-result-container" role="list">
@@ -13,11 +13,11 @@
             <button
               type="button"
               class="tree-item-inner is-clickable"
-              [attr.title]="'Zur Definition von [^' + entry.id + '] springen'"
+              [attr.title]="t('links.goToDefinition', { id: entry.id })"
               (click)="revealDefinition(entry)"
             >
               <span class="footnote-number">{{ entry.number ?? '–' }}</span>
-              <span class="footnote-text">{{ entry.text || '(leer)' }}</span>
+              <span class="footnote-text">{{ entry.text || t('links.emptyFootnote') }}</span>
             </button>
             @if (entry.references.length > 0) {
               <button
@@ -30,16 +30,15 @@
                 <span class="tree-item-flair">↑ {{ entry.references.length }}</span>
               </button>
             } @else {
-              <span class="tree-item-flair-outer" title="Kein Verweis im Text">
-                <span class="tree-item-flair">ohne Verweis</span>
+              <span class="tree-item-flair-outer" [attr.title]="t('links.noReferenceInText')">
+                <span class="tree-item-flair">{{ t('links.withoutReference') }}</span>
               </span>
             }
           </div>
         </div>
       } @empty {
         <div class="search-empty-state">
-          „{{ current.basename }}“ hat keine Fußnoten. Schreibe [^1] in den Text und darunter [^1]:
-          mit der Anmerkung.
+          {{ t('links.noFootnotes', { name: current.basename }) }}
         </div>
       }
     </div>
@@ -47,7 +46,7 @@
 
   @if (missing.length > 0) {
     <div class="link-pane-header">
-      <span class="link-pane-header-title">Verweise ohne Fußnote</span>
+      <span class="link-pane-header-title">{{ t('links.missingFootnotes') }}</span>
       <span class="tree-item-flair">{{ missing.length }}</span>
     </div>
     <div class="search-result-container" role="list">
@@ -71,5 +70,5 @@
     </div>
   }
 } @else if (!embedded()) {
-  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+  <div class="search-empty-state">{{ t('panes.noNote') }}</div>
 }

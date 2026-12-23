@@ -1,16 +1,17 @@
 import type { SearchExcerpt, SearchHit, VaultFile } from '@mycel/core';
+import { t, textComparer } from '@mycel/i18n';
 
 /** Sortierung der Trefferliste, wie im Menü der Suchansicht angeboten. */
 export type SearchSortOrder =
   'name-asc' | 'name-desc' | 'mtime-desc' | 'mtime-asc' | 'ctime-desc' | 'ctime-asc';
 
 export const SEARCH_SORT_LABELS: Readonly<Record<SearchSortOrder, string>> = {
-  'name-asc': 'Dateiname (A bis Z)',
-  'name-desc': 'Dateiname (Z bis A)',
-  'mtime-desc': 'Geändert (neueste zuerst)',
-  'mtime-asc': 'Geändert (älteste zuerst)',
-  'ctime-desc': 'Erstellt (neueste zuerst)',
-  'ctime-asc': 'Erstellt (älteste zuerst)',
+  'name-asc': t('search.nameAscending'),
+  'name-desc': t('search.nameDescending'),
+  'mtime-desc': t('search.modifiedNewest'),
+  'mtime-asc': t('search.modifiedOldest'),
+  'ctime-desc': t('search.createdNewest'),
+  'ctime-asc': t('search.createdOldest'),
 };
 
 /** Ein Stück einer Textstelle: Treffer werden hervorgehoben. */
@@ -40,7 +41,7 @@ export interface SearchResultItem {
   readonly hiddenMatches: number;
 }
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 /** Zerlegt eine Textstelle in normale und hervorgehobene Stücke; gekürzte Enden mit `…`. */
 export function excerptParts(excerpt: SearchExcerpt): ExcerptPart[] {
@@ -97,7 +98,7 @@ export function searchResultItems(
     if (file) entries.push({ item: toItem(hit, file), file });
   }
   const byName = (a: (typeof entries)[0], b: (typeof entries)[0]) =>
-    collator.compare(a.item.name, b.item.name) || collator.compare(a.item.path, b.item.path);
+    compareNames(a.item.name, b.item.name) || compareNames(a.item.path, b.item.path);
   const compare: Record<
     SearchSortOrder,
     (a: (typeof entries)[0], b: (typeof entries)[0]) => number

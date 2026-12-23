@@ -25,6 +25,7 @@ import {
   type Vault,
   type Workspace,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { MascotImage } from '../mascot/mascot-image';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { fileName, folderName, snapshotTime, versionCount } from './snapshot-labels';
@@ -62,6 +63,7 @@ interface FileDetail {
   host: { class: 'mycel-recovery' },
 })
 export class FileRecoveryPane {
+  protected readonly t = t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly context = input.required<FileRecoveryContext>();
@@ -192,10 +194,7 @@ export class FileRecoveryPane {
 
   protected async captureNow(path: string): Promise<void> {
     const created = await this.context().recovery.capture(path);
-    showNotice(
-      this.document,
-      created ? 'Version gesichert.' : 'Seit der letzten Version hat sich nichts geändert.',
-    );
+    showNotice(this.document, created ? t('fileRecovery.captured') : t('fileRecovery.unchanged'));
   }
 
   protected async restore(snapshot: Snapshot): Promise<void> {
@@ -206,11 +205,14 @@ export class FileRecoveryPane {
       const { changes } = await restoreSnapshot({ vault, recovery, workspace }, snapshot);
       offerUndo(
         this.document,
-        `„${fileName(snapshot.path)}“ auf den Stand von ${snapshotTime(snapshot.time)} gebracht.`,
+        t('fileRecovery.restored', {
+          name: fileName(snapshot.path),
+          time: snapshotTime(snapshot.time),
+        }),
         changes,
       );
     } catch (error) {
-      showError(this.document, 'Wiederherstellen ist gescheitert', error);
+      showError(this.document, t('fileRecovery.restoreFailed'), error);
     }
   }
 
@@ -219,16 +221,16 @@ export class FileRecoveryPane {
       const file = await restoreAsCopy(this.context().vault, snapshot);
       await this.context().workspace()?.openFile(file.path, 'tab');
     } catch (error) {
-      showError(this.document, 'Die Kopie ließ sich nicht anlegen', error);
+      showError(this.document, t('fileRecovery.copyFailed'), error);
     }
   }
 
   protected async copy(snapshot: Snapshot): Promise<void> {
     try {
       await this.document.defaultView?.navigator.clipboard.writeText(snapshot.data);
-      showNotice(this.document, 'Text der Version kopiert.');
+      showNotice(this.document, t('fileRecovery.textCopied'));
     } catch (error) {
-      showError(this.document, 'Kopieren ist gescheitert', error);
+      showError(this.document, t('fileRecovery.copyTextFailed'), error);
     }
   }
 
@@ -236,7 +238,7 @@ export class FileRecoveryPane {
     try {
       await this.context().workspace()?.openFile(path, 'tab');
     } catch (error) {
-      showError(this.document, 'Die Datei ließ sich nicht öffnen', error);
+      showError(this.document, t('fileRecovery.openFileFailed'), error);
     }
   }
 

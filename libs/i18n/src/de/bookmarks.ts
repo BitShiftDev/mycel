@@ -1,0 +1,26 @@
+/** Lesezeichen in der Seitenleiste. */
+export const bookmarks = {
+  group: 'Gruppe',
+  groupNamed: 'Gruppe „{{title}}“',
+  groupWithItems_one: 'Gruppe „{{title}}“ mit {{count, number}} Eintrag',
+  groupWithItems_other: 'Gruppe „{{title}}“ mit {{count, number}} Einträgen',
+  removed: '{{what}} aus den Lesezeichen entfernt.',
+  added: '„{{title}}“ zu den Lesezeichen hinzugefügt.',
+  missing: '„{{path}}“ gibt es nicht mehr.',
+  unsupported: 'Diese Art Lesezeichen kann Mycel noch nicht öffnen.',
+  removeActive: 'Lesezeichen der aktiven Datei entfernen',
+  addActive: 'Aktive Datei als Lesezeichen',
+  newGroup: 'Neue Gruppe',
+  groupName: 'Name der Gruppe',
+  bookmarkTitle: 'Titel des Lesezeichens',
+  gone: 'Nicht mehr vorhanden',
+  empty: 'Noch keine Lesezeichen.',
+  emptyHint:
+    'Der Knopf oben merkt sich die aktive Notiz; Überschriften lassen sich über das Kontextmenü der Gliederung merken.',
+  loading: 'Lesezeichen werden geladen …',
+  renameGroup: 'Gruppe umbenennen',
+  changeTitle: 'Titel ändern',
+  takeOut: 'Aus der Gruppe nehmen',
+  moveInto: 'In „{{group}}“ verschieben',
+  removeGroup: 'Gruppe entfernen',
+} as const;

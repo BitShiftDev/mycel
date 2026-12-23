@@ -1,3 +1,5 @@
+import { textComparer } from '@mycel/i18n';
+
 /** Ein Tag in der Übersicht, mit verschachtelten Tags (`#a/b` unter `#a`). */
 export interface TagNode {
   /** Voller Tag mit Raute, etwa `#projekt/alpha`; jeder Teil wie zuerst gefunden geschrieben. */
@@ -9,7 +11,7 @@ export interface TagNode {
   readonly children: readonly TagNode[];
 }
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 /** Schlüssel eines Tags ohne Raute, ohne Rücksicht auf Groß- und Kleinschreibung. */
 function keyOf(tag: string): string {
@@ -56,7 +58,7 @@ export function buildTagTree(notes: Iterable<readonly string[]>): TagNode[] {
         const tag = parentTag === '' ? `#${name}` : `${parentTag}/${name}`;
         return { tag, name, count: counts.get(key) ?? 0, children: build(key, tag) };
       })
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => compareNames(a.name, b.name));
   return build('', '');
 }
 

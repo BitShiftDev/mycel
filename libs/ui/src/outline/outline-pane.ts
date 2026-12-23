@@ -11,6 +11,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { Menu, type VaultFile } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { toggleFileBookmark } from '../bookmarks/bookmark-actions';
 import { Icon } from '../icons/icon';
 import { VaultSession } from '../session/vault-session';
@@ -38,6 +39,7 @@ import {
   host: { class: 'outline link-pane' },
 })
 export class OutlinePane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -141,22 +143,22 @@ export class OutlinePane {
     const subpath = `#${entry.heading}`;
     const document = this.host.nativeElement.ownerDocument;
     const menu = new Menu(workbench.icons).addItem({
-      title: 'Zur Überschrift springen',
+      title: t('outline.goToHeading'),
       icon: 'corner-down-right',
       onClick: () => this.reveal(entry),
     });
     if (bookmarks) {
       menu.addItem({
         title: bookmarks.findFile(file.path, subpath)
-          ? 'Lesezeichen entfernen'
-          : 'Lesezeichen setzen',
+          ? t('menu.removeBookmark')
+          : t('menu.addBookmark'),
         icon: 'bookmark',
         onClick: () => toggleFileBookmark(bookmarks, document, file.path, subpath),
       });
     }
     menu
       .addItem({
-        title: 'Link kopieren',
+        title: t('outline.copyLink'),
         icon: 'link',
         onClick: () =>
           void navigator.clipboard

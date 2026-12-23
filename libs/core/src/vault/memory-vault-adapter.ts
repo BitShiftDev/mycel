@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { normalizePath } from './normalize-path';
 import type { VaultAdapter, VaultEntryStat } from './vault-adapter';
 
@@ -63,7 +64,8 @@ export class MemoryVaultAdapter implements VaultAdapter {
 
   async list(folder: string): Promise<{ readonly files: string[]; readonly folders: string[] }> {
     const normalized = normalizePath(folder);
-    if (!this.folders.has(normalized)) throw new Error(`Ordner "${normalized}" fehlt.`);
+    if (!this.folders.has(normalized))
+      throw new Error(t('files.folderMissing', { path: normalized }));
     return {
       files: [...this.files.keys()].filter((path) => parentOf(path) === normalized).sort(),
       folders: [...this.folders]
@@ -79,7 +81,7 @@ export class MemoryVaultAdapter implements VaultAdapter {
   async rename(from: string, to: string): Promise<void> {
     const source = normalizePath(from);
     const target = normalizePath(to);
-    if (await this.stat(target)) throw new Error(`Ziel "${target}" existiert bereits.`);
+    if (await this.stat(target)) throw new Error(t('files.targetExists', { path: target }));
 
     const file = this.files.get(source);
     if (file) {
@@ -88,7 +90,8 @@ export class MemoryVaultAdapter implements VaultAdapter {
       this.files.set(target, file);
       return;
     }
-    if (!this.folders.has(source) || source === '/') throw new Error(`"${source}" fehlt.`);
+    if (!this.folders.has(source) || source === '/')
+      throw new Error(t('files.missing', { path: source }));
 
     const move = (path: string) => target + path.slice(source.length);
     const inside = (path: string) => path === source || path.startsWith(`${source}/`);
@@ -106,7 +109,7 @@ export class MemoryVaultAdapter implements VaultAdapter {
   async trash(path: string): Promise<void> {
     const normalized = normalizePath(path);
     if (!(await this.stat(normalized)) || normalized === '/')
-      throw new Error(`"${normalized}" fehlt.`);
+      throw new Error(t('files.missing', { path: normalized }));
     const inside = (entry: string) => entry === normalized || entry.startsWith(`${normalized}/`);
     for (const file of [...this.files.keys()].filter(inside)) this.files.delete(file);
     for (const folder of [...this.folders].filter(inside)) this.folders.delete(folder);
@@ -116,12 +119,12 @@ export class MemoryVaultAdapter implements VaultAdapter {
   private file(path: string): MemoryFile {
     const normalized = normalizePath(path);
     const file = this.files.get(normalized);
-    if (!file) throw new Error(`Datei "${normalized}" fehlt.`);
+    if (!file) throw new Error(t('files.fileMissing', { path: normalized }));
     return file;
   }
 
   private put(path: string, data: string | ArrayBuffer): void {
-    if (this.folders.has(path)) throw new Error(`"${path}" ist ein Ordner.`);
+    if (this.folders.has(path)) throw new Error(t('files.isFolderShort', { path }));
     const time = this.now();
     const existing = this.files.get(path);
     this.ensureFolder(parentOf(path));
@@ -130,7 +133,7 @@ export class MemoryVaultAdapter implements VaultAdapter {
 
   private ensureFolder(path: string): void {
     for (let current = path; !this.folders.has(current); current = parentOf(current)) {
-      if (this.files.has(current)) throw new Error(`"${current}" ist eine Datei.`);
+      if (this.files.has(current)) throw new Error(t('files.isFile', { path: current }));
       this.folders.add(current);
     }
   }

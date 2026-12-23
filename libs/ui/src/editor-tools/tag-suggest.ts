@@ -9,6 +9,7 @@ import {
   type SearchResult,
 } from '@mycel/api-v2';
 import { isProseAt } from '@mycel/api-v2/editor-tools';
+import { currentLanguage, t } from '@mycel/i18n';
 import type { CorePluginContext } from '../session/core-plugin';
 
 export interface TagItem {
@@ -36,7 +37,7 @@ export function findTagTrigger(textBefore: string): { offset: number; query: str
 export function rankTags(tags: Readonly<Record<string, number>>, query: string): TagItem[] {
   const search = query === '' ? () => NO_MATCH : prepareFuzzySearch(query);
   const items = Object.entries(tags)
-    .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b, 'de'))
+    .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b, currentLanguage()))
     .flatMap(([name, count]): TagItem[] => {
       const tag = name.replace(/^#/, '');
       const match = search(tag);
@@ -52,9 +53,9 @@ export class TagSuggest extends EditorSuggest<TagItem> {
   constructor(private readonly core: CorePluginContext) {
     super(core.workbench);
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Einfügen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('templates.insert') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 

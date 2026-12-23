@@ -6,6 +6,7 @@ import {
   sortSearchResults,
   type SearchResult,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { isModalOpen } from './modal';
 import type { TFile } from '../vault/files';
@@ -52,15 +53,15 @@ export class QuickSwitcherModal extends SuggestModal<QuickSwitcherSuggestion> {
   constructor(app: App, options: QuickSwitcherOptions = {}) {
     super(app);
     this.options = options;
-    this.emptyStateText = 'Keine Datei gefunden.';
-    this.setPlaceholder('Datei suchen oder neu anlegen …');
+    this.emptyStateText = t('switcher.noFile');
+    this.setPlaceholder(t('switcher.placeholder'));
     const mac = app.keymap.isMac;
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Öffnen' },
-      { command: mac ? '⌘↵' : 'Strg+↵', purpose: 'In neuem Tab' },
-      { command: mac ? '⇧↵' : 'Umschalt+↵', purpose: 'Neu anlegen' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('common.open') },
+      { command: mac ? '⌘↵' : `${t('keys.ctrl')}+↵`, purpose: t('switcher.inNewTab') },
+      { command: mac ? '⇧↵' : `${t('keys.shift')}+↵`, purpose: t('switcher.create') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 
@@ -108,7 +109,7 @@ export class QuickSwitcherModal extends SuggestModal<QuickSwitcherSuggestion> {
     contentEl.append(titleEl);
     el.append(contentEl);
     if (item.type === 'unresolved' || !item.file) {
-      titleEl.textContent = `„${item.linktext ?? ''}“ neu anlegen`;
+      titleEl.textContent = t('switcher.createNamed', { name: item.linktext ?? '' });
       return;
     }
     if (item.type === 'alias') {

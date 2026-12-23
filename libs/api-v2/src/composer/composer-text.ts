@@ -1,4 +1,5 @@
 import { parseLinktext, stripHeading, type CachedMetadata } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { extractMetadata, getFrontMatterInfo, updateFrontMatter } from '@mycel/markdown';
 import { mergeTemplateProperties, prepareTemplate } from '../templates/note-template';
 import { expandTemplate, type TemplateContext } from '../templates/template-variables';
@@ -204,8 +205,8 @@ export function noteNameFromText(text: string): string {
  */
 export function noteNameProblem(name: string): string | null {
   const parts = name.trim().split('/');
-  if (parts.some((part) => part.trim() === '')) return 'Der Name ist unvollständig.';
-  if (parts.some((part) => part.startsWith('.'))) return 'Namen dürfen nicht mit „.“ beginnen.';
+  if (parts.some((part) => part.trim() === '')) return t('noteComposer.nameIncomplete');
+  if (parts.some((part) => part.startsWith('.'))) return t('noteComposer.nameHidden');
   const found = parts.map((part) => FORBIDDEN.exec(part)?.[0]).find((char) => char !== undefined);
-  return found ? `„${found}“ ist in Namen nicht erlaubt.` : null;
+  return found ? t('fileActions.nameForbidden', { character: found }) : null;
 }

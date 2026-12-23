@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { DEFAULT_OWN_CONFIG_DIR } from '../config/vault-config';
 import { Emitter, type Unsubscribe } from '../events/emitter';
 import { normalizePath } from '../vault/normalize-path';
@@ -145,7 +146,7 @@ export class SavedWorkspaces {
   save(name: string, layout: unknown): SavedWorkspace | null {
     this.checkWritable();
     const trimmed = name.trim();
-    if (trimmed === '') throw new Error('Der Arbeitsbereich braucht einen Namen.');
+    if (trimmed === '') throw new Error(t('workspaces.nameMissing'));
     const previous = this.get(trimmed);
     // Kopie, damit spätere Änderungen am laufenden Layout nichts am Gespeicherten ändern.
     const copy: unknown = JSON.parse(JSON.stringify(layout));
@@ -211,7 +212,7 @@ export class SavedWorkspaces {
 
   private checkWritable(): void {
     if (this.unreadable) {
-      throw new Error(`${this.path} ist unlesbar. Bitte die Datei reparieren oder entfernen.`);
+      throw new Error(t('workspaces.fileUnreadable', { path: this.path }));
     }
   }
 

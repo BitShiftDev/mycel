@@ -3,7 +3,9 @@
     <button
       type="button"
       class="clickable-icon nav-action-button"
-      [attr.aria-label]="sort() === 'name' ? 'Nach Häufigkeit sortieren' : 'Nach Namen sortieren'"
+      [attr.aria-label]="
+        sort() === 'name' ? t('properties.sortByCount') : t('properties.sortByName')
+      "
       (click)="toggleSort()"
     >
       <span [myIcon]="sort() === 'name' ? 'arrow-up-down' : 'list'"></span>
@@ -18,7 +20,7 @@
         <button
           type="button"
           class="tree-item-inner is-clickable"
-          [title]="'Notizen mit „' + item.name + '“'"
+          [title]="t('properties.notesWith', { name: item.name })"
           (click)="showNotes(item)"
         >
           <span class="tree-item-inner-text">{{ item.name }}</span>
@@ -29,6 +31,6 @@
       </div>
     </div>
   } @empty {
-    <div class="search-empty-state">Keine Eigenschaften im Vault.</div>
+    <div class="search-empty-state">{{ t('properties.noneInVault') }}</div>
   }
 </div>

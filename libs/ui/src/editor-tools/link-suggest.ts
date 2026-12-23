@@ -13,6 +13,7 @@ import {
 } from '@mycel/api-v2';
 import { isProseAt } from '@mycel/api-v2/editor-tools';
 import type { VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { RecentChoices } from '../search-field/recent-choices';
 import type { CorePluginContext } from '../session/core-plugin';
 import { renderSwitcherItem } from '../switcher/render-switcher-item';
@@ -59,10 +60,10 @@ export class LinkSuggest extends EditorSuggest<LinkItem> {
   constructor(private readonly core: CorePluginContext) {
     super(core.workbench);
     this.setInstructions([
-      { command: '↑↓', purpose: 'Auswählen' },
-      { command: '↵', purpose: 'Verlinken' },
-      { command: '#', purpose: 'Überschrift' },
-      { command: 'Esc', purpose: 'Schließen' },
+      { command: '↑↓', purpose: t('common.select') },
+      { command: '↵', purpose: t('editor.link') },
+      { command: '#', purpose: t('editor.heading') },
+      { command: 'Esc', purpose: t('common.close') },
     ]);
   }
 

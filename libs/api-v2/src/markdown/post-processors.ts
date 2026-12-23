@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 
 /** Zeilen eines gerenderten Abschnitts (`MarkdownSectionInformation` in `obsidian.d.ts`). */
@@ -50,7 +51,7 @@ export type CodeBlockHandler = (
 
 export class DuplicateCodeBlockError extends Error {
   constructor(readonly language: string) {
-    super(`Für Codeblöcke der Sprache „${language}“ ist schon ein Renderer registriert.`);
+    super(t('errors.codeBlockExists', { language }));
     this.name = 'DuplicateCodeBlockError';
   }
 }

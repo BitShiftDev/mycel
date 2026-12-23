@@ -16,6 +16,7 @@ export const tabs: TranslationOf<typeof de>['tabs'] = {
   searchCommands: 'Search commands …',
   noteFailed: 'Could not create the note',
   windowFailed: 'The window could not be opened, so its tabs were closed.',
+  windowNotOpened: 'The window could not be opened.',
   noFileTitle: 'No file',
   diagram: 'Diagram',
 };

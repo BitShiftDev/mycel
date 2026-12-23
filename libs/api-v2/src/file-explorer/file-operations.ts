@@ -6,6 +6,7 @@ import {
   type Vault,
   type VaultEntry,
 } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { retargetLinks } from '../composer/composer-text';
 import {
   entrySize,
@@ -102,7 +103,7 @@ export class FileOperations {
   /** Warum `name` im Ordner von `entry` nicht geht; `null`, wenn er geht (für Eingabefelder). */
   renameProblem(entry: VaultEntry, name: string): string | null {
     const parent = entry.parent;
-    if (!parent) return 'Der Vault-Stamm lässt sich nicht umbenennen.';
+    if (!parent) return t('files.rootNotRenamable');
     return nameProblemIn(parent, name, isLinkable(entry), entry);
   }
 
@@ -111,7 +112,7 @@ export class FileOperations {
     const problem = this.renameProblem(entry, name);
     if (problem) return Promise.reject(new Error(problem));
     const parent = entry.parent;
-    if (!parent) return Promise.reject(new Error('Der Vault-Stamm lässt sich nicht umbenennen.'));
+    if (!parent) return Promise.reject(new Error(t('files.rootNotRenamable')));
     if (name === entry.name) return Promise.resolve(this.nothing());
     return this.relocate([{ entry, path: childPath(parent, name) }]);
   }
@@ -129,9 +130,9 @@ export class FileOperations {
 
   /** Warum `entry` nicht nach `folder` darf; `null`, wenn es geht. */
   moveProblem(entry: VaultEntry, folder: VaultFolder): string | null {
-    if (entry.path === '/') return 'Der Vault-Stamm lässt sich nicht verschieben.';
+    if (entry.path === '/') return t('fileActions.rootNotMovable');
     if (entry === folder || (entry instanceof VaultFolder && isInside(folder, entry))) {
-      return `„${entry.name}“ lässt sich nicht in sich selbst verschieben.`;
+      return t('fileActions.intoItself', { name: entry.name });
     }
     if (entry.parent === folder) return null;
     return nameProblemIn(folder, entry.name, isLinkable(entry));
@@ -178,22 +179,26 @@ export class FileOperations {
 
   /** Legt einen Ordner „Neuer Ordner“ (oder mit Zähler) in `parent` an. */
   async createFolder(parent: VaultFolder): Promise<VaultFolder> {
-    return this.host.vault.createFolder(availableChildPath(parent, 'Neuer Ordner'));
+    return this.host.vault.createFolder(availableChildPath(parent, t('fileActions.newFolder')));
   }
 
   /** Legt eine leere Notiz „Unbenannt“ (oder mit Zähler) in `parent` an. */
   async createNote(parent: VaultFolder): Promise<VaultFile> {
-    return this.host.vault.create(availableChildPath(parent, 'Unbenannt', '.md'), '');
+    return this.host.vault.create(availableChildPath(parent, t('fileActions.untitled'), '.md'), '');
   }
 
   /** Kopiert eine Datei neben das Original: „Notiz Kopie.md“, dann „Notiz Kopie 1.md“. */
   async duplicate(file: VaultFile): Promise<OperationResult & { readonly file: VaultFile }> {
     const { vault, workspace } = this.host;
     const parent = file.parent;
-    if (!parent) throw new Error('Die Datei hat keinen Ordner.');
+    if (!parent) throw new Error(t('fileActions.noFolder'));
     await saveOpenEditors(workspace);
     const suffix = file.extension === '' ? '' : `.${file.extension}`;
-    const path = availableChildPath(parent, `${file.basename} Kopie`, suffix);
+    const path = availableChildPath(
+      parent,
+      t('fileActions.copyName', { name: file.basename }),
+      suffix,
+    );
     const changes = new VaultChanges(vault, workspace);
     const copy =
       file.extension === 'md'

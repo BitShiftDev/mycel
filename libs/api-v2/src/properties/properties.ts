@@ -8,6 +8,7 @@ import {
   type PropertyType,
   type VaultConfig,
 } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import type { Menu } from '../menu/menu';
 
@@ -27,14 +28,14 @@ export interface PropertyTypeInfo {
 
 /** Die eingebauten Typen; `tags` und `aliases` gehören nur zu ihren reservierten Eigenschaften. */
 export const PROPERTY_TYPE_INFO: readonly PropertyTypeInfo[] = [
-  { type: 'text', name: 'Text', icon: 'type' },
-  { type: 'multitext', name: 'Liste', icon: 'list' },
-  { type: 'number', name: 'Zahl', icon: 'hash' },
-  { type: 'checkbox', name: 'Kontrollkästchen', icon: 'square-check' },
-  { type: 'date', name: 'Datum', icon: 'calendar' },
-  { type: 'datetime', name: 'Datum und Uhrzeit', icon: 'clock' },
-  { type: 'tags', name: 'Tags', icon: 'tag' },
-  { type: 'aliases', name: 'Aliasse', icon: 'corner-down-right' },
+  { type: 'text', name: t('properties.text'), icon: 'type' },
+  { type: 'multitext', name: t('properties.list'), icon: 'list' },
+  { type: 'number', name: t('properties.number'), icon: 'hash' },
+  { type: 'checkbox', name: t('properties.checkbox'), icon: 'square-check' },
+  { type: 'date', name: t('properties.date'), icon: 'calendar' },
+  { type: 'datetime', name: t('properties.dateTime'), icon: 'clock' },
+  { type: 'tags', name: t('properties.tags'), icon: 'tag' },
+  { type: 'aliases', name: t('properties.aliases'), icon: 'corner-down-right' },
 ];
 
 /** Typen, die der Nutzer frei wählen kann. */

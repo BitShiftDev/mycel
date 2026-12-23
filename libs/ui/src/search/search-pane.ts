@@ -14,6 +14,7 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import { Menu, type HoverParent } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { LinkNavigation } from '../links/link-navigation';
 import { MascotImage } from '../mascot/mascot-image';
@@ -43,14 +44,14 @@ const HEIGHT_TOLERANCE_PX = 1;
 
 /** Kurzhilfe bei leerer Abfrage; ein Klick setzt den Operator ins Suchfeld. */
 const OPERATOR_HINTS: readonly { readonly operator: string; readonly description: string }[] = [
-  { operator: 'path:', description: 'im Pfad' },
-  { operator: 'file:', description: 'im Dateinamen' },
-  { operator: 'tag:', description: 'Tag' },
-  { operator: 'line:', description: 'in derselben Zeile' },
-  { operator: 'section:', description: 'im selben Abschnitt' },
-  { operator: 'task-todo:', description: 'in offenen Aufgaben' },
-  { operator: 'match-case:', description: 'Schreibweise beachten' },
-  { operator: '[status:]', description: 'Eigenschaft' },
+  { operator: 'path:', description: t('search.inPath') },
+  { operator: 'file:', description: t('search.inFileName') },
+  { operator: 'tag:', description: t('search.tag') },
+  { operator: 'line:', description: t('search.inLine') },
+  { operator: 'section:', description: t('search.inSection') },
+  { operator: 'task-todo:', description: t('search.inOpenTasks') },
+  { operator: 'match-case:', description: t('search.caseSensitive') },
+  { operator: '[status:]', description: t('search.property') },
 ];
 
 /**
@@ -66,6 +67,7 @@ const OPERATOR_HINTS: readonly { readonly operator: string; readonly description
   host: { class: 'search-pane link-pane', '(scroll)': 'onScroll()' },
 })
 export class SearchPane implements OnDestroy {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly pdfs = inject(PdfSearchStatus);

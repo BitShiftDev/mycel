@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import { createChild } from '../dom/create-element';
 import { ButtonComponent } from './components';
@@ -90,7 +91,7 @@ export class ConfirmationModal extends Modal {
     return this;
   }
 
-  addCancelButton(text = 'Abbrechen'): this {
+  addCancelButton(text = t('common.cancel')): this {
     return this.addButton((button) => button.setButtonText(text).setCancel());
   }
 

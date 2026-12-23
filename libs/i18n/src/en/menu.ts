@@ -53,4 +53,6 @@ export const menu: TranslationOf<typeof de>['menu'] = {
   moveToWindow: 'Move to new window',
   unpin: 'Unpin',
   pin: 'Pin',
+  openBeside: 'Open to the side',
+  openInNewWindow: 'Open in new window',
 };

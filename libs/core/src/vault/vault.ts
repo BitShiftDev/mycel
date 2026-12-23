@@ -1,3 +1,4 @@
+import { t } from '@mycel/i18n';
 import { Emitter, type Unsubscribe } from '../events/emitter';
 import { conflictPath } from '../merge/conflict-name';
 import { normalizeLineEndings } from '../merge/line-diff';
@@ -260,10 +261,10 @@ export class Vault {
   rename(entry: VaultEntry, newPath: string): Promise<void> {
     return this.enqueue(async () => {
       this.checkKnown(entry);
-      if (entry === this.root) throw new Error('Der Vault-Stamm lässt sich nicht umbenennen.');
+      if (entry === this.root) throw new Error(t('files.rootNotRenamable'));
       const target = this.checkNewPath(newPath);
       if (entry instanceof VaultFolder && target.startsWith(`${entry.path}/`)) {
-        throw new Error(`"${entry.path}" lässt sich nicht in sich selbst verschieben.`);
+        throw new Error(t('files.intoItself', { path: entry.path }));
       }
       await this.adapter.rename(entry.path, target);
       this.moveEntry(entry, target);
@@ -274,7 +275,7 @@ export class Vault {
   trash(entry: VaultEntry): Promise<void> {
     return this.enqueue(async () => {
       this.checkKnown(entry);
-      if (entry === this.root) throw new Error('Der Vault-Stamm lässt sich nicht löschen.');
+      if (entry === this.root) throw new Error(t('files.rootNotDeletable'));
       await this.adapter.trash(entry.path);
       this.removeEntry(entry);
     });
@@ -414,7 +415,7 @@ export class Vault {
   private async syncFile(path: string): Promise<VaultFile> {
     await this.syncPath(path);
     const file = this.entries.get(path);
-    if (!(file instanceof VaultFile)) throw new Error(`Datei "${path}" fehlt nach dem Schreiben.`);
+    if (!(file instanceof VaultFile)) throw new Error(t('files.missingAfterWrite', { path }));
     return file;
   }
 
@@ -438,7 +439,7 @@ export class Vault {
   private ensureFolder(path: string): VaultFolder {
     const existing = this.entries.get(path);
     if (existing instanceof VaultFolder) return existing;
-    if (existing) throw new Error(`"${path}" ist eine Datei, kein Ordner.`);
+    if (existing) throw new Error(t('files.isFileNotFolder', { path }));
     return this.addFolder(path, this.ensureFolder(parentPathOf(path)));
   }
 
@@ -498,11 +499,11 @@ export class Vault {
 
   private checkNewPath(path: string): string {
     const target = normalizePath(path);
-    if (target === '/') throw new Error('Pfad fehlt.');
+    if (target === '/') throw new Error(t('files.pathMissing'));
     if (isHiddenPath(target)) {
-      throw new Error(`"${target}" ist versteckt und gehört nicht ins Vault-Modell.`);
+      throw new Error(t('files.hiddenPath', { path: target }));
     }
-    if (this.entries.has(target)) throw new Error(`"${target}" existiert bereits.`);
+    if (this.entries.has(target)) throw new Error(t('files.exists', { path: target }));
     return target;
   }
 
@@ -513,12 +514,12 @@ export class Vault {
   private async checkFreeOnDisk(path: string): Promise<void> {
     if (!(await this.adapter.stat(path))) return;
     if (await this.isListed(path)) await this.syncPath(path);
-    throw new Error(`"${path}" existiert bereits.`);
+    throw new Error(t('files.exists', { path }));
   }
 
   private checkKnown(entry: VaultEntry): void {
     if (this.entries.get(entry.path) !== entry) {
-      throw new Error(`"${entry.path}" gehört nicht (mehr) zu diesem Vault.`);
+      throw new Error(t('files.notInVault', { path: entry.path }));
     }
   }
 }

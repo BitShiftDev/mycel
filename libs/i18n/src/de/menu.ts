@@ -51,4 +51,6 @@ export const menu = {
   moveToWindow: 'In neues Fenster verschieben',
   unpin: 'Lösen',
   pin: 'Anheften',
+  openBeside: 'Rechts daneben öffnen',
+  openInNewWindow: 'In neuem Fenster öffnen',
 } as const;

@@ -1,12 +1,14 @@
 import moment from 'moment';
+import { formatDate, t } from '@mycel/i18n';
 
 /** Zeitpunkt eines Snapshots, für heute und gestern ohne Datum. */
 export function snapshotTime(time: number, now: number = Date.now()): string {
   const when = moment(time);
-  const clock = when.format('HH:mm:ss');
-  if (when.isSame(now, 'day')) return `Heute, ${clock}`;
-  if (when.isSame(moment(now).subtract(1, 'day'), 'day')) return `Gestern, ${clock}`;
-  return `${when.format('DD.MM.YYYY')}, ${clock}`;
+  const clock = formatDate(time, { timeStyle: 'medium' });
+  if (when.isSame(now, 'day')) return t('fileRecovery.today', { time: clock });
+  if (when.isSame(moment(now).subtract(1, 'day'), 'day'))
+    return t('fileRecovery.yesterday', { time: clock });
+  return t('fileRecovery.onDate', { date: formatDate(time, { dateStyle: 'medium' }), time: clock });
 }
 
 /** Name ohne Ordner und, bei Notizen, ohne Endung. */
@@ -20,5 +22,5 @@ export function folderName(path: string): string {
 }
 
 export function versionCount(count: number): string {
-  return count === 1 ? '1 Version' : `${count} Versionen`;
+  return t('fileRecovery.versionCount', { count });
 }

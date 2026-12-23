@@ -1,5 +1,6 @@
 import { showNotice, type Workspace } from '@mycel/api-v2';
 import type { Unsubscribe, Vault } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { showConflicts } from '../sync/show-conflicts';
 
 /**
@@ -14,26 +15,16 @@ export function conflictNotices(
   onError: (error: unknown) => void,
 ): Unsubscribe {
   const stopRestored = vault.onRestore((file) => {
-    showNotice(
-      document,
-      `„${file.basename}“ wurde außerhalb von Mycel gelöscht, während du darin geschrieben hast. ` +
-        'Mycel hat die Notiz mit deinem Text wieder angelegt.',
-      { duration: 0 },
-    );
+    showNotice(document, t('session.restored', { name: file.basename }), { duration: 0 });
   });
   const stopConflicts = vault.onConflict(({ file, copy }) => {
-    showNotice(
-      document,
-      `„${file.basename}“ wurde auch außerhalb von Mycel geändert, an derselben Stelle wie hier. ` +
-        `Deine Fassung bleibt, die andere liegt daneben als „${copy.basename}“.`,
-      {
-        duration: 0,
-        action: {
-          label: 'Vergleichen',
-          run: () => void showConflicts(workspace, copy.path).catch(onError),
-        },
+    showNotice(document, t('session.conflict', { name: file.basename, copy: copy.basename }), {
+      duration: 0,
+      action: {
+        label: t('session.compare'),
+        run: () => void showConflicts(workspace, copy.path).catch(onError),
       },
-    );
+    });
   });
   return () => {
     stopRestored();

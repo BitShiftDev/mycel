@@ -14,6 +14,7 @@ export const tabs = {
   searchCommands: 'Befehle durchsuchen …',
   noteFailed: 'Notiz konnte nicht angelegt werden',
   windowFailed: 'Das Fenster konnte nicht geöffnet werden; die Tabs wurden geschlossen.',
+  windowNotOpened: 'Das Fenster ließ sich nicht öffnen.',
   noFileTitle: 'Keine Datei',
   diagram: 'Diagramm',
 } as const;

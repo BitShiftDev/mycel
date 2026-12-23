@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SearchQueryError, WorkerSearchBackend, type MessageEndpoint } from '@mycel/core';
+import { loadLanguage } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import { serveMetadataParser } from '../metadata/metadata-worker';
 import { serveSearchIndex } from './search-worker';
@@ -7,16 +8,17 @@ import { serveSearchIndex } from './search-worker';
 const channels: MessageChannel[] = [];
 
 /** Renderer und Worker über einen echten `MessageChannel`, wie im Index-Worker der App. */
-function connect() {
+function connect(ready?: Promise<unknown>) {
   const channel = new MessageChannel();
   channels.push(channel);
   const worker = channel.port1 as unknown as MessageEndpoint;
   const renderer = channel.port2 as unknown as MessageEndpoint;
-  const stop = serveSearchIndex(worker);
+  const stop = serveSearchIndex(worker, ready);
   return { backend: new WorkerSearchBackend(renderer), stop, worker };
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await loadLanguage('de');
   for (const channel of channels.splice(0)) {
     channel.port1.close();
     channel.port2.close();
@@ -59,6 +61,18 @@ describe('Suche im Index-Worker', () => {
   it('meldet Syntaxfehler als SearchQueryError', async () => {
     const { backend } = connect();
     await expect(backend.search('/(/')).rejects.toBeInstanceOf(SearchQueryError);
+  });
+
+  it('wartet mit der Antwort auf die Texte und meldet Fehler dann in deren Sprache', async () => {
+    let ready = () => {};
+    const { backend } = connect(new Promise<void>((resolve) => (ready = resolve)));
+    backend.set('a.md', 'Ziel', null);
+    const found = backend.search('ziel');
+    const failed = backend.search('/(/').catch((error: unknown) => String(error));
+    await loadLanguage('en');
+    ready();
+    expect(await found).toHaveLength(1);
+    expect(await failed).toContain('Invalid regular expression /(/');
   });
 
   it('teilt den Worker mit dem Parser, ohne dass sich die Nachrichten stören', async () => {

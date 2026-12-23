@@ -2,19 +2,21 @@
   @if (all.length === 0 && !selectedPath()) {
     <div class="mycel-recovery-empty mycel-pane-empty">
       <img [myMascot]="'schaut'" [scale]="2" />
-      <p class="mycel-pane-empty-title">Noch keine früheren Versionen.</p>
+      <p class="mycel-pane-empty-title">{{ t('fileRecovery.empty') }}</p>
       <p>
-        Mycel sichert Notizen und Canvas beim Öffnen und nach Änderungen höchstens alle
-        {{ intervalMinutes() }} Minuten.
+        {{ t('fileRecovery.emptyHint', { count: intervalMinutes() }) }}
       </p>
     </div>
   } @else {
-    <nav class="mycel-recovery-column mycel-recovery-files" aria-label="Dateien mit Versionen">
+    <nav
+      class="mycel-recovery-column mycel-recovery-files"
+      [attr.aria-label]="t('fileRecovery.filesWithVersions')"
+    >
       <input
         type="search"
         class="mycel-recovery-filter"
-        placeholder="Dateien filtern …"
-        aria-label="Dateien filtern"
+        [attr.placeholder]="t('fileRecovery.filterPlaceholder')"
+        [attr.aria-label]="t('fileRecovery.filter')"
         [value]="filter()"
         (input)="setFilter($event)"
       />
@@ -33,7 +35,7 @@
               <span class="mycel-recovery-detail">
                 {{ count(file.count) }}
                 @if (!file.exists) {
-                  · <span class="mod-deleted">gelöscht</span>
+                  · <span class="mod-deleted">{{ t('fileRecovery.deleted') }}</span>
                 }
                 @if (folder(file.path); as parent) {
                   · {{ parent }}
@@ -42,16 +44,19 @@
             </button>
           </li>
         } @empty {
-          <li class="mycel-recovery-detail">Keine Datei passt zum Filter.</li>
+          <li class="mycel-recovery-detail">{{ t('fileRecovery.noFileMatches') }}</li>
         }
       </ul>
     </nav>
 
-    <nav class="mycel-recovery-column mycel-recovery-versions" aria-label="Versionen">
+    <nav
+      class="mycel-recovery-column mycel-recovery-versions"
+      [attr.aria-label]="t('fileRecovery.versionList')"
+    >
       @if (detail(); as selected) {
         @if (selected.current !== null) {
           <button type="button" class="mycel-recovery-capture" (click)="captureNow(selected.path)">
-            Jetzt sichern
+            {{ t('fileRecovery.captureNow') }}
           </button>
         }
         <ul>
@@ -66,53 +71,63 @@
               >
                 <span class="mycel-recovery-name">{{ time(item.time) }}</span>
                 @if (item.data === selected.current) {
-                  <span class="mycel-recovery-detail">wie die heutige Fassung</span>
+                  <span class="mycel-recovery-detail">{{ t('fileRecovery.sameAsCurrent') }}</span>
                 }
               </button>
             </li>
           } @empty {
-            <li class="mycel-recovery-detail">Zu dieser Datei gibt es noch keine Version.</li>
+            <li class="mycel-recovery-detail">{{ t('fileRecovery.noVersion') }}</li>
           }
         </ul>
       }
     </nav>
 
-    <section class="mycel-recovery-preview" aria-label="Vorschau der Version">
+    <section class="mycel-recovery-preview" [attr.aria-label]="t('fileRecovery.preview')">
       @if (snapshot(); as shown) {
         @let deleted = detail()?.current === null;
         <div class="mycel-recovery-actions">
           <button type="button" class="mod-cta" [disabled]="identical()" (click)="restore(shown)">
-            Wiederherstellen
+            {{ t('fileRecovery.restore') }}
           </button>
-          <button type="button" (click)="restoreCopy(shown)">Als Kopie anlegen</button>
-          <button type="button" (click)="copy(shown)">Text kopieren</button>
+          <button type="button" (click)="restoreCopy(shown)">
+            {{ t('fileRecovery.restoreCopy') }}
+          </button>
+          <button type="button" (click)="copy(shown)">{{ t('fileRecovery.copyText') }}</button>
           @if (!deleted) {
-            <button type="button" (click)="openFile(shown.path)">Datei öffnen</button>
+            <button type="button" (click)="openFile(shown.path)">
+              {{ t('fileRecovery.openFile') }}
+            </button>
             <button
               type="button"
               class="mycel-recovery-toggle"
               [attr.aria-pressed]="showText()"
               (click)="showText.set(!showText())"
             >
-              Ganzer Text
+              {{ t('fileRecovery.fullText') }}
             </button>
           }
         </div>
         @if (rows(); as lines) {
           <p class="mycel-recovery-detail">
-            Beim Wiederherstellen kommen die Zeilen mit „+“ dazu, die mit „−“ fallen weg.
+            {{ t('fileRecovery.diffHint') }}
           </p>
           <div class="mycel-recovery-text">
             @for (row of lines; track $index) {
               @switch (row.kind) {
                 @case ('gap') {
-                  <div class="mycel-recovery-gap">⋯ {{ row.count }} unveränderte Zeilen</div>
+                  <div class="mycel-recovery-gap">
+                    ⋯ {{ t('fileRecovery.unchangedLines', { count: row.count }) }}
+                  </div>
                 }
                 @case ('added') {
-                  <div class="mod-added"><span aria-label="dazu">+</span>{{ row.text }}</div>
+                  <div class="mod-added">
+                    <span [attr.aria-label]="t('fileRecovery.lineAdded')">+</span>{{ row.text }}
+                  </div>
                 }
                 @case ('removed') {
-                  <div class="mod-removed"><span aria-label="weg">−</span>{{ row.text }}</div>
+                  <div class="mod-removed">
+                    <span [attr.aria-label]="t('fileRecovery.lineRemoved')">−</span>{{ row.text }}
+                  </div>
                 }
                 @case ('same') {
                   <div><span></span>{{ row.text }}</div>
@@ -127,5 +142,5 @@
     </section>
   }
 } @else {
-  <div class="mycel-recovery-empty">Versionen werden geladen …</div>
+  <div class="mycel-recovery-empty">{{ t('fileRecovery.loading') }}</div>
 }

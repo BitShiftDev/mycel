@@ -125,3 +125,161 @@ test('Navigation, Menüs, Befehle, Einstellungen und Dialoge sind auf Englisch',
     );
   }
 });
+
+/** Notiz mit allem, was der Editor und die Ansichten daneben beschriften. */
+const NOTE = [
+  '---',
+  'status: open',
+  'topics: [one]',
+  '---',
+  '# Garden',
+  '',
+  'A sentence with a footnote[^1], a [[Missing note]] and a #plant.',
+  '',
+  '- [ ] Water the beans',
+  '',
+  '| Name | Place |',
+  '| ---- | ----- |',
+  '| Ada  | Bed 1 |',
+  '| Bob  | Bed 2 |',
+  '',
+  '## Beans',
+  '',
+  'More about beans, and ![[Missing picture]].',
+  '',
+  '[^1]: The note.',
+].join('\n');
+
+/** Eine Notiz auf Englisch anlegen, bearbeiten und finden, samt den Ansichten daneben. */
+test('Schreiben, Dateien und Suche sind auf Englisch', async () => {
+  const profile = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-writing-profile-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-writing-'));
+  await mkdir(path.join(root, 'Projects'));
+  await writeFile(path.join(root, 'Garden.md'), NOTE);
+  await writeFile(path.join(root, 'Other.md'), 'See [[Garden]] about beans.');
+
+  const app = await launchMycel(profile, { MYCEL_LANGUAGE: 'en' });
+  try {
+    const window: Page = await app.firstWindow();
+    await app.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [vaultRoot],
+      })) as never;
+    }, root);
+    await window.getByRole('button', { name: 'Open vault …' }).click();
+    await window
+      .locator('.notice', { hasText: 'Mycel has a new interface' })
+      .getByRole('button', { name: 'Not now' })
+      .click();
+
+    const left = window.locator('.workspace-split.mod-left-split');
+    const editor = window.locator('.mod-root .workspace-leaf:not([hidden]) .cm-content');
+    const runCommand = async (name: string) => {
+      await window.keyboard.press('Control+P');
+      await window.keyboard.type(name);
+      await window.keyboard.press('Enter');
+    };
+
+    await test.step('Notiz anlegen und umbenennen', async () => {
+      await expectEnglish(left);
+      await left.getByRole('button', { name: 'New note' }).click();
+      const created = left.locator('.nav-files-container [data-path="Projects/Untitled.md"]');
+      await expect(created).toBeVisible();
+      await created.click({ button: 'right' });
+      await window.locator('.menu .menu-item', { hasText: 'Rename' }).click();
+      await window.keyboard.type('a:b');
+      await expect(left.locator('.nav-rename-error')).toHaveText('“:” is not allowed in names.');
+      await window.keyboard.press('Escape');
+      await runCommand('Duplicate active file');
+      await expect(left.locator('[data-path="Projects/Untitled copy.md"]')).toBeVisible();
+      await expect(window.locator('.notice').last()).toContainText('Duplicated “Untitled”.');
+      await runCommand('Move active file to');
+      const prompt = window.locator('.modal-container > .prompt');
+      await expect(prompt).toContainText('Vault root');
+      await expectEnglish(prompt);
+      await window.keyboard.press('Escape');
+    });
+
+    await test.step('Editor, Eigenschaften und Tabelle', async () => {
+      await left.locator('[data-path="Garden.md"]').click();
+      const main = window.locator('.workspace-split.mod-root');
+      await expect(main.locator('.metadata-container').first()).toBeVisible();
+      await main.locator('.table-col-handle').first().click();
+      await expect(main.locator('.table-toolbar')).toContainText('1 column selected');
+      await expectEnglish(main);
+      await main.locator('.metadata-property-icon').first().click();
+      const menu = window.locator('.menu');
+      await expect(menu).toContainText('Date and time');
+      await expectEnglish(menu);
+      await window.keyboard.press('Escape');
+    });
+
+    await test.step('Suchen in der Notiz', async () => {
+      await editor.getByText('More about beans').click();
+      await window.keyboard.press('Control+F');
+      const find = window.locator('.mycel-find');
+      await window.keyboard.type('beans');
+      await expect(find).toContainText('3 matches');
+      await expectEnglish(find);
+      await window.keyboard.press('Escape');
+    });
+
+    for (const [command, view, expected] of [
+      ['Show outline', '.outline', 'Beans'],
+      ['Show footnotes', '.footnotes', 'The note.'],
+      ['Show backlinks', '.backlink-pane', 'Other'],
+      ['Show outgoing links', '.outgoing-link-pane', 'Not created yet'],
+      ['Show note properties', '.file-properties-view', 'Add property'],
+      ['Show all properties', '.all-properties-container', 'topics'],
+      ['Show tags', '.tag-container', 'plant'],
+      ['Show bookmarks', '.bookmarks', 'No bookmarks yet.'],
+      ['Show earlier versions', '.mycel-recovery', 'Save a version now'],
+    ] as const) {
+      await test.step(command, async () => {
+        await runCommand(command);
+        const pane = window.locator(`${view}:visible`).first();
+        await expect(pane).toContainText(expected);
+        await expectEnglish(pane);
+        if (view === '.mycel-recovery') await runCommand('Close tab');
+      });
+    }
+
+    await test.step('Lesezeichen und Wortzähler', async () => {
+      await left.locator('.workspace-tab-header', { hasText: 'Files' }).click();
+      await left.locator('[data-path="Garden.md"]').click();
+      await runCommand('Add or remove bookmark for the active file');
+      await expect(window.locator('.notice').last()).toContainText(
+        'Added “Garden” to the bookmarks.',
+      );
+      await expectEnglish(window.locator('.notice').last());
+      await expect(window.locator('.status-bar .plugin-word-count')).toHaveText(
+        /words · .*characters/,
+      );
+      await expectEnglish(window.locator('.status-bar'));
+    });
+
+    await test.step('Suche', async () => {
+      await runCommand('Show search');
+      const search = window.locator('.search-pane');
+      const input = search.locator('input[type="search"]');
+      await expectEnglish(search);
+      await input.fill('beans');
+      await expect(search.locator('.search-results-result-count')).toHaveText(
+        /^\s*\d+ matches in 2 files\s*$/,
+      );
+      await expectEnglish(search);
+      await input.fill('nowhere');
+      await expect(search).toContainText('No matches.');
+      await expectEnglish(search);
+      // Der Fehler entsteht im Worker, der seine Sprache beim Start bekommt.
+      await input.fill('/(/');
+      await expect(search.getByRole('alert')).toContainText('Invalid regular expression');
+    });
+  } finally {
+    await app.close();
+    await Promise.all(
+      [profile, root].map((folder) => rm(folder, { recursive: true, force: true })),
+    );
+  }
+});

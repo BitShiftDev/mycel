@@ -1,6 +1,7 @@
 import { VaultFile, type VaultEntry, type VaultFolder } from '@mycel/core';
+import { textComparer } from '@mycel/i18n';
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 /** Name eines Eintrags, wie der Dateibaum ihn zeigt: `.md` fällt weg, andere Endungen nicht. */
 export function entryLabel(entry: VaultEntry): string {
@@ -16,6 +17,6 @@ export function sortedChildren(folder: VaultFolder): VaultEntry[] {
   return [...folder.children].sort(
     (a, b) =>
       Number(a instanceof VaultFile) - Number(b instanceof VaultFile) ||
-      collator.compare(entryLabel(a), entryLabel(b)),
+      compareNames(entryLabel(a), entryLabel(b)),
   );
 }

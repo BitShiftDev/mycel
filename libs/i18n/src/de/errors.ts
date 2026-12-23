@@ -28,4 +28,5 @@ export const errors = {
     'Zu viele Dateien sind gleichzeitig geöffnet. Schließen Sie einige Tabs und versuchen Sie es erneut.',
   otherDisk: 'Das Ziel liegt auf einem anderen Datenträger.',
   unknown: 'Ein unbekannter Fehler ist aufgetreten.',
+  codeBlockExists: 'Für Codeblöcke der Sprache „{{language}}“ ist schon ein Renderer registriert.',
 } as const;

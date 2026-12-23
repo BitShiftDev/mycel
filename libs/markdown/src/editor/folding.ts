@@ -1,6 +1,7 @@
 import { codeFolding, foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
 import { Compartment, type EditorState, type Extension, type StateEffect } from '@codemirror/state';
 import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { t } from '@mycel/i18n';
 
 /**
  * Ein zugeklappter Bereich in Zeilen ab 0: `from` ist die Zeile, die stehen bleibt (Überschrift
@@ -68,8 +69,8 @@ function placeholderDOM(view: EditorView, onclick: (event: Event) => void, count
   const element = view.dom.ownerDocument.createElement('span');
   const lines = typeof count === 'number' ? count : 0;
   element.className = 'cm-foldPlaceholder mycel-fold-placeholder';
-  element.textContent = lines === 1 ? '… 1 Zeile' : `… ${lines} Zeilen`;
-  element.setAttribute('aria-label', 'Aufklappen');
+  element.textContent = t('editor.foldedLines', { count: lines });
+  element.setAttribute('aria-label', t('panes.expand'));
   element.onclick = onclick;
   return element;
 }

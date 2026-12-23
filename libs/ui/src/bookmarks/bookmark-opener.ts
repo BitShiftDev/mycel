@@ -7,6 +7,7 @@ import {
   showNotice,
   type BookmarkItem,
 } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import { LinkNavigation } from '../links/link-navigation';
 import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
@@ -36,9 +37,9 @@ export class BookmarkOpener {
     const { document, bookmarks } = workbench;
     if (isFileBookmark(item)) {
       if (this.isMissing(item)) {
-        showNotice(document, `„${item.path}“ gibt es nicht mehr.`, {
+        showNotice(document, t('bookmarks.missing', { path: item.path }), {
           action: {
-            label: 'Lesezeichen entfernen',
+            label: t('menu.removeBookmark'),
             run: () => {
               if (bookmarks) removeBookmark(bookmarks, document, item);
             },
@@ -56,7 +57,7 @@ export class BookmarkOpener {
       // Der Main-Prozess öffnet http(s)-Adressen im Standardbrowser.
       document.defaultView?.open(item.url);
     } else {
-      showNotice(document, 'Diese Art Lesezeichen kann Mycel noch nicht öffnen.');
+      showNotice(document, t('bookmarks.unsupported'));
     }
   }
 }

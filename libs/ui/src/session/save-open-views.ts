@@ -1,5 +1,6 @@
 import { MarkdownView, type Workspace } from '@mycel/api-v2';
 import { describeError } from '@mycel/core';
+import { t } from '@mycel/i18n';
 
 /**
  * Speichert alles, was in offenen Tabs noch nicht gespeichert ist, und beschreibt, welche Notizen
@@ -17,10 +18,12 @@ export async function saveOpenViews(workspace: Workspace): Promise<string | null
       console.error(`Speichern in „${view?.getDisplayText() ?? ''}“ fehlgeschlagen:`, error);
     }
     if (!(view instanceof MarkdownView) || !view.hasUnsavedChanges()) continue;
-    failed.push(`„${view.file?.path ?? ''}“ (${describeError(view.lastSaveError)})`);
+    failed.push(
+      `${t('common.quoted', { name: view.file?.path ?? '' })} (${describeError(view.lastSaveError)})`,
+    );
   }
   if (failed.length === 0) return null;
   return failed.length === 1
-    ? `Nicht gespeichert: ${failed[0]}.`
-    : `${failed.length} Notizen nicht gespeichert: ${failed.join('; ')}.`;
+    ? t('session.unsavedNote', { note: failed[0]! })
+    : t('session.unsavedNotes', { count: failed.length, notes: failed.join('; ') });
 }

@@ -1,4 +1,5 @@
 import type { HeadingCache } from '@mycel/api-v2';
+import { currentLanguage } from '@mycel/i18n';
 
 /** Eine Überschrift der Gliederung, fertig zum Anzeigen als flache Liste mit Einrückung. */
 export interface OutlineEntry {
@@ -51,13 +52,13 @@ export function visibleOutline(
   collapsed: ReadonlySet<string>,
   filter = '',
 ): OutlineEntry[] {
-  const query = filter.trim().toLocaleLowerCase('de');
+  const query = filter.trim().toLocaleLowerCase(currentLanguage());
   if (query) {
     const keep = new Set<number>();
     const parents: number[] = [];
     entries.forEach((entry, index) => {
       parents.length = entry.depth;
-      if (entry.heading.toLocaleLowerCase('de').includes(query)) {
+      if (entry.heading.toLocaleLowerCase(currentLanguage()).includes(query)) {
         for (const parent of parents) keep.add(parent);
         keep.add(index);
       }

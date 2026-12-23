@@ -1,0 +1,27 @@
+/** Eigenschaften einer Notiz und des Vaults. */
+export const properties = {
+  title: 'Eigenschaften',
+  name: 'Name',
+  nameLabel: 'Name der Eigenschaft',
+  wrongType: 'Der Wert passt nicht zum Typ „{{type}}“.',
+  type: 'Eigenschaftstyp',
+  typeNamed: 'Typ: {{type}}',
+  empty: 'Leer',
+  removeItem: '„{{item}}“ entfernen',
+  text: 'Text',
+  list: 'Liste',
+  number: 'Zahl',
+  checkbox: 'Kontrollkästchen',
+  date: 'Datum',
+  dateTime: 'Datum und Uhrzeit',
+  tags: 'Tags',
+  aliases: 'Aliasse',
+  unknown: 'Unbekannt',
+  notInserted:
+    'Die Eigenschaften ließen sich nicht einfügen. Bitte die Frontmatter der Notiz prüfen.',
+  frontmatterInvalid: 'Die Frontmatter ist keine Zuordnung von Schlüsseln zu Werten.',
+  sortByCount: 'Nach Häufigkeit sortieren',
+  sortByName: 'Nach Namen sortieren',
+  notesWith: 'Notizen mit „{{name}}“',
+  noneInVault: 'Keine Eigenschaften im Vault.',
+} as const;

@@ -1,4 +1,5 @@
 import type { WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel/api-v2';
+import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import type { TFile } from '../vault/files';
 import { internalViewOf } from './internal-view';
@@ -170,7 +171,7 @@ export class WorkspaceLeaf extends WorkspaceItem {
   async openFile(file: TFile, openState: OpenViewState = {}): Promise<void> {
     const type = this.#owner.viewTypeForExtension(file.extension);
     if (!type) {
-      throw new Error(`Für Dateien mit der Endung „${file.extension}“ gibt es keine Ansicht.`);
+      throw new Error(t('errors.noViewFor', { extension: file.extension }));
     }
     // Plugins entscheiden beim Öffnen am Frontmatter, welche View sie zeigen (Excalidraw); eine
     // eben angelegte Notiz muss dafür schon im Index stehen.

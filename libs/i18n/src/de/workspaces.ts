@@ -22,4 +22,6 @@ export const workspaces = {
   newNameFor: 'Neuer Name für {{name}}',
   nameTaken: '„{{name}}“ gibt es schon.',
   nameEmpty: 'Der Name darf nicht leer sein.',
+  nameMissing: 'Der Arbeitsbereich braucht einen Namen.',
+  fileUnreadable: '{{path}} ist unlesbar. Bitte die Datei reparieren oder entfernen.',
 } as const;

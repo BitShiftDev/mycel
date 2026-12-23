@@ -7,8 +7,8 @@
           type="search"
           enterkeyhint="search"
           spellcheck="false"
-          placeholder="Überschriften filtern …"
-          aria-label="Überschriften filtern"
+          [attr.placeholder]="t('outline.filterPlaceholder')"
+          [attr.aria-label]="t('outline.filter')"
           [value]="filter()"
           (input)="setFilter($event)"
           (keydown.escape)="clearFilter(filterInput)"
@@ -18,8 +18,8 @@
         <button
           type="button"
           class="clickable-icon"
-          [attr.aria-label]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
-          [attr.title]="allCollapsed() ? 'Alle aufklappen' : 'Alle zuklappen'"
+          [attr.aria-label]="allCollapsed() ? t('panes.expandAll') : t('panes.collapseAll')"
+          [attr.title]="allCollapsed() ? t('panes.expandAll') : t('panes.collapseAll')"
           [myIcon]="allCollapsed() ? 'chevrons-up-down' : 'chevrons-down-up'"
           (click)="toggleAll()"
         ></button>
@@ -27,7 +27,7 @@
     </div>
   } @else if (entries().length > 0) {
     <div class="link-pane-header">
-      <span class="link-pane-header-title">In dieser Notiz</span>
+      <span class="link-pane-header-title">{{ t('outline.inThisNote') }}</span>
     </div>
   }
 
@@ -45,7 +45,7 @@
               class="tree-item-icon collapse-icon clickable-icon"
               [class.is-collapsed]="isCollapsed(entry)"
               [attr.aria-expanded]="!isCollapsed(entry)"
-              [attr.aria-label]="isCollapsed(entry) ? 'Aufklappen' : 'Zuklappen'"
+              [attr.aria-label]="isCollapsed(entry) ? t('panes.expand') : t('panes.collapse')"
               (click)="toggle(entry)"
             ></button>
           } @else {
@@ -67,14 +67,13 @@
     } @empty {
       <div class="search-empty-state" [hidden]="embedded()">
         @if (filter()) {
-          Keine Überschrift enthält „{{ filter() }}“.
+          {{ t('outline.noneMatching', { filter: filter() }) }}
         } @else {
-          „{{ current.basename }}“ hat noch keine Überschriften. Zeilen mit # am Anfang erscheinen
-          hier.
+          {{ t('outline.empty', { name: current.basename }) }}
         }
       </div>
     }
   </div>
 } @else if (!embedded()) {
-  <div class="search-empty-state">Keine Notiz geöffnet.</div>
+  <div class="search-empty-state">{{ t('panes.noNote') }}</div>
 }

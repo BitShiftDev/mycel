@@ -12,6 +12,7 @@ import {
 } from '@codemirror/search';
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, runScopeHandlers, type Panel, type ViewUpdate } from '@codemirror/view';
+import { t } from '@mycel/i18n';
 import type { IconRegistry } from '../icons/icon-registry';
 
 /** Mehr zählt die Leiste nicht; in großen Notizen dauerte das bei jedem Tastendruck. */
@@ -19,13 +20,13 @@ const MAX_COUNTED = 999;
 
 /** Meldungen von CodeMirror, die nicht aus dieser Leiste kommen. */
 const PHRASES: Readonly<Record<string, string>> = {
-  'Go to line': 'Gehe zu Zeile',
-  go: 'Los',
-  close: 'Schließen',
-  'current match': 'Aktueller Treffer',
-  'on line': 'in Zeile',
-  'replaced match on line $': 'Treffer in Zeile $ ersetzt',
-  'replaced $ matches': '$ Treffer ersetzt',
+  'Go to line': t('find.goToLine'),
+  go: t('find.go'),
+  close: t('common.close'),
+  'current match': t('find.currentMatch'),
+  'on line': t('find.onLine'),
+  'replaced match on line $': t('find.replacedOnLine'),
+  'replaced $ matches': t('find.replacedMatches'),
 };
 
 const theme = EditorView.theme({
@@ -126,12 +127,12 @@ class FindPanel implements Panel {
     // `cm-search` erwarten Themes und Plugins.
     this.dom.className = 'cm-search mycel-find';
     this.dom.setAttribute('role', 'search');
-    this.dom.setAttribute('aria-label', 'In der Notiz suchen');
+    this.dom.setAttribute('aria-label', t('find.findInNote'));
     const findRow = this.row();
     this.replaceRow = this.row();
 
-    this.expandEl = this.button(findRow, 'Ersetzen einblenden', () => this.toggleReplace());
-    this.findEl = this.input(findRow, 'Suchen', 'search');
+    this.expandEl = this.button(findRow, t('find.showReplace'), () => this.toggleReplace());
+    this.findEl = this.input(findRow, t('find.find'), 'search');
     // Daran erkennt CodeMirror, welches Feld den Fokus bekommt.
     this.findEl.setAttribute('main-field', 'true');
     this.countEl = document.createElement('span');
@@ -139,26 +140,28 @@ class FindPanel implements Panel {
     this.countEl.setAttribute('role', 'status');
     findRow.append(this.countEl);
     this.icon(
-      this.button(findRow, 'Voriger Treffer (Umschalt+Eingabe)', () => findPrevious(view)),
+      this.button(findRow, t('find.previous'), () => findPrevious(view)),
       'chevron-up',
     );
     this.icon(
-      this.button(findRow, 'Nächster Treffer (Eingabe)', () => findNext(view)),
+      this.button(findRow, t('find.next'), () => findNext(view)),
       'chevron-down',
     );
     this.toggles = {
-      caseSensitive: this.toggle(findRow, 'Aa', 'Groß- und Kleinschreibung beachten'),
-      wholeWord: this.toggle(findRow, 'Wort', 'Nur ganze Wörter'),
-      regexp: this.toggle(findRow, '.*', 'Regulärer Ausdruck'),
+      caseSensitive: this.toggle(findRow, 'Aa', t('search.matchCase')),
+      wholeWord: this.toggle(findRow, t('find.word'), t('find.wholeWords')),
+      regexp: this.toggle(findRow, '.*', t('find.regularExpression')),
     };
-    const closeEl = this.button(findRow, 'Schließen (Esc)', () => closeSearchPanel(view));
+    const closeEl = this.button(findRow, `${t('common.close')} (Esc)`, () =>
+      closeSearchPanel(view),
+    );
     closeEl.classList.add('mycel-find-close');
     this.icon(closeEl, 'x');
 
-    this.replaceEl = this.input(this.replaceRow, 'Ersetzen durch', 'replace');
-    this.action('Ersetzen', () => replaceNext(view));
-    this.action('Alle ersetzen', () => replaceAll(view));
-    this.action('Alle auswählen', () => {
+    this.replaceEl = this.input(this.replaceRow, t('find.replaceWith'), 'replace');
+    this.action(t('find.replace'), () => replaceNext(view));
+    this.action(t('find.replaceAll'), () => replaceAll(view));
+    this.action(t('find.selectAll'), () => {
       if (selectMatches(view)) view.focus();
     });
     this.showReplace(this.query.replace !== '');
@@ -242,7 +245,7 @@ class FindPanel implements Panel {
     this.expandEl.setAttribute('aria-expanded', String(isShown));
     this.expandEl.setAttribute(
       'aria-label',
-      isShown ? 'Ersetzen ausblenden' : 'Ersetzen einblenden',
+      isShown ? t('find.hideReplace') : t('find.showReplace'),
     );
   }
 
@@ -277,7 +280,7 @@ class FindPanel implements Panel {
     let text = '';
     let isEmpty = false;
     if (query.search !== '' && !query.valid) {
-      text = 'Ungültig';
+      text = t('find.invalid');
       isEmpty = true;
     } else if (query.search !== '') {
       const { main } = this.view.state.selection;
@@ -289,8 +292,10 @@ class FindPanel implements Panel {
         if (next.value.from === main.from && next.value.to === main.to) current = total;
       }
       isEmpty = total === 0;
-      const sum = total > MAX_COUNTED ? `über ${MAX_COUNTED}` : String(total);
-      text = isEmpty ? 'Keine Treffer' : current > 0 ? `${current} von ${sum}` : `${sum} Treffer`;
+      const sum = total > MAX_COUNTED ? t('find.over', { number: MAX_COUNTED }) : String(total);
+      if (isEmpty) text = t('find.none');
+      else if (current > 0) text = t('find.position', { current, total: sum });
+      else text = t('find.matches', { count: total, number: sum });
     }
     if (countEl.textContent !== text) countEl.textContent = text;
     countEl.classList.toggle('is-empty', isEmpty);

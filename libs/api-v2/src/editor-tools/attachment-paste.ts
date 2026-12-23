@@ -1,6 +1,7 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { MetadataCache, Vault, VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import type { MarkdownView } from '../editor/markdown-view';
 import { isMediaExtension } from '../markdown/media-types';
 import { attachmentFolder, availableAttachmentPath } from './attachment-folder';
@@ -96,7 +97,7 @@ export function attachmentPaste(note: MarkdownView, options: AttachmentPasteOpti
         // Chromium nennt jedes Bild aus der Zwischenablage „image.png“.
         const isNameless = base === '' || (isPasted && base === 'image');
         const name = isNameless
-          ? `Eingefügt ${timestamp((options.now ?? (() => new Date()))())}`
+          ? t('editor.pastedName', { time: timestamp((options.now ?? (() => new Date()))()) })
           : base;
         const folder = attachmentFolder(options.folder(), target.path);
         added.push(

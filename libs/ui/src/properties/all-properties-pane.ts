@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, signal, ViewEncapsulation } from '@angular/core';
 import { propertyTypeInfo, type PropertyInfo } from '@mycel/api-v2';
+import { t, textComparer } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { GlobalSearch } from '../search/global-search';
 import { VaultSession } from '../session/vault-session';
@@ -16,7 +17,7 @@ interface PropertyItem {
   readonly typeName: string;
 }
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 /** Sortiert die Eigenschaften des Vaults für die Übersicht. */
 export function sortProperties(
@@ -36,7 +37,7 @@ export function sortProperties(
   return items.sort(
     (a, b) =>
       (sort === 'count' ? b.count - a.count : 0) ||
-      collator.compare(a.name, b.name) ||
+      compareNames(a.name, b.name) ||
       a.name.localeCompare(b.name),
   );
 }
@@ -53,6 +54,7 @@ export function sortProperties(
   host: { class: 'all-properties-container link-pane' },
 })
 export class AllPropertiesPane {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly globalSearch = inject(GlobalSearch);
 

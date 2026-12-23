@@ -10,6 +10,7 @@ import {
   type OnDestroy,
 } from '@angular/core';
 import type { HoverParent, VaultFile } from '@mycel/api-v2';
+import { t, textComparer } from '@mycel/i18n';
 import { LinkNavigation } from '../links/link-navigation';
 import { VaultSession } from '../session/vault-session';
 import { backlinkContext, type BacklinkMatch } from './backlink-matches';
@@ -24,7 +25,7 @@ interface BacklinkItem {
   readonly properties: readonly string[];
 }
 
-const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+const compareNames = textComparer();
 
 /**
  * Inhalt der View „Backlinks“ (Bauplan 5, P2): welche Notizen auf die aktive Notiz verweisen, mit
@@ -39,6 +40,7 @@ const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
   host: { class: 'backlink-pane link-pane' },
 })
 export class BacklinkPane implements OnDestroy {
+  protected readonly t = t;
   private readonly session = inject(VaultSession);
   private readonly navigation = inject(LinkNavigation);
   private readonly hoverParent: HoverParent = { hoverPopover: null };
@@ -81,7 +83,7 @@ export class BacklinkPane implements OnDestroy {
           ...context,
         });
       }
-      return items.sort((a, b) => collator.compare(a.name, b.name));
+      return items.sort((a, b) => compareNames(a.name, b.name));
     },
   });
 

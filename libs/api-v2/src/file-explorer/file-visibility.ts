@@ -1,4 +1,5 @@
 import type { Unsubscribe, Vault, VaultConfig, VaultFile } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { isMediaExtension } from '../markdown/media-types';
 import type { ViewRegistry } from '../views/view-registry';
 
@@ -44,7 +45,7 @@ export function normalizeExtension(extension: string): string {
 
 /** `.docx`, für Dateien ohne Endung ein Klartext; für Einstellungen und Hinweise. */
 export function extensionLabel(extension: string): string {
-  return extension === '' ? 'Ohne Endung' : `.${extension}`;
+  return extension === '' ? t('fileActions.noExtension') : `.${extension}`;
 }
 
 /** Eine Endung, die im Vault vorkommt, mit der Zahl ihrer Dateien. */

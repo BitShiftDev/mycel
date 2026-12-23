@@ -16,4 +16,6 @@ export const common = {
   retry: 'Erneut versuchen',
   unknownError: 'unbekannter Fehler',
   noMatches: 'Keine Treffer.',
+  undo: 'Rückgängig',
+  quoted: '„{{name}}“',
 } as const;

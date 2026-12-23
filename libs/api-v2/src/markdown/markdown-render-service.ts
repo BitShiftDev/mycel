@@ -6,6 +6,7 @@ import {
   type Vault,
   type VaultFile,
 } from '@mycel/core';
+import { t } from '@mycel/i18n';
 import { MarkdownDocument } from '@mycel/markdown';
 import type { ExternalLibraries } from '../libraries/external-libraries';
 import { watchInternalLinkHover, type HoverLinks, type HoverParent } from '../hover/hover-links';
@@ -392,7 +393,7 @@ export class MarkdownRenderService {
       const button = pre.ownerDocument.createElement('button');
       button.className = 'copy-code-button';
       button.type = 'button';
-      button.textContent = 'Kopieren';
+      button.textContent = t('menu.copy');
       pre.append(button);
     }
   }
@@ -406,7 +407,7 @@ export class MarkdownRenderService {
         : this.metadataCache.getFirstLinkpathDest(path, context.sourcePath);
     if (!file) {
       embed.classList.add('file-embed', 'mod-empty');
-      this.embedTitle(embed, `„${path}“ ist noch nicht angelegt.`);
+      this.embedTitle(embed, t('rendering.notCreated', { path }));
       return;
     }
     const extension = file.extension.toLowerCase();
@@ -473,7 +474,7 @@ export class MarkdownRenderService {
     embed.classList.add('markdown-embed', 'inline-embed', 'is-loaded');
     if (chain.length > MAX_EMBED_DEPTH || (chain.includes(file.path) && subpath === '')) {
       embed.classList.add('mod-empty');
-      this.embedTitle(embed, `„${file.basename}“ ist hier schon eingebettet.`);
+      this.embedTitle(embed, t('rendering.alreadyEmbedded', { name: file.basename }));
       return;
     }
     const text = await this.readExcerpt(file, subpath);
@@ -489,7 +490,10 @@ export class MarkdownRenderService {
     embed.replaceChildren(content);
     if (text === null) {
       embed.classList.add('mod-empty');
-      this.embedTitle(embed, `„${subpath.slice(1)}“ gibt es in „${file.basename}“ nicht.`);
+      this.embedTitle(
+        embed,
+        t('rendering.sectionMissing', { section: subpath.slice(1), name: file.basename }),
+      );
       return;
     }
 

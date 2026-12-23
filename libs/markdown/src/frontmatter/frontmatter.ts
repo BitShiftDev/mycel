@@ -1,4 +1,5 @@
 import { parse, parseDocument, stringify } from 'yaml';
+import { t } from '@mycel/i18n';
 
 /** Lage der Frontmatter in einer Notiz, Form wie `FrontMatterInfo` in `obsidian.d.ts`. */
 export interface FrontMatterInfo {
@@ -108,7 +109,7 @@ export function updateFrontMatter(
   const info = getFrontMatterInfo(content);
   const parsed = info.exists ? parseYaml(info.frontmatter) : null;
   if (parsed !== null && parsed !== undefined && !isPlainObject(parsed)) {
-    throw new Error('Die Frontmatter ist keine Zuordnung von Schlüsseln zu Werten.');
+    throw new Error(t('properties.frontmatterInvalid'));
   }
   const frontmatter: Record<string, unknown> = parsed ?? {};
   fn(frontmatter);

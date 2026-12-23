@@ -1,3 +1,5 @@
+import { t } from '@mycel/i18n';
+
 export interface ScriptOptions {
   /** ES-Modul statt klassischem Skript, etwa PDF.js. */
   readonly module?: boolean;
@@ -20,7 +22,7 @@ export function domScriptLoader(document: Document): ScriptLoader {
       script.addEventListener('load', () => resolve());
       script.addEventListener('error', () => {
         script.remove();
-        reject(new Error(`„${url}“ ließ sich nicht laden. Ist die Installation vollständig?`));
+        reject(new Error(t('rendering.loadFailed', { url })));
       });
       document.head.append(script);
     });

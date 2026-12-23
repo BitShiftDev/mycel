@@ -28,4 +28,6 @@ export const errors: TranslationOf<typeof de>['errors'] = {
   tooManyFiles: 'Too many files are open at the same time. Close some tabs and try again.',
   otherDisk: 'The destination is on another disk.',
   unknown: 'An unknown error occurred.',
+  codeBlockExists:
+    'A renderer for code blocks in the language “{{language}}” is already registered.',
 };
