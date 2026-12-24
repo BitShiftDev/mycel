@@ -41,9 +41,9 @@ wählst du beim ersten Start; danach richten sich [Begriffe und Ansichten](#für
   </tr>
 </table>
 
-> [!WARNING]
-> Mycel ist in der **Beta** (Version 0.1.0-beta.2). Es schreibt in deine Notizen und benennt
-> Dateien um, auch wenn Links mitziehen. Mach vor dem ersten Öffnen eines Vaults ein Backup, siehe
+> [!IMPORTANT]
+> Die aktuelle Version ist **0.1.0**. Mycel schreibt in deine Notizen und benennt Dateien um, auch
+> wenn Links mitziehen. Mach vor dem ersten Öffnen eines Vaults ein Backup, siehe
 > [Installieren](#installieren) und [Was Mycel in deinem Vault schreibt](#was-mycel-in-deinem-vault-schreibt).
 
 Der Name kommt vom Myzel, dem Pilzgeflecht, das unter der Erde alles verbindet, so wie Links die
@@ -396,8 +396,8 @@ Nimm die Datei für dein System:
 | macOS (Apple Silicon, Intel) | `Mycel-<Version>-arm64.dmg`, `Mycel-<Version>-x64.dmg`              | Die App aus dem Image nach „Programme“ ziehen.                                                                             |
 | Linux (x64, arm64)           | `Mycel-<Version>-x86_64.AppImage`, `Mycel-<Version>-arm64.AppImage` | Ausführbar machen (`chmod +x`) und starten. Fehlt `libfuse2`, installiere es oder starte mit `--appimage-extract-and-run`. |
 
-Die Pakete haben in der Beta **kein Zertifikat von Microsoft oder Apple**. Beim ersten Start
-erscheint deshalb eine Warnung:
+Die Pakete haben **kein Zertifikat von Microsoft oder Apple**. Beim ersten Start erscheint deshalb
+eine Warnung:
 
 - **Windows:** SmartScreen meldet „Der PC wurde durch Windows geschützt“. Klicke auf „Weitere
   Informationen“ und dann auf „Trotzdem ausführen“.
@@ -494,9 +494,8 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 | Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, die Sprache der Oberfläche, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner.                  |
 
 **Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
-Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt, und in
-einer Beta besonders. Plugins laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb
-vorher, ob du einem Vault traust.
+Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt. Plugins
+laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb vorher, ob du einem Vault traust.
 
 ### Bekannte Einschränkungen
 
@@ -576,7 +575,7 @@ scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an 
 | P5    | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20             | 🔨 läuft  |
 | P6    | Sync (über Git, mit Einrichtung in der App, ist da), Veröffentlichen, CLI, Mobile  | ⏳ später |
 
-Die Beta ist die erste Version zum Herunterladen. Version 1.0 ist erreicht, wenn 85 % der 100
+Version 0.1.0 ist die erste nach der Beta. Version 1.0 ist erreicht, wenn 85 % der 100
 meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind. Was sich
 zwischen den Versionen ändert, steht im [CHANGELOG](CHANGELOG.md).
 

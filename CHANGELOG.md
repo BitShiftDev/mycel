@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+## [0.1.0] – 2026-12-23
+
+Die erste Version, die keine Beta mehr ist. Neu sind vor allem Sync über Git, ein Profil für die
+Arbeit, Englisch als zweite Sprache, eine Formatierungsleiste und Tabellen, die sich mit der Maus
+bearbeiten lassen. Wer 0.1.0-beta.2 unter Windows oder Linux nutzt, bekommt die Version in der App
+angeboten; unter macOS und mit 0.1.0-beta.1 installiert man sie von Hand.
+
 ### Studium oder Arbeit
 
 - Mycel passt sich an, wofür man es nutzt: Beim ersten Start wählt man „Studium“ oder „Arbeit“. Mit
@@ -506,6 +513,7 @@ Oberfläche, neun der 100 getesteten Plugins bestehen den Test nicht, Bases ohne
 Plugin-Schnittstelle, Rechtschreibprüfung nur im Editor der Notizen und nur unter Linux
 ausprobiert, Messungen mit 10.000 Notizen nur unter Linux.
 
-[Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.2...HEAD
+[Unveröffentlicht]: https://github.com/BitShiftDev/mycel/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.2...v0.1.0
 [0.1.0-beta.2]: https://github.com/BitShiftDev/mycel/compare/v0.1.0-beta.1...v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/BitShiftDev/mycel/releases/tag/v0.1.0-beta.1

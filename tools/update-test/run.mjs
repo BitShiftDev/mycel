@@ -15,8 +15,8 @@ import { MANIFEST_NAME, SIGNATURE_NAME, signManifest, updatePackages } from '../
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workDir = join(root, '.cache/update-test');
-/** Höher als jede echte Version; als Vorabversion, weil auch die laufende eine sein kann. */
-const NEXT_VERSION = '99.0.0-beta.1';
+/** Höher als jede echte Version; stabil, weil eine stabile Version keine Vorabversion annimmt. */
+const NEXT_VERSION = '99.0.0';
 
 /** @param {string} command @param {string[]} args @param {NodeJS.ProcessEnv} [env] */
 function run(command, args, env = process.env) {
@@ -91,7 +91,7 @@ async function main() {
       schema: 1,
       app: 'app.mycel.desktop',
       version: NEXT_VERSION,
-      channel: 'beta',
+      channel: 'stable',
       files: [
         {
           ...entry,

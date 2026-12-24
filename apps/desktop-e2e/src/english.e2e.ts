@@ -724,7 +724,7 @@ const GITHUB: Readonly<Record<string, { status: number; body: string }>> = {
   'https://api.github.com/repos/BitShiftDev/mycel/releases?per_page=30': {
     status: 200,
     body: JSON.stringify([
-      { tag_name: 'v0.2.0', html_url: `${RELEASES}/v0.2.0`, prerelease: false },
+      { tag_name: 'v99.2.0', html_url: `${RELEASES}/v99.2.0`, prerelease: false },
     ]),
   },
   'https://api.github.com/repos/mycel/probe/releases/latest': {
@@ -906,9 +906,9 @@ test('Sync, Community-Plugins, Updates und Fehlerbericht sind auf Englisch', asy
       await expect(content).toContainText('Last checked on');
       await expectEnglish(content);
       await settings.getByRole('button', { name: 'Check now' }).click();
-      await expect(content).toContainText('Version 0.2.0 is available');
+      await expect(content).toContainText('Version 99.2.0 is available');
       await expectEnglish(content);
-      await expectEnglish(window.locator('.notice', { hasText: 'Mycel 0.2.0 is available.' }));
+      await expectEnglish(window.locator('.notice', { hasText: 'Mycel 99.2.0 is available.' }));
       await screenshot('updates');
       await settings.getByRole('button', { name: 'Report a problem …' }).click();
       const dialog = window.locator('.modal.mycel-issue-report');

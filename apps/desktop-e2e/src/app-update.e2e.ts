@@ -23,7 +23,12 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
     JSON.stringify({
       version: 1,
       lastCheck: Date.now(),
-      available: { version: '0.1.0', tag: 'v0.1.0', url: `${RELEASES}/v0.1.0`, prerelease: false },
+      available: {
+        version: '99.1.0',
+        tag: 'v99.1.0',
+        url: `${RELEASES}/v99.1.0`,
+        prerelease: false,
+      },
       notified: null,
       error: null,
     }),
@@ -49,8 +54,8 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
         net.fetch = (async (url: string) => {
           state.requested!.push(url);
           // Eine Signatur in der richtigen Form, aber mit keinem Schlüssel erzeugt.
-          if (url.endsWith('/v0.3.0/mycel-update.json')) return new Response('{}');
-          if (url.endsWith('/v0.3.0/mycel-update.json.sig')) {
+          if (url.endsWith('/v99.3.0/mycel-update.json')) return new Response('{}');
+          if (url.endsWith('/v99.3.0/mycel-update.json.sig')) {
             return new Response(`${'A'.repeat(86)}==`);
           }
           if (url !== api) throw new TypeError(`net::ERR_NAME_NOT_RESOLVED ${url}`);
@@ -59,15 +64,15 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
               ...(state.forged
                 ? [
                     {
-                      tag_name: 'v0.3.0',
-                      html_url: `${releases}/v0.3.0`,
+                      tag_name: 'v99.3.0',
+                      html_url: `${releases}/v99.3.0`,
                       prerelease: false,
                       assets: [{ name: 'mycel-update.json' }, { name: 'mycel-update.json.sig' }],
                     },
                   ]
                 : []),
-              { tag_name: 'v0.2.0', html_url: `${releases}/v0.2.0`, prerelease: false },
-              { tag_name: 'v0.1.0', html_url: `${releases}/v0.1.0`, prerelease: false },
+              { tag_name: 'v99.2.0', html_url: `${releases}/v99.2.0`, prerelease: false },
+              { tag_name: 'v99.1.0', html_url: `${releases}/v99.1.0`, prerelease: false },
             ]),
           );
         }) as typeof net.fetch;
@@ -76,13 +81,13 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
     );
     const window = await app.firstWindow();
 
-    const notice = window.locator('.notice', { hasText: 'Mycel 0.1.0 ist erschienen.' });
+    const notice = window.locator('.notice', { hasText: 'Mycel 99.1.0 ist erschienen.' });
     await expect(notice).toBeVisible();
     await notice.getByRole('button', { name: 'Release ansehen' }).click();
     await expect
       .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
-      .toEqual([`${RELEASES}/v0.1.0`]);
-    expect(JSON.parse(await readFile(stateFile, 'utf8')).notified).toBe('0.1.0');
+      .toEqual([`${RELEASES}/v99.1.0`]);
+    expect(JSON.parse(await readFile(stateFile, 'utf8')).notified).toBe('99.1.0');
     expect(await app.evaluate(() => (globalThis as { requested?: string[] }).requested)).toEqual(
       [],
     );
@@ -92,15 +97,15 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
     await window.keyboard.press('Control+Comma');
     const settings = window.locator('.modal.mod-settings');
     await settings.locator('.vertical-tab-nav-item', { hasText: 'Über Mycel' }).click();
-    await expect(settings).toContainText('Version 0.1.0 ist erschienen');
+    await expect(settings).toContainText('Version 99.1.0 ist erschienen');
 
     await settings.getByRole('button', { name: 'Jetzt suchen' }).click();
-    await expect(settings).toContainText('Version 0.2.0 ist erschienen');
+    await expect(settings).toContainText('Version 99.2.0 ist erschienen');
     expect(await app.evaluate(() => (globalThis as { requested?: string[] }).requested)).toEqual([
       API,
     ]);
     await expect(
-      window.locator('.notice', { hasText: 'Mycel 0.2.0 ist erschienen.' }),
+      window.locator('.notice', { hasText: 'Mycel 99.2.0 ist erschienen.' }),
     ).toBeVisible();
 
     await expect(settings).toContainText('Sie ist nicht signiert');
@@ -109,9 +114,11 @@ test('Neue Version: Hinweis beim Start, Suche und Schalter in „Über Mycel“'
       (globalThis as { forged?: boolean }).forged = true;
     });
     await settings.getByRole('button', { name: 'Jetzt suchen' }).click();
-    await expect(settings).toContainText('Version 0.3.0 auf GitHub ist nicht echt oder beschädigt');
+    await expect(settings).toContainText(
+      'Version 99.3.0 auf GitHub ist nicht echt oder beschädigt',
+    );
     await expect(settings.getByRole('button', { name: 'Release ansehen' })).toBeHidden();
-    await expect(window.locator('.notice', { hasText: 'Mycel 0.3.0' })).toHaveCount(0);
+    await expect(window.locator('.notice', { hasText: 'Mycel 99.3.0' })).toHaveCount(0);
 
     const toggle = settings.getByRole('switch', { name: 'Beim Start nach neuen Versionen suchen' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
