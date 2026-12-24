@@ -51,6 +51,7 @@
     "release:sign": "node tools/release/sign.mjs",
     "screenshots": "npm run build && node tools/screenshots/run.mjs",
     "gifs": "npm run build && node tools/screenshots/gifs.mjs",
+    "video": "npm run build && node tools/video/run.mjs",
     "ng": "ng"
   },
   "dependencies": {
