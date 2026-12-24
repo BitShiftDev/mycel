@@ -2,6 +2,7 @@ import type { LeafMode } from '@mycel/core';
 import type { CommandRegistry } from '../commands/command-registry';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { detectMac, keyContextOf, type Modifier } from './hotkey';
+import { isolateOpenSelects } from './open-select';
 import { Scope } from './scope';
 
 export interface KeymapOptions {
@@ -96,7 +97,11 @@ export class Keymap {
   attach(document: Document): Disposable {
     const listener = (event: KeyboardEvent) => void this.handleKeydown(event);
     document.addEventListener('keydown', listener);
-    return toDisposable(() => document.removeEventListener('keydown', listener));
+    const selects = isolateOpenSelects(document);
+    return toDisposable(() => {
+      document.removeEventListener('keydown', listener);
+      selects.dispose();
+    });
   }
 
   private removeFromStack(scope: Scope): void {

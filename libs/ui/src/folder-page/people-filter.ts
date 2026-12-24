@@ -39,11 +39,6 @@ import { parseFilter, storeFilter } from './task-people';
     .mycel-people-filter:focus-visible {
       outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
     }
-
-    .mycel-people-filter option {
-      background: var(--background-primary);
-      color: var(--text-normal);
-    }
   `,
   encapsulation: ViewEncapsulation.None,
 })
