@@ -311,11 +311,15 @@ Einzelbilder zu diesen Sekunden.
 
 1. Per Pull Request die Version in `package.json`, `package-lock.json` und beiden README anheben, im
    CHANGELOG den Abschnitt „Unveröffentlicht“ mit Version und Datum versehen und
-   `.github/release-notes.md` anpassen.
+   `.github/release-notes.md` anpassen. In `.github/neues.yml` kommt oben ein Satz auf Deutsch und
+   Englisch dazu.
 2. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
    Tags `v*` lassen sich weder verschieben noch löschen; scheitert einer, braucht es eine neue Nummer.
 3. Den Commit auf `main` taggen und nur den Tag pushen (`git push origin v0.2.0`).
 4. Den Release-Entwurf mit `npm run release:sign` signieren, dann veröffentlichen.
+
+Danach öffnet das Repository der Website von selbst einen Pull Request mit Version, Datum und dem
+Satz aus `neues.yml`, spätestens am nächsten Morgen. Betas übernimmt es nicht.
 
 Ein Tag `v*` baut die Pakete und legt einen Release-Entwurf an (`.github/workflows/package.yml`).
 Vor dem Veröffentlichen kommt die signierte Update-Datei dazu. Den Schlüssel dafür hat nur der

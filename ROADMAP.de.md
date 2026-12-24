@@ -9,9 +9,9 @@ Reihenfolge kann sich ändern. Was fertig ist, steht im [CHANGELOG](CHANGELOG.md
 
 Der Weg zu Version 1.0.
 
-- **Plugins:** 85 % der 100 meistgeladenen Community-Plugins sollen den automatischen Test bestehen,
-  ohne Internet sind es im Dezember 2026 84. Offen sind einzelne Ansichten von Copilot, Git,
-  TagFolder und Terminal.
+- **Plugins:** 85 % der 100 meistgeladenen Community-Plugins sollen den automatischen Test bestehen.
+  Wie viele es heute sind, steht in der [README](README.de.md#stand). Offen sind einzelne Ansichten
+  von Copilot, Git, TagFolder und Terminal.
 - **Handtest:** Die 20 wichtigsten Plugins werden einzeln von Hand geprüft. Der automatische Test
   zeigt nur, dass sie starten und ihre Ansichten öffnen.
 - **Bases:** Zellen bearbeiten, dazu die Karten- und die Listenansicht und die Schnittstelle für
