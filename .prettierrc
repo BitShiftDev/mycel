@@ -3,6 +3,12 @@
   "singleQuote": true,
   "overrides": [
     {
+      "files": ".github/neues.yml",
+      "options": {
+        "singleQuote": false
+      }
+    },
+    {
       "files": "*.html",
       "options": {
         "parser": "angular"

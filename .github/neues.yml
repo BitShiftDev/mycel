@@ -1,0 +1,14 @@
+# Ein Satz je Release für die Website, das neueste zuerst. bitshiftdev.de liest die Datei am Tag des
+# Releases, der Eintrag gehört also vor den Tag. Texte in Anführungszeichen, auf Deutsch und Englisch.
+
+- version: "0.1.0"
+  de: "Die erste Version nach der Beta, mit Abgleich über Git, dem Profil „Arbeit“, Karteikarten und englischer Oberfläche."
+  en: "The first version after the beta, with sync through Git, the “Work” profile, flashcards and an English interface."
+
+- version: "0.1.0-beta.2"
+  de: "Neue Oberfläche mit „Heute“, „Eingang“ und Karte, dazu ein Kalender, Suche in PDFs und Updates in der App."
+  en: "A new interface with “Today”, “Inbox” and a map, plus a calendar, search in PDFs and updates within the app."
+
+- version: "0.1.0-beta.1"
+  de: "Die erste öffentliche Beta."
+  en: "The first public beta."

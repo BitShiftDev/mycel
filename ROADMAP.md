@@ -9,9 +9,9 @@ order may change. What is finished is in the [CHANGELOG](CHANGELOG.md) (in Germa
 
 The way to version 1.0.
 
-- **Plugins:** 85% of the 100 most downloaded community plugins should pass the automated test. As of
-  December 2026, 84 do without internet. Individual views of Copilot, Git, TagFolder and Terminal are
-  still open.
+- **Plugins:** 85% of the 100 most downloaded community plugins should pass the automated test. The
+  [README](README.md#status) has the current number. Individual views of Copilot, Git, TagFolder and
+  Terminal are still open.
 - **Manual test:** The top 20 plugins are checked by hand, one by one. The automated test only shows
   that they start and open their views.
 - **Bases:** editing cells, plus the card and list views and the plugin interface.
