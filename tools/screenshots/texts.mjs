@@ -99,3 +99,102 @@ const en = {
 };
 
 export const TEXTS = { de, en };
+
+// Was nur die GIFs brauchen (`gifs.mjs`): eigene kurze Notizen und die Knöpfe, die sie anklicken.
+
+/** @typedef {typeof gifDe} GifTexts */
+
+const gifDe = {
+  tryDesign: 'Ansehen',
+  today: 'Heute',
+
+  tableNote: 'Erntetabelle.md',
+  tableContent: [
+    '# Erntetabelle',
+    '',
+    'Was jeder Durchgang gebracht hat, frisch gewogen.',
+    '',
+    '| Art | Substrat | Gewicht |',
+    '| --- | --- | ---: |',
+    '| Austernseitling | Kaffeesatz | 420 g |',
+    '| Limonenseitling | Stroh |  |',
+    '| Shiitake | Buchenholz | 530 g |',
+    '',
+    'Der nächste Durchgang beginnt im Januar.',
+    '',
+  ].join('\n'),
+  tableRow: ['Igelstachelbart', 'Hartholz', '380 g'],
+  tableEnd: 'Der nächste Durchgang',
+  sort: 'A → Z sortieren',
+
+  toolbarNote: 'Ernte im Dezember.md',
+  toolbarContent: [
+    '# Ernte im Dezember',
+    '',
+    'Die Austernseitlinge sind heute reif.',
+    '',
+    'Vor der Ernte',
+    '',
+    'Messer schärfen',
+    'Korb bereitstellen',
+    'Waage holen',
+    '',
+  ].join('\n'),
+  toolbar: 'Formatierung',
+  boldLine: 'heute reif',
+  bold: 'Fett',
+  headingLine: 'Vor der Ernte',
+  heading: 'Überschrift',
+  heading2: 'Überschrift 2',
+  tasks: ['Messer', 'Korb', 'Waage'],
+  taskList: 'Aufgabenliste',
+};
+
+/** @type {GifTexts} */
+const gifEn = {
+  tryDesign: 'Take a look',
+  today: 'Today',
+
+  tableNote: 'Harvest log.md',
+  tableContent: [
+    '# Harvest log',
+    '',
+    'What each batch yielded, weighed fresh.',
+    '',
+    '| Species | Substrate | Weight |',
+    '| --- | --- | ---: |',
+    '| Oyster mushroom | Coffee grounds | 420 g |',
+    '| Golden oyster | Straw |  |',
+    '| Shiitake | Beech wood | 530 g |',
+    '',
+    'The next batch starts in January.',
+    '',
+  ].join('\n'),
+  tableRow: ["Lion's mane", 'Hardwood', '380 g'],
+  tableEnd: 'The next batch',
+  sort: 'Sort A → Z',
+
+  toolbarNote: 'December harvest.md',
+  toolbarContent: [
+    '# December harvest',
+    '',
+    'The oyster mushrooms are ready today.',
+    '',
+    'Before the harvest',
+    '',
+    'Sharpen the knife',
+    'Set out the basket',
+    'Get the scale',
+    '',
+  ].join('\n'),
+  toolbar: 'Formatting',
+  boldLine: 'ready today',
+  bold: 'Bold',
+  headingLine: 'Before the harvest',
+  heading: 'Heading',
+  heading2: 'Heading 2',
+  tasks: ['Sharpen', 'Set out', 'Get the'],
+  taskList: 'Task list',
+};
+
+export const GIF_TEXTS = { de: gifDe, en: gifEn };
