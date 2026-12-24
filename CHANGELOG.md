@@ -6,6 +6,9 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+- Aufgeklappte Auswahllisten, etwa in den Einstellungen, sehen aus wie die Menüs und folgen Theme
+  und Farbschema. Bisher zeichnete sie das Betriebssystem in eigenen Farben.
+
 ## [0.1.0] – 2026-12-23
 
 Die erste Version, die keine Beta mehr ist. Neu sind vor allem Sync über Git, ein Profil für die

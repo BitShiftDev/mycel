@@ -127,6 +127,7 @@
               "apps/desktop-renderer/src/theme/waldboden.css",
               "apps/desktop-renderer/src/scrollbars.css",
               "apps/desktop-renderer/src/styles.css",
+              "apps/desktop-renderer/src/select.css",
               "apps/desktop-renderer/src/markdown-editor.css",
               "apps/desktop-renderer/src/markdown-reading.css",
               "apps/desktop-renderer/src/rich-content.css",

@@ -1,0 +1,82 @@
+/*
+ * Auswahlfelder samt aufgeklappter Liste (Bauplan 7, „Farbrollen“). Die Liste zeichnet sonst das
+ * System, mit eigenen Farben und ohne Rollen und Radien. Mit `base-select` gehört sie zur Seite und
+ * sieht aus wie ein Menü (`menu.css`); am DOM, das Plugins bekommen, ändert sich nichts.
+ *
+ * Die Regeln am Feld selbst haben Spezifität 0: Einstellungen, Formulare, Themes und Plugins
+ * überschreiben sie ohne `!important`. Setzt ein Theme `appearance: none`, zeichnet wieder das
+ * System die Liste. Mehrzeilige Felder (`multiple`, `size`) haben keine aufklappende Liste.
+ */
+:where(select:not([multiple], [size])) {
+  /* Der Pfeil behält seinen Platz, langer Text endet davor. */
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow: clip;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:where(select:not([multiple], [size])),
+::picker(select) {
+  appearance: base-select;
+}
+
+:where(select:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+select::picker-icon {
+  align-self: stretch;
+  align-content: center;
+  /* Deckt auch das Innenpolster rechts ab, sonst liefe der Text dahinter weiter. */
+  margin-right: -20px;
+  padding: 0 20px 0 6px;
+  background: inherit;
+  color: var(--text-muted);
+  font-size: 0.75em;
+}
+
+::picker(select) {
+  box-sizing: border-box;
+  max-width: min(420px, 100vw);
+  margin-block: 4px;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 6px 20px color-mix(in oklab, var(--mycel-shadow-color) 18%, transparent);
+  /* `::-webkit-scrollbar` aus scrollbars.css erreicht die Liste nicht. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb-bg) transparent;
+  /* Über der Tab-Leiste würde sonst das Fenster gezogen (`window-chrome.css`). */
+  -webkit-app-region: no-drag;
+}
+
+:where(select:not([multiple], [size])) :where(option) {
+  min-height: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  white-space: normal;
+  cursor: pointer;
+}
+
+:where(select:not([multiple], [size])) :where(option:is(:hover, :focus-visible)) {
+  outline: none;
+  background: var(--background-modifier-hover);
+}
+
+:where(select:not([multiple], [size])) :where(option:disabled) {
+  background: none;
+  color: var(--text-faint);
+  cursor: default;
+}
+
+select option::checkmark {
+  color: var(--text-accent);
+}
