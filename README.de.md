@@ -5,17 +5,28 @@
 <h1 align="center">Mycel</h1>
 
 <p align="center">
-  Freie Desktop-App für Notizen und Unterlagen, kompatibel mit Obsidian-Plugins.<br>
-  Eigener Code, eigener Name, quelloffen unter der MPL 2.0.
+  <b>Die quelloffene Notizen-App, die deinen Obsidian-Vault öffnet.</b><br>
+  Lokal, ohne Konto, mit eingebauten Funktionen für Studium und Arbeit.
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>Deutsch</b></p>
+<p align="center">
+  <a href="https://github.com/BitShiftDev/mycel/releases/latest"><b>Mycel herunterladen</b></a> ·
+  <a href="https://bitshiftdev.de/#mycel">Kleine Demo im Browser</a> ·
+  <a href="https://bitshiftdev.de/mycel">Website</a> ·
+  <a href="ROADMAP.de.md">Roadmap</a>
+</p>
 
 <p align="center">
-  <a href="https://github.com/BitShiftDev/mycel/releases">Herunterladen</a> ·
+  Windows, macOS und Linux · Deutsch und Englisch · MPL 2.0<br>
+  <a href="README.md">English</a> · <b>Deutsch</b>
+</p>
+
+<p align="center">
+  <a href="#kurz-gezeigt">Kurz gezeigt</a> ·
   <a href="#was-mycel-kann">Was Mycel kann</a> ·
   <a href="#installieren">Installieren</a> ·
   <a href="#bekannte-einschränkungen">Einschränkungen</a> ·
+  <a href="#stand">Stand</a> ·
   <a href="#mitmachen">Mitmachen</a>
 </p>
 
@@ -26,11 +37,12 @@
   </picture>
 </p>
 
-**Mycel** öffnet bestehende Obsidian-Vaults unverändert und führt Community-Plugins über eine eigene
-Kompatibilitätsschicht aus. Notizen bleiben normale Markdown-Dateien in einem Ordner; Mycel braucht
-kein Konto und keinen fremden Server. PDFs, Präsentationen und Übungen gehören genauso dazu: Mycel
-ordnet sie Terminen zu, durchsucht ihren Text und zeigt sie neben der Notiz. Ob Studium oder Firma,
-wählst du beim ersten Start; danach richten sich [Begriffe und Ansichten](#für-studium-und-arbeit).
+**Mycel** ist für alle, die ihre Notizen als Markdown-Dateien behalten und Termine, Unterlagen und
+Aufgaben am selben Ort haben wollen. Es öffnet bestehende Obsidian-Vaults unverändert und führt viele
+Community-Plugins über eine eigene Kompatibilitätsschicht aus. Im **Studium** ordnet es Skripte,
+Mitschriften und Klausuren nach Fach, bei der **Arbeit** Präsentationen, Protokolle und Fristen nach
+Projekt. Was davon gilt, wählst du beim ersten Start; danach richten sich
+[Begriffe und Ansichten](#für-studium-und-arbeit).
 
 <table>
   <tr>
@@ -53,6 +65,37 @@ sonst eine leere Fläche wäre, und sagt, wie es weitergeht.
 <p align="center">
   <img src="build/mascot/myko-gross-winkt.svg" alt="Myko, ein kleiner Pilz in Pixelgrafik, steht auf seinem Geflecht und winkt." width="96" height="92">
 </p>
+
+## Kurz gezeigt
+
+**Vorhandenen Vault öffnen.** Er sieht zuerst klassisch aus. Mit einem Klick wechselst du zur neuen
+Oberfläche mit „Heute“ und dem Umfeld der Notiz; zurück geht es jederzeit in den Einstellungen.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/vault-oeffnen-dunkel.gif">
+  <img src="docs/images/vault-oeffnen-hell.gif" alt="Auf der Startseite öffnet „Vault öffnen …“ einen vorhandenen Vault. Er erscheint klassisch, mit dem Angebot, die neue Oberfläche anzusehen. Danach zeigt „Heute“ Termin und offene Aufgaben, und eine Notiz öffnet sich mit Eigenschaften, kleiner Karte und Erwähnungen.">
+</picture>
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/tabelle-bearbeiten-dunkel.gif">
+        <img src="docs/images/tabelle-bearbeiten-hell.gif" alt="In einer Tabelle wird ein fehlendes Gewicht eingetragen, eine Zeile angehängt und ausgefüllt, am Griff nach oben gezogen und die Tabelle über das Menü der Spalte nach Gewicht sortiert.">
+      </picture>
+      <p><b>Tabellen direkt bearbeiten:</b> in die Zelle tippen, Zeilen anhängen, am Griff ziehen und
+      nach einer Spalte sortieren. In der Datei bleibt es eine Markdown-Tabelle.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/formatierungsleiste-dunkel.gif">
+        <img src="docs/images/formatierungsleiste-hell.gif" alt="Über die Formatierungsleiste wird ein Satz fett, eine Zeile zur Überschrift und drei Zeilen werden zu Aufgaben; die erste wird abgehakt.">
+      </picture>
+      <p><b>Formatieren ohne Markdown-Kenntnisse:</b> Fett, Überschriften und Aufgaben per Klick.
+      Knöpfe und Position der Leiste legst du selbst fest.</p>
+    </td>
+  </tr>
+</table>
 
 ## Was Mycel kann
 
@@ -526,7 +569,7 @@ laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb vorher, ob du 
   privaten auf GitHub; [Sync einrichten](docs/sync.md) erklärt den Weg, auch fürs Handy. Dateien über 100 MB und Git-Repositorys innerhalb des
   Vaults überträgt der Sync nicht und sagt es; leere Ordner kennt Git nicht. Welche Tabs offen
   sind, bleibt je Gerät. Von selbst läuft der Sync nur, solange Mycel offen ist.
-- **Keine Mobile-App, kein Veröffentlichen.** Das kommt später oder gar nicht. Auf Android
+- **Keine Mobile-App, kein Veröffentlichen.** Das kommt [später oder gar nicht](ROADMAP.de.md#später). Auf Android
   erreichst du deine Notizen [über GitSync und Obsidian](docs/sync.md#android-handy).
 - **Unter macOS keine Updates in der App.** Mycel weist dort auf neue Versionen hin und prüft ihre
   Signatur; laden und installieren musst du sie selbst.
@@ -564,20 +607,11 @@ Community-Plugins: Jedes Plugin startet in einem eigenen Test-Vault, öffnet sei
 wieder entladen. Stand Dezember 2026 laden alle 100. Ohne Internet bestehen **84**, 12 weitere
 scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an einzelnen Ansichten.
 
-| Phase | Inhalt                                                                             | Stand     |
-| ----- | ---------------------------------------------------------------------------------- | --------- |
-| P0    | Fundament, Plugin-Loader, Korpus-Analyse der Top-100-Plugins                       | ✅ fertig |
-| P1    | Editor mit Live Preview, Workspace mit Tabs und Teilungen, Dateibaum               | ✅ fertig |
-| P2    | Wiki-Links, Metadaten-Index, Backlinks, Volltextsuche, Befehlspalette, Leseansicht | ✅ fertig |
-| P3    | Öffentliche Plugin-API, Einstellungen, Themes und CSS-Snippets                     | ✅ fertig |
-| P4    | Eigenschaften, tägliche Notizen, Vorlagen, Graph, Canvas, PDF, Mathe, Diagramme    | ✅ fertig |
-| Gate  | **alltagstauglich:** Fensterrahmen, Bedienung, Dateiverwaltung, Feinschliff        | ✅ fertig |
-| P5    | Kompatibilität mit internen Schnittstellen, Bases, Handtest der Top 20             | 🔨 läuft  |
-| P6    | Sync (über Git, mit Einrichtung in der App, ist da), Veröffentlichen, CLI, Mobile  | ⏳ später |
-
 Version 0.1.0 ist die erste nach der Beta. Version 1.0 ist erreicht, wenn 85 % der 100
-meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind. Was sich
-zwischen den Versionen ändert, steht im [CHANGELOG](CHANGELOG.md).
+meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind.
+
+Woran gerade gearbeitet wird und was danach kommt, steht in der [Roadmap](ROADMAP.de.md), was sich
+zwischen den Versionen ändert, im [CHANGELOG](CHANGELOG.md).
 
 ## Aus dem Quelltext starten
 
