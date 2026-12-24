@@ -1,0 +1,423 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Demo-Video</title>
+<style>
+  @font-face {
+    font-family: Titel;
+    src: url(titel.woff2);
+    font-weight: 400 700;
+  }
+  @font-face {
+    font-family: Text;
+    src: url(text.woff2);
+    font-weight: 300 900;
+  }
+  body {
+    margin: 0;
+    background: #14261e;
+  }
+</style>
+<script type="module">
+  // Zeichnet den Film Bild für Bild aus den Szenen von `recorder.mjs` und schickt jedes Bild als
+  // JPEG an `run.mjs`. Bleibt ein Bild gleich, geht nur seine Anzahl mit.
+  const W = 1920;
+  const H = 1080;
+  /** Das Fenster der App im Bild; darunter ist Platz für den Untertitel. */
+  const WINDOW = { x: 160, y: 40, width: 1600, height: 900, radius: 16 };
+  const TITLE_MS = 3800;
+  const END_MS = 4800;
+  /** Überblendung zwischen zwei Szenen und vom Titel ins Fenster. */
+  const CUT_MS = 350;
+  const RISE_MS = 700;
+  const COLORS = {
+    light: '#dcebe1',
+    dark: '#14261e',
+    ink: '#1b2f25',
+    cream: '#f1e9d2',
+    amber: '#e8b25a',
+  };
+
+  const film = await (await fetch('film.json')).json();
+  const { scenes, card, fps } = film;
+  // Ohne Leinwand im Fenster: `toBlob` wartet dort auf ruhige Momente, das dauert Sekunden je Bild.
+  const canvas = new OffscreenCanvas(W, H);
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+
+  const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+  const ease = (part) => part * part * (3 - 2 * part);
+  const between = (t, from, ms) => ease(clamp((t - from) / ms));
+  const mix = (a, b, part) => a + (b - a) * part;
+  const lastBefore = (list, t) => list.findLast((entry) => entry.t <= t);
+
+  async function image(url) {
+    const element = new Image();
+    element.src = url;
+    await element.decode();
+    return element;
+  }
+  await Promise.all(['600 40px Titel', '500 40px Text'].map((name) => document.fonts.load(name)));
+  const [icon, waving, calm] = await Promise.all(
+    ['icon', 'winkt', 'ruhig'].map((n) => image(`${n}.svg`)),
+  );
+
+  /** Wenige Bilder im Speicher genügen, die Zustände kommen der Reihe nach. */
+  const cache = new Map();
+  async function stateImage(scene, state) {
+    const url = `szene/${scene.name}/${state.file}`;
+    if (!cache.has(url)) {
+      if (cache.size > 5) {
+        const [oldest] = cache.keys();
+        cache.get(oldest).close();
+        cache.delete(oldest);
+      }
+      cache.set(url, await createImageBitmap(await (await fetch(url)).blob()));
+    }
+    return cache.get(url);
+  }
+
+  let start = TITLE_MS;
+  for (const scene of scenes) {
+    scene.from = start;
+    start += scene.ms;
+  }
+  const endFrom = start;
+  const total = endFrom + END_MS;
+
+  function cameraAt(scene, t) {
+    const [width, height] = scene.size;
+    let view = { zoom: 1, x: width / 2, y: height / 2 };
+    const inside = ({ zoom, x, y }) => ({
+      zoom,
+      x: clamp(x, width / zoom / 2, width - width / zoom / 2),
+      y: clamp(y, height / zoom / 2, height - height / zoom / 2),
+    });
+    scene.camera.forEach((cue, index) => {
+      if (cue.t > t) return;
+      const until = Math.min(t, scene.camera[index + 1]?.t ?? Infinity);
+      const part = between(until, cue.t, cue.ms);
+      const target = inside({ zoom: cue.zoom, x: cue.center[0], y: cue.center[1] });
+      view = inside({
+        zoom: mix(view.zoom, target.zoom, part),
+        x: mix(view.x, target.x, part),
+        y: mix(view.y, target.y, part),
+      });
+    });
+    return view;
+  }
+
+  function pointerAt(scene, t) {
+    const move = lastBefore(scene.moves, t);
+    if (!move) return scene.start;
+    const part = between(t, move.t, move.ms);
+    return [0, 1].map((axis) => mix(move.from[axis], move.to[axis], part));
+  }
+
+  /** Alles, was im Fenster einer Szene zu sehen ist; gleiche Werte ergeben das gleiche Bild. */
+  function sceneAt(scene, t) {
+    const index = scene.states.findLastIndex((state) => state.t <= t);
+    const state = scene.states[index];
+    const fade = state.fade && index > 0 ? between(t, state.t, state.fade) : 1;
+    const click = lastBefore(scene.clicks, t);
+    return {
+      index,
+      fade,
+      camera: cameraAt(scene, t),
+      pointer: pointerAt(scene, t),
+      ring: click ? clamp((t - click.t) / 380) : 1,
+    };
+  }
+
+  const pointerShape = new Path2D('M2 2v20l5-5 4 9 4-2-4-8h7z');
+
+  async function drawScene(scene, { index, fade, camera, pointer, ring }) {
+    const { x, y, width, height, radius } = WINDOW;
+    const [cssWidth, cssHeight] = scene.size;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, radius);
+    ctx.clip();
+    const layers = fade < 1 ? [index - 1, index] : [index];
+    const viewWidth = cssWidth / camera.zoom;
+    const viewHeight = cssHeight / camera.zoom;
+    const left = camera.x - viewWidth / 2;
+    const top = camera.y - viewHeight / 2;
+    const base = ctx.globalAlpha;
+    for (const [layer, stateIndex] of layers.entries()) {
+      const bitmap = await stateImage(scene, scene.states[stateIndex]);
+      const scale = bitmap.width / cssWidth;
+      ctx.globalAlpha = layer === 0 ? base : base * fade;
+      ctx.drawImage(
+        bitmap,
+        ...[left * scale, top * scale, viewWidth * scale, viewHeight * scale],
+        ...[x, y, width, height],
+      );
+    }
+    ctx.globalAlpha = base;
+    const factor = width / viewWidth;
+    ctx.translate(x + (pointer[0] - left) * factor, y + (pointer[1] - top) * factor);
+    if (ring < 1) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 12 + 34 * ease(ring), 0, Math.PI * 2);
+      ctx.fillStyle = `rgb(232 178 90 / ${0.45 * (1 - ring)})`;
+      ctx.strokeStyle = `rgb(150 96 20 / ${0.9 * (1 - ring)})`;
+      ctx.lineWidth = 3;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.scale(1.6, 1.6);
+    ctx.translate(-2, -2);
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#111';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.8;
+    ctx.fill(pointerShape);
+    ctx.stroke(pointerShape);
+    ctx.restore();
+  }
+
+  /** Hintergrund mit dem Schatten des Fensters, einmal gezeichnet. */
+  function backdrop(color, shadow) {
+    const layer = new OffscreenCanvas(W, H);
+    const context = layer.getContext('2d');
+    context.fillStyle = color;
+    context.fillRect(0, 0, W, H);
+    if (shadow) {
+      context.shadowColor = shadow;
+      context.shadowBlur = 50;
+      context.shadowOffsetY = 14;
+      context.beginPath();
+      const { x, y, width, height, radius } = WINDOW;
+      context.roundRect(x, y, width, height, radius);
+      context.fill();
+    }
+    return layer;
+  }
+  const light = backdrop(COLORS.light, 'rgb(20 38 30 / 0.35)');
+  const dark = backdrop(COLORS.dark, 'rgb(0 0 0 / 0.55)');
+
+  function text(content, y, { font, color, size, weight = 500, spacing = 0 }) {
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.letterSpacing = `${spacing}px`;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(content, W / 2, y);
+  }
+
+  /** Fäden, die vom Rand ins Bild wachsen, wie auf der Startseite der App. */
+  const threads = (() => {
+    let seed = 11;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    const list = [];
+    const grow = (x, y, angle, length, delay, depth) => {
+      const points = [[x, y]];
+      let turn = angle;
+      for (let step = 0; step < 14; step++) {
+        turn += random() * 0.22;
+        x += (Math.cos(turn) * length) / 14;
+        y += (Math.sin(turn) * length) / 14;
+        points.push([x, y]);
+        if (depth > 0 && step % 4 === 3) {
+          const side = random() > 0 ? 0.7 : -0.7;
+          grow(x, y, turn + side, length * 0.45, delay + step * 70, depth - 1);
+        }
+      }
+      list.push({ points, delay, width: 2 + depth * 1.4 });
+    };
+    for (const [x, y, angle, length] of [
+      [-10, 240, 0.35, 420],
+      [-10, 900, -0.5, 460],
+      [380, 1090, -1.1, 360],
+      [1930, 180, 2.7, 440],
+      [1930, 820, 3.5, 450],
+      [1480, 1090, -2, 330],
+      [560, -10, 1.9, 230],
+      [1390, -10, 1.2, 240],
+    ])
+      grow(x, y, angle, length * 0.8, 0, 2);
+    return list;
+  })();
+
+  function drawThreads(t, alpha) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const { points, delay, width } of threads) {
+      const part = clamp((t - delay) / 1500) * (points.length - 1);
+      if (part <= 0) continue;
+      const whole = Math.floor(part);
+      ctx.beginPath();
+      ctx.moveTo(...points[0]);
+      for (let index = 1; index <= whole; index++) ctx.lineTo(...points[index]);
+      const tip = [0, 1].map((axis) =>
+        mix(points[whole][axis], (points[whole + 1] ?? points[whole])[axis], part - whole),
+      );
+      ctx.lineTo(...tip);
+      ctx.globalAlpha = alpha * 0.2;
+      ctx.strokeStyle = COLORS.cream;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.fillStyle = COLORS.amber;
+      ctx.beginPath();
+      ctx.arc(...tip, width + 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Blendet ein und rückt dabei ein Stück nach oben. */
+  function appear(part, distance, draw) {
+    if (part <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= part;
+    ctx.translate(0, (1 - part) * distance);
+    draw();
+    ctx.restore();
+  }
+
+  function drawTitle(t, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawThreads(t, alpha);
+    // Das erste Bild zeigt schon Logo und Namen, denn Player nehmen es als Vorschau.
+    ctx.drawImage(icon, W / 2 - 120, 190, 240, 240);
+    text('Mycel', 600, { font: 'Titel', size: 170, weight: 700, color: COLORS.cream });
+    card.title.forEach((line, index) =>
+      appear(between(t, 350 + index * 200, 500), 20, () =>
+        text(line, 726 + index * 74, { font: 'Text', size: 58, color: '#cfe0d5' }),
+      ),
+    );
+    ctx.restore();
+  }
+
+  function drawEnd(t, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawThreads(t, alpha);
+    ctx.imageSmoothingEnabled = false;
+    const myko = Math.floor(t / 320) % 2 ? waving : calm;
+    const height = (260 * myko.height) / myko.width;
+    ctx.drawImage(myko, W / 2 - 130, 420 - height, 260, height);
+    ctx.imageSmoothingEnabled = true;
+    text(card.end[0], 570, { font: 'Titel', size: 92, weight: 700, color: COLORS.cream });
+    appear(between(t, 400, 500), 20, () =>
+      text(card.end[1], 662, { font: 'Text', size: 50, color: '#cfe0d5' }),
+    );
+    appear(between(t, 750, 500), 20, () => {
+      ctx.font = '700 52px Text';
+      const width = ctx.measureText(card.address).width + 110;
+      ctx.fillStyle = COLORS.amber;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - width / 2, 750, width, 112, 24);
+      ctx.fill();
+      text(card.address, 824, { font: 'Text', size: 52, weight: 700, color: COLORS.dark });
+    });
+    ctx.restore();
+  }
+
+  /** Beschreibt das Bild zur Zeit `t` vollständig. */
+  function describe(t) {
+    const picture = {};
+    if (t < TITLE_MS + RISE_MS) picture.title = { t, alpha: 1 - between(t, TITLE_MS - 100, 300) };
+    if (t >= endFrom) picture.end = { t: t - endFrom, alpha: between(t, endFrom + 250, 450) };
+    const current = scenes.findLastIndex((scene) => scene.from <= t);
+    if (current < 0) return picture;
+    const scene = scenes[current];
+    const own = t - scene.from;
+    const leaving = between(t, endFrom, 350);
+    if (leaving < 1) {
+      picture.window = {
+        current,
+        ...sceneAt(scene, Math.min(own, scene.ms - 1)),
+        rise: between(t, TITLE_MS + 200, RISE_MS),
+        leaving,
+      };
+      if (current > 0 && own < CUT_MS) {
+        const previous = scenes[current - 1];
+        picture.before = {
+          current: current - 1,
+          ...sceneAt(previous, previous.ms - 1),
+          rise: 1,
+          leaving: 0,
+        };
+        picture.cut = between(own, 0, CUT_MS);
+      }
+      const caption = lastBefore(scene.captions, own);
+      if (caption) {
+        const next = scene.captions.find((entry) => entry.t > own)?.t ?? scene.ms;
+        const late = current === 0 && caption.t === 0 ? 500 : 0;
+        picture.caption = {
+          text: caption.text,
+          in: between(own, caption.t + 60 + late, 280),
+          out: between(own, next - 160, 160),
+        };
+      }
+    }
+    picture.dark = scene.dark == null ? 0 : between(own, scene.dark, 500);
+    return picture;
+  }
+
+  async function draw(picture) {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = COLORS.dark;
+    ctx.fillRect(0, 0, W, H);
+    const { window: view, before } = picture;
+    if (view) {
+      const shown = view.rise * (1 - view.leaving);
+      ctx.save();
+      ctx.globalAlpha = view.rise;
+      ctx.drawImage(light, 0, 0);
+      ctx.globalAlpha = picture.dark;
+      if (picture.dark) ctx.drawImage(dark, 0, 0);
+      if (view.leaving) {
+        ctx.globalAlpha = view.leaving;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.translate(0, (1 - view.rise) * 120);
+      ctx.globalAlpha = shown;
+      if (before) await drawScene(scenes[before.current], before);
+      if (before) ctx.globalAlpha = picture.cut;
+      await drawScene(scenes[view.current], view);
+      ctx.restore();
+    }
+    if (picture.title) drawTitle(picture.title.t, picture.title.alpha);
+    if (picture.end) drawEnd(picture.end.t, picture.end.alpha);
+    if (picture.caption) {
+      const { text: content, in: shown, out } = picture.caption;
+      ctx.globalAlpha = shown * (1 - out) * (1 - view.leaving);
+      const y = 1030 + (1 - shown) * 14;
+      const color = picture.dark > 0.5 ? COLORS.cream : COLORS.ink;
+      text(content, y, { font: 'Titel', size: 52, weight: 600, color });
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  const send = (path, body) => fetch(path, { method: 'POST', body });
+  try {
+    const count = Math.round((total / 1000) * fps);
+    const times = film.times
+      ? film.times.map((seconds) => seconds * 1000)
+      : Array.from({ length: count }, (_, index) => (index * 1000) / fps);
+    let key = null;
+    let blob = null;
+    let repeat = 0;
+    for (const t of times) {
+      const picture = describe(t);
+      const next = JSON.stringify(picture);
+      if (next !== key || film.times) {
+        if (blob) await send(`bild/${repeat}`, blob);
+        await draw(picture);
+        blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 });
+        key = next;
+        repeat = 0;
+      }
+      repeat++;
+    }
+    await send(`bild/${repeat}`, blob);
+    await send('ende', '');
+  } catch (error) {
+    await send('fehler', String(error.stack));
+  }
+</script>

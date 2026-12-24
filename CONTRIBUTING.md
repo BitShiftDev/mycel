@@ -158,6 +158,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run load`                  | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
 | `npm run screenshots`           | App bauen, dann die Bilder für README und Doku neu aufnehmen                                                         |
 | `npm run gifs`                  | App bauen, dann die GIFs für die README neu aufnehmen (braucht `ffmpeg`)                                             |
+| `npm run video`                 | App bauen, dann das Demo-Video nach `.cache/video/` aufnehmen (braucht `ffmpeg`)                                     |
 | `npm run release:sign -- <Tag>` | Release-Entwurf prüfen und seine Update-Datei signieren, siehe „Eine Version veröffentlichen“                        |
 
 ## Tests
@@ -291,6 +292,20 @@ env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x
 
 Ein GIF besteht aus einzelnen Standbildern mit fester Dauer, läuft also auf jedem Rechner gleich
 schnell. Die Handgriffe stehen als Szenen in `gifs.mjs`, ihre Notizen und Knöpfe in `texts.mjs`.
+
+Das **Demo-Video** (rund 86 Sekunden, 1920 × 1080, ohne Ton, je Sprache mit eingebrannten Untertiteln)
+entsteht nach einem Build so:
+
+```bash
+env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2600x1500x24' \
+  node tools/video/run.mjs --language en
+```
+
+Video und Vorschaubild landen in `.cache/video/` und gehören nicht ins Repository, damit es klein
+bleibt. Die Handgriffe stehen in `tools/video/scenes.mjs`, die Untertitel in `tools/video/texts.mjs`;
+Titel, Kamera, Mauszeiger und Abspann zeichnet `film.html`. `--only arbeit` nimmt nur eine Szene neu
+auf, `--render` setzt den Film ohne neue Aufnahmen zusammen, und `--stills 12,40` schreibt nur
+Einzelbilder zu diesen Sekunden.
 
 ## Eine Version veröffentlichen
 
