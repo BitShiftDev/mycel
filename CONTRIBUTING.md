@@ -157,6 +157,7 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run smoke`                 | Kompatibilität über diese Plugins messen, Bericht in `.cache/smoke/`                                                 |
 | `npm run load`                  | Lasttest: Vault mit 10.000 Notizen erzeugen, Start, Tippen, Suche, Bases und Graph messen, Bericht in `.cache/load/` |
 | `npm run screenshots`           | App bauen, dann die Bilder für README und Doku neu aufnehmen                                                         |
+| `npm run gifs`                  | App bauen, dann die GIFs für die README neu aufnehmen (braucht `ffmpeg`)                                             |
 | `npm run release:sign -- <Tag>` | Release-Entwurf prüfen und seine Update-Datei signieren, siehe „Eine Version veröffentlichen“                        |
 
 ## Tests
@@ -255,7 +256,8 @@ schreibt nur den Vault, etwa zum Ausprobieren von Hand.
 
 ## Bilder für README und Doku
 
-`README.md` ist englisch, `README.de.md` deutsch; wer eine ändert, ändert auch die andere. Die Bilder
+`README.md` und `ROADMAP.md` sind englisch, `README.de.md` und `ROADMAP.de.md` deutsch; wer eine
+Fassung ändert, ändert auch die andere. Die Bilder
 in `docs/images/` (deutsch) und `docs/images/en/` (englisch) entstehen mit einem Skript, nicht von
 Hand:
 
@@ -278,6 +280,17 @@ entstehen sie in dieser Größe verlässlich in einem X-Server ohne Bildschirm:
 env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x24' \
   node tools/screenshots/run.mjs --scale 1.4
 ```
+
+Die drei GIFs (Vault öffnen, Tabelle bearbeiten, Formatierungsleiste) nimmt ein zweites Skript auf,
+ebenfalls je Sprache, hell und dunkel. Es braucht `ffmpeg` und einen Build:
+
+```bash
+env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 xvfb-run -a -s '-screen 0 2400x1500x24' \
+  node tools/screenshots/gifs.mjs --language en
+```
+
+Ein GIF besteht aus einzelnen Standbildern mit fester Dauer, läuft also auf jedem Rechner gleich
+schnell. Die Handgriffe stehen als Szenen in `gifs.mjs`, ihre Notizen und Knöpfe in `texts.mjs`.
 
 ## Eine Version veröffentlichen
 
@@ -322,6 +335,6 @@ Das prüft Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typen und all
 Icon-Prüfung braucht es Python 3. Wer an Main-Prozess oder App-Start arbeitet, lässt zusätzlich
 `npm run test:e2e` laufen. Wer die Oberfläche sichtbar ändert, nimmt die Bilder neu auf.
 
-Kommentare, Fehlermeldungen, Commit-Nachrichten und Doku sind auf Deutsch (nur `README.md` ist englisch), Bezeichner im Code auf Englisch.
+Kommentare, Fehlermeldungen, Commit-Nachrichten und Doku sind auf Deutsch (nur `README.md` und `ROADMAP.md` sind englisch), Bezeichner im Code auf Englisch.
 Commit-Betreffzeilen enden mit dem Infinitiv („Tabellen im Editor ergänzen“), darunter ein kurzer
 Absatz zum Warum.

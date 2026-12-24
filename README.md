@@ -5,17 +5,28 @@
 <h1 align="center">Mycel</h1>
 
 <p align="center">
-  A free desktop app for notes and course materials, compatible with Obsidian plugins.<br>
-  Its own code, its own name, open source under the MPL 2.0.
+  <b>The open-source notes app that opens your Obsidian vault.</b><br>
+  Local, no account, with built-in features for studies and work.
 </p>
 
-<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a></p>
+<p align="center">
+  <a href="https://github.com/BitShiftDev/mycel/releases/latest"><b>Download Mycel</b></a> ·
+  <a href="https://bitshiftdev.de/en/#mycel">Small demo in the browser</a> ·
+  <a href="https://bitshiftdev.de/en/mycel">Website</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
+</p>
 
 <p align="center">
-  <a href="https://github.com/BitShiftDev/mycel/releases">Download</a> ·
+  Windows, macOS and Linux · English and German · MPL 2.0<br>
+  <b>English</b> · <a href="README.de.md">Deutsch</a>
+</p>
+
+<p align="center">
+  <a href="#see-it-in-action">See it in action</a> ·
   <a href="#what-mycel-can-do">What Mycel can do</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#known-limitations">Limitations</a> ·
+  <a href="#status">Status</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -26,11 +37,12 @@
   </picture>
 </p>
 
-**Mycel** opens existing Obsidian vaults unchanged and runs community plugins through its own
-compatibility layer. Notes stay plain Markdown files in a folder; Mycel needs no account and no
-third-party server. PDFs, slides and exercises are part of it too: Mycel assigns them to sessions,
-searches their text and shows them next to your note. You choose studies or work when you first start
-Mycel, and its [terms and views](#for-studies-and-work) follow that choice.
+**Mycel** is for everyone who wants to keep their notes as Markdown files and have events, documents and
+tasks in the same place. It opens existing Obsidian vaults unchanged and runs many community plugins
+through its own compatibility layer. For your **studies** it organizes slides, lecture notes and exams
+by subject, at **work** it organizes presentations, minutes and deadlines by project. You choose which
+one applies when you first start Mycel, and its [terms and views](#for-studies-and-work) follow that
+choice.
 
 <table>
   <tr>
@@ -53,6 +65,37 @@ there would otherwise be an empty space and tells you what to do next.
 <p align="center">
   <img src="build/mascot/myko-gross-winkt.svg" alt="Myko, a small pixel-art mushroom, stands on its network and waves." width="96" height="92">
 </p>
+
+## See it in action
+
+**Open an existing vault.** It looks classic at first. One click takes you to the new interface with
+“Today” and the context of your note; you can go back any time in the settings.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/vault-oeffnen-dunkel.gif">
+  <img src="docs/images/en/vault-oeffnen-hell.gif" alt="On the start page, “Open vault …” opens an existing vault. It appears in the classic interface with an offer to look at the new one. Then “Today” shows the session and open tasks, and a note opens with its properties, a small map and its mentions.">
+</picture>
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/tabelle-bearbeiten-dunkel.gif">
+        <img src="docs/images/en/tabelle-bearbeiten-hell.gif" alt="In a table, a missing weight is filled in, a row is added, filled and dragged to the top by its handle, and the column menu sorts the table by weight.">
+      </picture>
+      <p><b>Edit tables directly:</b> type in the cell, add rows, drag them by the handle and sort by a
+      column. In the file it stays a Markdown table.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/formatierungsleiste-dunkel.gif">
+        <img src="docs/images/en/formatierungsleiste-hell.gif" alt="The formatting toolbar makes a sentence bold, turns a line into a heading and three lines into tasks; the first one is checked off.">
+      </picture>
+      <p><b>Format without knowing Markdown:</b> bold, headings and tasks with a click. You decide which
+      buttons the toolbar has and where it sits.</p>
+    </td>
+  </tr>
+</table>
 
 ## What Mycel can do
 
@@ -521,7 +564,7 @@ to your computer; that is why Mycel asks first whether you trust a vault.
   files over 100 MB or Git repositories inside the vault and tells you so; Git does not know empty
   folders. Which tabs are open stays separate for each device. Automatic sync only runs while Mycel is
   open.
-- **No mobile app, no publishing.** That will come later or not at all. On Android you reach your notes
+- **No mobile app, no publishing.** That will come [later or not at all](ROADMAP.md#later). On Android you reach your notes
   [through GitSync and Obsidian](docs/sync.md#android-handy) (in German).
 - **No in-app updates on macOS.** Mycel points out new versions there and verifies their signature; you
   have to download and install them yourself.
@@ -557,20 +600,11 @@ every plugin starts in its own test vault, opens its views and is unloaded again
 all 100 load. Without internet, **84** pass, another 12 only fail because of the test environment
 (internet, additional program, setup), and 4 because of individual views.
 
-| Phase | Content                                                                                | Status         |
-| ----- | -------------------------------------------------------------------------------------- | -------------- |
-| P0    | Foundation, plugin loader, corpus analysis of the top 100 plugins                      | ✅ done        |
-| P1    | Editor with live preview, workspace with tabs and splits, file tree                    | ✅ done        |
-| P2    | Wiki links, metadata index, backlinks, full-text search, command palette, reading view | ✅ done        |
-| P3    | Public plugin API, settings, themes and CSS snippets                                   | ✅ done        |
-| P4    | Properties, daily notes, templates, graph, canvas, PDF, math, diagrams                 | ✅ done        |
-| Gate  | **ready for everyday use:** window frame, usability, file management, polish           | ✅ done        |
-| P5    | Compatibility with internal interfaces, Bases, manual test of the top 20               | 🔨 in progress |
-| P6    | Sync (through Git, with setup in the app, is available), publishing, CLI, mobile       | ⏳ later       |
-
 Version 0.1.0 is the first one after the beta. Version 1.0 is reached when 85% of the 100 most downloaded
-plugins pass the test and the top 20 have been checked by hand. What changes between versions is in the
-[CHANGELOG](CHANGELOG.md) (in German).
+plugins pass the test and the top 20 have been checked by hand.
+
+What is being worked on and what comes next is in the [roadmap](ROADMAP.md). What changes between
+versions is in the [CHANGELOG](CHANGELOG.md) (in German).
 
 ## Running from source
 
