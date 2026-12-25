@@ -109,7 +109,7 @@
   @if (isReady()) {
     <div class="mycel-today-grid">
       <div class="mycel-today-column">
-        @if (showsStudy) {
+        @if (features.studyPlan) {
           <my-study-today [today]="today()" />
         }
         <section aria-labelledby="mycel-today-tasks">
@@ -150,7 +150,7 @@
                 {{ more }}
               </button>
             }
-          } @else if (!isWork && tasks.groups().length > 0) {
+          } @else if (!features.tasksByProject && tasks.groups().length > 0) {
             @for (group of tasks.groups(); track group.kind) {
               <!-- Steht nirgends ein Datum, sagt die Überschrift nichts. -->
               @if (tasks.groups().length > 1 || group.kind !== 'undated') {

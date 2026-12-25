@@ -42,7 +42,7 @@ export async function useProfile(next: Profile): Promise<void> {
   if (next === profile) return;
   if (!base) throw new Error('Profil gewählt, bevor eine Sprache geladen war.');
   const changes: TextChanges<typeof de> =
-    next === 'study'
+    next.template === 'study'
       ? {}
       : current === 'de'
         ? (await import('./de/work')).work

@@ -10,7 +10,7 @@ import {
   Workbench,
   Workspace,
 } from '@mycel/api-v2';
-import { useProfile } from '@mycel/i18n';
+import { PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import { WorkspaceLayout } from '@mycel/core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -191,8 +191,8 @@ describe('Vorschläge für Personen', () => {
     '@Dora.md': '',
     'Notiz.md': 'Kein Name in einer Aufgabe: @Emil',
   };
-  beforeEach(() => useProfile('work'));
-  afterEach(() => useProfile('study'));
+  beforeEach(() => useProfile(PROFILE_TEMPLATES.work));
+  afterEach(() => useProfile(PROFILE_TEMPLATES.study));
 
   it('erkennt den Auslöser, aber keine Adressen', () => {
     expect(findPersonTrigger('- [ ] Texte @An')).toEqual({ offset: 12, query: 'An' });
@@ -229,7 +229,7 @@ describe('Vorschläge für Personen', () => {
     // Ein Tippfehler findet trotzdem, wer gemeint ist.
     type(' @Crla');
     await vi.waitFor(() => expect(titles()).toEqual(['Carla Voss']));
-    useProfile('study');
+    useProfile(PROFILE_TEMPLATES.study);
     type(' @');
     await Promise.resolve();
     expect(titles()).toEqual([]);

@@ -67,7 +67,7 @@ export function rankPeople(people: readonly KnownPerson[], query: string): Perso
 }
 
 /**
- * Vorschläge nach `@` im Profil „Arbeit“: alle, die schon in Aufgaben stehen oder eine eigene Notiz
+ * Vorschläge nach `@`, wenn das Profil Zuständige kennt: alle, die schon in Aufgaben stehen oder eine eigene Notiz
  * haben. Ein Tippfehler legte sonst unbemerkt eine zweite Person an.
  */
 export class PersonSuggest extends EditorSuggest<PersonItem> {
@@ -85,7 +85,7 @@ export class PersonSuggest extends EditorSuggest<PersonItem> {
   }
 
   onTrigger(view: MarkdownView, cursor: number): EditorSuggestTrigger | null {
-    if (currentProfile() !== 'work') return null;
+    if (!currentProfile().features.assignees) return null;
     const { state } = view.editorView;
     const line = state.doc.lineAt(cursor);
     const trigger = findPersonTrigger(line.text.slice(0, cursor - line.from));

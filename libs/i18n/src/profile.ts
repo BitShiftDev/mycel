@@ -1,15 +1,82 @@
+import type { Language } from './language';
+import { STUDY_WORDS, WORK_WORDS, type VaultWords } from './profile-words';
+
+/** Mitgelieferte Vorlagen für Profile; so heißen sie auch in `.mycel/profile.json`. */
+export const PROFILE_TEMPLATE_IDS = ['study', 'work'] as const;
+
+export type ProfileTemplateId = (typeof PROFILE_TEMPLATE_IDS)[number];
+
+/** Bausteine, die ein Profil einzeln an- oder ausschaltet. */
+export interface ProfileFeatures {
+  /** „Heute lernen“ aus dem Lernplan und Karteikarten. */
+  readonly studyPlan: boolean;
+  /** Zuständige für Aufgaben: Vorschläge nach `@` und der Filter nach Personen. */
+  readonly assignees: boolean;
+  /** Aufgaben auf „Heute“ je Projekt statt nach Fälligkeit. */
+  readonly tasksByProject: boolean;
+  /** Auf „Heute“ auch Termine, die zu keinem Fach oder Projekt gehören. */
+  readonly allEventsToday: boolean;
+  /** Mitgelieferte Vorlagen für Notizen, etwa „Protokoll“ und „Projekt“. */
+  readonly noteTemplates: boolean;
+}
+
 /**
  * Wofür jemand einen Vault nutzt. Das Profil bestimmt, wie Mycel die Dinge nennt (Vorlesung oder
- * Besprechung) und was es ausblendet, nicht, was es lesen kann.
+ * Besprechung), welche Bausteine es zeigt und welche Wörter es erkennt, nicht, was es lesen kann.
+ * Der Code fragt nach dem, was er wissen will, etwa `features.assignees`, nie nach einem
+ * bestimmten Profil.
  */
-export const PROFILES = ['study', 'work'] as const;
+export interface Profile {
+  readonly id: string;
+  /** Vorlage, aus der die Texte der Oberfläche kommen. */
+  readonly template: ProfileTemplateId;
+  /** Wörter, die Mycel in den Vault schreibt. */
+  readonly words: Readonly<Record<Language, VaultWords>>;
+  readonly features: ProfileFeatures;
+  /**
+   * Ob Wörter wie „Besprechung“, „Präsentation“ und „Meilenstein“ in Dateinamen und Kalendern die
+   * Art nennen. Anderswo gehören sie meist zum Thema.
+   */
+  readonly recognizesMeetings: boolean;
+}
 
-export type Profile = (typeof PROFILES)[number];
+export const PROFILE_TEMPLATES: Readonly<Record<ProfileTemplateId, Profile>> = {
+  study: {
+    id: 'study',
+    template: 'study',
+    words: STUDY_WORDS,
+    features: {
+      studyPlan: true,
+      assignees: false,
+      tasksByProject: false,
+      allEventsToday: false,
+      noteTemplates: false,
+    },
+    recognizesMeetings: false,
+  },
+  work: {
+    id: 'work',
+    template: 'work',
+    words: WORK_WORDS,
+    features: {
+      studyPlan: false,
+      assignees: true,
+      tasksByProject: true,
+      allEventsToday: true,
+      noteTemplates: true,
+    },
+    recognizesMeetings: true,
+  },
+};
+
+/** Alle Profile, deren Wörter in einem Vault stehen können. */
+export const PROFILES: readonly Profile[] = PROFILE_TEMPLATE_IDS.map((id) => PROFILE_TEMPLATES[id]);
 
 /** Gilt ohne Wahl; so sah Mycel aus, bevor es Profile gab. */
-export const DEFAULT_PROFILE: Profile = 'study';
+export const DEFAULT_PROFILE_ID: ProfileTemplateId = 'study';
+export const DEFAULT_PROFILE: Profile = PROFILE_TEMPLATES[DEFAULT_PROFILE_ID];
 
 /** Ein gespeicherter Wert als Profil; `null`, wenn keins gewählt oder der Wert unbekannt ist. */
-export function parseProfile(value: unknown): Profile | null {
-  return PROFILES.find((profile) => profile === value) ?? null;
+export function parseProfileId(value: unknown): ProfileTemplateId | null {
+  return PROFILE_TEMPLATE_IDS.find((id) => id === value) ?? null;
 }

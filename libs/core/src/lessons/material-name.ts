@@ -1,4 +1,4 @@
-import { currentProfile } from '@mycel/i18n';
+import { currentProfile, type Profile } from '@mycel/i18n';
 
 /** Arten von Unterlagen zu einem Termin, in der Reihenfolge der Spalten. */
 export const MATERIAL_KINDS = ['script', 'notes', 'summary', 'exercise'] as const;
@@ -40,7 +40,7 @@ const KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
 const LECTURE_WORDS =
   /vorlesung|lecture|sitzung|(?<!\p{L})vl(?!\p{L})|(?<!\p{L})(?:session|lesson)[\s._-]*\d|^(?:sessions|lessons)$/iu;
 
-/** Kommt im Profil „Arbeit“ dazu; anderswo nennen diese Wörter meist ein Thema. */
+/** Kommt mit {@link Profile.recognizesMeetings} dazu; anderswo nennen diese Wörter meist ein Thema. */
 const WORK_KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
   ['script', /pr(?:ä|ae)sentation|presentation/i],
   ['notes', /protokoll|(?<!\p{L})minutes(?!\p{L})/iu],
@@ -186,10 +186,11 @@ const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'a
 
 /** Die Art, die ein Name nennt. Bei „Vorlesung“ und „Besprechung“ entscheidet die Endung. */
 export function kindOfName(name: string, extension: string): MaterialKind | null {
-  const isWork = currentProfile() === 'work';
+  const { recognizesMeetings } = currentProfile();
   for (const [kind, words] of KIND_WORDS) if (words.test(name)) return kind;
-  if (isWork) for (const [kind, words] of WORK_KIND_WORDS) if (words.test(name)) return kind;
-  if (!LECTURE_WORDS.test(name) && !(isWork && MEETING_WORDS.test(name))) return null;
+  if (recognizesMeetings)
+    for (const [kind, words] of WORK_KIND_WORDS) if (words.test(name)) return kind;
+  if (!LECTURE_WORDS.test(name) && !(recognizesMeetings && MEETING_WORDS.test(name))) return null;
   return SLIDE_EXTENSIONS.has(extension) ? 'script' : 'notes';
 }
 
@@ -259,7 +260,7 @@ const NO_TOPIC = new RegExp(
   'giu',
 );
 
-/** Dasselbe für die Wörter, die nur im Profil „Arbeit“ eine Art nennen. */
+/** Dasselbe für die Wörter, die nur mit {@link Profile.recognizesMeetings} eine Art nennen. */
 // check:texts Daten: Wörter in Dateinamen.
 const NO_WORK_TOPIC =
   /(?<!\p{L})(?:besprechung(?:en)?|meetings?|protokolle?|minutes|pr(?:ä|ae)sentation(?:en)?|presentations?)(?!\p{L})/giu;
@@ -273,7 +274,7 @@ const AMBIGUOUS_PART_AT_END = new RegExp(
 /** Ersetzt Wörter, die nur Art oder Reihenfolge nennen, durch Leerzeichen. */
 export function withoutKindWords(text: string): string {
   const rest = text.replace(NO_TOPIC, ' ');
-  return currentProfile() === 'work' ? rest.replace(NO_WORK_TOPIC, ' ') : rest;
+  return currentProfile().recognizesMeetings ? rest.replace(NO_WORK_TOPIC, ' ') : rest;
 }
 
 /** Was vom Namen einer Unterlage als Thema übrig bleibt; leer, wenn nichts bleibt. */

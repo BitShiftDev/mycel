@@ -42,7 +42,7 @@ export class FolderPageActions {
   /**
    * Legt Mitschrift oder Zusammenfassung zu einem Termin an und öffnet sie; das Skript des Termins
    * kommt daneben, wenn nichts anderes verlangt ist. Die Notiz ist leer wie jede neue, damit
-   * Vorlagen-Plugins sie füllen können; nur Protokolle im Profil „Arbeit“ beginnen mit einer Vorlage.
+   * Vorlagen-Plugins sie füllen können; nur Mitschriften in Profilen mit Vorlagen beginnen mit einer.
    */
   createNote(
     folder: VaultFolder,

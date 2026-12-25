@@ -31,6 +31,7 @@ import {
   currentProfile,
   LANGUAGES,
   loadWorkTemplates,
+  PROFILE_TEMPLATES,
   t,
   vaultWords,
   type WorkTemplate,
@@ -71,9 +72,9 @@ export interface TemplateHost {
 const settingsOf = (config: VaultConfig): TemplatesSettings =>
   templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
 
-/** Die mitgelieferten Vorlagen gibt es nur im Profil „Arbeit“. */
+/** Die mitgelieferten Vorlagen, wenn das Profil sie zeigt. */
 const includedTemplates = (): Promise<WorkTemplates | null> =>
-  currentProfile() === 'work' ? loadWorkTemplates() : Promise.resolve(null);
+  currentProfile().features.noteTemplates ? loadWorkTemplates() : Promise.resolve(null);
 
 const entriesOf = ({ templates }: WorkTemplates) =>
   Object.entries(templates) as [WorkTemplateId, WorkTemplate][];
@@ -316,7 +317,7 @@ async function createProjectFolder(
 /**
  * Text für ein neues Protokoll zu einer Besprechung: die eigene Vorlage „Protokoll“, sonst die
  * mitgelieferte. Ist die eigene leer, bleibt es die Notiz auch, damit Vorlagen-Plugins sie füllen
- * können. Im Profil „Studium“ immer leer.
+ * können. Ohne mitgelieferte Vorlagen im Profil immer leer.
  */
 export async function minutesText(
   { workbench, vault }: TemplateHost,
@@ -334,7 +335,9 @@ export async function minutesText(
 }
 
 function ownMinutes(vault: Vault, folder: string): VaultFile | null {
-  const names = LANGUAGES.map((language) => vaultWords(language, 'work').newNotes.notes);
+  const names = LANGUAGES.map(
+    (language) => vaultWords(language, PROFILE_TEMPLATES.work).newNotes.notes,
+  );
   return (
     listTemplateFiles(vault, folder).find(({ basename }) =>
       names.some((name) => isSameName(name, basename)),

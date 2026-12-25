@@ -107,8 +107,8 @@ export class TaskList {
     const skipped = skippedPaths(config);
     const notes = files.filter(({ path }) => path.endsWith('.md') && !isExcluded(path, skipped));
     const tasks = await this.reader.read(notes, vault, metadataCache, isCurrent);
-    // Im Profil „Arbeit“ gibt es „Heute lernen“ nicht; dort bleiben sie Aufgaben.
-    return currentProfile() === 'study'
+    // Ohne „Heute lernen“ bleiben Einheiten aus dem Lernplan Aufgaben.
+    return currentProfile().features.studyPlan
       ? (tasks?.filter((task) => !isStudyUnit(task)) ?? null)
       : tasks;
   }

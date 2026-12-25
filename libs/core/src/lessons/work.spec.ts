@@ -1,4 +1,4 @@
-import { loadLanguage, useProfile } from '@mycel/i18n';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   assignInLessonNote,
@@ -25,7 +25,7 @@ const setExam = (text: string) => setLessonDates(text, { rows: [], exam: '2027-0
 
 describe('Notiz mit Terminen im Profil „Arbeit“', () => {
   it('nennt Frist und Protokoll und wird in beiden Profilen gleich gelesen', async () => {
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     const text = setExam(assignNotes(createLessonNote([])));
     expect(text).toMatch(/^---\nfrist: 2027-02-11\n---\n/);
     expect(text).toContain('| Termin | Datum | Thema | Protokoll |');
@@ -34,11 +34,11 @@ describe('Notiz mit Terminen im Profil „Arbeit“', () => {
       exam: '2027-02-11',
       rows: [{ number: 1, links: { notes: ['A'] } }],
     });
-    await useProfile('study');
+    await useProfile(PROFILE_TEMPLATES.study);
     expect(parseLessonNote(text)).toEqual(read);
 
     await loadLanguage('en');
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     const english = setExam(assignNotes(createLessonNote([])));
     expect(english).toContain('deadline: 2027-02-11');
     expect(english).toContain('| Session | Date | Topic | Minutes |');
@@ -49,7 +49,7 @@ describe('Notiz mit Terminen im Profil „Arbeit“', () => {
     const work = '| Termin | Thema | Präsentation |\n| --- | --- | --- |\n| 1 | Start | |\n';
     expect(assignNotes(work)).toContain('| Termin | Thema | Präsentation | Protokoll |');
     expect(setExam(work)).toContain('frist: 2027-02-11');
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     expect(assignNotes(study)).toContain('| Termin | Thema | Mitschrift |');
     expect(setExam(study)).toContain('klausur: 2027-02-11');
   });
@@ -65,7 +65,7 @@ describe('Dateinamen im Profil „Arbeit“', () => {
   ];
 
   it('erkennt Protokolle, Besprechungen und Präsentationen', async () => {
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     for (const [path, kind, number] of cases) {
       expect(readMaterialName(file(path)), path).toMatchObject({ kind, number });
     }
@@ -99,7 +99,7 @@ it('benennt neue Notizen nach dem Profil, außer es gibt schon andere Namen', as
     return newNotePlace(plan, plan.lessons[1]!, 'notes', []).name;
   };
   expect(nameAmong(['Protokoll 1 Start.md'])).toBe('Protokoll 2 Budget');
-  await useProfile('work');
+  await useProfile(PROFILE_TEMPLATES.work);
   expect(nameAmong([])).toBe('Protokoll 2 Budget');
   expect(nameAmong(['Mitschrift 1 Start.md'])).toBe('Mitschrift 2 Budget');
 });

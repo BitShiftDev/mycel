@@ -13,6 +13,7 @@ import {
   textComparer,
 } from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
+import { PROFILE_TEMPLATES } from './profile';
 import { currentLanguage, currentProfile, loadLanguage, t, useProfile } from './texts';
 import { loadWorkTemplates } from './work-templates';
 
@@ -89,19 +90,19 @@ describe('profile', () => {
   });
 
   it('switches back and forth, and starts over with a new language', async () => {
-    expect(currentProfile()).toBe('study');
-    await useProfile('work');
+    expect(currentProfile().id).toBe('study');
+    await useProfile(PROFILE_TEMPLATES.work);
     expect(t('today.beginNotes')).toBe('Protokoll beginnen');
     expect(t('subjects.lectures', { count: 2 })).toBe('2 Besprechungen');
     expect(t('today.dailyNote')).toBe('Tagesnotiz');
-    await useProfile('study');
+    await useProfile(PROFILE_TEMPLATES.study);
     expect(t('today.beginNotes')).toBe('Mitschrift beginnen');
 
     await loadLanguage('en');
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     expect(t('calendar.lecture')).toBe('Meeting');
     await loadLanguage('de');
-    expect(currentProfile()).toBe('study');
+    expect(currentProfile().id).toBe('study');
     expect(t('calendar.lecture')).toBe('Vorlesung');
   });
 });

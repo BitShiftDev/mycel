@@ -1,6 +1,7 @@
 import {
   currentLanguage,
   currentProfile,
+  DEFAULT_PROFILE,
   inEveryLanguage,
   LANGUAGES,
   newVaultWords,
@@ -117,7 +118,7 @@ function languageOf(lines: readonly string[], table: Table | null): Language {
   const evidence = (language: Language): number => {
     if (table) return table.header.filter((name) => columnIn(name, language)).length;
     const exams = PROFILES.map((profile) => vaultWords(language, profile).exam).join('|');
-    const { lessonNote } = vaultWords(language, 'study');
+    const { lessonNote } = vaultWords(language, DEFAULT_PROFILE);
     const start = new RegExp(`^(?:(?:${exams})\\s*:|#\\s+${lessonNote}\\s*$)`, 'i');
     return lines.filter((line) => start.test(line)).length;
   };

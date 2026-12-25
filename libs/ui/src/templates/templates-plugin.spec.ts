@@ -12,7 +12,7 @@ import {
   Workspace,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
-import { loadLanguage, useProfile } from '@mycel/i18n';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import moment from 'moment';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -164,7 +164,7 @@ describe('templatesPlugin', () => {
 });
 
 describe('Vorlagen im Profil „Arbeit“', () => {
-  beforeEach(() => useProfile('work'));
+  beforeEach(() => useProfile(PROFILE_TEMPLATES.work));
   afterEach(() => loadLanguage('de'));
 
   const INCLUDED = ['Protokoll', 'Projekt', 'Entscheidung', 'Anleitung', 'Einarbeitung'];
@@ -173,7 +173,7 @@ describe('Vorlagen im Profil „Arbeit“', () => {
     const { workbench, disposables } = await setup({ 'Notiz.md': '' });
     const { isEnabled } = workbench.commands.get(NEW_FROM_TEMPLATE_COMMAND)!;
     expect(isEnabled?.()).toBe(true);
-    await useProfile('study');
+    await useProfile(PROFILE_TEMPLATES.study);
     expect(isEnabled?.()).toBe(false);
     disposables.dispose();
   });
@@ -261,7 +261,7 @@ describe('Vorlagen im Profil „Arbeit“', () => {
       'onboarding',
       'project',
     ]);
-    await useProfile('study');
+    await useProfile(PROFILE_TEMPLATES.study);
     expect(await minutesText(host, 'P', null)).toBe('');
     disposables.dispose();
   });

@@ -112,7 +112,7 @@ describe('Profil', () => {
   it('ist ohne Wahl „Studium“, und Mycel schreibt dafür nichts in den Vault', async () => {
     const { session, shell, adapter } = setup({ 'a.md': '' });
     await session.open(shell);
-    expect(currentProfile()).toBe('study');
+    expect(currentProfile().id).toBe('study');
     expect(await adapter.stat('.mycel/profile.json')).toBeNull();
   });
 
@@ -120,13 +120,13 @@ describe('Profil', () => {
     const { session, shell, adapter } = setup({});
     session.chooseProfile('work');
     await session.create(shell);
-    expect(currentProfile()).toBe('work');
+    expect(currentProfile().id).toBe('work');
     expect(JSON.parse(await adapter.read('.mycel/profile.json'))).toEqual({ profile: 'work' });
 
     TestBed.resetTestingModule();
     const other = setup({ 'a.md': '' });
     await other.session.open(other.shell);
-    expect(currentProfile()).toBe('work');
+    expect(currentProfile().id).toBe('work');
     expect(await other.adapter.stat('.mycel/profile.json')).toBeNull();
   });
 
@@ -137,14 +137,14 @@ describe('Profil', () => {
     });
     session.chooseProfile('work');
     await session.open(shell);
-    expect(currentProfile()).toBe('study');
+    expect(currentProfile().id).toBe('study');
     await session.workspace()!.openFile('a.md');
 
     await adapter.write('.mycel/profile.json', '{"profile":"work"}');
     await session.reopen();
     expect(session.error()).toBeNull();
     expect(opened).toEqual(['/vaults/Test', '/vaults/Test']);
-    expect(currentProfile()).toBe('work');
+    expect(currentProfile().id).toBe('work');
     expect(session.layout()?.activeFile).toBe('a.md');
   });
 });

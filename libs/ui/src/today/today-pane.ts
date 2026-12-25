@@ -92,10 +92,8 @@ export class TodayPane {
 
   protected readonly tasks = inject(TaskList);
 
-  /** Lernplan und Karteikarten gehören nur zum Profil „Studium“. */
-  protected readonly showsStudy = currentProfile() === 'study';
-  /** Bei der Arbeit stehen Aufgaben je Projekt da, mit Zuständigen, dazu alle Termine des Tages. */
-  protected readonly isWork = currentProfile() === 'work';
+  /** Welche Bausteine das Profil zeigt; es wechselt nur mit dem Vault. */
+  protected readonly features = currentProfile().features;
   protected readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
   /** Fächer mit Terminen; `null`, bis sie zum ersten Mal ausgewertet sind. */
@@ -319,11 +317,12 @@ export class TodayPane {
     const inbox = findInboxFolder(vault);
     const calendar = await this.calendar.dates();
     const places = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
-    const events = this.isWork ? await this.calendar.freeEventsOn(today) : [];
+    const events = this.features.allEventsToday ? await this.calendar.freeEventsOn(today) : [];
     if (!isCurrent()) return;
     this.modules.set(plannedModules(places.modules));
     this.freeEvents.set(events);
-    if (this.isWork) this.tasks.setProjects(projectsIn(places.modules, places.folders));
+    if (this.features.tasksByProject)
+      this.tasks.setProjects(projectsIn(places.modules, places.folders));
   }
 
   /** Aufgaben aus allen Notizen, die zuletzt geänderten zuerst. */

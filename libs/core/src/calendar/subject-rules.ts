@@ -56,7 +56,7 @@ export function groupKey(
 }
 
 /**
- * Die Zuordnung zu einem Termin. Das andere Profil liest aus „Besprechung Website“ ein anderes Fach;
+ * Die Zuordnung zu einem Termin. Andere Profile lesen aus „Besprechung Website“ ein anderes Fach;
  * was dort festgelegt wurde, gilt nach dem Wechsel weiter, bis hier etwas anderes gewählt ist.
  */
 export function assignmentFor<T>(
@@ -65,8 +65,11 @@ export function assignmentFor<T>(
 ): T | undefined {
   const own = assignments.get(groupKey(event));
   if (own !== undefined) return own;
-  const other = PROFILES.find((profile) => profile !== currentProfile());
-  return other && assignments.get(groupKey(event, other));
+  for (const profile of PROFILES) {
+    const other = assignments.get(groupKey(event, profile));
+    if (other !== undefined) return other;
+  }
+  return undefined;
 }
 
 const normalized = (text: string) => fold(text).replace(/\s+/g, ' ').trim();

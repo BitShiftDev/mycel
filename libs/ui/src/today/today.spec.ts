@@ -14,7 +14,7 @@ import {
   type WorkspaceLeaf,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
-import { loadLanguage, useProfile } from '@mycel/i18n';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import moment from 'moment';
 import { localDay } from '../folder-page/folder-content';
@@ -332,7 +332,7 @@ describe('Heute', () => {
   });
 
   it('spricht im Profil „Arbeit“ von Protokoll und Frist und lässt den Lernplan weg', async () => {
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     try {
       const { show, texts } = await setup({
         ...MODULE,
@@ -351,7 +351,7 @@ describe('Heute', () => {
   });
 
   describe('im Profil „Arbeit“', () => {
-    beforeEach(() => useProfile('work'));
+    beforeEach(() => useProfile(PROFILE_TEMPLATES.work));
     afterEach(() => loadLanguage('de'));
 
     const COMPANY = {

@@ -17,7 +17,7 @@ import {
 const FILTER_KEY = 'mycel.task-people';
 
 /**
- * Zuständige für Aufgaben, nur im Profil „Arbeit“. Wessen Aufgaben man sieht, gilt auf „Heute“ und
+ * Zuständige für Aufgaben, wenn das Profil sie kennt. Wessen Aufgaben man sieht, gilt auf „Heute“ und
  * allen Ordnerseiten, und zwar je Gerät: Einen gemeinsamen Vault nutzt jeder mit eigenem Blick.
  */
 @Service()
@@ -35,7 +35,7 @@ export class TaskAssignment {
 
   /** Das Profil gehört zum Vault und steht fest, bevor es dessen Workbench gibt. */
   isOffered(): boolean {
-    return this.session.workbench() !== null && currentProfile() === 'work';
+    return this.session.workbench() !== null && currentProfile().features.assignees;
   }
 
   choose(filter: PeopleFilter): void {
