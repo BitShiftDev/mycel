@@ -10,6 +10,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Vorlage und bekommt eigene Begriffe, etwa „Baustelle“ statt „Projekt“. Bausteine wie Karteikarten
   oder Zuständige schaltest du einzeln an und aus. „Übernehmen“ prüft die Eingaben und lädt den Vault
   neu; Löschen lässt sich rückgängig machen.
+- Ein eigenes Profil kann weitere Spalten für Unterlagen haben, etwa „Rechnung“ neben „Protokoll“.
+  Mycel zeigt sie auf Ordnerseiten, trägt Dateien dafür in „Termine“ ein und erkennt sie an Datei- und
+  Ordnernamen.
+- Spalten lassen sich ausblenden, auch die vier mitgelieferten. „Termine“ bleibt, wie es ist, und
+  Dateien aus ausgeblendeten Spalten stehen auf der Ordnerseite unter „Weitere Dateien“.
 - Heißt ein Begriff später anders oder ist das Profil gelöscht, erkennt Mycel vorhandene Notizen
   weiter und benennt nichts um. Ältere Versionen zeigen statt eines eigenen Profils seine Vorlage.
 - Neben „Studium“ und „Arbeit“ gibt es die Vorlage „Leer“ mit neutralen Begriffen: Bereiche, Treffen

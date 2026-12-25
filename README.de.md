@@ -206,6 +206,9 @@ Profile, etwa „Baustellen“ mit Begehungen und Abnahmen statt Besprechungen u
   </tr>
 </table>
 
+- **Eigene Spalten:** Neben Skript, Mitschrift, Zusammenfassung und Übung führt ein Profil auf Wunsch
+  weitere Unterlagen, etwa „Rechnung“. Ordnerseiten zeigen sie je Termin, und Mycel erkennt sie an
+  Dateinamen. Was du nicht brauchst, blendest du aus; die Dateien stehen dann unter „Weitere Dateien“.
 - **Bausteine** schaltest du einzeln an und aus: Lernplan und Karteikarten, Zuständige, Aufgaben nach
   Bereich, alle Termine des Tages und die mitgelieferten Notizvorlagen.
 - **Umbenennen und löschen** ändert keine Notiz. Mycel erkennt weiter, was mit den früheren Begriffen
@@ -214,7 +217,7 @@ Profile, etwa „Baustellen“ mit Begehungen und Abnahmen statt Besprechungen u
   bereit. Einen neuen Vault beginnst du damit über „Neuer Vault mit …“ auf der Startseite oder im Menü
   zum Wechseln des Vaults. Jeder Vault bekommt eine eigene Kopie.
 - **Für andere Geräte und Personen:** „Exportieren …“ speichert das Profil als JSON-Datei mit Namen,
-  Begriffen und Bausteinen, ohne Notizen. „Importieren …“ zeigt es zuerst im Editor; es gilt, sobald
+  Begriffen, Spalten und Bausteinen, ohne Notizen. „Importieren …“ zeigt es zuerst im Editor; es gilt, sobald
   du es übernimmst.
 
 ### Schreiben

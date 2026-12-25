@@ -12,20 +12,36 @@ export type ByKind<T> = Record<StandardKind, T> & Partial<Record<OwnKind, T>>;
 
 const OWN = 'own:';
 
+/** Die Art zu einem Schlüssel aus {@link Profile.columns}. */
+export const ownKind = (key: string): OwnKind => `${OWN}${key}`;
+
 /** Die eigenen Spalten eines Profils mit ihrem Namen; in früheren Fassungen kann er leer sein. */
 export function ownKinds({ columns = {} }: Profile): (readonly [OwnKind, string])[] {
   return Object.entries(columns).flatMap(([key, name]) =>
-    name === '' ? [] : [[`${OWN}${key}`, name] as const],
+    name === '' ? [] : [[ownKind(key), name] as const],
   );
 }
 
-/** Alle Arten von Unterlagen im geltenden Profil, in der Reihenfolge der Spalten. */
+/** Alle Arten im geltenden Profil, auch ausgeblendete, in der Reihenfolge der Spalten. */
 export function materialKinds(): readonly MaterialKind[] {
   return [...MATERIAL_KINDS, ...ownKinds(currentProfile()).map(([kind]) => kind)];
 }
 
 export function isOwnKind(kind: string): kind is OwnKind {
   return kind.startsWith(OWN);
+}
+
+/**
+ * Ob das geltende Profil diese Spalte ausblendet. Das betrifft nur die Anzeige: Mycel erkennt und
+ * liest die Art weiter, zählt sie aber nicht als fehlend und trägt von sich aus nichts darin ein.
+ */
+export function isHiddenKind(kind: MaterialKind): boolean {
+  return currentProfile().hidden?.[kind] ?? false;
+}
+
+/** Die Arten aus {@link materialKinds}, die das geltende Profil zeigt. */
+export function visibleKinds(): readonly MaterialKind[] {
+  return materialKinds().filter((kind) => !isHiddenKind(kind));
 }
 
 /** Wie eine eigene Spalte heißt; gibt es sie nicht mehr, zählt die neueste frühere Fassung. */

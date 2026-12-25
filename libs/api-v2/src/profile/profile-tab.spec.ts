@@ -283,11 +283,83 @@ describe('Editor für Profile', () => {
     click('Profil A bearbeiten');
     enter('Notizen', 'Rechnung');
     click('Übernehmen');
-    expect(problems()).toEqual(['„Rechnung“ passt in „Termine“ schon zu einer anderen Spalte.']);
+    expect(problems()).toEqual([
+      '„Rechnung“ passt in „Termine“ schon zu einer anderen Spalte.',
+      '„/“ ist in Begriffen nicht erlaubt.',
+    ]);
+    expect(document.activeElement).toBe(input('Eigene Spalte 1'));
     enter('Notizen', '');
+    expect(problems()).toEqual(['„/“ ist in Begriffen nicht erlaubt.']);
     click('Übernehmen');
-    expect(text()).toContain('„/“ ist in Begriffen nicht erlaubt.');
+    expect(document.activeElement).toBe(input('Eigene Spalte 2'));
     expect(saved).toEqual([]);
+  });
+
+  it('fügt Spalten hinzu, benennt sie um und entfernt sie wieder', () => {
+    profiles = { a: { name: 'A', template: 'work', columns: { c1: 'Rechnung' } } };
+    changed!();
+    click('Profil A bearbeiten');
+    enter('Eigene Spalte 1', 'Beleg');
+    click('Spalte hinzufügen');
+    expect(document.activeElement).toBe(input('Eigene Spalte 2'));
+    // Gemeldet wird ein leerer Name erst, wenn jemand die Zeile verlässt.
+    expect(problems()).toEqual([]);
+    enter('Eigene Spalte 2', 'Foto');
+    click('Übernehmen');
+    const { columns } = saved[0]!.profile;
+    expect(Object.values(columns!)).toEqual(['Beleg', 'Foto']);
+    expect(Object.keys(columns!)).toEqual(['c1', expect.stringMatching(/^c[0-9a-f]{8}$/)]);
+
+    click('Profil A bearbeiten');
+    click('Spalte hinzufügen');
+    click('Eigene Spalte 1 entfernen');
+    expect(labelOf(document.activeElement!)).toBe('Spalte hinzufügen');
+    // Die nächste rückt nach.
+    enter('Eigene Spalte 1', 'Foto');
+    click('Eigene Spalte 1 entfernen');
+    click('Übernehmen');
+    expect(saved[1]!.profile).not.toHaveProperty('columns');
+  });
+
+  it('blendet Spalten aus und wieder ein', () => {
+    const columns = { c1: 'Rechnung' };
+    profiles = { a: { name: 'A', template: 'work', columns, hidden: { summary: true } } };
+    changed!();
+    click('Profil A bearbeiten');
+    const shows = (name: string) =>
+      tab.containerEl
+        .querySelector(`[aria-label="Spalte anzeigen: ${name}"]`)!
+        .getAttribute('aria-checked');
+    expect(['Zusammenfassung', 'Notizen', 'Eigene Spalte 1'].map(shows)).toEqual([
+      'false',
+      'true',
+      'true',
+    ]);
+    // Hin und zurück ist keine Änderung.
+    for (const name of ['Zusammenfassung', 'Notizen', 'Zusammenfassung', 'Notizen']) {
+      click(`Spalte anzeigen: ${name}`);
+    }
+    click('Zurück zu den Profilen');
+    expect(control.offerDraft).not.toHaveBeenCalled();
+
+    click('Profil A bearbeiten');
+    click('Spalte anzeigen: Zusammenfassung');
+    expect(text()).not.toContain('Ausgeblendet.');
+    click('Spalte anzeigen: Eigene Spalte 1');
+    expect(text()).toContain('Ausgeblendet. Dateien darin stehen unter „Weitere Dateien“.');
+    click('Zurück zu den Profilen');
+    resume!();
+    click('Übernehmen');
+    expect(saved[0]!.profile).toMatchObject({ columns, hidden: { 'own:c1': true } });
+    expect(saved[0]!.profile.hidden).not.toHaveProperty('summary');
+
+    // Mit der Spalte geht auch, dass sie ausgeblendet war.
+    profiles = { a: { name: 'A', template: 'work', columns, hidden: { 'own:c1': true } } };
+    changed!();
+    click('Profil A bearbeiten');
+    click('Eigene Spalte 1 entfernen');
+    click('Übernehmen');
+    expect(saved[1]!.profile).not.toHaveProperty('hidden');
   });
 
   it('zeigt die Eigenschaft, die aus dem Stichtag entsteht', () => {

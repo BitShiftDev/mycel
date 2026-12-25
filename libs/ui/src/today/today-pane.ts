@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { entryLabel, Keymap } from '@mycel/api-v2';
 import { isConflictCopy, VaultFolder, type VaultFile } from '@mycel/core';
-import type { LessonPlan, MaterialFile } from '@mycel/core/lessons';
+import { isHiddenKind, type LessonPlan, type MaterialFile } from '@mycel/core/lessons';
 import { currentProfile, formatTime, t } from '@mycel/i18n';
 import { shortPlace, timeText, whenAndWhere } from '../calendar/date-text';
 import { SubjectCalendar, type FreeEvent } from '../calendar/subject-calendar';
@@ -101,6 +101,9 @@ export class TodayPane {
   private readonly freeEvents = signal<readonly FreeEvent[]>([]);
   protected readonly noteLines = signal<readonly string[]>([]);
   protected readonly hasThought = signal(false);
+
+  /** Wechselt das Profil, lädt der Vault neu, und die Seite entsteht neu. */
+  protected readonly offersNotes = !isHiddenKind('notes');
 
   protected readonly heading = computed(() => dayHeading(this.today()));
   protected readonly isReady = computed(() => this.modules() !== null);

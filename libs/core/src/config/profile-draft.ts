@@ -23,6 +23,11 @@ export function newProfileKey(): string {
   return `p${crypto.randomUUID().slice(0, 8)}`;
 }
 
+/** Schlüssel für eine neue eigene Spalte; aus denselben Gründen zufällig und mit Buchstaben vorn. */
+export function newColumnKey(): string {
+  return `c${crypto.randomUUID().slice(0, 8)}`;
+}
+
 /**
  * Prüft einen Entwurf aus dem Editor so, wie Mycel ihn nach dem Speichern liest. Das Ergebnis ist
  * bereinigt, etwa um Leerzeichen am Rand.
@@ -40,12 +45,13 @@ export function profileToJson(
   { name, profile }: OwnProfile,
   stored?: unknown,
 ): Record<string, unknown> {
-  const { template, columns, recognizesMeetings } = profile;
+  const { template, columns = {}, hidden = {}, recognizesMeetings } = profile;
   const base = PROFILE_TEMPLATES[template];
   const {
     terms,
     features,
     columns: _columns,
+    hidden: _hidden,
     recognizesMeetings: _recognizes,
     ...rest
   } = isObject(stored) ? stored : {};
@@ -55,7 +61,8 @@ export function profileToJson(
     name,
     template,
     ...section('terms', [...PAIRS, ...MATERIALS], profile.terms ?? {}, defaults, terms),
-    ...(columns && Object.keys(columns).length > 0 ? { columns } : {}),
+    ...(Object.keys(columns).length > 0 ? { columns } : {}),
+    ...(Object.keys(hidden).length > 0 ? { hidden } : {}),
     ...section('features', FEATURES, profile.features, base.features, features),
     ...(recognizesMeetings === base.recognizesMeetings ? {} : { recognizesMeetings }),
   };

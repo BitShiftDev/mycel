@@ -173,7 +173,20 @@ describe('eigene Spalten', () => {
     for (const name of ['Protokoll', 'Minutes', 'Datum', 'Topic']) {
       expect(problemsOf({ columns: { c1: name } }), name).toEqual(['columns.c1']);
     }
-    expect(problemsOf({ columns, terms: { notes: 'Rechnung' } })).toEqual(['notes']);
+    expect(problemsOf({ columns, terms: { notes: 'Rechnung' } })).toEqual(['columns.c1']);
+  });
+
+  it('lassen sich ausblenden, auch die vier festen Arten', () => {
+    const hidden = { exercise: true, 'own:c1': true } as const;
+    const [own] = read({ ...sites, columns, hidden: { ...hidden, notes: false } }).own;
+    expect(own!.profile.hidden).toEqual(hidden);
+    expect(profileToJson(own!)).toEqual({ ...sites, columns, hidden });
+    expect(checkProfile(own!).profile.hidden).toEqual(hidden);
+    // Wer alles wieder einblendet, hat keinen Abschnitt mehr.
+    const shown = { ...own!, profile: { ...own!.profile, hidden: {} } };
+    expect(profileToJson(shown, { hidden })).not.toHaveProperty('hidden');
+    expect(read({ ...sites, hidden: {} }).own[0]!.profile).not.toHaveProperty('hidden');
+    expect(problemsOf({ hidden: { notes: 'ja' } })).toEqual(['hidden.notes']);
   });
 
   it('stehen auch in früheren Fassungen', () => {

@@ -32,9 +32,11 @@ export {
 } from './lesson-note';
 export { buildLessonPlan, type Lesson, type LessonPlan, type UnplacedFile } from './lesson-plan';
 export {
+  isHiddenKind,
   isOwnKind,
-  materialKinds,
+  ownKind,
   ownKindName,
+  visibleKinds,
   type ByKind,
   type MaterialKind,
 } from './material-kinds';

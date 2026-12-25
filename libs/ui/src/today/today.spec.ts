@@ -350,6 +350,19 @@ describe('Heute', () => {
     }
   });
 
+  it('bietet keine Mitschrift an, wenn das Profil ihre Spalte ausblendet', async () => {
+    await useProfile({ ...PROFILE_TEMPLATES.study, id: 'a', hidden: { notes: true } });
+    try {
+      const { show, texts } = await setup(MODULE);
+      await show();
+      const buttons = texts('.mycel-today-lesson button');
+      expect(buttons).toContain('Ordner öffnen');
+      expect(buttons).not.toContain('Mitschrift beginnen');
+    } finally {
+      await loadLanguage('de');
+    }
+  });
+
   it('spricht mit eigenen Begriffen auch in der Oberfläche', async () => {
     await useProfile({
       ...PROFILE_TEMPLATES.work,
