@@ -1,4 +1,5 @@
 import type { Language } from './language';
+import type { ProfileTerms } from './profile-terms';
 import { STUDY_WORDS, WORK_WORDS, type VaultWords } from './profile-words';
 
 /** Mitgelieferte Vorlagen für Profile; so heißen sie auch in `.mycel/profile.json`. */
@@ -30,6 +31,11 @@ export interface Profile {
   readonly id: string;
   /** Vorlage, aus der die Texte der Oberfläche kommen. */
   readonly template: ProfileTemplateId;
+  /**
+   * Eigene Begriffe für die Oberfläche, in jeder Sprache gleich. Sobald einer da ist, zeigt Mycel
+   * neutrale Sätze, in die jedes Wort passt; was fehlt, heißt darin wie in der Vorlage.
+   */
+  readonly terms?: Partial<ProfileTerms>;
   /** Wörter, die Mycel in den Vault schreibt. */
   readonly words: Readonly<Record<Language, VaultWords>>;
   readonly features: ProfileFeatures;

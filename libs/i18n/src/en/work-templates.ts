@@ -6,6 +6,7 @@ export const workTemplates: WorkTemplates = {
     minutes: {
       name: 'Minutes',
       description: 'Topics, decisions and tasks from a meeting',
+      neutralDescription: 'Topics, decisions and tasks',
       example: 'Minutes team meeting',
       text: `---
 date: {{date:YYYY-MM-DD}}
@@ -31,6 +32,7 @@ attendees: []
     project: {
       name: 'Project',
       description: 'Its own folder with goal, people, meetings and deadline',
+      neutralDescription: 'Its own folder with goal, people and sessions',
       example: 'Website Linden Bakery',
       text: `---
 status: active

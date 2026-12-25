@@ -126,6 +126,12 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   `useProfile()` auf, danach liefert `t()` die passenden Texte. Texte, die dort stehen, holt deshalb
   erst der Aufruf, nie das Laden des Moduls. Wörter im Vault liest Mycel in allen Profilen;
   mehrdeutige wie „Präsentation“ zählen nur mit `recognizesMeetings`.
+- **Eigene Begriffe passen nur in neutrale Sätze.** Hat ein Profil eigene Begriffe (`terms`, siehe
+  `profile-terms.ts`), kommen alle Texte, die sonst ein Wort aus Studium oder Arbeit nennen, aus
+  `de/neutral.ts` und `en/neutral.ts`. `{{area}}`, `{{meetings}}` und die übrigen Begriffe füllt
+  `useProfile()`, der Aufruf von `t()` bleibt gleich. Mycel kennt das Geschlecht eines Begriffs nicht:
+  „{{area}} öffnen“ geht, „Kein {{area}}“ nicht. Ein neuer Text mit „Fach“ oder „Projekt“ braucht
+  dort einen Eintrag, sonst schlägt der Test mit den „Baustellen“ in `texts.spec.ts` fehl.
 - **Die mitgelieferten Notizvorlagen** stehen in `de/work-templates.ts` und `en/work-templates.ts`
   und laden erst bei Bedarf (`loadWorkTemplates()`).
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon

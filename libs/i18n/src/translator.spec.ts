@@ -31,6 +31,16 @@ describe('createTranslator', () => {
     }
   });
 
+  it('fills in defaults just as literally, and values from the call win', () => {
+    for (const name of ['A & B <b>', '{{folder}}', '$t(notes.title)', '$&']) {
+      const withDefaults = createTranslator('de', texts, { name, folder: 'Standard' });
+      const t = withDefaults as (key: string, params?: Record<string, unknown>) => string;
+      expect(t('notes.open')).toBe(`„${name}“ öffnen`);
+      expect(t('notes.open', { name: 'B' })).toBe('„B“ öffnen');
+      expect(t('notes.count', { count: 2 })).toBe('2 Notizen in Standard');
+    }
+  });
+
   it('rejects unknown keys and missing values at compile time', () => {
     // Nur die Typen zählen hier; `npm run typecheck` prüft sie.
     const wrong = () => [

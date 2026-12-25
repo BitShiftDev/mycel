@@ -71,6 +71,8 @@ export function withChanges<S extends Texts>(texts: S, changes: TextChanges<S>):
 export function createTranslator<const S extends Texts>(
   language: Language,
   texts: S,
+  /** Werte für Platzhalter, die der Aufruf nicht mitgibt, etwa die Begriffe eines Profils. */
+  defaults: Readonly<Record<string, string>> = {},
 ): Translate<S> {
   const instance = i18next.createInstance();
   void instance.init({
@@ -82,7 +84,7 @@ export function createTranslator<const S extends Texts>(
     // Doppelpunkte gehören zum Text und trennen keine Bereiche ab.
     nsSeparator: false,
     // Texte landen als `textContent` oder in Angular-Bindungen, die beide selbst maskieren.
-    interpolation: { escapeValue: false },
+    interpolation: { escapeValue: false, defaultVariables: defaults },
   });
   return (key, ...params) => {
     const values: Record<string, string | number> = params[0] ?? {};

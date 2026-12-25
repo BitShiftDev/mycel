@@ -350,6 +350,37 @@ describe('Heute', () => {
     }
   });
 
+  it('spricht mit eigenen Begriffen auch in der Oberfläche', async () => {
+    await useProfile({
+      ...PROFILE_TEMPLATES.work,
+      id: 'baustellen',
+      terms: {
+        area: ['Baustelle', 'Baustellen'],
+        meeting: ['Begehung', 'Begehungen'],
+        deadline: ['Abnahme', 'Abnahmen'],
+        notes: 'Bericht',
+      },
+    });
+    try {
+      const { show, texts } = await setup({
+        ...MODULE,
+        'Uni/Pilzkunde/Plan.md': '- [ ] Gerüst bestellen',
+        'Angebote.md': '- [ ] Angebot senden',
+      });
+      await show();
+      expect(texts('.mycel-today-lesson button')).toEqual(['Bericht beginnen', 'Ordner öffnen']);
+      expect(texts('#mycel-today-exams')).toEqual(['Abnahmen']);
+      await vi.waitFor(() =>
+        expect(texts('[aria-labelledby="mycel-today-tasks"] h3')).toEqual([
+          'Pilzkunde',
+          'Andere Aufgaben',
+        ]),
+      );
+    } finally {
+      await loadLanguage('de');
+    }
+  });
+
   describe('im Profil „Arbeit“', () => {
     beforeEach(() => useProfile(PROFILE_TEMPLATES.work));
     afterEach(() => loadLanguage('de'));
