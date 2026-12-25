@@ -286,6 +286,96 @@ test('ein neuer Vault beginnt mit einer Vorlage, die auf dem Gerät gesichert is
   }
 });
 
+test('ein exportiertes Profil sieht in einem zweiten Vault gleich aus', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const sites = {
+    name: 'Bau: Nord',
+    template: 'work',
+    terms: { area: ['Baustelle', 'Baustellen'], notes: 'Bericht' },
+    features: { assignees: false },
+    // Schreibt vielleicht einmal eine neuere Version.
+    later: ['x'],
+  };
+  const files = {
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+    'Baustellen/Rathaus/Termine.md': [
+      '| Termin | Datum | Thema |',
+      '| --- | --- | --- |',
+      `| 1 | ${day(0)} | Keller |`,
+    ].join('\n'),
+  };
+  await writeFiles({
+    ...files,
+    '.mycel/profile.json': JSON.stringify({
+      profile: 'work',
+      active: 'p1',
+      profiles: { p1: sites },
+    }),
+  });
+  const today = window.locator('.mod-root .mycel-today');
+  await clickAndChoose(app, window, 'Vault öffnen …');
+  await expect(today.getByRole('button', { name: 'Bericht beginnen' })).toBeVisible();
+  const look = await today.innerText();
+
+  const first = root;
+  const shared = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-profile-file-'));
+  try {
+    const file = path.join(shared, 'profil.json');
+    // Statt des Dialogs zum Speichern.
+    await app.evaluate(({ session }, target) => {
+      session.defaultSession.once('will-download', (_event, item) => {
+        (globalThis as { fileName?: string }).fileName = item.getFilename();
+        item.setSavePath(target);
+      });
+    }, file);
+    const settings = await openProfiles(window);
+    await settings.getByRole('button', { name: 'Profil Bau: Nord als Datei exportieren' }).click();
+    const exported = () => readFile(file, 'utf8').catch(() => '');
+    await expect.poll(exported).not.toBe('');
+    expect(JSON.parse(await exported())).toEqual(sites);
+    expect(await app.evaluate(() => (globalThis as { fileName?: string }).fileName)).toBe(
+      'Mycel-Profil Bau_ Nord.json',
+    );
+    await window.keyboard.press('Escape');
+
+    root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-profile-vault-'));
+    await writeFiles(files);
+    await chooseInDialog(app);
+    await window.getByRole('button', { name: 'Vault wechseln' }).click();
+    await window.locator('.menu-item', { hasText: 'Anderen Ordner öffnen' }).click();
+    await expect(today.getByRole('button', { name: 'Mitschrift beginnen' })).toBeVisible();
+
+    await openProfiles(window);
+    const choose = async (name: string) => {
+      const chooser = window.waitForEvent('filechooser');
+      await settings.getByRole('button', { name: 'Profil aus Datei importieren' }).click();
+      await (await chooser).setFiles(name);
+    };
+    await choose(path.join(root, '.mycel/appearance.json'));
+    await expect(
+      window.locator('.notice', { hasText: 'In „appearance.json“ steht kein Profil' }),
+    ).toBeVisible();
+    await choose(file);
+    await expect(settings.getByRole('textbox', { name: 'Name des Profils' })).toHaveValue(
+      'Bau: Nord',
+    );
+    await settings.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(settings).toHaveCount(0);
+    await expect(today.getByRole('button', { name: 'Bericht beginnen' })).toBeVisible();
+    expect(await today.innerText()).toBe(look);
+    const { profile, active, profiles } = JSON.parse(await read('.mycel/profile.json')) as Stored;
+    expect(active).not.toBe('p1');
+    expect({ profile, profiles }).toEqual({ profile: 'work', profiles: { [active!]: sites } });
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    await rm(shared, { recursive: true, force: true });
+    await rm(first, { recursive: true, force: true });
+  }
+});
+
 test('„Leer“ auf der Startseite bleibt nach einem Wechsel lesbar', async ({
   app,
   window,

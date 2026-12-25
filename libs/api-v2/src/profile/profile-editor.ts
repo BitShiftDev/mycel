@@ -25,6 +25,8 @@ export interface ProfileDraft {
   readonly isNew: boolean;
   /** Eingaben, die schon einmal verworfen waren; sie stehen statt `start` in den Feldern. */
   readonly unsaved?: OwnProfile;
+  /** Der Eintrag aus der Datei, falls das Profil importiert ist; siehe `ImportedProfile`. */
+  readonly imported?: unknown;
 }
 
 export interface ProfileEditorOptions {
@@ -145,7 +147,7 @@ export class ProfileEditor {
   }
 
   /** Der Entwurf mit allen Eingaben, falls darin etwas noch nicht übernommen ist. */
-  unsavedDraft(): Required<ProfileDraft> | null {
+  unsavedDraft(): (ProfileDraft & { readonly unsaved: OwnProfile }) | null {
     const { draft } = this.options;
     const values = this.values();
     const isChanged = draft.unsaved !== undefined || JSON.stringify(values) !== this.initial;

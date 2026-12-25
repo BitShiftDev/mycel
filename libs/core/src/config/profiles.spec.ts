@@ -1,7 +1,7 @@
 import { loadLanguage, PROFILE_TEMPLATES } from '@mycel/i18n';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formerToJson, profilesFromJson, termProblems, type OwnProfile } from './profiles';
-import { checkProfile, profileToJson } from './profile-draft';
+import { checkProfile, profileFromFile, profileToFile, profileToJson } from './profile-draft';
 
 const { study, work, blank } = PROFILE_TEMPLATES;
 
@@ -147,6 +147,29 @@ describe('checkProfile', () => {
     const checked = checkProfile({ name: ' ', profile: { ...work, id: 'a', terms } });
     expect(checked.profile.terms).toEqual({ notes: 'Bericht', script: 'Tags/Alt' });
     expect(checked.problems.map(({ field }) => field)).toEqual(['name', 'script']);
+  });
+});
+
+describe('profileFromFile', () => {
+  it('liest ein weitergegebenes Profil mit neuer Kennung und behält, was es nicht kennt', () => {
+    const entry = { ...sites, columns: ['x'] };
+    const imported = profileFromFile(profileToFile(entry))!;
+    expect(imported.profile.id).toMatch(/^p[0-9a-f]{8}$/);
+    expect(profileFromFile(profileToFile(entry))!.profile.id).not.toBe(imported.profile.id);
+    expect(profileToJson(imported, imported.entry)).toEqual(entry);
+  });
+
+  it('lässt unpassende Begriffe zum Berichtigen stehen', () => {
+    const imported = profileFromFile(profileToFile({ ...sites, terms: { notes: 'a/b' } }))!;
+    expect(imported.profile.terms).toEqual({ notes: 'a/b' });
+    expect(checkProfile(imported).problems.map(({ field }) => field)).toEqual(['notes']);
+  });
+
+  it('erkennt Dateien ohne Profil', () => {
+    const others = ['', '{', 'null', '[]', '"work"', '{}', '{"name":"A","template":"home"}'];
+    // Auch `.mycel/profile.json` selbst ist keine Datei zum Weitergeben.
+    others.push(JSON.stringify({ profile: 'work', profiles: { a: sites } }));
+    for (const text of others) expect(profileFromFile(text), text).toBeNull();
   });
 });
 

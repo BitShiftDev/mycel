@@ -153,6 +153,9 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   legen die bisherigen Begriffe vorher in `former` ab. All das lädt erst mit dem Tab „Profil“, auch
   seine Texte (`profile-editor.ts` je Sprache, `loadProfileEditorTexts()`); was jeder Start braucht,
   steht in `profiles.ts` und `vault-profile.ts`.
+- **Eine Datei zum Weitergeben** enthält genau den Eintrag aus `profiles`, ohne Kennung und frühere
+  Fassungen (`profileToFile()`, `profileFromFile()`). Der Import vergibt eine neue Kennung und öffnet
+  den Editor; Schlüssel einer neueren Version kommen beim Übernehmen mit in den Vault.
 - **Vorlagen auf dem Gerät** (`libs/ui/src/session/device-profiles.ts`) liegen in `localStorage`:
   `mycel.profiles` ist aufgebaut wie `profiles` in der Datei, `mycel.profile` nennt die Wahl auf der
   Startseite. Sie gilt für neue Vaults und solche ohne eigene Wahl; ein Vault bekommt immer eine
@@ -310,7 +313,7 @@ Es baut die App, startet sie mit einem Wegwerf-Profil, öffnet eine Kopie des Be
 `tools/screenshots/vault/` oder `vault-en/` (samt kleinem Beispiel-Plugin) und nimmt jede Ansicht hell und dunkel auf.
 Das Fenster erscheint dabei kurz auf dem Bildschirm. Wer eine neue Ansicht zeigen will, ergänzt den
 Vault, `tools/screenshots/run.mjs` und die Wörter je Sprache in `texts.mjs`. Den Vault der Firma auf
-den Bildern `arbeit-…` schreibt `firma.mjs`. Nach einem Build nimmt
+den Bildern `arbeit-…` und `profil-…` schreibt `firma.mjs`. Nach einem Build nimmt
 `node tools/screenshots/run.mjs --only editor-hell,graph-dunkel` einzelne Bilder neu auf.
 
 Die eingecheckten Bilder haben 1440 × 900 Punkte bei Faktor 1,4 (2016 × 1260 Pixel). Unter Linux
