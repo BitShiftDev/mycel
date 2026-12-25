@@ -32,10 +32,11 @@ export {
 } from './lesson-note';
 export { buildLessonPlan, type Lesson, type LessonPlan, type UnplacedFile } from './lesson-plan';
 export {
-  isMaterialFolder,
-  MATERIAL_KINDS,
-  readMaterialName,
-  type MaterialFile,
+  isOwnKind,
+  materialKinds,
+  ownKindName,
+  type ByKind,
   type MaterialKind,
-} from './material-name';
+} from './material-kinds';
+export { isMaterialFolder, readMaterialName, type MaterialFile } from './material-name';
 export { isFolderFor, newNotePlace, type NoteKind } from './new-note-name';

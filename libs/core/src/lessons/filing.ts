@@ -1,5 +1,6 @@
 import { formatDate, t } from '@mycel/i18n';
 import type { LessonPlan } from './lesson-plan';
+import type { MaterialKind } from './material-kinds';
 import {
   isMaterialFolder,
   kindOfName,
@@ -11,7 +12,6 @@ import {
   withoutDateAndVersion,
   withoutKindWords,
   type MaterialFile,
-  type MaterialKind,
 } from './material-name';
 import { isFolderFor, mostFrequent } from './new-note-name';
 import { fold, isSameWord } from './words';
@@ -180,7 +180,7 @@ function prepareModule(module: FilingModule): PreparedModule {
   for (const { number, topic, date, files: material } of plan?.lessons ?? []) {
     if (date !== null) dates.set(date, number);
     const topics = Object.values(material)
-      .flat()
+      .flatMap((list = []) => list)
       .map((file) => topicOf(file.basename, name));
     for (const word of [topic, ...topics].flatMap((text) => [...wordsOf(text).keys()])) {
       if (nameWords.some((other) => isSameWord(other, word))) continue;

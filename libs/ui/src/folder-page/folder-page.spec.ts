@@ -13,6 +13,7 @@ import {
   type WorkspaceLeaf,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import { VaultSession } from '../session/vault-session';
 import { localDay } from './folder-content';
@@ -181,6 +182,33 @@ describe('Ordnerseite', () => {
     button('Rückgängig').click();
     await vi.waitFor(() => expect(texts('h2')).toContain('Noch ohne Termin'));
     expect(vault.getFile(path)).toBeNull();
+  });
+
+  it('führt eine eigene Spalte des Profils wie die übrigen', async () => {
+    await useProfile({ ...PROFILE_TEMPLATES.study, id: 'a', columns: { c1: 'Rechnung' } });
+    try {
+      const { vault, open, texts, button } = await setup({
+        ...MODULE,
+        'Uni/Pilzkunde/Termine.md':
+          '| Termin | Rechnung | Ort |\n| --- | --- | --- |\n| 1 | [[Modulhandbuch.pdf]] | Wald |\n',
+      });
+      await open('Uni/Pilzkunde');
+      expect(texts('.mycel-lessons thead th').at(-1)).toBe('Rechnung');
+      expect(texts('.mycel-lessons tbody tr')[0]).toBe('1 Hut PDF Notiz Anlegen fehlt noch PDF');
+      button('Rechnung zu Termin 1: PDF').dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+      button('Termin zuordnen').click();
+      button('Termin 2: Stiel').click();
+      const note = vault.getFile('Uni/Pilzkunde/Termine.md')!;
+      await vi.waitFor(async () =>
+        expect(await vault.read(note)).toBe(
+          '| Termin | Rechnung | Ort |\n| --- | --- | --- |\n| 1 |  | Wald |\n| 2 | [[Modulhandbuch.pdf]] |  |\n',
+        ),
+      );
+    } finally {
+      await loadLanguage('de');
+    }
   });
 
   it('zeigt Termine aus dem Kalender und schreibt sie erst auf Wunsch in „Termine“', async () => {

@@ -139,18 +139,25 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   frühere Fassungen; eine frühere Fassung hat dieselbe `id` und die alten `terms`. Wer Wörter im Vault
   liest, fragt `knownProfiles()`, nie nur `currentProfile()`. Muster für Dateinamen und Kalendertitel
   baut `libs/core/src/lessons/own-words.ts`.
+- **Eigene Spalten für Unterlagen** hat ein Profil unter `columns`, je Schlüssel ein Name:
+  `"columns": { "c3f9a2c1": "Rechnung" }`. Der Schlüssel bleibt beim Umbenennen, so erkennt Mycel
+  die Spalte in alten Notizen wieder. Welche Arten es gibt, sagt `materialKinds()`
+  (`libs/core/src/lessons/material-kinds.ts`): die vier mit Begriffen in `terms`, dann die eigenen
+  als `own:<Schlüssel>`. Haben zwei Profile eine Spalte mit demselben Namen, gilt sie als dieselbe.
 - **Eigene Profile stehen in `.mycel/profile.json`** unter `profiles`, je Kennung mit `name`,
-  `template` und dem, was von der Vorlage abweicht: `terms`, `features`, `recognizesMeetings`.
-  `active` nennt das gewählte, `profile` dessen Vorlage, denn mehr lesen ältere Versionen nicht. Nennt
-  `profile` eine andere Vorlage, hat zuletzt eine ältere Version gewählt, und `active` zählt nicht.
+  `template` und dem, was von der Vorlage abweicht: `terms`, `columns`, `features`,
+  `recognizesMeetings`. `active` nennt das gewählte, `profile` dessen Vorlage, denn mehr lesen ältere
+  Versionen nicht. Nennt `profile` eine andere Vorlage, hat zuletzt eine ältere Version gewählt, und
+  `active` zählt nicht.
   Unter `former` stehen frühere Fassungen und gelöschte Profile, die neueste zuletzt; ihre Schlüssel
   beginnen mit einem Buchstaben, weil JSON reine Zahlen nach vorn sortiert. `profilesFromJson()`
   (`libs/core/src/config/profiles.ts`) liest und prüft alles, `termProblems()` nur die Begriffe;
   unbekannte Schlüssel übergehen beide, damit ein Vault auch aus einer neueren Version kommen kann.
 - **Der Editor für Profile** (`libs/api-v2/src/profile`) prüft Entwürfe mit `checkProfile()` und
   schreibt mit `profileToJson()` nur, was von der Vorlage abweicht; Schlüssel einer neueren Version
-  bleiben stehen. `saveOwnProfile()` und `removeOwnProfile()` (`libs/ui/src/session/own-profiles.ts`)
-  legen die bisherigen Begriffe vorher in `former` ab. All das lädt erst mit dem Tab „Profil“, auch
+  bleiben stehen, auch beim Duplizieren und beim Anlegen aus einer gesicherten Vorlage (`source`).
+  `saveOwnProfile()` und `removeOwnProfile()` (`libs/ui/src/session/own-profiles.ts`) legen die
+  bisherigen Begriffe und Spalten vorher in `former` ab. All das lädt erst mit dem Tab „Profil“, auch
   seine Texte (`profile-editor.ts` je Sprache, `loadProfileEditorTexts()`); was jeder Start braucht,
   steht in `profiles.ts` und `vault-profile.ts`.
 - **Eine Datei zum Weitergeben** enthält genau den Eintrag aus `profiles`, ohne Kennung und frühere

@@ -1,9 +1,6 @@
 import { currentProfile, hasOwnTerms, type Profile } from '@mycel/i18n';
+import { ownKinds, type MaterialKind } from './material-kinds';
 import { ownWords, perProfiles, versionsOf, wordsPattern } from './own-words';
-
-/** Arten von Unterlagen zu einem Termin, in der Reihenfolge der Spalten. */
-export const MATERIAL_KINDS = ['script', 'notes', 'summary', 'exercise'] as const;
-export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 
 /** Eine Datei aus Sicht der Ordnerseite; Pfade sind relativ zum Ordner der Seite. */
 export interface MaterialFile {
@@ -157,7 +154,7 @@ const TRAILING_ADDITIONS =
 
 /** Was Namen mit den eigenen Begriffen der Profile sagen. */
 interface OwnPatterns {
-  /** Eigene Wörter für Arten, in der Reihenfolge, in der sie zählen. */
+  /** Eigene Wörter für Arten, auch eigene Spalten, in der Reihenfolge, in der sie zählen. */
   readonly kinds: readonly (readonly [MaterialKind, RegExp])[];
   readonly meeting: RegExp;
   /** Ob „Zusammenfassung“ im Namen vorgeht; nicht, wenn das Profil damit etwas anderes meint. */
@@ -176,13 +173,22 @@ interface OwnPatterns {
  * so, wie Mycel sie selbst in Namen schreibt; sonst gehören sie meist zum Thema.
  */
 const ownPatterns = perProfiles((known): OwnPatterns | null => {
-  if (!known.some(hasOwnTerms)) return null;
+  if (!known.some((each) => hasOwnTerms(each) || each.columns)) return null;
   const versions = versionsOf(known[0]!, known);
   const words = ownWords(versions);
   const others = ownWords(known.filter((each) => !versions.includes(each)));
-  const kinds = (['summary', 'exercise', 'script', 'notes'] as const).flatMap((kind) =>
+  const standard = (['summary', 'exercise', 'script', 'notes'] as const).flatMap((kind) =>
     words && words[kind].length > 0 ? [[kind, words[kind]] as const] : [],
   );
+  const [columns, ...formerColumns] = versions.map((version) =>
+    ownKinds(version).map(([kind, name]) => [kind, [name.toLowerCase()]] as const),
+  );
+  const kinds: readonly (readonly [MaterialKind, readonly string[]])[] = [
+    ...columns!,
+    ...standard,
+    // Frühere Namen zählen nur für Spalten, die es noch gibt, und erst nach den heutigen Begriffen.
+    ...formerColumns.flat().filter(([kind]) => columns!.some(([current]) => current === kind)),
+  ];
   const created = (['summary', 'notes'] as const).map(
     (kind) => [kind, String.raw`^(?:${wordsPattern(others?.[kind] ?? [])})[\s._-]*`] as const,
   );

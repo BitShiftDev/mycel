@@ -13,7 +13,15 @@ import {
   type VaultWords,
 } from '@mycel/i18n';
 import type { PendingDates } from './calendar-dates';
-import { MATERIAL_KINDS, parseDay, type MaterialKind } from './material-name';
+import {
+  isOwnKind,
+  MATERIAL_KINDS,
+  ownKindName,
+  ownKinds,
+  type ByKind,
+  type MaterialKind,
+} from './material-kinds';
+import { parseDay } from './material-name';
 import { perProfiles, wordsPattern } from './own-words';
 
 /**
@@ -35,8 +43,11 @@ export interface LessonNoteRow {
   readonly number: number | null;
   readonly date: string | null;
   readonly topic: string;
-  /** Linkziele je Art, wie sie in der Zelle stehen (ohne Klammern und Alias). */
-  readonly links: Readonly<Record<MaterialKind, readonly string[]>>;
+  /**
+   * Linkziele je Art, wie sie in der Zelle stehen (ohne Klammern und Alias); eigene Spalten nur, wenn
+   * die Tabelle sie hat.
+   */
+  readonly links: Readonly<ByKind<readonly string[]>>;
 }
 
 export interface LessonNote {
@@ -56,6 +67,9 @@ export interface LessonNoteDraftRow {
 }
 
 type Column = 'number' | 'date' | 'topic' | MaterialKind;
+
+const isMaterial = (column: Column): column is MaterialKind =>
+  column !== 'number' && column !== 'date' && column !== 'topic';
 
 /** Woran die Spalten je Sprache zu erkennen sind. */
 const COLUMN_PATTERNS: Readonly<Record<Language, readonly (readonly [Column, RegExp])[]>> = {
@@ -118,22 +132,32 @@ function columnIn(name: string, language: Language): Column | null {
   return COLUMN_PATTERNS[language].find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
 }
 
-/** Je Profil mit eigenen Begriffen, woran seine Spalten zu erkennen sind. */
-const ownColumns = perProfiles(
-  (known) =>
-    new Map(
-      known.filter(hasOwnTerms).map((profile) => {
+/** Je Profil mit eigenen Begriffen oder Spalten, woran diese zu erkennen sind. */
+const ownColumns = perProfiles((known) => {
+  const patternOf = (kind: MaterialKind, names: readonly string[]) => {
+    const words = names.map((name) => name.normalize('NFC').trim().toLowerCase()).filter(Boolean);
+    return [kind, new RegExp(`^${wordsPattern(words)}$`, 'iu')] as const;
+  };
+  return new Map(
+    known
+      .filter((profile) => hasOwnTerms(profile) || profile.columns)
+      .map((profile) => {
         const words = LANGUAGES.map((language) => vaultWords(language, profile).lessonColumns);
-        const patterns = MATERIAL_KINDS.map((kind) => {
-          const names = words
-            .map((columns) => columns[kind].normalize('NFC').trim().toLowerCase())
-            .filter(Boolean);
-          return [kind, new RegExp(`^${wordsPattern(names)}$`, 'iu')] as const;
-        });
+        // Ohne eigene Begriffe heißen die übrigen Spalten wie in der Vorlage, und die kennt jeder.
+        const standard = hasOwnTerms(profile) ? MATERIAL_KINDS : [];
+        const patterns = [
+          ...standard.map((kind) =>
+            patternOf(
+              kind,
+              words.map((columns) => columns[kind]),
+            ),
+          ),
+          ...ownKinds(profile).map(([kind, name]) => patternOf(kind, [name])),
+        ];
         return [profile, patterns] as const;
       }),
-    ),
-);
+  );
+});
 
 /** Welche Spalte ein Name meint; `profiles` sagt, wessen eigene Begriffe zuerst zählen. */
 function columnOf(name: string, profiles: readonly Profile[]): Column | null {
@@ -141,10 +165,19 @@ function columnOf(name: string, profiles: readonly Profile[]): Column | null {
   // Ein eigener Begriff darf „_“ enthalten; `plainName` hält es für Formatierung.
   const written = name.normalize('NFC').trim();
   const own = ownColumns();
+  const ownColumnIn = (profile: Profile, accepts: (kind: MaterialKind) => boolean = () => true) =>
+    own
+      .get(profile)
+      ?.find(([kind, each]) => accepts(kind) && (each.test(plain) || each.test(written)))?.[0];
   for (const profile of profiles) {
-    const patterns = own.get(profile);
-    const column = patterns?.find(([, each]) => each.test(plain) || each.test(written))?.[0];
-    if (column) return column;
+    const column = ownColumnIn(profile);
+    if (!column) continue;
+    if (!isOwnKind(column)) return column;
+    // Jedes Profil hat für „Rechnung“ einen eigenen Schlüssel; es ist trotzdem dieselbe Spalte.
+    for (const each of knownProfiles()) {
+      const same = ownColumnIn(each, isOwnKind);
+      if (same) return same;
+    }
   }
   for (const language of LANGUAGES) {
     const column = columnIn(name, language);
@@ -158,10 +191,11 @@ function columnOf(name: string, profiles: readonly Profile[]): Column | null {
  * die Spalten, ohne Tabelle Eigenschaft und Überschrift.
  */
 function languageOf(lines: readonly string[], header: readonly string[] | null): Language {
-  const own = knownProfiles().flatMap(({ terms = {} }) =>
-    MATERIAL_KINDS.map((kind) => terms[kind]),
-  );
-  // Eigene Begriffe sind in jeder Sprache gleich und sagen nichts über sie.
+  const own = knownProfiles().flatMap(({ terms = {}, columns = {} }) => [
+    ...MATERIAL_KINDS.map((kind) => terms[kind]),
+    ...Object.values(columns),
+  ]);
+  // Eigene Begriffe und Spalten sind in jeder Sprache gleich und sagen nichts über sie.
   const telling = header?.filter((name) => !own.some((term) => term && isSameName(term, name)));
   const evidence = (language: Language): number => {
     if (telling) return telling.filter((name) => columnIn(name, language)).length;
@@ -195,8 +229,8 @@ function likelyProfiles(
   const header = (columnNames ?? []).map((name) => name.normalize('NFC').toLowerCase());
   const evidence = (profile: Profile): number => {
     const { exam, lessonColumns } = vaultWords(language, profile);
-    const columns = Object.values(lessonColumns).map((name) =>
-      name.normalize('NFC').trim().toLowerCase(),
+    const columns = [...Object.values(lessonColumns), ...Object.values(profile.columns ?? {})].map(
+      (name) => name.normalize('NFC').trim().toLowerCase(),
     );
     const start = new RegExp(`^${exam}\\s*:`, 'i');
     return (
@@ -271,6 +305,7 @@ function examIn(lines: readonly string[]): string | null {
 export function parseLessonNote(text: string): LessonNote {
   const lines = text.split(/\r?\n/);
   const table = findTable(lines);
+  const own = [...(table?.columns.keys() ?? [])].filter(isOwnKind);
   const rows: LessonNoteRow[] = [];
   for (const cells of table?.rows ?? []) {
     const cell = (column: Column) => cells[table!.columns.get(column) ?? -1] ?? '';
@@ -285,6 +320,7 @@ export function parseLessonNote(text: string): LessonNote {
         notes: linksIn(cell('notes')),
         summary: linksIn(cell('summary')),
         exercise: linksIn(cell('exercise')),
+        ...Object.fromEntries(own.map((kind) => [kind, linksIn(cell(kind))])),
       },
     });
   }
@@ -361,18 +397,18 @@ export function assignInLessonNote(
   const columns = new Map(table.columns);
   const rows = table.rows.map((cells) => {
     const row = [...cells];
-    for (const kind of MATERIAL_KINDS) {
-      const index = columns.get(kind);
-      if (index !== undefined) row[index] = withoutLink(row[index] ?? '', isSame);
+    for (const [column, index] of columns) {
+      if (isMaterial(column)) row[index] = withoutLink(row[index] ?? '', isSame);
     }
     return row;
   });
   if (assignment) {
-    let column = columns.get(assignment.kind);
+    const { kind } = assignment;
+    let column = columns.get(kind);
     if (column === undefined) {
       column = header.length;
-      header.push(wordsOf(lines, table).lessonColumns[assignment.kind]);
-      columns.set(assignment.kind, column);
+      header.push(isOwnKind(kind) ? ownKindName(kind) : wordsOf(lines, table).lessonColumns[kind]);
+      columns.set(kind, column);
     }
     const numberColumn = columns.get('number')!;
     let row = rows.find((cells) => numberOf(cells[numberColumn]) === assignment.number);

@@ -130,6 +130,66 @@ test('ein von Hand eingetragenes Profil ist wählbar und zeigt seine Begriffe', 
   expect(consoleErrors).toEqual([]);
 });
 
+test('eine eigene Spalte in „Termine“ wird gelesen, geschrieben und mit dem Profil kopiert', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const buero = {
+    name: 'Büro',
+    template: 'work',
+    columns: { c1: 'Rechnung' },
+    // Steht für etwas, das erst eine neuere Version kennt.
+    views: ['x'],
+  };
+  const note = 'Projekte/Rathaus/Termine.md';
+  await writeFiles({
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+    '.mycel/profile.json': JSON.stringify({
+      profile: 'work',
+      active: 'buero',
+      profiles: { buero },
+    }),
+    [note]: [
+      '| Termin | Rechnung | Datum | Ort |',
+      '| --- | --- | --- | --- |',
+      '| 1 | [[Scan 7.pdf]] | 04.09.2026 | Saal |',
+      '| 2 | offen |  | Hof |',
+      '',
+    ].join('\n'),
+    'Projekte/Rathaus/Scan 7.pdf': '',
+    'Projekte/Rathaus/Beleg.pdf': '',
+  });
+  await clickAndChoose(app, window, 'Vault öffnen …');
+  await window.locator('.mod-left-split [data-path="Projekte"]').click();
+  const page = window.locator('.mod-root .mycel-folder-page:visible');
+  await page.locator('.mycel-folder-card', { hasText: 'Rathaus' }).click();
+  await expect(page.locator('.mycel-lessons thead th').last()).toHaveText('Rechnung');
+  const invoice = page.getByRole('button', { name: 'Rechnung zu Termin 1: PDF' });
+  await invoice.click({ button: 'right' });
+  await window.getByRole('menuitem', { name: 'Termin zuordnen' }).click();
+  await window.locator('.menu-item', { hasText: /^Termin 2$/ }).click();
+  await expect(page.getByRole('button', { name: 'Rechnung zu Termin 2: PDF' })).toBeVisible();
+  expect(await read(note)).toBe(
+    [
+      '| Termin | Rechnung | Datum | Ort |',
+      '| --- | --- | --- | --- |',
+      '| 1 |  | 04.09.2026 | Saal |',
+      '| 2 | offen, [[Scan 7.pdf]] |  | Hof |',
+      '',
+    ].join('\n'),
+  );
+
+  const settings = await openProfiles(window);
+  await settings.getByRole('button', { name: 'Profil Büro duplizieren' }).click();
+  await settings.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(settings).toHaveCount(0);
+  const { active, profiles } = JSON.parse(await read('.mycel/profile.json')) as Stored;
+  expect(active).not.toBe('buero');
+  expect(profiles).toEqual({ buero, [active!]: { ...buero, name: 'Büro (Kopie)' } });
+  expect(consoleErrors).toEqual([]);
+});
+
 test('ein Profil entsteht in den Einstellungen, heißt später anders und lässt sich löschen', async ({
   app,
   window,

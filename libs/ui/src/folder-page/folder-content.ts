@@ -1,8 +1,10 @@
 import { VaultFile, VaultFolder, type MetadataCache } from '@mycel/core';
 import {
   buildLessonPlan,
+  isOwnKind,
   LESSON_NOTE_NAMES,
   newLessonNoteName,
+  ownKindName,
   parseLessonNote,
   type CalendarDates,
   type LessonPlan,
@@ -15,7 +17,8 @@ import { childPath, sortedChildren } from '@mycel/api-v2';
 export { fileIcon } from './file-icon';
 
 /** So heißt die Art in der Oberfläche; das hängt am Profil des Vaults, steht also nicht fest. */
-export const kindName = (kind: MaterialKind): string => t(`lessons.${kind}`);
+export const kindName = (kind: MaterialKind): string =>
+  isOwnKind(kind) ? ownKindName(kind) : t(`lessons.${kind}`);
 
 /**
  * Pfad der Notiz, in der ein Ordner seine Termine festhält: die vorhandene, egal in welcher Sprache

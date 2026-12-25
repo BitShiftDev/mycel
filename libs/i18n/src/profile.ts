@@ -37,6 +37,11 @@ export interface Profile {
    * Mycel neutrale Sätze, in die jedes Wort passt; was fehlt, heißt wie in der Vorlage.
    */
   readonly terms?: Partial<ProfileTerms>;
+  /**
+   * Eigene Spalten für Unterlagen neben den vier in {@link ProfileTerms}: je Schlüssel ihr Name, in
+   * jeder Sprache gleich. Der Schlüssel bleibt beim Umbenennen.
+   */
+  readonly columns?: Readonly<Record<string, string>>;
   /** Wörter der Vorlage für den Vault; `vaultWords()` setzt die eigenen Begriffe ein. */
   readonly words: Readonly<Record<Language, VaultWords>>;
   readonly features: ProfileFeatures;

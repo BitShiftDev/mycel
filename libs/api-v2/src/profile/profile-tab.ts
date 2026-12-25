@@ -29,15 +29,20 @@ export interface ProfileControl {
   };
   /** Eigene Profile, die auf diesem Gerät als Vorlage gesichert sind. */
   templates(): readonly OwnProfile[];
+  /** Der Eintrag eines Profils aus {@link stored}, so wie er in der Datei steht. */
+  entry(id: string): unknown;
+  /** Dasselbe für eine Vorlage aus {@link templates}. */
+  templateEntry(id: string): unknown;
   /** Meldet, wenn sich {@link stored} oder {@link templates} geändert hat, auch durch den Sync. */
   onChange(listener: () => void): () => void;
   /** Wählt eine Vorlage oder ein eigenes Profil und lädt den Vault neu. */
   choose(id: string): Promise<void>;
   /**
    * Speichert ein Profil und wählt es, wenn es neu ist. `onSaved` läuft, bevor der Vault dafür neu
-   * lädt und der Dialog schließt. `imported` ist der Eintrag aus der Datei, falls es aus einer kommt.
+   * lädt und der Dialog schließt. `source` ist der Eintrag, aus dem ein neues entsteht, siehe
+   * {@link ProfileDraft.source}.
    */
-  save(profile: OwnProfile, isNew: boolean, onSaved: () => void, imported?: unknown): Promise<void>;
+  save(profile: OwnProfile, isNew: boolean, onSaved: () => void, source?: unknown): Promise<void>;
   /** Löscht ein Profil und bietet an, das zurückzunehmen. */
   remove(id: string, name: string): Promise<void>;
   /** Sichert ein eigenes Profil als Vorlage für andere Vaults auf diesem Gerät. */
@@ -140,7 +145,11 @@ export class ProfileSettingTab implements SettingTabView {
         this.texts('profileEditor.duplicateNamed', each),
         () => {
           const name = uniqueName(t('appearance.copyOf', each), own);
-          this.openEditor({ start: newProfile(name, each.profile), isNew: true });
+          this.openEditor({
+            start: newProfile(name, each.profile),
+            isNew: true,
+            source: control.entry(id),
+          });
         },
       );
       add(
@@ -242,9 +251,9 @@ export class ProfileSettingTab implements SettingTabView {
       desc: this.texts('profileEditor.templateHint'),
     });
     for (const id of PROFILE_TEMPLATE_IDS) {
-      this.addTemplate(id, templateName(id), t(`profile.${id}Text`), () =>
-        newProfile('', PROFILE_TEMPLATES[id]),
-      );
+      this.addTemplate(id, templateName(id), t(`profile.${id}Text`), () => ({
+        start: newProfile('', PROFILE_TEMPLATES[id]),
+      }));
     }
     const saved = control.templates();
     if (saved.length > 0) {
@@ -256,9 +265,10 @@ export class ProfileSettingTab implements SettingTabView {
     }
     for (const { name, profile } of saved) {
       const { id, template } = profile;
-      const add = this.addTemplate(id, name, this.basedOn(template), () =>
-        newProfile(uniqueName(name, control.stored().own), profile),
-      );
+      const add = this.addTemplate(id, name, this.basedOn(template), () => ({
+        start: newProfile(uniqueName(name, control.stored().own), profile),
+        source: control.templateEntry(id),
+      }));
       add(
         'delete',
         t('common.delete'),
@@ -273,10 +283,15 @@ export class ProfileSettingTab implements SettingTabView {
   }
 
   /** Zeile einer Vorlage, mit der ein neues Profil beginnen kann. */
-  private addTemplate(id: string, name: string, desc: string, start: () => OwnProfile) {
+  private addTemplate(
+    id: string,
+    name: string,
+    desc: string,
+    draft: () => Pick<ProfileDraft, 'start' | 'source'>,
+  ) {
     const { add } = this.addRow(id, name, desc);
     add('template', t('common.select'), this.texts('profileEditor.selectNamed', { name }), () =>
-      this.openEditor({ start: start(), isNew: true }),
+      this.openEditor({ ...draft(), isNew: true }),
     );
     return add;
   }
@@ -301,7 +316,7 @@ export class ProfileSettingTab implements SettingTabView {
             this.page = 'list';
             this.showList(`edit:${id}`);
           },
-          draft.imported,
+          draft.source,
         ),
     });
     this.page = editor;
@@ -318,7 +333,7 @@ export class ProfileSettingTab implements SettingTabView {
     this.openEditor({
       start: { name: uniqueName(name, own), profile },
       isNew: true,
-      imported: entry,
+      source: entry,
     });
   }
 

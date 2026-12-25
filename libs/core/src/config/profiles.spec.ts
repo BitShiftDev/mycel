@@ -44,7 +44,7 @@ describe('profilesFromJson', () => {
   it('nimmt schon Name und Vorlage und übergeht, was eine neuere Version dazuschreibt', () => {
     const { own } = profilesFromJson({
       profiles: {
-        a: { name: ' Verein ', template: 'blank', recognizesMeetings: true, columns: ['x'] },
+        a: { name: ' Verein ', template: 'blank', recognizesMeetings: true, views: ['x'] },
         b: { name: 'B', template: 'study', terms: { room: 'Raum' }, features: { rooms: 'x' } },
       },
     });
@@ -128,7 +128,7 @@ describe('profileToJson', () => {
       terms: { ...sites.terms, room: 'Raum' },
       features: { allEventsToday: false, rooms: true },
       recognizesMeetings: false,
-      columns: ['x'],
+      views: ['x'],
     };
     const next = { name: 'B', profile: { ...work, id: 'a', terms: {} } };
     expect(profileToJson(next, stored)).toEqual({
@@ -136,8 +136,51 @@ describe('profileToJson', () => {
       template: 'work',
       terms: { room: 'Raum' },
       features: { rooms: true },
-      columns: ['x'],
+      views: ['x'],
     });
+  });
+});
+
+describe('eigene Spalten', () => {
+  const columns = { c1: 'Rechnung', c2: 'Foto' };
+  const read = (json: object) => profilesFromJson({ profiles: { a: json } });
+  const problemsOf = (json: object) =>
+    read({ ...sites, ...json }).rejected.flatMap(({ problems }) =>
+      problems.map(({ field }) => field),
+    );
+
+  it('kommen aus der Datei und stehen danach wieder darin', () => {
+    const [own] = read({ ...sites, columns }).own;
+    expect(own!.profile.columns).toEqual(columns);
+    expect(profileToJson(own!)).toEqual({ ...sites, columns });
+    expect(checkProfile(own!)).toMatchObject({ problems: [], profile: { columns } });
+    // Der Entwurf gilt, nicht der bisherige Eintrag.
+    const { columns: _, ...without } = own!.profile;
+    expect(profileToJson({ name: 'A', profile: without }, { columns })).not.toHaveProperty(
+      'columns',
+    );
+    expect(read({ ...sites, columns: {} }).own[0]!.profile).not.toHaveProperty('columns');
+  });
+
+  it('brauchen einen eigenen Namen, der in Dateinamen geht', () => {
+    expect(problemsOf({ columns })).toEqual([]);
+    expect(problemsOf({ columns: { c1: ' ', c2: 3, c3: 'a|b' } })).toEqual([
+      'columns.c1',
+      'columns.c2',
+      'columns.c3',
+    ]);
+    expect(problemsOf({ columns: { c1: 'Rechnung', c2: 'Rechnungen' } })).toEqual(['columns.c2']);
+    for (const name of ['Protokoll', 'Minutes', 'Datum', 'Topic']) {
+      expect(problemsOf({ columns: { c1: name } }), name).toEqual(['columns.c1']);
+    }
+    expect(problemsOf({ columns, terms: { notes: 'Rechnung' } })).toEqual(['notes']);
+  });
+
+  it('stehen auch in früheren Fassungen', () => {
+    const profile = { ...work, id: 'a', terms: {}, columns };
+    const former = { k1: formerToJson(profile) };
+    expect(former.k1).toMatchObject({ profile: 'a', columns });
+    expect(profilesFromJson({ former }).former).toEqual([profile]);
   });
 });
 
@@ -152,7 +195,7 @@ describe('checkProfile', () => {
 
 describe('profileFromFile', () => {
   it('liest ein weitergegebenes Profil mit neuer Kennung und behält, was es nicht kennt', () => {
-    const entry = { ...sites, columns: ['x'] };
+    const entry = { ...sites, views: ['x'] };
     const imported = profileFromFile(profileToFile(entry))!;
     expect(imported.profile.id).toMatch(/^p[0-9a-f]{8}$/);
     expect(profileFromFile(profileToFile(entry))!.profile.id).not.toBe(imported.profile.id);

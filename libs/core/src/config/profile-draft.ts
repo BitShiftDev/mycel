@@ -40,15 +40,22 @@ export function profileToJson(
   { name, profile }: OwnProfile,
   stored?: unknown,
 ): Record<string, unknown> {
-  const { template, recognizesMeetings } = profile;
+  const { template, columns, recognizesMeetings } = profile;
   const base = PROFILE_TEMPLATES[template];
-  const { terms, features, recognizesMeetings: _, ...rest } = isObject(stored) ? stored : {};
+  const {
+    terms,
+    features,
+    columns: _columns,
+    recognizesMeetings: _recognizes,
+    ...rest
+  } = isObject(stored) ? stored : {};
   const defaults = profileTerms(base, currentLanguage());
   return {
     ...rest,
     name,
     template,
     ...section('terms', [...PAIRS, ...MATERIALS], profile.terms ?? {}, defaults, terms),
+    ...(columns && Object.keys(columns).length > 0 ? { columns } : {}),
     ...section('features', FEATURES, profile.features, base.features, features),
     ...(recognizesMeetings === base.recognizesMeetings ? {} : { recognizesMeetings }),
   };

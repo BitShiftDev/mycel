@@ -36,18 +36,18 @@ const control = {
   current: 'sites',
   stored: () => profilesFromJson({ profiles }),
   templates: () => templates,
+  entry: (id) => profiles[id],
+  templateEntry: (id) => `Vorlage ${id}`,
   onChange: (listener) => {
     changed = listener;
     return () => (changed = null);
   },
   choose: vi.fn(async () => undefined),
-  save: vi.fn(
-    async (own: OwnProfile, _isNew: boolean, onSaved: () => void, _imported?: unknown) => {
-      if (fails) return;
-      saved.push(own);
-      onSaved();
-    },
-  ),
+  save: vi.fn(async (own: OwnProfile, _isNew: boolean, onSaved: () => void, _source?: unknown) => {
+    if (fails) return;
+    saved.push(own);
+    onSaved();
+  }),
   remove: vi.fn(async () => undefined),
   saveTemplate: vi.fn(async () => undefined),
   removeTemplate: vi.fn(async () => {
@@ -214,6 +214,7 @@ describe('Editor für Profile', () => {
     click('Übernehmen');
     expect(saved[0]!.profile).toMatchObject({ template: 'work', terms: sites.profile.terms });
     expect(saved[0]!.profile.id).not.toBe('sites');
+    expect(control.save).toHaveBeenCalledWith(saved[0], true, expect.anything(), 'Vorlage sites');
 
     click('Neues Profil');
     click('Vorlage Baustellen löschen');
@@ -228,7 +229,7 @@ describe('Editor für Profile', () => {
   });
 
   it('zeigt ein Profil aus einer Datei und speichert auch, was es daran nicht kennt', () => {
-    const entry = { ...profileToJson(sites), columns: ['x'] };
+    const entry = { ...profileToJson(sites), views: ['x'] };
     click('Profil aus Datei importieren');
     readFile!(profileFromFile(profileToFile(entry))!);
     expect(document.activeElement).toBe(input('Name des Profils'));
@@ -276,6 +277,19 @@ describe('Editor für Profile', () => {
     ]);
   });
 
+  it('sagt, was an eigenen Spalten nicht geht', () => {
+    profiles = { a: { name: 'A', template: 'work', columns: { c1: 'Rechnung', c2: 'x/y' } } };
+    changed!();
+    click('Profil A bearbeiten');
+    enter('Notizen', 'Rechnung');
+    click('Übernehmen');
+    expect(problems()).toEqual(['„Rechnung“ passt in „Termine“ schon zu einer anderen Spalte.']);
+    enter('Notizen', '');
+    click('Übernehmen');
+    expect(text()).toContain('„/“ ist in Begriffen nicht erlaubt.');
+    expect(saved).toEqual([]);
+  });
+
   it('zeigt die Eigenschaft, die aus dem Stichtag entsteht', () => {
     click('Profil Baustellen bearbeiten');
     expect(text()).toContain('Steht in „Termine“ als Eigenschaft „frist“.');
@@ -284,14 +298,17 @@ describe('Editor für Profile', () => {
   });
 
   it('dupliziert mit eigenem Namen und eigener Kennung', () => {
+    profiles = { sites: { ...profileToJson(sites), columns: { c1: 'Rechnung' }, views: ['x'] } };
+    changed!();
     click('Profil Baustellen duplizieren');
     expect(input('Name des Profils').value).toBe('Baustellen (Kopie)');
     click('Übernehmen');
     expect(saved[0]).toMatchObject({
       name: 'Baustellen (Kopie)',
-      profile: { terms: sites.profile.terms, template: 'work' },
+      profile: { terms: sites.profile.terms, template: 'work', columns: { c1: 'Rechnung' } },
     });
     expect(saved[0]!.profile.id).not.toBe('sites');
+    expect(control.save).toHaveBeenCalledWith(saved[0], true, expect.anything(), profiles['sites']);
   });
 
   it('behält die Eingaben, wenn das Speichern scheitert', async () => {

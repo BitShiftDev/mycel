@@ -8,14 +8,8 @@ import {
   type LooseDate,
 } from './calendar-dates';
 import type { LessonNote } from './lesson-note';
-import {
-  isMaterialFolder,
-  MATERIAL_KINDS,
-  readMaterialName,
-  topicOf,
-  type MaterialFile,
-  type MaterialKind,
-} from './material-name';
+import { materialKinds, type ByKind, type MaterialKind } from './material-kinds';
+import { isMaterialFolder, readMaterialName, topicOf, type MaterialFile } from './material-name';
 
 /** Ein Termin mit seinen Unterlagen. */
 export interface Lesson {
@@ -31,7 +25,7 @@ export interface Lesson {
    */
   readonly state: 'past' | 'future' | 'open';
   readonly today: boolean;
-  readonly files: Readonly<Record<MaterialKind, readonly MaterialFile[]>>;
+  readonly files: Readonly<ByKind<readonly MaterialFile[]>>;
 }
 
 /** Eine Datei in einem Ordner für Unterlagen, deren Termin nicht feststeht. */
@@ -78,10 +72,10 @@ interface Draft {
   date: string | null;
   time: CalendarDate | null;
   topic: string;
-  readonly files: Record<MaterialKind, MaterialFile[]>;
+  readonly files: ByKind<MaterialFile[]>;
 }
 
-function emptyFiles(): Record<MaterialKind, MaterialFile[]> {
+function emptyFiles(): ByKind<MaterialFile[]> {
   return { script: [], notes: [], summary: [], exercise: [] };
 }
 
@@ -92,6 +86,7 @@ function emptyFiles(): Record<MaterialKind, MaterialFile[]> {
  */
 export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
   const { files, note, today, calendar = null } = input;
+  const kinds = materialKinds();
   const byPath = new Map(files.map((file) => [file.path, file]));
   const drafts = new Map<number, Draft>();
   const draftOf = (number: number): Draft => {
@@ -111,13 +106,13 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
       draft.date ??= row.date;
       draft.topic ||= row.topic;
     }
-    for (const kind of MATERIAL_KINDS) {
-      for (const link of row.links[kind]) {
+    for (const kind of kinds) {
+      for (const link of row.links[kind] ?? []) {
         const path = input.resolve(link);
         const file = path === null ? undefined : byPath.get(path);
         if (!file || assigned.has(file.path)) continue;
         assigned.add(file.path);
-        (draft ? draft.files[kind] : others).push(file);
+        (draft ? (draft.files[kind] ??= []) : others).push(file);
       }
     }
   }
@@ -135,7 +130,7 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
       undated.push({ file, kind, date });
     } else {
       recognized.add(number);
-      draftOf(number).files[kind].push(file);
+      (draftOf(number).files[kind] ??= []).push(file);
       if (date) dates.set(number, { [kind]: date, ...dates.get(number) });
     }
   }
@@ -151,7 +146,7 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
   const unplaced: UnplacedFile[] = [];
   for (const { file, kind, date } of undated) {
     const same = date === null ? [] : [...drafts.values()].filter((draft) => draft.date === date);
-    if (same.length === 1) same[0]!.files[kind].push(file);
+    if (same.length === 1) (same[0]!.files[kind] ??= []).push(file);
     else unplaced.push({ file, kind });
   }
   fillGaps([...drafts.keys()], draftOf);
@@ -159,13 +154,13 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
 
   const compareFiles = fileComparer();
   const usedKinds = new Set(
-    MATERIAL_KINDS.filter((kind) => [...drafts.values()].some((d) => d.files[kind].length > 0)),
+    kinds.filter((kind) => [...drafts.values()].some((draft) => draft.files[kind]?.length)),
   );
   const reached = lastPastLesson(drafts, today);
   const lessons = [...drafts]
     .sort(([a], [b]) => a - b)
     .map(([number, { date, time, topic, files: material }]): Lesson => {
-      for (const kind of MATERIAL_KINDS) material[kind].sort(compareFiles);
+      for (const kind of kinds) material[kind]?.sort(compareFiles);
       const past = date === null ? number <= reached : date <= today;
       return {
         number,
@@ -179,7 +174,7 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
     });
   const past = lessons.filter((lesson) => lesson.state === 'past');
   const missing = past.reduce(
-    (sum, lesson) => sum + [...usedKinds].filter((kind) => lesson.files[kind].length === 0).length,
+    (sum, lesson) => sum + [...usedKinds].filter((kind) => !lesson.files[kind]?.length).length,
     0,
   );
   return {

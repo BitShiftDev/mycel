@@ -131,7 +131,7 @@ export class MapRelations {
     this.lessons.set(
       modules.flatMap(({ plan }) =>
         (plan?.lessons ?? []).map(({ files }) =>
-          Object.values(files).flatMap((kind) => kind.map(({ path }) => path)),
+          Object.values(files).flatMap((kind = []) => kind.map(({ path }) => path)),
         ),
       ),
     );
