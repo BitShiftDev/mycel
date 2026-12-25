@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from './de';
 import { neutral } from './de/neutral';
+import { profileEditor } from './de/profile-editor';
 import { work } from './de/work';
 import { en } from './en';
 import { neutral as englishNeutral } from './en/neutral';
+import { profileEditor as englishProfileEditor } from './en/profile-editor';
 import { work as englishWork } from './en/work';
 import {
   formatDate,
@@ -16,6 +18,7 @@ import {
 } from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
 import { PROFILE_TEMPLATES, type Profile } from './profile';
+import { loadProfileEditorTexts } from './profile-editor-texts';
 import { profileTerms, termPlaceholders, type ProfileTerms } from './profile-terms';
 import {
   currentLanguage,
@@ -40,15 +43,19 @@ function flatten(texts: Record<string, Record<string, string>>): [string, string
 const placeholders = (text: string): string[] => (text.match(/\{\{.+?\}\}/g) ?? []).sort();
 
 describe('texts', () => {
+  /** Mit denen, die erst später laden. */
+  const allGerman = flatten({ ...de, profileEditor });
+  const allEnglish = flatten({ ...en, profileEditor: englishProfileEditor });
+
   it('uses the same placeholders in every language', () => {
-    const english = new Map(flatten(en));
-    for (const [key, text] of flatten(de)) {
+    const english = new Map(allEnglish);
+    for (const [key, text] of allGerman) {
       expect(placeholders(english.get(key) ?? ''), key).toEqual(placeholders(text));
     }
   });
 
   it('has no empty text', () => {
-    for (const [key, text] of [...flatten(de), ...flatten(en)]) {
+    for (const [key, text] of [...allGerman, ...allEnglish]) {
       expect(text.trim(), key).not.toBe('');
     }
   });
@@ -58,6 +65,15 @@ describe('texts', () => {
     await loadLanguage('en');
     expect(currentLanguage()).toBe('en');
     expect(t('welcome.forgetNamed', { name: 'A' })).toBe('Remove “A” from the list');
+  });
+
+  it('loads those of the profile tab separately, in the same language', async () => {
+    const name = 'A';
+    expect((await loadProfileEditorTexts())('profileEditor.basedOn', { name })).toBe('Vorlage „A“');
+    await loadLanguage('en');
+    expect((await loadProfileEditorTexts())('profileEditor.basedOn', { name })).toBe(
+      'Template “A”',
+    );
   });
 
   it('fails loudly when a text is needed before a language is loaded', async () => {

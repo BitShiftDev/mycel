@@ -1,4 +1,4 @@
-import { t } from '@mycel/i18n';
+import { loadProfileEditorTexts, t } from '@mycel/i18n';
 import { LazySettingTab } from '../settings/lazy-setting-tab';
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { ProfileControl } from './profile-tab';
@@ -15,8 +15,11 @@ export function profileSettingTab(
     name: t('profile.title'),
     className: 'mycel-profile-settings',
     load: async (containerEl) => {
-      const { ProfileSettingTab } = await import('./profile-tab');
-      return new ProfileSettingTab(containerEl, control);
+      const [{ ProfileSettingTab }, texts] = await Promise.all([
+        import('./profile-tab'),
+        loadProfileEditorTexts(),
+      ]);
+      return new ProfileSettingTab(containerEl, control, texts);
     },
   });
 }

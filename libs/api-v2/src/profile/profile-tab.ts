@@ -5,6 +5,7 @@ import {
   t,
   type Profile,
   type ProfileTemplateId,
+  type TranslateProfileEditor,
 } from '@mycel/i18n';
 import { uniqueName } from '../appearance/appearance';
 import type { SettingTabView } from '../settings/lazy-setting-tab';
@@ -54,6 +55,7 @@ export class ProfileSettingTab implements SettingTabView {
   constructor(
     readonly containerEl: HTMLElement,
     private readonly control: ProfileControl,
+    private readonly texts: TranslateProfileEditor,
   ) {}
 
   display(): void {
@@ -86,39 +88,47 @@ export class ProfileSettingTab implements SettingTabView {
     containerEl.replaceChildren();
     const { own, rejected } = control.stored();
 
-    createSettingRow(containerEl, { name: t('profile.title'), desc: t('profile.hint') });
+    createSettingRow(containerEl, {
+      name: t('profile.title'),
+      desc: this.texts('profileEditor.hint'),
+    });
     for (const id of PROFILE_TEMPLATE_IDS) {
       this.addProfile(id, templateName(id), t(`profile.${id}Text`));
     }
 
     const heading = createSettingRow(containerEl, {
-      name: t('profile.own'),
-      desc: t('profile.ownHint'),
+      name: this.texts('profileEditor.own'),
+      desc: this.texts('profileEditor.ownHint'),
       heading: true,
     });
     addButton(heading.controlEl, {
-      text: t('profile.new'),
+      text: this.texts('profileEditor.new'),
       onClick: () => this.showTemplates(),
     }).setAttribute('data-setting', 'new');
     for (const each of own) {
       const { id, template } = each.profile;
-      const { add } = this.addProfile(id, each.name, basedOn(template));
-      add('edit', t('appearance.edit'), t('profile.editNamed', each), () =>
+      const { add } = this.addProfile(id, each.name, this.basedOn(template));
+      add('edit', t('appearance.edit'), this.texts('profileEditor.editNamed', each), () =>
         this.openEditor({ start: each, isNew: false }),
       );
-      add('copy', t('appearance.duplicate'), t('profile.duplicateNamed', each), () => {
-        const name = uniqueName(t('appearance.copyOf', each), own);
-        this.openEditor({ start: newProfile(name, each.profile), isNew: true });
-      });
+      add(
+        'copy',
+        t('appearance.duplicate'),
+        this.texts('profileEditor.duplicateNamed', each),
+        () => {
+          const name = uniqueName(t('appearance.copyOf', each), own);
+          this.openEditor({ start: newProfile(name, each.profile), isNew: true });
+        },
+      );
       this.addRemove(add, id, each.name);
     }
     for (const each of rejected) {
-      const { descEl, add } = this.addRow(each.id, each.name, t('profile.rejected'));
+      const { descEl, add } = this.addRow(each.id, each.name, this.texts('profileEditor.rejected'));
       descEl.classList.add('mycel-profile-rejected');
       descEl.append(problemList(descEl.ownerDocument, each));
       const { draft } = each;
       if (draft) {
-        add('edit', t('appearance.edit'), t('profile.editNamed', each), () =>
+        add('edit', t('appearance.edit'), this.texts('profileEditor.editNamed', each), () =>
           this.openEditor({ start: draft, isNew: false }),
         );
       }
@@ -145,7 +155,7 @@ export class ProfileSettingTab implements SettingTabView {
       row.add(
         'use',
         t('appearance.use'),
-        t('profile.useNamed', { name }),
+        this.texts('profileEditor.useNamed', { name }),
         () => void this.control.choose(id),
       );
     }
@@ -157,7 +167,7 @@ export class ProfileSettingTab implements SettingTabView {
     id: string,
     name: string,
   ): void {
-    add('delete', t('common.delete'), t('profile.deleteNamed', { name }), () => {
+    add('delete', t('common.delete'), this.texts('profileEditor.deleteNamed', { name }), () => {
       this.focus('new');
       void this.control.remove(id, name);
     });
@@ -175,17 +185,21 @@ export class ProfileSettingTab implements SettingTabView {
     this.page = 'templates';
     const { containerEl } = this;
     containerEl.replaceChildren();
-    addTitlebar(containerEl, t('profile.new'), () => this.showList('new'));
+    addTitlebar(containerEl, {
+      title: this.texts('profileEditor.new'),
+      backLabel: this.texts('profileEditor.backToList'),
+      onBack: () => this.showList('new'),
+    });
     createSettingRow(containerEl, {
-      name: t('profile.template'),
-      desc: t('profile.templateHint'),
+      name: this.texts('profileEditor.template'),
+      desc: this.texts('profileEditor.templateHint'),
     });
     for (const id of PROFILE_TEMPLATE_IDS) {
       const name = templateName(id);
       this.addRow(id, name, t(`profile.${id}Text`)).add(
         'template',
         t('common.select'),
-        t('profile.selectNamed', { name }),
+        this.texts('profileEditor.selectNamed', { name }),
         () => this.openEditor({ start: newProfile('', PROFILE_TEMPLATES[id]), isNew: true }),
       );
     }
@@ -200,8 +214,9 @@ export class ProfileSettingTab implements SettingTabView {
     const { id, template } = draft.start.profile;
     const editor = new ProfileEditor({
       document: this.containerEl.ownerDocument,
+      texts: this.texts,
       draft,
-      basedOn: basedOn(template),
+      basedOn: this.basedOn(template),
       reloads: draft.isNew || id === this.control.current,
       onBack: () => this.showList(draft.isNew ? 'new' : `edit:${id}`),
       onApply: (profile) =>
@@ -223,20 +238,21 @@ export class ProfileSettingTab implements SettingTabView {
     if (!(editor instanceof ProfileEditor)) return;
     const draft = editor.unsavedDraft();
     if (!draft) return;
-    this.control.offerDraft(draft.unsaved.name.trim() || t('profile.new'), () => {
+    this.control.offerDraft(draft.unsaved.name.trim() || this.texts('profileEditor.new'), () => {
       if (this.unsubscribe) return this.openEditor(draft);
       this.resumed = draft;
       this.control.show();
     });
   }
 
+  private basedOn(template: ProfileTemplateId): string {
+    return this.texts('profileEditor.basedOn', { name: templateName(template) });
+  }
+
   private scrollToTop(): void {
     this.containerEl.parentElement?.scrollTo?.({ top: 0 });
   }
 }
-
-const basedOn = (template: ProfileTemplateId) =>
-  t('profile.basedOn', { name: templateName(template) });
 
 const newProfile = (name: string, source: Profile): OwnProfile => ({
   name,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { profilesFromJson, profileToJson, type OwnProfile } from '@mycel/core';
-import { PROFILE_TEMPLATES } from '@mycel/i18n';
+import { loadProfileEditorTexts, PROFILE_TEMPLATES } from '@mycel/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileSettingTab, type ProfileControl } from './profile-tab';
 
@@ -42,11 +42,15 @@ const control = {
   show: vi.fn(() => tab.display()),
 } satisfies ProfileControl;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   profiles = { sites: profileToJson(sites) };
   [changed, resume, saved, fails] = [null, null, [], false];
-  tab = new ProfileSettingTab(document.createElement('div'), control);
+  tab = new ProfileSettingTab(
+    document.createElement('div'),
+    control,
+    await loadProfileEditorTexts(),
+  );
   document.body.replaceChildren(tab.containerEl);
   tab.display();
 });
