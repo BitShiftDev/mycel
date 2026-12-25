@@ -1,5 +1,5 @@
 import type { FilingFolder, FilingModule } from '@mycel/core/lessons';
-import { knownProfiles } from '@mycel/i18n';
+import { knownProfiles, ownTerms } from '@mycel/i18n';
 import { groupTasks, type OpenTask } from './open-tasks';
 
 /** Ein Ordner, dessen Aufgaben zusammen stehen. */
@@ -28,7 +28,9 @@ export function isProjectFolder(name: string): boolean {
   const plain = (text: string) => text.normalize('NFC').trim().toLowerCase();
   return (
     PROJECT_FOLDERS.test(name) ||
-    knownProfiles().some(({ terms }) => terms?.area && plain(terms.area[1]) === plain(name))
+    knownProfiles()
+      .flatMap(ownTerms)
+      .some(({ area }) => area && plain(area[1]) === plain(name))
   );
 }
 

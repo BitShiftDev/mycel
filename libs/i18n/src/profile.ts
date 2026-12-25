@@ -1,9 +1,9 @@
 import type { Language } from './language';
 import type { ProfileTerms } from './profile-terms';
-import { STUDY_WORDS, WORK_WORDS, type VaultWords } from './profile-words';
+import { BLANK_WORDS, STUDY_WORDS, WORK_WORDS, type VaultWords } from './profile-words';
 
 /** Mitgelieferte Vorlagen für Profile; so heißen sie auch in `.mycel/profile.json`. */
-export const PROFILE_TEMPLATE_IDS = ['study', 'work'] as const;
+export const PROFILE_TEMPLATE_IDS = ['study', 'work', 'blank'] as const;
 
 export type ProfileTemplateId = (typeof PROFILE_TEMPLATE_IDS)[number];
 
@@ -74,10 +74,28 @@ export const PROFILE_TEMPLATES: Readonly<Record<ProfileTemplateId, Profile>> = {
     },
     recognizesMeetings: true,
   },
+  /** „Leer“ nennt alles neutral, etwa Bereiche und Treffen, und zeigt neutrale Sätze. */
+  blank: {
+    id: 'blank',
+    template: 'blank',
+    words: BLANK_WORDS,
+    features: {
+      studyPlan: false,
+      assignees: false,
+      tasksByProject: false,
+      allEventsToday: true,
+      noteTemplates: false,
+    },
+    recognizesMeetings: false,
+  },
 };
 
-/** Die mitgelieferten Profile. Ihre Wörter können in jedem Vault stehen, siehe `knownProfiles()`. */
-export const PROFILES: readonly Profile[] = PROFILE_TEMPLATE_IDS.map((id) => PROFILE_TEMPLATES[id]);
+/**
+ * Profile, deren Wörter in jedem Vault stehen können, siehe `knownProfiles()`. „Leer“ gehört nicht
+ * dazu: Seine Wörter, etwa eine Spalte „Material“, liest Mycel nur, wo es im Einsatz ist oder war.
+ * Sonst bekämen Tabellen aus der Zeit davor eine neue Bedeutung.
+ */
+export const PROFILES: readonly Profile[] = [PROFILE_TEMPLATES.study, PROFILE_TEMPLATES.work];
 
 /** Gilt ohne Wahl; so sah Mycel aus, bevor es Profile gab. */
 export const DEFAULT_PROFILE_ID: ProfileTemplateId = 'study';

@@ -83,7 +83,9 @@ const COLUMN_PATTERNS: Readonly<Record<Language, readonly (readonly [Column, Reg
 const NO_LESSON = '–';
 /** Die Eigenschaft mit dem Tag der Prüfung oder der Frist, auch mit den Begriffen aller Profile. */
 const examLine = perProfiles((known) => {
-  const own = known.filter(hasOwnTerms).map((profile) => vaultWords(LANGUAGES[0], profile).exam);
+  const own = known
+    .filter(hasOwnTerms)
+    .flatMap((profile) => LANGUAGES.map((language) => vaultWords(language, profile).exam));
   // check:texts Daten: Namen von Eigenschaften in Notizen.
   const names = ['klausur', 'prüfung', 'exam', 'frist', 'deadline', ...own];
   return new RegExp(String.raw`^(?:${names.join('|')})\s*:(.*)$`, 'iu');
@@ -136,9 +138,12 @@ const ownColumns = perProfiles(
 /** Welche Spalte ein Name meint; `profiles` sagt, wessen eigene Begriffe zuerst zählen. */
 function columnOf(name: string, profiles: readonly Profile[]): Column | null {
   const plain = plainName(name);
+  // Ein eigener Begriff darf „_“ enthalten; `plainName` hält es für Formatierung.
+  const written = name.normalize('NFC').trim();
   const own = ownColumns();
   for (const profile of profiles) {
-    const column = own.get(profile)?.find(([, pattern]) => pattern.test(plain))?.[0];
+    const patterns = own.get(profile);
+    const column = patterns?.find(([, each]) => each.test(plain) || each.test(written))?.[0];
     if (column) return column;
   }
   for (const language of LANGUAGES) {

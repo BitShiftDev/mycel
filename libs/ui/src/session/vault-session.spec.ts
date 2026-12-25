@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { currentProfile, loadLanguage } from '@mycel/i18n';
+import { currentProfile, knownProfiles, loadLanguage, t } from '@mycel/i18n';
 import type { MarkdownView, Workspace } from '@mycel/api-v2';
 import {
   MemoryVaultAdapter,
@@ -16,6 +16,7 @@ import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin'
 import { CORE_PLUGINS, type CorePlugin } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
+import { saveVaultProfile } from './vault-profile';
 import { LAYOUT_FILE, VaultSession } from './vault-session';
 
 /** Findet nur `[[Ziel]]`; die echte Grammatik liegt außerhalb von `libs/ui` (Schichtgrenzen). */
@@ -146,6 +147,68 @@ describe('Profil', () => {
     expect(opened).toEqual(['/vaults/Test', '/vaults/Test']);
     expect(currentProfile().id).toBe('work');
     expect(session.layout()?.activeFile).toBe('a.md');
+  });
+
+  const FILE = '.mycel/profile.json';
+  const profiles = {
+    baustellen: {
+      name: 'Baustellen',
+      template: 'work',
+      terms: { area: ['Baustelle', 'Baustellen'], notes: 'Bericht' },
+    },
+    verein: { name: 'Verein', template: 'blank' },
+  };
+  /** Kennungen der bekannten Profile, sobald ein Vault mit dieser Datei offen ist. */
+  const openWith = async (json: object) => {
+    TestBed.resetTestingModule();
+    const { session, shell, adapter } = setup({ [FILE]: JSON.stringify(json) });
+    await session.open(shell);
+    const { config } = session.workbench()!;
+    const stored = async () => JSON.parse(await adapter.read(FILE)) as Record<string, unknown>;
+    return { config, stored, known: knownProfiles().map(({ id }) => id) };
+  };
+
+  it('kann ein eigenes sein, und die übrigen bleiben bekannt', async () => {
+    const former = {
+      k1: { profile: 'baustellen', template: 'work', terms: { notes: 'Vermerk' } },
+      k2: { profile: 'alt', template: 'study', terms: { notes: 'Notat' } },
+    };
+    const { known } = await openWith({ profile: 'work', active: 'baustellen', profiles, former });
+    expect(t('calendar.openCourse')).toBe('Baustelle öffnen');
+    expect(known).toEqual(['baustellen', 'baustellen', 'study', 'work', 'verein', 'alt']);
+    expect(knownProfiles()[1]!.terms).toEqual({ notes: 'Vermerk' });
+    // Von Hand eingetragen, ohne die Vorlage noch einmal zu nennen.
+    expect((await openWith({ active: 'verein', profiles })).known[0]).toBe('verein');
+  });
+
+  it('ist die Vorlage, wenn das eigene fehlt oder eine ältere Version anders gewählt hat', async () => {
+    for (const [json, id] of [
+      [{ profile: 'work', active: 'weg', profiles }, 'work'],
+      [{ profile: 'work', active: 'x', profiles: { x: { template: 'work' } } }, 'work'],
+      [{ profile: 'study', active: 'baustellen', profiles }, 'study'],
+      [{ active: 'weg' }, 'study'],
+    ] as const) {
+      expect((await openWith(json)).known[0]).toBe(id);
+    }
+  });
+
+  it('wechselt zwischen eigenen und Vorlagen und behält alles andere in der Datei', async () => {
+    const { config, stored } = await openWith({ profile: 'study', profiles, neu: 1 });
+    await saveVaultProfile(config, 'baustellen');
+    expect(await stored()).toEqual({ profile: 'work', active: 'baustellen', profiles, neu: 1 });
+    await saveVaultProfile(config, 'study');
+    expect(await stored()).toEqual({ profile: 'study', profiles, neu: 1 });
+    await expect(saveVaultProfile(config, 'weg')).rejects.toThrow('weg');
+    expect(await stored()).toEqual({ profile: 'study', profiles, neu: 1 });
+  });
+
+  it('kennt „Leer“ weiter, wenn danach ein anderes gilt', async () => {
+    const { config, stored, known } = await openWith({ profile: 'work' });
+    expect(known).toEqual(['work', 'study']);
+    await saveVaultProfile(config, 'blank');
+    expect(await stored()).toMatchObject({ profile: 'blank' });
+    await saveVaultProfile(config, 'work');
+    expect((await openWith(await stored())).known).toEqual(['work', 'study', 'blank']);
   });
 });
 

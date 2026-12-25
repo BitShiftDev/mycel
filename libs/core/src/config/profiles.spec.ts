@@ -1,0 +1,180 @@
+import { loadLanguage, PROFILE_TEMPLATES } from '@mycel/i18n';
+import { afterEach, describe, expect, it } from 'vitest';
+import { formerToJson, profilesFromJson, termProblems } from './profiles';
+
+const { study, work, blank } = PROFILE_TEMPLATES;
+
+const sites = {
+  name: 'Baustellen',
+  template: 'work',
+  terms: {
+    area: ['Baustelle', 'Baustellen'],
+    meeting: ['Begehung', 'Begehungen'],
+    deadline: ['Abnahme', 'Abnahmen'],
+  },
+  features: { allEventsToday: false },
+};
+
+afterEach(() => loadLanguage('de'));
+
+describe('profilesFromJson', () => {
+  /** Die Schlüssel mit Fehlern eines einzelnen Profils. */
+  const problemsOf = (value: unknown, id = 'eigenes') =>
+    profilesFromJson({ profiles: { [id]: value } }).rejected.flatMap(({ problems }) =>
+      problems.map(({ field }) => field),
+    );
+
+  it('ergänzt ein eigenes Profil aus seiner Vorlage', () => {
+    const { own, rejected } = profilesFromJson({ profiles: { baustellen: sites } });
+    expect(rejected).toEqual([]);
+    expect(own).toEqual([
+      {
+        name: 'Baustellen',
+        profile: {
+          ...work,
+          id: 'baustellen',
+          terms: sites.terms,
+          features: { ...work.features, allEventsToday: false },
+        },
+      },
+    ]);
+  });
+
+  it('nimmt schon Name und Vorlage und übergeht, was eine neuere Version dazuschreibt', () => {
+    const { own } = profilesFromJson({
+      profiles: {
+        a: { name: ' Verein ', template: 'blank', recognizesMeetings: true, columns: ['x'] },
+        b: { name: 'B', template: 'study', terms: { room: 'Raum' }, features: { rooms: 'x' } },
+      },
+    });
+    expect(own).toEqual([
+      { name: 'Verein', profile: { ...blank, id: 'a', terms: {}, recognizesMeetings: true } },
+      { name: 'B', profile: { ...study, id: 'b', terms: {} } },
+    ]);
+  });
+
+  it('kommt mit einer leeren oder kaputten Datei zurecht', () => {
+    const nothing = { own: [], rejected: [], former: [] };
+    expect(profilesFromJson({})).toEqual(nothing);
+    expect(profilesFromJson({ profiles: [], former: 'x' })).toEqual(nothing);
+    expect(profilesFromJson({ profiles: null, former: { a: null, b: {} } })).toEqual(nothing);
+  });
+
+  it('lehnt Einträge ohne Namen oder Vorlage und die Kennungen der Vorlagen ab', () => {
+    expect(problemsOf('x')).toEqual(['id']);
+    expect(problemsOf({})).toEqual(['name', 'template']);
+    expect(problemsOf({ name: ' ', template: 'home' })).toEqual(['name', 'template']);
+    for (const id of ['study', 'work', 'blank']) expect(problemsOf(sites, id)).toEqual(['id']);
+  });
+
+  it('lehnt Schalter ab, die weder an noch aus sind', () => {
+    const features = { assignees: 'nein', studyPlan: true };
+    expect(problemsOf({ ...sites, features, recognizesMeetings: 1 })).toEqual([
+      'assignees',
+      'recognizesMeetings',
+    ]);
+  });
+
+  it('nennt Namen und Gründe eines abgelehnten Profils', () => {
+    const terms = { ...sites.terms, notes: 'Bau/Bericht' };
+    expect(
+      profilesFromJson({ profiles: { a: { ...sites, terms }, b: {}, c: sites } }),
+    ).toMatchObject({
+      own: [{ profile: { id: 'c' } }],
+      rejected: [
+        {
+          name: 'Baustellen',
+          problems: [{ field: 'notes', message: '„/“ ist in Begriffen nicht erlaubt.' }],
+        },
+        { name: 'b' },
+      ],
+    });
+  });
+
+  it('lehnt Begriffe in falscher Form ab', () => {
+    const terms = { area: 'Baustelle', meeting: ['Begehung'], deadline: ['a', 'b', 'c'], notes: 3 };
+    expect(problemsOf({ ...sites, terms })).toEqual(['area', 'meeting', 'deadline', 'notes']);
+  });
+});
+
+describe('termProblems', () => {
+  const fields = (...args: Parameters<typeof termProblems>) =>
+    termProblems(...args).map(({ field }) => field);
+
+  it('nimmt gewöhnliche Begriffe an', () => {
+    expect(
+      termProblems('work', {
+        area: ['Baustelle', 'Baustellen'],
+        deadline: ['Letzte Abnahme', 'Letzte Abnahmen'],
+        script: 'C++ Plan (kurz)',
+        notes: 'Bericht',
+        exercise: 'Mangel',
+      }),
+    ).toEqual([]);
+    expect(termProblems('study', { meeting: ['Treffen', 'Treffen'] })).toEqual([]);
+  });
+
+  it('lehnt leere und solche ab, die in Dateinamen nicht gehen', () => {
+    for (const word of ['', '?', '–', 'a|b', 'a/b', 'a\nb', '.bericht', 'Con', 'a#b', '[[a']) {
+      expect(fields('work', { notes: word }), word).toEqual(['notes']);
+      expect(fields('work', { area: ['Baustelle', word] }), word).toEqual(['area']);
+    }
+    expect(termProblems('work', { notes: 'a\nb' })[0]!.message).toContain('„\\n“');
+  });
+
+  it('lehnt denselben Begriff für zwei Spalten ab, auch in der Mehrzahl', () => {
+    expect(fields('work', { script: 'Bericht', notes: 'bericht' })).toEqual(['notes']);
+    expect(fields('work', { script: 'Berichte', notes: 'Bericht' })).toEqual(['notes']);
+    expect(fields('work', { script: 'Thema' })).toEqual(['script']);
+  });
+
+  it('vergleicht mit dem, was die Vorlage in jeder Sprache behält', () => {
+    expect(fields('work', { script: 'Protokoll' })).toEqual(['script']);
+    expect(fields('work', { script: 'Minutes' })).toEqual(['script']);
+    expect(fields('study', { script: 'Protokoll' })).toEqual([]);
+    // Getauscht geht: Die Vorlage behält davon nichts.
+    expect(fields('work', { script: 'Protokoll', notes: 'Präsentation' })).toEqual([]);
+  });
+
+  it('lehnt einen Stichtag ab, dessen Eigenschaft schon etwas anderes bedeutet', () => {
+    expect(termProblems('work', { deadline: ['Tags', 'Tags'] })).toEqual([
+      {
+        field: 'deadline',
+        message: 'Die Eigenschaft „tags“, die daraus entsteht, ist schon vergeben.',
+      },
+    ]);
+    expect(fields('work', { area: ['Tag', 'Tage'] })).toEqual([]);
+  });
+});
+
+describe('frühere Fassungen', () => {
+  it('kommen aus der Datei zurück, die neueste zuerst', () => {
+    const first = { ...work, id: 'baustellen', terms: { notes: 'Bericht' } };
+    const second = { ...work, id: 'baustellen', terms: { notes: 'Vermerk' } };
+    const former = { k1: formerToJson(first), k2: formerToJson(second), k3: formerToJson(blank) };
+    expect(former.k1).toEqual({
+      profile: 'baustellen',
+      template: 'work',
+      terms: { notes: 'Bericht' },
+    });
+    expect(profilesFromJson({ former: JSON.parse(JSON.stringify(former)) }).former).toEqual([
+      blank,
+      second,
+      first,
+    ]);
+  });
+
+  it('behalten jeden brauchbaren Begriff und geben Vorlagen keine eigenen', () => {
+    const terms = { area: ['Bau'], notes: 'Tags/Alt', summary: 7 };
+    expect(
+      profilesFromJson({
+        former: {
+          a: { profile: 'x', template: 'study', terms },
+          b: { profile: 'work', template: 'work', terms },
+          c: { profile: 'work', template: 'study', terms },
+          d: { profile: 'x', template: 'home', terms },
+        },
+      }).former,
+    ).toEqual([work, { ...study, id: 'x', terms: { notes: 'Tags/Alt' } }]);
+  });
+});

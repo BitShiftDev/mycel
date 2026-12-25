@@ -15,7 +15,7 @@ import {
   textComparer,
 } from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
-import { PROFILE_TEMPLATES, PROFILES, type Profile } from './profile';
+import { PROFILE_TEMPLATES, type Profile } from './profile';
 import { profileTerms, termPlaceholders, type ProfileTerms } from './profile-terms';
 import {
   currentLanguage,
@@ -118,6 +118,49 @@ describe('profile', () => {
   });
 });
 
+describe('template “Blank”', () => {
+  const { study, work: office, blank } = PROFILE_TEMPLATES;
+
+  it('uses the neutral sentences with its own terms in every language', async () => {
+    await useProfile(blank);
+    expect(t('calendar.assignCourses')).toBe('Bereiche zuordnen');
+    expect(t('subjects.lectures', { count: 2 })).toBe('2 Treffen');
+    expect(t('today.beginNotes')).toBe('Notizen beginnen');
+    expect(t('subjects.heading')).toBe('Wozu gehören diese Termine?');
+    await loadLanguage('en');
+    await useProfile(blank);
+    expect(t('calendar.assignCourses')).toBe('Assign Areas');
+    expect(t('calendar.exam')).toBe('Deadline');
+  });
+
+  it('has its own words for the vault, and own terms replace them', () => {
+    expect(vaultWords('de', blank)).toMatchObject({
+      lessonNote: 'Termine',
+      lessonColumns: { topic: 'Thema', script: 'Material', notes: 'Notizen', exercise: 'Aufgabe' },
+      exam: 'stichtag',
+      newNotes: { notes: 'Notizen', summary: 'Zusammenfassung' },
+    });
+    expect(vaultWords('en', blank)).toMatchObject({
+      lessonColumns: { script: 'Material', notes: 'Notes', exercise: 'Task' },
+      exam: 'deadline',
+    });
+    const own: Profile = { ...blank, id: 'club', terms: { notes: 'Notat' } };
+    expect(vaultWords('de', own).lessonColumns).toMatchObject({
+      script: 'Material',
+      notes: 'Notat',
+    });
+  });
+
+  it('is only known in vaults that use it', async () => {
+    await useProfile(blank);
+    expect(knownProfiles()).toEqual([blank, study, office]);
+    await useProfile(study);
+    expect(knownProfiles()).toEqual([study, office]);
+    await useProfile(study, [blank]);
+    expect(knownProfiles()).toEqual([study, office, blank]);
+  });
+});
+
 describe('own terms', () => {
   const terms: Readonly<Record<'de' | 'en', ProfileTerms>> = {
     de: {
@@ -164,7 +207,7 @@ describe('own terms', () => {
     const other =
       /^(?:profile\.|study\.(?:box|modeWeak|inLastBox)$|files\.|fileTree\.|about\.project$|corePlugins\.slides$)/;
     await loadLanguage(language);
-    for (const template of PROFILES) {
+    for (const template of Object.values(PROFILE_TEMPLATES)) {
       await useProfile(sites(language, template));
       const left = shown().filter(([key, text]) => !other.test(key) && words.test(text));
       expect(left).toEqual([]);
@@ -238,7 +281,7 @@ describe('own terms', () => {
 
   it('start out as the words that the templates use themselves', async () => {
     for (const language of ['de', 'en'] as const) {
-      for (const template of PROFILES) {
+      for (const template of Object.values(PROFILE_TEMPLATES)) {
         await loadLanguage(language);
         await useProfile(template);
         const { area, meeting, deadline, ...materials } = profileTerms(template, language);

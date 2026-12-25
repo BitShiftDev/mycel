@@ -118,8 +118,8 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   Nur Neues folgt der Oberfläche (`newVaultWords()`).
 - **Ein Profil besteht aus Daten** (`libs/i18n/src/profile.ts`): der Vorlage, aus der die Texte
   kommen, den Wörtern für den Vault (`profile-words.ts`), den Bausteinen (`features`) und dem, was es
-  in Dateinamen und Kalendern erkennt. „Studium“ und „Arbeit“ sind die beiden mitgelieferten
-  Vorlagen. Der Code fragt nach dem Baustein, etwa `currentProfile().features.assignees`, nie nach
+  in Dateinamen und Kalendern erkennt. „Studium“, „Arbeit“ und „Leer“ sind die mitgelieferten
+  Vorlagen; „Leer“ hat eigene Begriffe je Sprache und zeigt immer die neutralen Sätze. Der Code fragt nach dem Baustein, etwa `currentProfile().features.assignees`, nie nach
   einem bestimmten Profil; jeder Baustein muss auch ohne die anderen funktionieren.
 - **Die Vorlage „Arbeit“ tauscht Texte aus**: `de/work.ts` und `en/work.ts` enthalten nur, was anders
   heißt als im Studium, etwa „Projekt“ statt „Fach“. `VaultSession` ruft beim Öffnen eines Vaults
@@ -139,6 +139,14 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   frühere Fassungen; eine frühere Fassung hat dieselbe `id` und die alten `terms`. Wer Wörter im Vault
   liest, fragt `knownProfiles()`, nie nur `currentProfile()`. Muster für Dateinamen und Kalendertitel
   baut `libs/core/src/lessons/own-words.ts`.
+- **Eigene Profile stehen in `.mycel/profile.json`** unter `profiles`, je Kennung mit `name`,
+  `template` und dem, was von der Vorlage abweicht: `terms`, `features`, `recognizesMeetings`.
+  `active` nennt das gewählte, `profile` dessen Vorlage, denn mehr lesen ältere Versionen nicht. Nennt
+  `profile` eine andere Vorlage, hat zuletzt eine ältere Version gewählt, und `active` zählt nicht.
+  Unter `former` stehen frühere Fassungen und gelöschte Profile, die neueste zuletzt; ihre Schlüssel
+  beginnen mit einem Buchstaben, weil JSON reine Zahlen nach vorn sortiert. `profilesFromJson()`
+  (`libs/core/src/config/profiles.ts`) liest und prüft alles, `termProblems()` nur die Begriffe;
+  unbekannte Schlüssel übergehen beide, damit ein Vault auch aus einer neueren Version kommen kann.
 - **Die mitgelieferten Notizvorlagen** stehen in `de/work-templates.ts` und `en/work-templates.ts`
   und laden erst bei Bedarf (`loadWorkTemplates()`). „Protokoll“ und „Projekt“ heißen dabei wie im
   Profil. Kopien unter einem früheren Namen erkennt Mycel an `otherNames`.
