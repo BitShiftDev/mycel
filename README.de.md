@@ -47,7 +47,7 @@ Projekt. Was davon gilt, wählst du beim ersten Start; danach richten sich
 <table>
   <tr>
     <td width="25%" align="center"><b>Reines Markdown</b><br>Die Dateien bleiben deine, in einem Ordner deiner Wahl.</td>
-    <td width="25%" align="center"><b>Plugins weiter nutzen</b><br>Alle 100 meistgeladenen Community-Plugins laden, 84 bestehen den Test auch ohne Internet.</td>
+    <td width="25%" align="center"><b>Plugins weiter nutzen</b><br>Alle 100 meistgeladenen Community-Plugins laden, 88 bestehen den Test auch ohne Internet.</td>
     <td width="25%" align="center"><b>Graph und Canvas eingebaut</b><br>Dazu Bases, PDF, Formeln und Diagramme.</td>
     <td width="25%" align="center"><b>Läuft lokal</b><br>Ohne Konto, ohne Cloud, auch ohne Netz.</td>
   </tr>
@@ -586,11 +586,10 @@ laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb vorher, ob du 
 - **Zwei Sprachen.** Die Oberfläche gibt es auf Deutsch und Englisch. Die Anleitung zum Sync, das
   Changelog, CONTRIBUTING und die Formulare für Fehlermeldungen auf GitHub sind bisher nur deutsch.
 - **Nicht alle Plugins laufen.** Die 100 meistgeladenen Community-Plugins laden alle. Im Testlauf
-  ohne Internet bestehen 84. Weitere 12 scheitern nur daran, dass der Testumgebung etwas fehlt:
-  Internet, ein Zusatzprogramm (Agent Client, Media Extended) oder eine Einrichtung (LiveSync,
-  Homepage). Bei Copilot, Git, TagFolder und Terminal öffnen einzelne Ansichten nicht, wenn der
-  Test sie ohne den Zustand startet, den das Plugin selbst mitgibt. Von Hand geprüft ist das alles
-  noch nicht. „Fehler melden“ nimmt fehlende Funktionen eines Plugins in den Bericht auf.
+  ohne Internet bestehen 88. Die übrigen 12 scheitern nur daran, dass der Testumgebung etwas fehlt:
+  Internet, ein Zusatzprogramm (Agent Client, Media Extended) oder eine Einrichtung (LiveSync). Von
+  Hand geprüft ist das alles noch nicht. „Fehler melden“ nimmt fehlende Funktionen eines Plugins in
+  den Bericht auf.
 - **Bases:** `.base`-Dateien lassen sich lesen, filtern und als Tabelle ansehen. Zellen bearbeiten,
   Karten- und Listenansicht und die Plugin-Schnittstelle für Bases fehlen.
 - **Rechtschreibprüfung:** Sie prüft nur die Schreibweise, keine Grammatik. Chromium markiert
@@ -645,11 +644,12 @@ bitte privat, siehe [SECURITY.md](SECURITY.md).
 
 Mycel misst seine Kompatibilität mit einem automatischen Test über die 100 meistgeladenen
 Community-Plugins: Jedes Plugin startet in einem eigenen Test-Vault, öffnet seine Ansichten und wird
-wieder entladen. Stand Dezember 2026 laden alle 100. Ohne Internet bestehen **84**, 12 weitere
-scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung), 4 an einzelnen Ansichten.
+wieder entladen. Stand Dezember 2026 laden alle 100. Ohne Internet bestehen **88**, die übrigen 12
+scheitern nur an der Testumgebung (Internet, Zusatzprogramm, Einrichtung).
 
 Version 0.1.0 ist die erste nach der Beta. Version 1.0 ist erreicht, wenn 85 % der 100
-meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind.
+meistgeladenen Plugins den Test bestehen und die 20 wichtigsten von Hand geprüft sind. Die erste
+Bedingung ist erfüllt, die zweite noch offen.
 
 Woran gerade gearbeitet wird und was danach kommt, steht in der [Roadmap](ROADMAP.de.md), was sich
 zwischen den Versionen ändert, im [CHANGELOG](CHANGELOG.md).
