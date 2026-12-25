@@ -211,6 +211,54 @@ describe('Ordnerseite', () => {
     }
   });
 
+  describe('mit ausgeblendeten Spalten', () => {
+    const note =
+      '| Termin | Rechnung |\n| --- | --- |\n| 1 | [[Modulhandbuch.pdf]] |\n| 2 | [[Leitfaden.pdf]] |\n';
+    const leitfaden = 'Uni/Pilzkunde/Skripte/Leitfaden.pdf';
+
+    async function openHiding(hidden: Readonly<Record<string, true>>) {
+      const { study } = PROFILE_TEMPLATES;
+      await useProfile({ ...study, id: 'a', columns: { c1: 'Rechnung' }, hidden });
+      const opened = await setup({ ...MODULE, 'Uni/Pilzkunde/Termine.md': note });
+      await opened.open('Uni/Pilzkunde');
+      return opened;
+    }
+    const showMenu = (page: HTMLElement) =>
+      page
+        .querySelector(`[data-path="${leitfaden}"]`)!
+        .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+    afterEach(() => loadLanguage('de'));
+
+    it('führt ihre Dateien unter den weiteren', async () => {
+      const { page, texts, button } = await openHiding({ 'own:c1': true, exercise: true });
+      expect(texts('.mycel-lessons thead th').slice(1)).toEqual([
+        'Skript',
+        'Mitschrift',
+        'Zusammenfassung',
+      ]);
+      expect(texts('.mycel-folder-main section:last-child .mycel-folder-row-name')).toEqual([
+        'Blatt 2',
+        'Leitfaden',
+        'Modulhandbuch',
+      ]);
+      showMenu(page());
+      button('Termin zuordnen').click();
+      expect(button('Als Skript')).toBeDefined();
+      expect(button('Als Rechnung')).toBeUndefined();
+    });
+
+    it('kommt auch ohne eine einzige Spalte aus', async () => {
+      const standard = { script: true, notes: true, summary: true, exercise: true } as const;
+      const { page, texts, button } = await openHiding({ ...standard, 'own:c1': true });
+      expect(texts('.mycel-lessons tbody tr')).toEqual(['1 Hut', '2 Stiel']);
+      expect(texts('.mycel-folder-main section:last-child .mycel-folder-row-name')).toHaveLength(6);
+      showMenu(page());
+      expect(button('In neuem Tab öffnen')).toBeDefined();
+      expect(button('Termin zuordnen')).toBeUndefined();
+    });
+  });
+
   it('zeigt Termine aus dem Kalender und schreibt sie erst auf Wunsch in „Termine“', async () => {
     const inDays = (days: number) => {
       const date = new Date();

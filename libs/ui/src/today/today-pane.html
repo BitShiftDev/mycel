@@ -68,7 +68,7 @@
           >
             {{ t('today.openNotes') }}
           </button>
-        } @else if (card.isToday && card.next.lesson) {
+        } @else if (offersNotes && card.isToday && card.next.lesson) {
           <button
             type="button"
             class="mycel-today-button mod-cta"

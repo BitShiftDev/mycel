@@ -8,7 +8,7 @@ import {
   type LooseDate,
 } from './calendar-dates';
 import type { LessonNote } from './lesson-note';
-import { materialKinds, type ByKind, type MaterialKind } from './material-kinds';
+import { isHiddenKind, materialKinds, type ByKind, type MaterialKind } from './material-kinds';
 import { isMaterialFolder, readMaterialName, topicOf, type MaterialFile } from './material-name';
 
 /** Ein Termin mit seinen Unterlagen. */
@@ -25,6 +25,7 @@ export interface Lesson {
    */
   readonly state: 'past' | 'future' | 'open';
   readonly today: boolean;
+  /** Auch die in ausgeblendeten Spalten; sie stehen zusätzlich in {@link LessonPlan.others}. */
   readonly files: Readonly<ByKind<readonly MaterialFile[]>>;
 }
 
@@ -37,12 +38,12 @@ export interface UnplacedFile {
 export interface LessonPlan {
   readonly lessons: readonly Lesson[];
   readonly unplaced: readonly UnplacedFile[];
-  /** Dateien, die zu keinem Termin gehören, etwa ein Modulhandbuch. */
+  /** Was in keiner sichtbaren Spalte steht, etwa ein Modulhandbuch. */
   readonly others: readonly MaterialFile[];
   /** Pfade, deren Platz in `Termine.md` steht. */
   readonly assigned: ReadonlySet<string>;
   readonly exam: string | null;
-  /** Arten, die der Ordner überhaupt nutzt; nur sie können fehlen. */
+  /** Sichtbare Arten, die der Ordner überhaupt nutzt; nur sie können fehlen. */
   readonly usedKinds: ReadonlySet<MaterialKind>;
   /** Wie viele Unterlagen zu vergangenen Terminen da sein sollten und wie viele fehlen. */
   readonly expected: number;
@@ -147,14 +148,21 @@ export function buildLessonPlan(input: LessonPlanInput): LessonPlan | null {
   for (const { file, kind, date } of undated) {
     const same = date === null ? [] : [...drafts.values()].filter((draft) => draft.date === date);
     if (same.length === 1) (same[0]!.files[kind] ??= []).push(file);
+    else if (isHiddenKind(kind)) others.push(file);
     else unplaced.push({ file, kind });
+  }
+  for (const kind of kinds.filter(isHiddenKind)) {
+    for (const draft of drafts.values()) others.push(...(draft.files[kind] ?? []));
   }
   fillGaps([...drafts.keys()], draftOf);
   addTopics(drafts, input.folderName);
 
   const compareFiles = fileComparer();
   const usedKinds = new Set(
-    kinds.filter((kind) => [...drafts.values()].some((draft) => draft.files[kind]?.length)),
+    kinds.filter(
+      (kind) =>
+        !isHiddenKind(kind) && [...drafts.values()].some((draft) => draft.files[kind]?.length),
+    ),
   );
   const reached = lastPastLesson(drafts, today);
   const lessons = [...drafts]

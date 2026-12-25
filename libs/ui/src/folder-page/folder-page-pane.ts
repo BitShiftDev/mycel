@@ -14,7 +14,6 @@ import { entryLabel, Keymap, Menu, sortedChildren } from '@mycel/api-v2';
 import { isConflictCopy, VaultFile, VaultFolder } from '@mycel/core';
 import {
   isMaterialFolder,
-  materialKinds,
   type CalendarDate,
   type CalendarDates,
   type Lesson,
@@ -22,6 +21,7 @@ import {
   type LessonPlan,
   type MaterialFile,
   type MaterialKind,
+  visibleKinds,
 } from '@mycel/core/lessons';
 import { t } from '@mycel/i18n';
 import { whenAndWhere } from '../calendar/date-text';
@@ -138,7 +138,7 @@ export class FolderPagePane {
   /** Was der Kalender je Ordner sagt; `null`, bis er gelesen ist. */
   private readonly dates = signal<ReadonlyMap<string, CalendarDates> | null>(null);
   /** Wechselt das Profil, lädt der Vault neu, und die Seite entsteht neu. */
-  private readonly kinds = materialKinds();
+  private readonly kinds = visibleKinds();
   protected readonly kindNames = this.kinds.map(kindName);
 
   /** Bei jedem Ordner beginnt die Seite mit seinen Terminen und einer kurzen Liste. */
@@ -424,7 +424,8 @@ export class FolderPagePane {
       icon: 'plus',
       onClick: () => void this.session.workspace()?.showFile(file.path, 'tab'),
     });
-    if (this.plan()) {
+    // Ein Profil kann alle Spalten ausblenden.
+    if (this.plan() && this.kinds.length > 0) {
       menu.addItem({
         title: t('folderPage.assignToSession'),
         icon: 'calendar-days',

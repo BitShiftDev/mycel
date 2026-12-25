@@ -65,6 +65,7 @@ export {
 } from './config/profiles';
 export {
   checkProfile,
+  newColumnKey,
   newProfileKey,
   profileFromFile,
   profileToFile,

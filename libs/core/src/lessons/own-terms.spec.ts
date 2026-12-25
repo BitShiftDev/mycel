@@ -314,6 +314,42 @@ describe('Eigene Spalten', () => {
     await useProfile(work, [billed]);
     expect(plan().others.map(({ path }) => path)).toEqual(['Rechnung 2.pdf', 'Scan.pdf']);
   });
+
+  it('bleiben ausgeblendet lesbar, und ihre Dateien stehen unter den weiteren', async () => {
+    const hidden = { [invoice]: true, exercise: true } as const;
+    await useProfile({ ...billed, hidden });
+    expect(parseLessonNote(table).rows[0]!.links[invoice]).toEqual(['R 1.pdf', 'R 2.pdf']);
+    // Umordnen räumt den Eintrag auch dort heraus.
+    const notes = { number: 1, kind: 'notes' } as const;
+    const moved = assignInLessonNote(table, notes, 'R 2.pdf', isLink('R 2.pdf'));
+    expect(parseLessonNote(moved).rows[0]!.links).toMatchObject({
+      [invoice]: ['R 1.pdf'],
+      notes: ['P 1', 'R 2.pdf'],
+    });
+
+    const note = [
+      '| Termin | Datum | Rechnung | Protokoll |',
+      '| --- | --- | --- | --- |',
+      '| 1 | 2026-09-04 | [[Belege/R 1.pdf]] | [[P 1.md]] |',
+      '| 2 | 2026-09-05 | | |',
+    ].join('\n');
+    const { lessons, others, unplaced, usedKinds, expected, missing } = buildLessonPlan({
+      folderName: 'Rathaus',
+      files: ['Belege/R 1.pdf', 'P 1.md', 'Aufgaben/Blatt 2.pdf', 'Aufgaben/Lose.pdf'].map(file),
+      note: parseLessonNote(note),
+      resolve: (link) => link,
+      today: '2026-11-10',
+    })!;
+    expect(others.map(({ path }) => path)).toEqual([
+      'Aufgaben/Blatt 2.pdf',
+      'Aufgaben/Lose.pdf',
+      'Belege/R 1.pdf',
+    ]);
+    // Zum selben Termin gehören sie weiter, etwa auf der Karte.
+    expect(lessons[0]!.files[invoice]).toHaveLength(1);
+    expect(unplaced).toEqual([]);
+    expect([[...usedKinds], expected, missing]).toEqual([['notes'], 2, 1]);
+  });
 });
 
 describe('Dateinamen mit eigenen Begriffen', () => {

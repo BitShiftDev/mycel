@@ -42,6 +42,11 @@ export interface Profile {
    * jeder Sprache gleich. Der Schlüssel bleibt beim Umbenennen.
    */
   readonly columns?: Readonly<Record<string, string>>;
+  /**
+   * Ausgeblendete Spalten für Unterlagen: die vier unter ihrem Schlüssel aus {@link ProfileTerms},
+   * eigene als `own:` und ihr Schlüssel aus {@link columns}. Gelesen werden sie trotzdem.
+   */
+  readonly hidden?: Readonly<Record<string, true>>;
   /** Wörter der Vorlage für den Vault; `vaultWords()` setzt die eigenen Begriffe ein. */
   readonly words: Readonly<Record<Language, VaultWords>>;
   readonly features: ProfileFeatures;

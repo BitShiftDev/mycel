@@ -1,6 +1,6 @@
 import { formatDate, t } from '@mycel/i18n';
 import type { LessonPlan } from './lesson-plan';
-import type { MaterialKind } from './material-kinds';
+import { isHiddenKind, type MaterialKind } from './material-kinds';
 import {
   isMaterialFolder,
   kindOfName,
@@ -542,7 +542,10 @@ function lessonFor(
   kind: MaterialKind | null,
   number: number | null,
 ): { readonly number: number | null; readonly needsEntry: boolean } {
-  if (kind === null || number === null) return { number: null, needsEntry: false };
+  // In eine ausgeblendete Spalte trägt Mycel nichts ein; der Ordner dafür stimmt trotzdem.
+  if (kind === null || number === null || isHiddenKind(kind)) {
+    return { number: null, needsEntry: false };
+  }
   const folders = inside === '' ? [] : inside.split('/');
   const read = readMaterialName({ ...file, path: '', folders });
   const onDay = read.date === null ? undefined : dates.get(read.date);

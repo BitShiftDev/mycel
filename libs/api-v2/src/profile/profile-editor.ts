@@ -1,4 +1,11 @@
-import { checkProfile, type CheckedProfile, type OwnProfile } from '@mycel/core';
+import {
+  checkProfile,
+  newColumnKey,
+  type CheckedProfile,
+  type OwnProfile,
+  type ProfileProblem,
+} from '@mycel/core';
+import { ownKind, type MaterialKind } from '@mycel/core/lessons';
 import {
   currentLanguage,
   PROFILE_TEMPLATES,
@@ -47,10 +54,22 @@ export interface ProfileEditorOptions {
 
 /** Eine Zeile mit Textfeldern und der Meldung, falls daran etwas nicht geht. */
 interface Field {
-  readonly key: 'name' | keyof ProfileTerms;
+  readonly key: Extract<ProfileProblem['field'], 'name' | keyof ProfileTerms | `columns.${string}`>;
+  /** Welche Spalte die Zeile benennt; nur Unterlagen haben eine. */
+  readonly kind: MaterialKind | null;
   readonly inputEls: readonly HTMLInputElement[];
   readonly descEl: HTMLElement;
   readonly problemEl: HTMLElement;
+}
+
+/** Die Zeile einer eigenen Spalte. */
+interface ColumnRow {
+  /** Schlüssel in `columns`. */
+  readonly key: string;
+  readonly field: Field;
+  readonly row: SettingRow;
+  readonly toggleEl: HTMLElement;
+  readonly removeEl: HTMLElement;
 }
 
 const PAIRS = ['area', 'meeting', 'deadline'] as const;
@@ -64,16 +83,22 @@ const FEATURES = [
 ] as const satisfies readonly (keyof ProfileFeatures)[];
 
 /**
- * Editor eines eigenen Profils: Name, Begriffe, Bausteine und Erkennung. Ein leeres Feld heißt wie
- * in der Vorlage, deren Wort als Platzhalter darin steht. Meldungen erscheinen erst, wenn jemand
- * eine Zeile verlässt oder übernehmen will; beim Tippen in ein halb ausgefülltes Paar störten sie.
+ * Editor eines eigenen Profils: Name, Begriffe, Spalten, Bausteine und Erkennung. Ein leeres Feld
+ * heißt wie in der Vorlage, deren Wort als Platzhalter darin steht. Meldungen erscheinen erst, wenn
+ * jemand eine Zeile verlässt oder übernehmen will; beim Tippen in ein halb ausgefülltes Paar störten
+ * sie.
  */
 export class ProfileEditor {
   readonly containerEl: HTMLElement;
   private readonly texts: TranslateProfileEditor;
-  private readonly fields: Field[] = [];
+  private fields: readonly Field[] = [];
+  private columns: readonly ColumnRow[] = [];
+  /** Wie {@link Profile.hidden}. */
+  private readonly hidden: Set<string>;
+  private readonly addColumnEl: HTMLElement;
+  /** Überschrift nach den Unterlagen; davor kommen neue Spalten. */
+  private readonly featuresEl: HTMLElement;
   private readonly touched = new Set<Field['key']>();
-  private readonly hintEl: HTMLElement;
   private readonly applyEl: HTMLButtonElement;
   private readonly initial: string;
   private features: ProfileFeatures;
@@ -85,6 +110,7 @@ export class ProfileEditor {
     const { name, profile } = draft.unsaved ?? draft.start;
     this.features = profile.features;
     this.recognizesMeetings = profile.recognizesMeetings;
+    this.hidden = new Set(Object.keys(profile.hidden ?? {}));
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'mycel-profile-editor';
     addTitlebar(this.containerEl, {
@@ -100,9 +126,10 @@ export class ProfileEditor {
         label: this.texts('profileEditor.nameLabel'),
       },
     ]);
-    this.addTerms(profile.terms ?? {});
+    this.addColumnEl = this.addTerms(profile.terms ?? {});
 
-    this.addHeading(this.texts('profileEditor.features'), '');
+    this.featuresEl = this.addHeading(this.texts('profileEditor.features'), '').settingEl;
+    for (const [key, column] of Object.entries(profile.columns ?? {})) this.addColumn(key, column);
     for (const key of FEATURES) {
       this.addSwitch(
         this.texts(`profileEditor.${key}`),
@@ -125,13 +152,14 @@ export class ProfileEditor {
 
     const footerEl = document.createElement('div');
     footerEl.className = 'mycel-profile-apply';
-    this.hintEl = document.createElement('span');
-    this.hintEl.className = 'setting-item-description';
-    if (options.reloads)
-      this.hintEl.textContent = this.texts(
+    if (options.reloads) {
+      const hintEl = document.createElement('span');
+      hintEl.className = 'setting-item-description';
+      hintEl.textContent = this.texts(
         draft.isNew ? 'profileEditor.applyNew' : 'profileEditor.apply',
       );
-    footerEl.append(this.hintEl);
+      footerEl.append(hintEl);
+    }
     this.applyEl = addButton(footerEl, {
       text: t('common.apply'),
       onClick: () => void this.apply(),
@@ -160,11 +188,12 @@ export class ProfileEditor {
 
   // --- Aufbau ---
 
-  private addHeading(name: string, desc: string): void {
-    createSettingRow(this.containerEl, { name, desc, heading: true });
+  private addHeading(name: string, desc: string): SettingRow {
+    return createSettingRow(this.containerEl, { name, desc, heading: true });
   }
 
-  private addTerms(terms: Partial<ProfileTerms>): void {
+  /** Zeilen für alle Begriffe; das Ergebnis ist der Knopf für weitere Spalten. */
+  private addTerms(terms: Partial<ProfileTerms>): HTMLElement {
     // Die Zeilen heißen wie in der Vorlage „Leer“: Deren Wörter passen zu jedem Profil.
     const names = profileTerms(PROFILE_TEMPLATES.blank, currentLanguage());
     const { template } = this.options.draft.start.profile;
@@ -187,16 +216,77 @@ export class ProfileEditor {
         ),
       );
     }
-    this.addHeading(
+    const heading = this.addHeading(
       this.texts('profileEditor.materials'),
       this.texts('profileEditor.materialsHint'),
     );
+    const addColumnEl = addButton(heading.controlEl, {
+      text: this.texts('profileEditor.addColumn'),
+      onClick: () => {
+        this.addColumn(newColumnKey(), '').field.inputEls[0]?.focus();
+        this.update();
+      },
+    });
     for (const key of MATERIALS) {
       const label = names[key];
-      this.addField(key, label, '', [
-        { value: terms[key] ?? '', placeholder: defaults[key], label },
-      ]);
+      const input = { value: terms[key] ?? '', placeholder: defaults[key], label };
+      const { row } = this.addField(key, label, '', [input], key);
+      const toggleEl = this.addVisibility(row, key);
+      toggleEl.setAttribute('aria-label', this.texts('profileEditor.showColumn', { name: label }));
     }
+    return addColumnEl;
+  }
+
+  /** Zeile einer eigenen Spalte, unter den übrigen. */
+  private addColumn(key: string, name: string): ColumnRow {
+    const placeholder = this.texts('profileEditor.columnExample');
+    const input = { value: name, placeholder, label: '' };
+    const { field, row } = this.addField(`columns.${key}`, '', '', [input], ownKind(key));
+    this.featuresEl.before(row.settingEl);
+    const removeEl = addButton(row.controlEl, {
+      text: t('common.remove'),
+      onClick: () => this.removeColumn(column),
+    });
+    // Zuletzt, damit alle Schalter untereinander stehen.
+    const toggleEl = this.addVisibility(row, ownKind(key));
+    const column: ColumnRow = { key, field, row, toggleEl, removeEl };
+    this.columns = [...this.columns, column];
+    this.numberColumns();
+    return column;
+  }
+
+  private removeColumn(column: ColumnRow): void {
+    this.columns = this.columns.filter((each) => each !== column);
+    this.fields = this.fields.filter((each) => each !== column.field);
+    this.hidden.delete(ownKind(column.key));
+    this.addColumnEl.focus();
+    column.row.settingEl.remove();
+    this.numberColumns();
+    this.update();
+  }
+
+  /** Eigene Spalten heißen im Editor nach ihrer Stelle; ihr Name ist ja gerade in Arbeit. */
+  private numberColumns(): void {
+    for (const [index, { field, row, toggleEl, removeEl }] of this.columns.entries()) {
+      const name = this.texts('profileEditor.column', { number: index + 1 });
+      row.nameEl.textContent = name;
+      field.inputEls[0]?.setAttribute('aria-label', name);
+      toggleEl.setAttribute('aria-label', this.texts('profileEditor.showColumn', { name }));
+      removeEl.setAttribute('aria-label', this.texts('profileEditor.removeColumn', { name }));
+    }
+  }
+
+  /** Schalter, der eine Spalte zeigt oder ausblendet; seine Beschriftung setzt der Aufrufer. */
+  private addVisibility({ controlEl }: SettingRow, kind: MaterialKind): HTMLElement {
+    return addToggle(controlEl, {
+      value: !this.hidden.has(kind),
+      label: '',
+      onChange: (isShown) => {
+        if (isShown) this.hidden.delete(kind);
+        else this.hidden.add(kind);
+        this.update();
+      },
+    });
   }
 
   private addField(
@@ -204,7 +294,8 @@ export class ProfileEditor {
     name: string,
     desc: string,
     inputs: readonly { value: string; placeholder: string; label: string }[],
-  ): void {
+    kind: MaterialKind | null = null,
+  ): { readonly field: Field; readonly row: SettingRow } {
     const row = createSettingRow(this.containerEl, { name, desc });
     const problemEl = this.addProblem(row, key);
     const inputEls = inputs.map((input) => {
@@ -219,7 +310,9 @@ export class ProfileEditor {
       this.touched.add(key);
       this.update();
     });
-    this.fields.push({ key, inputEls, descEl: row.descEl, problemEl });
+    const field: Field = { key, kind, inputEls, descEl: row.descEl, problemEl };
+    this.fields = [...this.fields, field];
+    return { field, row };
   }
 
   private addProblem({ descEl }: SettingRow, key: string): HTMLElement {
@@ -244,8 +337,9 @@ export class ProfileEditor {
 
   /** Die Eingaben, wie sie dastehen; leere Begriffe fehlen. */
   private values(): OwnProfile {
-    const texts = (key: Field['key']) =>
-      this.fields.find((field) => field.key === key)!.inputEls.map(({ value }) => value.trim());
+    const textsIn = ({ inputEls }: Field) => inputEls.map(({ value }) => value.trim());
+    const texts = (key: Field['key']) => textsIn(this.fields.find((field) => field.key === key)!);
+    const columns = this.columns.map(({ key, field }) => [key, textsIn(field)[0] ?? ''] as const);
     const entries = [...PAIRS, ...MATERIALS].flatMap((key) => {
       const words = texts(key);
       return words.some(Boolean) ? [[key, words.length > 1 ? words : words[0]] as const] : [];
@@ -255,6 +349,9 @@ export class ProfileEditor {
       profile: {
         ...this.options.draft.start.profile,
         terms: Object.fromEntries(entries) as Partial<ProfileTerms>,
+        columns: Object.fromEntries(columns),
+        // Sortiert, damit zweimal Umschalten nicht als Änderung zählt.
+        hidden: Object.fromEntries([...this.hidden].sort().map((kind) => [kind, true as const])),
         features: this.features,
         recognizesMeetings: this.recognizesMeetings,
       },
@@ -264,13 +361,16 @@ export class ProfileEditor {
   /** Prüft alles und zeigt, was in den schon verlassenen Zeilen nicht geht. */
   private update(): CheckedProfile {
     const checked = checkProfile(this.values());
-    for (const { key, inputEls, descEl, problemEl } of this.fields) {
+    for (const { key, kind, inputEls, descEl, problemEl } of this.fields) {
       const problem = this.touched.has(key)
         ? checked.problems.find(({ field }) => field === key)
         : undefined;
       problemEl.textContent = problem?.message ?? '';
       problemEl.hidden = !problem;
       for (const inputEl of inputEls) inputEl.setAttribute('aria-invalid', String(!!problem));
+      if (kind) {
+        descEl.textContent = this.hidden.has(kind) ? this.texts('profileEditor.columnHidden') : '';
+      }
       if (key === 'deadline') {
         const { lessonNote: note, exam: property } = vaultWords(currentLanguage(), checked.profile);
         descEl.textContent = this.texts('profileEditor.deadlineHint', { note, property });
@@ -281,16 +381,11 @@ export class ProfileEditor {
 
   private async apply(): Promise<void> {
     for (const { key } of this.fields) this.touched.add(key);
-    const { problems, ...own } = this.update();
+    const { problems: _, ...own } = this.update();
     const wrong = this.fields.find(({ problemEl }) => !problemEl.hidden);
     if (wrong) {
       const [first, ...others] = wrong.inputEls;
       return (others.find(({ value }) => !value.trim() && first?.value.trim()) ?? first)?.focus();
-    }
-    if (problems.length > 0) {
-      // Eigene Spalten haben hier noch keine Felder; wer sie von Hand einträgt, sieht so den Grund.
-      this.hintEl.textContent = problems.map(({ message }) => message).join(' ');
-      return;
     }
     this.applyEl.disabled = true;
     await this.options.onApply(own);

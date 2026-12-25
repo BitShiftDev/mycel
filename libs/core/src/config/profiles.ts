@@ -40,7 +40,8 @@ export interface ProfileProblem {
     | 'recognizesMeetings'
     | keyof ProfileTerms
     | keyof ProfileFeatures
-    | `columns.${string}`;
+    | `columns.${string}`
+    | `hidden.${string}`;
   readonly message: string;
 }
 
@@ -133,6 +134,11 @@ export function readProfile(id: string, value: unknown): CheckedProfile {
     if (typeof on === 'boolean') features[feature] = on;
     else if (on !== undefined) reject(feature, t('profile.notSwitch'));
   }
+  const hidden: Record<string, true> = {};
+  for (const [kind, isHidden] of entriesOf(json['hidden'])) {
+    if (isHidden === true) hidden[kind] = true;
+    else if (isHidden !== false) reject(`hidden.${kind}`, t('profile.notSwitch'));
+  }
   const recognizes = json['recognizesMeetings'];
   if (recognizes !== undefined && typeof recognizes !== 'boolean') {
     reject('recognizesMeetings', t('profile.notSwitch'));
@@ -142,6 +148,7 @@ export function readProfile(id: string, value: unknown): CheckedProfile {
     id,
     terms,
     ...(columns && { columns }),
+    ...(Object.keys(hidden).length > 0 && { hidden }),
     features: { ...base.features, ...features },
     recognizesMeetings: typeof recognizes === 'boolean' ? recognizes : base.recognizesMeetings,
   };
@@ -205,10 +212,10 @@ export function termProblems(
     const problem = term && (pairProblem(term) ?? (key === 'deadline' && propertyProblem(term[0])));
     if (problem) problems.set(key, problem);
   }
-  // Spalten zuerst: Passt beides nicht zusammen, steht die Meldung am Begriff.
+  // Wie im Editor: Passt beides nicht zusammen, steht die Meldung an der eigenen Spalte darunter.
   const names: (readonly [ProfileProblem['field'], string | undefined])[] = [
-    ...Object.entries(columns).map(([key, name]) => [`columns.${key}`, name] as const),
     ...MATERIALS.map((key) => [key, terms[key]] as const),
+    ...Object.entries(columns).map(([key, name]) => [`columns.${key}`, name] as const),
   ];
   const others = columnsBeside(template, terms);
   for (const [field, word] of names) {

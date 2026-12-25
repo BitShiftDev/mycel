@@ -1,3 +1,4 @@
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { describe, expect, it } from 'vitest';
 import { prepareFiling, type FilingFolder, type FilingModule } from './filing';
 import { parseLessonNote } from './lesson-note';
@@ -106,6 +107,17 @@ describe('prepareFiling', () => {
     expect(found.reasons).toEqual(['„Mykorrhiza“ ist das Thema von Termin 4.']);
     // In einem Wiki-Link ginge der Name nicht, also auch nicht in „Termine“.
     expect(short('Uebungsblatt_Mykorrhiza [neu].pdf')).toBe('Uni/Pilzkunde/Übungen - exercise');
+  });
+
+  it('kennt den Ordner für eine ausgeblendete Spalte, trägt dort aber nichts ein', async () => {
+    const { study } = PROFILE_TEMPLATES;
+    await useProfile({ ...study, id: 'a', hidden: { exercise: true } });
+    try {
+      expect(short('Uebungsblatt_Mykorrhiza.pdf')).toBe('Uni/Pilzkunde/Übungen - exercise');
+      expect(short('Pilzkunde_05_Sporen.pdf')).toBe('Uni/Pilzkunde/Skripte 5 script');
+    } finally {
+      await loadLanguage('de');
+    }
   });
 
   it('nutzt ein Datum nur zusammen mit der Art der Datei', () => {

@@ -274,6 +274,90 @@ test('ein Profil entsteht in den Einstellungen, heißt später anders und lässt
   expect(consoleErrors).toEqual([]);
 });
 
+test('eine eigene Spalte entsteht im Editor, wird gefüllt und wieder ausgeblendet', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  const note = 'Projekte/Rathaus/Termine.md';
+  await writeFiles({
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+    '.mycel/profile.json': JSON.stringify({
+      profile: 'work',
+      active: 'buero',
+      profiles: { buero: { name: 'Büro', template: 'work' } },
+    }),
+    [note]: ['| Termin | Datum |', '| --- | --- |', '| 1 | 04.09.2026 |', ''].join('\n'),
+    'Projekte/Rathaus/Belege/Scan 7.pdf': '',
+    'Projekte/Rathaus/Beleg.pdf': '',
+  });
+  await clickAndChoose(app, window, 'Vault öffnen …');
+  const page = window.locator('.mod-root .mycel-folder-page:visible');
+  const openFolder = async () => {
+    await window.locator('.mod-left-split [data-path="Projekte"]').click();
+    await page.locator('.mycel-folder-card', { hasText: 'Rathaus' }).click();
+    await expect(page.locator('.mycel-lessons')).toBeVisible();
+  };
+  const headers = page.locator('.mycel-lessons thead th');
+  const profile = async () =>
+    (JSON.parse(await read('.mycel/profile.json')) as Stored).profiles!['buero'] as {
+      readonly columns?: Readonly<Record<string, string>>;
+      readonly hidden?: Readonly<Record<string, true>>;
+    };
+
+  await expect(window.locator('.mycel-nav-row.mod-today')).toBeVisible();
+
+  // Anlegen: Ein vergebener Name hält das Übernehmen auf und steht an der Zeile.
+  const settings = await openProfiles(window);
+  const button = (name: string) => settings.getByRole('button', { name, exact: true });
+  const column = settings.getByRole('textbox', { name: 'Eigene Spalte 1' });
+  await button('Profil Büro bearbeiten').click();
+  await button('Spalte hinzufügen').click();
+  await expect(column).toBeFocused();
+  await column.fill('Protokolle');
+  await button('Übernehmen').click();
+  await expect(settings.locator('.setting-item', { hasText: 'Eigene Spalte 1' })).toContainText(
+    '„Protokolle“ passt in „Termine“ schon zu einer anderen Spalte.',
+  );
+  await column.fill('Rechnung');
+  await settings.getByRole('switch', { name: 'Spalte anzeigen: Zusammenfassung' }).click();
+  await button('Übernehmen').click();
+  await expect(settings).toHaveCount(0);
+  const { columns } = await profile();
+  expect(Object.values(columns!)).toEqual(['Rechnung']);
+
+  // Füllen
+  await openFolder();
+  await expect(headers).toHaveText(['Termin', 'Präsentation', 'Protokoll', 'Aufgabe', 'Rechnung']);
+  await page.locator('[data-path="Projekte/Rathaus/Beleg.pdf"]').click({ button: 'right' });
+  await window.getByRole('menuitem', { name: 'Termin zuordnen' }).click();
+  await window.getByRole('menuitem', { name: 'Als Rechnung' }).click();
+  await window.locator('.menu-item', { hasText: /^Termin 1$/ }).click();
+  await expect(page.getByRole('button', { name: 'Rechnung zu Termin 1: PDF' })).toBeVisible();
+  const filled = ['| Termin | Datum | Rechnung |', '| 1 | 04.09.2026 | [[Beleg.pdf]] |'];
+  for (const line of filled) expect(await read(note)).toContain(line);
+  const written = await read(note);
+
+  // Ausblenden: Die Notiz bleibt, und die Datei steht wieder in der Liste.
+  await openProfiles(window);
+  await button('Profil Büro bearbeiten').click();
+  await settings.getByRole('switch', { name: 'Spalte anzeigen: Eigene Spalte 1' }).click();
+  await button('Übernehmen').click();
+  await expect(settings).toHaveCount(0);
+  await openFolder();
+  await expect(headers).toHaveText(['Termin', 'Präsentation', 'Protokoll', 'Aufgabe']);
+  await expect(page.locator('[data-path="Projekte/Rathaus/Beleg.pdf"]')).toBeVisible();
+  expect(await read(note)).toBe(written);
+  const [key] = Object.keys(columns!);
+  expect(await profile()).toEqual({
+    name: 'Büro',
+    template: 'work',
+    columns,
+    hidden: { [`own:${key}`]: true, summary: true },
+  });
+  expect(consoleErrors).toEqual([]);
+});
+
 test('ein neuer Vault beginnt mit einer Vorlage, die auf dem Gerät gesichert ist', async () => {
   const sites = {
     name: 'Baustellen',
