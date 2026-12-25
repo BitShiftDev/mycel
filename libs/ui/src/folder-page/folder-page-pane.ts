@@ -14,7 +14,7 @@ import { entryLabel, Keymap, Menu, sortedChildren } from '@mycel/api-v2';
 import { isConflictCopy, VaultFile, VaultFolder } from '@mycel/core';
 import {
   isMaterialFolder,
-  MATERIAL_KINDS,
+  materialKinds,
   type CalendarDate,
   type CalendarDates,
   type Lesson,
@@ -137,7 +137,9 @@ export class FolderPagePane {
   private readonly notes = signal<LoadedNotes | null>(null);
   /** Was der Kalender je Ordner sagt; `null`, bis er gelesen ist. */
   private readonly dates = signal<ReadonlyMap<string, CalendarDates> | null>(null);
-  protected readonly kindNames = MATERIAL_KINDS.map(kindName);
+  /** Wechselt das Profil, lädt der Vault neu, und die Seite entsteht neu. */
+  private readonly kinds = materialKinds();
+  protected readonly kindNames = this.kinds.map(kindName);
 
   /** Bei jedem Ordner beginnt die Seite mit seinen Terminen und einer kurzen Liste. */
   protected readonly showsFiles = linkedSignal({ source: this.path, computation: () => false });
@@ -249,7 +251,7 @@ export class FolderPagePane {
       lesson,
       when: lesson.date ? dayAndTime(lesson.date, lesson.time, today) : '',
       location: lesson.time?.location ?? '',
-      cells: MATERIAL_KINDS.map((kind) => cellOf(plan, lesson, kind)),
+      cells: this.kinds.map((kind) => cellOf(plan, lesson, kind)),
     }));
   });
 
@@ -471,7 +473,7 @@ export class FolderPagePane {
     if (kind) {
       this.addLessons(menu, plan, file, kind, assign);
     } else {
-      for (const each of MATERIAL_KINDS) {
+      for (const each of this.kinds) {
         const lessons = this.createMenu() ?? new Menu();
         this.addLessons(lessons, plan, file, each, assign);
         menu.addItem({
@@ -507,7 +509,7 @@ export class FolderPagePane {
         title: topic
           ? t('lessons.sessionNamed', { number, topic })
           : t('lessons.session', { number }),
-        checked: files[kind].some(({ path }) => path === file.path),
+        checked: files[kind]?.some(({ path }) => path === file.path) ?? false,
         onClick: () => assign({ number, kind }),
       });
     }
@@ -604,7 +606,7 @@ export class FolderPagePane {
 }
 
 function cellOf(plan: LessonPlan, lesson: Lesson, kind: MaterialKind): Cell {
-  const files = lesson.files[kind];
+  const files = lesson.files[kind] ?? [];
   const name = kindName(kind);
   const isMissing = files.length === 0 && lesson.state === 'past' && plan.usedKinds.has(kind);
   const [first] = files;

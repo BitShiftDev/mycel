@@ -9,13 +9,8 @@ import {
   setLessonDates,
 } from './lesson-note';
 import { buildLessonPlan } from './lesson-plan';
-import {
-  isMaterialFolder,
-  readMaterialName,
-  topicOf,
-  type MaterialFile,
-  type MaterialKind,
-} from './material-name';
+import type { MaterialKind } from './material-kinds';
+import { isMaterialFolder, readMaterialName, topicOf, type MaterialFile } from './material-name';
 import { newNotePlace } from './new-note-name';
 
 afterEach(() => loadLanguage('de'));
@@ -178,6 +173,146 @@ describe('Notiz mit Terminen und eigenen Begriffen', () => {
     const text = assign(assign(setExam(createLessonNote([])), 'notes', 'A'), 'script', 'B');
     expect(text).toContain('frist: 2027-02-11');
     expect(text).toContain('| Bericht | Präsentation |');
+  });
+});
+
+describe('Eigene Spalten', () => {
+  const invoice = 'own:c1' as const;
+  const billed: Profile = { ...work, id: 'baustellen', columns: { c1: 'Rechnung', c2: 'Foto' } };
+  const table = [
+    '---',
+    'frist: 2027-02-11',
+    '---',
+    '# Termine',
+    '',
+    'Text davor',
+    '',
+    '| Termin | Rechnung | Datum | Ort | Protokoll |',
+    '| --- | :-: | --- | --- | --- |',
+    '| 1 | [[R 1.pdf]], [[R 2.pdf\\|zwei]] | 04.09.2026 | A \\| B | [[P 1]] |',
+    '| 2 | offen | | C | |',
+    '',
+    'Text danach',
+  ].join('\n');
+  const isLink = (wanted: string) => (link: string) => link === wanted;
+
+  it('liest „Rechnung“ und schreibt die Tabelle ohne Verlust', async () => {
+    await useProfile(billed);
+    const { rows } = parseLessonNote(table);
+    expect(rows.map(({ links }) => links[invoice])).toEqual([['R 1.pdf', 'R 2.pdf'], []]);
+    expect(rows[0]!.links.notes).toEqual(['P 1']);
+    expect(rows[0]!.links).not.toHaveProperty(['own:c2']);
+
+    const added = assignInLessonNote(
+      table,
+      { number: 2, kind: invoice },
+      'R 3.pdf',
+      isLink('R 3.pdf'),
+    );
+    expect(added).toBe(
+      table
+        .replace('| 2 | offen |', '| 2 | offen, [[R 3.pdf]] |')
+        .replace('| | C | |', '|  | C |  |'),
+    );
+    expect(parseLessonNote(added).rows[1]!.links[invoice]).toEqual(['R 3.pdf']);
+    // Zurücknehmen und in eine andere Spalte legen räumt auch die eigene auf.
+    const removed = assignInLessonNote(added, null, '', isLink('R 3.pdf'));
+    expect(removed).toBe(table.replace('| | C | |', '|  | C |  |'));
+    const moved = assignInLessonNote(
+      added,
+      { number: 1, kind: 'notes' },
+      'R 3.pdf',
+      isLink('R 3.pdf'),
+    );
+    expect(parseLessonNote(moved).rows.map(({ links }) => [links[invoice], links.notes])).toEqual([
+      [
+        ['R 1.pdf', 'R 2.pdf'],
+        ['P 1', 'R 3.pdf'],
+      ],
+      [[], []],
+    ]);
+    expect(setLessonDates(added, { rows: [{ number: 2, date: '2026-09-11' }], exam: null })).toBe(
+      added.replace('[[R 3.pdf]] |  |', '[[R 3.pdf]] | 11.09.2026 |'),
+    );
+  });
+
+  it('legt eine fehlende Spalte mit ihrem Namen an, in jeder Sprache', async () => {
+    for (const language of ['de', 'en'] as const) {
+      await loadLanguage(language);
+      await useProfile(billed);
+      const text = assign(assign(createLessonNote([]), invoice, 'A'), 'own:c2', 'B');
+      expect(text).toContain('| Rechnung | Foto |');
+      expect(parseLessonNote(text).rows[0]!.links).toMatchObject({
+        [invoice]: ['A'],
+        'own:c2': ['B'],
+      });
+    }
+  });
+
+  it('erkennt sie nach dem Umbenennen und in anderen Profilen', async () => {
+    const text = '| Termin | Rechnungen |\n| --- | --- |\n| 1 | [[A]] |\n';
+    const read = () => parseLessonNote(text).rows[0]!.links;
+    await useProfile({ ...billed, columns: { c1: 'Beleg' } }, [billed]);
+    expect(read()).toMatchObject({ [invoice]: ['A'] });
+    expect(assign(text, invoice, 'B')).toContain('| 1 | [[A]], [[B]] |');
+    await useProfile(study, [billed]);
+    expect(read()).toMatchObject({ [invoice]: ['A'] });
+    // Ein anderes Profil hat für denselben Namen einen anderen Schlüssel.
+    await useProfile({ ...sites, id: 'neu', columns: { x: 'Rechnung' } }, [billed]);
+    expect(read()).toMatchObject({ 'own:x': ['A'] });
+    await useProfile(study);
+    expect(Object.keys(read())).toEqual(['script', 'notes', 'summary', 'exercise']);
+  });
+
+  it('geht im Zweifel nach der Bedeutung, die das Wort heute hat', async () => {
+    const text = '| Termin | Rechnung |\n| --- | --- |\n| 1 | [[A]] |\n';
+    await useProfile({ ...work, id: 'baustellen', terms: { notes: 'Rechnung' } }, [billed]);
+    expect(parseLessonNote(text).rows[0]!.links.notes).toEqual(['A']);
+    expect(readMaterialName(file('Rechnung 3.md')).kind).toBe('notes');
+  });
+
+  it('erkennt sie an Dateinamen und Ordnern, solange das Profil sie hat', async () => {
+    await useProfile({ ...billed, columns: { c1: 'Beleg' } }, [billed]);
+    for (const path of ['Beleg 3 Keller.pdf', 'Rechnung 3.pdf', 'Rechnungen/Keller 3.pdf']) {
+      expect(readMaterialName(file(path)), path).toMatchObject({ kind: invoice, number: 3 });
+    }
+    expect(readMaterialName(file('Protokoll 3.md')).kind).toBe('notes');
+    expect(topicOf('Beleg 3 Keller', 'Rathaus')).toBe('Keller');
+    expect(isMaterialFolder('Belege')).toBe(true);
+    for (const path of ['Foto 3.pdf', 'Fotos/3.pdf']) {
+      expect(readMaterialName(file(path)).kind, path).toBeNull();
+    }
+    await useProfile(study, [billed]);
+    expect(readMaterialName(file('Rechnung 3.pdf')).kind).toBeNull();
+    // Eine frühere Fassung ohne brauchbaren Namen sagt nichts.
+    await useProfile(billed, [{ ...billed, columns: { c1: '' } }]);
+    expect(readMaterialName(file('Keller.pdf')).kind).toBeNull();
+  });
+
+  it('ordnet Dateien darin Terminen zu und zählt, was fehlt', async () => {
+    const plan = () =>
+      buildLessonPlan({
+        folderName: 'Rathaus',
+        files: ['Scan.pdf', 'Rechnung 2.pdf', 'Protokoll 1.md'].map(file),
+        note: parseLessonNote(
+          '| Termin | Datum | Rechnung |\n| --- | --- | --- |\n| 1 | 2026-09-04 | [[Scan.pdf]] |\n| 3 | 2026-09-05 | |\n',
+        ),
+        resolve: (link) => link,
+        today: '2026-11-10',
+      })!;
+    await useProfile(billed);
+    const { lessons, usedKinds, missing, others } = plan();
+    expect(lessons.map(({ files }) => files[invoice]?.map(({ path }) => path) ?? [])).toEqual([
+      ['Scan.pdf'],
+      ['Rechnung 2.pdf'],
+      [],
+    ]);
+    expect([...usedKinds]).toEqual(['notes', invoice]);
+    expect(missing).toBe(3);
+    expect(others).toEqual([]);
+    // Ohne die Spalte im Profil verschwindet nichts, die Dateien stehen wieder für sich.
+    await useProfile(work, [billed]);
+    expect(plan().others.map(({ path }) => path)).toEqual(['Rechnung 2.pdf', 'Scan.pdf']);
   });
 });
 

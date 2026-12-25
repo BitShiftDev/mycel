@@ -34,7 +34,13 @@ export interface OwnProfile {
 export interface ProfileProblem {
   /** Schlüssel in der Datei. */
   readonly field:
-    'id' | 'name' | 'template' | 'recognizesMeetings' | keyof ProfileTerms | keyof ProfileFeatures;
+    | 'id'
+    | 'name'
+    | 'template'
+    | 'recognizesMeetings'
+    | keyof ProfileTerms
+    | keyof ProfileFeatures
+    | `columns.${string}`;
   readonly message: string;
 }
 
@@ -117,7 +123,8 @@ export function readProfile(id: string, value: unknown): CheckedProfile {
     }
   }
   const terms = termsFromJson(json['terms']);
-  if (template) problems.push(...termProblems(template, terms));
+  const columns = columnsFromJson(json['columns']);
+  if (template) problems.push(...termProblems(template, terms, columns));
 
   const features: Partial<Record<keyof ProfileFeatures, boolean>> = {};
   const stored = isObject(json['features']) ? json['features'] : {};
@@ -134,6 +141,7 @@ export function readProfile(id: string, value: unknown): CheckedProfile {
     ...base,
     id,
     terms,
+    ...(columns && { columns }),
     features: { ...base.features, ...features },
     recognizesMeetings: typeof recognizes === 'boolean' ? recognizes : base.recognizesMeetings,
   };
@@ -153,12 +161,13 @@ function readFormer(value: unknown): Profile[] {
   if (parseProfileId(id)) return id === template ? [PROFILE_TEMPLATES[template]] : [];
   const all = Object.entries(termsFromJson(value['terms']));
   const terms = Object.fromEntries(all.filter(([, term]) => [term].flat().every(Boolean)));
-  return [{ ...PROFILE_TEMPLATES[template], id, terms }];
+  const columns = columnsFromJson(value['columns']);
+  return [{ ...PROFILE_TEMPLATES[template], id, terms, ...(columns && { columns }) }];
 }
 
 /** Ein Eintrag für `former`; {@link profilesFromJson} liest ihn wieder. */
-export function formerToJson({ id, template, terms }: Profile): Record<string, unknown> {
-  return { profile: id, template, ...(terms ? { terms } : {}) };
+export function formerToJson({ id, template, terms, columns }: Profile): Record<string, unknown> {
+  return { profile: id, template, ...(terms && { terms }), ...(columns && { columns }) };
 }
 
 /** Die Begriffe in der Datei; einer in falscher Form steht als leerer Text da. */
@@ -175,38 +184,47 @@ function termsFromJson(json: unknown): Partial<ProfileTerms> {
   return terms;
 }
 
-/** Prüft eigene Begriffe gegeneinander und gegen die der Vorlage; je Begriff höchstens eine Meldung. */
+/** Die eigenen Spalten in der Datei; `undefined` ohne eine, ein Name in falscher Form ist leer. */
+function columnsFromJson(json: unknown): Profile['columns'] {
+  const columns = entriesOf(json).map(([key, name]) => [key, textOf(name)]);
+  return columns.length > 0 ? Object.fromEntries(columns) : undefined;
+}
+
+/**
+ * Prüft eigene Begriffe und Spalten gegeneinander und gegen die der Vorlage; je Begriff höchstens
+ * eine Meldung.
+ */
 export function termProblems(
   template: ProfileTemplateId,
   terms: Partial<ProfileTerms>,
+  columns: Profile['columns'] = {},
 ): ProfileProblem[] {
-  const problems = new Map<keyof ProfileTerms, string>();
+  const problems = new Map<ProfileProblem['field'], string>();
   for (const key of PAIRS) {
     const term = terms[key];
     const problem = term && (pairProblem(term) ?? (key === 'deadline' && propertyProblem(term[0])));
     if (problem) problems.set(key, problem);
   }
-  const usable = MATERIALS.filter((key) => {
-    const word = terms[key];
-    const problem = word === undefined ? null : wordProblem(word);
-    if (problem) problems.set(key, problem);
-    return word !== undefined && !problem;
-  });
-  usable.forEach((key, index) => {
-    const word = terms[key]!;
-    const others = [
-      ...usable.slice(0, index).map((other) => terms[other]!),
-      ...columnsBeside(template, terms),
-    ];
-    if (others.some((other) => isSameColumn(word, other))) {
-      problems.set(key, t('profile.termTaken', { word, note: newVaultWords().lessonNote }));
+  // Spalten zuerst: Passt beides nicht zusammen, steht die Meldung am Begriff.
+  const names: (readonly [ProfileProblem['field'], string | undefined])[] = [
+    ...Object.entries(columns).map(([key, name]) => [`columns.${key}`, name] as const),
+    ...MATERIALS.map((key) => [key, terms[key]] as const),
+  ];
+  const others = columnsBeside(template, terms);
+  for (const [field, word] of names) {
+    if (word === undefined) continue;
+    const problem = wordProblem(word);
+    if (problem) problems.set(field, problem);
+    else if (others.some((other) => isSameColumn(word, other))) {
+      problems.set(field, t('profile.termTaken', { word, note: newVaultWords().lessonNote }));
     }
-  });
+    if (!problem) others.push(word);
+  }
   return [...problems].map(([field, message]) => ({ field, message }));
 }
 
 /**
- * Spalten, die es neben denen mit eigenem Begriff gibt. In jeder Sprache, denn ein Profil soll nicht
+ * Spalten, die es neben denen mit eigenem Namen gibt. In jeder Sprache, denn ein Profil soll nicht
  * ungültig werden, wenn jemand die Oberfläche umstellt.
  */
 function columnsBeside(template: ProfileTemplateId, terms: Partial<ProfileTerms>): string[] {

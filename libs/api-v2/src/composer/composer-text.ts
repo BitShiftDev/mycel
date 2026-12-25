@@ -1,4 +1,11 @@
-import { isReservedName, parseLinktext, stripHeading, type CachedMetadata } from '@mycel/core';
+import {
+  isReservedName,
+  normalizePath,
+  parseLinktext,
+  stripHeading,
+  type CachedMetadata,
+  type VaultFile,
+} from '@mycel/core';
 import { t } from '@mycel/i18n';
 import { extractMetadata, getFrontMatterInfo, updateFrontMatter } from '@mycel/markdown';
 import { mergeTemplateProperties, prepareTemplate } from '../templates/note-template';
@@ -211,4 +218,14 @@ export function noteNameProblem(name: string): string | null {
   if (found) return t('fileActions.nameForbidden', { character: found });
   const reserved = parts.find(isReservedName);
   return reserved === undefined ? null : t('fileActions.nameReserved', { name: reserved.trim() });
+}
+
+/** Pfad einer neuen Notiz: ohne `/` im Ordner der Ausgangsnotiz, sonst vom Vault-Stamm aus. */
+export function extractedNotePath(name: string, source: VaultFile): string {
+  const trimmed = name.trim().replace(/\.md$/i, '');
+  const problem = noteNameProblem(trimmed);
+  if (problem) throw new Error(problem);
+  const folder = source.parent?.path ?? '/';
+  const base = trimmed.includes('/') || folder === '/' ? trimmed : `${folder}/${trimmed}`;
+  return normalizePath(`${base}.md`);
 }

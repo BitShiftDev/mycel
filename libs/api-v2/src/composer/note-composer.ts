@@ -1,4 +1,4 @@
-import { normalizePath, type MetadataCache, type Vault, type VaultFile } from '@mycel/core';
+import type { MetadataCache, Vault, VaultFile } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import moment from 'moment';
@@ -7,9 +7,9 @@ import { findTemplateFile } from '../templates/templates-settings';
 import type { Workspace } from '../workspace/workspace';
 import {
   applyComposerTemplate,
+  extractedNotePath,
   mergeNoteText,
   movesWithRange,
-  noteNameProblem,
   retargetLinks,
   type Retarget,
 } from './composer-text';
@@ -125,16 +125,6 @@ export interface ExtractOptions {
   readonly settings: NoteComposerSettings;
   /** Datums- und Zeitformat für die Variablen der Vorlage. */
   readonly formats: { readonly dateFormat: string; readonly timeFormat: string };
-}
-
-/** Pfad einer neuen Notiz: ohne `/` im Ordner der Ausgangsnotiz, sonst vom Vault-Stamm aus. */
-export function extractedNotePath(name: string, source: VaultFile): string {
-  const trimmed = name.trim().replace(/\.md$/i, '');
-  const problem = noteNameProblem(trimmed);
-  if (problem) throw new Error(problem);
-  const folder = source.parent?.path ?? '/';
-  const base = trimmed.includes('/') || folder === '/' ? trimmed : `${folder}/${trimmed}`;
-  return normalizePath(`${base}.md`);
 }
 
 /**

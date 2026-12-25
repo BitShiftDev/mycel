@@ -16,26 +16,27 @@ function lostVersion(
   const { own, rejected } = storedProfiles(config);
   const before =
     own.find(({ profile }) => profile.id === id) ?? rejected.find((each) => each.id === id)?.draft;
-  if (!before || !hasOwnTerms(before.profile)) return {};
-  const isSame = JSON.stringify(before.profile.terms) === JSON.stringify(next?.terms);
-  return next && isSame ? {} : { [newProfileKey()]: before.profile };
+  if (!before || !(hasOwnTerms(before.profile) || before.profile.columns)) return {};
+  const words = ({ terms, columns }: Profile) => JSON.stringify([terms, columns]);
+  const isSame = next && words(before.profile) === words(next);
+  return isSame ? {} : { [newProfileKey()]: before.profile };
 }
 
 /**
- * Speichert ein neues oder geändertes Profil und wählt es mit `use` für diesen Vault. `imported` ist
- * der Eintrag aus der Datei, falls das Profil aus einer kommt.
+ * Speichert ein neues oder geändertes Profil und wählt es mit `use` für diesen Vault. `source` ist
+ * der Eintrag, aus dem ein neues entsteht, etwa beim Duplizieren oder aus einer Datei.
  */
 export function saveOwnProfile(
   config: VaultConfig,
   draft: OwnProfile,
   use: boolean,
-  imported?: unknown,
+  source?: unknown,
 ): Promise<void> {
   const { id, template } = draft.profile;
   const profiles = Object.fromEntries(profileEntries(config));
   return config.updatePluginOptions(CONFIG_ID, {
     ...withFormer(config, lostVersion(config, id, draft.profile)),
-    profiles: { ...profiles, [id]: profileToJson(draft, profiles[id] ?? imported) },
+    profiles: { ...profiles, [id]: profileToJson(draft, profiles[id] ?? source) },
     ...(use ? { profile: template, active: id } : {}),
   });
 }

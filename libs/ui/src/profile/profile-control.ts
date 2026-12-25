@@ -78,6 +78,8 @@ export function profileControl(
     current: currentProfile().id,
     stored: () => storedProfiles(config),
     templates: () => device.saved(),
+    entry: entryOf,
+    templateEntry: (id) => device.entries()[id],
     onChange: (listener) => {
       listeners.add(listener);
       const unsubscribe = config.onPluginOptions((id) => {
@@ -93,9 +95,9 @@ export function profileControl(
         await saveVaultProfile(config, id);
         await refresh(config);
       }),
-    save: (profile, isNew, onSaved, imported) =>
+    save: (profile, isNew, onSaved, source) =>
       attempt(async () => {
-        await saveOwnProfile(config, profile, isNew, imported);
+        await saveOwnProfile(config, profile, isNew, source);
         onSaved();
         await refresh(config);
       }),

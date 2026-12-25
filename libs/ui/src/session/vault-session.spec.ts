@@ -264,6 +264,25 @@ describe('Profil', () => {
     expect(vaultProfiles(config, null).current.terms?.notes).toBe('Vermerk');
   });
 
+  it('merkt sich auch bisherige eigene Spalten', async () => {
+    const start = { name: 'Büro', template: 'work', columns: { c1: 'Rechnung' }, views: ['x'] };
+    const { config, stored } = await openWith({ profile: 'work', profiles: { buero: start } });
+    const [{ name, profile }] = storedProfiles(config).own as [OwnProfile];
+    await saveOwnProfile(config, { name: 'Office', profile }, false);
+    expect(await stored()).not.toHaveProperty('former');
+    const columns = { c1: 'Beleg' };
+    await saveOwnProfile(config, { name, profile: { ...profile, columns } }, false);
+    expect(storedProfiles(config).former).toMatchObject([
+      { id: 'buero', columns: { c1: 'Rechnung' } },
+    ]);
+    expect((await stored())['profiles']).toEqual({ buero: { ...start, columns } });
+
+    // Eine Kopie nimmt alles mit, auch was diese Version nicht kennt.
+    const copy = { name: 'Kopie', profile: { ...profile, id: 'kopie' } };
+    await saveOwnProfile(config, copy, true, start);
+    expect((await stored())['profiles']).toMatchObject({ kopie: { ...start, name: 'Kopie' } });
+  });
+
   it('legt ein neues Profil an und wählt es', async () => {
     const { config, stored } = await openWith({ profile: 'study', profiles, neu: 1 });
     const profile = { ...PROFILE_TEMPLATES.blank, id: 'chor', terms: { notes: 'Notat' } };

@@ -1,12 +1,12 @@
 import { knownProfiles, LANGUAGES, newVaultWords, vaultWords } from '@mycel/i18n';
 import { formatDay } from './lesson-note';
 import type { Lesson, LessonPlan } from './lesson-plan';
+import type { MaterialKind } from './material-kinds';
 import {
   isMaterialFolder,
   namePattern,
   readMaterialName,
   type MaterialFile,
-  type MaterialKind,
   type NamePattern,
 } from './material-name';
 

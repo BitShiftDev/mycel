@@ -556,15 +556,18 @@ export {
   SavedWorkspaces,
   type SavedWorkspace,
 } from '@mycel/core';
-export { headingSectionAt, noteNameFromText, noteNameProblem } from './composer/composer-text';
 export {
   extractedNotePath,
-  extractSelection,
-  mergeNotes,
-  type ComposeResult,
-  type ExtractOptions,
-  type ExtractTarget,
-  type NoteComposerHost,
+  headingSectionAt,
+  noteNameFromText,
+  noteNameProblem,
+} from './composer/composer-text';
+export { extractSelection, mergeNotes } from './composer/lazy-note-composer';
+export type {
+  ComposeResult,
+  ExtractOptions,
+  ExtractTarget,
+  NoteComposerHost,
 } from './composer/note-composer';
 export {
   noteComposerSettingsFromJson,

@@ -25,8 +25,11 @@ export interface ProfileDraft {
   readonly isNew: boolean;
   /** Eingaben, die schon einmal verworfen waren; sie stehen statt `start` in den Feldern. */
   readonly unsaved?: OwnProfile;
-  /** Der Eintrag aus der Datei, falls das Profil importiert ist; siehe `ImportedProfile`. */
-  readonly imported?: unknown;
+  /**
+   * Der gespeicherte Eintrag, aus dem ein neues Profil entsteht: beim Duplizieren, aus einer
+   * gesicherten Vorlage oder einer Datei. Was diese Version darin nicht kennt, kommt so mit.
+   */
+  readonly source?: unknown;
 }
 
 export interface ProfileEditorOptions {
@@ -70,6 +73,7 @@ export class ProfileEditor {
   private readonly texts: TranslateProfileEditor;
   private readonly fields: Field[] = [];
   private readonly touched = new Set<Field['key']>();
+  private readonly hintEl: HTMLElement;
   private readonly applyEl: HTMLButtonElement;
   private readonly initial: string;
   private features: ProfileFeatures;
@@ -121,13 +125,13 @@ export class ProfileEditor {
 
     const footerEl = document.createElement('div');
     footerEl.className = 'mycel-profile-apply';
-    const hintEl = document.createElement('span');
-    hintEl.className = 'setting-item-description';
+    this.hintEl = document.createElement('span');
+    this.hintEl.className = 'setting-item-description';
     if (options.reloads)
-      hintEl.textContent = this.texts(
+      this.hintEl.textContent = this.texts(
         draft.isNew ? 'profileEditor.applyNew' : 'profileEditor.apply',
       );
-    footerEl.append(hintEl);
+    footerEl.append(this.hintEl);
     this.applyEl = addButton(footerEl, {
       text: t('common.apply'),
       onClick: () => void this.apply(),
@@ -283,7 +287,11 @@ export class ProfileEditor {
       const [first, ...others] = wrong.inputEls;
       return (others.find(({ value }) => !value.trim() && first?.value.trim()) ?? first)?.focus();
     }
-    if (problems.length > 0) return;
+    if (problems.length > 0) {
+      // Eigene Spalten haben hier noch keine Felder; wer sie von Hand einträgt, sieht so den Grund.
+      this.hintEl.textContent = problems.map(({ message }) => message).join(' ');
+      return;
+    }
     this.applyEl.disabled = true;
     await this.options.onApply(own);
     this.applyEl.disabled = false;
