@@ -67,8 +67,8 @@ export function rankPeople(people: readonly KnownPerson[], query: string): Perso
 }
 
 /**
- * Vorschläge nach `@`, wenn das Profil Zuständige kennt: alle, die schon in Aufgaben stehen oder eine eigene Notiz
- * haben. Ein Tippfehler legte sonst unbemerkt eine zweite Person an.
+ * Vorschläge nach `@`, wenn das Profil Zuständige kennt: alle, die schon in Aufgaben stehen oder
+ * eine eigene Notiz haben. Ein Tippfehler legte sonst unbemerkt eine zweite Person an.
  */
 export class PersonSuggest extends EditorSuggest<PersonItem> {
   override readonly worksInCells = true;

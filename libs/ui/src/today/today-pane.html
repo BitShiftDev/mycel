@@ -23,7 +23,15 @@
           {{ task.file.basename }}
         </small>
       } @else {
-        <span>{{ task.text }}</span>
+        @if (features.assignees) {
+          <span>
+            @for (part of partsOf(task); track $index) {
+              <span [class.mycel-today-person]="part.isPerson">{{ part.text }}</span>
+            }
+          </span>
+        } @else {
+          <span>{{ task.text }}</span>
+        }
         <small>
           @if (task.isStarted) {
             <span class="mycel-task-started">{{ t('openTasks.started') }}</span> ·

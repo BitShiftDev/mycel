@@ -20,7 +20,7 @@ import { FolderPageActions } from '../folder-page/folder-page-actions';
 import { withoutDay, type OpenTask } from '../folder-page/open-tasks';
 import { PeopleFilterSelect } from '../folder-page/people-filter';
 import { projectsIn } from '../folder-page/project-tasks';
-import { textParts } from '../folder-page/task-people';
+import { textParts, type TextPart } from '../folder-page/task-people';
 import { TaskList } from '../folder-page/task-list';
 import { Icon } from '../icons/icon';
 import { collectPlaces, lessonNotesStamp } from '../inbox/filing-places';
@@ -294,6 +294,11 @@ export class TodayPane {
   protected async completeTask(task: OpenTask, box: HTMLInputElement): Promise<void> {
     // Die Aufgabe verschwindet erst, wenn die Notiz geschrieben ist.
     if (!(await this.actions.completeTask(task))) box.checked = false;
+  }
+
+  /** Der Text einer Aufgabe, zerlegt, damit Zuständige hervorstechen. */
+  protected partsOf({ text, people }: OpenTask): TextPart[] {
+    return textParts(text, people);
   }
 
   protected openDailyNote(event: MouseEvent): void {

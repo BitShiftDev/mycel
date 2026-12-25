@@ -467,6 +467,36 @@ describe('Heute', () => {
     });
   });
 
+  it('zeigt Lernplan und Karteikarten auch zusammen mit Zuständigen', async () => {
+    const { study } = PROFILE_TEMPLATES;
+    await useProfile({ ...study, features: { ...study.features, assignees: true } });
+    try {
+      const { show, texts } = await setup({
+        ...MODULE,
+        'Uni/Pilzkunde/Lernplan.md': `- [ ] **${inDays(0)} · 45 min** — Hut wiederholen`,
+        'Uni/Pilzkunde/Karteikarten Hut.md':
+          '> [!question] Was ist ein Hut?\n> > [!success]- Antwort\n> > Der obere Teil.\n',
+        'Uni/Pilzkunde/Gruppe.md': `- [ ] ${inDays(1)} Folien teilen @Ben\n- [ ] Raum buchen @Anna`,
+      });
+      await show();
+      await vi.waitFor(() =>
+        expect(texts('.mycel-study h2')).toEqual(['Heute lernen noch 45 min']),
+      );
+      await vi.waitFor(() =>
+        expect(texts('.mycel-study-cards span')).toEqual(['1 noch nie abgefragt']),
+      );
+      // Die Einheit aus dem Lernplan steht nicht noch einmal als Aufgabe da.
+      await vi.waitFor(() => expect(texts('.mycel-today-person')).toEqual(['@Ben', '@Anna']));
+      expect(texts('.mycel-today-task')).toHaveLength(2);
+      expect(texts('.mycel-people-filter option')).toContain('Ben (1)');
+      // Nach Projekt ordnet ein anderer Baustein, und die Begriffe kommen weiter aus der Vorlage.
+      expect(texts('.mycel-today-project')).toEqual([]);
+      expect(texts('.mycel-today-lesson button')).toContain('Mitschrift beginnen');
+    } finally {
+      await loadLanguage('de');
+    }
+  });
+
   it('nennt an einem freien Tag die nächste Einheit', async () => {
     const { show, texts } = await setup({
       'Uni/IT/Lernplan IT.md': `- [ ] **${inDays(1)} · 120 min** — Termin 02`,
