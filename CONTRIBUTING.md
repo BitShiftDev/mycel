@@ -270,6 +270,12 @@ Node-Zugriff, jeweils mit frischem Profil und Test-Vault im Temp-Ordner. Der Abs
 CodeMirror 5, Node, Internet, externe Dienste, View ohne Zustand …), die Regeln stehen in
 `tools/smoke/causes.mjs`.
 
+Der Test öffnet jede View leer, außer das Plugin gibt ihr selbst immer Daten mit, etwa einem Diff die
+Datei. Diese Daten stehen je Plugin und View in `tools/smoke/view-states.mjs`, mit der Stelle im
+Quelltext des Plugins und der Fassung, in der sie gelesen wurde. Eingetragen wird nur, was das Plugin
+nachweislich selbst übergibt; der Bericht listet jede so geöffnete View unter „Views mit vorgegebenen
+Daten“.
+
 Ob ein Plugin lädt, sagt noch nicht, ob seine Funktionen gehen. Der **Tiefentest** öffnet deshalb
 zusätzlich seine Einstellungen und führt jeden seiner Befehle in einer Notiz mit markiertem Wort
 aus. Der Bericht nennt zu jedem Fehler den Befehl und listet unter „Vermisste Teile der API“, welche

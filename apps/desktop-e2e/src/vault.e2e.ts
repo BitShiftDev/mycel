@@ -12,6 +12,10 @@ test('Renderer öffnet einen Vault über IPC und erfährt von Änderungen', asyn
   const root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-vault-'));
   try {
     await writeFile(path.join(root, 'Notiz.md'), '# Notiz');
+    // Beim Start öffnet die App den zuletzt benutzten Vault. Ist der Test schneller, findet sie dort
+    // schon seinen, öffnet ihn ein zweites Mal, und `Neu.md` fällt in die Lücke, bis der neue Watcher
+    // läuft. Der Knopf erscheint erst, wenn die App mit leerer Liste auf der Startseite bleibt.
+    await expect(window.getByRole('button', { name: 'Vault öffnen …' })).toBeVisible();
 
     const opened = await window.evaluate(async (vaultRoot) => {
       const { ipcRenderer } = (window as unknown as { require: NodeJS.Require }).require(

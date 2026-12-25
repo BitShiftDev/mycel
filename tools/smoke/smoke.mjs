@@ -10,6 +10,7 @@ import path from 'node:path';
 import { makeTempDir, removeTempDir, stopProcessTree, trackProcess } from './cleanup.mjs';
 import { installProbe, muteSystem, openSettingsTab, readProbe, runCommands } from './deep.mjs';
 import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
+import { givenViewState } from './view-states.mjs';
 
 /**
  * Höchstens so viele Meldungen je Plugin. Eine Schleife im Plugin erzeugte im dritten Lauf über
@@ -23,7 +24,12 @@ const PLUGIN_TRUST_KEY = 'mycel.pluginTrust';
 /**
  * @typedef {'laden' | 'notiz' | 'views' | 'einstellungen' | 'befehle' | 'entladen'} SmokePhase
  * @typedef {{ phase: SmokePhase, message: string, command?: string }} SmokeError
- * @typedef {{ type: string, ok: boolean, error?: string }} SmokeView
+ * @typedef {{
+ *   type: string,
+ *   ok: boolean,
+ *   error?: string,
+ *   given?: import('./view-states.mjs').GivenState,
+ * }} SmokeView `given`: Daten, mit denen der Test die View geöffnet hat, statt sie leer zu öffnen
  * @typedef {{
  *   id: string,
  *   name: string,
@@ -227,15 +233,20 @@ async function exerciseNote(window, settleMs) {
  * Öffnet eine View des Plugins in einem neuen Tab und schließt ihn wieder.
  * @param {import('@playwright/test').Page} window
  * @param {string} type
+ * @param {Record<string, unknown> | undefined} state Daten aus `view-states.mjs`, sonst leer
  * @param {number} settleMs
  * @returns {Promise<SmokeView>}
  */
-async function openView(window, type, settleMs) {
-  return window.evaluate(async ([viewType, wait]) => {
+async function openView(window, type, state, settleMs) {
+  return window.evaluate(async ([viewType, viewState, wait]) => {
     const { app } = /** @type {any} */ (window);
     const leaf = app.workspace.getLeaf('tab');
     try {
-      await leaf.setViewState({ type: viewType, active: true });
+      await leaf.setViewState({
+        type: viewType,
+        active: true,
+        ...(viewState ? { state: viewState } : {}),
+      });
       await new Promise((resolve) => setTimeout(resolve, wait));
       const actual = leaf.view?.getViewType?.();
       if (actual !== viewType) {
@@ -251,7 +262,7 @@ async function openView(window, type, settleMs) {
     } finally {
       leaf.detach();
     }
-  }, /** @type {[string, number]} */ ([type, settleMs]));
+  }, /** @type {[string, Record<string, unknown> | undefined, number]} */ ([type, state, settleMs]));
 }
 
 /**
@@ -292,6 +303,8 @@ export async function smokeTestPlugin(pluginDir, options) {
   /** @type {string | undefined} Der Befehl, der gerade läuft (nur im Tiefentest). */
   let command;
   const vaultRoot = await makeTempDir('mycel-smoke-vault-');
+  /** @type {import('./view-states.mjs').VaultFacts} */
+  let vault = { commit: null };
 
   /** @param {Awaited<ReturnType<typeof launchApp>>} session */
   const run = async (session) => {
@@ -322,11 +335,13 @@ export async function smokeTestPlugin(pluginDir, options) {
     for (const type of report.plugin.viewTypes) {
       // Fehler aus `onOpen` landen über den Workspace in der Konsole, nicht bei `setViewState`.
       const before = result.errors.length;
-      const view = await openView(window, type, options.settleMs);
+      const given = givenViewState(manifest.id, type, vault);
+      const view = await openView(window, type, given?.state, options.settleMs);
       const logged = result.errors.slice(before)[0];
-      result.views.push(
-        view.ok && logged ? { type, ok: false, error: logged.message.split('\n')[0] } : view,
-      );
+      result.views.push({
+        ...(view.ok && logged ? { type, ok: false, error: logged.message.split('\n')[0] } : view),
+        ...(given ? { given } : {}),
+      });
     }
 
     if (options.deep) {
@@ -354,7 +369,7 @@ export async function smokeTestPlugin(pluginDir, options) {
   };
 
   try {
-    await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id }, options);
+    vault = await createSmokeVault(vaultRoot, { dir: pluginDir, id: manifest.id }, options);
     if (options.deep) await installProbe(vaultRoot);
     await withApp(
       options,

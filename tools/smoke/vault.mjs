@@ -1,8 +1,10 @@
 // Test-Vault für den Smoke-Test (Bauplan 10, Schritt 2): ein paar Notizen mit dem Markdown-Dialekt
 // aus Bauplan 7, damit Post-Processor, Editor-Erweiterungen und Index der Plugins etwas zu tun
 // haben, und genau ein aktiviertes Plugin.
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { appendFile, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 /** Notizen des Test-Vaults, Vault-relativer Pfad → Inhalt. */
 export const SMOKE_NOTES = {
@@ -49,7 +51,15 @@ status: offen
 Eine Notiz im Ordner mit #smoke.
 `,
   '2026-12-03.md': '# 3. Dezember 2026\n',
+  // Homepage öffnet beim Start ohne weitere Einrichtung diese Notiz und meldet sonst einen Fehler.
+  'Home.md': '# Home\n\nWeiter zu [[Start]].\n',
 };
+
+/**
+ * Plugins, deren Vault ein Git-Repository ist. Nur sie, damit alle anderen denselben schlichten
+ * Vault bekommen.
+ */
+const NEEDS_REPOSITORY = new Set(['obsidian-git']);
 
 /** Wie die Korpus-Analyse: nur Namen ohne Pfadanteile als Ordner (Manifeste kommen aus dem Netz). */
 const SAFE_ID = /^[\w.-]+$/;
@@ -85,6 +95,7 @@ export async function readPluginManifest(pluginDir) {
  * @param {{ dir: string, id: string } | null} plugin
  * @param {{ newDesign?: boolean }} [options] `newDesign` schaltet die neue Oberfläche ein; die Wahl
  *   steht immer fest, sonst läge die Frage nach der neuen Oberfläche über dem Fenster
+ * @returns {Promise<{ commit: string | null }>} Hash des Commits, falls der Vault ein Repository ist
  */
 export async function createSmokeVault(root, plugin, { newDesign = false } = {}) {
   for (const [file, content] of Object.entries(SMOKE_NOTES)) {
@@ -100,7 +111,7 @@ export async function createSmokeVault(root, plugin, { newDesign = false } = {})
   await mkdir(ownDir, { recursive: true });
   const appearance = { mycelDesign: newDesign ? 'mycel' : 'classic' };
   await writeFile(path.join(ownDir, 'appearance.json'), `${JSON.stringify(appearance)}\n`);
-  if (!plugin) return;
+  if (!plugin) return { commit: null };
 
   const target = path.join(configDir, 'plugins', plugin.id);
   await mkdir(target, { recursive: true });
@@ -111,4 +122,35 @@ export async function createSmokeVault(root, plugin, { newDesign = false } = {})
     });
   }
   await writeFile(path.join(configDir, 'community-plugins.json'), JSON.stringify([plugin.id]));
+  return { commit: NEEDS_REPOSITORY.has(plugin.id) ? await createRepository(root) : null };
+}
+
+/**
+ * Macht aus dem Vault ein Repository mit einem Commit und einer danach geänderten Notiz, damit
+ * Verlauf und Diff etwas zu zeigen haben. Die Git-Konfiguration des Rechners bleibt außen vor:
+ * Signaturen, Hooks oder ein anderer Standardbranch sollen das Ergebnis nicht ändern.
+ * @param {string} root
+ * @returns {Promise<string>} Hash des Commits
+ */
+async function createRepository(root) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_')),
+  );
+  /** @param {...string} args */
+  const git = async (...args) => {
+    const { stdout } = await promisify(execFile)('git', args, {
+      cwd: root,
+      // `/dev/null` versteht Git auch unter Windows.
+      env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+    });
+    return stdout.trim();
+  };
+  await git('init', '--quiet', '--initial-branch=main');
+  // Im Repository selbst, damit auch Commits des Plugins im Tiefentest einen Autor haben.
+  await git('config', 'user.name', 'Smoke-Test');
+  await git('config', 'user.email', 'smoke@example.invalid');
+  await git('add', '--', ...Object.keys(SMOKE_NOTES));
+  await git('commit', '--quiet', '--message', 'Notizen anlegen');
+  await appendFile(path.join(root, 'Zweite Notiz.md'), '\nNach dem Commit ergänzt.\n');
+  return git('rev-parse', 'HEAD');
 }

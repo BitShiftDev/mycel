@@ -2,6 +2,7 @@
  * Bauplan 10, Schritt 2: Auswertung des Smoke-Tests und Aufbau des Test-Vaults. Der Lauf mit
  * Electron selbst steckt in `apps/desktop-e2e/src/smoke.e2e.ts`.
  */
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import {
 } from './report.mjs';
 import { installProbe, PROBE_ID } from './deep.mjs';
 import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
+import { givenViewState, VIEW_STATES } from './view-states.mjs';
 
 /** @param {Partial<import('./smoke.mjs').SmokeResult>} overrides */
 function result(overrides = {}) {
@@ -255,6 +257,74 @@ describe('report.json', () => {
   });
 });
 
+describe('Views mit vorgegebenen Daten', () => {
+  const vault = { commit: 'abc123' };
+  const meta = { date: '2026-12-25', apiVersion: '1.16.0', source: 'x' };
+
+  it('kennt nur eingetragene Views, alle anderen öffnen leer', () => {
+    expect(givenViewState('obsidian-git', 'git-read-only-file-view', vault)?.state).toEqual({
+      file: 'Zweite Notiz.md',
+      ref: 'abc123',
+    });
+    expect(givenViewState('obsidian-git', 'git-view', vault)).toBeNull();
+    expect(givenViewState('unbekannt', 'git-read-only-file-view', vault)).toBeNull();
+    expect(givenViewState('constructor', 'name', vault)).toBeNull();
+    expect(givenViewState('copilot', 'toString', vault)).toBeNull();
+  });
+
+  it('gibt nur Daten mit, die JSON übersteht, und nennt Fassung und Fundstelle', () => {
+    for (const [plugin, views] of Object.entries(VIEW_STATES)) {
+      for (const type of Object.keys(views)) {
+        const given = givenViewState(plugin, type, vault);
+        expect(given?.version, `${plugin}: ${type}`).toMatch(/^\d+\.\d+\.\d+$/);
+        expect(given?.source, `${plugin}: ${type}`).not.toBe('');
+        expect(JSON.parse(JSON.stringify(given?.state))).toEqual(given?.state);
+      }
+    }
+  });
+
+  it('beschreibt bei Copilot eine Änderung an der Notiz im Vault', () => {
+    const text = SMOKE_NOTES['Zweite Notiz.md'];
+    const { changes } = /** @type {{ changes: { added: boolean, value: string }[] }} */ (
+      givenViewState('copilot', 'obsidian-copilot-apply-view', vault)?.state
+    );
+    const before = changes.filter((change) => !change.added).map((change) => change.value);
+    expect(before.join('')).toBe(text);
+    const turn = givenViewState('copilot', 'copilot-turn-diff-view', vault)?.state;
+    expect(turn?.['after']).toBe(text);
+    expect(turn?.['before']).not.toBe(text);
+  });
+
+  it('nennt im Bericht jede so geöffnete View und die Plugins, die damit bestehen', () => {
+    const given = { version: '1.0.0', source: '`openDiff`', state: { file: 'a|b.md' } };
+    const summary = summarize(
+      [
+        result({ id: 'git', version: '1.1.0', views: [{ type: 'diff', ok: true, given }] }),
+        result({ id: 'rot', views: [{ type: 'liste', ok: false, error: 'Error: x', given }] }),
+        result({ id: 'leer', views: [{ type: 'leer', ok: true }] }),
+      ],
+      [],
+    );
+    const markdown = renderMarkdown(summary, meta);
+    expect(markdown).toContain('Darunter 1 mit vorgegebenen Daten für einzelne Views: `git`.');
+    expect(markdown).toContain(
+      '| `git` | 1.1.0 | 1.0.0 | `diff` | öffnet | `openDiff` | {"file":"a\\|b.md"} |',
+    );
+    expect(markdown).toContain('| `rot` | ? | 1.0.0 | `liste` | öffnet nicht |');
+    expect(markdown).not.toContain('| `leer` | ? |');
+
+    const json = renderJson(summary, meta);
+    const again = parseReportJson(json);
+    expect(renderMarkdown(summarize(again.results, again.baseline), again.meta)).toBe(markdown);
+  });
+
+  it('erwähnt ohne solche Views keine Nachhilfe', () => {
+    const markdown = renderMarkdown(summarize([result()], []), meta);
+    expect(markdown).not.toContain('mit vorgegebenen Daten für einzelne');
+    expect(markdown).toMatch(/## Views mit vorgegebenen Daten\n\n.+\n\nKeine\.\n/);
+  });
+});
+
 describe('Tiefentest', () => {
   it('nennt den Befehl zu einem Fehler und zählt vermisste Teile der API', () => {
     const summary = summarize(
@@ -344,16 +414,34 @@ describe('Test-Vault', () => {
     expect(await readPluginManifest(plugin)).toMatchObject({ id: 'demo' });
 
     const vault = path.join(/** @type {string} */ (dir), 'vault');
-    await createSmokeVault(vault, { dir: plugin, id: 'demo' });
+    expect(await createSmokeVault(vault, { dir: plugin, id: 'demo' })).toEqual({ commit: null });
+    await expect(readFile(path.join(vault, '.git/HEAD'))).rejects.toThrow();
     const read = (/** @type {string} */ file) => readFile(path.join(vault, file), 'utf8');
     expect(await read('.obsidian/community-plugins.json')).toBe('["demo"]');
     expect(await read('.obsidian/app.json')).toBe('{}\n');
     expect(await read('.obsidian/plugins/demo/main.js')).toBe('// main');
     expect(await read('Start.md')).toBe(SMOKE_NOTES['Start.md']);
+    expect(await read('Home.md')).toContain('# Home');
     await expect(read('.obsidian/plugins/demo/styles.css')).rejects.toThrow();
     expect(JSON.parse(await read('.mycel/appearance.json'))).toEqual({ mycelDesign: 'classic' });
 
     await createSmokeVault(vault, null, { newDesign: true });
     expect(JSON.parse(await read('.mycel/appearance.json'))).toEqual({ mycelDesign: 'mycel' });
+  });
+
+  it('gives Git a repository with one commit and one changed note', async () => {
+    const manifest = JSON.stringify({ id: 'obsidian-git', name: 'Git', version: '1.0.0' });
+    const plugin = await pluginDir({ 'manifest.json': manifest, 'main.js': '' });
+    const vault = path.join(/** @type {string} */ (dir), 'vault');
+    const { commit } = await createSmokeVault(vault, { dir: plugin, id: 'obsidian-git' });
+    /** @param {...string} args */
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+        cwd: vault,
+        encoding: 'utf8',
+      }).trim();
+    expect(git('log', '--format=%H')).toBe(commit);
+    expect(git('diff', '--name-only')).toBe('Zweite Notiz.md');
+    expect(git('show', `${commit}:Zweite Notiz.md`)).toBe(SMOKE_NOTES['Zweite Notiz.md'].trim());
   });
 });
