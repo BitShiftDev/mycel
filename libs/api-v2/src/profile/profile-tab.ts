@@ -1,4 +1,9 @@
-import { newProfileKey, type OwnProfile, type RejectedProfile } from '@mycel/core';
+import {
+  newProfileKey,
+  type ImportedProfile,
+  type OwnProfile,
+  type RejectedProfile,
+} from '@mycel/core';
 import {
   PROFILE_TEMPLATE_IDS,
   PROFILE_TEMPLATES,
@@ -30,15 +35,19 @@ export interface ProfileControl {
   choose(id: string): Promise<void>;
   /**
    * Speichert ein Profil und wählt es, wenn es neu ist. `onSaved` läuft, bevor der Vault dafür neu
-   * lädt und der Dialog schließt.
+   * lädt und der Dialog schließt. `imported` ist der Eintrag aus der Datei, falls es aus einer kommt.
    */
-  save(profile: OwnProfile, isNew: boolean, onSaved: () => void): Promise<void>;
+  save(profile: OwnProfile, isNew: boolean, onSaved: () => void, imported?: unknown): Promise<void>;
   /** Löscht ein Profil und bietet an, das zurückzunehmen. */
   remove(id: string, name: string): Promise<void>;
   /** Sichert ein eigenes Profil als Vorlage für andere Vaults auf diesem Gerät. */
   saveTemplate(id: string, name: string): Promise<void>;
   /** Löscht eine solche Vorlage; wie {@link remove} lässt sich das zurücknehmen. */
   removeTemplate(id: string, name: string): Promise<void>;
+  /** Speichert ein eigenes Profil als Datei; wohin, fragt der Dialog des Systems. */
+  exportFile(id: string, name: string): void;
+  /** Lässt eine solche Datei wählen. Steht darin kein Profil, meldet es das selbst. */
+  importFile(onRead: (imported: ImportedProfile) => void): void;
   /** Sagt, dass ein Entwurf verworfen ist, und bietet an, ihn weiter zu bearbeiten. */
   offerDraft(name: string, resume: () => void): void;
   /** Öffnet den Einstellungsdialog mit diesem Tab. */
@@ -114,6 +123,11 @@ export class ProfileSettingTab implements SettingTabView {
         this.scrollToTop();
       },
     }).setAttribute('data-setting', 'new');
+    addButton(heading.controlEl, {
+      text: this.texts('profileEditor.import'),
+      label: this.texts('profileEditor.importLabel'),
+      onClick: () => control.importFile((imported) => this.openImported(imported)),
+    }).setAttribute('data-setting', 'import');
     for (const each of own) {
       const { id, template } = each.profile;
       const { add } = this.addProfile(id, each.name, this.basedOn(template));
@@ -134,6 +148,12 @@ export class ProfileSettingTab implements SettingTabView {
         this.texts('profileEditor.saveTemplate'),
         this.texts('profileEditor.saveNamed', each),
         () => void control.saveTemplate(id, each.name),
+      );
+      add(
+        'export',
+        this.texts('profileEditor.export'),
+        this.texts('profileEditor.exportNamed', each),
+        () => control.exportFile(id, each.name),
       );
       this.addRemove(add, id, each.name);
     }
@@ -274,15 +294,32 @@ export class ProfileSettingTab implements SettingTabView {
       reloads: draft.isNew || id === this.control.current,
       onBack: () => this.showList(draft.isNew ? 'new' : `edit:${id}`),
       onApply: (profile) =>
-        this.control.save(profile, draft.isNew, () => {
-          this.page = 'list';
-          this.showList(`edit:${id}`);
-        }),
+        this.control.save(
+          profile,
+          draft.isNew,
+          () => {
+            this.page = 'list';
+            this.showList(`edit:${id}`);
+          },
+          draft.imported,
+        ),
     });
     this.page = editor;
     this.containerEl.replaceChildren(editor.containerEl);
     this.scrollToTop();
     editor.focus();
+  }
+
+  /** Zeigt ein Profil aus einer Datei im Editor; es gilt erst mit „Übernehmen“. */
+  private openImported({ name, profile, entry }: ImportedProfile): void {
+    // Der Dialog kann schon zu sein, bis die Datei gelesen ist.
+    if (!this.unsubscribe) return;
+    const { own } = this.control.stored();
+    this.openEditor({
+      start: { name: uniqueName(name, own), profile },
+      isNew: true,
+      imported: entry,
+    });
   }
 
   /** Verlässt den Editor; was darin noch nicht übernommen ist, lässt sich zurückholen. */

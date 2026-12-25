@@ -19,6 +19,13 @@ export const profileEditor: ProfileEditorTexts = {
   savedTemplates: 'Your templates',
   savedTemplatesHint:
     'Saved on this device, for all vaults. Profiles created from them stay when you delete one.',
+  import: 'Import …',
+  importLabel: 'Import profile from file',
+  export: 'Export …',
+  exportNamed: 'Export profile {{name}} as file',
+  fileName: 'Mycel profile {{name}}',
+  importUnknown: '“{{file}}” contains no profile that this version of Mycel can read.',
+  importFailed: 'Could not read the file',
   basedOn: 'Template “{{name}}”',
   backToList: 'Back to profiles',
   editTitle: 'Edit profile',

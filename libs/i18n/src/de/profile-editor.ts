@@ -18,6 +18,14 @@ export const profileEditor = {
   savedTemplates: 'Eigene Vorlagen',
   savedTemplatesHint:
     'Auf diesem Gerät gesichert, für alle Vaults. Profile, die daraus entstanden sind, bleiben beim Löschen.',
+  import: 'Importieren …',
+  importLabel: 'Profil aus Datei importieren',
+  export: 'Exportieren …',
+  exportNamed: 'Profil {{name}} als Datei exportieren',
+  /** Name der Datei, ohne Endung. */
+  fileName: 'Mycel-Profil {{name}}',
+  importUnknown: 'In „{{file}}“ steht kein Profil, das diese Version von Mycel lesen kann.',
+  importFailed: 'Die Datei ließ sich nicht lesen',
   basedOn: 'Vorlage „{{name}}“',
   backToList: 'Zurück zu den Profilen',
   editTitle: 'Profil bearbeiten',

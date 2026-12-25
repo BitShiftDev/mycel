@@ -21,17 +21,21 @@ function lostVersion(
   return next && isSame ? {} : { [newProfileKey()]: before.profile };
 }
 
-/** Speichert ein neues oder geändertes Profil und wählt es mit `use` für diesen Vault. */
+/**
+ * Speichert ein neues oder geändertes Profil und wählt es mit `use` für diesen Vault. `imported` ist
+ * der Eintrag aus der Datei, falls das Profil aus einer kommt.
+ */
 export function saveOwnProfile(
   config: VaultConfig,
   draft: OwnProfile,
   use: boolean,
+  imported?: unknown,
 ): Promise<void> {
   const { id, template } = draft.profile;
   const profiles = Object.fromEntries(profileEntries(config));
   return config.updatePluginOptions(CONFIG_ID, {
     ...withFormer(config, lostVersion(config, id, draft.profile)),
-    profiles: { ...profiles, [id]: profileToJson(draft, profiles[id]) },
+    profiles: { ...profiles, [id]: profileToJson(draft, profiles[id] ?? imported) },
     ...(use ? { profile: template, active: id } : {}),
   });
 }

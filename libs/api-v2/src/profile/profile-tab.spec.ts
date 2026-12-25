@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { profilesFromJson, profileToJson, type OwnProfile } from '@mycel/core';
+import {
+  profileFromFile,
+  profilesFromJson,
+  profileToFile,
+  profileToJson,
+  type ImportedProfile,
+  type OwnProfile,
+} from '@mycel/core';
 import { loadProfileEditorTexts, PROFILE_TEMPLATES } from '@mycel/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileSettingTab, type ProfileControl } from './profile-tab';
@@ -22,6 +29,8 @@ let resume: (() => void) | null;
 let saved: OwnProfile[];
 let templates: OwnProfile[];
 let fails: boolean;
+/** Gibt dem Tab die Datei, die jemand im Dialog gewählt hat. */
+let readFile: ((imported: ImportedProfile) => void) | null;
 
 const control = {
   current: 'sites',
@@ -32,16 +41,22 @@ const control = {
     return () => (changed = null);
   },
   choose: vi.fn(async () => undefined),
-  save: vi.fn(async (own: OwnProfile, _isNew: boolean, onSaved: () => void) => {
-    if (fails) return;
-    saved.push(own);
-    onSaved();
-  }),
+  save: vi.fn(
+    async (own: OwnProfile, _isNew: boolean, onSaved: () => void, _imported?: unknown) => {
+      if (fails) return;
+      saved.push(own);
+      onSaved();
+    },
+  ),
   remove: vi.fn(async () => undefined),
   saveTemplate: vi.fn(async () => undefined),
   removeTemplate: vi.fn(async () => {
     templates = [];
     changed!();
+  }),
+  exportFile: vi.fn(),
+  importFile: vi.fn((onRead: (imported: ImportedProfile) => void) => {
+    readFile = onRead;
   }),
   offerDraft: vi.fn((_name: string, run: () => void) => {
     resume = run;
@@ -53,7 +68,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   profiles = { sites: profileToJson(sites) };
   templates = [];
-  [changed, resume, saved, fails] = [null, null, [], false];
+  [changed, resume, readFile, saved, fails] = [null, null, null, [], false];
   tab = new ProfileSettingTab(
     document.createElement('div'),
     control,
@@ -104,9 +119,11 @@ describe('Liste der Profile', () => {
       'Profil Arbeit verwenden',
       'Profil Leer verwenden',
       'Neues Profil',
+      'Profil aus Datei importieren',
       'Profil Baustellen bearbeiten',
       'Profil Baustellen duplizieren',
       'Profil Baustellen als Vorlage sichern',
+      'Profil Baustellen als Datei exportieren',
       'Profil Baustellen löschen',
     ]);
     expect(text()).toContain('Vorlage „Arbeit“. Wird gerade verwendet');
@@ -114,6 +131,8 @@ describe('Liste der Profile', () => {
     expect(control.choose).toHaveBeenCalledWith('study');
     click('Profil Baustellen als Vorlage sichern');
     expect(control.saveTemplate).toHaveBeenCalledWith('sites', 'Baustellen');
+    click('Profil Baustellen als Datei exportieren');
+    expect(control.exportFile).toHaveBeenCalledWith('sites', 'Baustellen');
     click('Profil Baustellen löschen');
     expect(control.remove).toHaveBeenCalledWith('sites', 'Baustellen');
   });
@@ -126,7 +145,7 @@ describe('Liste der Profile', () => {
     changed!();
     const [first] = tab.containerEl.querySelectorAll('.mycel-profile-rejected li');
     expect(first!.textContent).toBe('notes „/“ ist in Begriffen nicht erlaubt.');
-    expect(labels().slice(4)).toEqual([
+    expect(labels().slice(5)).toEqual([
       'Profil <b>Bau</b> bearbeiten',
       'Profil <b>Bau</b> löschen',
       'Profil Fremd löschen',
@@ -144,7 +163,7 @@ describe('Liste der Profile', () => {
     changed!();
     expect(input('Name des Profils').value).toBe('Baustellen');
     click('Zurück zu den Profilen');
-    expect(labels()).toHaveLength(4);
+    expect(labels()).toHaveLength(5);
     expect(control.offerDraft).not.toHaveBeenCalled();
   });
 });
@@ -172,7 +191,12 @@ describe('Editor für Profile', () => {
       features: { ...blank.features, assignees: true },
       recognizesMeetings: true,
     });
-    expect(control.save).toHaveBeenCalledWith(expect.anything(), true, expect.anything());
+    expect(control.save).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      expect.anything(),
+      undefined,
+    );
     expect(control.offerDraft).not.toHaveBeenCalled();
   });
 
@@ -201,6 +225,32 @@ describe('Editor für Profile', () => {
       'Vorlage Leer auswählen',
     ]);
     expect(labelOf(document.activeElement!)).toBe('Vorlage Studium auswählen');
+  });
+
+  it('zeigt ein Profil aus einer Datei und speichert auch, was es daran nicht kennt', () => {
+    const entry = { ...profileToJson(sites), columns: ['x'] };
+    click('Profil aus Datei importieren');
+    readFile!(profileFromFile(profileToFile(entry))!);
+    expect(document.activeElement).toBe(input('Name des Profils'));
+    // Im Vault gibt es schon eines mit diesem Namen.
+    expect(input('Name des Profils').value).toBe('Baustellen 2');
+    expect(input('Notizen').value).toBe('Bericht');
+    expect(saved).toEqual([]);
+
+    // Auch ein zurückgeholter Entwurf weiß noch, aus welcher Datei er kommt.
+    enter('Name des Profils', 'Bau');
+    click('Zurück zu den Profilen');
+    resume!();
+    click('Übernehmen');
+    expect(saved[0]).toMatchObject({ name: 'Bau', profile: { terms: sites.profile.terms } });
+    expect(control.save).toHaveBeenCalledWith(saved[0], true, expect.anything(), entry);
+  });
+
+  it('öffnet nichts mehr, wenn der Dialog vor dem Lesen der Datei zugeht', () => {
+    click('Profil aus Datei importieren');
+    tab.hide();
+    readFile!(profileFromFile(profileToFile(profileToJson(sites)))!);
+    expect(tab.containerEl.childElementCount).toBe(0);
   });
 
   it('meldet Fehler erst nach dem Verlassen der Zeile und speichert sie nicht', () => {

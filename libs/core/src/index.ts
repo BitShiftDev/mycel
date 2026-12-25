@@ -63,7 +63,14 @@ export {
   type RejectedProfile,
   type StoredProfiles,
 } from './config/profiles';
-export { checkProfile, newProfileKey, profileToJson } from './config/profile-draft';
+export {
+  checkProfile,
+  newProfileKey,
+  profileFromFile,
+  profileToFile,
+  profileToJson,
+  type ImportedProfile,
+} from './config/profile-draft';
 export {
   appearanceFromJson,
   appearanceToJson,

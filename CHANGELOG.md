@@ -18,6 +18,9 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   unter „Neues Profil“ bereit, und ein neuer Vault kann damit beginnen: über die Startseite oder das
   Menü zum Wechseln des Vaults. Der Vault bekommt eine eigene Kopie, die sich nicht mehr ändert, wenn
   du die Vorlage löschst oder neu sicherst.
+- Eigene Profile lassen sich als Datei weitergeben: „Exportieren …“ speichert Begriffe und Bausteine,
+  „Importieren …“ zeigt sie in einem anderen Vault zuerst im Editor. Fehler in der Datei berichtigst
+  du dort, bevor das Profil gilt.
 - Die Startseite bietet beim ersten Start auch „Leer“ und deine gesicherten Vorlagen an.
 - Das Profil wechselst du jetzt im eigenen Tab „Profil“ statt unter „Darstellung“.
 - Aufgeklappte Auswahllisten, etwa in den Einstellungen, sehen aus wie die Menüs und folgen Theme

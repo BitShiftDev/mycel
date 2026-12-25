@@ -140,7 +140,8 @@ Oberfläche mit „Heute“ und dem Umfeld der Notiz; zurück geht es jederzeit 
 
 Beim ersten Start wählst du, wofür du Mycel nutzt. Mit dem Profil **Studium** sieht Mycel aus wie auf
 den Bildern oben. Mit dem Profil **Arbeit** werden aus Fächern Projekte, aus Vorlesungen Besprechungen,
-aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten entfallen.
+aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten entfallen. Passt
+beides nicht, beginnst du mit **Leer** und neutralen Begriffen oder legst ein [eigenes Profil](#eigene-profile) an.
 
 <table>
   <tr>
@@ -178,6 +179,43 @@ aus Mitschriften Protokolle und aus Klausuren Fristen; Lernplan und Karteikarten
 
 Das Profil gilt je Vault und lässt sich unter Einstellungen → Profil jederzeit wechseln. Deine
 Dateien ändert der Wechsel nicht. Nutzt du Mycel schon, bleibt es beim Studium, bis du umstellst.
+
+### Eigene Profile
+
+„Studium“, „Arbeit“ und „Leer“ sind Vorlagen. Unter Einstellungen → Profil machst du daraus eigene
+Profile, etwa „Baustellen“ mit Begehungen und Abnahmen statt Besprechungen und Fristen.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/profil-editor-dunkel.png">
+        <img src="docs/images/profil-editor-hell.png" alt="Editor des Profils „Baustellen“: Name, Begriffe in Einzahl und Mehrzahl wie Baustelle, Begehung und Abnahme, darunter die Unterlagen mit „Bericht“ statt „Protokoll“.">
+      </picture>
+      <p><b>Eigene Begriffe:</b> Leere Felder heißen wie in der Vorlage. „Übernehmen“ prüft die
+      Eingaben und lädt den Vault neu.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/profil-liste-dunkel.png">
+        <img src="docs/images/profil-liste-hell.png" alt="Einstellungen, Tab „Profil“: die Vorlagen Studium, Arbeit und Leer mit dem Knopf „Verwenden“, darunter das eigene Profil „Baustellen“ mit Knöpfen zum Bearbeiten, Duplizieren, Sichern als Vorlage, Exportieren und Löschen.">
+      </picture>
+      <p><b>Mehrere Profile je Vault:</b> wechseln, duplizieren, als Vorlage sichern
+      oder als Datei weitergeben.</p>
+    </td>
+  </tr>
+</table>
+
+- **Bausteine** schaltest du einzeln an und aus: Lernplan und Karteikarten, Zuständige, Aufgaben nach
+  Bereich, alle Termine des Tages und die mitgelieferten Notizvorlagen.
+- **Umbenennen und löschen** ändert keine Notiz. Mycel erkennt weiter, was mit den früheren Begriffen
+  entstanden ist.
+- **Für andere Vaults auf diesem Gerät:** „Als Vorlage sichern“ legt das Profil unter „Neues Profil“
+  bereit. Einen neuen Vault beginnst du damit über „Neuer Vault mit …“ auf der Startseite oder im Menü
+  zum Wechseln des Vaults. Jeder Vault bekommt eine eigene Kopie.
+- **Für andere Geräte und Personen:** „Exportieren …“ speichert das Profil als JSON-Datei mit Namen,
+  Begriffen und Bausteinen, ohne Notizen. „Importieren …“ zeigt es zuerst im Editor; es gilt, sobald
+  du es übernimmst.
 
 ### Schreiben
 
@@ -504,7 +542,7 @@ Beim ersten Start wählst du einen Ordner als Vault oder legst einen neuen an.
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/startseite-erststart-dunkel.png">
-        <img src="docs/images/startseite-erststart-hell.png" alt="Startseite beim ersten Start: Myko, ein kleiner Pixel-Pilz, winkt über dem Namen; darunter zwei große Karten „Vault öffnen …“ und „Neuen Vault anlegen …“, darunter vier Stichpunkte, was Mycel ausmacht.">
+        <img src="docs/images/startseite-erststart-hell.png" alt="Startseite beim ersten Start: Myko, ein kleiner Pixel-Pilz, winkt über dem Namen; darunter die Frage „Wofür nutzt du Mycel?“ mit Studium, Arbeit und Leer, dann zwei große Karten „Vault öffnen …“ und „Neuen Vault anlegen …“, darunter vier Stichpunkte, was Mycel ausmacht.">
       </picture>
       <p><b>Erster Start.</b> Myko winkt. Zwei Karten sagen, was der Klick tut; darunter steht in
       einer Leiste, was Mycel ausmacht.</p>
@@ -529,12 +567,12 @@ den Fokus bekommt. Einträge entfernst du mit einem Klick (oder mit <kbd>Entf</k
 
 ### Was Mycel in deinem Vault schreibt
 
-| Ort                             | Was Mycel dort schreibt                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Notizen und Dateien             | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems. |
-| `.mycel/`                       | Alle eigenen Einstellungen und Zustände (Darstellung, Profil, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen.                                                                                                                                                    |
-| `.obsidian/`                    | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen.                                                                                                                                                                                       |
-| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, die Sprache der Oberfläche, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner.                  |
+| Ort                             | Was Mycel dort schreibt                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notizen und Dateien             | Änderungen im Editor, automatisch 2 Sekunden nach der letzten Eingabe und beim Schließen. Beim Umbenennen und Verschieben passt Mycel Links in anderen Notizen an, solange `alwaysUpdateLinks` in `.obsidian/app.json` nicht `false` ist. Hat ein anderes Programm dieselbe Stelle geändert, legt Mycel dessen Fassung als „Notiz (Konflikt, Gerät, Datum)“ daneben. Gelöscht wird in den Papierkorb des Systems.                |
+| `.mycel/`                       | Alle eigenen Einstellungen und Zustände (Darstellung, Profil, eigene Farbthemes, Tastenkürzel, Layout, Lesezeichen, Arbeitsbereiche, Stand der Karteikarten, Herkunft installierter Plugins). Der Ordner lässt sich löschen, ohne dass Notizen verloren gehen.                                                                                                                                                                   |
+| `.obsidian/`                    | Nur `community-plugins.json`, die `data.json` der Plugins und die Plugin-Ordner, die du in Mycel installierst, aktualisierst oder entfernst. Benutzt du denselben Vault weiter mit Obsidian, behält es seine Einstellungen.                                                                                                                                                                                                      |
+| Profil der App (nicht im Vault) | Snapshots der Dateiwiederherstellung, die Liste der zuletzt geöffneten Vaults, die Sprache der Oberfläche, als Vorlage gesicherte Profile, wann bearbeitete Notizen entstanden sind, das Vertrauen in Plugins je Vault, verschlüsselte Geheimnisse von Plugins, der Stand der Versionsabfrage und die Rechtschreibprüfung samt Wörterbüchern und eigenen Wörtern. Diese Einstellungen gelten für jeden Vault auf diesem Rechner. |
 
 **Mach vor dem ersten Öffnen eines wichtigen Vaults ein Backup** (Ordner kopieren oder in ein
 Versionsverwaltungssystem legen). Das gilt für jede neue Software, die Dateien umschreibt. Plugins

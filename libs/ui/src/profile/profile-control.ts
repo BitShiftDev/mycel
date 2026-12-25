@@ -1,5 +1,5 @@
 import { PROFILE_TAB_ID, showNotice, type NoticeHandle, type ProfileControl } from '@mycel/api-v2';
-import type { VaultConfig } from '@mycel/core';
+import { profileFromFile, profileToFile, type VaultConfig } from '@mycel/core';
 import { currentProfile, t, type TranslateProfileEditor } from '@mycel/i18n';
 import type { CorePluginContext } from '../session/core-plugin';
 import { removeOwnProfile, saveOwnProfile } from '../session/own-profiles';
@@ -27,11 +27,14 @@ export function profileControl(
   // Ein Entwurf gehört zu diesem Vault und seinem Dialog.
   disposables.add(() => draftNotice?.hide());
 
-  const attempt = async (action: () => Promise<void>) => {
+  const attempt = async (
+    action: () => Promise<void>,
+    failure = texts('profileEditor.saveFailed'),
+  ) => {
     try {
       await action();
     } catch (error) {
-      showError(document, texts('profileEditor.saveFailed'), error);
+      showError(document, failure, error);
     }
   };
   /** Lädt den Vault neu, falls jetzt ein anderes Profil gilt als das, mit dem er offen ist. */
@@ -68,6 +71,9 @@ export function profileControl(
       });
     });
 
+  /** Der Eintrag eines Profils in der Datei; ein Sync kann es eben gelöscht haben. */
+  const entryOf = (id: string) => profileEntries(config).find(([key]) => key === id)?.[1];
+
   return {
     current: currentProfile().id,
     stored: () => storedProfiles(config),
@@ -87,9 +93,9 @@ export function profileControl(
         await saveVaultProfile(config, id);
         await refresh(config);
       }),
-    save: (profile, isNew, onSaved) =>
+    save: (profile, isNew, onSaved, imported) =>
       attempt(async () => {
-        await saveOwnProfile(config, profile, isNew);
+        await saveOwnProfile(config, profile, isNew, imported);
         onSaved();
         await refresh(config);
       }),
@@ -103,13 +109,36 @@ export function profileControl(
         });
       }),
     saveTemplate: (id, name) => {
-      const entry = profileEntries(config).find(([key]) => key === id)?.[1];
-      // Ein Sync kann das Profil eben gelöscht haben.
+      const entry = entryOf(id);
       if (entry === undefined) return Promise.resolve();
       return saveTemplate(id, entry, texts('profileEditor.templateSaved', { name }));
     },
     removeTemplate: (id, name) =>
       saveTemplate(id, undefined, texts('profileEditor.templateDeleted', { name })),
+    exportFile: (id, name) => {
+      const entry = entryOf(id);
+      if (entry === undefined) return;
+      const linkEl = document.createElement('a');
+      linkEl.href = `data:application/json;charset=utf-8,${encodeURIComponent(profileToFile(entry))}`;
+      // Zeichen, die in Dateinamen nicht gehen, ersetzt Chromium.
+      linkEl.download = `${texts('profileEditor.fileName', { name })}.json`;
+      linkEl.click();
+    },
+    importFile: (onRead) => {
+      const inputEl = document.createElement('input');
+      inputEl.type = 'file';
+      inputEl.accept = '.json';
+      inputEl.addEventListener('change', () => {
+        const file = inputEl.files?.[0];
+        if (!file) return;
+        void attempt(async () => {
+          const imported = profileFromFile(await file.text());
+          if (imported) onRead(imported);
+          else showNotice(document, texts('profileEditor.importUnknown', { file: file.name }));
+        }, texts('profileEditor.importFailed'));
+      });
+      inputEl.click();
+    },
     offerDraft: (name, resume) => {
       draftNotice?.hide();
       draftNotice = showNotice(document, texts('profileEditor.discarded', { name }), {

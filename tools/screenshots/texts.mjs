@@ -50,6 +50,20 @@ const de = {
   rename: 'Umbenennen',
   renamedNotice: 'umbenannt',
   undo: 'Rückgängig',
+
+  // Eigene Profile
+  profileTab: 'Profil',
+  ownProfile: {
+    name: 'Baustellen',
+    template: 'work',
+    terms: {
+      area: ['Baustelle', 'Baustellen'],
+      meeting: ['Begehung', 'Begehungen'],
+      deadline: ['Abnahme', 'Abnahmen'],
+      notes: 'Bericht',
+    },
+  },
+  editProfile: 'Profil Baustellen bearbeiten',
 };
 
 /** @type {Texts} */
@@ -96,6 +110,20 @@ const en = {
   rename: 'Rename',
   renamedNotice: 'Renamed',
   undo: 'Undo',
+
+  // Eigene Profile
+  profileTab: 'Profile',
+  ownProfile: {
+    name: 'Building sites',
+    template: 'work',
+    terms: {
+      area: ['Site', 'Sites'],
+      meeting: ['Inspection', 'Inspections'],
+      deadline: ['Handover', 'Handovers'],
+      notes: 'Report',
+    },
+  },
+  editProfile: 'Edit profile Building sites',
 };
 
 export const TEXTS = { de, en };

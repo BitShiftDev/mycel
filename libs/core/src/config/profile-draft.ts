@@ -54,6 +54,32 @@ export function profileToJson(
   };
 }
 
+/** Ein Profil aus einer Datei, die jemand weitergegeben hat. */
+export interface ImportedProfile extends OwnProfile {
+  /** Der Eintrag aus der Datei; {@link profileToJson} übernimmt daraus, was diese Version nicht kennt. */
+  readonly entry: unknown;
+}
+
+/** Der Inhalt einer Datei zum Weitergeben: der Eintrag aus `profiles`, wie er dort steht. */
+export const profileToFile = (entry: unknown): string => `${JSON.stringify(entry, null, 2)}\n`;
+
+/**
+ * Liest eine Datei aus {@link profileToFile}; `null`, wenn darin kein Profil mit bekannter Vorlage
+ * steht. Das Profil bekommt eine neue Kennung. Unpassende Begriffe bleiben darin stehen, damit der
+ * Editor sie zeigen kann.
+ */
+export function profileFromFile(text: string): ImportedProfile | null {
+  let entry: unknown;
+  try {
+    entry = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const { name, profile, problems } = readProfile(newProfileKey(), entry);
+  const isLost = problems.some(({ field }) => field === 'id' || field === 'template');
+  return isLost ? null : { name, profile, entry };
+}
+
 /** Ein Abschnitt des Eintrags mit allen abweichenden Werten; ohne solche fehlt er. */
 function section<T extends object>(
   name: string,
