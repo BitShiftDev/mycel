@@ -22,7 +22,9 @@ export interface ProfileControl {
     readonly own: readonly OwnProfile[];
     readonly rejected: readonly RejectedProfile[];
   };
-  /** Meldet, wenn sich {@link stored} geändert hat, auch durch den Sync. */
+  /** Eigene Profile, die auf diesem Gerät als Vorlage gesichert sind. */
+  templates(): readonly OwnProfile[];
+  /** Meldet, wenn sich {@link stored} oder {@link templates} geändert hat, auch durch den Sync. */
   onChange(listener: () => void): () => void;
   /** Wählt eine Vorlage oder ein eigenes Profil und lädt den Vault neu. */
   choose(id: string): Promise<void>;
@@ -33,11 +35,18 @@ export interface ProfileControl {
   save(profile: OwnProfile, isNew: boolean, onSaved: () => void): Promise<void>;
   /** Löscht ein Profil und bietet an, das zurückzunehmen. */
   remove(id: string, name: string): Promise<void>;
+  /** Sichert ein eigenes Profil als Vorlage für andere Vaults auf diesem Gerät. */
+  saveTemplate(id: string, name: string): Promise<void>;
+  /** Löscht eine solche Vorlage; wie {@link remove} lässt sich das zurücknehmen. */
+  removeTemplate(id: string, name: string): Promise<void>;
   /** Sagt, dass ein Entwurf verworfen ist, und bietet an, ihn weiter zu bearbeiten. */
   offerDraft(name: string, resume: () => void): void;
   /** Öffnet den Einstellungsdialog mit diesem Tab. */
   show(): void;
 }
+
+/** Bedienelement der ersten Vorlage auf der Seite „Neues Profil“. */
+const FIRST_TEMPLATE = `template:${PROFILE_TEMPLATE_IDS[0]}`;
 
 const templateName = (id: ProfileTemplateId) => t(`profile.${id}`);
 
@@ -61,6 +70,7 @@ export class ProfileSettingTab implements SettingTabView {
   display(): void {
     this.unsubscribe ??= this.control.onChange(() => {
       if (this.page === 'list') this.showList();
+      else if (this.page === 'templates') this.showTemplates();
     });
     const draft = this.resumed;
     this.resumed = null;
@@ -80,11 +90,7 @@ export class ProfileSettingTab implements SettingTabView {
   private showList(focus?: string): void {
     this.leaveEditor();
     const { containerEl, control } = this;
-    // Neuzeichnen ersetzt die Elemente; der Fokus springt danach zurück aufs gleiche Bedienelement.
-    const { activeElement } = containerEl.ownerDocument;
-    const focused = containerEl.contains(activeElement)
-      ? activeElement?.getAttribute('data-setting')
-      : null;
+    const focused = this.focusedSetting();
     containerEl.replaceChildren();
     const { own, rejected } = control.stored();
 
@@ -103,7 +109,10 @@ export class ProfileSettingTab implements SettingTabView {
     });
     addButton(heading.controlEl, {
       text: this.texts('profileEditor.new'),
-      onClick: () => this.showTemplates(),
+      onClick: () => {
+        this.showTemplates(FIRST_TEMPLATE);
+        this.scrollToTop();
+      },
     }).setAttribute('data-setting', 'new');
     for (const each of own) {
       const { id, template } = each.profile;
@@ -119,6 +128,12 @@ export class ProfileSettingTab implements SettingTabView {
           const name = uniqueName(t('appearance.copyOf', each), own);
           this.openEditor({ start: newProfile(name, each.profile), isNew: true });
         },
+      );
+      add(
+        'save',
+        this.texts('profileEditor.saveTemplate'),
+        this.texts('profileEditor.saveNamed', each),
+        () => void control.saveTemplate(id, each.name),
       );
       this.addRemove(add, id, each.name);
     }
@@ -173,6 +188,17 @@ export class ProfileSettingTab implements SettingTabView {
     });
   }
 
+  /**
+   * Neuzeichnen ersetzt die Elemente; damit springt der Fokus danach zurück aufs gleiche
+   * Bedienelement.
+   */
+  private focusedSetting(): string | null {
+    const { activeElement } = this.containerEl.ownerDocument;
+    return this.containerEl.contains(activeElement)
+      ? (activeElement?.getAttribute('data-setting') ?? null)
+      : null;
+  }
+
   private focus(key: string | null | undefined): void {
     const all = this.containerEl.querySelectorAll<HTMLElement>('[data-setting]');
     if (key) [...all].find((el) => el.getAttribute('data-setting') === key)?.focus();
@@ -181,9 +207,10 @@ export class ProfileSettingTab implements SettingTabView {
   // --- Neues Profil ---
 
   /** Fragt, mit welcher Vorlage das neue Profil beginnt. */
-  private showTemplates(): void {
+  private showTemplates(focus?: string): void {
     this.page = 'templates';
-    const { containerEl } = this;
+    const { containerEl, control } = this;
+    const focused = this.focusedSetting();
     containerEl.replaceChildren();
     addTitlebar(containerEl, {
       title: this.texts('profileEditor.new'),
@@ -195,16 +222,43 @@ export class ProfileSettingTab implements SettingTabView {
       desc: this.texts('profileEditor.templateHint'),
     });
     for (const id of PROFILE_TEMPLATE_IDS) {
-      const name = templateName(id);
-      this.addRow(id, name, t(`profile.${id}Text`)).add(
-        'template',
-        t('common.select'),
-        this.texts('profileEditor.selectNamed', { name }),
-        () => this.openEditor({ start: newProfile('', PROFILE_TEMPLATES[id]), isNew: true }),
+      this.addTemplate(id, templateName(id), t(`profile.${id}Text`), () =>
+        newProfile('', PROFILE_TEMPLATES[id]),
       );
     }
-    this.scrollToTop();
-    this.focus(`template:${PROFILE_TEMPLATE_IDS[0]}`);
+    const saved = control.templates();
+    if (saved.length > 0) {
+      createSettingRow(containerEl, {
+        name: this.texts('profileEditor.savedTemplates'),
+        desc: this.texts('profileEditor.savedTemplatesHint'),
+        heading: true,
+      });
+    }
+    for (const { name, profile } of saved) {
+      const { id, template } = profile;
+      const add = this.addTemplate(id, name, this.basedOn(template), () =>
+        newProfile(uniqueName(name, control.stored().own), profile),
+      );
+      add(
+        'delete',
+        t('common.delete'),
+        this.texts('profileEditor.deleteTemplateNamed', { name }),
+        () => {
+          this.focus(FIRST_TEMPLATE);
+          void control.removeTemplate(id, name);
+        },
+      );
+    }
+    this.focus(focus ?? focused);
+  }
+
+  /** Zeile einer Vorlage, mit der ein neues Profil beginnen kann. */
+  private addTemplate(id: string, name: string, desc: string, start: () => OwnProfile) {
+    const { add } = this.addRow(id, name, desc);
+    add('template', t('common.select'), this.texts('profileEditor.selectNamed', { name }), () =>
+      this.openEditor({ start: start(), isNew: true }),
+    );
+    return add;
   }
 
   // --- Editor ---

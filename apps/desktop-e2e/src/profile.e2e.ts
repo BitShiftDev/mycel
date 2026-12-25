@@ -2,7 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test } from './fixtures';
+import { expect, launchMycel, test } from './fixtures';
 
 function day(offset: number): string {
   const date = new Date();
@@ -43,11 +43,16 @@ async function writeFiles(files: Readonly<Record<string, string>>): Promise<void
   }
 }
 
-async function clickAndChoose(app: ElectronApplication, window: Page, name: string): Promise<void> {
+/** Beantwortet den nächsten Dialog mit dem Ordner in `root`. */
+async function chooseInDialog(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ BrowserWindow, dialog }, vaultRoot) => {
     BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [vaultRoot] })) as never;
   }, root);
+}
+
+async function clickAndChoose(app: ElectronApplication, window: Page, name: string): Promise<void> {
+  await chooseInDialog(app);
   await window.getByRole('button', { name }).click();
 }
 
@@ -206,6 +211,104 @@ test('ein Profil entsteht in den Einstellungen, heißt später anders und lässt
   await deleted.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(today.getByRole('button', { name: 'Vermerk öffnen' })).toBeVisible();
   expect(await stored()).toMatchObject({ profile: 'work', active: id });
+  expect(consoleErrors).toEqual([]);
+});
+
+test('ein neuer Vault beginnt mit einer Vorlage, die auf dem Gerät gesichert ist', async () => {
+  const sites = {
+    name: 'Baustellen',
+    template: 'work',
+    terms: { area: ['Baustelle', 'Baustellen'], notes: 'Bericht' },
+  };
+  await writeFiles({
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+    '.mycel/profile.json': JSON.stringify({
+      profile: 'work',
+      active: 'p1',
+      profiles: { p1: sites },
+    }),
+  });
+  const userDataDir = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-profile-'));
+  /** Frühere Vaults; löschen lassen sie sich erst, wenn die App zu ist. */
+  const vaults: string[] = [];
+  /** Beendet die App und löscht alle Vaults, damit sie danach die Startseite zeigt. */
+  const closeAndClear = async (app: ElectronApplication): Promise<void> => {
+    await app.close();
+    for (const each of [...vaults, root]) await rm(each, { recursive: true, force: true });
+  };
+  /** Legt über `button` einen Vault in einem leeren Ordner an und prüft, womit er beginnt. */
+  const createWith = async (app: ElectronApplication, button: Locator): Promise<void> => {
+    vaults.push(root);
+    root = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-profile-vault-'));
+    await chooseInDialog(app);
+    await button.click();
+    await expect
+      .poll(async () => JSON.parse((await read('.mycel/profile.json')) || '{}') as Stored)
+      .toEqual({ profile: 'work', active: 'p1', profiles: { p1: sites } });
+  };
+
+  let app = await launchMycel(userDataDir);
+  try {
+    let window = await app.firstWindow();
+    await clickAndChoose(app, window, 'Vault öffnen …');
+    await expect(window.locator('.mycel-nav-row.mod-today')).toBeVisible();
+    const settings = await openProfiles(window);
+    await settings.getByRole('button', { name: 'Profil Baustellen als Vorlage sichern' }).click();
+    await expect(window.locator('.notice', { hasText: 'Vorlage für neue Vaults' })).toBeVisible();
+    await settings.getByRole('button', { name: 'Neues Profil' }).click();
+    await expect(settings.getByRole('button', { name: /^Vorlage Baustellen/ })).toHaveCount(2);
+    await window.keyboard.press('Escape');
+
+    // Aus dem offenen Vault, über das Menü zum Wechseln.
+    await window.getByRole('button', { name: 'Vault wechseln' }).click();
+    await createWith(app, window.locator('.menu-item', { hasText: 'mit „Baustellen“' }));
+    await expect(window.locator('.mycel-nav-row.mod-today')).toBeVisible();
+
+    // Auf der Startseite neben der Liste; der letzte Vault geht nicht auf, weil sein Ordner fehlt.
+    await closeAndClear(app);
+    app = await launchMycel(userDataDir);
+    window = await app.firstWindow();
+    await createWith(app, window.getByRole('button', { name: 'Neuer Vault mit „Baustellen“ …' }));
+    await expect(window.locator('.mycel-nav-row.mod-today')).toBeVisible();
+
+    // Ohne Vaults in der Liste steht die Vorlage bei der Frage, wofür man Mycel nutzt.
+    await closeAndClear(app);
+    await rm(path.join(userDataDir, 'vaults.json'));
+    app = await launchMycel(userDataDir);
+    window = await app.firstWindow();
+    await expect(window.getByRole('radio')).toHaveCount(4);
+    await expect(window.getByRole('radio', { name: 'Studium' })).toBeChecked();
+    await window.getByRole('radio', { name: 'Baustellen' }).check();
+    await createWith(app, window.getByRole('button', { name: 'Neuen Vault anlegen …' }));
+  } finally {
+    await closeAndClear(app);
+    await rm(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('„Leer“ auf der Startseite bleibt nach einem Wechsel lesbar', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  await writeFiles({
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+    'Bereiche/Garten/Termine.md': [
+      '| Termin | Datum | Thema | Notizen |',
+      '| --- | --- | --- | --- |',
+      `| 1 | ${day(0)} | Beete | [[Pflanzplan]] |`,
+    ].join('\n'),
+    'Bereiche/Garten/Pflanzplan.md': 'Tomaten',
+  });
+  await window.getByRole('radio', { name: 'Leer' }).check();
+  await clickAndChoose(app, window, 'Vault öffnen …');
+  const today = window.locator('.mod-root .mycel-today');
+  await expect(today.getByRole('button', { name: 'Notizen öffnen' })).toBeVisible();
+
+  const settings = await openProfiles(window);
+  await settings.getByRole('button', { name: 'Profil Studium verwenden' }).click();
+  await expect(settings).toHaveCount(0);
+  await expect(today.getByRole('button', { name: 'Mitschrift öffnen' })).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 

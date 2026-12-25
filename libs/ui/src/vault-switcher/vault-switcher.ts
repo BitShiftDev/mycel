@@ -60,6 +60,13 @@ export class VaultSwitcher {
       icon: 'folder-plus',
       onClick: () => void this.session.create(shell),
     });
+    for (const { name, profile } of this.session.device.saved()) {
+      menu.addItem({
+        title: t('welcome.createNamed', { name }),
+        icon: 'folder-plus',
+        onClick: () => void this.session.create(shell, profile.id),
+      });
+    }
 
     const rect = (anchor ?? workbench.ribbonContainerEl).getBoundingClientRect();
     menu.showAtPosition(

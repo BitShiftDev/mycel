@@ -1,4 +1,4 @@
-import { loadProfileEditorTexts, t } from '@mycel/i18n';
+import { loadProfileEditorTexts, t, type TranslateProfileEditor } from '@mycel/i18n';
 import { LazySettingTab } from '../settings/lazy-setting-tab';
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { ProfileControl } from './profile-tab';
@@ -8,7 +8,7 @@ export const PROFILE_TAB_ID = 'profile';
 /** Tab „Profil“ im Einstellungsdialog; der Inhalt lädt beim ersten Öffnen. */
 export function profileSettingTab(
   document: Document,
-  control: ProfileControl,
+  loadControl: (texts: TranslateProfileEditor) => Promise<ProfileControl>,
 ): SettingTabContribution {
   return new LazySettingTab(document, {
     id: PROFILE_TAB_ID,
@@ -19,7 +19,7 @@ export function profileSettingTab(
         import('./profile-tab'),
         loadProfileEditorTexts(),
       ]);
-      return new ProfileSettingTab(containerEl, control, texts);
+      return new ProfileSettingTab(containerEl, await loadControl(texts), texts);
     },
   });
 }

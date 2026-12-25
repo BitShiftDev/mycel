@@ -14,6 +14,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   weiter und benennt nichts um. Ältere Versionen zeigen statt eines eigenen Profils seine Vorlage.
 - Neben „Studium“ und „Arbeit“ gibt es die Vorlage „Leer“ mit neutralen Begriffen: Bereiche, Treffen
   und Stichtage, ohne Lernplan und Karteikarten.
+- Ein eigenes Profil lässt sich „Als Vorlage sichern“. Es steht dann in allen Vaults auf diesem Gerät
+  unter „Neues Profil“ bereit, und ein neuer Vault kann damit beginnen: über die Startseite oder das
+  Menü zum Wechseln des Vaults. Der Vault bekommt eine eigene Kopie, die sich nicht mehr ändert, wenn
+  du die Vorlage löschst oder neu sicherst.
+- Die Startseite bietet beim ersten Start auch „Leer“ und deine gesicherten Vorlagen an.
 - Das Profil wechselst du jetzt im eigenen Tab „Profil“ statt unter „Darstellung“.
 - Aufgeklappte Auswahllisten, etwa in den Einstellungen, sehen aus wie die Menüs und folgen Theme
   und Farbschema. Bisher zeichnete sie das Betriebssystem in eigenen Farben.

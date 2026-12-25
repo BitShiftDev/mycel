@@ -1,7 +1,8 @@
 import { inputBinding, outputBinding, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DESIGN_CLASS } from '@mycel/api-v2';
-import type { RecentVault } from '@mycel/core';
+import type { OwnProfile, RecentVault } from '@mycel/core';
+import { PROFILE_TEMPLATES } from '@mycel/i18n';
 import { WelcomeScreen } from './welcome-screen';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,7 +11,10 @@ function vault(name: string, daysAgo: number): RecentVault {
   return { path: `/home/timo/Notizen/${name}`, name, openedAt: Date.now() - daysAgo * DAY };
 }
 
-async function setup(initial: RecentVault[] = [], options: { starting?: boolean } = {}) {
+async function setup(
+  initial: RecentVault[] = [],
+  options: { starting?: boolean; saved?: OwnProfile[]; profile?: string } = {},
+) {
   const recent = signal<readonly RecentVault[]>(initial);
   const starting = signal(options.starting ?? false);
   const opening = signal(false);
@@ -24,8 +28,12 @@ async function setup(initial: RecentVault[] = [], options: { starting?: boolean 
       inputBinding('openingPath', openingPath),
       inputBinding('canOpen', () => true),
       inputBinding('homeDir', () => '/home/timo'),
+      inputBinding('savedProfiles', () => options.saved ?? []),
+      inputBinding('profile', () => options.profile ?? null),
       outputBinding('open', () => events.push('open')),
-      outputBinding('create', () => events.push('create')),
+      outputBinding<string | undefined>('create', (profile) =>
+        events.push(['create', profile].filter(Boolean).join(' ')),
+      ),
       outputBinding<string>('openRecent', (path) => events.push(`openRecent ${path}`)),
       outputBinding<string>('forget', (path) => events.push(`forget ${path}`)),
       outputBinding<string>('chooseProfile', (profile) => events.push(`profile ${profile}`)),
@@ -98,6 +106,7 @@ describe('WelcomeScreen', () => {
     expect(choices().map(({ value, checked }) => [value, checked])).toEqual([
       ['study', true],
       ['work', false],
+      ['blank', false],
     ]);
     choices()[1]!.click();
     expect(events).toEqual(['profile work']);
@@ -105,6 +114,51 @@ describe('WelcomeScreen', () => {
     await fixture.whenStable();
     expect(choices()).toEqual([]);
     destroy();
+  });
+
+  describe('with templates saved on this device', () => {
+    const sites: OwnProfile = {
+      name: 'Baustellen',
+      profile: {
+        ...PROFILE_TEMPLATES.work,
+        id: 'sites',
+        terms: { area: ['Baustelle', 'Baustellen'] },
+      },
+    };
+    const checked = (root: HTMLElement) =>
+      root.querySelector<HTMLInputElement>('.mycel-welcome-profiles input:checked')?.value;
+
+    it('offers them after the built-in ones and names their terms', async () => {
+      const { root, events, destroy } = await setup([], { saved: [sites], profile: 'sites' });
+      const last = root.querySelector('.mycel-welcome-profiles label:last-of-type')!;
+      expect(last.querySelector('b')?.textContent).toBe('Baustellen');
+      expect(last.querySelector('small')?.textContent).toBe('Baustellen, Besprechungen, Fristen');
+      expect(checked(root)).toBe('sites');
+      root.querySelectorAll<HTMLButtonElement>('.mycel-welcome-card')[1]!.click();
+      expect(events).toEqual(['create']);
+      destroy();
+    });
+
+    it('falls back to the default when the chosen one is gone', async () => {
+      const { root, destroy } = await setup([], { profile: 'sites' });
+      expect(checked(root)).toBe('study');
+      destroy();
+    });
+
+    it('starts a new vault with one of them next to the list of vaults', async () => {
+      const { root, events, destroy } = await setup([vault('Pilzzucht', 1)], { saved: [sites] });
+      const buttons = [
+        ...root.querySelectorAll<HTMLButtonElement>('.mycel-welcome-actions button'),
+      ];
+      expect(buttons.map(({ textContent }) => textContent?.trim())).toEqual([
+        'Vault öffnen …',
+        'Neuen Vault anlegen …',
+        'Neuer Vault mit „Baustellen“ …',
+      ]);
+      buttons[2]!.click();
+      expect(events).toEqual(['create sites']);
+      destroy();
+    });
   });
 
   it('is the main area of the window and a drag surface', async () => {

@@ -1,5 +1,5 @@
 /**
- * Profile: Auswahl auf der Startseite, Prüfung und Hinweise. Was nur der Tab „Profil“ zeigt, steht in
+ * Profile: Auswahl auf der Startseite und Prüfung. Was nur der Tab „Profil“ zeigt, steht in
  * `profile-editor.ts` und lädt erst mit ihm.
  */
 export const profile = {
@@ -12,7 +12,6 @@ export const profile = {
   blank: 'Leer',
   blankText: 'Bereiche, Treffen, Stichtage',
   later: 'Das lässt sich später für jeden Vault in den Einstellungen ändern.',
-  saveFailed: 'Das Profil ließ sich nicht speichern',
   gone: '„{{id}}“ steht nicht mehr in profile.json.',
   notObject: 'Hier fehlen Name, Vorlage und Begriffe.',
   idTaken: '„{{id}}“ ist für eine Vorlage vergeben.',
@@ -26,7 +25,4 @@ export const profile = {
   termTaken: '„{{word}}“ passt in „{{note}}“ schon zu einer anderen Spalte.',
   propertyTaken: 'Die Eigenschaft „{{property}}“, die daraus entsteht, ist schon vergeben.',
   notSwitch: 'Erlaubt sind nur true und false.',
-  deleted: 'Profil „{{name}}“ gelöscht.',
-  discarded: 'Änderungen an „{{name}}“ nicht übernommen.',
-  resume: 'Weiter bearbeiten',
 } as const;

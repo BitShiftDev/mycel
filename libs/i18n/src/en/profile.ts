@@ -11,7 +11,6 @@ export const profile: TranslationOf<typeof de>['profile'] = {
   blank: 'Blank',
   blankText: 'Areas, meetings, deadlines',
   later: 'You can change this later for each vault in the settings.',
-  saveFailed: 'Could not save the profile',
   gone: '“{{id}}” is no longer in profile.json.',
   notObject: 'Name, template and terms are missing here.',
   idTaken: '“{{id}}” is reserved for a template.',
@@ -25,7 +24,4 @@ export const profile: TranslationOf<typeof de>['profile'] = {
   termTaken: '“{{word}}” already matches another column in “{{note}}”.',
   propertyTaken: 'The property “{{property}}” that this term creates is already in use.',
   notSwitch: 'Only true and false are allowed.',
-  deleted: 'Profile “{{name}}” deleted.',
-  discarded: 'Changes to “{{name}}” not applied.',
-  resume: 'Keep editing',
 };
