@@ -38,9 +38,17 @@ export interface ProfileProblem {
   readonly message: string;
 }
 
+/** Ein Profil samt allem, was daran nicht geht. */
+export interface CheckedProfile extends OwnProfile {
+  readonly problems: readonly ProfileProblem[];
+}
+
 export interface RejectedProfile {
+  readonly id: string;
   /** Der Name, ersatzweise die Kennung. */
   readonly name: string;
+  /** Was sich davon lesen ließ, zum Bearbeiten; `null` ohne brauchbare Kennung oder Vorlage. */
+  readonly draft: OwnProfile | null;
   readonly problems: readonly ProfileProblem[];
 }
 
@@ -55,13 +63,13 @@ export interface StoredProfiles {
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
-const PAIRS = ['area', 'meeting', 'deadline'] as const;
-const MATERIALS = ['script', 'notes', 'summary', 'exercise'] as const;
-const FEATURES = Object.keys(PROFILE_TEMPLATES.study.features) as (keyof ProfileFeatures)[];
+export const PAIRS = ['area', 'meeting', 'deadline'] as const;
+export const MATERIALS = ['script', 'notes', 'summary', 'exercise'] as const;
+export const FEATURES = Object.keys(PROFILE_TEMPLATES.study.features) as (keyof ProfileFeatures)[];
 /** In Dateinamen oder Links nicht erlaubt; „|“ trennt auch die Spalten in „Termine“. */
 const FORBIDDEN = /[\u0000-\u001f\\/:*?"<>|#^[\]]/;
 
-function isObject(value: unknown): value is JsonObject {
+export function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -73,8 +81,11 @@ export function profilesFromJson(json: JsonObject): StoredProfiles {
   const rejected: RejectedProfile[] = [];
   for (const [id, value] of entriesOf(json['profiles'])) {
     const { problems, ...read } = readProfile(id, value);
-    if (problems.length > 0) rejected.push({ name: read.name || id, problems });
-    else own.push(read);
+    if (problems.length === 0) own.push(read);
+    else {
+      const isLost = problems.some(({ field }) => field === 'id' || field === 'template');
+      rejected.push({ id, name: read.name || id, draft: isLost ? null : read, problems });
+    }
   }
   // Neue Fassungen kommen hinten in die Datei.
   const former = entriesOf(json['former'])
@@ -83,14 +94,11 @@ export function profilesFromJson(json: JsonObject): StoredProfiles {
   return { own, rejected, former };
 }
 
-function entriesOf(value: unknown): [string, unknown][] {
+export function entriesOf(value: unknown): [string, unknown][] {
   return isObject(value) ? Object.entries(value) : [];
 }
 
-function readProfile(
-  id: string,
-  value: unknown,
-): OwnProfile & { readonly problems: readonly ProfileProblem[] } {
+export function readProfile(id: string, value: unknown): CheckedProfile {
   const json = isObject(value) ? value : {};
   const name = textOf(json['name']);
   const template = parseProfileId(json['template']);

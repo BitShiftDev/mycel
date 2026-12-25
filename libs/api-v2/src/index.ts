@@ -353,7 +353,8 @@ export {
   type SystemShell,
 } from './workbench/workbench';
 export type { LanguageControl } from './appearance/language-row';
-export type { ProfileControl } from './appearance/profile-row';
+export { PROFILE_TAB_ID, profileSettingTab } from './profile/lazy-profile-tab';
+export type { ProfileControl } from './profile/profile-tab';
 export {
   createMascot,
   MASCOT_CLASS,

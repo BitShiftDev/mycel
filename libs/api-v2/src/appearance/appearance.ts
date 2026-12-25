@@ -71,8 +71,8 @@ interface LoadedCss {
 }
 
 /** `Name`, sonst `Name 2`, `Name 3` …, damit sich Themes in der Liste unterscheiden. */
-function uniqueName(name: string, taken: readonly ColorTheme[]): string {
-  const names = new Set(taken.map((theme) => theme.name));
+export function uniqueName(name: string, taken: readonly { readonly name: string }[]): string {
+  const names = new Set(taken.map((each) => each.name));
   let candidate = name;
   for (let n = 2; names.has(candidate); n += 1) candidate = `${name} ${n}`;
   return candidate;

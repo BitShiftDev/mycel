@@ -4,7 +4,6 @@ import { LazySettingTab } from '../settings/lazy-setting-tab';
 import type { SettingTabContribution } from '../workbench/workbench';
 import type { Appearance } from './appearance';
 import type { LanguageControl } from './language-row';
-import type { ProfileControl } from './profile-row';
 
 export const APPEARANCE_TAB_ID = 'appearance';
 
@@ -17,7 +16,6 @@ export interface AppearanceTabOptions {
   readonly offerUndo?: (message: string, undo: () => Promise<void>) => void;
   /** Sprachwahl; fehlt etwa im Browser. */
   readonly language?: LanguageControl | null;
-  readonly profile?: ProfileControl;
 }
 
 /** Tab „Darstellung“ im Einstellungsdialog; der Inhalt lädt beim ersten Öffnen. */
@@ -31,10 +29,9 @@ export function appearanceSettingTab(
     name: t('appearance.title'),
     className: 'mycel-appearance-settings',
     load: async (containerEl) => {
-      const [{ AppearanceSettingTab }, { LanguageRow }, { ProfileRow }] = await Promise.all([
+      const [{ AppearanceSettingTab }, { LanguageRow }] = await Promise.all([
         import('./appearance-tab'),
         import('./language-row'),
-        import('./profile-row'),
       ]);
       return new AppearanceSettingTab(
         containerEl,
@@ -43,7 +40,6 @@ export function appearanceSettingTab(
         options.mascot,
         options.offerUndo,
         options.language ? new LanguageRow(options.language) : null,
-        options.profile ? new ProfileRow(options.profile) : null,
       );
     },
   });

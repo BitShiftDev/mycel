@@ -57,11 +57,13 @@ export {
   formerToJson,
   profilesFromJson,
   termProblems,
+  type CheckedProfile,
   type OwnProfile,
   type ProfileProblem,
   type RejectedProfile,
   type StoredProfiles,
 } from './config/profiles';
+export { checkProfile, newProfileKey, profileToJson } from './config/profile-draft';
 export {
   appearanceFromJson,
   appearanceToJson,

@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { currentProfile, knownProfiles, loadLanguage, t } from '@mycel/i18n';
+import { currentProfile, knownProfiles, loadLanguage, PROFILE_TEMPLATES, t } from '@mycel/i18n';
 import type { MarkdownView, Workspace } from '@mycel/api-v2';
 import {
   MemoryVaultAdapter,
   type CloseReport,
   type MetadataParser,
+  type OwnProfile,
   type RecentVault,
   VAULT_CHANNELS,
   type VaultAdapter,
@@ -16,7 +17,8 @@ import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin'
 import { CORE_PLUGINS, type CorePlugin } from './core-plugin';
 import { METADATA_PARSER } from './metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
-import { saveVaultProfile } from './vault-profile';
+import { removeOwnProfile, saveOwnProfile } from './own-profiles';
+import { saveVaultProfile, storedProfiles, vaultProfiles } from './vault-profile';
 import { LAYOUT_FILE, VaultSession } from './vault-session';
 
 /** Findet nur `[[Ziel]]`; die echte Grammatik liegt außerhalb von `libs/ui` (Schichtgrenzen). */
@@ -200,6 +202,75 @@ describe('Profil', () => {
     expect(await stored()).toEqual({ profile: 'study', profiles, neu: 1 });
     await expect(saveVaultProfile(config, 'weg')).rejects.toThrow('weg');
     expect(await stored()).toEqual({ profile: 'study', profiles, neu: 1 });
+  });
+
+  it('merkt sich beim Ändern die bisherigen Begriffe, jede Fassung einmal', async () => {
+    const { config, stored } = await openWith({ profile: 'work', active: 'baustellen', profiles });
+    const read = () => storedProfiles(config);
+    const [{ profile }] = read().own as [OwnProfile, OwnProfile];
+    const rename = (notes: string, name = 'Baustellen') =>
+      saveOwnProfile(
+        config,
+        { name, profile: { ...profile, terms: { ...profile.terms, notes } } },
+        false,
+      );
+    await rename('Bericht', 'Bau');
+    expect(await stored()).not.toHaveProperty('former');
+    await rename('Vermerk');
+    await rename('Bericht');
+    await rename('Vermerk');
+    expect(read().former.map(({ id, terms }) => [id, terms?.notes])).toEqual([
+      ['baustellen', 'Bericht'],
+      ['baustellen', 'Vermerk'],
+    ]);
+    const { former, ...rest } = await stored();
+    expect(Object.keys(former as object).every((key) => /^[a-z]/.test(key))).toBe(true);
+    expect(rest).toMatchObject({
+      profile: 'work',
+      active: 'baustellen',
+      profiles: { baustellen: { terms: { area: ['Baustelle', 'Baustellen'], notes: 'Vermerk' } } },
+    });
+    expect(vaultProfiles(config, null).current.terms?.notes).toBe('Vermerk');
+  });
+
+  it('legt ein neues Profil an und wählt es', async () => {
+    const { config, stored } = await openWith({ profile: 'study', profiles, neu: 1 });
+    const profile = { ...PROFILE_TEMPLATES.blank, id: 'chor', terms: { notes: 'Notat' } };
+    await saveOwnProfile(config, { name: 'Chor', profile }, true);
+    const chor = { name: 'Chor', template: 'blank', terms: { notes: 'Notat' } };
+    expect(await stored()).toEqual({
+      profile: 'blank',
+      active: 'chor',
+      profiles: { ...profiles, chor },
+      neu: 1,
+    });
+  });
+
+  it('löscht ein Profil, behält seine Begriffe und stellt es wieder her', async () => {
+    const { config, stored } = await openWith({ profile: 'work', active: 'baustellen', profiles });
+    const undo = await removeOwnProfile(config, 'baustellen');
+    const { former, ...left } = await stored();
+    expect(left).toEqual({ profile: 'work', profiles: { verein: profiles.verein } });
+    expect(Object.values(former as object)).toMatchObject([{ terms: { notes: 'Bericht' } }]);
+    // Der Vault lädt dazwischen neu, die Konfiguration ist dann eine andere.
+    const later = await openWith(await stored());
+    expect(later.known).toEqual(['work', 'study', 'verein', 'baustellen']);
+    await undo(later.config);
+    const restored = await later.stored();
+    expect(restored).toMatchObject({ profile: 'work', active: 'baustellen', profiles });
+    expect(Object.keys(restored['profiles'] as object)).toEqual(['baustellen', 'verein']);
+  });
+
+  it('behält beim Zurücknehmen, was inzwischen gewählt ist', async () => {
+    const { config, stored } = await openWith({ profile: 'blank', active: 'verein', profiles });
+    const undo = await removeOwnProfile(config, 'verein');
+    // Ab hier gilt „Leer“ selbst; seine Wörter bleiben auch nach einem Wechsel bekannt.
+    expect(vaultProfiles(config, null).current.id).toBe('blank');
+    await saveVaultProfile(config, 'study');
+    expect(storedProfiles(config).former.map(({ id }) => id)).toEqual(['blank', 'verein']);
+    await undo(config);
+    expect(await stored()).toMatchObject({ profile: 'study', profiles });
+    expect(vaultProfiles(config, null).current.id).toBe('study');
   });
 
   it('kennt „Leer“ weiter, wenn danach ein anderes gilt', async () => {

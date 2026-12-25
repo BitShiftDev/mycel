@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,13 @@ function day(offset: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Was die Tests aus `.mycel/profile.json` lesen. */
+interface Stored {
+  readonly profile?: string;
+  readonly active?: string;
+  readonly profiles?: Readonly<Record<string, unknown>>;
+}
+
 let root: string;
 
 test.beforeEach(async () => {
@@ -20,6 +27,21 @@ test.beforeEach(async () => {
 test.afterEach(() => rm(root, { recursive: true, force: true }));
 
 const read = (file: string) => readFile(path.join(root, file), 'utf8').catch(() => '');
+
+/** Öffnet die Einstellungen beim Tab „Profil“. */
+async function openProfiles(window: Page): Promise<Locator> {
+  await window.keyboard.press('Control+Comma');
+  const settings = window.locator('.modal.mod-settings');
+  await settings.getByRole('tab', { name: 'Profil', exact: true }).click();
+  return settings;
+}
+
+async function writeFiles(files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [file, content] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+    await writeFile(path.join(root, file), content);
+  }
+}
 
 async function clickAndChoose(app: ElectronApplication, window: Page, name: string): Promise<void> {
   await app.evaluate(({ BrowserWindow, dialog }, vaultRoot) => {
@@ -70,24 +92,16 @@ test('ein von Hand eingetragenes Profil ist wählbar und zeigt seine Begriffe', 
       `| 1 | ${day(0)} | Keller |`,
     ].join('\n'),
   };
-  for (const [file, content] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await writeFile(path.join(root, file), content);
-  }
+  await writeFiles(files);
   await clickAndChoose(app, window, 'Vault öffnen …');
   const today = window.locator('.mod-root .mycel-today');
   await expect(today.getByRole('button', { name: 'Mitschrift beginnen' })).toBeVisible();
 
-  const settings = window.locator('.modal.mod-settings');
-  const openSettings = async () => {
-    await window.keyboard.press('Control+Comma');
-    await settings.locator('.vertical-tab-nav-item', { hasText: 'Darstellung' }).click();
-    return settings.getByRole('combobox', { name: 'Profil' });
-  };
-  const select = await openSettings();
-  await expect(select.locator('option')).toHaveText(['Studium', 'Arbeit', 'Leer', 'Baustellen']);
-  await expect(settings.locator('.mycel-profile-rejected')).toContainText('„Verein“');
-  await select.selectOption({ label: 'Baustellen' });
+  const settings = await openProfiles(window);
+  const broken = settings.locator('.setting-item', { hasText: 'Verein' });
+  await expect(broken.locator('.mycel-profile-rejected')).toContainText('„/“ ist in Begriffen');
+  await expect(broken.getByRole('button', { name: 'Profil Verein verwenden' })).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Profil Baustellen verwenden' }).click();
   await expect(settings).toHaveCount(0);
   await expect(today.getByRole('button', { name: 'Bericht beginnen' })).toBeVisible();
   // Ältere Versionen lesen nur `profile` und zeigen die Vorlage.
@@ -99,12 +113,99 @@ test('ein von Hand eingetragenes Profil ist wählbar und zeigt seine Begriffe', 
     .poll(() => readdir(path.join(root, 'Baustellen/Rathaus')))
     .toContain('Bericht 1 Keller.md');
 
-  await expect(await openSettings()).toHaveValue('baustellen');
-  await settings.getByRole('combobox', { name: 'Profil' }).selectOption({ label: 'Leer' });
+  await openProfiles(window);
+  await expect(settings.locator('.setting-item', { hasText: 'Baustellen' })).toContainText(
+    'Wird gerade verwendet',
+  );
+  await settings.getByRole('button', { name: 'Profil Leer verwenden' }).click();
   await expect(settings).toHaveCount(0);
   await window.locator('.mycel-nav-row.mod-today').click();
   // Was mit den Begriffen der Baustellen entstand, erkennt auch „Leer“.
   await expect(today.getByRole('button', { name: 'Notizen öffnen' })).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+});
+
+test('ein Profil entsteht in den Einstellungen, heißt später anders und lässt sich löschen', async ({
+  app,
+  window,
+  consoleErrors,
+}) => {
+  await writeFiles({
+    '.mycel/appearance.json': JSON.stringify({ mycelDesign: 'mycel' }),
+    'Baustellen/Rathaus/Termine.md': [
+      '| Termin | Datum | Thema |',
+      '| --- | --- | --- |',
+      `| 1 | ${day(0)} | Keller |`,
+    ].join('\n'),
+  });
+  await clickAndChoose(app, window, 'Vault öffnen …');
+  const today = window.locator('.mod-root .mycel-today');
+  await expect(today.getByRole('button', { name: 'Mitschrift beginnen' })).toBeVisible();
+  const stored = async () => JSON.parse(await read('.mycel/profile.json')) as Stored;
+  const button = (name: string) => settings.getByRole('button', { name, exact: true });
+  const field = (name: string) => settings.getByRole('textbox', { name, exact: true });
+
+  // Anlegen: Ein Fehler hält das Übernehmen auf, danach lädt der Vault mit den neuen Begriffen.
+  const settings = await openProfiles(window);
+  await button('Neues Profil').click();
+  await button('Vorlage Arbeit auswählen').click();
+  await field('Name des Profils').fill('Baustellen');
+  await field('Bereich, Einzahl').fill('Baustelle');
+  await field('Notizen').fill('Bericht');
+  await button('Übernehmen').click();
+  await expect(settings).toContainText('Der Begriff braucht Einzahl und Mehrzahl.');
+  await expect(field('Bereich, Mehrzahl')).toBeFocused();
+  await field('Bereich, Mehrzahl').fill('Baustellen');
+  await settings.getByRole('switch', { name: 'Zuständige' }).click();
+  await button('Übernehmen').click();
+  await expect(settings).toHaveCount(0);
+  await today.getByRole('button', { name: 'Bericht beginnen' }).click();
+  const notes = () => readdir(path.join(root, 'Baustellen/Rathaus'));
+  await expect.poll(notes).toContain('Bericht 1 Keller.md');
+  const { active, profile, profiles } = await stored();
+  const id = active!;
+  expect(profile).toBe('work');
+  expect(profiles).toEqual({
+    [id]: {
+      name: 'Baustellen',
+      template: 'work',
+      terms: { area: ['Baustelle', 'Baustellen'], notes: 'Bericht' },
+      features: { assignees: false },
+    },
+  });
+
+  // Umbenennen: Was mit dem alten Begriff entstand, bleibt bekannt.
+  await openProfiles(window);
+  await button('Profil Baustellen bearbeiten').click();
+  await field('Name des Profils').fill('Bau');
+  await field('Notizen').fill('Vermerk');
+  await button('Übernehmen').click();
+  await expect(settings).toHaveCount(0);
+  await window.locator('.mycel-nav-row.mod-today').click();
+  await expect(today.getByRole('button', { name: 'Vermerk öffnen' })).toBeVisible();
+  expect(await notes()).toContain('Bericht 1 Keller.md');
+
+  // Ein verworfener Entwurf lässt sich zurückholen, auch nachdem der Dialog zu ist.
+  await openProfiles(window);
+  await button('Profil Bau bearbeiten').click();
+  await field('Notizen').fill('Notiz');
+  await field('Notizen').press('Escape');
+  await expect(settings).toHaveCount(0);
+  await window.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(field('Notizen')).toHaveValue('Notiz');
+  await field('Notizen').fill('Vermerk');
+  await button('Zurück zu den Profilen').click();
+
+  // Löschen: Danach gilt die Vorlage; „Rückgängig“ holt Profil und Auswahl zurück.
+  await button('Profil Bau löschen').click();
+  await expect(settings).toHaveCount(0);
+  await window.locator('.mycel-nav-row.mod-today').click();
+  await expect(today.getByRole('button', { name: 'Protokoll öffnen' })).toBeVisible();
+  expect(await stored()).not.toHaveProperty('active');
+  const deleted = window.locator('.notice', { hasText: 'Profil „Bau“ gelöscht.' });
+  await deleted.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(today.getByRole('button', { name: 'Vermerk öffnen' })).toBeVisible();
+  expect(await stored()).toMatchObject({ profile: 'work', active: id });
   expect(consoleErrors).toEqual([]);
 });
 
@@ -123,10 +224,7 @@ test('ein bestehender Vault bleibt „Studium“ und wechselt in den Einstellung
     ].join('\n'),
     'Projekte/Website/Lernplan.md': `- [ ] **${day(0)} · 45 min** — Einarbeitung\n`,
   };
-  for (const [file, content] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await writeFile(path.join(root, file), content);
-  }
+  await writeFiles(files);
   await clickAndChoose(app, window, 'Vault öffnen …');
   const today = window.locator('.mod-root .mycel-today');
   await expect(today.getByRole('button', { name: 'Mitschrift beginnen' })).toBeVisible();
@@ -135,11 +233,9 @@ test('ein bestehender Vault bleibt „Studium“ und wechselt in den Einstellung
   await expect(flashcards).toHaveCount(1);
   expect(await read('.mycel/profile.json')).toBe('');
 
-  const settings = window.locator('.modal.mod-settings');
   const choose = async (label: string) => {
-    await window.keyboard.press('Control+Comma');
-    await settings.locator('.vertical-tab-nav-item', { hasText: 'Darstellung' }).click();
-    await settings.getByRole('combobox', { name: 'Profil' }).selectOption({ label });
+    const settings = await openProfiles(window);
+    await settings.getByRole('button', { name: `Profil ${label} verwenden` }).click();
     await expect(settings).toHaveCount(0);
   };
   await choose('Arbeit');

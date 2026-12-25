@@ -177,7 +177,7 @@ lecture notes become minutes and exams become deadlines; study plan and flashcar
   from a “People” folder. You can also assign them by right-clicking the task.
   “Today” and the project pages can then show only the tasks of one person.
 
-The profile applies per vault, and you can change it at any time under Settings → Appearance. Changing
+The profile applies per vault, and you can change it at any time under Settings → Profile. Changing
 it leaves your files alone. If you already use Mycel, it keeps the profile Studies until you switch.
 
 ### Write
