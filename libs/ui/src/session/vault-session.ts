@@ -1,4 +1,4 @@
-import { t, useProfile, type ProfileTemplateId } from '@mycel/i18n';
+import { parseProfileId, t, useProfile } from '@mycel/i18n';
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import {
   DisposableGroup,
@@ -26,16 +26,17 @@ import {
 import { mycelIconEntries } from '@mycel/icons';
 import { conflictNotices } from './conflict-notices';
 import { CORE_PLUGINS } from './core-plugin';
+import { DeviceProfiles } from './device-profiles';
 import { METADATA_PARSER } from './metadata-parser';
 import { PacedUpdates } from './paced-updates';
 import { saveOpenViews } from './save-open-views';
 import { SEARCH_BACKEND } from './search-backend';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 import {
-  PROFILE_STORAGE_KEY,
+  recordDeviceProfile,
   saveVaultProfile,
-  storedProfile,
   vaultProfiles,
+  type VaultProfiles,
 } from './vault-profile';
 
 /** Container der App-Shell, in die Plugins Ribbon- und Statusleisten-Einträge hängen. */
@@ -47,6 +48,12 @@ export interface ShellElements {
 /** Eigener Ordner für Layout und Einstellungen, getrennt von `.obsidian/` (Bauplan 7). */
 export const LAYOUT_FILE = '.mycel/workspace.json';
 const SAVE_DELAY_MS = 1000;
+
+/** Ein Vault, der gerade angelegt wird. */
+interface NewVault {
+  /** Kennung seines Profils; ohne sie gilt die Wahl dieses Geräts. */
+  readonly profile: string | undefined;
+}
 
 interface OpenVault {
   readonly info: VaultInfo;
@@ -125,8 +132,8 @@ export class VaultSession {
   /** Die zuletzt geöffneten Vaults, neueste zuerst; für die Startseite. */
   readonly recent = signal<readonly RecentVault[]>([]);
 
-  /** Was auf der Startseite gewählt wurde; `null` ohne Wahl. */
-  readonly deviceProfile = signal(storedProfile(this.document.defaultView?.localStorage));
+  /** Die Wahl auf der Startseite und die Vorlagen, die auf diesem Gerät gesichert sind. */
+  readonly device = inject(DeviceProfiles);
 
   /** Container des offenen Vaults, für {@link reopen}. */
   private shell: ShellElements | null = null;
@@ -143,29 +150,32 @@ export class VaultSession {
     await this.openVault(shell, path, 'open');
   }
 
-  /** Wie {@link open}, aber der Dialog erklärt, dass sich ein neuer Ordner anlegen lässt. */
-  async create(shell: ShellElements): Promise<void> {
-    await this.openVault(shell, undefined, 'create');
+  /**
+   * Wie {@link open}, aber der Dialog erklärt, dass sich ein neuer Ordner anlegen lässt. Der Vault
+   * beginnt mit `profile`, einer Vorlage, oder mit der Wahl dieses Geräts.
+   */
+  async create(shell: ShellElements, profile?: string): Promise<void> {
+    await this.openVault(shell, undefined, 'create', { profile });
   }
 
-  /** Merkt sich das Profil für neue Vaults und solche ohne eigenes. */
-  chooseProfile(profile: ProfileTemplateId): void {
-    this.deviceProfile.set(profile);
-    this.document.defaultView?.localStorage.setItem(PROFILE_STORAGE_KEY, profile);
+  /** Die Profile eines Vaults; hat er selbst keines gewählt, gilt die Wahl dieses Geräts. */
+  profilesOf(config: VaultConfig): VaultProfiles {
+    return vaultProfiles(config, this.device.chosen(), this.device.saved());
   }
 
   /** Lädt den offenen Vault neu, damit überall die Begriffe eines anderen Profils stehen. */
   async reopen(): Promise<void> {
     const root = this.info()?.root;
-    if (this.shell && root !== undefined) await this.openVault(this.shell, root, 'open', true);
+    if (this.shell && root !== undefined)
+      await this.openVault(this.shell, root, 'open', { again: true });
   }
 
   private async openVault(
     shell: ShellElements,
     path: string | undefined,
     mode: VaultOpenMode,
-    /** Auch dann, wenn der Vault schon offen ist. */
-    again = false,
+    /** `again`: auch dann, wenn der Vault schon offen ist. */
+    { again = false, profile }: { again?: boolean; profile?: string | undefined } = {},
   ): Promise<void> {
     const bridge = this.bridge;
     if (!bridge) {
@@ -179,7 +189,7 @@ export class VaultSession {
       const target = path ?? (await bridge.choose(mode));
       if (target === null || (target === this.info()?.root && !again)) return;
       this.openingPath.set(target);
-      await this.switchTo(bridge, target, shell, mode === 'create');
+      await this.switchTo(bridge, target, shell, mode === 'create' ? { profile } : null);
     } catch (error) {
       this.error.set(t('app.vaultOpenFailed', { reason: messageOf(error) }));
     } finally {
@@ -200,7 +210,7 @@ export class VaultSession {
     bridge: VaultBridge,
     path: string,
     shell: ShellElements,
-    created = false,
+    created: NewVault | null = null,
   ): Promise<void> {
     const previous = this.info();
     await this.flushSave();
@@ -330,7 +340,7 @@ export class VaultSession {
     bridge: VaultBridge,
     info: VaultInfo,
     shell: ShellElements,
-    created = false,
+    created: NewVault | null = null,
   ): Promise<OpenVault> {
     this.shell = shell;
     const adapter = new IpcVaultAdapter(bridge.invoke);
@@ -388,11 +398,14 @@ export class VaultSession {
       !(await adapter.stat(config.ownDir))
     ) {
       await config.updateAppearance({ design: 'mycel' }).catch(report);
-      const chosen = this.deviceProfile();
-      if (chosen) await saveVaultProfile(config, chosen).catch(report);
+      await this.startProfile(config, created.profile ?? this.device.chosen()).catch(report);
     }
     // Vor Workbench und Plugins: Sie holen ihre Texte beim Laden.
-    const { current, others } = vaultProfiles(config, this.deviceProfile());
+    const { current, others } = this.profilesOf(config);
+    // Lässt sich der Ordner nicht beschreiben, kommen die Begriffe auch in keine Notiz.
+    await recordDeviceProfile(config, current.id, this.device.entries()).catch((error: unknown) =>
+      console.error('Profil dieses Geräts nicht im Vault vermerkt:', error),
+    );
     await useProfile(current, others);
     const workbench = new Workbench({
       document: this.document,
@@ -420,7 +433,7 @@ export class VaultSession {
       search,
       injector: this.injector,
       disposables,
-      created,
+      created: created !== null,
     };
     for (const plugin of this.corePlugins) plugin.load(context);
 
@@ -461,6 +474,14 @@ export class VaultSession {
     );
     this.lastSaved = serializeLayout(workspace);
     return { info, vault, metadataCache, search, workbench, workspace, disposables };
+  }
+
+  /** Gibt einem neuen Vault sein Profil; eine Vorlage, die es nicht mehr gibt, zählt nicht. */
+  private async startProfile(config: VaultConfig, id: string | null): Promise<void> {
+    const isSaved = this.device.saved().some(({ profile }) => profile.id === id);
+    if (id === null || !(isSaved || parseProfileId(id))) return;
+    await recordDeviceProfile(config, id, this.device.entries());
+    await saveVaultProfile(config, id);
   }
 
   /**

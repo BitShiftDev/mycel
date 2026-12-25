@@ -150,8 +150,15 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
 - **Der Editor für Profile** (`libs/api-v2/src/profile`) prüft Entwürfe mit `checkProfile()` und
   schreibt mit `profileToJson()` nur, was von der Vorlage abweicht; Schlüssel einer neueren Version
   bleiben stehen. `saveOwnProfile()` und `removeOwnProfile()` (`libs/ui/src/session/own-profiles.ts`)
-  legen die bisherigen Begriffe vorher in `former` ab. All das lädt erst mit dem Tab „Profil“; was
-  jeder Start braucht, steht in `profiles.ts` und `vault-profile.ts`.
+  legen die bisherigen Begriffe vorher in `former` ab. All das lädt erst mit dem Tab „Profil“, auch
+  seine Texte (`profile-editor.ts` je Sprache, `loadProfileEditorTexts()`); was jeder Start braucht,
+  steht in `profiles.ts` und `vault-profile.ts`.
+- **Vorlagen auf dem Gerät** (`libs/ui/src/session/device-profiles.ts`) liegen in `localStorage`:
+  `mycel.profiles` ist aufgebaut wie `profiles` in der Datei, `mycel.profile` nennt die Wahl auf der
+  Startseite. Sie gilt für neue Vaults und solche ohne eigene Wahl; ein Vault bekommt immer eine
+  Kopie. Gilt ein Profil nur durch das Gerät, schreibt `recordDeviceProfile()` beim Öffnen dessen
+  Begriffe in den Vault („Leer“ unter `former`, eigene unter `profiles`), aber nie die Wahl: Auf einem
+  anderen Gerät kann derselbe Vault als „Studium“ laufen.
 - **Die mitgelieferten Notizvorlagen** stehen in `de/work-templates.ts` und `en/work-templates.ts`
   und laden erst bei Bedarf (`loadWorkTemplates()`). „Protokoll“ und „Projekt“ heißen dabei wie im
   Profil. Kopien unter einem früheren Namen erkennt Mycel an `otherNames`.

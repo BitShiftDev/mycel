@@ -30,6 +30,7 @@ export {
   useProfile,
   type TextKey,
 } from './texts';
+export { loadProfileEditorTexts, type TranslateProfileEditor } from './profile-editor-texts';
 export {
   loadWorkTemplates,
   type WorkTemplate,

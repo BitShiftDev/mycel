@@ -146,12 +146,14 @@
 }
 
 .mycel-welcome-actions:not(.is-cards) button {
+  max-width: 100%;
   padding: 8px 16px;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -164,10 +166,10 @@
   cursor: default;
 }
 
-/* Erststart: Wofür man Mycel nutzt, zwei Felder über den Einstiegen. */
+/* Erststart: Wofür man Mycel nutzt, drei Felder über den Einstiegen, darunter eigene Vorlagen. */
 .mycel-welcome-profiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px 12px;
   width: min(560px, 100%);
   margin: 24px auto 0;
@@ -191,6 +193,7 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
   color: var(--text-normal);
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

@@ -121,7 +121,7 @@ describe('Profil', () => {
 
   it('gilt nach der Wahl auf der Startseite für neue Vaults und solche ohne eigenes', async () => {
     const { session, shell, adapter } = setup({});
-    session.chooseProfile('work');
+    session.device.choose('work');
     await session.create(shell);
     expect(currentProfile().id).toBe('work');
     expect(JSON.parse(await adapter.read('.mycel/profile.json'))).toEqual({ profile: 'work' });
@@ -138,7 +138,7 @@ describe('Profil', () => {
       'a.md': 'A',
       '.mycel/profile.json': '{"profile":"study"}',
     });
-    session.chooseProfile('work');
+    session.device.choose('work');
     await session.open(shell);
     expect(currentProfile().id).toBe('study');
     await session.workspace()!.openFile('a.md');
@@ -149,6 +149,37 @@ describe('Profil', () => {
     expect(opened).toEqual(['/vaults/Test', '/vaults/Test']);
     expect(currentProfile().id).toBe('work');
     expect(session.layout()?.activeFile).toBe('a.md');
+  });
+
+  it('sagt dem Vault, dass „Leer“ gilt, auch wenn es nur dieses Gerät gewählt hat', async () => {
+    const { session, shell, adapter } = setup({ 'a.md': '' });
+    session.device.choose('blank');
+    await session.open(shell);
+    expect(currentProfile().id).toBe('blank');
+    const json = await adapter.read('.mycel/profile.json');
+    // Die Wahl bleibt offen: Auf einem anderen Gerät kann derselbe Vault als „Studium“ laufen.
+    expect(JSON.parse(json)).toEqual({
+      former: { blank: { profile: 'blank', template: 'blank' } },
+    });
+
+    const write = vi.spyOn(adapter, 'write');
+    await session.reopen();
+    expect(write.mock.calls.filter(([path]) => path === '.mycel/profile.json')).toEqual([]);
+    session.device.choose('study');
+    await session.reopen();
+    expect(knownProfiles().map(({ id }) => id)).toEqual(['study', 'work', 'blank']);
+  });
+
+  it('öffnet einen Vault auch, wenn sich das nicht vermerken lässt', async () => {
+    const { session, shell, adapter } = setup({ 'a.md': '' });
+    session.device.choose('blank');
+    vi.spyOn(adapter, 'write').mockRejectedValue(new Error('schreibgeschützt'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await session.open(shell);
+    expect(session.error()).toBeNull();
+    expect(currentProfile().id).toBe('blank');
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   const FILE = '.mycel/profile.json';
@@ -248,7 +279,7 @@ describe('Profil', () => {
 
   it('löscht ein Profil, behält seine Begriffe und stellt es wieder her', async () => {
     const { config, stored } = await openWith({ profile: 'work', active: 'baustellen', profiles });
-    const undo = await removeOwnProfile(config, 'baustellen');
+    const undo = await removeOwnProfile(config, 'baustellen', true);
     const { former, ...left } = await stored();
     expect(left).toEqual({ profile: 'work', profiles: { verein: profiles.verein } });
     expect(Object.values(former as object)).toMatchObject([{ terms: { notes: 'Bericht' } }]);
@@ -263,7 +294,7 @@ describe('Profil', () => {
 
   it('behält beim Zurücknehmen, was inzwischen gewählt ist', async () => {
     const { config, stored } = await openWith({ profile: 'blank', active: 'verein', profiles });
-    const undo = await removeOwnProfile(config, 'verein');
+    const undo = await removeOwnProfile(config, 'verein', true);
     // Ab hier gilt „Leer“ selbst; seine Wörter bleiben auch nach einem Wechsel bekannt.
     expect(vaultProfiles(config, null).current.id).toBe('blank');
     await saveVaultProfile(config, 'study');
@@ -280,6 +311,81 @@ describe('Profil', () => {
     expect(await stored()).toMatchObject({ profile: 'blank' });
     await saveVaultProfile(config, 'work');
     expect((await openWith(await stored())).known).toEqual(['work', 'study', 'blank']);
+  });
+
+  describe('als Vorlage auf dem Gerät', () => {
+    const { baustellen } = profiles;
+    const start = (files: Record<string, string> = {}) => {
+      TestBed.resetTestingModule();
+      const { session, shell, adapter } = setup(files);
+      const stored = async () => JSON.parse(await adapter.read(FILE)) as Record<string, unknown>;
+      return { session, shell, stored, device: session.device };
+    };
+
+    it('gibt einem neuen Vault eine eigene Kopie, ohne die Wahl des Geräts zu ändern', async () => {
+      start().device.save('baustellen', { ...baustellen, neu: 1 });
+      const { session, shell, stored, device } = start();
+      expect(device.saved().map(({ name }) => name)).toEqual(['Baustellen']);
+      await session.create(shell, 'baustellen');
+      expect(t('calendar.openCourse')).toBe('Baustelle öffnen');
+      expect(await stored()).toEqual({
+        profile: 'work',
+        active: 'baustellen',
+        // Schlüssel einer neueren Version gehen nicht verloren.
+        profiles: { baustellen: { ...baustellen, neu: 1 } },
+      });
+      expect(device.chosen()).toBeNull();
+    });
+
+    it('gilt nach der Wahl für neue Vaults; eine gelöschte zählt nicht mehr', async () => {
+      const first = start();
+      const undo = first.device.save('baustellen', baustellen);
+      first.device.choose('baustellen');
+      await first.session.create(first.shell);
+      expect(await first.stored()).toMatchObject({ profile: 'work', active: 'baustellen' });
+
+      undo();
+      const second = start();
+      await second.session.create(second.shell);
+      expect(second.session.error()).toBeNull();
+      expect(currentProfile().id).toBe('study');
+    });
+
+    it('steht auch in einem Vault ohne eigene Wahl und gilt dort weiter, wenn sie fehlt', async () => {
+      const { session, shell, stored, device } = start({ 'a.md': '' });
+      device.save('baustellen', baustellen);
+      device.choose('baustellen');
+      await session.open(shell);
+      expect(await stored()).toEqual({ profiles: { baustellen } });
+      device.save('baustellen', undefined);
+      await session.reopen();
+      expect(currentProfile().id).toBe('baustellen');
+
+      // Löschen im Vault: Danach gilt die Vorlage, nicht noch einmal die Wahl des Geräts.
+      device.save('baustellen', baustellen);
+      const { config } = session.workbench()!;
+      const undo = await removeOwnProfile(config, 'baustellen', true);
+      expect(session.profilesOf(config).current.id).toBe('work');
+      await undo(config);
+      expect(session.profilesOf(config).current.id).toBe('baustellen');
+    });
+
+    it('ändert die Fassung im Vault nicht', async () => {
+      const files = { [FILE]: JSON.stringify({ profiles }) };
+      const { session, shell, stored, device } = start(files);
+      device.save('baustellen', { ...baustellen, terms: { notes: 'Vermerk' } });
+      device.choose('baustellen');
+      await session.open(shell);
+      expect(currentProfile().terms?.notes).toBe('Bericht');
+      expect(await stored()).toEqual({ profiles });
+    });
+
+    it('übergeht einen kaputten Speicher', () => {
+      for (const text of ['{', '[]', 'null', '{"x":{"template":"work"}}']) {
+        localStorage.setItem('mycel.profiles', text);
+        expect(start().device.saved()).toEqual([]);
+      }
+    });
   });
 });
 

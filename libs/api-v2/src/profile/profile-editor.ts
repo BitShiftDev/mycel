@@ -7,6 +7,7 @@ import {
   vaultWords,
   type ProfileFeatures,
   type ProfileTerms,
+  type TranslateProfileEditor,
 } from '@mycel/i18n';
 import {
   addButton,
@@ -28,6 +29,7 @@ export interface ProfileDraft {
 
 export interface ProfileEditorOptions {
   readonly document: Document;
+  readonly texts: TranslateProfileEditor;
   readonly draft: ProfileDraft;
   /** Nennt die Vorlage des Profils. */
   readonly basedOn: string;
@@ -63,6 +65,7 @@ const FEATURES = [
  */
 export class ProfileEditor {
   readonly containerEl: HTMLElement;
+  private readonly texts: TranslateProfileEditor;
   private readonly fields: Field[] = [];
   private readonly touched = new Set<Field['key']>();
   private readonly applyEl: HTMLButtonElement;
@@ -72,32 +75,42 @@ export class ProfileEditor {
 
   constructor(private readonly options: ProfileEditorOptions) {
     const { document, draft } = options;
+    this.texts = options.texts;
     const { name, profile } = draft.unsaved ?? draft.start;
     this.features = profile.features;
     this.recognizesMeetings = profile.recognizesMeetings;
     this.containerEl = document.createElement('div');
     this.containerEl.className = 'mycel-profile-editor';
-    addTitlebar(
-      this.containerEl,
-      t(draft.isNew ? 'profile.new' : 'profile.editTitle'),
-      options.onBack,
-    );
+    addTitlebar(this.containerEl, {
+      title: this.texts(draft.isNew ? 'profileEditor.new' : 'profileEditor.editTitle'),
+      backLabel: this.texts('profileEditor.backToList'),
+      onBack: options.onBack,
+    });
 
     this.addField('name', t('properties.name'), options.basedOn, [
-      { value: name, placeholder: t('profile.nameLabel'), label: t('profile.nameLabel') },
+      {
+        value: name,
+        placeholder: this.texts('profileEditor.nameLabel'),
+        label: this.texts('profileEditor.nameLabel'),
+      },
     ]);
     this.addTerms(profile.terms ?? {});
 
-    this.addHeading(t('profile.features'), '');
+    this.addHeading(this.texts('profileEditor.features'), '');
     for (const key of FEATURES) {
-      this.addSwitch(t(`profile.${key}`), t(`profile.${key}Hint`), this.features[key], (on) => {
-        this.features = { ...this.features, [key]: on };
-      });
+      this.addSwitch(
+        this.texts(`profileEditor.${key}`),
+        this.texts(`profileEditor.${key}Hint`),
+        this.features[key],
+        (on) => {
+          this.features = { ...this.features, [key]: on };
+        },
+      );
     }
-    this.addHeading(t('profile.recognition'), '');
+    this.addHeading(this.texts('profileEditor.recognition'), '');
     this.addSwitch(
-      t('profile.recognizesMeetings'),
-      t('profile.recognizesMeetingsHint'),
+      this.texts('profileEditor.recognizesMeetings'),
+      this.texts('profileEditor.recognizesMeetingsHint'),
       this.recognizesMeetings,
       (on) => {
         this.recognizesMeetings = on;
@@ -108,7 +121,10 @@ export class ProfileEditor {
     footerEl.className = 'mycel-profile-apply';
     const hintEl = document.createElement('span');
     hintEl.className = 'setting-item-description';
-    if (options.reloads) hintEl.textContent = t(draft.isNew ? 'profile.applyNew' : 'profile.apply');
+    if (options.reloads)
+      hintEl.textContent = this.texts(
+        draft.isNew ? 'profileEditor.applyNew' : 'profileEditor.apply',
+      );
     footerEl.append(hintEl);
     this.applyEl = addButton(footerEl, {
       text: t('common.apply'),
@@ -148,22 +164,27 @@ export class ProfileEditor {
     const { template } = this.options.draft.start.profile;
     const defaults = profileTerms(PROFILE_TEMPLATES[template], currentLanguage());
 
-    this.addHeading(t('profile.terms'), t('profile.termsHint'));
+    this.addHeading(this.texts('profileEditor.terms'), this.texts('profileEditor.termsHint'));
     for (const key of PAIRS) {
       const [name] = names[key];
-      const desc = key === 'deadline' ? '' : t(`profile.${key}Hint`);
+      const desc = key === 'deadline' ? '' : this.texts(`profileEditor.${key}Hint`);
       this.addField(
         key,
         name,
         desc,
-        ([t('profile.one'), t('profile.many')] as const).map((form, index) => ({
-          value: terms[key]?.[index] ?? '',
-          placeholder: defaults[key][index] ?? '',
-          label: `${name}, ${form}`,
-        })),
+        ([this.texts('profileEditor.one'), this.texts('profileEditor.many')] as const).map(
+          (form, index) => ({
+            value: terms[key]?.[index] ?? '',
+            placeholder: defaults[key][index] ?? '',
+            label: `${name}, ${form}`,
+          }),
+        ),
       );
     }
-    this.addHeading(t('profile.materials'), t('profile.materialsHint'));
+    this.addHeading(
+      this.texts('profileEditor.materials'),
+      this.texts('profileEditor.materialsHint'),
+    );
     for (const key of MATERIALS) {
       const label = names[key];
       this.addField(key, label, '', [
@@ -246,7 +267,7 @@ export class ProfileEditor {
       for (const inputEl of inputEls) inputEl.setAttribute('aria-invalid', String(!!problem));
       if (key === 'deadline') {
         const { lessonNote: note, exam: property } = vaultWords(currentLanguage(), checked.profile);
-        descEl.textContent = t('profile.deadlineHint', { note, property });
+        descEl.textContent = this.texts('profileEditor.deadlineHint', { note, property });
       }
     }
     return checked;

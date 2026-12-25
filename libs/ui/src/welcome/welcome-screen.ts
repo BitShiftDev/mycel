@@ -12,8 +12,14 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { applyDefaultAppearance } from '@mycel/api-v2';
-import type { RecentVault } from '@mycel/core';
-import { DEFAULT_PROFILE_ID, t, type ProfileTemplateId } from '@mycel/i18n';
+import type { OwnProfile, RecentVault } from '@mycel/core';
+import {
+  currentLanguage,
+  DEFAULT_PROFILE_ID,
+  PROFILE_TEMPLATE_IDS,
+  profileTerms,
+  t,
+} from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { MascotImage } from '../mascot/mascot-image';
 import { describeRecentVault, pendingVault, type RecentVaultView } from './recent-vault-view';
@@ -28,11 +34,6 @@ const FACTS = [
   { icon: 'graph', key: 'welcome.factGraph' },
   { icon: 'hard-drive', key: 'welcome.factLocal' },
 ] as const;
-
-const PROFILE_CHOICES = [
-  { id: 'study', name: 'profile.study', text: 'profile.studyText' },
-  { id: 'work', name: 'profile.work', text: 'profile.workText' },
-] as const satisfies readonly { readonly id: ProfileTemplateId; readonly [key: string]: string }[];
 
 /** Posen von Myko auf der Startseite. */
 type MascotMood = 'winkt' | 'ruhig' | 'denkt';
@@ -80,24 +81,43 @@ export class WelcomeScreen {
   /** Heimatordner, damit Pfade mit `~` beginnen können; leer, solange unbekannt. */
   readonly homeDir = input('');
 
-  /** Das gewählte Profil; gefragt wird nur, wer noch keinen Vault hatte. */
-  readonly profile = input<ProfileTemplateId>(DEFAULT_PROFILE_ID);
+  /** Kennung des gewählten Profils; gefragt wird nur, wer noch keinen Vault hatte. */
+  readonly profile = input<string | null>(null);
+  /** Eigene Profile, die auf diesem Gerät als Vorlage gesichert sind. */
+  readonly savedProfiles = input<readonly OwnProfile[]>([]);
 
   /** „Vault öffnen …“: der Nutzer wählt einen Ordner. */
   readonly open = output<void>();
-  /** „Neuen Vault anlegen …“. */
-  readonly create = output<void>();
+  /** „Neuen Vault anlegen …“, mit der Kennung einer gesicherten Vorlage oder der Wahl oben. */
+  readonly create = output<string | undefined>();
   readonly openRecent = output<string>();
   /** Nimmt einen Vault (Pfad) aus der Liste; der Ordner bleibt. */
   readonly forget = output<string>();
-  readonly chooseProfile = output<ProfileTemplateId>();
+  readonly chooseProfile = output<string>();
   /** Die Liste soll neu gelesen werden (das Fenster hat den Fokus bekommen). */
   readonly refresh = output<void>();
 
   protected readonly appName = 'Mycel';
   protected readonly facts = FACTS;
-  protected readonly profiles = PROFILE_CHOICES;
   protected readonly t = t;
+
+  /** Womit ein Vault beginnen kann: die mitgelieferten Vorlagen, dann die eigenen. */
+  protected readonly choices = computed(() => [
+    ...PROFILE_TEMPLATE_IDS.map((id) => ({
+      id: id as string,
+      name: t(`profile.${id}`),
+      text: t(`profile.${id}Text`),
+    })),
+    ...this.savedProfiles().map(({ name, profile }) => {
+      const { area, meeting, deadline } = profileTerms(profile, currentLanguage());
+      return { id: profile.id, name, text: `${area[1]}, ${meeting[1]}, ${deadline[1]}` };
+    }),
+  ]);
+  /** Die gewählte Vorlage; ist sie inzwischen gelöscht, die Voreinstellung. */
+  protected readonly chosenId = computed(() => {
+    const id = this.profile();
+    return this.choices().some((each) => each.id === id) ? id : DEFAULT_PROFILE_ID;
+  });
 
   /**
    * Was als Karten dasteht. Beim Start nur der Vault, der aufgeht, und zwar mit dem Namen aus der

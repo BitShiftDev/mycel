@@ -594,6 +594,21 @@ input[type='search']::-webkit-search-cancel-button {
   font-weight: 600;
 }
 
+/* Bis zu fünf Knöpfe je Profil: Sie rutschen schon in mittelbreiten Fenstern unter den Namen. */
+.mycel-profile-settings .setting-item {
+  flex-wrap: wrap;
+}
+
+.mycel-profile-settings .setting-item-info {
+  flex-basis: 160px;
+}
+
+.mycel-profile-settings .setting-item-control {
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-left: auto;
+}
+
 .mycel-profile-rejected {
   color: var(--text-error);
 }

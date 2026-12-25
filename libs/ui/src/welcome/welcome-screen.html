@@ -120,27 +120,32 @@
           <button type="button" [disabled]="opening()" (click)="open.emit()">
             {{ t('welcome.open') }}
           </button>
-          <button type="button" [disabled]="opening()" (click)="create.emit()">
+          <button type="button" [disabled]="opening()" (click)="create.emit(undefined)">
             {{ t('welcome.create') }}
           </button>
+          @for (each of savedProfiles(); track each.profile.id) {
+            <button type="button" [disabled]="opening()" (click)="create.emit(each.profile.id)">
+              {{ t('welcome.createNamed', { name: each.name }) }}
+            </button>
+          }
         </div>
       } @else {
         <fieldset class="mycel-welcome-profiles">
           <legend>{{ t('profile.question') }}</legend>
-          @for (each of profiles; track each.id) {
+          @for (each of choices(); track each.id) {
             <label>
               <input
                 type="radio"
                 name="mycel-profile"
                 aria-describedby="mycel-profile-later"
                 [value]="each.id"
-                [checked]="each.id === profile()"
+                [checked]="each.id === chosenId()"
                 [disabled]="opening()"
                 (change)="chooseProfile.emit(each.id)"
               />
               <span>
-                <b>{{ t(each.name) }}</b>
-                <small>{{ t(each.text) }}</small>
+                <b>{{ each.name }}</b>
+                <small>{{ each.text }}</small>
               </span>
             </label>
           }
@@ -163,7 +168,7 @@
             type="button"
             class="mycel-welcome-card"
             [disabled]="opening()"
-            (click)="create.emit()"
+            (click)="create.emit(undefined)"
           >
             <span class="mycel-welcome-card-icon" myIcon="folder-plus"></span>
             <span class="mycel-welcome-card-title">{{ t('welcome.create') }}</span>

@@ -17,6 +17,7 @@ export const welcome = {
   open: 'Vault öffnen …',
   openText: 'Ein Ordner mit Markdown-Dateien, auch ein bestehender Vault.',
   create: 'Neuen Vault anlegen …',
+  createNamed: 'Neuer Vault mit „{{name}}“ …',
   createText: 'Legt einen leeren Ordner an.',
   factMarkdown: 'Reines Markdown, die Dateien bleiben deine',
   factPlugins: 'Kompatibel mit Obsidian-Plugins',

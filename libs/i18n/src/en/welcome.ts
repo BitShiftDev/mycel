@@ -19,6 +19,7 @@ export const welcome: TranslationOf<typeof de>['welcome'] = {
   open: 'Open vault …',
   openText: 'A folder with Markdown files, or an existing vault.',
   create: 'Create new vault …',
+  createNamed: 'New vault with “{{name}}” …',
   createText: 'Creates an empty folder.',
   factMarkdown: 'Plain Markdown, your files stay yours',
   factPlugins: 'Compatible with Obsidian plugins',

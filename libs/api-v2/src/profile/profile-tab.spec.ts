@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { profilesFromJson, profileToJson, type OwnProfile } from '@mycel/core';
-import { PROFILE_TEMPLATES } from '@mycel/i18n';
+import { loadProfileEditorTexts, PROFILE_TEMPLATES } from '@mycel/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileSettingTab, type ProfileControl } from './profile-tab';
 
@@ -20,11 +20,13 @@ let profiles: Record<string, unknown>;
 let changed: (() => void) | null;
 let resume: (() => void) | null;
 let saved: OwnProfile[];
+let templates: OwnProfile[];
 let fails: boolean;
 
 const control = {
   current: 'sites',
   stored: () => profilesFromJson({ profiles }),
+  templates: () => templates,
   onChange: (listener) => {
     changed = listener;
     return () => (changed = null);
@@ -36,17 +38,27 @@ const control = {
     onSaved();
   }),
   remove: vi.fn(async () => undefined),
+  saveTemplate: vi.fn(async () => undefined),
+  removeTemplate: vi.fn(async () => {
+    templates = [];
+    changed!();
+  }),
   offerDraft: vi.fn((_name: string, run: () => void) => {
     resume = run;
   }),
   show: vi.fn(() => tab.display()),
 } satisfies ProfileControl;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   profiles = { sites: profileToJson(sites) };
+  templates = [];
   [changed, resume, saved, fails] = [null, null, [], false];
-  tab = new ProfileSettingTab(document.createElement('div'), control);
+  tab = new ProfileSettingTab(
+    document.createElement('div'),
+    control,
+    await loadProfileEditorTexts(),
+  );
   document.body.replaceChildren(tab.containerEl);
   tab.display();
 });
@@ -94,11 +106,14 @@ describe('Liste der Profile', () => {
       'Neues Profil',
       'Profil Baustellen bearbeiten',
       'Profil Baustellen duplizieren',
+      'Profil Baustellen als Vorlage sichern',
       'Profil Baustellen löschen',
     ]);
     expect(text()).toContain('Vorlage „Arbeit“. Wird gerade verwendet');
     click('Profil Studium verwenden');
     expect(control.choose).toHaveBeenCalledWith('study');
+    click('Profil Baustellen als Vorlage sichern');
+    expect(control.saveTemplate).toHaveBeenCalledWith('sites', 'Baustellen');
     click('Profil Baustellen löschen');
     expect(control.remove).toHaveBeenCalledWith('sites', 'Baustellen');
   });
@@ -159,6 +174,33 @@ describe('Editor für Profile', () => {
     });
     expect(control.save).toHaveBeenCalledWith(expect.anything(), true, expect.anything());
     expect(control.offerDraft).not.toHaveBeenCalled();
+  });
+
+  it('beginnt mit einer gesicherten Vorlage, die sich dort auch löschen lässt', () => {
+    click('Neues Profil');
+    expect(text()).not.toContain('Eigene Vorlagen');
+    click('Zurück zu den Profilen');
+    templates = [sites];
+    click('Neues Profil');
+    expect(text()).toContain('Eigene Vorlagen');
+    click('Vorlage Baustellen auswählen');
+    // Im Vault gibt es schon eines mit diesem Namen.
+    expect(input('Name des Profils').value).toBe('Baustellen 2');
+    expect(input('Notizen').value).toBe('Bericht');
+    click('Übernehmen');
+    expect(saved[0]!.profile).toMatchObject({ template: 'work', terms: sites.profile.terms });
+    expect(saved[0]!.profile.id).not.toBe('sites');
+
+    click('Neues Profil');
+    click('Vorlage Baustellen löschen');
+    expect(control.removeTemplate).toHaveBeenCalledWith('sites', 'Baustellen');
+    expect(labels()).toEqual([
+      'Zurück zu den Profilen',
+      'Vorlage Studium auswählen',
+      'Vorlage Arbeit auswählen',
+      'Vorlage Leer auswählen',
+    ]);
+    expect(labelOf(document.activeElement!)).toBe('Vorlage Studium auswählen');
   });
 
   it('meldet Fehler erst nach dem Verlassen der Zeile und speichert sie nicht', () => {

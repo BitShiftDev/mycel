@@ -1,18 +1,11 @@
 import { newProfileKey, profileToJson, type OwnProfile, type VaultConfig } from '@mycel/core';
 import { hasOwnTerms, PROFILE_TEMPLATES, type Profile } from '@mycel/i18n';
-import { CONFIG_ID, storedProfiles, withFormer } from './vault-profile';
+import { CONFIG_ID, profileEntries, storedProfiles, withFormer } from './vault-profile';
 
 /**
  * Eigene Profile anlegen, ändern und löschen. Lädt erst mit dem Tab „Profil“ nach; Lesen und Wählen
  * stehen in `vault-profile.ts`, weil jeder Start sie braucht.
  */
-
-function profileEntries(config: VaultConfig): [string, unknown][] {
-  const { profiles } = config.pluginOptions(CONFIG_ID);
-  return profiles && typeof profiles === 'object' && !Array.isArray(profiles)
-    ? Object.entries(profiles)
-    : [];
-}
 
 /** Die bisherige Fassung für `former`, falls Mycel ihre Begriffe sonst nicht mehr kennt. */
 function lostVersion(
@@ -44,20 +37,21 @@ export function saveOwnProfile(
 }
 
 /**
- * Löscht ein Profil; galt es, gilt danach seine Vorlage. Die Funktion im Ergebnis stellt es samt
- * Auswahl wieder her. Sie bekommt die Konfiguration, die dann gilt, denn dazwischen lädt der Vault
- * neu. Der Eintrag in `former` bleibt dabei stehen, er stört nicht.
+ * Löscht ein Profil; galt es (`isCurrent`, auch nur als Wahl des Geräts), gilt danach seine Vorlage.
+ * Die Funktion im Ergebnis stellt es samt Auswahl wieder her. Sie bekommt die Konfiguration, die dann
+ * gilt, denn dazwischen lädt der Vault neu. Der Eintrag in `former` bleibt dabei stehen, er stört
+ * nicht.
  */
 export async function removeOwnProfile(
   config: VaultConfig,
   id: string,
+  isCurrent: boolean,
 ): Promise<(now: VaultConfig) => Promise<void>> {
   const before = profileEntries(config);
   const at = before.findIndex(([key]) => key === id);
   const removed = before[at];
   if (!removed) return () => Promise.resolve();
   const json = config.pluginOptions(CONFIG_ID);
-  const wasActive = json['active'] === id;
   const own = storedProfiles(config).own.find(({ profile }) => profile.id === id);
   const profile = json['profile'] ?? own?.profile.template;
   const left = before.filter(([key]) => key !== id);
@@ -65,10 +59,10 @@ export async function removeOwnProfile(
     ...withFormer(config, {
       ...lostVersion(config, id, null),
       // Ab jetzt gilt „Leer“ selbst, mit Wörtern, die das Profil vielleicht ersetzt hatte.
-      ...(wasActive && profile === 'blank' ? { blank: PROFILE_TEMPLATES.blank } : {}),
+      ...(isCurrent && profile === 'blank' ? { blank: PROFILE_TEMPLATES.blank } : {}),
     }),
     profiles: left.length > 0 ? Object.fromEntries(left) : undefined,
-    ...(wasActive ? { profile, active: undefined } : {}),
+    ...(isCurrent ? { profile, active: undefined } : {}),
   });
   return async (now) => {
     const entries = profileEntries(now);
@@ -78,7 +72,7 @@ export async function removeOwnProfile(
     const isUnchanged = current['active'] === undefined && current['profile'] === profile;
     await now.updatePluginOptions(CONFIG_ID, {
       profiles: Object.fromEntries([...entries.slice(0, at), removed, ...entries.slice(at)]),
-      ...(wasActive && isUnchanged ? { active: id } : {}),
+      ...(isCurrent && isUnchanged ? { active: id } : {}),
     });
   };
 }
