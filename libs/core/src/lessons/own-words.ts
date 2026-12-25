@@ -1,4 +1,4 @@
-import { hasOwnTerms, knownProfiles, type Profile } from '@mycel/i18n';
+import { hasOwnTerms, knownProfiles, ownTerms, type Profile } from '@mycel/i18n';
 
 /** Wofür die eigenen Begriffe von Profilen in Namen und Titeln stehen. */
 export interface OwnWords {
@@ -43,7 +43,7 @@ export function ownWords(versions: readonly Profile[]): OwnWords | null {
     summary: [] as string[],
     exercise: [] as string[],
   };
-  for (const { terms = {} } of versions) {
+  for (const terms of versions.flatMap(ownTerms)) {
     const added: string[] = [];
     for (const role of Object.keys(words) as (keyof typeof words)[]) {
       for (const word of [terms[role] ?? []].flat()) {

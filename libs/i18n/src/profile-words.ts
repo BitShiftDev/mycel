@@ -64,15 +64,17 @@ export const STUDY_WORDS: Readonly<Record<Language, VaultWords>> = {
   },
 };
 
-/** Was im Profil „Arbeit“ anders heißt. Ordner und Notizen heißen in beiden Profilen gleich. */
-const WORK_CHANGES: Readonly<
+/** Was in einer Vorlage anders heißt als in „Studium“. Ordner und Notizen heißen überall gleich. */
+type WordChanges = Readonly<
   Record<
     Language,
     Pick<VaultWords, 'exam' | 'newNotes'> & {
       readonly lessonColumns: Partial<VaultWords['lessonColumns']>;
     }
   >
-> = {
+>;
+
+const WORK_CHANGES: WordChanges = {
   de: {
     lessonColumns: { script: 'Präsentation', notes: 'Protokoll', exercise: 'Aufgabe' },
     exam: 'frist',
@@ -85,13 +87,27 @@ const WORK_CHANGES: Readonly<
   },
 };
 
-function workWords(language: Language): VaultWords {
-  const words = STUDY_WORDS[language];
-  const { lessonColumns, ...changes } = WORK_CHANGES[language];
-  return { ...words, ...changes, lessonColumns: { ...words.lessonColumns, ...lessonColumns } };
+const BLANK_CHANGES: WordChanges = {
+  de: {
+    lessonColumns: { script: 'Material', notes: 'Notizen', exercise: 'Aufgabe' },
+    exam: 'stichtag',
+    newNotes: { notes: 'Notizen', summary: 'Zusammenfassung' },
+  },
+  en: {
+    lessonColumns: { script: 'Material', notes: 'Notes', exercise: 'Task' },
+    exam: 'deadline',
+    newNotes: { notes: 'Notes', summary: 'Summary' },
+  },
+};
+
+function changedWords(changesByLanguage: WordChanges): Readonly<Record<Language, VaultWords>> {
+  const wordsIn = (language: Language): VaultWords => {
+    const words = STUDY_WORDS[language];
+    const { lessonColumns, ...changes } = changesByLanguage[language];
+    return { ...words, ...changes, lessonColumns: { ...words.lessonColumns, ...lessonColumns } };
+  };
+  return { de: wordsIn('de'), en: wordsIn('en') };
 }
 
-export const WORK_WORDS: Readonly<Record<Language, VaultWords>> = {
-  de: workWords('de'),
-  en: workWords('en'),
-};
+export const WORK_WORDS = changedWords(WORK_CHANGES);
+export const BLANK_WORDS = changedWords(BLANK_CHANGES);

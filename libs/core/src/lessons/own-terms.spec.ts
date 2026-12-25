@@ -20,7 +20,7 @@ import { newNotePlace } from './new-note-name';
 
 afterEach(() => loadLanguage('de'));
 
-const { study, work } = PROFILE_TEMPLATES;
+const { study, work, blank } = PROFILE_TEMPLATES;
 
 const sites: Profile = {
   ...work,
@@ -136,6 +136,43 @@ describe('Notiz mit Terminen und eigenen Begriffen', () => {
     expect(parseLessonNote(after)).toEqual(content);
   });
 
+  it('liest, was „Leer“ geschrieben hat, in jeder Sprache und nach dem Wechsel', async () => {
+    const texts: string[] = [];
+    for (const [language, exam, columns] of [
+      ['de', 'stichtag', 'Material | Notizen | Zusammenfassung | Aufgabe'],
+      ['en', 'deadline', 'Material | Notes | Summary | Task'],
+    ] as const) {
+      await loadLanguage(language);
+      await useProfile(blank);
+      const text = written();
+      expect(text).toContain(`${exam}: 2027-02-11`);
+      expect(text).toContain(`| ${columns} |`);
+      texts.push(text);
+    }
+    for (const language of ['de', 'en'] as const) {
+      await loadLanguage(language);
+      for (const profile of [blank, study, work, { ...blank, id: 'verein', terms: {} }]) {
+        await useProfile(profile, [blank]);
+        for (const text of texts) expect(parseLessonNote(text)).toEqual(content);
+      }
+    }
+  });
+
+  it('gibt Tabellen aus der Zeit vor „Leer“ keine neue Bedeutung', async () => {
+    const text =
+      '| Termin | Thema | Notizen | Material |\n| --- | --- | --- | --- |\n| 1 | A | | [[M]] |\n';
+    for (const profile of [study, work]) {
+      await useProfile(profile);
+      expect(parseLessonNote(text).rows[0]!.links.script).toEqual([]);
+    }
+  });
+
+  it('liest auch Begriffe mit einem Unterstrich', async () => {
+    await useProfile({ ...sites, terms: { notes: 'Mess_Wert' } });
+    const text = assign(assign(createLessonNote([]), 'notes', 'A'), 'notes', 'B');
+    expect(parseLessonNote(text).rows[0]!.links.notes).toEqual(['A', 'B']);
+  });
+
   it('nimmt für alles ohne eigenen Begriff das Wort der Vorlage', async () => {
     await useProfile({ ...sites, terms: { notes: 'Bericht' } });
     const text = assign(assign(setExam(createLessonNote([])), 'notes', 'A'), 'script', 'B');
@@ -179,6 +216,24 @@ describe('Dateinamen mit eigenen Begriffen', () => {
       kind: 'notes',
       number: 3,
     });
+  });
+
+  it('kennt in „Leer“ dessen Wörter und die üblichen', async () => {
+    for (const language of ['de', 'en'] as const) {
+      await loadLanguage(language);
+      await useProfile(blank);
+      for (const [path, kind, number] of [
+        ['Notizen 3 Garten.md', 'notes', 3],
+        ['Material 4.pdf', 'script', 4],
+        ['Skript 5.pdf', 'script', 5],
+        ['Treffen 6 Garten.md', 'notes', 6],
+        ['Protokoll 7 Garten.md', 'notes', 7],
+        ['Garten.md', null, null],
+      ] as const) {
+        expect(readMaterialName(file(path)), path).toMatchObject({ kind, number });
+      }
+      expect(topicOf('Treffen 6 Garten', 'Verein')).toBe('Garten');
+    }
   });
 
   it('liest in anderen Profilen nur, was Mycel selbst so nennt', async () => {
@@ -250,6 +305,12 @@ describe('Kalendertitel mit eigenen Begriffen', () => {
     }
     expect(read('Rundgänge Rathaus')).toEqual(['Rathaus', 'lesson']);
     expect(read('Rathaus – letzte Übergabe')).toEqual(['Rathaus', 'exam']);
+  });
+
+  it('kennt in „Leer“ dessen Wörter', async () => {
+    await useProfile(blank);
+    expect(read('Treffen Verein')).toEqual(['Verein', 'lesson']);
+    expect(read('Verein: Stichtag')).toEqual(['Verein', 'exam']);
   });
 
   it('gibt dem eigenen Begriff den Vorrang vor der üblichen Bedeutung', async () => {

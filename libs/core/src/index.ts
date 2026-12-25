@@ -54,6 +54,15 @@ export {
   type ColorThemeKey,
 } from './config/color-themes';
 export {
+  formerToJson,
+  profilesFromJson,
+  termProblems,
+  type OwnProfile,
+  type ProfileProblem,
+  type RejectedProfile,
+  type StoredProfiles,
+} from './config/profiles';
+export {
   appearanceFromJson,
   appearanceToJson,
   CORE_PLUGIN_CONFIG_IDS,

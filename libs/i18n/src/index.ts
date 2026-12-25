@@ -19,7 +19,7 @@ export {
   type ProfileFeatures,
   type ProfileTemplateId,
 } from './profile';
-export { hasOwnTerms, profileTerms, type ProfileTerms, type Term } from './profile-terms';
+export { hasOwnTerms, ownTerms, profileTerms, type ProfileTerms, type Term } from './profile-terms';
 export type { VaultWords } from './profile-words';
 export {
   currentLanguage,
@@ -45,4 +45,10 @@ export {
   formatTimeRange,
   textComparer,
 } from './format';
-export { CONFLICT_WORD, inEveryLanguage, newVaultWords, vaultWords } from './vault-words';
+export {
+  CONFLICT_WORD,
+  inEveryLanguage,
+  newVaultWords,
+  propertyName,
+  vaultWords,
+} from './vault-words';

@@ -1,10 +1,4 @@
-import {
-  DEFAULT_PROFILE_ID,
-  PROFILE_TEMPLATES,
-  t,
-  useProfile,
-  type ProfileTemplateId,
-} from '@mycel/i18n';
+import { t, useProfile, type ProfileTemplateId } from '@mycel/i18n';
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import {
   DisposableGroup,
@@ -41,7 +35,7 @@ import {
   PROFILE_STORAGE_KEY,
   saveVaultProfile,
   storedProfile,
-  vaultProfile,
+  vaultProfiles,
 } from './vault-profile';
 
 /** Container der App-Shell, in die Plugins Ribbon- und Statusleisten-Einträge hängen. */
@@ -398,8 +392,8 @@ export class VaultSession {
       if (chosen) await saveVaultProfile(config, chosen).catch(report);
     }
     // Vor Workbench und Plugins: Sie holen ihre Texte beim Laden.
-    const profile = vaultProfile(config) ?? this.deviceProfile() ?? DEFAULT_PROFILE_ID;
-    await useProfile(PROFILE_TEMPLATES[profile]);
+    const { current, others } = vaultProfiles(config, this.deviceProfile());
+    await useProfile(current, others);
     const workbench = new Workbench({
       document: this.document,
       vault: adapter,

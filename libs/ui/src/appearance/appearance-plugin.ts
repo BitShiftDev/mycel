@@ -3,7 +3,7 @@ import { appearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
 import { LANGUAGE_CHANNELS, type IpcInvoke, type LanguageState } from '@mycel/core';
 import { offerNewDesign } from './design-offer';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
-import { saveVaultProfile } from '../session/vault-profile';
+import { ownProfileChoices, saveVaultProfile } from '../session/vault-profile';
 import { VaultSession } from '../session/vault-session';
 import { showError } from '../workspace/offer-undo';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
@@ -35,9 +35,10 @@ function languageControl(invoke: IpcInvoke): LanguageControl {
 
 function profileControl(workbench: Workbench, session: VaultSession): ProfileControl {
   return {
-    profile: currentProfile().template,
-    choose: (profile) =>
-      void saveVaultProfile(workbench.config, profile).then(
+    profile: currentProfile().id,
+    own: () => ownProfileChoices(workbench.config),
+    choose: (id) =>
+      void saveVaultProfile(workbench.config, id).then(
         () => {
           workbench.settingsDialog?.close();
           return session.reopen();

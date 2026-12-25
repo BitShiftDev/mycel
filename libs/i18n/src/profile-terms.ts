@@ -1,4 +1,4 @@
-import type { Language } from './language';
+import { LANGUAGES, type Language } from './language';
 import type { Profile, ProfileTemplateId } from './profile';
 
 /** Einzahl und Mehrzahl, so geschrieben, wie sie in der Oberfläche stehen. */
@@ -60,11 +60,43 @@ const TEMPLATE_TERMS: Readonly<
       exercise: 'Task',
     },
   },
+  blank: {
+    de: {
+      area: ['Bereich', 'Bereiche'],
+      meeting: ['Treffen', 'Treffen'],
+      deadline: ['Stichtag', 'Stichtage'],
+      script: 'Material',
+      notes: 'Notizen',
+      summary: 'Zusammenfassung',
+      exercise: 'Aufgabe',
+    },
+    en: {
+      area: ['Area', 'Areas'],
+      meeting: ['Meeting', 'Meetings'],
+      deadline: ['Deadline', 'Deadlines'],
+      script: 'Material',
+      notes: 'Notes',
+      summary: 'Summary',
+      exercise: 'Task',
+    },
+  },
 };
 
-/** Ob ein Profil etwas anders nennt als seine Vorlage. */
-export function hasOwnTerms({ terms }: Profile): boolean {
-  return terms !== undefined && Object.keys(terms).length > 0;
+/**
+ * Ob ein Profil Begriffe hat, die weder „Studium“ noch „Arbeit“ kennt: eigene oder die der Vorlage
+ * „Leer“. Dann gelten die neutralen Sätze.
+ */
+export function hasOwnTerms({ template, terms }: Profile): boolean {
+  return template === 'blank' || (terms !== undefined && Object.keys(terms).length > 0);
+}
+
+/**
+ * Was zu {@link hasOwnTerms} im Vault stehen kann. Eigene Begriffe sind in jeder Sprache gleich, die
+ * der Vorlage „Leer“ nicht; bei ihr ist es deshalb ein Satz je Sprache.
+ */
+export function ownTerms(profile: Profile): readonly Partial<ProfileTerms>[] {
+  if (profile.template !== 'blank') return [profile.terms ?? {}];
+  return LANGUAGES.map((language) => profileTerms(profile, language));
 }
 
 /** Alle Begriffe eines Profils: die eigenen und für den Rest die der Vorlage in dieser Sprache. */

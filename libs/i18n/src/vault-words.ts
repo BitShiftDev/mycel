@@ -28,8 +28,11 @@ function withTerms(words: VaultWords, terms: Partial<ProfileTerms>): VaultWords 
   };
 }
 
-/** Ein Begriff als Name einer Eigenschaft: „Letzte Abnahme“ wird zu `letzte-abnahme`. */
-function propertyName(term: string): string {
+/**
+ * Ein Begriff als Name einer Eigenschaft: „Letzte Abnahme“ wird zu `letzte-abnahme`. Leer, wenn er
+ * weder Buchstaben noch Ziffern hat.
+ */
+export function propertyName(term: string): string {
   return term
     .normalize('NFC')
     .toLowerCase()
