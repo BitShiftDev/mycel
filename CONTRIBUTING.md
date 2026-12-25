@@ -147,6 +147,11 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   beginnen mit einem Buchstaben, weil JSON reine Zahlen nach vorn sortiert. `profilesFromJson()`
   (`libs/core/src/config/profiles.ts`) liest und prüft alles, `termProblems()` nur die Begriffe;
   unbekannte Schlüssel übergehen beide, damit ein Vault auch aus einer neueren Version kommen kann.
+- **Der Editor für Profile** (`libs/api-v2/src/profile`) prüft Entwürfe mit `checkProfile()` und
+  schreibt mit `profileToJson()` nur, was von der Vorlage abweicht; Schlüssel einer neueren Version
+  bleiben stehen. `saveOwnProfile()` und `removeOwnProfile()` (`libs/ui/src/session/own-profiles.ts`)
+  legen die bisherigen Begriffe vorher in `former` ab. All das lädt erst mit dem Tab „Profil“; was
+  jeder Start braucht, steht in `profiles.ts` und `vault-profile.ts`.
 - **Die mitgelieferten Notizvorlagen** stehen in `de/work-templates.ts` und `en/work-templates.ts`
   und laden erst bei Bedarf (`loadWorkTemplates()`). „Protokoll“ und „Projekt“ heißen dabei wie im
   Profil. Kopien unter einem früheren Namen erkennt Mycel an `otherNames`.

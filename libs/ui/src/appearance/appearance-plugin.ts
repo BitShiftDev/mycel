@@ -1,13 +1,10 @@
-import { currentProfile, t } from '@mycel/i18n';
+import { t } from '@mycel/i18n';
 import { appearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
 import { LANGUAGE_CHANNELS, type IpcInvoke, type LanguageState } from '@mycel/core';
 import { offerNewDesign } from './design-offer';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
-import { ownProfileChoices, saveVaultProfile } from '../session/vault-profile';
-import { VaultSession } from '../session/vault-session';
-import { showError } from '../workspace/offer-undo';
 import { SHOW_COLOR_ROLES_COMMAND } from '../color-roles/color-roles-ids';
-import type { LanguageControl, NoticeHandle, ProfileControl, Workbench } from '@mycel/api-v2';
+import type { LanguageControl, NoticeHandle, Workbench } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 
 /** IDs wie die gleichnamigen Befehle, die Plugins per `executeCommandById` aufrufen. */
@@ -30,21 +27,6 @@ function languageControl(invoke: IpcInvoke): LanguageControl {
     status: async () => (await invoke(LANGUAGE_CHANNELS.status)) as LanguageState,
     choose: async (choice) => (await invoke(LANGUAGE_CHANNELS.choose, choice)) as LanguageState,
     restart: async () => void (await invoke(LANGUAGE_CHANNELS.restart)),
-  };
-}
-
-function profileControl(workbench: Workbench, session: VaultSession): ProfileControl {
-  return {
-    profile: currentProfile().id,
-    own: () => ownProfileChoices(workbench.config),
-    choose: (id) =>
-      void saveVaultProfile(workbench.config, id).then(
-        () => {
-          workbench.settingsDialog?.close();
-          return session.reopen();
-        },
-        (error: unknown) => showError(workbench.document, t('profile.saveFailed'), error),
-      ),
   };
 }
 
@@ -93,7 +75,6 @@ export const appearancePlugin: CorePlugin = {
               action: { label: t('app.undo'), run: () => report(undo()) },
             }),
           language: bridge ? languageControl(bridge.invoke) : null,
-          profile: profileControl(workbench, injector.get(VaultSession)),
         }),
       ),
     );

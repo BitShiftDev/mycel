@@ -20,7 +20,6 @@ import type { SettingTabView } from '../settings/lazy-setting-tab';
 import type { Appearance, FontKind } from './appearance';
 import { ColorThemeEditor } from './color-theme-editor';
 import type { LanguageRow } from './language-row';
-import type { ProfileRow } from './profile-row';
 import { PRESET_THEMES, type PresetTheme } from './preset-themes';
 
 const DESIGNS: readonly (readonly [AppDesign, string])[] = [
@@ -77,8 +76,6 @@ export class AppearanceSettingTab implements SettingTabView {
       ((message: string, undo: () => Promise<void>) => void) | null = null,
     /** Zeile „Sprache“; ohne sie, etwa im Browser, fehlt sie im Tab. */
     private readonly language: LanguageRow | null = null,
-    /** Zeile „Profil“; ohne sie fehlt sie im Tab. */
-    private readonly profile: ProfileRow | null = null,
   ) {}
 
   display(): void {
@@ -157,7 +154,6 @@ export class AppearanceSettingTab implements SettingTabView {
     containerEl.replaceChildren();
 
     this.language?.render(containerEl);
-    this.profile?.render(containerEl);
 
     const design = createSettingRow(containerEl, {
       name: t('appearance.design'),

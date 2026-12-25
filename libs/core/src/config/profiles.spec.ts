@@ -1,6 +1,7 @@
 import { loadLanguage, PROFILE_TEMPLATES } from '@mycel/i18n';
 import { afterEach, describe, expect, it } from 'vitest';
-import { formerToJson, profilesFromJson, termProblems } from './profiles';
+import { formerToJson, profilesFromJson, termProblems, type OwnProfile } from './profiles';
+import { checkProfile, profileToJson } from './profile-draft';
 
 const { study, work, blank } = PROFILE_TEMPLATES;
 
@@ -83,10 +84,12 @@ describe('profilesFromJson', () => {
       own: [{ profile: { id: 'c' } }],
       rejected: [
         {
+          id: 'a',
           name: 'Baustellen',
+          draft: { name: 'Baustellen', profile: { id: 'a', terms } },
           problems: [{ field: 'notes', message: '„/“ ist in Begriffen nicht erlaubt.' }],
         },
-        { name: 'b' },
+        { id: 'b', name: 'b', draft: null },
       ],
     });
   });
@@ -94,6 +97,56 @@ describe('profilesFromJson', () => {
   it('lehnt Begriffe in falscher Form ab', () => {
     const terms = { area: 'Baustelle', meeting: ['Begehung'], deadline: ['a', 'b', 'c'], notes: 3 };
     expect(problemsOf({ ...sites, terms })).toEqual(['area', 'meeting', 'deadline', 'notes']);
+  });
+});
+
+describe('profileToJson', () => {
+  const own = (json: object): OwnProfile => profilesFromJson({ profiles: { a: json } }).own[0]!;
+
+  it('schreibt nur, was von der Vorlage abweicht', async () => {
+    expect(profileToJson(own(sites))).toEqual(sites);
+    const same = {
+      name: 'A',
+      template: 'work',
+      terms: { area: ['Projekt', 'Projekte'], notes: 'Protokoll', script: 'Plan' },
+      features: { assignees: true },
+      recognizesMeetings: true,
+    };
+    expect(profileToJson(own(same))).toEqual({
+      name: 'A',
+      template: 'work',
+      terms: { script: 'Plan' },
+    });
+    // In einer anderen Sprache ist es ein eigenes Wort.
+    await loadLanguage('en');
+    expect(profileToJson(own(same))['terms']).toEqual(same.terms);
+  });
+
+  it('behält, was eine neuere Version dazugeschrieben hat, und nimmt Altes zurück', () => {
+    const stored = {
+      ...sites,
+      terms: { ...sites.terms, room: 'Raum' },
+      features: { allEventsToday: false, rooms: true },
+      recognizesMeetings: false,
+      columns: ['x'],
+    };
+    const next = { name: 'B', profile: { ...work, id: 'a', terms: {} } };
+    expect(profileToJson(next, stored)).toEqual({
+      name: 'B',
+      template: 'work',
+      terms: { room: 'Raum' },
+      features: { rooms: true },
+      columns: ['x'],
+    });
+  });
+});
+
+describe('checkProfile', () => {
+  it('prüft einen Entwurf so, wie Mycel ihn nach dem Speichern liest', () => {
+    const terms = { notes: ' Bericht ', script: 'Tags/Alt' };
+    const checked = checkProfile({ name: ' ', profile: { ...work, id: 'a', terms } });
+    expect(checked.profile.terms).toEqual({ notes: 'Bericht', script: 'Tags/Alt' });
+    expect(checked.problems.map(({ field }) => field)).toEqual(['name', 'script']);
   });
 });
 

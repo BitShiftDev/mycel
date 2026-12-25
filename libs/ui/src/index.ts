@@ -11,6 +11,7 @@ export {
   USE_DARK_COMMAND,
   USE_LIGHT_COMMAND,
 } from './appearance/appearance-plugin';
+export { profilePlugin } from './profile/profile-plugin';
 export { ActiveDesign } from './appearance/active-design';
 export { BACKLINK_VIEW_TYPE, backlinkPlugin } from './backlinks/backlink-plugin';
 export { BOOKMARKS_VIEW_TYPE, bookmarksPlugin } from './bookmarks/bookmarks-plugin';

@@ -1,0 +1,22 @@
+import { t } from '@mycel/i18n';
+import { LazySettingTab } from '../settings/lazy-setting-tab';
+import type { SettingTabContribution } from '../workbench/workbench';
+import type { ProfileControl } from './profile-tab';
+
+export const PROFILE_TAB_ID = 'profile';
+
+/** Tab „Profil“ im Einstellungsdialog; der Inhalt lädt beim ersten Öffnen. */
+export function profileSettingTab(
+  document: Document,
+  control: ProfileControl,
+): SettingTabContribution {
+  return new LazySettingTab(document, {
+    id: PROFILE_TAB_ID,
+    name: t('profile.title'),
+    className: 'mycel-profile-settings',
+    load: async (containerEl) => {
+      const { ProfileSettingTab } = await import('./profile-tab');
+      return new ProfileSettingTab(containerEl, control);
+    },
+  });
+}

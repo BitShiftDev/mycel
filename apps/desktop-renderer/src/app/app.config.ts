@@ -42,6 +42,7 @@ import {
   outlinePlugin,
   pagePreviewPlugin,
   pdfPlugin,
+  profilePlugin,
   SEARCH_BACKEND,
   SPELLCHECK_BRIDGE,
   searchFieldPlugin,
@@ -142,7 +143,8 @@ export const appConfig: ApplicationConfig = {
         navigationPlugin,
         vaultSwitcherPlugin,
         appearancePlugin,
-        // Tab „Tastenkürzel“ hinter „Darstellung“.
+        // Tabs „Profil“ und „Tastenkürzel“ hinter „Darstellung“.
+        profilePlugin,
         hotkeysPlugin,
         colorRolesPlugin,
         // Nach dem Layout: Die heutige Notiz öffnet beim Start im wiederhergestellten Workspace.

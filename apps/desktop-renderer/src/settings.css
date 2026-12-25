@@ -595,13 +595,29 @@ input[type='search']::-webkit-search-cancel-button {
 }
 
 .mycel-profile-rejected {
-  margin-top: 6px;
   color: var(--text-error);
 }
 
 .mycel-profile-rejected ul {
   margin: 2px 0 0;
   padding-inline-start: 18px;
+}
+
+/* Bleibt beim Rollen sichtbar: Der Editor eines Profils ist länger als der Dialog. */
+.mycel-profile-apply {
+  display: flex;
+  position: sticky;
+  bottom: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+
+.mycel-profile-editor input[aria-invalid='true'] {
+  border-color: var(--text-error);
 }
 
 .mycel-plugin-status.mod-warning {

@@ -6,11 +6,15 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
-- Neben „Studium“ und „Arbeit“ gibt es unter „Einstellungen → Darstellung“ das Profil „Leer“ mit
-  neutralen Begriffen: Bereiche, Treffen und Stichtage, ohne Lernplan und Karteikarten.
-- Eigene Profile mit eigenen Begriffen lassen sich dort ebenfalls wählen, sobald sie in
-  `.mycel/profile.json` stehen. Stimmt an einem etwas nicht, sagen die Einstellungen, was. Anlegen und
-  ändern in Mycel selbst folgt. Ältere Versionen zeigen stattdessen die Vorlage des Profils.
+- Profile lassen sich selbst anlegen: Unter „Einstellungen → Profil“ beginnt ein neues mit einer
+  Vorlage und bekommt eigene Begriffe, etwa „Baustelle“ statt „Projekt“. Bausteine wie Karteikarten
+  oder Zuständige schaltest du einzeln an und aus. „Übernehmen“ prüft die Eingaben und lädt den Vault
+  neu; Löschen lässt sich rückgängig machen.
+- Heißt ein Begriff später anders oder ist das Profil gelöscht, erkennt Mycel vorhandene Notizen
+  weiter und benennt nichts um. Ältere Versionen zeigen statt eines eigenen Profils seine Vorlage.
+- Neben „Studium“ und „Arbeit“ gibt es die Vorlage „Leer“ mit neutralen Begriffen: Bereiche, Treffen
+  und Stichtage, ohne Lernplan und Karteikarten.
+- Das Profil wechselst du jetzt im eigenen Tab „Profil“ statt unter „Darstellung“.
 - Aufgeklappte Auswahllisten, etwa in den Einstellungen, sehen aus wie die Menüs und folgen Theme
   und Farbschema. Bisher zeichnete sie das Betriebssystem in eigenen Farben.
 
