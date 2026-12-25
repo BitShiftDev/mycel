@@ -1,4 +1,11 @@
-import { currentProfile, type Profile } from '@mycel/i18n';
+import { currentProfile, knownProfiles, type Profile } from '@mycel/i18n';
+import {
+  ownWords,
+  perProfiles,
+  versionsOf,
+  wordsPattern,
+  type OwnWords,
+} from '../lessons/own-words';
 import { fold, isSameWord } from '../lessons/words';
 import type { CalendarOccurrence } from './calendar';
 
@@ -14,22 +21,37 @@ export interface SubjectEvent {
 interface TitlePatterns {
   readonly atEnd: RegExp;
   readonly atStart: RegExp;
+  /** Eigene Wörter für Stichtage; sie zählen vor allem anderen. */
+  readonly isDeadline: RegExp;
   readonly isSubmission: RegExp;
   readonly isLesson: RegExp;
   /** Steht das allein in einer Zeile der Beschreibung, ist es die Art des Termins. */
   readonly examLine: RegExp;
 }
 
-function titlePatterns(exam: string, lesson: string, connector: string): TitlePatterns {
+interface TitleWords {
+  readonly exam: string;
+  readonly lesson: string;
+  readonly connector: string;
+}
+
+function titlePatterns(words: TitleWords, own: OwnWords | null = null): TitlePatterns {
+  const { connector } = words;
+  const deadline = wordsPattern(own?.deadline ?? [], true);
+  const meeting = wordsPattern(own?.meeting ?? []);
+  const exam = own ? `${deadline}|${words.exam}` : words.exam;
+  const lesson = own ? `${meeting}|${words.lesson}` : words.lesson;
   // check:texts Daten: Wörter in den Titeln von Terminen.
   const submission = String.raw`(?:schriftliche\s+)?abgabe(?:termin|frist)?|deadline|submission`;
   const kind = `${exam}|${submission}|${lesson}`;
   return {
     atEnd: new RegExp(String.raw`(?:^|[\s:–(-]+)(${kind})\)?\s*$`, 'iu'),
     atStart: new RegExp(String.raw`^(${kind})(?:\s+(?:${connector}))?[\s:–-]+`, 'iu'),
+    isDeadline: new RegExp(String.raw`^(?:${deadline})$`, 'iu'),
     isSubmission: new RegExp(String.raw`^(?:${submission})$`, 'iu'),
     isLesson: new RegExp(String.raw`^(?:${lesson})$`, 'iu'),
-    examLine: new RegExp(String.raw`^(?:${exam})$`, 'iu'),
+    // Heißen die Treffen selbst „Prüfung“, nennt die Zeile keinen Stichtag.
+    examLine: new RegExp(String.raw`^(?!(?:${meeting})$)(?:${exam})$`, 'iu'),
   };
 }
 
@@ -37,28 +59,44 @@ function titlePatterns(exam: string, lesson: string, connector: string): TitlePa
 const EXAM = String.raw`(?:nach|abschluss)?(?:klausur|prüfung)|(?:(?:final|midterm)\s+)?exam|midterm`;
 const LESSON = String.raw`vorlesung|vl|lecture`;
 
-const PATTERNS = {
-  lessons: titlePatterns(EXAM, LESSON, 'in'),
-  // check:texts Daten: Wörter in den Titeln von Terminen.
-  meetings: titlePatterns(
-    String.raw`${EXAM}|\p{L}*frist|meilenstein|milestone`,
-    String.raw`${LESSON}|besprechung|meeting|jour\s+fixe|workshop`,
-    'in|zum|zur|zu|for|on',
-  ),
+const LESSON_TITLES: TitleWords = { exam: EXAM, lesson: LESSON, connector: 'in' };
+// check:texts Daten: Wörter in den Titeln von Terminen.
+const MEETING_TITLES: TitleWords = {
+  exam: String.raw`${EXAM}|\p{L}*frist|meilenstein|milestone`,
+  lesson: String.raw`${LESSON}|besprechung|meeting|jour\s+fixe|workshop`,
+  connector: 'in|zum|zur|zu|for|on',
 };
 
-/** Liest aus Titel und Beschreibung, um welches Fach es geht und ob es eine Prüfung ist. Im Profil „Arbeit“ ist das Fach ein Projekt. */
+const patternsByProfile = perProfiles(() => new Map<Profile, TitlePatterns>());
+
+function patternsOf(profile: Profile): TitlePatterns {
+  const cache = patternsByProfile();
+  let patterns = cache.get(profile);
+  if (!patterns) {
+    const own = ownWords(versionsOf(profile, knownProfiles()));
+    const words = profile.recognizesMeetings ? MEETING_TITLES : LESSON_TITLES;
+    patterns = titlePatterns(own ? { ...words, connector: MEETING_TITLES.connector } : words, own);
+    cache.set(profile, patterns);
+  }
+  return patterns;
+}
+
+/**
+ * Liest aus Titel und Beschreibung, um welches Fach es geht und ob es eine Prüfung ist. Im Profil
+ * „Arbeit“ ist das Fach ein Projekt. Eigene Begriffe zählen auch in früheren Fassungen des Profils:
+ * Der Kalender kommt oft von anderswo und ändert sich nicht mit.
+ */
 export function readSubject(
   { title, description }: Pick<CalendarOccurrence, 'title' | 'description'>,
   profile: Profile = currentProfile(),
 ): SubjectEvent {
-  const { atEnd, atStart, isLesson, isSubmission, examLine } =
-    PATTERNS[profile.recognizesMeetings ? 'meetings' : 'lessons'];
+  const { atEnd, atStart, isDeadline, isLesson, isSubmission, examLine } = patternsOf(profile);
   const text = title.normalize('NFC').trim();
   const end = atEnd.exec(text);
   const match = end ?? atStart.exec(text);
   const rest = end ? text.slice(0, end.index) : text.slice(match?.[0].length ?? 0);
   const subject = rest.trim();
+  if (match && isDeadline.test(match[1]!)) return { subject, kind: 'exam' };
   if (match && !isLesson.test(match[1]!)) {
     return { subject, kind: isSubmission.test(match[1]!) ? 'submission' : 'exam' };
   }

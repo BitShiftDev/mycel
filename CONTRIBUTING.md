@@ -132,8 +132,16 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   `useProfile()`, der Aufruf von `t()` bleibt gleich. Mycel kennt das Geschlecht eines Begriffs nicht:
   „{{area}} öffnen“ geht, „Kein {{area}}“ nicht. Ein neuer Text mit „Fach“ oder „Projekt“ braucht
   dort einen Eintrag, sonst schlägt der Test mit den „Baustellen“ in `texts.spec.ts` fehl.
+- **Eigene Begriffe stehen auch im Vault**: `vaultWords()` setzt sie in die Spalten von `Termine.md`,
+  in die Eigenschaft für den Stichtag (aus „Abnahme“ wird `abnahme`) und in Namen neuer Notizen ein.
+  Benennt jemand einen Begriff um, bleiben die Notizen, wie sie sind. `useProfile()` bekommt deshalb
+  als zweites Argument alle weiteren Profile, deren Wörter im Vault stehen können, auch gelöschte und
+  frühere Fassungen; eine frühere Fassung hat dieselbe `id` und die alten `terms`. Wer Wörter im Vault
+  liest, fragt `knownProfiles()`, nie nur `currentProfile()`. Muster für Dateinamen und Kalendertitel
+  baut `libs/core/src/lessons/own-words.ts`.
 - **Die mitgelieferten Notizvorlagen** stehen in `de/work-templates.ts` und `en/work-templates.ts`
-  und laden erst bei Bedarf (`loadWorkTemplates()`).
+  und laden erst bei Bedarf (`loadWorkTemplates()`). „Protokoll“ und „Projekt“ heißen dabei wie im
+  Profil. Kopien unter einem früheren Namen erkennt Mycel an `otherNames`.
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
 - **In `libs/core`, `libs/markdown` und `desktop-main` holt erst der Aufruf den Text**, nie das Laden

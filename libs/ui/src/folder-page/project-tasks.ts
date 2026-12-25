@@ -1,4 +1,5 @@
 import type { FilingFolder, FilingModule } from '@mycel/core/lessons';
+import { knownProfiles } from '@mycel/i18n';
 import { groupTasks, type OpenTask } from './open-tasks';
 
 /** Ein Ordner, dessen Aufgaben zusammen stehen. */
@@ -20,7 +21,16 @@ const FIRST_PROJECTS = 6;
 
 /** Ordner, deren Unterordner Projekte sind, auch solange darin noch keine Termine stehen. */
 // check:texts Daten: Namen von Ordnern im Vault.
-export const PROJECT_FOLDERS = /^(?:projekte|projects)$/i;
+const PROJECT_FOLDERS = /^(?:projekte|projects)$/i;
+
+/** Dazu zählt auch das eigene Wort eines Profils, etwa „Baustellen“. */
+export function isProjectFolder(name: string): boolean {
+  const plain = (text: string) => text.normalize('NFC').trim().toLowerCase();
+  return (
+    PROJECT_FOLDERS.test(name) ||
+    knownProfiles().some(({ terms }) => terms?.area && plain(terms.area[1]) === plain(name))
+  );
+}
 
 const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
@@ -32,11 +42,11 @@ export function projectsIn(
   modules: readonly Pick<FilingModule, 'path' | 'name'>[],
   folders: readonly Pick<FilingFolder, 'path' | 'name'>[],
 ): Project[] {
-  const own = modules.filter(({ path, name }) => path !== '/' && !PROJECT_FOLDERS.test(name));
+  const own = modules.filter(({ path, name }) => path !== '/' && !isProjectFolder(name));
   const parents = new Set(own.map(({ path }) => parentOf(path)).filter(Boolean));
   const beside = folders.filter(({ path }) => {
     const parent = parentOf(path);
-    return parents.has(parent) || PROJECT_FOLDERS.test(parent.split('/').at(-1)!);
+    return parents.has(parent) || isProjectFolder(parent.split('/').at(-1)!);
   });
   return [...own, ...beside].map(({ path, name }) => ({ path, name }));
 }

@@ -1,12 +1,12 @@
-import type { WorkTemplates } from '../work-templates';
+import type { WorkTemplateSources } from '../work-templates';
 
-export const workTemplates: WorkTemplates = {
+export const workTemplates: WorkTemplateSources = {
   folder: 'Templates',
   templates: {
     minutes: {
       name: 'Minutes',
       description: 'Topics, decisions and tasks from a meeting',
-      neutralDescription: 'Topics, decisions and tasks',
+      neutral: { description: 'Topics, decisions and tasks' },
       example: 'Minutes team meeting',
       text: `---
 date: {{date:YYYY-MM-DD}}
@@ -32,7 +32,13 @@ attendees: []
     project: {
       name: 'Project',
       description: 'Its own folder with goal, people, meetings and deadline',
-      neutralDescription: 'Its own folder with goal, people and sessions',
+      neutral: {
+        description: 'Its own folder with goal, people and sessions',
+        wording: [
+          'How will you know that the project is done?',
+          'How will you know that you have reached the goal?',
+        ],
+      },
       example: 'Website Linden Bakery',
       text: `---
 status: active
@@ -125,6 +131,7 @@ reviewed: {{date:YYYY-MM-DD}}
     onboarding: {
       name: 'Onboarding',
       description: 'Tasks from the preparation to the first month',
+      neutral: { wording: ['current projects and clients', 'current work and clients'] },
       example: 'Onboarding Anna Berger',
       text: `---
 start:

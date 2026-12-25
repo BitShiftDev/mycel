@@ -1,3 +1,4 @@
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import type { OpenTask } from './open-tasks';
 import { groupByProject, projectsIn, shownProjects } from './project-tasks';
 
@@ -16,6 +17,18 @@ describe('projectsIn', () => {
     ).map(({ path }) => path);
     // „Intern“ liegt im Stamm; „Wissen“ daneben ist deshalb noch kein Projekt.
     expect(paths).toEqual(['Kunden/Lindner', 'Intern', 'Kunden/Ohm', 'Projekte/Umzug']);
+  });
+
+  it('nimmt auch alles in „Baustellen“, wenn ein Profil Projekte so nennt', async () => {
+    const paths = () =>
+      projectsIn([], ['Baustellen', 'Baustellen/Rathaus', 'Projekte/Umzug'].map(place)).map(
+        ({ path }) => path,
+      );
+    expect(paths()).toEqual(['Projekte/Umzug']);
+    const terms = { area: ['Baustelle', 'Baustellen'] } as const;
+    await useProfile({ ...PROFILE_TEMPLATES.work, id: 'baustellen', terms });
+    expect(paths()).toEqual(['Baustellen/Rathaus', 'Projekte/Umzug']);
+    await loadLanguage('de');
   });
 });
 

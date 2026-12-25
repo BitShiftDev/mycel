@@ -2,10 +2,11 @@ import {
   currentLanguage,
   currentProfile,
   DEFAULT_PROFILE,
+  hasOwnTerms,
   inEveryLanguage,
+  knownProfiles,
   LANGUAGES,
   newVaultWords,
-  PROFILES,
   vaultWords,
   type Language,
   type Profile,
@@ -13,6 +14,7 @@ import {
 } from '@mycel/i18n';
 import type { PendingDates } from './calendar-dates';
 import { MATERIAL_KINDS, parseDay, type MaterialKind } from './material-name';
+import { perProfiles, wordsPattern } from './own-words';
 
 /**
  * Namen der Notiz, in der ein Ordner festhält, was Dateinamen nicht sagen, je Sprache einer. Gibt es
@@ -39,7 +41,10 @@ export interface LessonNoteRow {
 
 export interface LessonNote {
   readonly rows: readonly LessonNoteRow[];
-  /** Tag der Prüfung oder Frist aus der Eigenschaft `klausur`, `exam`, `frist` oder `deadline`. */
+  /**
+   * Tag der Prüfung oder Frist aus der Eigenschaft `klausur`, `exam`, `frist`, `deadline` oder dem
+   * eigenen Wort eines Profils.
+   */
   readonly exam: string | null;
 }
 
@@ -76,8 +81,13 @@ const COLUMN_PATTERNS: Readonly<Record<Language, readonly (readonly [Column, Reg
 
 /** Steht statt einer Nummer in der Zeile für Dateien ohne Termin. */
 const NO_LESSON = '–';
-/** Die Eigenschaft mit dem Tag der Prüfung oder der Frist. */
-const EXAM_LINE = /^(?:klausur|prüfung|exam|frist|deadline)\s*:(.*)$/i;
+/** Die Eigenschaft mit dem Tag der Prüfung oder der Frist, auch mit den Begriffen aller Profile. */
+const examLine = perProfiles((known) => {
+  const own = known.filter(hasOwnTerms).map((profile) => vaultWords(LANGUAGES[0], profile).exam);
+  // check:texts Daten: Namen von Eigenschaften in Notizen.
+  const names = ['klausur', 'prüfung', 'exam', 'frist', 'deadline', ...own];
+  return new RegExp(String.raw`^(?:${names.join('|')})\s*:(.*)$`, 'iu');
+});
 
 interface Table {
   /** Erste Zeile und Zeile hinter der Tabelle. */
@@ -97,12 +107,40 @@ function splitCells(line: string): string[] {
   return inner.split(/(?<!\\)\|/).map((cell) => cell.trim());
 }
 
+function plainName(name: string): string {
+  return name.normalize('NFC').replace(/[*_]/g, '').trim();
+}
+
 function columnIn(name: string, language: Language): Column | null {
-  const plain = name.normalize('NFC').replace(/[*_]/g, '').trim();
+  const plain = plainName(name);
   return COLUMN_PATTERNS[language].find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
 }
 
-function columnOf(name: string): Column | null {
+/** Je Profil mit eigenen Begriffen, woran seine Spalten zu erkennen sind. */
+const ownColumns = perProfiles(
+  (known) =>
+    new Map(
+      known.filter(hasOwnTerms).map((profile) => {
+        const words = LANGUAGES.map((language) => vaultWords(language, profile).lessonColumns);
+        const patterns = MATERIAL_KINDS.map((kind) => {
+          const names = words
+            .map((columns) => columns[kind].normalize('NFC').trim().toLowerCase())
+            .filter(Boolean);
+          return [kind, new RegExp(`^${wordsPattern(names)}$`, 'iu')] as const;
+        });
+        return [profile, patterns] as const;
+      }),
+    ),
+);
+
+/** Welche Spalte ein Name meint; `profiles` sagt, wessen eigene Begriffe zuerst zählen. */
+function columnOf(name: string, profiles: readonly Profile[]): Column | null {
+  const plain = plainName(name);
+  const own = ownColumns();
+  for (const profile of profiles) {
+    const column = own.get(profile)?.find(([, pattern]) => pattern.test(plain))?.[0];
+    if (column) return column;
+  }
   for (const language of LANGUAGES) {
     const column = columnIn(name, language);
     if (column) return column;
@@ -114,10 +152,17 @@ function columnOf(name: string): Column | null {
  * In welcher Sprache die Notiz geschrieben ist; Neues darin folgt ihr statt der Oberfläche. Das sagen
  * die Spalten, ohne Tabelle Eigenschaft und Überschrift.
  */
-function languageOf(lines: readonly string[], table: Table | null): Language {
+function languageOf(lines: readonly string[], header: readonly string[] | null): Language {
+  const own = knownProfiles().flatMap(({ terms = {} }) =>
+    MATERIAL_KINDS.map((kind) => terms[kind]),
+  );
+  // Eigene Begriffe sind in jeder Sprache gleich und sagen nichts über sie.
+  const telling = header?.filter((name) => !own.some((term) => term && isSameName(term, name)));
   const evidence = (language: Language): number => {
-    if (table) return table.header.filter((name) => columnIn(name, language)).length;
-    const exams = PROFILES.map((profile) => vaultWords(language, profile).exam).join('|');
+    if (telling) return telling.filter((name) => columnIn(name, language)).length;
+    const exams = knownProfiles()
+      .map((profile) => vaultWords(language, profile).exam)
+      .join('|');
     const { lessonNote } = vaultWords(language, DEFAULT_PROFILE);
     const start = new RegExp(`^(?:(?:${exams})\\s*:|#\\s+${lessonNote}\\s*$)`, 'i');
     return lines.filter((line) => start.test(line)).length;
@@ -129,27 +174,44 @@ function languageOf(lines: readonly string[], table: Table | null): Language {
   );
 }
 
+function isSameName(a: string, b: string): boolean {
+  return plainName(a).toLowerCase() === plainName(b).toLowerCase();
+}
+
 /**
- * Die Wörter, mit denen die Notiz weitergeht: in ihrer Sprache und mit den Begriffen des Profils,
- * aus dem ihre Spalten und ihre Eigenschaft stammen. Sagen die nichts, gilt das Profil des Vaults.
+ * Alle bekannten Profile, vorn das, aus dem Spalten und Eigenschaft der Notiz stammen. Sagen die
+ * nichts, ist es das Profil des Vaults.
  */
-function wordsOf(lines: readonly string[], table: Table | null): VaultWords {
-  const language = languageOf(lines, table);
-  const header = (table?.header ?? []).map((name) => name.normalize('NFC').toLowerCase());
+function likelyProfiles(
+  lines: readonly string[],
+  columnNames: readonly string[] | null,
+): readonly Profile[] {
+  const language = languageOf(lines, columnNames);
+  const header = (columnNames ?? []).map((name) => name.normalize('NFC').toLowerCase());
   const evidence = (profile: Profile): number => {
     const { exam, lessonColumns } = vaultWords(language, profile);
-    const columns = Object.values(lessonColumns).map((name) => name.toLowerCase());
+    const columns = Object.values(lessonColumns).map((name) =>
+      name.normalize('NFC').trim().toLowerCase(),
+    );
     const start = new RegExp(`^${exam}\\s*:`, 'i');
     return (
       header.filter((name) => columns.includes(name)).length +
-      Number(lines.some((line) => start.test(line)))
+      Number(lines.some((line) => start.test(line.normalize('NFC'))))
     );
   };
-  const profile = PROFILES.reduce(
-    (best, each) => (evidence(each) > evidence(best) ? each : best),
-    currentProfile(),
-  );
-  return vaultWords(language, profile);
+  return knownProfiles()
+    .map((profile) => ({ profile, score: evidence(profile) }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ profile }) => profile);
+}
+
+/**
+ * Die Wörter, mit denen die Notiz weitergeht: in ihrer Sprache und mit den Begriffen des Profils,
+ * aus dem sie stammt.
+ */
+function wordsOf(lines: readonly string[], table: Table | null): VaultWords {
+  const header = table?.header ?? null;
+  return vaultWords(languageOf(lines, header), likelyProfiles(lines, header)[0]!);
 }
 
 /** Die erste Tabelle mit einer Spalte „Termin“ oder „Session“. */
@@ -157,9 +219,10 @@ function findTable(lines: readonly string[]): Table | null {
   for (let start = 0; start + 1 < lines.length; start++) {
     if (!lines[start]!.includes('|') || !/^[\s|:-]*-[\s|:-]*$/.test(lines[start + 1]!)) continue;
     const header = splitCells(lines[start]!);
+    const profiles = ownColumns().size > 0 ? likelyProfiles(lines, header) : [];
     const columns = new Map<Column, number>();
     header.forEach((name, index) => {
-      const column = columnOf(name);
+      const column = columnOf(name, profiles);
       if (column && !columns.has(column)) columns.set(column, index);
     });
     if (!columns.has('number')) continue;
@@ -192,7 +255,7 @@ function frontmatterEnd(lines: readonly string[]): number {
 
 function examIn(lines: readonly string[]): string | null {
   for (const line of lines.slice(1, frontmatterEnd(lines))) {
-    const match = EXAM_LINE.exec(line.normalize('NFC'));
+    const match = examLine().exec(line.normalize('NFC'));
     const day = match && parseDay(match[1]!);
     if (day) return day;
   }
@@ -349,7 +412,7 @@ function setRowDates(text: string, dates: PendingDates['rows']): string {
   const lines = text.split(/\r?\n/);
   const table = findTable(lines);
   if (!table) return setRowDates(withTable(text), dates);
-  const language = languageOf(lines, table);
+  const language = languageOf(lines, table.header);
   const header = [...table.header];
   const rows = table.rows.map((cells): (string | undefined)[] => [...cells]);
   const numberColumn = table.columns.get('number')!;
@@ -378,7 +441,7 @@ function setExam(text: string, exam: string): string {
   const line = `${wordsOf(lines, findTable(lines)).exam}: ${exam}`;
   if (end === 0) return ['---', line, '---', '', ...lines].join(newline);
   const at = lines.findIndex(
-    (each, index) => index > 0 && index < end && EXAM_LINE.test(each.normalize('NFC')),
+    (each, index) => index > 0 && index < end && examLine().test(each.normalize('NFC')),
   );
   if (at === -1) lines.splice(end, 0, line);
   else lines[at] = `${lines[at]!.split(':')[0]}: ${exam}`;

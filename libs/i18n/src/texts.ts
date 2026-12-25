@@ -1,6 +1,6 @@
 import type { de } from './de';
 import { DEFAULT_LANGUAGE, type Language } from './language';
-import { DEFAULT_PROFILE, type Profile } from './profile';
+import { DEFAULT_PROFILE, PROFILES, type Profile } from './profile';
 import { hasOwnTerms, profileTerms, termPlaceholders } from './profile-terms';
 import {
   createTranslator,
@@ -14,6 +14,7 @@ export type TextKey = KeyOf<typeof de>;
 
 let current: Language = DEFAULT_LANGUAGE;
 let profile: Profile = DEFAULT_PROFILE;
+let known: readonly Profile[] = PROFILES;
 /** Texte der geladenen Sprache ohne Änderungen durch ein Profil. */
 let base: typeof de | null = null;
 let translate: Translate<typeof de> | null = null;
@@ -32,15 +33,23 @@ export async function loadLanguage(language: Language): Promise<void> {
   translate = createTranslator(language, texts);
   current = language;
   profile = DEFAULT_PROFILE;
+  known = PROFILES;
 }
 
 /**
  * Stellt {@link t} auf ein Profil um, sobald dessen Texte da sind. Das Profil gehört zum Vault und
  * wechselt mit ihm; Texte, die sich darin unterscheiden, darf deshalb kein Modul beim Laden
  * festlegen.
+ *
+ * `others` sind weitere Profile, deren Begriffe im Vault stehen können: die übrigen eigenen,
+ * gelöschte und frühere Fassungen. Eine frühere Fassung hat die Kennung ihres Profils und die
+ * Begriffe von damals; so erkennt Mycel nach dem Umbenennen, was schon da ist.
  */
-export async function useProfile(next: Profile): Promise<void> {
-  if (next === profile) return;
+export async function useProfile(next: Profile, others: readonly Profile[] = []): Promise<void> {
+  if (next === profile) {
+    known = knownWith(next, others);
+    return;
+  }
   if (!base) throw new Error('Profil gewählt, bevor eine Sprache geladen war.');
   translate = createTranslator(
     current,
@@ -48,6 +57,15 @@ export async function useProfile(next: Profile): Promise<void> {
     termPlaceholders(profileTerms(next, current)),
   );
   profile = next;
+  known = knownWith(next, others);
+}
+
+/** Das geltende Profil zuerst, dann seine früheren Fassungen, die mitgelieferten und der Rest. */
+function knownWith(next: Profile, others: readonly Profile[]): readonly Profile[] {
+  const isFormer = ({ id }: Profile) => id === next.id;
+  const former = others.filter(isFormer);
+  const rest = others.filter((other) => !isFormer(other));
+  return [...new Set([next, ...former, ...PROFILES, ...rest])];
 }
 
 /** Was in einem Profil anders lautet: mit eigenen Begriffen die neutralen Sätze, sonst die Vorlage. */
@@ -64,6 +82,14 @@ async function changesFor(next: Profile): Promise<TextChanges<typeof de>> {
 /** Das Profil des offenen Vaults. */
 export function currentProfile(): Profile {
   return profile;
+}
+
+/**
+ * Alle Profile, deren Wörter im offenen Vault stehen können, das geltende zuerst. Die Liste ist
+ * dieselbe, bis das Profil oder die Sprache wechselt.
+ */
+export function knownProfiles(): readonly Profile[] {
+  return known;
 }
 
 /** Die Sprache der Oberfläche. */

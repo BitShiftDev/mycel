@@ -17,7 +17,15 @@ import {
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
 import { PROFILE_TEMPLATES, PROFILES, type Profile } from './profile';
 import { profileTerms, termPlaceholders, type ProfileTerms } from './profile-terms';
-import { currentLanguage, currentProfile, loadLanguage, t, useProfile } from './texts';
+import {
+  currentLanguage,
+  currentProfile,
+  knownProfiles,
+  loadLanguage,
+  t,
+  useProfile,
+} from './texts';
+import { vaultWords } from './vault-words';
 import { loadWorkTemplates } from './work-templates';
 
 afterEach(() => loadLanguage('de'));
@@ -161,8 +169,12 @@ describe('own terms', () => {
       const left = shown().filter(([key, text]) => !other.test(key) && words.test(text));
       expect(left).toEqual([]);
       const { templates } = await loadWorkTemplates();
-      const descriptions = Object.values(templates).map(({ description }) => description);
-      expect(descriptions.filter((text) => words.test(text))).toEqual([]);
+      const texts = Object.values(templates).flatMap(({ name, description, text }) => [
+        name,
+        description,
+        text,
+      ]);
+      expect(texts.filter((text) => words.test(text))).toEqual([]);
     }
   });
 
@@ -242,10 +254,67 @@ describe('own terms', () => {
   });
 });
 
+describe('known profiles', () => {
+  const { study, work: office } = PROFILE_TEMPLATES;
+  const now: Profile = { ...office, id: 'sites', terms: { notes: 'Vermerk' } };
+  const before: Profile = { ...now, terms: { notes: 'Bericht' } };
+  const other: Profile = { ...study, id: 'club', terms: { notes: 'Notat' } };
+
+  it('start with the current one and its former versions', async () => {
+    expect(knownProfiles()).toEqual([study, office]);
+    await useProfile(now, [other, before]);
+    expect(knownProfiles()).toEqual([now, before, study, office, other]);
+    await useProfile(office, [other]);
+    expect(knownProfiles()).toEqual([office, study, other]);
+    await useProfile(office);
+    expect(knownProfiles()).toEqual([office, study]);
+    await loadLanguage('de');
+    expect(knownProfiles()).toEqual([study, office]);
+  });
+
+  it('put their terms into the words for the vault', () => {
+    const profile: Profile = {
+      ...office,
+      terms: { deadline: ['Letzte Abnahme: Bau', ''], notes: 'Bericht' },
+    };
+    const words = vaultWords('de', profile);
+    expect(words).toMatchObject({
+      lessonNote: 'Termine',
+      lessonColumns: { number: 'Termin', script: 'Präsentation', notes: 'Bericht' },
+      exam: 'letzte-abnahme-bau',
+      newNotes: { notes: 'Bericht', summary: 'Zusammenfassung' },
+    });
+    expect(vaultWords('en', { ...profile, terms: { deadline: ['?', '?'] } }).exam).toBe('deadline');
+  });
+
+  it('name the templates for notes, and former names stay known', async () => {
+    const names = async () => {
+      const { minutes, project } = (await loadWorkTemplates()).templates;
+      return [minutes, project].map(({ name, otherNames }) => [name, ...otherNames]);
+    };
+    await useProfile(office);
+    expect(await names()).toEqual([['Protokoll'], ['Projekt']]);
+    await useProfile({ ...now, terms: { ...now.terms, area: ['Baustelle', 'Baustellen'] } }, [
+      before,
+      other,
+    ]);
+    expect(await names()).toEqual([
+      ['Vermerk', 'Bericht', 'Protokoll', 'Notat'],
+      ['Baustelle', 'Projekt', 'Fach'],
+    ]);
+    expect((await loadWorkTemplates()).templates.minutes.example).toBe('Vermerk Teamrunde');
+    // Eine andere Vorlage heißt schon so.
+    await useProfile({ ...now, terms: { notes: 'Anleitung', area: ['Protokoll', 'Protokolle'] } });
+    expect(await names()).toEqual([['Protokoll'], ['Projekt']]);
+  });
+});
+
 describe('work templates', () => {
   it('have the same kinds, placeholders and headings in every language', async () => {
+    await useProfile(PROFILE_TEMPLATES.work);
     const german = await loadWorkTemplates();
     await loadLanguage('en');
+    await useProfile(PROFILE_TEMPLATES.work);
     const english = await loadWorkTemplates();
     expect(german.templates.minutes.name).toBe('Protokoll');
     expect(english.templates.minutes.name).toBe('Minutes');
