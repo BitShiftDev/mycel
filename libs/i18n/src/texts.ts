@@ -1,6 +1,7 @@
 import type { de } from './de';
 import { DEFAULT_LANGUAGE, type Language } from './language';
 import { DEFAULT_PROFILE, type Profile } from './profile';
+import { hasOwnTerms, profileTerms, termPlaceholders } from './profile-terms';
 import {
   createTranslator,
   withChanges,
@@ -41,14 +42,23 @@ export async function loadLanguage(language: Language): Promise<void> {
 export async function useProfile(next: Profile): Promise<void> {
   if (next === profile) return;
   if (!base) throw new Error('Profil gewählt, bevor eine Sprache geladen war.');
-  const changes: TextChanges<typeof de> =
-    next.template === 'study'
-      ? {}
-      : current === 'de'
-        ? (await import('./de/work')).work
-        : (await import('./en/work')).work;
-  translate = createTranslator(current, withChanges(base, changes));
+  translate = createTranslator(
+    current,
+    withChanges(base, await changesFor(next)),
+    termPlaceholders(profileTerms(next, current)),
+  );
   profile = next;
+}
+
+/** Was in einem Profil anders lautet: mit eigenen Begriffen die neutralen Sätze, sonst die Vorlage. */
+async function changesFor(next: Profile): Promise<TextChanges<typeof de>> {
+  if (hasOwnTerms(next)) {
+    return current === 'de'
+      ? (await import('./de/neutral')).neutral
+      : (await import('./en/neutral')).neutral;
+  }
+  if (next.template === 'study') return {};
+  return current === 'de' ? (await import('./de/work')).work : (await import('./en/work')).work;
 }
 
 /** Das Profil des offenen Vaults. */

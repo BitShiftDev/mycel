@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from './de';
+import { neutral } from './de/neutral';
 import { work } from './de/work';
 import { en } from './en';
+import { neutral as englishNeutral } from './en/neutral';
 import { work as englishWork } from './en/work';
 import {
   formatDate,
@@ -13,7 +15,8 @@ import {
   textComparer,
 } from './format';
 import { languageArgument, languageFromArguments, parseLanguage } from './language';
-import { PROFILE_TEMPLATES } from './profile';
+import { PROFILE_TEMPLATES, PROFILES, type Profile } from './profile';
+import { profileTerms, termPlaceholders, type ProfileTerms } from './profile-terms';
 import { currentLanguage, currentProfile, loadLanguage, t, useProfile } from './texts';
 import { loadWorkTemplates } from './work-templates';
 
@@ -26,7 +29,7 @@ function flatten(texts: Record<string, Record<string, string>>): [string, string
   );
 }
 
-const placeholders = (text: string) => (text.match(/\{\{.+?\}\}/g) ?? []).sort();
+const placeholders = (text: string): string[] => (text.match(/\{\{.+?\}\}/g) ?? []).sort();
 
 describe('texts', () => {
   it('uses the same placeholders in every language', () => {
@@ -104,6 +107,138 @@ describe('profile', () => {
     await loadLanguage('de');
     expect(currentProfile().id).toBe('study');
     expect(t('calendar.lecture')).toBe('Vorlesung');
+  });
+});
+
+describe('own terms', () => {
+  const terms: Readonly<Record<'de' | 'en', ProfileTerms>> = {
+    de: {
+      area: ['Baustelle', 'Baustellen'],
+      meeting: ['Begehung', 'Begehungen'],
+      deadline: ['Abnahme', 'Abnahmen'],
+      script: 'Bauplan',
+      notes: 'Bericht',
+      summary: 'Überblick',
+      exercise: 'Mangel',
+    },
+    en: {
+      area: ['Site', 'Sites'],
+      meeting: ['Inspection', 'Inspections'],
+      deadline: ['Handover', 'Handovers'],
+      script: 'Blueprint',
+      notes: 'Report',
+      summary: 'Overview',
+      exercise: 'Defect',
+    },
+  };
+  const sites = (language: 'de' | 'en', template: Profile = PROFILE_TEMPLATES.work): Profile => ({
+    ...template,
+    id: 'sites',
+    terms: terms[language],
+  });
+  const termNames = new Set(Object.keys(termPlaceholders(terms.de)));
+  const nameOf = (placeholder: string) => placeholder.slice(2, -2);
+  /** Jeder Schlüssel mit seinem Text aus `t()`; was der Aufruf mitgäbe, bleibt als `{{name}}`. */
+  const shown = () =>
+    flatten(de).map(([key]): [string, string] => {
+      const [, base, form] = /^(.*?)(?:_(one|other))?$/.exec(key)!;
+      const text = t as unknown as (key: string, params: Record<string, unknown>) => string;
+      return [key, text(base!, form ? { count: form === 'one' ? 1 : 2 } : {})];
+    });
+
+  it.each(['de', 'en'] as const)('leave no word from studies or work in %s', async (language) => {
+    const words = {
+      de: /\bf(?:ach|achs|ächer|ächern)\b|projekt|klausur|vorlesung|mitschrift|semester|stundenplan|kursnummer|besprechung|protokoll|präsentation|\bfrist|skript|übung/i,
+      en: /course|lecture|\bexam\b|exams|timetable|semester|slides|exercise|project|meeting|deadline|presentation|open minutes|start minutes|subject\b/i,
+    }[language];
+    // Die Auswahl nennt die Vorlagen; der Rest meint etwas anderes: die Fächer des Karteikastens,
+    // Programme, die Seite von Mycel auf GitHub und ein Plugin.
+    const other =
+      /^(?:profile\.|study\.(?:box|modeWeak|inLastBox)$|files\.|fileTree\.|about\.project$|corePlugins\.slides$)/;
+    await loadLanguage(language);
+    for (const template of PROFILES) {
+      await useProfile(sites(language, template));
+      const left = shown().filter(([key, text]) => !other.test(key) && words.test(text));
+      expect(left).toEqual([]);
+      const { templates } = await loadWorkTemplates();
+      const descriptions = Object.values(templates).map(({ description }) => description);
+      expect(descriptions.filter((text) => words.test(text))).toEqual([]);
+    }
+  });
+
+  it('cover everything that the template for work words differently', () => {
+    const covered = new Map(flatten(neutral));
+    expect(flatten(work).filter(([key]) => !covered.has(key))).toEqual([]);
+  });
+
+  it('change only texts that exist, and add nothing but terms to their placeholders', () => {
+    for (const [base, changes] of [
+      [de, neutral],
+      [en, englishNeutral],
+    ] as const) {
+      const texts = new Map(flatten(base));
+      for (const [key, text] of flatten(changes)) {
+        const original = placeholders(texts.get(key) ?? 'fehlt');
+        const added = placeholders(text).filter((each) => !original.includes(each));
+        expect(texts.has(key), key).toBe(true);
+        expect(placeholders(text), key).toEqual([...original, ...added].sort());
+        expect(
+          added.filter((each) => !termNames.has(nameOf(each))),
+          key,
+        ).toEqual([]);
+        // Ein Wert aus dem Aufruf ginge einem Begriff mit demselben Namen vor.
+        expect(
+          original.filter((each) => termNames.has(nameOf(each))),
+          key,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  it('appear in labels, sentences and plurals', async () => {
+    await useProfile(sites('de'));
+    expect(t('calendar.openCourse')).toBe('Baustelle öffnen');
+    expect(t('calendar.assignCourses')).toBe('Baustellen zuordnen');
+    expect(t('today.beginNotes')).toBe('Bericht beginnen');
+    expect(t('subjects.lectures', { count: 1 })).toBe('1 Begehung');
+    expect(t('subjects.lectures', { count: 2 })).toBe('2 Begehungen');
+    expect(t('folderPage.examOn', { when: 'Freitag' })).toBe('Abnahme am Freitag.');
+    expect(t('subjects.heading')).toBe('Wozu gehören diese Termine?');
+    expect(t('today.dailyNote')).toBe('Tagesnotiz');
+  });
+
+  it('fall back to the template in the language of the interface', async () => {
+    const some: Profile = { ...sites('de'), terms: { area: terms.de.area } };
+    await useProfile(some);
+    expect(t('calendar.openCourse')).toBe('Baustelle öffnen');
+    expect(t('calendar.lecture')).toBe('Besprechung');
+    await loadLanguage('en');
+    await useProfile(some);
+    expect(t('calendar.openCourse')).toBe('Open Baustelle');
+    expect(t('calendar.lecture')).toBe('Meeting');
+  });
+
+  it('leave the texts of a template alone when there are none', async () => {
+    await useProfile({ ...sites('de'), terms: {} });
+    expect(t('subjects.heading')).toBe('Zu welchem Projekt gehören diese Termine?');
+    expect((await loadWorkTemplates()).templates.minutes.description).toContain('Besprechung');
+  });
+
+  it('start out as the words that the templates use themselves', async () => {
+    for (const language of ['de', 'en'] as const) {
+      for (const template of PROFILES) {
+        await loadLanguage(language);
+        await useProfile(template);
+        const { area, meeting, deadline, ...materials } = profileTerms(template, language);
+        expect([t('calendar.lecture'), t('calendar.lectures')]).toEqual(meeting);
+        expect([t('calendar.exam'), t('calendar.exams')]).toEqual(deadline);
+        expect(t('calendar.openCourse').toLowerCase()).toContain(area[0].toLowerCase());
+        expect(t('calendar.assignCourses').toLowerCase()).toContain(area[1].toLowerCase());
+        for (const kind of ['script', 'notes', 'summary', 'exercise'] as const) {
+          expect(t(`lessons.${kind}`)).toBe(materials[kind]);
+        }
+      }
+    }
   });
 });
 

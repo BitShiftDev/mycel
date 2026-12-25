@@ -7,6 +7,7 @@ export const workTemplates: WorkTemplates = {
     minutes: {
       name: 'Protokoll',
       description: 'Themen, Entscheidungen und Aufgaben einer Besprechung',
+      neutralDescription: 'Themen, Entscheidungen und Aufgaben',
       example: 'Protokoll Teamrunde',
       text: `---
 datum: {{date:YYYY-MM-DD}}
@@ -32,6 +33,7 @@ teilnehmende: []
     project: {
       name: 'Projekt',
       description: 'Eigener Ordner mit Ziel, Beteiligten, Besprechungen und Frist',
+      neutralDescription: 'Eigener Ordner mit Ziel, Beteiligten und Terminen',
       example: 'Website Bäckerei Lindner',
       text: `---
 status: aktiv

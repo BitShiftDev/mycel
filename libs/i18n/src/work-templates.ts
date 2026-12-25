@@ -1,4 +1,5 @@
-import { currentLanguage } from './texts';
+import { hasOwnTerms } from './profile-terms';
+import { currentLanguage, currentProfile } from './texts';
 
 /** Woran Mycel eine mitgelieferte Vorlage erkennt, in jeder Sprache gleich. */
 export type WorkTemplateId = 'minutes' | 'project' | 'decision' | 'guide' | 'onboarding';
@@ -9,6 +10,8 @@ export interface WorkTemplate {
   readonly name: string;
   /** Wofür sie da ist, in wenigen Worten. */
   readonly description: string;
+  /** Dasselbe für Profile mit eigenen Begriffen, wenn `description` einen der Vorlage nennt. */
+  readonly neutralDescription?: string;
   /** Beispiel für den Namen einer Notiz daraus. */
   readonly example: string;
   /** Inhalt mit Platzhaltern wie `{{title}}` und `{{date}}`. */
@@ -26,7 +29,18 @@ export interface WorkTemplates {
  * deshalb nicht bei den übrigen Texten. Einmal in einer Notiz, sind sie Daten wie jede andere.
  */
 export async function loadWorkTemplates(): Promise<WorkTemplates> {
-  return currentLanguage() === 'de'
-    ? (await import('./de/work-templates')).workTemplates
-    : (await import('./en/work-templates')).workTemplates;
+  const { folder, templates } =
+    currentLanguage() === 'de'
+      ? (await import('./de/work-templates')).workTemplates
+      : (await import('./en/work-templates')).workTemplates;
+  if (!hasOwnTerms(currentProfile())) return { folder, templates };
+  const { minutes, project } = templates;
+  return {
+    folder,
+    templates: { ...templates, minutes: neutralized(minutes), project: neutralized(project) },
+  };
+}
+
+function neutralized(template: WorkTemplate): WorkTemplate {
+  return { ...template, description: template.neutralDescription ?? template.description };
 }

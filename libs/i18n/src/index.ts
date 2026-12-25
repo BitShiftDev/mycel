@@ -19,6 +19,7 @@ export {
   type ProfileFeatures,
   type ProfileTemplateId,
 } from './profile';
+export { profileTerms, type ProfileTerms, type Term } from './profile-terms';
 export type { VaultWords } from './profile-words';
 export {
   currentLanguage,

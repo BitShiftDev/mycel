@@ -229,7 +229,7 @@ describe('Vorschläge für Personen', () => {
     // Ein Tippfehler findet trotzdem, wer gemeint ist.
     type(' @Crla');
     await vi.waitFor(() => expect(titles()).toEqual(['Carla Voss']));
-    useProfile(PROFILE_TEMPLATES.study);
+    await useProfile(PROFILE_TEMPLATES.study);
     type(' @');
     await Promise.resolve();
     expect(titles()).toEqual([]);
