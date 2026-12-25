@@ -140,7 +140,8 @@ there would otherwise be an empty space and tells you what to do next.
 
 When you first start Mycel, you choose what you use it for. With the profile **Studies**, Mycel looks
 like the pictures above. With the profile **Work**, courses become projects, lectures become meetings,
-lecture notes become minutes and exams become deadlines; study plan and flashcards are left out.
+lecture notes become minutes and exams become deadlines; study plan and flashcards are left out. If
+neither fits, start with **Blank** and its neutral terms or create [your own profile](#your-own-profiles).
 
 <table>
   <tr>
@@ -179,6 +180,43 @@ lecture notes become minutes and exams become deadlines; study plan and flashcar
 
 The profile applies per vault, and you can change it at any time under Settings → Profile. Changing
 it leaves your files alone. If you already use Mycel, it keeps the profile Studies until you switch.
+
+### Your own profiles
+
+“Studies”, “Work” and “Blank” are templates. Under Settings → Profile you turn them into your own
+profiles, such as “Building sites” with inspections and handovers instead of meetings and deadlines.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/profil-editor-dunkel.png">
+        <img src="docs/images/en/profil-editor-hell.png" alt="Editor of the profile “Building sites”: name, terms in singular and plural such as Site, Inspection and Handover, below them the materials with “Report” instead of “Minutes”.">
+      </picture>
+      <p><b>Your own terms:</b> Empty fields use the template’s term. “Apply” checks what you
+      entered and reloads the vault.</p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/profil-liste-dunkel.png">
+        <img src="docs/images/en/profil-liste-hell.png" alt="Settings, tab “Profile”: the templates Studies, Work and Blank with the button “Use”, below them the profile “Building sites” with buttons to edit, duplicate, save as template, export and delete it.">
+      </picture>
+      <p><b>Several profiles per vault:</b> switch, duplicate, save as a template or pass
+      on as a file.</p>
+    </td>
+  </tr>
+</table>
+
+- **Features** are switched on and off one by one: study plan and flashcards, assignees, tasks by area,
+  all events of the day and the built-in note templates.
+- **Renaming and deleting** changes no notes. Mycel still recognizes what was created with the earlier
+  terms.
+- **For other vaults on this device:** “Save as template” makes the profile available under “New
+  profile”. Start a new vault with it through “New vault with …” on the start page or in the menu for
+  switching vaults. Each vault gets its own copy.
+- **For other devices and people:** “Export …” saves the profile as a JSON file with its name, terms
+  and features, without any notes. “Import …” first shows it in the editor; it applies once you
+  confirm with “Apply”.
 
 ### Write
 
@@ -499,7 +537,7 @@ On the first start, you choose a folder as your vault or create a new one.
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/startseite-erststart-dunkel.png">
-        <img src="docs/images/en/startseite-erststart-hell.png" alt="Start page on the first start: Myko, a small pixel mushroom, waves above the name; below are two large cards “Open vault …” and “Create new vault …”, and below them four points about what makes Mycel special.">
+        <img src="docs/images/en/startseite-erststart-hell.png" alt="Start page on the first start: Myko, a small pixel mushroom, waves above the name; below is the question what you use Mycel for with Studies, Work and Blank, then two large cards “Open vault …” and “Create new vault …”, and below them four points about what makes Mycel special.">
       </picture>
       <p><b>First start.</b> Myko waves. Two cards say what a click does; below them, a bar sums up
       what makes Mycel special.</p>
@@ -529,7 +567,7 @@ the folders themselves are not touched.
 | Notes and files                      | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash. |
 | `.mycel/`                            | All of its own settings and state (appearance, profile, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes.                                                                                                                                                                                                                                                             |
 | `.obsidian/`                         | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings.                                                                                                                                                                                                                                                                                        |
-| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer.                                                                                                                                            |
+| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, profiles saved as templates, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer.                                                                                                               |
 
 **Make a backup before you open an important vault for the first time** (copy the folder or put it
 under version control). That goes for any new software that rewrites files. Plugins run with full access

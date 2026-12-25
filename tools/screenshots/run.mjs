@@ -3,7 +3,8 @@
 // wichtigsten Ansichten in Hell und Dunkel nach `docs/images/`, mit `--language en` auf Englisch und
 // mit englischem Vault (`vault-en/`) nach `docs/images/en/`. Die Startseite (`startseite-…`)
 // bekommt je Bild ein eigenes Wegwerf-Profil, damit Liste und Zustand genau stimmen. Die Bilder zum
-// Profil „Arbeit“ (`arbeit-…`) zeigen den Vault einer Firma aus `firma.mjs`.
+// Profil „Arbeit“ (`arbeit-…`) und zu eigenen Profilen (`profil-…`) zeigen den Vault einer Firma aus
+// `firma.mjs`.
 //
 // Aufruf nach `npm run build`:
 //   node tools/screenshots/run.mjs [--language en] [--only name,name] [--headless] [--scale 1.4]
@@ -276,8 +277,62 @@ async function shootWork() {
 
 if (!only || [...only].some((name) => name.startsWith('arbeit-'))) await shootWork();
 
+/** Nimmt die Liste der Profile und den Editor auf, mit einem eigenen Profil im Vault der Firma. */
+async function shootProfiles() {
+  const { profileTab, ownProfile, editProfile } = texts;
+  const profileVault = path.join(work, 'profile', companyName(language));
+  await writeCompany(profileVault, language);
+  await writeFile(
+    path.join(profileVault, '.mycel', 'profile.json'),
+    JSON.stringify({ profile: 'work', active: 'p1', profiles: { p1: ownProfile } }),
+  );
+  const profileApp = await launch(path.join(work, 'profil-eigene'));
+  try {
+    const page = await profileApp.firstWindow();
+    page.on('pageerror', (error) => console.warn('Fehler im Renderer:', error.message));
+    await page.waitForLoadState('domcontentloaded');
+    await resizeWindow(profileApp);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await profileApp.evaluate(({ dialog }, vaultRoot) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [vaultRoot] });
+    }, profileVault);
+    await page.getByRole('button', { name: texts.openVault }).click();
+    await page.locator('.mod-root .mycel-today-lesson').waitFor();
+    const settings = page.locator('.modal.mod-settings');
+    for (const mode of ['dunkel', 'hell']) {
+      await page.evaluate(
+        (id) => window.app.commands.executeCommandById(id),
+        mode === 'dunkel' ? 'theme:use-dark' : 'theme:use-light',
+      );
+      await page.evaluate(() => window.app.commands.executeCommandById('app:open-settings'));
+      await settings.getByRole('tab', { name: profileTab, exact: true }).click();
+      const edit = settings.getByRole('button', { name: editProfile });
+      const shoot = async (name) => {
+        await page.mouse.move(WIDTH / 2, HEIGHT - 8);
+        await page.waitForTimeout(900);
+        if (!wanted(`${name}-${mode}`)) return;
+        await page.screenshot({ path: path.join(outDir, `${name}-${mode}.png`) });
+        console.log(`${texts.outDir}/${name}-${mode}.png`);
+      };
+      await edit.waitFor();
+      await shoot('profil-liste');
+      await edit.click();
+      await settings.locator('.mycel-profile-editor').waitFor();
+      // Der Cursor im Namen blinkt.
+      await page.evaluate(() => document.activeElement?.blur());
+      await shoot('profil-editor');
+      await page.keyboard.press('Escape');
+      await settings.waitFor({ state: 'detached' });
+    }
+  } finally {
+    await profileApp.close();
+  }
+}
+
+if (!only || [...only].some((name) => name.startsWith('profil-'))) await shootProfiles();
+
 // Die übrigen Bilder brauchen den Beispiel-Vault; wer nur die davor wollte, ist hier fertig.
-if (only && [...only].every((name) => /^(?:startseite|arbeit)-/.test(name))) {
+if (only && [...only].every((name) => /^(?:startseite|arbeit|profil)-/.test(name))) {
   await rm(work, { recursive: true, force: true });
   process.exit(0);
 }
