@@ -295,10 +295,45 @@ function causesSection(summary) {
 }
 
 /**
+ * Jede View, die der Test nicht leer geöffnet hat, sondern mit Daten aus `view-states.mjs`. So
+ * bleibt sichtbar, wo er nachhilft und welche Plugins mit dieser Hilfe bestehen.
+ * @param {ReturnType<typeof summarize>} summary
+ */
+function givenSection(summary) {
+  const lines = [
+    '## Views mit vorgegebenen Daten',
+    '',
+    'Diese Views öffnet das Plugin selbst nie leer. Der Test gibt ihnen dieselben Felder mit, mit ' +
+      'Werten aus dem Test-Vault (`tools/smoke/view-states.mjs`). „Gelesen in“ nennt die Fassung ' +
+      'des Plugins, aus der sie stammen; weicht die getestete ab, können sie veraltet sein.',
+    '',
+  ];
+  const rows = summary.plugins.flatMap((plugin) =>
+    plugin.views.flatMap((view) => (view.given ? [{ plugin, view, given: view.given }] : [])),
+  );
+  if (rows.length === 0) return [...lines, 'Keine.', ''];
+  lines.push(
+    '| Plugin | Getestet | Gelesen in | View | Ergebnis | Stelle im Plugin | Daten |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+  );
+  for (const { plugin, view, given } of rows) {
+    lines.push(
+      `| \`${plugin.id}\` | ${cell(plugin.version ?? '?')} | ${cell(given.version)} | ` +
+        `\`${cell(view.type)}\` | ${view.ok ? 'öffnet' : 'öffnet nicht'} | ${cell(given.source)} | ` +
+        `${cell(JSON.stringify(given.state))} |`,
+    );
+  }
+  return [...lines, ''];
+}
+
+/**
  * @param {ReturnType<typeof summarize>} summary
  * @param {{ date: string, apiVersion: string, source: string }} meta
  */
 export function renderMarkdown(summary, meta) {
+  const assisted = summary.plugins
+    .filter((plugin) => plugin.status === 'passed' && plugin.views.some((view) => view.given))
+    .map((plugin) => plugin.id);
   const lines = [
     '# Smoke-Test: Community-Plugins in Mycel',
     '',
@@ -314,6 +349,13 @@ export function renderMarkdown(summary, meta) {
     `**${percent(summary.passRate)} bestanden** (${summary.counts.passed} von ${summary.tested}), ` +
       `${percent(summary.loadRate)} geladen (${summary.loaded} von ${summary.tested}).`,
     '',
+    ...(assisted.length > 0
+      ? [
+          `Darunter ${assisted.length} mit vorgegebenen Daten für einzelne Views: ` +
+            `${pluginList(assisted, 20)}.`,
+          '',
+        ]
+      : []),
     '| Status | Plugins |',
     '| --- | ---: |',
     ...Object.entries(STATUS_LABELS).map(
@@ -321,6 +363,7 @@ export function renderMarkdown(summary, meta) {
     ),
     '',
     ...causesSection(summary),
+    ...givenSection(summary),
     ...countTable(
       'Fehlende Symbole',
       'Namen am Modul `obsidian`, die Plugins abgefragt oder als Import aufgerufen haben, und ' +
