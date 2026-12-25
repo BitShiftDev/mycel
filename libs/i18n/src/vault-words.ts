@@ -1,11 +1,40 @@
 import { LANGUAGES, type Language } from './language';
 import type { Profile } from './profile';
+import type { ProfileTerms } from './profile-terms';
 import { STUDY_WORDS, type VaultWords } from './profile-words';
 import { currentLanguage, currentProfile } from './texts';
 
-/** Die Wörter einer Sprache in einem Profil. */
-export function vaultWords(language: Language, profile: Profile): VaultWords {
-  return profile.words[language];
+/** Die Wörter einer Sprache in einem Profil; eigene Begriffe sind in jeder Sprache gleich. */
+export function vaultWords(language: Language, { words, terms }: Profile): VaultWords {
+  return terms ? withTerms(words[language], terms) : words[language];
+}
+
+function withTerms(words: VaultWords, terms: Partial<ProfileTerms>): VaultWords {
+  const { lessonColumns, newNotes } = words;
+  return {
+    ...words,
+    lessonColumns: {
+      ...lessonColumns,
+      script: terms.script ?? lessonColumns.script,
+      notes: terms.notes ?? lessonColumns.notes,
+      summary: terms.summary ?? lessonColumns.summary,
+      exercise: terms.exercise ?? lessonColumns.exercise,
+    },
+    exam: propertyName(terms.deadline?.[0] ?? '') || words.exam,
+    newNotes: {
+      notes: terms.notes ?? newNotes.notes,
+      summary: terms.summary ?? newNotes.summary,
+    },
+  };
+}
+
+/** Ein Begriff als Name einer Eigenschaft: „Letzte Abnahme“ wird zu `letzte-abnahme`. */
+function propertyName(term: string): string {
+  return term
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}_]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 /**

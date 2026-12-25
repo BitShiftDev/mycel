@@ -1,13 +1,13 @@
-import type { WorkTemplates } from '../work-templates';
+import type { WorkTemplateSources } from '../work-templates';
 
 /** Vorlagen für das Profil „Arbeit“. */
-export const workTemplates: WorkTemplates = {
+export const workTemplates: WorkTemplateSources = {
   folder: 'Vorlagen',
   templates: {
     minutes: {
       name: 'Protokoll',
       description: 'Themen, Entscheidungen und Aufgaben einer Besprechung',
-      neutralDescription: 'Themen, Entscheidungen und Aufgaben',
+      neutral: { description: 'Themen, Entscheidungen und Aufgaben' },
       example: 'Protokoll Teamrunde',
       text: `---
 datum: {{date:YYYY-MM-DD}}
@@ -33,7 +33,13 @@ teilnehmende: []
     project: {
       name: 'Projekt',
       description: 'Eigener Ordner mit Ziel, Beteiligten, Besprechungen und Frist',
-      neutralDescription: 'Eigener Ordner mit Ziel, Beteiligten und Terminen',
+      neutral: {
+        description: 'Eigener Ordner mit Ziel, Beteiligten und Terminen',
+        wording: [
+          'Woran merkt ihr, dass das Projekt fertig ist?',
+          'Woran merkt ihr, dass das Ziel erreicht ist?',
+        ],
+      },
       example: 'Website Bäckerei Lindner',
       text: `---
 status: aktiv
@@ -126,6 +132,7 @@ geprüft: {{date:YYYY-MM-DD}}
     onboarding: {
       name: 'Einarbeitung',
       description: 'Aufgaben vom Vorbereiten bis zum ersten Monat',
+      neutral: { wording: ['Laufende Projekte und Kunden', 'Laufende Arbeiten und Kunden'] },
       example: 'Einarbeitung Anna Berger',
       text: `---
 beginn:

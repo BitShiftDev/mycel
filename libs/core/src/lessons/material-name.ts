@@ -1,4 +1,5 @@
-import { currentProfile, type Profile } from '@mycel/i18n';
+import { currentProfile, hasOwnTerms, type Profile } from '@mycel/i18n';
+import { ownWords, perProfiles, versionsOf, wordsPattern } from './own-words';
 
 /** Arten von Unterlagen zu einem Termin, in der Reihenfolge der Spalten. */
 export const MATERIAL_KINDS = ['script', 'notes', 'summary', 'exercise'] as const;
@@ -28,8 +29,9 @@ export interface MaterialName {
 /** Höhere Nummern sind keine Termine, sondern etwa Kapitel 40 oder Aufgabe 112. */
 const MAX_LESSON_NUMBER = 40;
 
+const SUMMARY_WORDS = /zusammenfassung|summary|summaries/i;
 const KIND_WORDS: readonly (readonly [MaterialKind, RegExp])[] = [
-  ['summary', /zusammenfassung|summary|summaries/i],
+  ['summary', SUMMARY_WORDS],
   ['exercise', /[üu]e?bung|aufgabe|arbeitsbl[aä]tt|exercise|worksheet|tutorium|l(?:ö|oe)sung/i],
   ['script', /skript|script|folien|slides/i],
   // „Protokoll 3 Budget“ legt Mycel im Profil „Arbeit“ selbst an. Ohne Nummer am Anfang ist es im
@@ -153,6 +155,66 @@ export function withoutDateAndVersion(text: string): string {
 const TRAILING_ADDITIONS =
   /[\s._-]+(?:zusammenfassung|l(?:ö|oe)sung(?:en)?|mitschrift|notizen|protokoll|summary|solutions?|notes|ki|\s)+\s*$/iu;
 
+/** Was Namen mit den eigenen Begriffen der Profile sagen. */
+interface OwnPatterns {
+  /** Eigene Wörter für Arten, in der Reihenfolge, in der sie zählen. */
+  readonly kinds: readonly (readonly [MaterialKind, RegExp])[];
+  readonly meeting: RegExp;
+  /** Ob „Zusammenfassung“ im Namen vorgeht; nicht, wenn das Profil damit etwas anderes meint. */
+  readonly summaryFirst: boolean;
+  /** Notizen, die Mycel in einem anderen Profil angelegt hat, etwa „Bericht 3 Keller“. */
+  readonly created: readonly (readonly [MaterialKind, RegExp])[];
+  /** Je Stelle in {@link NUMBER_PATTERNS} die Muster, die davor zählen. */
+  readonly numbers: ReadonlyMap<number, readonly RegExp[]>;
+  readonly addition: RegExp;
+  readonly noTopic: RegExp;
+  readonly createdAtEnd: RegExp;
+}
+
+/**
+ * Eigene Begriffe des Profils zählen überall im Namen, auch frühere. Die anderer Profile zählen nur
+ * so, wie Mycel sie selbst in Namen schreibt; sonst gehören sie meist zum Thema.
+ */
+const ownPatterns = perProfiles((known): OwnPatterns | null => {
+  if (!known.some(hasOwnTerms)) return null;
+  const versions = versionsOf(known[0]!, known);
+  const words = ownWords(versions);
+  const others = ownWords(known.filter((each) => !versions.includes(each)));
+  const kinds = (['summary', 'exercise', 'script', 'notes'] as const).flatMap((kind) =>
+    words && words[kind].length > 0 ? [[kind, words[kind]] as const] : [],
+  );
+  const created = (['summary', 'notes'] as const).map(
+    (kind) => [kind, String.raw`^(?:${wordsPattern(others?.[kind] ?? [])})[\s._-]*`] as const,
+  );
+  const meeting = words?.meeting ?? [];
+  const all = [...meeting, ...kinds.flatMap(([, each]) => each)];
+  // „Aufgabe 12“ zählt auch als eigener Begriff keine Termine.
+  const counting = kinds
+    .flatMap(([, each]) => each)
+    .filter((word) => !COUNTS_SOMETHING_ELSE.test(word));
+  return {
+    kinds: kinds.map(([kind, each]) => [kind, new RegExp(wordsPattern(each, true), 'iu')]),
+    meeting: new RegExp(wordsPattern(meeting, true), 'iu'),
+    summaryFirst:
+      kinds.length > 0 && !kinds.some(([, each]) => each.some((word) => SUMMARY_WORDS.test(word))),
+    created: created.map(([kind, start]) => [kind, new RegExp(String.raw`${start}\d`, 'iu')]),
+    numbers: new Map([
+      [1, [new RegExp(String.raw`(?<!\d)${NUMBER}\.\s*${wordsPattern(meeting, true)}`, 'iu')]],
+      [2, [new RegExp(String.raw`${wordsPattern(meeting, true)}[\s._-]*${NUMBER}`, 'iu')]],
+      [
+        3,
+        [
+          new RegExp(String.raw`${wordsPattern(counting, true)}[\s._-]*${NUMBER}`, 'iu'),
+          ...created.map(([, start]) => new RegExp(`${start}${NUMBER}`, 'iu')),
+        ],
+      ],
+    ]),
+    addition: new RegExp(String.raw`[\s._-]+${wordsPattern(all)}\s*$`, 'iu'),
+    noTopic: new RegExp(String.raw`${wordsPattern(all)}(?:\s*\d{1,2})?(?![\p{L}\d])`, 'giu'),
+    createdAtEnd: new RegExp(created.map(([, start]) => `${start}$`).join('|'), 'iu'),
+  };
+});
+
 function findNumber(basename: string): Found<number> | null {
   const text = withoutDateAndVersion(basename);
   const found = (match: RegExpExecArray, value: number): Found<number> | null => {
@@ -163,13 +225,18 @@ function findNumber(basename: string): Found<number> | null {
     if (value < 1 || value > MAX_LESSON_NUMBER) return null;
     return { value, start, end };
   };
-  for (const pattern of NUMBER_PATTERNS) {
-    const match = pattern.exec(text);
-    if (match) return found(match, Number(match[1]));
+  const own = ownPatterns();
+  for (const [index, usual] of NUMBER_PATTERNS.entries()) {
+    for (const pattern of [...(own?.numbers.get(index) ?? []), usual]) {
+      const match = pattern.exec(text);
+      if (match) return found(match, Number(match[1]));
+    }
   }
   const roman = ROMAN_PATTERN.exec(text);
   if (roman && ROMAN.includes(roman[1]!)) return found(roman, ROMAN.indexOf(roman[1]!) + 1);
-  const head = text.replace(TRAILING_ADDITIONS, '').trimEnd();
+  const head = (own ? text.replace(own.addition, '') : text)
+    .replace(TRAILING_ADDITIONS, '')
+    .trimEnd();
   const loose = TRAILING_NUMBER.exec(head) ?? INNER_NUMBER.exec(head);
   if (!loose || COUNTS_SOMETHING_ELSE.test(head.slice(0, loose.index))) return null;
   return found(loose, Number(loose[1]));
@@ -184,13 +251,27 @@ const SLIDE_EXTENSIONS = new Set(['pdf', 'ppt', 'pptx', 'odp', 'key']);
 /** Bilder neben den Unterlagen sind Anhänge von Notizen. */
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp']);
 
-/** Die Art, die ein Name nennt. Bei „Vorlesung“ und „Besprechung“ entscheidet die Endung. */
+/**
+ * Die Art, die ein Name nennt, zuerst nach den eigenen Begriffen des Profils. Bei „Vorlesung“,
+ * „Besprechung“ und dem eigenen Wort dafür entscheidet die Endung.
+ */
 export function kindOfName(name: string, extension: string): MaterialKind | null {
   const { recognizesMeetings } = currentProfile();
+  const own = ownPatterns();
+  if (own) {
+    // „Zusammenfassung Bericht 3“ fasst den Bericht zusammen.
+    if (own.summaryFirst && SUMMARY_WORDS.test(name)) return 'summary';
+    for (const [kind, words] of own.kinds) if (words.test(name)) return kind;
+  }
   for (const [kind, words] of KIND_WORDS) if (words.test(name)) return kind;
   if (recognizesMeetings)
     for (const [kind, words] of WORK_KIND_WORDS) if (words.test(name)) return kind;
-  if (!LECTURE_WORDS.test(name) && !(recognizesMeetings && MEETING_WORDS.test(name))) return null;
+  for (const [kind, start] of own?.created ?? []) if (start.test(name)) return kind;
+  const isMeeting =
+    LECTURE_WORDS.test(name) ||
+    (recognizesMeetings && MEETING_WORDS.test(name)) ||
+    own?.meeting.test(name);
+  if (!isMeeting) return null;
   return SLIDE_EXTENSIONS.has(extension) ? 'script' : 'notes';
 }
 
@@ -273,7 +354,8 @@ const AMBIGUOUS_PART_AT_END = new RegExp(
 
 /** Ersetzt Wörter, die nur Art oder Reihenfolge nennen, durch Leerzeichen. */
 export function withoutKindWords(text: string): string {
-  const rest = text.replace(NO_TOPIC, ' ');
+  const own = ownPatterns();
+  const rest = (own ? text.replace(own.noTopic, ' ') : text).replace(NO_TOPIC, ' ');
   return currentProfile().recognizesMeetings ? rest.replace(NO_WORK_TOPIC, ' ') : rest;
 }
 
@@ -283,7 +365,12 @@ export function topicOf(basename: string, folderName: string): string {
   const number = findNumber(rest);
   if (number) {
     const before = rest.slice(0, number.start).replace(/(?<=^|[\s._-])0+$/, '');
-    rest = `${before.replace(AMBIGUOUS_PART_AT_END, '').replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
+    const own = ownPatterns();
+    const said = (own ? before.replace(own.createdAtEnd, '') : before).replace(
+      AMBIGUOUS_PART_AT_END,
+      '',
+    );
+    rest = `${said.replace(/[\s._-]+$/, '')} ${rest.slice(number.end).replace(/^[\s._-]+/, '')}`;
   }
   rest = withoutKindWords(withoutDateAndVersion(rest).replaceAll('_', ' ')).replace(/\s+/g, ' ');
   const folder = folderName.normalize('NFC').toLowerCase();

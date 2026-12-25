@@ -1,4 +1,4 @@
-import { LANGUAGES, newVaultWords, PROFILES, vaultWords } from '@mycel/i18n';
+import { knownProfiles, LANGUAGES, newVaultWords, vaultWords } from '@mycel/i18n';
 import { formatDay } from './lesson-note';
 import type { Lesson, LessonPlan } from './lesson-plan';
 import {
@@ -35,7 +35,7 @@ export function mostFrequent<T>(items: readonly T[], keyOf: (item: T) => string)
  * Ordner und Name für eine neue Notiz zu einem Termin, passend zu dem, was schon da ist: Heißen die
  * anderen „3. Vorlesung 03.11.2026“, heißt die nächste „4. Vorlesung 10.11.2026“. Ohne Vorbild
  * entsteht „Mitschrift 4 Sporen“, auf Englisch „Notes 4 Sporen“ und im Profil „Arbeit“ „Protokoll 4
- * Sporen“; gibt es schon solche Namen, geht es mit deren Wort weiter.
+ * Sporen“; gibt es schon solche Namen, auch mit einem früheren Begriff, geht es mit deren Wort weiter.
  */
 export function newNotePlace(
   plan: LessonPlan,
@@ -90,7 +90,7 @@ function nameLikeSiblings(siblings: readonly MaterialFile[], lesson: Lesson): st
 
 function defaultName(siblings: readonly MaterialFile[], lesson: Lesson, kind: NoteKind): string {
   const used = LANGUAGES.flatMap((language) =>
-    PROFILES.map((profile) => vaultWords(language, profile).newNotes[kind]),
+    knownProfiles().map((profile) => vaultWords(language, profile).newNotes[kind]),
   ).find((word) => siblings.some(({ basename }) => basename.startsWith(`${word} `)));
   return clean(`${used ?? newVaultWords().newNotes[kind]} ${lesson.number} ${lesson.topic}`);
 }

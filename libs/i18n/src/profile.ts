@@ -28,15 +28,16 @@ export interface ProfileFeatures {
  * bestimmten Profil.
  */
 export interface Profile {
+  /** Frühere Fassungen eines Profils behalten seine Kennung, siehe `useProfile()`. */
   readonly id: string;
   /** Vorlage, aus der die Texte der Oberfläche kommen. */
   readonly template: ProfileTemplateId;
   /**
-   * Eigene Begriffe für die Oberfläche, in jeder Sprache gleich. Sobald einer da ist, zeigt Mycel
-   * neutrale Sätze, in die jedes Wort passt; was fehlt, heißt darin wie in der Vorlage.
+   * Eigene Begriffe für Oberfläche und Vault, in jeder Sprache gleich. Sobald einer da ist, zeigt
+   * Mycel neutrale Sätze, in die jedes Wort passt; was fehlt, heißt wie in der Vorlage.
    */
   readonly terms?: Partial<ProfileTerms>;
-  /** Wörter, die Mycel in den Vault schreibt. */
+  /** Wörter der Vorlage für den Vault; `vaultWords()` setzt die eigenen Begriffe ein. */
   readonly words: Readonly<Record<Language, VaultWords>>;
   readonly features: ProfileFeatures;
   /**
@@ -75,7 +76,7 @@ export const PROFILE_TEMPLATES: Readonly<Record<ProfileTemplateId, Profile>> = {
   },
 };
 
-/** Alle Profile, deren Wörter in einem Vault stehen können. */
+/** Die mitgelieferten Profile. Ihre Wörter können in jedem Vault stehen, siehe `knownProfiles()`. */
 export const PROFILES: readonly Profile[] = PROFILE_TEMPLATE_IDS.map((id) => PROFILE_TEMPLATES[id]);
 
 /** Gilt ohne Wahl; so sah Mycel aus, bevor es Profile gab. */

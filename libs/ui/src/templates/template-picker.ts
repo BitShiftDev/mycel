@@ -39,7 +39,7 @@ import {
   type WorkTemplates,
 } from '@mycel/i18n';
 import moment from 'moment';
-import { PROJECT_FOLDERS } from '../folder-page/project-tasks';
+import { isProjectFolder } from '../folder-page/project-tasks';
 import { offerUndo, showError } from '../workspace/offer-undo';
 import { TEMPLATES_ID } from './templates-id';
 
@@ -80,8 +80,8 @@ const entriesOf = ({ templates }: WorkTemplates) =>
   Object.entries(templates) as [WorkTemplateId, WorkTemplate][];
 
 /**
- * Alle Vorlagen zur Auswahl. Eine eigene geht der mitgelieferten mit demselben Namen vor. Ohne
- * Vorlagenordner zählt beim Einfügen jede Notiz (`allNotes`), wie beim Kern-Plugin.
+ * Alle Vorlagen zur Auswahl. Eine eigene geht der mitgelieferten mit demselben Namen vor, auch wenn
+ * die unter früheren Begriffen so hieß. Ohne Vorlagenordner zählt beim Einfügen jede Notiz (`allNotes`), wie beim Kern-Plugin.
  */
 export async function templateChoices(
   vault: Vault,
@@ -94,7 +94,7 @@ export async function templateChoices(
   const own = files.map((file): TemplateChoice => {
     const relative = folder === '' ? file.path : file.path.slice(folder.length + 1);
     const name = relative.slice(0, -'.md'.length);
-    const same = folder === '' ? undefined : known.find(([, each]) => isSameName(each.name, name));
+    const same = folder === '' ? undefined : known.find(([, each]) => isNamed(each, name));
     return {
       name,
       description: '',
@@ -116,6 +116,11 @@ export async function templateChoices(
     }));
   // Steht jede Notiz zur Wahl, gingen die mitgelieferten dahinter unter.
   return folder === '' ? [...rest, ...own] : [...own, ...rest];
+}
+
+/** Ob eine Notiz so heißt wie die Vorlage, in diesem Profil oder in einem anderen. */
+function isNamed({ name, otherNames }: WorkTemplate, noteName: string): boolean {
+  return [name, ...otherNames].some((each) => isSameName(each, noteName));
 }
 
 function isSameName(a: string, b: string): boolean {
@@ -294,8 +299,7 @@ function folderFor(id: WorkTemplateId | null, folder: VaultFolder): VaultFolder 
 function projectsFolder(vault: Vault): VaultFolder | null {
   return (
     vault.root.children.find(
-      (child): child is VaultFolder =>
-        child instanceof VaultFolder && PROJECT_FOLDERS.test(child.name),
+      (child): child is VaultFolder => child instanceof VaultFolder && isProjectFolder(child.name),
     ) ?? null
   );
 }
@@ -315,8 +319,8 @@ async function createProjectFolder(
 }
 
 /**
- * Text für ein neues Protokoll zu einer Besprechung: die eigene Vorlage „Protokoll“, sonst die
- * mitgelieferte. Ist die eigene leer, bleibt es die Notiz auch, damit Vorlagen-Plugins sie füllen
+ * Text für ein neues Protokoll zu einer Besprechung: die eigene Vorlage „Protokoll“, oder wie das
+ * Profil sie nennt, sonst die mitgelieferte. Ist die eigene leer, bleibt es die Notiz auch, damit Vorlagen-Plugins sie füllen
  * können. Ohne mitgelieferte Vorlagen im Profil immer leer.
  */
 export async function minutesText(
@@ -327,22 +331,29 @@ export async function minutesText(
   const included = await includedTemplates();
   if (!included) return '';
   const settings = settingsOf(workbench.config);
-  const own = settings.folder === '' ? null : ownMinutes(vault, settings.folder);
+  const own =
+    settings.folder === '' ? null : ownMinutes(vault, settings.folder, included.templates.minutes);
   const text = own ? await vault.cachedRead(own) : included.templates.minutes.text;
   const now = moment();
   const date = day === null ? now : moment(day).set({ hour: now.hour(), minute: now.minute() });
   return expandTemplate(text, insertionContext(settings, title, date));
 }
 
-function ownMinutes(vault: Vault, folder: string): VaultFile | null {
-  const names = LANGUAGES.map(
+function ownMinutes(
+  vault: Vault,
+  folder: string,
+  { name, otherNames }: WorkTemplate,
+): VaultFile | null {
+  const inLanguages = LANGUAGES.map(
     (language) => vaultWords(language, PROFILE_TEMPLATES.work).newNotes.notes,
   );
-  return (
-    listTemplateFiles(vault, folder).find(({ basename }) =>
-      names.some((name) => isSameName(name, basename)),
-    ) ?? null
-  );
+  const files = listTemplateFiles(vault, folder);
+  // Der heutige Name geht einem früheren vor.
+  for (const each of [name, ...otherNames, ...inLanguages]) {
+    const file = files.find(({ basename }) => isSameName(each, basename));
+    if (file) return file;
+  }
+  return null;
 }
 
 /** Legt die mitgelieferten Vorlagen als Notizen ab, damit man sie ändern kann. */
@@ -357,7 +368,8 @@ export async function copyTemplates(
     const path = chosen || included.folder;
     const changes = new VaultChanges(vault, workspace);
     const missing = entriesOf(included).filter(
-      ([, { name }]) => !vault.getFile(`${path}/${name}.md`),
+      ([, { name, otherNames }]) =>
+        ![name, ...otherNames].some((each) => vault.getFile(`${path}/${each}.md`)),
     );
     if (missing.length > 0 && !vault.getFolder(path)) await changes.createFolder(path);
     for (const [, { name, text }] of missing) await changes.create(`${path}/${name}.md`, text);

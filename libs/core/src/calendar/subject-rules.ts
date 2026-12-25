@@ -1,4 +1,4 @@
-import { currentProfile, PROFILES, type Profile } from '@mycel/i18n';
+import { currentProfile, knownProfiles, type Profile } from '@mycel/i18n';
 import { fold } from '../lessons/words';
 import type { CalendarOccurrence } from './calendar';
 import { readSubject, subjectKey, type SubjectEventKind } from './subjects';
@@ -65,7 +65,7 @@ export function assignmentFor<T>(
 ): T | undefined {
   const own = assignments.get(groupKey(event));
   if (own !== undefined) return own;
-  for (const profile of PROFILES) {
+  for (const profile of knownProfiles()) {
     const other = assignments.get(groupKey(event, profile));
     if (other !== undefined) return other;
   }

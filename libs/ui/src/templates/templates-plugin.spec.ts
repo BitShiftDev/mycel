@@ -12,7 +12,7 @@ import {
   Workspace,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
-import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile, type Profile } from '@mycel/i18n';
 import moment from 'moment';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -263,6 +263,71 @@ describe('Vorlagen im Profil „Arbeit“', () => {
     ]);
     await useProfile(PROFILE_TEMPLATES.study);
     expect(await minutesText(host, 'P', null)).toBe('');
+    disposables.dispose();
+  });
+});
+
+describe('Vorlagen mit eigenen Begriffen', () => {
+  const former: Profile = {
+    ...PROFILE_TEMPLATES.work,
+    id: 'baustellen',
+    terms: {
+      area: ['Baustelle', 'Baustellen'],
+      deadline: ['Abnahme', 'Abnahmen'],
+      notes: 'Bericht',
+    },
+  };
+  const current: Profile = { ...former, terms: { ...former.terms, notes: 'Vermerk' } };
+  afterEach(() => loadLanguage('de'));
+
+  it('heißen wie im Profil und legen eine Baustelle in „Baustellen“ an', async () => {
+    await useProfile(former);
+    const { workbench, vault, workspace, disposables } = await setup({
+      'Baustellen/Umbau/Plan.md': '',
+    });
+    workbench.commands.execute(NEW_FROM_TEMPLATE_COMMAND);
+    await vi.waitFor(() =>
+      expect(offered()).toEqual([
+        'Bericht',
+        'Baustelle',
+        'Entscheidung',
+        'Anleitung',
+        'Einarbeitung',
+      ]),
+    );
+    pick('Baustelle');
+    await answer('Rathaus');
+    await vi.waitFor(() => expect(workspace.getActiveFile()).toBe('Baustellen/Rathaus/Rathaus.md'));
+    const read = (name: string) => vault.read(vault.getFile(`Baustellen/Rathaus/${name}.md`)!);
+    expect(await read('Termine')).toMatch(/^---\nabnahme:\n---\n/);
+    expect(await read('Rathaus')).not.toContain('Projekt');
+    disposables.dispose();
+  });
+
+  it('erkennen Kopien mit früheren Namen, und der heutige geht vor', async () => {
+    await useProfile(current, [former]);
+    const { workbench, vault, workspace, disposables } = await setup({
+      '.mycel/templates.json': JSON.stringify({ folder: 'Vorlagen' }),
+      'Vorlagen/Bericht.md': 'Alt: {{title}}',
+      'Vorlagen/Projekt.md': '',
+    });
+    const host = { workbench, vault };
+    const settings = templatesSettingsFromJson({ folder: 'Vorlagen' });
+    const choices = await templateChoices(vault, settings, false);
+    expect(choices.map(({ id, name }) => [id, name])).toEqual([
+      ['minutes', 'Bericht'],
+      ['project', 'Projekt'],
+      ['decision', 'Entscheidung'],
+      ['guide', 'Anleitung'],
+      ['onboarding', 'Einarbeitung'],
+    ]);
+    expect(await minutesText(host, 'P', null)).toBe('Alt: P');
+    await copyTemplates(host, workspace);
+    expect(vault.getFile('Vorlagen/Vermerk.md')).toBeNull();
+    expect(vault.getFile('Vorlagen/Baustelle.md')).toBeNull();
+    expect(vault.getFile('Vorlagen/Anleitung.md')).not.toBeNull();
+    await vault.create('Vorlagen/Vermerk.md', 'Neu: {{title}}');
+    expect(await minutesText(host, 'P', null)).toBe('Neu: P');
     disposables.dispose();
   });
 });
