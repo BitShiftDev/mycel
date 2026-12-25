@@ -1,4 +1,4 @@
-import { loadLanguage, useProfile } from '@mycel/i18n';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseCalendar } from './calendar';
 import {
@@ -107,7 +107,7 @@ it('verlangt von einer Regel eine Bedingung und eine Folge', () => {
 
 describe('Profil „Arbeit“', () => {
   it('liest Besprechungen und Fristen aus dem Titel', async () => {
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     const read = (title: string) => {
       const { subject, kind } = readSubject({ title, description: '' });
       return [subject, kind];
@@ -128,7 +128,7 @@ describe('Profil „Arbeit“', () => {
     // So speichern „Studium“ und „Arbeit“ denselben Termin.
     expect(folderIn('Besprechung Website')).toBe('A');
     expect(folderIn('Website')).toBe('A');
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     expect(folderIn('Besprechung Website')).toBe('A');
     expect(folderIn('Website')).toBe('A');
     const both = subjectDecider(

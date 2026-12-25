@@ -1,4 +1,10 @@
-import { DEFAULT_PROFILE, t, useProfile, type Profile } from '@mycel/i18n';
+import {
+  DEFAULT_PROFILE_ID,
+  PROFILE_TEMPLATES,
+  t,
+  useProfile,
+  type ProfileTemplateId,
+} from '@mycel/i18n';
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import {
   DisposableGroup,
@@ -149,7 +155,7 @@ export class VaultSession {
   }
 
   /** Merkt sich das Profil für neue Vaults und solche ohne eigenes. */
-  chooseProfile(profile: Profile): void {
+  chooseProfile(profile: ProfileTemplateId): void {
     this.deviceProfile.set(profile);
     this.document.defaultView?.localStorage.setItem(PROFILE_STORAGE_KEY, profile);
   }
@@ -392,7 +398,8 @@ export class VaultSession {
       if (chosen) await saveVaultProfile(config, chosen).catch(report);
     }
     // Vor Workbench und Plugins: Sie holen ihre Texte beim Laden.
-    await useProfile(vaultProfile(config) ?? this.deviceProfile() ?? DEFAULT_PROFILE);
+    const profile = vaultProfile(config) ?? this.deviceProfile() ?? DEFAULT_PROFILE_ID;
+    await useProfile(PROFILE_TEMPLATES[profile]);
     const workbench = new Workbench({
       document: this.document,
       vault: adapter,

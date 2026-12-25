@@ -23,7 +23,15 @@
           {{ task.file.basename }}
         </small>
       } @else {
-        <span>{{ task.text }}</span>
+        @if (features.assignees) {
+          <span>
+            @for (part of partsOf(task); track $index) {
+              <span [class.mycel-today-person]="part.isPerson">{{ part.text }}</span>
+            }
+          </span>
+        } @else {
+          <span>{{ task.text }}</span>
+        }
         <small>
           @if (task.isStarted) {
             <span class="mycel-task-started">{{ t('openTasks.started') }}</span> ·
@@ -109,7 +117,7 @@
   @if (isReady()) {
     <div class="mycel-today-grid">
       <div class="mycel-today-column">
-        @if (showsStudy) {
+        @if (features.studyPlan) {
           <my-study-today [today]="today()" />
         }
         <section aria-labelledby="mycel-today-tasks">
@@ -150,7 +158,7 @@
                 {{ more }}
               </button>
             }
-          } @else if (!isWork && tasks.groups().length > 0) {
+          } @else if (!features.tasksByProject && tasks.groups().length > 0) {
             @for (group of tasks.groups(); track group.kind) {
               <!-- Steht nirgends ein Datum, sagt die Überschrift nichts. -->
               @if (tasks.groups().length > 1 || group.kind !== 'undated') {

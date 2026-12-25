@@ -8,7 +8,18 @@ export {
   parseLanguage,
   type Language,
 } from './language';
-export { DEFAULT_PROFILE, parseProfile, PROFILES, type Profile } from './profile';
+export {
+  DEFAULT_PROFILE,
+  DEFAULT_PROFILE_ID,
+  parseProfileId,
+  PROFILE_TEMPLATE_IDS,
+  PROFILE_TEMPLATES,
+  PROFILES,
+  type Profile,
+  type ProfileFeatures,
+  type ProfileTemplateId,
+} from './profile';
+export type { VaultWords } from './profile-words';
 export {
   currentLanguage,
   currentProfile,
@@ -32,10 +43,4 @@ export {
   formatTimeRange,
   textComparer,
 } from './format';
-export {
-  CONFLICT_WORD,
-  inEveryLanguage,
-  newVaultWords,
-  vaultWords,
-  type VaultWords,
-} from './vault-words';
+export { CONFLICT_WORD, inEveryLanguage, newVaultWords, vaultWords } from './vault-words';

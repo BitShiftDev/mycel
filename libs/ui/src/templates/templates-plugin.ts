@@ -30,7 +30,7 @@ const picker = () => import('./template-picker');
  * Vorlagen als internes Plugin (Bauplan 5, P4): eine Notiz aus dem Vorlagenordner an der
  * Cursorposition einfügen, mit `{{title}}`, `{{date}}` und `{{time}}`; Eigenschaften der Vorlage
  * kommen in die Frontmatter der Notiz. Dazu Befehle für Datum und Uhrzeit und für eine neue Notiz
- * aus einer Vorlage; im Profil „Arbeit“ bringt Mycel eigene Vorlagen mit. Die Einstellungen stehen
+ * aus einer Vorlage; je nach Profil bringt Mycel eigene Vorlagen mit. Die Einstellungen stehen
  * in `templates.json` wie beim Kern-Plugin. Auswahl und Vorlagen laden erst bei Bedarf.
  */
 export const templatesPlugin: CorePlugin = (() => {
@@ -49,8 +49,9 @@ export const templatesPlugin: CorePlugin = (() => {
       const { config } = workbench;
       const settings = () => templatesSettingsFromJson(config.pluginOptions(TEMPLATES_ID));
       const host = { workbench, vault };
-      /** Mycel bringt nur für die Arbeit Vorlagen mit; sonst braucht es einen Ordner mit eigenen. */
-      const hasTemplates = () => currentProfile() === 'work' || settings().folder !== '';
+      /** Nicht jedes Profil bringt Vorlagen mit; sonst braucht es einen Ordner mit eigenen. */
+      const hasTemplates = () =>
+        currentProfile().features.noteTemplates || settings().folder !== '';
       const newFromTemplate = (folder: VaultFolder | null) => {
         const current = workspace;
         if (!current) return;
@@ -152,7 +153,7 @@ export const templatesPlugin: CorePlugin = (() => {
             placeholder: DEFAULT_TEMPLATE_TIME_FORMAT,
             preview: (value) => moment().format(value || DEFAULT_TEMPLATE_TIME_FORMAT),
           },
-          ...(currentProfile() === 'work'
+          ...(currentProfile().features.noteTemplates
             ? [
                 {
                   kind: 'button',

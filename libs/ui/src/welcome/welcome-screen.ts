@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { applyDefaultAppearance } from '@mycel/api-v2';
 import type { RecentVault } from '@mycel/core';
-import { DEFAULT_PROFILE, t, type Profile } from '@mycel/i18n';
+import { DEFAULT_PROFILE_ID, t, type ProfileTemplateId } from '@mycel/i18n';
 import { Icon } from '../icons/icon';
 import { MascotImage } from '../mascot/mascot-image';
 import { describeRecentVault, pendingVault, type RecentVaultView } from './recent-vault-view';
@@ -32,7 +32,7 @@ const FACTS = [
 const PROFILE_CHOICES = [
   { id: 'study', name: 'profile.study', text: 'profile.studyText' },
   { id: 'work', name: 'profile.work', text: 'profile.workText' },
-] as const satisfies readonly { readonly id: Profile; readonly [key: string]: string }[];
+] as const satisfies readonly { readonly id: ProfileTemplateId; readonly [key: string]: string }[];
 
 /** Posen von Myko auf der Startseite. */
 type MascotMood = 'winkt' | 'ruhig' | 'denkt';
@@ -81,7 +81,7 @@ export class WelcomeScreen {
   readonly homeDir = input('');
 
   /** Das gewählte Profil; gefragt wird nur, wer noch keinen Vault hatte. */
-  readonly profile = input<Profile>(DEFAULT_PROFILE);
+  readonly profile = input<ProfileTemplateId>(DEFAULT_PROFILE_ID);
 
   /** „Vault öffnen …“: der Nutzer wählt einen Ordner. */
   readonly open = output<void>();
@@ -90,7 +90,7 @@ export class WelcomeScreen {
   readonly openRecent = output<string>();
   /** Nimmt einen Vault (Pfad) aus der Liste; der Ordner bleibt. */
   readonly forget = output<string>();
-  readonly chooseProfile = output<Profile>();
+  readonly chooseProfile = output<ProfileTemplateId>();
   /** Die Liste soll neu gelesen werden (das Fenster hat den Fokus bekommen). */
   readonly refresh = output<void>();
 

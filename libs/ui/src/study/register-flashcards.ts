@@ -35,8 +35,8 @@ class FlashcardsView extends AngularView<FlashcardsPane> {
 }
 
 /**
- * Karteikarten abfragen: Ansicht, Befehle und Einträge in den Menüs der Dateien. Im Profil „Arbeit“
- * bleibt nur die Ansicht, damit ein gespeicherter Tab weiter aufgeht.
+ * Karteikarten abfragen: Ansicht, Befehle und Einträge in den Menüs der Dateien. Ohne Lernplan
+ * im Profil bleibt nur die Ansicht, damit ein gespeicherter Tab weiter aufgeht.
  */
 export function registerFlashcards(
   { workbench, injector, disposables }: CorePluginContext,
@@ -51,7 +51,7 @@ export function registerFlashcards(
   disposables.add(
     workbench.views.register(FLASHCARDS_VIEW_TYPE, (leaf) => new FlashcardsView(leaf, injector)),
   );
-  if (currentProfile() !== 'study') return;
+  if (!currentProfile().features.studyPlan) return;
   disposables.add(
     workbench.commands.register({
       id: OPEN_FLASHCARDS_COMMAND,

@@ -35,7 +35,7 @@ function languageControl(invoke: IpcInvoke): LanguageControl {
 
 function profileControl(workbench: Workbench, session: VaultSession): ProfileControl {
   return {
-    profile: currentProfile(),
+    profile: currentProfile().template,
     choose: (profile) =>
       void saveVaultProfile(workbench.config, profile).then(
         () => {

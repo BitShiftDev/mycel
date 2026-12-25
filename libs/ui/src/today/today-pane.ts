@@ -20,7 +20,7 @@ import { FolderPageActions } from '../folder-page/folder-page-actions';
 import { withoutDay, type OpenTask } from '../folder-page/open-tasks';
 import { PeopleFilterSelect } from '../folder-page/people-filter';
 import { projectsIn } from '../folder-page/project-tasks';
-import { textParts } from '../folder-page/task-people';
+import { textParts, type TextPart } from '../folder-page/task-people';
 import { TaskList } from '../folder-page/task-list';
 import { Icon } from '../icons/icon';
 import { collectPlaces, lessonNotesStamp } from '../inbox/filing-places';
@@ -92,10 +92,8 @@ export class TodayPane {
 
   protected readonly tasks = inject(TaskList);
 
-  /** Lernplan und Karteikarten gehören nur zum Profil „Studium“. */
-  protected readonly showsStudy = currentProfile() === 'study';
-  /** Bei der Arbeit stehen Aufgaben je Projekt da, mit Zuständigen, dazu alle Termine des Tages. */
-  protected readonly isWork = currentProfile() === 'work';
+  /** Welche Bausteine das Profil zeigt; es wechselt nur mit dem Vault. */
+  protected readonly features = currentProfile().features;
   protected readonly today = signal(localDay());
   private readonly visibilityVersion = signal(0);
   /** Fächer mit Terminen; `null`, bis sie zum ersten Mal ausgewertet sind. */
@@ -298,6 +296,11 @@ export class TodayPane {
     if (!(await this.actions.completeTask(task))) box.checked = false;
   }
 
+  /** Der Text einer Aufgabe, zerlegt, damit Zuständige hervorstechen. */
+  protected partsOf({ text, people }: OpenTask): TextPart[] {
+    return textParts(text, people);
+  }
+
   protected openDailyNote(event: MouseEvent): void {
     if (event.type === 'auxclick' && event.button !== 1) return;
     void this.actions.openDailyNote(event);
@@ -319,11 +322,12 @@ export class TodayPane {
     const inbox = findInboxFolder(vault);
     const calendar = await this.calendar.dates();
     const places = await collectPlaces({ vault, metadataCache, inbox, today, calendar });
-    const events = this.isWork ? await this.calendar.freeEventsOn(today) : [];
+    const events = this.features.allEventsToday ? await this.calendar.freeEventsOn(today) : [];
     if (!isCurrent()) return;
     this.modules.set(plannedModules(places.modules));
     this.freeEvents.set(events);
-    if (this.isWork) this.tasks.setProjects(projectsIn(places.modules, places.folders));
+    if (this.features.tasksByProject)
+      this.tasks.setProjects(projectsIn(places.modules, places.folders));
   }
 
   /** Aufgaben aus allen Notizen, die zuletzt geänderten zuerst. */

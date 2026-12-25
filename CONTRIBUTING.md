@@ -113,15 +113,20 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
 - **Zahlen, Daten und Sortierung** laufen über `formatNumber`, `formatDate`, `formatTime`,
   `formatRelativeTime` und `textComparer`, nie über ein festes `'de'`.
 - **Wörter, die im Vault stehen**, etwa `Termine.md`, der Ordner „Eingang“ oder die Eigenschaft
-  `klausur`, sind Daten und stehen in `vault-words.ts`. Mycel liest sie in allen Sprachen, egal
+  `klausur`, sind Daten und stehen in `profile-words.ts`. Mycel liest sie in allen Sprachen, egal
   welche die Oberfläche hat, schreibt in der Sprache weiter, die schon da ist, und benennt nichts um.
   Nur Neues folgt der Oberfläche (`newVaultWords()`).
-- **Das Profil „Arbeit“ tauscht Texte aus**: `de/work.ts` und `en/work.ts` enthalten nur, was anders
+- **Ein Profil besteht aus Daten** (`libs/i18n/src/profile.ts`): der Vorlage, aus der die Texte
+  kommen, den Wörtern für den Vault (`profile-words.ts`), den Bausteinen (`features`) und dem, was es
+  in Dateinamen und Kalendern erkennt. „Studium“ und „Arbeit“ sind die beiden mitgelieferten
+  Vorlagen. Der Code fragt nach dem Baustein, etwa `currentProfile().features.assignees`, nie nach
+  einem bestimmten Profil; jeder Baustein muss auch ohne die anderen funktionieren.
+- **Die Vorlage „Arbeit“ tauscht Texte aus**: `de/work.ts` und `en/work.ts` enthalten nur, was anders
   heißt als im Studium, etwa „Projekt“ statt „Fach“. `VaultSession` ruft beim Öffnen eines Vaults
   `useProfile()` auf, danach liefert `t()` die passenden Texte. Texte, die dort stehen, holt deshalb
-  erst der Aufruf, nie das Laden des Moduls. Wörter im Vault liest Mycel in beiden Profilen;
-  mehrdeutige wie „Präsentation“ zählen nur im Profil „Arbeit“.
-- **Die Vorlagen des Profils „Arbeit“** stehen in `de/work-templates.ts` und `en/work-templates.ts`
+  erst der Aufruf, nie das Laden des Moduls. Wörter im Vault liest Mycel in allen Profilen;
+  mehrdeutige wie „Präsentation“ zählen nur mit `recognizesMeetings`.
+- **Die mitgelieferten Notizvorlagen** stehen in `de/work-templates.ts` und `en/work-templates.ts`
   und laden erst bei Bedarf (`loadWorkTemplates()`).
 - **`main.ts` lädt erst die Texte, dann die App** (`app/start-app.ts`). Texte dürfen deshalb schon
   beim Laden eines Moduls feststehen, und `main.ts` darf nichts aus der App statisch importieren.
@@ -137,7 +142,7 @@ Dateinamen, steht vor der Anweisung ein Kommentar `// check:texts Daten:` mit de
 Die Sprache wählt man unter „Einstellungen → Darstellung“; `language.json` im Profil merkt sie sich
 (`desktop-main/src/language`). `MYCEL_LANGUAGE=en npm run dev` geht der Wahl vor, die Tests laufen so
 fest auf Deutsch. Eine weitere Sprache braucht ihre Textdateien, einen Eintrag in `LANGUAGES` und
-`LANGUAGE_NAMES`, Wörter in `vault-words.ts` und die Sprachdatei von Moment
+`LANGUAGE_NAMES`, Wörter in `profile-words.ts` und die Sprachdatei von Moment
 (`app/moment-locale.ts`).
 
 ## Befehle

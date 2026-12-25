@@ -14,7 +14,7 @@ import {
   type WorkspaceLeaf,
 } from '@mycel/api-v2';
 import { WorkspaceLayout } from '@mycel/core';
-import { loadLanguage, useProfile } from '@mycel/i18n';
+import { loadLanguage, PROFILE_TEMPLATES, useProfile } from '@mycel/i18n';
 import { extractMetadata } from '@mycel/markdown';
 import moment from 'moment';
 import { localDay } from '../folder-page/folder-content';
@@ -332,7 +332,7 @@ describe('Heute', () => {
   });
 
   it('spricht im Profil „Arbeit“ von Protokoll und Frist und lässt den Lernplan weg', async () => {
-    await useProfile('work');
+    await useProfile(PROFILE_TEMPLATES.work);
     try {
       const { show, texts } = await setup({
         ...MODULE,
@@ -351,7 +351,7 @@ describe('Heute', () => {
   });
 
   describe('im Profil „Arbeit“', () => {
-    beforeEach(() => useProfile('work'));
+    beforeEach(() => useProfile(PROFILE_TEMPLATES.work));
     afterEach(() => loadLanguage('de'));
 
     const COMPANY = {
@@ -465,6 +465,36 @@ describe('Heute', () => {
       expect(await read(path)).toContain(`datum: ${inDays(0)}\n`);
       expect(await read(path)).toContain('# Protokoll 1 Auftakt\n');
     });
+  });
+
+  it('zeigt Lernplan und Karteikarten auch zusammen mit Zuständigen', async () => {
+    const { study } = PROFILE_TEMPLATES;
+    await useProfile({ ...study, features: { ...study.features, assignees: true } });
+    try {
+      const { show, texts } = await setup({
+        ...MODULE,
+        'Uni/Pilzkunde/Lernplan.md': `- [ ] **${inDays(0)} · 45 min** — Hut wiederholen`,
+        'Uni/Pilzkunde/Karteikarten Hut.md':
+          '> [!question] Was ist ein Hut?\n> > [!success]- Antwort\n> > Der obere Teil.\n',
+        'Uni/Pilzkunde/Gruppe.md': `- [ ] ${inDays(1)} Folien teilen @Ben\n- [ ] Raum buchen @Anna`,
+      });
+      await show();
+      await vi.waitFor(() =>
+        expect(texts('.mycel-study h2')).toEqual(['Heute lernen noch 45 min']),
+      );
+      await vi.waitFor(() =>
+        expect(texts('.mycel-study-cards span')).toEqual(['1 noch nie abgefragt']),
+      );
+      // Die Einheit aus dem Lernplan steht nicht noch einmal als Aufgabe da.
+      await vi.waitFor(() => expect(texts('.mycel-today-person')).toEqual(['@Ben', '@Anna']));
+      expect(texts('.mycel-today-task')).toHaveLength(2);
+      expect(texts('.mycel-people-filter option')).toContain('Ben (1)');
+      // Nach Projekt ordnet ein anderer Baustein, und die Begriffe kommen weiter aus der Vorlage.
+      expect(texts('.mycel-today-project')).toEqual([]);
+      expect(texts('.mycel-today-lesson button')).toContain('Mitschrift beginnen');
+    } finally {
+      await loadLanguage('de');
+    }
   });
 
   it('nennt an einem freien Tag die nächste Einheit', async () => {

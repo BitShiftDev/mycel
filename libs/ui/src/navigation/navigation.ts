@@ -168,9 +168,9 @@ export class Navigation {
   protected readonly inboxPage = INBOX_VIEW_TYPE;
   protected readonly mapPage = MAP_VIEW_TYPE;
 
-  /** Vorlagen bringt Mycel nur im Profil „Arbeit“ mit; das Profil wechselt mit dem Vault. */
+  /** Ob Mycel Vorlagen mitbringt, sagt das Profil; es wechselt mit dem Vault. */
   protected readonly offersTemplates = computed(
-    () => this.session.workbench() !== null && currentProfile() === 'work',
+    () => this.session.workbench() !== null && currentProfile().features.noteTemplates,
   );
 
   protected readonly title = bookmarkTitle;

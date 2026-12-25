@@ -37,10 +37,10 @@ function titlePatterns(exam: string, lesson: string, connector: string): TitlePa
 const EXAM = String.raw`(?:nach|abschluss)?(?:klausur|prüfung)|(?:(?:final|midterm)\s+)?exam|midterm`;
 const LESSON = String.raw`vorlesung|vl|lecture`;
 
-const PATTERNS: Readonly<Record<Profile, TitlePatterns>> = {
-  study: titlePatterns(EXAM, LESSON, 'in'),
+const PATTERNS = {
+  lessons: titlePatterns(EXAM, LESSON, 'in'),
   // check:texts Daten: Wörter in den Titeln von Terminen.
-  work: titlePatterns(
+  meetings: titlePatterns(
     String.raw`${EXAM}|\p{L}*frist|meilenstein|milestone`,
     String.raw`${LESSON}|besprechung|meeting|jour\s+fixe|workshop`,
     'in|zum|zur|zu|for|on',
@@ -52,7 +52,8 @@ export function readSubject(
   { title, description }: Pick<CalendarOccurrence, 'title' | 'description'>,
   profile: Profile = currentProfile(),
 ): SubjectEvent {
-  const { atEnd, atStart, isLesson, isSubmission, examLine } = PATTERNS[profile];
+  const { atEnd, atStart, isLesson, isSubmission, examLine } =
+    PATTERNS[profile.recognizesMeetings ? 'meetings' : 'lessons'];
   const text = title.normalize('NFC').trim();
   const end = atEnd.exec(text);
   const match = end ?? atStart.exec(text);
