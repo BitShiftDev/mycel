@@ -144,8 +144,13 @@ t('welcome.openingNamed', { name }); // „{{name}}“ wird geöffnet …
   die Spalte in alten Notizen wieder. Welche Arten es gibt, sagt `materialKinds()`
   (`libs/core/src/lessons/material-kinds.ts`): die vier mit Begriffen in `terms`, dann die eigenen
   als `own:<Schlüssel>`. Haben zwei Profile eine Spalte mit demselben Namen, gilt sie als dieselbe.
+- **Ausgeblendete Spalten** stehen unter `hidden`, benannt wie die Arten im Code:
+  `"hidden": { "exercise": true, "own:c3f9a2c1": true }`. Das ändert nur die Anzeige. Mycel liest und
+  erkennt die Art weiter, zählt sie aber nicht als fehlend (`isHiddenKind()`), und ihre Dateien stehen
+  zusätzlich in `others` des `LessonPlan`, damit die Ordnerseite sie zeigt. Was Spalten anbietet, fragt
+  `visibleKinds()`, nicht `materialKinds()`.
 - **Eigene Profile stehen in `.mycel/profile.json`** unter `profiles`, je Kennung mit `name`,
-  `template` und dem, was von der Vorlage abweicht: `terms`, `columns`, `features`,
+  `template` und dem, was von der Vorlage abweicht: `terms`, `columns`, `hidden`, `features`,
   `recognizesMeetings`. `active` nennt das gewählte, `profile` dessen Vorlage, denn mehr lesen ältere
   Versionen nicht. Nennt `profile` eine andere Vorlage, hat zuletzt eine ältere Version gewählt, und
   `active` zählt nicht.

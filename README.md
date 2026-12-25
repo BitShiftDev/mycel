@@ -207,6 +207,9 @@ profiles, such as “Building sites” with inspections and handovers instead of
   </tr>
 </table>
 
+- **Your own columns:** Besides slides, notes, summaries and exercises, a profile can track more
+  materials, such as “Invoice”. Folder pages show them for each session, and Mycel recognizes them by
+  file name. Hide what you don’t need; the files are then listed under “More files”.
 - **Features** are switched on and off one by one: study plan and flashcards, assignees, tasks by area,
   all events of the day and the built-in note templates.
 - **Renaming and deleting** changes no notes. Mycel still recognizes what was created with the earlier
@@ -214,8 +217,8 @@ profiles, such as “Building sites” with inspections and handovers instead of
 - **For other vaults on this device:** “Save as template” makes the profile available under “New
   profile”. Start a new vault with it through “New vault with …” on the start page or in the menu for
   switching vaults. Each vault gets its own copy.
-- **For other devices and people:** “Export …” saves the profile as a JSON file with its name, terms
-  and features, without any notes. “Import …” first shows it in the editor; it applies once you
+- **For other devices and people:** “Export …” saves the profile as a JSON file with its name, terms,
+  columns and features, without any notes. “Import …” first shows it in the editor; it applies once you
   confirm with “Apply”.
 
 ### Write
