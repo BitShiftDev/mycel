@@ -101,6 +101,24 @@ describe('FuzzySuggestModal', () => {
     await flush();
     expect(modal.resultContainerEl.textContent).toBe('Keine Farbe.');
   });
+
+  it('beginnt beim erneuten Öffnen leer, außer das Plugin gibt einen Text vor', async () => {
+    const modal = new ColorModal(app);
+    modal.open();
+    type(modal.inputEl, 'rot');
+    press('Escape');
+    modal.open();
+    await flush();
+    expect(modal.inputEl.value).toBe('');
+    expect(modal.resultContainerEl.children).toHaveLength(3);
+
+    modal.close();
+    modal.inputEl.value = 'dunkel';
+    modal.open();
+    await flush();
+    expect(modal.inputEl.value).toBe('dunkel');
+    expect(modal.resultContainerEl.textContent).toBe('Dunkelrot');
+  });
 });
 
 describe('SuggestModal', () => {

@@ -14,6 +14,9 @@ import { SuggestChooser } from './suggest-chooser';
 /** Vorschlagsliste je Dialog; außerhalb der Instanz, siehe `Component`. */
 const prompts = new WeakMap<SuggestModal<unknown>, SuggestPrompt<unknown>>();
 
+/** Der Text, mit dem ein Dialog zuletzt geschlossen wurde. */
+const closedWith = new WeakMap<object, string>();
+
 function promptOf<T>(modal: SuggestModal<T>): SuggestPrompt<T> {
   const prompt = prompts.get(modal as SuggestModal<unknown>);
   if (!prompt) throw new Error(t('pluginUi.suggestModalNotReady'));
@@ -60,6 +63,10 @@ export abstract class SuggestModal<T> extends Modal {
   }
 
   override open(): void {
+    // Templater öffnet immer dieselbe Instanz und erwartet ein leeres Feld. Einen Text, den das
+    // Plugin seit dem Schließen selbst gesetzt hat, behält der Dialog.
+    if (this.inputEl.value === closedWith.get(this)) this.inputEl.value = '';
+    closedWith.delete(this);
     super.open();
     this.inputEl.focus();
     this.updateSuggestions();
@@ -76,6 +83,7 @@ export abstract class SuggestModal<T> extends Modal {
 
   override close(): void {
     promptOf(this).cancel();
+    closedWith.set(this, this.inputEl.value);
     super.close();
   }
 
