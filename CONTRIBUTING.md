@@ -303,6 +303,10 @@ npm run smoke -- --deep
 npm run smoke -- --deep --only dataview,tasknotes
 ```
 
+Ob man mit einem Plugin arbeiten kann, prüfen wir von Hand; die Ergebnisse stehen in
+[docs/plugins.md](docs/plugins.md). Läuft danach ein Befehl, der in `command-notes.mjs` ausgenommen
+war, fällt sein Eintrag `exempt` weg.
+
 Ab dem Umbau der Oberfläche zählt die Quote in beiden Fassungen; `--new-design` startet die
 Test-Vaults mit der neuen:
 
