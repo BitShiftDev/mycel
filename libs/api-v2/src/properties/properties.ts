@@ -69,6 +69,10 @@ export interface PropertiesOptions {
   readonly metadataCache: MetadataCache;
 }
 
+function isDateType(type: PropertyType): boolean {
+  return type === 'date' || type === 'datetime';
+}
+
 /**
  * Eigenschaften im Vault (Bauplan 5, P4: Properties): festgelegte Typen aus `types.json`, die aus
  * den Werten geschlossenen Typen und die Darstellung in Notizen. Grundlage für den Editor über
@@ -134,15 +138,16 @@ export class Properties {
 
   /**
    * Typ, als der eine Eigenschaft bearbeitet wird: festgelegt, sonst wie im Rest des Vaults, sonst
-   * wie es der Wert nahelegt, sonst Text.
+   * wie es der Wert nahelegt, sonst Text. Ob ein Datum eine Uhrzeit hat, entscheidet dabei der Wert
+   * selbst: TaskNotes schreibt `scheduled` mal mit und mal ohne.
    */
   typeOf(name: string, value?: unknown): PropertyType {
-    return (
-      this.assignedType(name) ??
-      this.all().get(name.toLowerCase())?.type ??
-      inferPropertyType(name, value) ??
-      'text'
-    );
+    const assigned = this.assignedType(name);
+    if (assigned) return assigned;
+    const common = this.all().get(name.toLowerCase())?.type;
+    const own = inferPropertyType(name, value);
+    if (own && common && isDateType(own) && isDateType(common)) return own;
+    return common ?? own ?? 'text';
   }
 
   /**

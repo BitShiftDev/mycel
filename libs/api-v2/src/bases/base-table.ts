@@ -27,7 +27,7 @@ export interface BaseTableOptions extends CellContext {
 }
 
 /** Ob eine Spalte die Datei selbst benennt; solche Zellen sind Verweise auf die Datei. */
-function namesFile(column: string): boolean {
+export function namesFile(column: string): boolean {
   const { type, name } = parsePropertyReference(column);
   return type === 'file' && (name === 'name' || name === 'basename' || name === 'path');
 }

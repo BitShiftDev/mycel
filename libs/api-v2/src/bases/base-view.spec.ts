@@ -182,6 +182,20 @@ describe('BaseFileView', () => {
     expect(root.querySelector('.bases-group-toggle')!.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('zeigt eine fremde Ansichtsart als Tabelle mit Namen und ohne unbekannte Dateifelder', async () => {
+    const { open } = await setup({
+      ...FILES,
+      'Aufgaben.base':
+        'filters: file.inFolder("Bücher")\nviews:\n  - type: tasknotesTaskList\n    name: Liste\n    order: [price, file.tasks]\n',
+    });
+    const { root } = await open('Aufgaben.base');
+
+    expect(root.textContent).toContain('tasknotesTaskList');
+    expect(column(root, 'file.name')).toEqual(['Dune', 'Emma']);
+    expect(column(root, 'note.price')).toEqual(['30', '10']);
+    expect(root.querySelector('[data-property="file.tasks"]')).toBeNull();
+  });
+
   it('durchsucht die Ergebnisse', async () => {
     const { open } = await setup();
     const { root } = await open('Bücher.base');
