@@ -6,6 +6,7 @@ import { COMPAT_API_VERSION } from './version';
 interface Remote {
   app: { getVersion(): string };
   dialog: { showOpenDialog(...args: unknown[]): Promise<unknown> };
+  getCurrentWebContents(): { capturePage(area?: object): Promise<unknown> };
   getCurrentWindow(): { isMaximized(): unknown; on(name: string, listener: () => void): unknown };
 }
 
@@ -58,6 +59,21 @@ describe('electronBridge', () => {
       target: 'asyncDialog',
       method: 'showOpenDialog',
       args: [{ title: 'x' }],
+    });
+  });
+
+  it('macht aus einem Bildschirmfoto wieder ein Bild von Electron', async () => {
+    const png = new Uint8Array([1, 2, 3]);
+    const ipcRenderer = { sendSync: vi.fn(), invoke: vi.fn(async () => png) };
+    const nativeImage = { createFromBuffer: vi.fn(() => 'Bild') };
+    const bridge = electronBridge({ ipcRenderer, nativeImage }) as { remote: Remote };
+    const area = { x: 1, y: 2, width: 3, height: 4 };
+    await expect(bridge.remote.getCurrentWebContents().capturePage(area)).resolves.toBe('Bild');
+    expect(nativeImage.createFromBuffer).toHaveBeenCalledExactlyOnceWith(png);
+    expect(ipcRenderer.invoke).toHaveBeenCalledExactlyOnceWith(REMOTE_CHANNELS.call, {
+      target: 'asyncWebContents',
+      method: 'capturePage',
+      args: [area],
     });
   });
 

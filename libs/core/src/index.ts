@@ -329,6 +329,7 @@ export {
   type SecretWrite,
 } from './secrets/secrets-ipc';
 export {
+  isAsyncRemoteTarget,
   parseRemoteCall,
   REMOTE_CHANNELS,
   REMOTE_METHODS,

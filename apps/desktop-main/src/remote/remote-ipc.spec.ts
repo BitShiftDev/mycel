@@ -55,6 +55,16 @@ describe('registerRemoteIpc', () => {
     expect(showOpenDialog).toHaveBeenCalledExactlyOnceWith({});
   });
 
+  it('macht Bildschirmfotos nur, wo der Renderer warten kann', () => {
+    const capturePage = vi.fn(() => 'png');
+    const ipc = setup(() => ({ capturePage }));
+    const area = { x: 0, y: 0, width: 10, height: 10 };
+    const call = { target: 'asyncWebContents', method: 'capturePage', args: [area] };
+    expect(ipc.sync(call)).toMatchObject({ ok: false });
+    expect(ipc.call(call)).toBe('png');
+    expect(capturePage).toHaveBeenCalledExactlyOnceWith(area);
+  });
+
   it('übergeht Methoden, die es auf diesem System nicht gibt', () => {
     const ipc = setup(() => ({}));
     const call = { target: 'webContents', method: 'showDefinitionForSelection', args: [] };
