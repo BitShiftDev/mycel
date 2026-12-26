@@ -8,6 +8,7 @@ export const editor: TranslationOf<typeof de>['editor'] = {
   foldedLines_other: '… {{count, number}} lines',
   taskDone: 'Task done',
   taskOpen: 'Task open',
+  editBlock: 'Edit this block',
   pastedName: 'Pasted {{time}}',
   link: 'Link',
   heading: 'Heading',

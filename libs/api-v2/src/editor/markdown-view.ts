@@ -54,11 +54,19 @@ import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorContextMenu } from './editor-context-menu';
 import type { EditorSuggestRegistry } from './editor-suggest';
 import type { FoldStore } from './fold-store';
+import { LazyEditorModule } from './lazy-extension';
 import { linkClicks } from './link-clicks';
+import type { RenderedBlockContext } from './rendered-block';
 import type { WorkspaceLeaf } from '../workspace/workspace-leaf';
 
 /** View-Typ für Markdown-Dateien, wie ihn Plugins mit `getLeavesOfType('markdown')` suchen. */
 export const MARKDOWN_VIEW_TYPE = 'markdown';
+
+/** Codeblöcke von Plugins im Editor; sie gehören nicht ins Startbundle. */
+const codeBlocks = new LazyEditorModule(() => import('./code-block-preview'));
+
+/** Codeblöcke der Leseansicht, als Quelltext oder schon von einem Plugin gerendert. */
+const CODE_BLOCKS = 'pre > code, [class^="block-language-"]';
 
 /** Bearbeiten mit Live Preview oder Lesen (`MarkdownViewModeType` in `obsidian.d.ts`). */
 export type MarkdownViewMode = 'source' | 'preview';
@@ -219,6 +227,14 @@ export class MarkdownView extends BaseView implements HoverParent {
           else refreshEmbedPreviews(this.editorView);
         }),
       ),
+    );
+    this.disposables.add(
+      renderer.postProcessors.onCodeBlocksChange(() => {
+        // Den Editor zeichnet `codeBlockPreview` selbst neu.
+        const preview = this.preview;
+        if (this.mode !== 'preview' || !preview?.previewEl.querySelector(CODE_BLOCKS)) return;
+        void preview.rerender(true);
+      }),
     );
     this.disposables.add(() => this.preview?.dispose());
     this.disposables.add(() => this.hoverPopover?.hide());
@@ -713,6 +729,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       this.tableExtensions(),
       this.richExtensions(),
       this.calloutExtensions(),
+      this.codeBlockExtensions(),
       this.embedExtensions(),
       this.propertiesExtensions(),
       this.linkExtensions(),
@@ -764,6 +781,18 @@ export class MarkdownView extends BaseView implements HoverParent {
       sourcePath: () => this.currentFile?.path ?? '',
       hoverParent: this,
     });
+  }
+
+  /** Codeblöcke, die ein Plugin rendert, wie in der Leseansicht; ohne Renderer der Quelltext. */
+  private codeBlockExtensions(): Extension {
+    const renderer = this.renderer;
+    if (!renderer) return [];
+    const context: RenderedBlockContext = {
+      renderer,
+      sourcePath: () => this.currentFile?.path ?? '',
+      hoverParent: this,
+    };
+    return codeBlocks.extension((module) => module.codeBlockPreview(context));
   }
 
   /**

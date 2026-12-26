@@ -64,6 +64,12 @@ export interface RenderOptions {
    * `insertBefore` aus dem Element (Tasks).
    */
   readonly flat?: boolean;
+  /**
+   * Wo der gerenderte Text in seiner Notiz steht, für `getSectionInfo`: Plugins schreiben an die
+   * Zeilen, die sie dort bekommen. Ohne Angabe zählt der Text selbst als ganze Notiz; `null`, wenn
+   * die Stelle gerade nicht bekannt ist.
+   */
+  readonly origin?: () => { readonly text: string; readonly line: number } | null;
 }
 
 /** Alles, was ein Abschnitt beim Fertigmachen über seine Umgebung wissen muss. */
@@ -177,6 +183,7 @@ export class MarkdownRenderService {
     options: RenderOptions = {},
   ): Promise<void> {
     const { flat = false, hoverParent = { hoverPopover: null } } = options;
+    const origin = options.origin ?? (() => ({ text: markdown, line: 0 }));
     const doc = MarkdownDocument.parse(markdown);
     const docId = createDocId();
     const sections = doc.sections.map((section) => {
@@ -200,9 +207,13 @@ export class MarkdownRenderService {
       const entry = sections.find((item) =>
         (blocks.get(item.el) ?? [item.el]).some((node) => node.contains(target)),
       );
-      return entry
-        ? { text: markdown, lineStart: entry.section.lineStart, lineEnd: entry.section.lineEnd }
-        : null;
+      const start = entry ? origin() : null;
+      if (!entry || !start) return null;
+      return {
+        text: start.text,
+        lineStart: start.line + entry.section.lineStart,
+        lineEnd: start.line + entry.section.lineEnd,
+      };
     };
     for (const entry of sections) {
       await this.processSection(entry.el, {

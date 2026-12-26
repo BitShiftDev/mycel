@@ -79,7 +79,9 @@ export const CODE_BLOCK_SORT_ORDER = -100;
 export class PostProcessorRegistry {
   private readonly entries: Entry[] = [];
   private readonly languages = new Map<string, PostProcessor>();
+  private readonly listeners = new Set<() => void>();
   private sequence = 0;
+  private notifying = false;
 
   /** Kleinere `sortOrder` läuft früher; bei Gleichstand gilt die Reihenfolge der Anmeldung. */
   register(processor: PostProcessor, sortOrder = 0): Disposable {
@@ -106,9 +108,30 @@ export class PostProcessorRegistry {
     const processor = codeBlockProcessor(key, handler);
     this.languages.set(key, processor);
     const registration = this.register(processor, sortOrder);
+    this.notify();
     return toDisposable(() => {
       registration.dispose();
       this.languages.delete(key);
+      this.notify();
+    });
+  }
+
+  /**
+   * `listener` läuft, nachdem sich geändert hat, welche Sprachen ein Handler rendert; einmal, auch
+   * wenn ein Plugin gleich mehrere anmeldet. Offene Notizen zeichnen sich dann neu, denn Plugins
+   * laden oft erst nach ihnen und lassen sich jederzeit abschalten.
+   */
+  onCodeBlocksChange(listener: () => void): Disposable {
+    this.listeners.add(listener);
+    return toDisposable(() => this.listeners.delete(listener));
+  }
+
+  private notify(): void {
+    if (this.notifying) return;
+    this.notifying = true;
+    setTimeout(() => {
+      this.notifying = false;
+      for (const listener of [...this.listeners]) listener();
     });
   }
 

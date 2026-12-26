@@ -62,4 +62,26 @@ describe('PostProcessorRegistry', () => {
     expect(registry.list()).toEqual([]);
     expect(() => registry.registerCodeBlock('dataview', () => undefined)).not.toThrow();
   });
+
+  it('meldet gesammelt, wenn Sprachen dazukommen oder wegfallen', () => {
+    vi.useFakeTimers();
+    const registry = new PostProcessorRegistry();
+    const changed = vi.fn();
+    const subscription = registry.onCodeBlocksChange(changed);
+    registry.register(() => undefined).dispose();
+    vi.runAllTimers();
+    expect(changed).not.toHaveBeenCalled();
+    const registration = registry.registerCodeBlock('tasks', () => undefined);
+    registry.registerCodeBlock('dataview', () => undefined);
+    vi.runAllTimers();
+    expect(changed).toHaveBeenCalledTimes(1);
+    registration.dispose();
+    vi.runAllTimers();
+    expect(changed).toHaveBeenCalledTimes(2);
+    subscription.dispose();
+    registry.registerCodeBlock('tasks', () => undefined);
+    vi.runAllTimers();
+    expect(changed).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
 });

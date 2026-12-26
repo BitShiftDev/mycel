@@ -6,6 +6,7 @@ export const editor = {
   foldedLines_other: '… {{count, number}} Zeilen',
   taskDone: 'Aufgabe erledigt',
   taskOpen: 'Aufgabe offen',
+  editBlock: 'Diesen Block bearbeiten',
   pastedName: 'Eingefügt {{time}}',
   link: 'Verlinken',
   heading: 'Überschrift',
