@@ -209,7 +209,8 @@ export class Workspace extends Events {
 
   /**
    * Wie `Events.trigger`; `hover-link` geht an den Kanal der Seitenvorschau, der es an alle
-   * Listener hier zurückgibt, damit die App und Plugins dieselben Ereignisse sehen.
+   * Listener hier zurückgibt, damit die App und Plugins dieselben Ereignisse sehen. `link-hover` ist
+   * die ältere Form mit einzelnen Argumenten, die Calendar noch benutzt.
    */
   override trigger(name: string, ...data: unknown[]): void {
     const event = data[0];
@@ -218,6 +219,23 @@ export class Workspace extends Events {
       return;
     }
     super.trigger(name, ...data);
+    if (name === 'link-hover') this.#triggerLinkHover(data);
+  }
+
+  #triggerLinkHover([hoverParent, targetEl, linktext, sourcePath]: unknown[]): void {
+    const { hoverLinks, document } = workbenchOf(this.#options.app);
+    const View = document.defaultView;
+    if (!View || !(targetEl instanceof View.HTMLElement)) return;
+    const event = {
+      // Ob Strg gedrückt sein muss, hat das Plugin schon entschieden; das Ereignis reicht es nicht mit.
+      event: new View.MouseEvent('mouseover'),
+      source: 'link-hover',
+      hoverParent,
+      targetEl,
+      linktext,
+      ...(typeof sourcePath === 'string' ? { sourcePath } : {}),
+    };
+    if (isHoverLinkEvent(event)) hoverLinks.trigger(event);
   }
 
   /**

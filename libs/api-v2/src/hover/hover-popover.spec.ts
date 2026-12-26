@@ -63,6 +63,24 @@ describe('HoverPopover', () => {
     expect(parent.hoverPopover).toBeNull();
   });
 
+  it('erscheint nicht und schließt, wenn das Element aus der Seite verschwindet', () => {
+    const parent: HoverParent = { hoverPopover: null };
+    const early = target();
+    const waiting = new HoverPopover(parent, early);
+    early.remove();
+    vi.advanceTimersByTime(DEFAULT_WAIT_MS);
+    expect(waiting.state).toBe('hidden');
+
+    const el = target();
+    const popover = new HoverPopover(parent, el, { waitTime: 0 });
+    vi.advanceTimersByTime(0);
+    expect(popover.state).toBe('shown');
+    el.remove();
+    fire(document.body, 'mousemove');
+    vi.advanceTimersByTime(HIDE_DELAY_MS);
+    expect(popover.state).toBe('hidden');
+  });
+
   it('bleibt offen auf dem Weg ins Popover und schließt danach', () => {
     const parent: HoverParent = { hoverPopover: null };
     const el = target();

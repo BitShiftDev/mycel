@@ -292,6 +292,33 @@ describe('Workspace', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('expands a collapsed side dock only for a view the user just asked for', async () => {
+    const { plugin, workspace } = await setup();
+    plugin.registerView('counter', (leaf) => new CounterView(leaf));
+    const activation = { isActive: false };
+    vi.stubGlobal('navigator', { ...navigator, userActivation: activation });
+    workspace.rightSplit.collapse();
+
+    await workspace.getRightLeaf(false).setViewState({ type: 'counter', active: true });
+    expect(workspace.rightSplit.collapsed).toBe(true);
+
+    activation.isActive = true;
+    await workspace.getRightLeaf(false).setViewState({ type: 'counter', active: true });
+    expect(workspace.rightSplit.collapsed).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('finds the main area between the side docks as the root container', async () => {
+    const { workspace } = await setup();
+    const workspaceEl = document.querySelector<HTMLElement>('.workspace')!;
+    expect(workspace.rootSplit.containerEl).toBe(workspaceEl);
+
+    const main = document.createElement('div');
+    main.className = 'workspace-split mod-root';
+    workspaceEl.append(main);
+    expect(workspace.getLeaf().getContainer().containerEl).toBe(main);
+  });
+
   it('tells which root a leaf lives in and collapses the side docks', async () => {
     const { workspace, runtime } = await setup();
     const main = workspace.getLeaf();
@@ -597,6 +624,26 @@ describe('Plugin views', () => {
     });
     // Jedes Ereignis genau einmal je Seite, egal woher es kommt.
     expect(seen.sort()).toEqual(['app Andere', 'app Ziel', 'plugin Andere', 'plugin Ziel']);
+  });
+
+  it('routes the older link-hover event to the page preview', async () => {
+    const { workspace, workbench } = await setup();
+    const seen: unknown[] = [];
+    workbench.hoverLinks.on(({ linktext, sourcePath, targetEl }) =>
+      seen.push([linktext, sourcePath, targetEl]),
+    );
+    const day = document.createElement('div');
+
+    workspace.trigger(
+      'link-hover',
+      { hoverPopover: null },
+      day,
+      '2026-12-24',
+      'Tage/2026-12-24.md',
+    );
+    workspace.trigger('link-hover', { hoverPopover: null }, null, 'ohne Element');
+
+    expect(seen).toEqual([['2026-12-24', 'Tage/2026-12-24.md', day]]);
   });
 
   it('registers hover link sources until the plugin unloads', async () => {

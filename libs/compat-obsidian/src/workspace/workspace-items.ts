@@ -118,20 +118,24 @@ export function removeFromLooseSplit(item: WorkspaceItem): void {
  * freien Tabs und hängen `containerEl` selbst ein (Excalidraw).
  */
 export class WorkspaceSplit extends WorkspaceParent {
-  readonly containerEl: HTMLElement;
+  readonly #containerEl: HTMLElement;
   /** Nur bei freien Teilungen; die des Layouts folgen dem Modell. */
   readonly #loose: WorkspaceItem[] | null;
 
   constructor(source: HTMLElement | SplitHost, direction: SplitDirection = 'vertical') {
     super();
     if ('createSplitElement' in source) {
-      this.containerEl = source.createSplitElement(direction);
+      this.#containerEl = source.createSplitElement(direction);
       this.#loose = [];
     } else {
-      this.containerEl = source;
+      this.#containerEl = source;
       this.#loose = null;
     }
     looseChildrenOf.set(this, this.#loose);
+  }
+
+  get containerEl(): HTMLElement {
+    return this.#containerEl;
   }
 
   /** Bei freien Teilungen die eingehängten Knoten, sonst die Kinder im Layout. */
@@ -279,10 +283,19 @@ export abstract class WorkspaceContainer extends WorkspaceSplit {
 /** Der Hauptbereich im Hauptfenster (`workspace.rootSplit`). */
 export class WorkspaceRoot extends WorkspaceContainer {
   constructor(
-    containerEl: HTMLElement,
+    workspaceEl: HTMLElement,
     readonly doc: Document,
   ) {
-    super(containerEl);
+    super(workspaceEl);
+  }
+
+  /**
+   * Der Bereich zwischen den Seitenleisten, `.workspace-split.mod-root`. Claudian prüft die Klassen,
+   * bevor es seinen Chat über die Notizen legt. Jedes Mal gesucht, weil ihn die Oberfläche zeichnet.
+   */
+  override get containerEl(): HTMLElement {
+    const workspaceEl = super.containerEl;
+    return workspaceEl.querySelector<HTMLElement>(':scope > .mod-root') ?? workspaceEl;
   }
 
   get win(): Window {

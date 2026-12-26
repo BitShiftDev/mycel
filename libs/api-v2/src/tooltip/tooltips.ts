@@ -57,6 +57,15 @@ const OPT_IN_ATTRIBUTES = [
   'data-tooltip-command',
 ];
 
+/**
+ * Plugins schalten Tooltips für einen Bereich mit der CSS-Variable `--no-tooltip: true` aus, etwa
+ * Claudian für sein Eingabefeld und Excalidraw für seine eigenen Tooltips.
+ */
+function isSuppressed(target: HTMLElement): boolean {
+  const style = target.ownerDocument.defaultView?.getComputedStyle(target);
+  return style?.getPropertyValue('--no-tooltip').trim() === 'true';
+}
+
 export interface TooltipsOptions {
   /** Für `data-tooltip-command`: nennt das Standardkürzel des Befehls im Tooltip. */
   readonly commands?: CommandRegistry;
@@ -259,7 +268,7 @@ export class Tooltips {
 
   private show(target: HTMLElement, source: 'pointer' | 'focus'): void {
     const label = target.getAttribute('aria-label')?.trim();
-    if (!label || !target.isConnected) {
+    if (!label || !target.isConnected || isSuppressed(target)) {
       this.current = null;
       return;
     }
