@@ -276,6 +276,20 @@ Quelltext des Plugins und der Fassung, in der sie gelesen wurde. Eingetragen wir
 nachweislich selbst übergibt; der Bericht listet jede so geöffnete View unter „Views mit vorgegebenen
 Daten“.
 
+Die Zahl in der README stammt aus einem Lauf mit `--offline`. Er geht nur unter Linux und
+braucht `unshare` (util-linux), Python 3 und `xvfb-run`:
+
+```bash
+npm run smoke -- --offline --strict 85
+```
+
+- **`--offline`** gibt dem Lauf kein Netz, einen leeren Heimatordner und von den Umgebungsvariablen nur
+  den Suchpfad (`tools/smoke/offline.mjs`). Das Ergebnis hängt so nicht an der Verbindung des Rechners,
+  und fremder Plugin-Code erreicht weder das Internet noch Zugangsdaten aus der Umgebung. Dateien
+  schützt der Schalter nicht: Plugins lesen und schreiben weiter, was dein Benutzer darf.
+- **`--strict 85`** beendet den Lauf mit Fehlercode, wenn weniger als 85 % der Plugins bestehen.
+  Übersprungene zählen dabei als nicht bestanden.
+
 Ob ein Plugin lädt, sagt noch nicht, ob seine Funktionen gehen. Der **Tiefentest** öffnet deshalb
 zusätzlich seine Einstellungen und führt jeden seiner Befehle in einer Notiz mit markiertem Wort
 aus. Der Bericht nennt zu jedem Fehler den Befehl und listet unter „Vermisste Teile der API“, welche
@@ -290,7 +304,7 @@ Ab dem Umbau der Oberfläche zählt die Quote in beiden Fassungen; `--new-design
 Test-Vaults mit der neuen:
 
 ```bash
-npm run smoke -- --new-design --out .cache/smoke-neu
+npm run smoke -- --new-design --out .cache/smoke-neu --offline --strict 85
 ```
 
 Gegen alle Plugins der Liste (rund 12.000, mehrere Stunden) lädt die Korpus-Analyse nur herunter,
@@ -369,14 +383,26 @@ Einzelbilder zu diesen Sekunden.
 
 ## Eine Version veröffentlichen
 
-1. Per Pull Request die Version in `package.json`, `package-lock.json` und beiden README anheben, im
+1. Auf dem Stand von `main` die Plugin-Quote in beiden Oberflächen messen:
+
+   ```bash
+   npm run corpus -- --refresh
+   npm run smoke -- --top 100 --offline --strict 85
+   npm run smoke -- --top 100 --offline --strict 85 --new-design --out .cache/smoke-neu
+   ```
+
+   Endet ein Lauf mit einem Fehler, erscheint die Version nicht. Eine neue Zahl kommt mit dem nächsten
+   Schritt in beide README. In der CI läuft das nicht, weil sie bewusst keinen fremden Plugin-Code
+   ausführt.
+
+2. Per Pull Request die Version in `package.json`, `package-lock.json` und beiden README anheben, im
    CHANGELOG den Abschnitt „Unveröffentlicht“ mit Version und Datum versehen und
    `.github/release-notes.md` anpassen. In `.github/neues.yml` kommt oben ein Satz auf Deutsch und
    Englisch dazu.
-2. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
+3. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
    Tags `v*` lassen sich weder verschieben noch löschen; scheitert einer, braucht es eine neue Nummer.
-3. Den Commit auf `main` taggen und nur den Tag pushen (`git push origin v0.2.0`).
-4. Den Release-Entwurf mit `npm run release:sign` signieren, dann veröffentlichen.
+4. Den Commit auf `main` taggen und nur den Tag pushen (`git push origin v0.2.0`).
+5. Den Release-Entwurf mit `npm run release:sign` signieren, dann veröffentlichen.
 
 Danach öffnet das Repository der Website von selbst einen Pull Request mit Version, Datum und dem
 Satz aus `neues.yml`, spätestens am nächsten Morgen. Betas übernimmt es nicht.

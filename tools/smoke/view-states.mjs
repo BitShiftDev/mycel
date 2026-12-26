@@ -112,6 +112,49 @@ export const VIEW_STATES = {
       }),
     },
   },
+  // Beide Views lesen ihren Teil unter dem eigenen Namen: `WA(…)` macht aus dem View-Typ den Schlüssel.
+  terminal: {
+    'terminal:terminal': {
+      version: '3.30.1',
+      source: '`kc(e,t,i)` mit `{cwd:…,focus:…,profile:t,…}`, Profil `linuxIntegratedDefault`',
+      state: () => ({
+        'terminal:terminal': {
+          cwd: null,
+          focus: false,
+          profile: {
+            args: [],
+            environment: [],
+            executable: '/bin/sh',
+            followTheme: true,
+            name: '',
+            platforms: { linux: true },
+            pythonExecutable: 'python3',
+            restoreHistory: false,
+            rightClickAction: 'copyPaste',
+            successExitCodes: ['0', 'SIGINT', 'SIGTERM'],
+            terminalOptions: { documentOverride: null },
+            type: 'integrated',
+            win32Backend: 'conpty',
+          },
+          profileSourceId: null,
+          serial: null,
+          userTitle: '',
+        },
+      }),
+    },
+    // So öffnet das Plugin sein Changelog. Der echte Text ist 80 KB lang; auch er hat keine Bilder.
+    'terminal:documentation': {
+      version: '3.30.1',
+      source: '`changelog(e,t)` mit `{data:…,displayTextI18nKey:…,iconI18nKey:…}`',
+      state: () => ({
+        'terminal:documentation': {
+          data: '# Changelog\n\n## 3.30.1\n\n- Eine Änderung\n',
+          displayTextI18nKey: 'translation:generic.documentations.changelog',
+          iconI18nKey: 'asset:generic.documentations.changelog-icon',
+        },
+      }),
+    },
+  },
 };
 
 /**

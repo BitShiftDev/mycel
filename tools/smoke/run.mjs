@@ -4,7 +4,8 @@
 //
 // Aufruf: npm run smoke -- [--plugins .cache/corpus/plugins] [--only id,id] [--top 100]
 //                          [--concurrency 2] [--timeout 60000] [--settle 750] [--out .cache/smoke]
-//                          [--headless] [--resume] [--deep] [--new-design]
+//                          [--headless] [--resume] [--deep] [--new-design] [--offline]
+//                          [--strict 85]
 //
 // --headless zeichnet ohne Bildschirm (`--ozone-platform=headless`), sodass nicht hundert Fenster
 // nacheinander aufgehen und der Lauf auch auf Rechnern ohne Desktop geht.
@@ -14,6 +15,12 @@
 // über mehrere Stunden und Abbrüche hinweg testen (`npm run corpus -- --top 100000 --download-only`).
 //
 // Mit --new-design laufen die Plugins in der neuen Oberfläche statt in der klassischen.
+//
+// Mit --offline läuft alles ohne Netz, ohne Umgebungsvariablen und unsichtbar unter Xvfb
+// (`offline.mjs`, nur Linux). So gemessen sind Quoten verschiedener Rechner vergleichbar.
+//
+// Mit --strict 85 endet der Lauf mit einem Fehler, wenn weniger als 85 % der ausgewählten Plugins
+// bestehen; übersprungene zählen dabei als nicht bestanden.
 //
 // Mit --report-only startet nichts: report.md und report.json entstehen neu aus den Rohdaten
 // des letzten Laufs in --out, etwa nach einer Änderung an der Auswertung.
@@ -30,9 +37,11 @@ import {
   renderJson,
   renderMarkdown,
   STATUS_LABELS,
+  strictProblem,
   summarize,
 } from './report.mjs';
 import { loadInstalledApiIndex } from '../corpus/api-index.mjs';
+import { isIsolated, runOffline } from './offline.mjs';
 import { runBaseline, smokeTestPlugin } from './smoke.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -135,15 +144,23 @@ async function main() {
       resume: { type: 'boolean', default: false },
       deep: { type: 'boolean', default: false },
       'new-design': { type: 'boolean', default: false },
+      offline: { type: 'boolean', default: false },
+      strict: { type: 'string' },
     },
   });
+  const strict = values.strict === undefined ? null : Number(values.strict);
+  if (strict !== null && !(strict > 0 && strict <= 100)) {
+    throw new Error('--strict braucht eine Quote in Prozent, etwa `--strict 85`.');
+  }
   const outDir = path.resolve(root, values.out);
   if (values['report-only']) {
     const { meta, results, baseline } = parseReportJson(
       await readFile(path.join(outDir, 'report.json'), 'utf8'),
     );
     const sourceOf = pluginSources(path.resolve(root, meta.source));
-    await writeReport(outDir, summarize(results, baseline, { api: publicApi(), sourceOf }), meta);
+    const summary = summarize(results, baseline, { api: publicApi(), sourceOf });
+    await writeReport(outDir, summary, meta);
+    checkQuota(summary, strict);
     return;
   }
   const concurrency = Number.parseInt(values.concurrency, 10);
@@ -166,6 +183,12 @@ async function main() {
     .filter((plugin) => !only || only.has(plugin.folder))
     .slice(0, top);
   if (selected.length === 0) throw new Error('Keine Plugins ausgewählt.');
+
+  if (values.offline && !isIsolated()) {
+    const self = [process.execPath, fileURLToPath(import.meta.url), ...process.argv.slice(2)];
+    process.exitCode = await runOffline(self, { headless: values.headless });
+    return;
+  }
 
   const electronArgs = [
     ...(values.headless
@@ -232,8 +255,22 @@ async function main() {
     date: new Date().toISOString().slice(0, 10),
     apiVersion: await compatApiVersion(),
     source: pluginsDir.startsWith(root) ? path.relative(root, pluginsDir) : pluginsDir,
+    ...(values.offline ? { offline: true } : {}),
   };
   await writeReport(outDir, summary, meta);
+  checkQuota(summary, strict);
+}
+
+/**
+ * Setzt den Exit-Code, wenn die Quote unter `minimum` Prozent liegt.
+ * @param {ReturnType<typeof summarize>} summary
+ * @param {number | null} minimum
+ */
+function checkQuota(summary, minimum) {
+  const problem = minimum === null ? null : strictProblem(summary, minimum);
+  if (problem === null) return;
+  console.error(problem);
+  process.exitCode = 1;
 }
 
 /**
@@ -271,7 +308,7 @@ async function openJournal(outDir) {
 /**
  * @param {string} outDir
  * @param {ReturnType<typeof summarize>} summary
- * @param {{ date: string, apiVersion: string, source: string }} meta
+ * @param {import('./report.mjs').ReportMeta} meta
  */
 async function writeReport(outDir, summary, meta) {
   await mkdir(outDir, { recursive: true });

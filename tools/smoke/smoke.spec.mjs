@@ -14,6 +14,7 @@ import {
   parseReportJson,
   renderJson,
   renderMarkdown,
+  strictProblem,
   summarize,
   trimStack,
 } from './report.mjs';
@@ -208,6 +209,38 @@ describe('summarize and renderMarkdown', () => {
   });
 });
 
+describe('strictProblem', () => {
+  /** @param {number} passed @param {number} failed @param {number} [skipped] */
+  const summary = (passed, failed, skipped = 0) =>
+    summarize(
+      [
+        ...Array.from({ length: passed }, (_, i) => result({ id: `gut-${i}` })),
+        ...Array.from({ length: failed }, (_, i) =>
+          result({ id: `rot-${i}`, loaded: false, loadError: 'kaputt' }),
+        ),
+        ...Array.from({ length: skipped }, (_, i) =>
+          result({ id: `leer-${i}`, skipped: 'manifest.json fehlt.' }),
+        ),
+      ],
+      [],
+    );
+
+  it('meldet erst eine Quote unter dem Ziel', () => {
+    expect(strictProblem(summary(17, 3), 85)).toBeNull();
+    expect(strictProblem(summary(16, 4), 85)).toBe(
+      'Ziel verfehlt: 16 von 20 Plugins bestanden, verlangt sind 85 %.',
+    );
+  });
+
+  it('rechnet übersprungene Plugins und einen leeren Lauf nicht schön', () => {
+    expect(strictProblem(summary(17, 0, 3), 85)).toBeNull();
+    expect(strictProblem(summary(16, 0, 4), 85)).toBe(
+      'Ziel verfehlt: 16 von 20 Plugins bestanden, 4 übersprungen, verlangt sind 85 %.',
+    );
+    expect(strictProblem(summary(0, 0), 85)).not.toBeNull();
+  });
+});
+
 describe('report.json', () => {
   it('keeps the first frames of a stack trace and says how many it dropped', () => {
     const stack = [
@@ -219,6 +252,14 @@ describe('report.json', () => {
       '    … 4 weitere Zeilen',
     ]);
     expect(trimStack('ohne Stack')).toBe('ohne Stack');
+  });
+
+  it('merkt sich einen Lauf ohne Internet', () => {
+    const meta = { date: '2026-12-25', apiVersion: '1.16.0', source: 'x', offline: true };
+    const summary = summarize([result()], []);
+    expect(parseReportJson(renderJson(summary, meta)).meta).toEqual(meta);
+    expect(renderMarkdown(summary, meta)).toContain('mit Test-Vault, ohne Internet.');
+    expect(renderMarkdown(summary, { ...meta, offline: false })).not.toContain('ohne Internet.');
   });
 
   it('stores no derived duplicates and recomputes the same report from its raw data', () => {

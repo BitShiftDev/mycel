@@ -30,6 +30,11 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Das Profil wechselst du jetzt im eigenen Tab „Profil“ statt unter „Darstellung“.
 - Aufgeklappte Auswahllisten, etwa in den Einstellungen, sehen aus wie die Menüs und folgen Theme
   und Farbschema. Bisher zeichnete sie das Betriebssystem in eigenen Farben.
+- Von den 100 meistgeladenen Plugins bestehen jetzt 88 den Test ohne Internet statt 84, damit ist das
+  Ziel von 85 für Version 1.0 erreicht. An Mycel selbst hat sich dafür nichts geändert: Der Test
+  öffnet Ansichten von Copilot, Git, TagFolder und Terminal jetzt mit den Daten, die das Plugin
+  selbst mitgibt, und sein Vault enthält die Notiz, die Homepage erwartet. Die übrigen 12 scheitern
+  nur daran, dass der Testumgebung Internet, ein Zusatzprogramm oder eine Einrichtung fehlt.
 
 ## [0.1.0] – 2026-12-23
 

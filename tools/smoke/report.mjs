@@ -4,6 +4,8 @@ import { CAUSES, ENVIRONMENT_CAUSES, NO_API, pluginCauses } from './causes.mjs';
 
 /**
  * @typedef {import('./smoke.mjs').SmokeResult} SmokeResult
+ * @typedef {{ date: string, apiVersion: string, source: string, offline?: boolean }} ReportMeta
+ *   `offline`: Der Lauf hatte kein Netz (`--offline`)
  * @typedef {'passed' | 'not-loaded' | 'view-errors' | 'console-errors' | 'timeout' | 'skipped'} SmokeStatus
  */
 
@@ -208,6 +210,22 @@ export function summarize(results, baselineErrors, options = {}) {
 }
 
 /**
+ * Meldung, wenn weniger als `minimum` Prozent der Plugins bestehen, sonst `null`. Anders als die
+ * Quote im Bericht zählt sie übersprungene mit: Fehlt nach einem gescheiterten Download die Hälfte,
+ * soll der Rest das Ziel nicht allein erreichen.
+ * @param {Pick<ReturnType<typeof summarize>, 'counts' | 'plugins'>} summary
+ * @param {number} minimum
+ */
+export function strictProblem({ counts, plugins }, minimum) {
+  if (plugins.length > 0 && counts.passed * 100 >= minimum * plugins.length) return null;
+  const skipped = counts.skipped > 0 ? `, ${counts.skipped} übersprungen` : '';
+  return (
+    `Ziel verfehlt: ${counts.passed} von ${plugins.length} Plugins bestanden${skipped}, ` +
+    `verlangt sind ${minimum} %.`
+  );
+}
+
+/**
  * Je Ursache: Plugins, bei denen sie die Hauptursache ist, und alle betroffenen. Dazu, wie viele
  * Plugins nur an der Testumgebung scheitern (Internet, externe Dienste, Einrichtung).
  * @param {readonly { id: string, status: SmokeStatus, causes: ReturnType<typeof pluginCauses>, messages: string[] }[]} plugins
@@ -328,7 +346,7 @@ function givenSection(summary) {
 
 /**
  * @param {ReturnType<typeof summarize>} summary
- * @param {{ date: string, apiVersion: string, source: string }} meta
+ * @param {ReportMeta} meta
  */
 export function renderMarkdown(summary, meta) {
   const assisted = summary.plugins
@@ -338,7 +356,8 @@ export function renderMarkdown(summary, meta) {
     '# Smoke-Test: Community-Plugins in Mycel',
     '',
     `Stand ${meta.date}. Mycel entspricht API ${meta.apiVersion}. ${summary.plugins.length} Plugins aus \`${meta.source}\`, ` +
-      'je Plugin ein eigener Start der App mit Test-Vault. Erzeugt von `npm run smoke` ' +
+      `je Plugin ein eigener Start der App mit Test-Vault${meta.offline ? ', ohne Internet' : ''}. ` +
+      'Erzeugt von `npm run smoke` ' +
       '(Bauplan 10, Schritt 2); nicht von Hand bearbeiten.',
     '',
     'Geprüft wird: `onload()` ohne Ausnahme, Notiz in Editor und Leseansicht, jede angemeldete View ' +
@@ -490,7 +509,7 @@ function jsonPlugin(plugin) {
 
 /**
  * @param {ReturnType<typeof summarize>} summary
- * @param {{ date: string, apiVersion: string, source: string }} meta
+ * @param {ReportMeta} meta
  */
 export function renderJson(summary, meta) {
   const { plugins, ...overview } = summary;
@@ -525,7 +544,12 @@ export function parseReportJson(json) {
     durationMs: plugin.durationMs ?? 0,
   }));
   return {
-    meta: { date: report.date, apiVersion: report.apiVersion, source: report.source },
+    meta: {
+      date: report.date,
+      apiVersion: report.apiVersion,
+      source: report.source,
+      ...(report.offline ? { offline: true } : {}),
+    },
     results,
     baseline: report.baseline ?? [],
   };

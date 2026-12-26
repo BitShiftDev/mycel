@@ -63,10 +63,11 @@ export function planE2eRun({ platform, args, env, hasXvfbRun, node, playwrightCl
 }
 
 /**
+ * Ob ein Programm `name` in den Ordnern aus `path` (`PATH`) liegt.
  * @param {string} name
  * @param {string | undefined} path
  */
-function onPath(name, path) {
+export function onPath(name, path) {
   return (path ?? '').split(delimiter).some((dir) => {
     if (!dir) return false;
     try {

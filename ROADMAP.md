@@ -9,11 +9,8 @@ order may change. What is finished is in the [CHANGELOG](CHANGELOG.md) (in Germa
 
 The way to version 1.0.
 
-- **Plugins:** 85% of the 100 most downloaded community plugins should pass the automated test. The
-  [README](README.md#status) has the current number. Individual views of Copilot, Git, TagFolder and
-  Terminal are still open.
 - **Manual test:** The top 20 plugins are checked by hand, one by one. The automated test only shows
-  that they start and open their views.
+  that they start and open their views; the [README](README.md#status) says how many pass it.
 - **Bases:** editing cells, plus the card and list views and the plugin interface.
 - **Windows and macOS:** Mycel has mostly been tried on Linux. Its features should be checked on all
   three systems, spell checking for example.

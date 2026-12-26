@@ -47,7 +47,7 @@ choice.
 <table>
   <tr>
     <td width="25%" align="center"><b>Plain Markdown</b><br>The files stay yours, in a folder of your choice.</td>
-    <td width="25%" align="center"><b>Keep using plugins</b><br>All of the 100 most downloaded community plugins load, 84 pass the test even without internet.</td>
+    <td width="25%" align="center"><b>Keep using plugins</b><br>All of the 100 most downloaded community plugins load, 88 pass the test even without internet.</td>
     <td width="25%" align="center"><b>Graph and canvas built in</b><br>Plus Bases, PDF, formulas and diagrams.</td>
     <td width="25%" align="center"><b>Runs locally</b><br>No account, no cloud, even offline.</td>
   </tr>
@@ -581,11 +581,10 @@ to your computer; that is why Mycel asks first whether you trust a vault.
 - **Two languages.** The interface is available in English and German. The sync guide, the changelog,
   the contribution guide and the issue forms on GitHub are only available in German so far.
 - **Not all plugins work.** The 100 most downloaded community plugins all load. In the test run
-  without internet, 84 pass. Another 12 only fail because the test environment lacks something:
-  internet, an additional program (Agent Client, Media Extended) or some setup (LiveSync, Homepage).
-  In Copilot, Git, TagFolder and Terminal, individual views do not open when the test starts them
-  without the state the plugin itself passes along. None of this has been checked by hand yet.
-  “Report a problem” includes a plugin’s missing functions in the report.
+  without internet, 88 pass. The other 12 only fail because the test environment lacks something:
+  internet, an additional program (Agent Client, Media Extended) or some setup (LiveSync). None of
+  this has been checked by hand yet. “Report a problem” includes a plugin’s missing functions in the
+  report.
 - **Bases:** `.base` files can be read, filtered and viewed as a table. Editing cells, card and list
   views and the plugin interface for Bases are missing.
 - **Spell checker:** It only checks spelling, not grammar. Chromium marks mistakes in the paragraph
@@ -638,11 +637,12 @@ vulnerabilities privately, see [SECURITY.md](SECURITY.md) (in German).
 
 Mycel measures its compatibility with an automated test of the 100 most downloaded community plugins:
 every plugin starts in its own test vault, opens its views and is unloaded again. As of December 2026,
-all 100 load. Without internet, **84** pass, another 12 only fail because of the test environment
-(internet, additional program, setup), and 4 because of individual views.
+all 100 load. Without internet, **88** pass, and the other 12 only fail because of the test environment
+(internet, additional program, setup).
 
 Version 0.1.0 is the first one after the beta. Version 1.0 is reached when 85% of the 100 most downloaded
-plugins pass the test and the top 20 have been checked by hand.
+plugins pass the test and the top 20 have been checked by hand. The first condition is met, the second
+is still open.
 
 What is being worked on and what comes next is in the [roadmap](ROADMAP.md). What changes between
 versions is in the [CHANGELOG](CHANGELOG.md) (in German).
