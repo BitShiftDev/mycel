@@ -345,6 +345,59 @@ function givenSection(summary) {
 }
 
 /**
+ * Je Plugin, wie viele Befehle im Tiefentest anliefen, und jeder, der es nicht tat, mit Grund.
+ * @param {ReturnType<typeof summarize>} summary
+ */
+function commandsSection(summary) {
+  const deep = summary.plugins.flatMap((plugin) =>
+    plugin.deep && plugin.deep.commands.length > 0 ? [{ plugin, deep: plugin.deep }] : [],
+  );
+  if (deep.length === 0) return [];
+  const all = deep.flatMap(({ deep: { commands } }) => commands);
+  const lines = [
+    '## Befehle im Tiefentest',
+    '',
+    `**${all.filter((c) => c.ran).length} von ${all.length} Befehlen laufen an.** Ein Befehl läuft ` +
+      'in der Startnotiz, außer er braucht etwa eine Tabelle oder eine Zeichnung; dann öffnet der ' +
+      'Test die Notiz aus `tools/smoke/command-notes.mjs`. „Ausgenommen“ sind Befehle, die auch ' +
+      'dort nicht anlaufen können. Dass ein Befehl anläuft, heißt nicht, dass er fehlerfrei ist; ' +
+      'seine Fehler stehen in `report.json`.',
+    '',
+    '| Plugin | Getestet | Notizen für | Angelaufen | In eigener Notiz | Ausgenommen | Offen |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: |',
+  ];
+  for (const { plugin, deep: result } of deep) {
+    const { commands } = result;
+    const stopped = commands.filter((c) => !c.ran);
+    const exempt = stopped.filter((c) => c.exempt !== undefined).length;
+    lines.push(
+      `| \`${plugin.id}\` | ${cell(plugin.version ?? '?')} | ${cell(result.notesVersion ?? '–')} | ` +
+        `${commands.length - stopped.length}/${commands.length} | ` +
+        `${commands.filter((c) => c.file !== undefined).length} | ${exempt} | ${stopped.length - exempt} |`,
+    );
+  }
+  lines.push('');
+  // Auch Ausnahmen, die doch anlaufen: Dann ist der Eintrag überholt.
+  const listed = deep.flatMap(({ deep: { commands } }) =>
+    commands.filter((c) => !c.ran || c.exempt !== undefined),
+  );
+  if (listed.length === 0) return lines;
+  lines.push('| Befehl | Notiz | Ergebnis | Grund |', '| --- | --- | --- | --- |');
+  for (const command of listed) {
+    const outcome = command.ran
+      ? 'läuft an, Ausnahme überholt'
+      : command.exempt === undefined
+        ? 'läuft nicht an'
+        : 'ausgenommen';
+    lines.push(
+      `| \`${cell(command.id)}\` | ${cell(command.file ?? 'Start.md')} | ${outcome} | ` +
+        `${cell(command.problem ?? command.exempt ?? (command.notices.join(' ') || '–'))} |`,
+    );
+  }
+  return [...lines, ''];
+}
+
+/**
  * @param {ReturnType<typeof summarize>} summary
  * @param {ReportMeta} meta
  */
@@ -383,6 +436,7 @@ export function renderMarkdown(summary, meta) {
     '',
     ...causesSection(summary),
     ...givenSection(summary),
+    ...commandsSection(summary),
     ...countTable(
       'Fehlende Symbole',
       'Namen am Modul `obsidian`, die Plugins abgefragt oder als Import aufgerufen haben, und ' +

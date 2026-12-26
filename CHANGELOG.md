@@ -35,6 +35,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   öffnet Ansichten von Copilot, Git, TagFolder und Terminal jetzt mit den Daten, die das Plugin
   selbst mitgibt, und sein Vault enthält die Notiz, die Homepage erwartet. Die übrigen 12 scheitern
   nur daran, dass der Testumgebung Internet, ein Zusatzprogramm oder eine Einrichtung fehlt.
+- Boards des Plugins Kanban öffnen als Board statt als Markdown-Notiz.
+- In Excalidraw öffnen sich der Exportdialog und die Einstellungen für Rahmen.
 
 ## [0.1.0] – 2026-12-23
 

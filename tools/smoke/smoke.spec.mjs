@@ -18,6 +18,7 @@ import {
   summarize,
   trimStack,
 } from './report.mjs';
+import { COMMAND_NOTES, commandNotes, commandSituation } from './command-notes.mjs';
 import { installProbe, PROBE_ID } from './deep.mjs';
 import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
 import { givenViewState, VIEW_STATES } from './view-states.mjs';
@@ -417,6 +418,82 @@ describe('Tiefentest', () => {
   });
 });
 
+describe('Notizen für Befehle', () => {
+  const PLUGINS = Object.entries(COMMAND_NOTES);
+
+  it('kennt nur eingetragene Befehle, alle anderen laufen in der Startnotiz', () => {
+    const situation = commandSituation('obsidian-kanban', 'obsidian-kanban:view-table');
+    expect(situation).toMatchObject({ file: 'Board.md', view: 'kanban' });
+    expect(
+      commandSituation('obsidian-kanban', 'obsidian-kanban:create-new-kanban-board'),
+    ).toBeNull();
+    expect(commandSituation('obsidian-kanban', 'anderes:view-table')).toBeNull();
+    expect(commandSituation('toString', 'toString:x')).toBeNull();
+    expect(commandNotes('toString')).toBeNull();
+  });
+
+  it.each(PLUGINS)('%s: jede Lage passt zu den Dateien und nennt ihre Fundstelle', (_id, notes) => {
+    /** @type {Record<string, string>} */
+    const files = { ...SMOKE_NOTES, ...notes.files };
+    expect(notes.version).toMatch(/^\d+\.\d+/);
+    // Die Dateien kommen dazu und ersetzen nichts, was auch die anderen Plugins sehen.
+    expect(Object.keys(notes.files).filter((file) => file in SMOKE_NOTES)).toEqual([]);
+    const commands = notes.situations.flatMap((situation) => situation.commands);
+    expect(new Set(commands).size).toBe(commands.length);
+    for (const { source, file, beside, cursor, elements, exempt } of notes.situations) {
+      expect(source).not.toBe('');
+      expect(exempt).not.toBe('');
+      expect(files).toHaveProperty([file]);
+      if (beside) expect(files).toHaveProperty([beside]);
+      const lines = files[file]?.split('\n') ?? [];
+      if (cursor) {
+        const line = lines.find((l) => l.startsWith(cursor.line));
+        expect(line?.length).toBeGreaterThan(cursor.ch);
+      }
+      if (elements) {
+        const scene = JSON.parse(lines[lines.indexOf('```json') + 1] ?? '');
+        const ids = scene.elements.map((/** @type {{ id: string }} */ e) => e.id);
+        expect(ids).toEqual(expect.arrayContaining([...elements]));
+      }
+    }
+  });
+
+  it('nennt im Bericht, was anläuft, ausgenommen ist, offen bleibt oder überholt ist', () => {
+    const command = { ran: false, notices: [] };
+    const summary = summarize(
+      [
+        result({
+          id: 'a',
+          version: '1.1',
+          deep: {
+            missing: [],
+            settings: null,
+            notesVersion: '1.0',
+            commands: [
+              { ...command, id: 'a:gut', ran: true, file: 'Board.md' },
+              { ...command, id: 'a:nie', file: 'Board.md', exempt: 'Liegt am Plugin.' },
+              { ...command, id: 'a:doch', ran: true, file: 'Board.md', exempt: 'Lücke.' },
+              { ...command, id: 'a:offen', notices: ['Erst anmelden'] },
+              { ...command, id: 'a:kaputt', file: 'Leer.md', problem: 'Leer.md öffnet nicht.' },
+            ],
+          },
+        }),
+      ],
+      [],
+    );
+    const meta = { date: '2026-12-26', apiVersion: '1.16.0', source: 'x' };
+    const markdown = renderMarkdown(summary, meta);
+    expect(markdown).toContain('**2 von 5 Befehlen laufen an.**');
+    expect(markdown).toContain('| `a` | 1.1 | 1.0 | 2/5 | 4 | 1 | 2 |');
+    expect(markdown).not.toContain('`a:gut`');
+    expect(markdown).toContain('| `a:nie` | Board.md | ausgenommen | Liegt am Plugin. |');
+    expect(markdown).toContain('| `a:doch` | Board.md | läuft an, Ausnahme überholt | Lücke. |');
+    expect(markdown).toContain('| `a:offen` | Start.md | läuft nicht an | Erst anmelden |');
+    expect(markdown).toContain('| `a:kaputt` | Leer.md | läuft nicht an | Leer.md öffnet nicht. |');
+    expect(renderMarkdown(summarize([result()], []), meta)).not.toContain('Befehle im Tiefentest');
+  });
+});
+
 describe('Test-Vault', () => {
   /** @type {string | undefined} */
   let dir;
@@ -468,6 +545,16 @@ describe('Test-Vault', () => {
 
     await createSmokeVault(vault, null, { newDesign: true });
     expect(JSON.parse(await read('.mycel/appearance.json'))).toEqual({ mycelDesign: 'mycel' });
+  });
+
+  it('legt die Notizen für Befehle nur im Tiefentest an', async () => {
+    const plugin = await pluginDir({ 'manifest.json': '{}', 'main.js': '' });
+    const vault = path.join(path.dirname(plugin), 'vault');
+    const board = path.join(vault, 'Board.md');
+    await createSmokeVault(vault, { dir: plugin, id: 'obsidian-kanban' });
+    await expect(readFile(board, 'utf8')).rejects.toThrow('ENOENT');
+    await createSmokeVault(vault, { dir: plugin, id: 'obsidian-kanban' }, { deep: true });
+    expect(await readFile(board, 'utf8')).toContain('kanban-plugin: board');
   });
 
   it('gives Git a repository with one commit and one changed note', async () => {

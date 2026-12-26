@@ -292,8 +292,11 @@ npm run smoke -- --offline --strict 85
 
 Ob ein Plugin lädt, sagt noch nicht, ob seine Funktionen gehen. Der **Tiefentest** öffnet deshalb
 zusätzlich seine Einstellungen und führt jeden seiner Befehle in einer Notiz mit markiertem Wort
-aus. Der Bericht nennt zu jedem Fehler den Befehl und listet unter „Vermisste Teile der API“, welche
-Eigenschaften Plugins an Mycels Objekten gesucht und nicht gefunden haben:
+aus. Braucht ein Befehl mehr, etwa eine Tabelle, ein Board oder eine Zeichnung, läuft er in der Notiz
+aus `tools/smoke/command-notes.mjs`; dort steht auch der Grund, wenn einer selbst so nicht anlaufen
+kann. Der Bericht zählt unter „Befehle im Tiefentest“, welche anliefen, nennt zu jedem Fehler den
+Befehl und listet unter „Vermisste Teile der API“, welche Eigenschaften Plugins an Mycels Objekten
+gesucht und nicht gefunden haben:
 
 ```bash
 npm run smoke -- --deep

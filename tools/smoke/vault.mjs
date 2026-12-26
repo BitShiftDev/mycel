@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { appendFile, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { commandNotes } from './command-notes.mjs';
 
 /** Notizen des Test-Vaults, Vault-relativer Pfad → Inhalt. */
 export const SMOKE_NOTES = {
@@ -93,12 +94,14 @@ export async function readPluginManifest(pluginDir) {
  * kopiert und in `community-plugins.json` aktiviert; ohne entsteht die Grundlinie ohne Plugin.
  * @param {string} root
  * @param {{ dir: string, id: string } | null} plugin
- * @param {{ newDesign?: boolean }} [options] `newDesign` schaltet die neue Oberfläche ein; die Wahl
- *   steht immer fest, sonst läge die Frage nach der neuen Oberfläche über dem Fenster
+ * @param {{ newDesign?: boolean, deep?: boolean }} [options] `newDesign` schaltet die neue Oberfläche
+ *   ein; die Wahl steht immer fest, sonst läge die Frage nach der neuen Oberfläche über dem Fenster.
+ *   `deep` legt die Notizen aus `command-notes.mjs` dazu; die Quote misst ohne sie weiter dasselbe
  * @returns {Promise<{ commit: string | null }>} Hash des Commits, falls der Vault ein Repository ist
  */
-export async function createSmokeVault(root, plugin, { newDesign = false } = {}) {
-  for (const [file, content] of Object.entries(SMOKE_NOTES)) {
+export async function createSmokeVault(root, plugin, { newDesign = false, deep = false } = {}) {
+  const own = deep && plugin ? commandNotes(plugin.id)?.files : undefined;
+  for (const [file, content] of Object.entries({ ...SMOKE_NOTES, ...own })) {
     const target = path.join(root, file);
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, content);

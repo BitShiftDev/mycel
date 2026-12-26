@@ -87,6 +87,12 @@ export class Modal {
     return this;
   }
 
+  /** Inoffiziell (Stufe 3): ob der Hintergrund abgedunkelt ist; Excalidraw lässt die Zeichnung hell. */
+  setDimBackground(dim: boolean): this {
+    this.containerEl.classList.toggle('mod-dim', dim);
+    return this;
+  }
+
   setCloseCallback(callback: () => unknown): this {
     const state = modalState.get(this);
     if (state) state.closeCallback = callback;

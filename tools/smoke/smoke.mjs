@@ -8,6 +8,7 @@ import { _electron as electron } from '@playwright/test';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { makeTempDir, removeTempDir, stopProcessTree, trackProcess } from './cleanup.mjs';
+import { commandNotes } from './command-notes.mjs';
 import { installProbe, muteSystem, openSettingsTab, readProbe, runCommands } from './deep.mjs';
 import { createSmokeVault, readPluginManifest, SMOKE_NOTES } from './vault.mjs';
 import { givenViewState } from './view-states.mjs';
@@ -349,9 +350,16 @@ export async function smokeTestPlugin(pluginDir, options) {
       phase = 'einstellungen';
       const settings = await openSettingsTab(window, manifest.id, options.settleMs);
       phase = 'befehle';
-      result.deep = { missing: [], settings, commands: [] };
+      const notes = commandNotes(manifest.id);
+      result.deep = {
+        missing: [],
+        settings,
+        commands: [],
+        ...(notes ? { notesVersion: notes.version } : {}),
+      };
       result.deep.commands = await runCommands(
         window,
+        manifest.id,
         result.commands,
         SMOKE_NOTES['Start.md'],
         (id) => (command = id),

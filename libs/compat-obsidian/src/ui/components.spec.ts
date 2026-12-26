@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../api/app';
 import { ColorComponent, hexToRgb, hslToRgb, rgbToHsl, SearchComponent } from './components';
 import { ConfirmationModal } from './confirmation-modal';
+import { Modal } from './modal';
 import { Setting } from './setting';
 import { SettingGroup, SettingPage } from './setting-group';
 
@@ -80,6 +81,12 @@ describe('Setting', () => {
     );
   });
 
+  it('blendet mit setVisibility die ganze Zeile aus und wieder ein', () => {
+    const setting = new Setting(containerEl).setVisibility(false);
+    expect(setting.settingEl.style.display).toBe('none');
+    expect(setting.setVisibility(true).settingEl.style.display).toBe('');
+  });
+
   it('macht mit setNavigable die ganze Zeile zum Weg auf eine Unterseite', () => {
     const open = vi.fn();
     const setting = new Setting(document.createElement('div')).setNavigable(open);
@@ -122,6 +129,16 @@ describe('SettingGroup and SettingPage', () => {
     const group = new SettingGroup(el).setHeading('Verbindungen');
     expect(el.contains(group.controlEl)).toBe(true);
     expect(group.controlEl.className).toBe('setting-item-control');
+  });
+});
+
+describe('Modal', () => {
+  it('dunkelt den Hintergrund mit setDimBackground ab oder nicht', () => {
+    const modal = new Modal(app);
+    expect(modal.containerEl.classList.contains('mod-dim')).toBe(true);
+    expect(modal.setDimBackground(false).containerEl.classList.contains('mod-dim')).toBe(false);
+    modal.setDimBackground(true);
+    expect(modal.containerEl.classList.contains('mod-dim')).toBe(true);
   });
 });
 

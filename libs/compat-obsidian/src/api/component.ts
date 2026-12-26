@@ -31,6 +31,15 @@ function defineOwn(target: object, name: string, value: unknown): void {
   });
 }
 
+/**
+ * Merkt sich, ob die Komponente geladen ist. Obsidian schreibt dabei `this._loaded`; Kanban setzt
+ * das Feld im Konstruktor selbst auf `false` und öffnet Boards nur, wenn es danach `true` wird.
+ */
+function setLoaded(component: Component, loaded: boolean): void {
+  stateOf(component).loaded = loaded;
+  if (Object.hasOwn(component, '_loaded')) defineOwn(component, '_loaded', loaded);
+}
+
 /** Meldet Fehler beim Entladen; ein Fehler darf das Aufräumen der übrigen Teile nicht stoppen. */
 function reportUnloadError(error: unknown): void {
   const errors = error instanceof DisposeError ? error.errors : [error];
@@ -70,7 +79,7 @@ export class Component {
     return stateOf(this).loaded;
   }
 
-  /** Eine Unterklasse, die selbst ein Feld `_loaded` führt, bekommt ihr eigenes. */
+  /** Eine Unterklasse, die selbst ein Feld `_loaded` führt, bekommt ihr eigenes; siehe `setLoaded`. */
   set _loaded(value: boolean) {
     defineOwn(this, '_loaded', value);
   }
@@ -103,7 +112,7 @@ export class Component {
   load(): void {
     const state = stateOf(this);
     if (state.loaded) return;
-    state.loaded = true;
+    setLoaded(this, true);
     this.onload();
     for (const child of [...state.children]) child.load();
   }
@@ -113,7 +122,7 @@ export class Component {
   unload(): void {
     const state = stateOf(this);
     if (!state.loaded) return;
-    state.loaded = false;
+    setLoaded(this, false);
 
     try {
       this.onunload();
@@ -184,7 +193,7 @@ export function isComponentLoaded(component: Component): boolean {
 export async function loadComponentAsync(component: Component): Promise<void> {
   const state = stateOf(component);
   if (state.loaded) return;
-  state.loaded = true;
+  setLoaded(component, true);
   try {
     await (component.onload() as unknown);
   } catch (error) {

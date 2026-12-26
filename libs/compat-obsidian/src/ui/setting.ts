@@ -69,6 +69,12 @@ export class Setting {
     return this;
   }
 
+  /** Inoffiziell (Stufe 3): blendet die Zeile ein oder aus; Excalidraw nutzt es im Exportdialog. */
+  setVisibility(visible: boolean): this {
+    this.settingEl.style.display = visible ? '' : 'none';
+    return this;
+  }
+
   /** Zeigt eine Fehlermeldung unter der Beschreibung; `null` entfernt sie. */
   setErrorMessage(message: string | null): this {
     if (message === null) {
