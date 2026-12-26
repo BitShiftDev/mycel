@@ -85,12 +85,46 @@ body {
   --input-shadow: 0 0 0 1px var(--background-modifier-border);
   --input-shadow-hover: 0 0 0 1px var(--background-modifier-border-hover);
   --button-radius: var(--input-radius);
+  --dropdown-background: var(--interactive-normal);
+  --dropdown-background-hover: var(--interactive-hover);
+  --checkbox-size: 16px;
+  --checkbox-radius: var(--radius-s);
+
+  /* Schalter in den Maßen von `.checkbox-container`, `-s-` für die kleine Form */
+  --toggle-border-width: 3px;
+  --toggle-width: 40px;
+  --toggle-radius: 999px;
+  --toggle-thumb-color: var(--background-primary);
+  --toggle-thumb-radius: 999px;
+  --toggle-thumb-height: 16px;
+  --toggle-thumb-width: 16px;
+  --toggle-s-border-width: 2px;
+  --toggle-s-width: 34px;
+  --toggle-s-thumb-height: 14px;
+  --toggle-s-thumb-width: 14px;
 
   /* Dialoge und Popover */
   --modal-background: var(--background-primary);
   --modal-border-color: var(--background-modifier-border);
   --modal-border-width: var(--border-width);
   --modal-radius: var(--radius-xl);
+  --menu-background: var(--background-primary);
+  --menu-border-color: var(--background-modifier-border);
+  --menu-border-width: var(--border-width);
+  --menu-radius: var(--radius-l);
+  --menu-shadow: var(--shadow-s);
+
+  /* Ebenen, so wie Mycel seine eigenen Teile stapelt: Popover liegen über Dialogen */
+  --layer-cover: 5;
+  --layer-sidedock: 10;
+  --layer-status-bar: 15;
+  --layer-slides: 45;
+  --layer-modal: 50;
+  --layer-notice: 60;
+  --layer-menu: 65;
+  --layer-popover: 70;
+  --layer-tooltip: 80;
+  --layer-dragged-item: 90;
 
   /* Dateibaum und andere Bäume in den Seitenleisten */
   --nav-item-size: var(--font-ui-small);
@@ -106,6 +140,21 @@ body {
   --nav-item-weight-hover: var(--font-normal);
   --nav-item-weight-active: var(--font-normal);
 
+  /* Textspalte einer Notiz */
+  --file-line-width: 46rem;
+  --file-margins: var(--size-4-8);
+
+  /* Pillen und Tags */
+  --pill-color: var(--text-normal);
+  --pill-background: var(--background-secondary-alt);
+  --pill-border-color: var(--background-modifier-border);
+  --pill-border-width: 0px;
+  --pill-radius: var(--radius-xl);
+  --pill-weight: var(--font-normal);
+  --pill-padding-x: 0.65em;
+  --pill-padding-y: 0.25em;
+  --tag-border-width: 0px;
+
   /* Code und Tabellen */
   --code-size: var(--font-smaller);
   --code-radius: var(--radius-s);
@@ -113,4 +162,6 @@ body {
   --code-border-color: var(--background-modifier-border);
   --code-white-space: pre-wrap;
   --table-row-background-hover: var(--background-modifier-hover);
+  --table-border-width: 1px;
+  --table-header-weight: var(--font-semibold);
 }

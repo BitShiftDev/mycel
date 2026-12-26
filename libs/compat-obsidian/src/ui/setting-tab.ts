@@ -4,6 +4,7 @@ import { notSupported } from '../api/not-supported';
 import type { Plugin } from '../api/plugin';
 import { createElement } from '../dom/create-element';
 import { closeDefinitions, refreshDefinitions, renderDefinitions } from './declarative-settings';
+import { PLUGIN_UI_CLASS } from './plugin-ui';
 import type { SettingDefinitionItem } from './setting-definitions';
 
 /**
@@ -25,7 +26,7 @@ export class SettingTab {
   constructor(app?: App) {
     const { document } = app ? workbenchOf(app) : currentWorkbench();
     if (app) this.app = app;
-    this.containerEl = createElement(document, 'div', 'vertical-tab-content');
+    this.containerEl = createElement(document, 'div', `vertical-tab-content ${PLUGIN_UI_CLASS}`);
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
