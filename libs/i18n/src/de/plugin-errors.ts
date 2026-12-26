@@ -26,8 +26,7 @@ export const pluginErrors = {
   audioRecording: 'Audioaufnahme',
   leafMissing: 'Der Tab fehlt im Workspace.',
   unknownMarkdownView: 'Unbekannte MarkdownView: nicht von Mycel geöffnet.',
-  markdownViewByPlugin:
-    'MarkdownView kann nicht von Plugins erzeugt werden; Mycel öffnet sie für Notizen.',
+  noMarkdownEditor: 'Der Markdown-Editor von Mycel ist nicht geladen.',
   splitWithoutWindow: 'Diese Teilung gehört zu keinem Fenster.',
   tabsWithoutWindow: 'Diese Tab-Gruppe gehört zu keinem Fenster.',
   hoverNeedsTarget: 'HoverPopover braucht ein Ziel-Element oder ein Dokument.',

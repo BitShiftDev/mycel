@@ -4,19 +4,22 @@ import type { EditorView } from '@codemirror/view';
 import {
   MARKDOWN_VIEW_TYPE,
   type FoldInfo,
+  MarkdownView as MarkdownRuntime,
   type MarkdownPreview,
-  type MarkdownView as MarkdownRuntime,
   type MarkdownViewMode,
 } from '@mycel/api-v2';
 import type { App } from '../api/app';
+import { workbenchOf } from '../api/app-context';
 import { setIcon } from '../api/icons';
 import { MarkdownRenderer } from '../api/markdown';
 import { CodeMirrorEditor, type EditorClickableToken } from '../editor/codemirror-editor';
 import type { Editor, EditorPosition } from '../editor/editor';
 import type { MarkdownFileInfo } from '../editor/editor-fields';
 import type { TFile } from '../vault/files';
+import { internalViews } from './internal-view-base';
+import { runtimeOfLeaf } from './leaf-context';
 import { TextFileView } from './text-file-view';
-import type { ViewStateResult } from './view';
+import type { View, ViewStateResult } from './view';
 import type { PaneType } from './workspace';
 import type { WorkspaceLeaf } from './workspace-leaf';
 import { MetadataEditorView } from './metadata-editor';
@@ -250,13 +253,32 @@ function runtimeOf(view: MarkdownView): MarkdownRuntime {
   return runtime;
 }
 
+/** Editoren zu Views, die ein Plugin selbst erzeugt hat. */
+const ownEditors = new WeakMap<View, MarkdownRuntime>();
+
+/** Der Editor hinter einer `MarkdownView`, die ein Plugin erzeugt hat; sonst `null`. */
+export function ownEditorOf(view: View): MarkdownRuntime | null {
+  return ownEditors.get(view) ?? null;
+}
+
+/** Ein Editor wie in einem Tab mit einer Notiz, mit allen Erweiterungen, noch ohne Datei. */
+function createEditor(app: App, leaf: WorkspaceLeaf): MarkdownRuntime {
+  const factory = workbenchOf(app).views.get(MARKDOWN_VIEW_TYPE);
+  const view = factory?.(runtimeOfLeaf(leaf));
+  if (!(view instanceof MarkdownRuntime)) throw new Error(t('pluginErrors.noMarkdownEditor'));
+  return view;
+}
+
 /**
  * Die Markdown-View, wie Plugins sie sehen (Bauplan 6.2, Stufe 1): `leaf.view`,
  * `getActiveViewOfType(MarkdownView)` und `workspace.activeEditor` liefern sie für jeden Tab mit
  * einer Notiz. Sie ist eine Hülle um den Editor aus API v2 und teilt mit ihm DOM, Text und Datei;
  * `editor` rechnet Zeilen und Zeichen auf CodeMirror um.
  *
- * Plugins können die View nicht selbst erzeugen; Mycel öffnet sie für `.md`-Dateien.
+ * Mycel öffnet sie für `.md`-Dateien. Plugins leiten auch eigene Views davon ab und zeigen sie mit
+ * `leaf.open(view)` ohne Datei: Excalidraw bearbeitet so das Markdown eines Bildes in seiner
+ * Zeichnung. Dann läuft beim Speichern {@link save} der Unterklasse, wo sonst die Datei
+ * geschrieben würde.
  */
 export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   editor: Editor;
@@ -266,12 +288,14 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   #metadataEditor: MetadataEditorView | null = null;
   #inlineTitleEl: HTMLElement | null = null;
 
-  constructor(leaf: WorkspaceLeaf, runtime?: MarkdownRuntime) {
+  constructor(leaf: WorkspaceLeaf, source?: MarkdownRuntime) {
     super(leaf);
-    if (!runtime) {
-      throw new Error(t('pluginErrors.markdownViewByPlugin'));
-    }
+    const runtime = source ?? createEditor(this.app, leaf);
     runtimes.set(this, runtime);
+    if (!source) {
+      ownEditors.set(this, runtime);
+      internalViews.set(runtime, this);
+    }
     this.containerEl = runtime.containerEl;
     this.contentEl = runtime.contentEl;
     // Die Basisklasse hat eine eigene Kopfzeile angelegt; zu sehen ist nur die des Editors.
@@ -304,6 +328,7 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
     // Plugins hängen Kinder an die View (`addChild`, `registerEvent`); sie leben so lange wie sie.
     this.load();
     runtime.onClosed(() => this.unload());
+    if (!source) runtime.editWithoutFile(() => this.save());
   }
 
   /** Inoffiziell (Bauplan 6.2, Stufe 3): die Zeilen der Eigenschaften dieser Notiz. */
@@ -422,7 +447,8 @@ export class MarkdownView extends TextFileView implements MarkdownFileInfo {
   }
 
   override async save(clear?: boolean): Promise<void> {
-    await runtimeOf(this).save();
+    // Ohne Datei hat nur eine Unterklasse etwas zu speichern; von ihr kommt der Aufruf hierher.
+    if (this.file || !ownEditors.has(this)) await runtimeOf(this).save();
     if (clear) this.clear();
   }
 

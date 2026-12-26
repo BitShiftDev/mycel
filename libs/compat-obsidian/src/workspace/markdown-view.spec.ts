@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StateField } from '@codemirror/state';
-import { ViewPlugin, type EditorView } from '@codemirror/view';
+import { EditorView, ViewPlugin } from '@codemirror/view';
 import {
   MARKDOWN_VIEW_TYPE,
   MarkdownRenderService,
@@ -37,7 +37,7 @@ import { entryOf } from '../vault/files';
 import { MarkdownPreviewView, MarkdownView } from './markdown-view';
 import { TextFileView } from './text-file-view';
 import { FileView } from './view';
-import type { WorkspaceLeaf } from './workspace-leaf';
+import { WorkspaceLeaf } from './workspace-leaf';
 
 const SAVE_DELAY = 20;
 
@@ -332,10 +332,49 @@ describe('MarkdownView', () => {
     await vi.waitFor(() => expect(unloaded).toHaveBeenCalledOnce());
   });
 
-  it('cannot be created by plugins', async () => {
-    const { open } = await setup();
-    const { leaf } = await open();
-    expect(() => new MarkdownView(leaf)).toThrow(/nicht von Plugins erzeugt/);
+  it('edits text without a file when a plugin derives its own view', async () => {
+    const { app } = await setup();
+    const saved = vi.fn();
+    class Fragment extends MarkdownView {
+      constructor(leaf: WorkspaceLeaf) {
+        super(leaf);
+        this.allowNoFile = true;
+        this.file = null;
+        this.data = '';
+      }
+      override async save(): Promise<void> {
+        saved(this.getViewData());
+        await super.save();
+      }
+    }
+    const leaf = new WorkspaceLeaf(app);
+    const view = new Fragment(leaf);
+    await leaf.open(view);
+    expect(leaf.view).toBe(view);
+    document.body.append(leaf.containerEl);
+    expect(leaf.containerEl.contains(view.containerEl)).toBe(true);
+
+    const changed = vi.fn();
+    app.workspace.on('editor-change', changed);
+    view.setViewData('# Bild', true);
+    await vi.waitFor(() => expect(view.editor.getValue()).toBe('# Bild'));
+    const { cm } = view.editor as CodeMirrorEditor;
+    expect(cm.state.facet(EditorView.editable)).toBe(true);
+    expect(cm.state.field(editorInfoField)).toBe(view);
+    await new Promise((resolve) => setTimeout(resolve, 3 * SAVE_DELAY));
+    // Eingesetzter Text ist der gespeicherte; erst eine Eingabe speichert.
+    expect(saved).not.toHaveBeenCalled();
+
+    changed.mockClear();
+    view.editor.replaceRange('!', { line: 0, ch: 6 });
+    expect(changed).toHaveBeenCalledWith(view.editor, view);
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledWith('# Bild!'));
+
+    saved.mockClear();
+    view.editor.setValue('Zuletzt');
+    leaf.detach();
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledWith('Zuletzt'));
+    await vi.waitFor(() => expect(view._loaded).toBe(false));
   });
 });
 

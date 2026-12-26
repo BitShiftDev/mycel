@@ -35,7 +35,7 @@ import type { MarkdownFileInfo } from '../editor/editor-fields';
 import { EditorSuggests } from '../ui/editor-suggest';
 import { appendMenuEntries, Menu } from '../ui/menu';
 import { entryOf, wrapEntry, type TFile } from '../vault/files';
-import { MarkdownView } from './markdown-view';
+import { MarkdownView, ownEditorOf } from './markdown-view';
 import type { Vault } from '../vault/vault';
 import { InternalView, markdownViewOf } from './internal-view';
 import { layoutFromPlugin } from './layout-import';
@@ -923,7 +923,8 @@ export class Workspace extends Events {
       openView: (runtime, view) =>
         this.#options.runtime.openView(
           runtime,
-          new PluginViewHost(view, runtime, workbenchOf(this.#options.app).keymap),
+          ownEditorOf(view) ??
+            new PluginViewHost(view, runtime, workbenchOf(this.#options.app).keymap),
         ),
     };
   }

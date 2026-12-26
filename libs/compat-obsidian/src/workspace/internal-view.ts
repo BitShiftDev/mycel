@@ -5,15 +5,13 @@ import {
   type WorkspaceView,
 } from '@mycel/api-v2';
 import { FileExplorerView } from './file-explorer-view';
-import { InternalView } from './internal-view-base';
+import { InternalView, internalViews } from './internal-view-base';
 import { MarkdownView } from './markdown-view';
 import { PdfView } from './pdf-view';
 import type { View } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
 export { InternalView };
-
-const internalViews = new WeakMap<WorkspaceView, View>();
 
 /**
  * Je View von API v2 immer dieselbe Hülle, damit Vergleiche mit `===` halten. Editor,

@@ -156,6 +156,8 @@ export class MarkdownView extends BaseView implements HoverParent {
   private readonly registered = new Compartment();
   private readonly propertiesParts: PropertiesParts | null;
   private readonly foldStore: FoldStore | null;
+  /** Speichert den Text, solange keine Datei offen ist, siehe {@link editWithoutFile}. */
+  private saveDraft: (() => Promise<void>) | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -225,6 +227,21 @@ export class MarkdownView extends BaseView implements HoverParent {
   /** Die geöffnete Datei; `null`, wenn es sie nicht (mehr) gibt. */
   get file(): VaultFile | null {
     return this.currentFile;
+  }
+
+  /**
+   * Macht den Editor ohne Datei bearbeitbar, etwa für Markdown, das ein Plugin woanders ablegt.
+   * `save` läuft, wo sonst die Datei geschrieben würde, und holt sich den Text mit
+   * {@link getViewData}. Öffnet die View später eine Datei, gilt wieder nur die.
+   */
+  editWithoutFile(save: () => Promise<void>): void {
+    this.saveDraft = save;
+    this.resetState(this.getViewData());
+  }
+
+  /** Ohne Datei gibt es nichts zu speichern, also auch nichts zu bearbeiten. */
+  private get isWritable(): boolean {
+    return this.currentFile !== null || this.saveDraft !== null;
   }
 
   getViewType(): string {
@@ -343,10 +360,12 @@ export class MarkdownView extends BaseView implements HoverParent {
 
   /**
    * Ersetzt den Text im Editor und speichert ihn wie eine Eingabe. Mit `clear` beginnt der Editor
-   * neu, ohne Rückgängig-Verlauf; sonst bleiben Cursor und Verlauf erhalten.
+   * neu, ohne Rückgängig-Verlauf; sonst bleiben Cursor und Verlauf erhalten. Ohne Datei ist der
+   * Text mit `clear` der gespeicherte: Wer ihn einsetzt, hat ihn gerade gelesen.
    */
   setViewData(text: string, clear = false): void {
     if (clear) {
+      if (!this.currentFile) this.savedText = normalizeLineEndings(text);
       this.resetState(text);
       void this.renderPreview();
       if (text !== this.savedText) this.scheduleSave();
@@ -402,7 +421,8 @@ export class MarkdownView extends BaseView implements HoverParent {
 
   private async writeChanges(): Promise<void> {
     const file = this.currentFile;
-    if (!file || !this.hasUnsavedChanges()) return;
+    if (!file) return this.writeDraft();
+    if (!this.hasUnsavedChanges()) return;
     this.writesInFlight++;
     try {
       this.savedText = await this.vault.reconcile(file, (disk) => {
@@ -422,6 +442,18 @@ export class MarkdownView extends BaseView implements HoverParent {
     }
   }
 
+  private async writeDraft(): Promise<void> {
+    const text = this.getViewData();
+    if (!this.saveDraft || text === this.savedText) return;
+    try {
+      await this.saveDraft();
+      this.savedText = text;
+    } catch (error) {
+      // `savedText` bleibt, wie es war: Der nächste Anlass versucht es erneut.
+      console.error('Speichern des Textes ohne Datei fehlgeschlagen:', error);
+    }
+  }
+
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = this.diskQueue.then(task);
     this.diskQueue = result.catch(() => undefined);
@@ -434,7 +466,7 @@ export class MarkdownView extends BaseView implements HoverParent {
    * werden konnte (nicht ohne Datei und nicht bei ungültigem YAML).
    */
   applyFrontmatter(update: FrontmatterUpdate): boolean {
-    if (!this.currentFile) return false;
+    if (!this.isWritable) return false;
     const current = this.getViewData();
     let next: string;
     try {
@@ -460,14 +492,14 @@ export class MarkdownView extends BaseView implements HoverParent {
    */
   /** Setzt eine leere Tabelle an den Cursor (nur im Editor); der Cursor landet in ihrer ersten Zelle. */
   async insertTable(columns = 3, rows = 2): Promise<void> {
-    if (this.mode !== 'source' || !this.currentFile) return;
+    if (this.mode !== 'source' || !this.isWritable) return;
     const { insertTable } = await loadTableEditor();
     insertTable(this.editorView, columns, rows);
   }
 
   addProperty(): boolean {
     const parts = this.propertiesParts;
-    if (!parts || !this.currentFile || parts.properties.documentDisplay !== 'visible') return false;
+    if (!parts || !this.isWritable || parts.properties.documentDisplay !== 'visible') return false;
     const block = this.editorView.state.field(parts.block.field).block;
     if (block?.data === null) return false;
     if (!block) {
@@ -517,7 +549,7 @@ export class MarkdownView extends BaseView implements HoverParent {
   /** Schaltet die Aufgabe in einer Zeile um: offen wird erledigt, alles andere wieder offen. */
   private toggleTask(line: number): void {
     const doc = this.editorView.state.doc;
-    if (line < 0 || line >= doc.lines || !this.currentFile) return;
+    if (line < 0 || line >= doc.lines || !this.isWritable) return;
     const text = doc.line(line + 1);
     const toggle = taskToggle(text.text);
     if (!toggle) return;
@@ -605,7 +637,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     if (!parts) return;
     const block = this.editorView.state.field(parts.block.field, false)?.block ?? null;
     const data = block?.data ?? null;
-    const readOnly = this.currentFile === null;
+    const readOnly = !this.isWritable;
     parts.source.setReadOnly(readOnly);
     parts.source.setProperties(data);
     const preview = parts.preview;
@@ -689,8 +721,7 @@ export class MarkdownView extends BaseView implements HoverParent {
       EditorView.domEventHandlers({
         mouseover: (event, view) => this.triggerEditorHover(event, view),
       }),
-      // Ohne Datei gibt es nichts zu speichern, also auch nichts zu bearbeiten.
-      EditorView.editable.of(this.currentFile !== null),
+      EditorView.editable.of(this.isWritable),
       EditorView.updateListener.of((update) => {
         const local = update.transactions.some(
           (transaction) => transaction.docChanged && !transaction.annotation(fromDisk),
