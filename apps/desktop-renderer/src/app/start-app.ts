@@ -2,7 +2,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { captureErrors, MascotSetting } from '@mycel/api-v2';
 import { App } from './app';
 import { appConfig } from './app.config';
-import { applyMomentLocale } from './moment-locale';
+import { applyMomentLocale, publishLanguage } from './moment-locale';
 import { ignoreResizeObserverNoise } from './resize-observer-noise';
 import { sessionErrors } from './session-errors';
 
@@ -19,6 +19,7 @@ export async function startApp(): Promise<void> {
 
   // Vor Angular und vor den Plugins, die beim Laden `moment.locale()` lesen.
   applyMomentLocale(document);
+  publishLanguage(document, window.localStorage);
 
   await bootstrapApplication(App, appConfig);
 }
