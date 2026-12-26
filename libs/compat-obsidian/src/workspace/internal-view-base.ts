@@ -3,6 +3,9 @@ import type { TFile } from '../vault/files';
 import { View } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
+/** Die Hülle je View von API v2; siehe `internalViewOf`. */
+export const internalViews = new WeakMap<WorkspaceView, View>();
+
 /**
  * Eine eigene View von Mycel (Dateibaum, Editor …), wie Plugins sie über `leaf.view` sehen:
  * Typ, Titel, Zustand und DOM, aber keine Lebenszyklus-Methoden, die ein Plugin auslösen könnte.

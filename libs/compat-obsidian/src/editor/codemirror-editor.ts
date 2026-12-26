@@ -136,6 +136,14 @@ export class CodeMirrorEditor extends Editor {
     return this.cm;
   }
 
+  /**
+   * Inoffiziell (Stufe 3): `.markdown-source-view` um den Editor herum. Excalidraw setzt am
+   * Rahmen darüber das Thema seiner Zeichnung.
+   */
+  get containerEl(): HTMLElement {
+    return this.cm.dom.parentElement ?? this.cm.dom;
+  }
+
   refresh(): void {
     this.cm.requestMeasure();
   }

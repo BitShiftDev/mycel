@@ -2,6 +2,7 @@ import type { Keymap, WorkspaceLeaf as LeafRuntime, WorkspaceView } from '@mycel
 import { loadComponentAsync } from '../api/component';
 import { notifyWindowMigrated } from '../dom/dom-extensions';
 import type { TFile } from '../vault/files';
+import { saveNoteCardsIn } from './note-card-editor';
 import { reloadTextFileView, TextFileView } from './text-file-view';
 import { FileView, View, type ViewStateResult } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
@@ -64,8 +65,9 @@ export class PluginViewHost implements WorkspaceView {
     this.refreshHeader();
   }
 
-  /** Speichert, was eine `TextFileView` noch offen hat. */
+  /** Speichert, was eine `TextFileView` und die Karten in ihr noch offen haben. */
   async flush(): Promise<void> {
+    await saveNoteCardsIn(this.#view.containerEl);
     if (this.#view instanceof TextFileView) await this.#view.save();
   }
 

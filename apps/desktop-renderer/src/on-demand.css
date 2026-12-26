@@ -134,3 +134,28 @@
   max-width: none;
   padding: 10px 14px;
 }
+
+/* Beim Bearbeiten eines Abschnitts steht seine Überschrift fest über dem Editor. */
+.canvas-node-content:has(> .mycel-card-heading) {
+  display: flex;
+  flex-direction: column;
+}
+
+.mycel-card-heading {
+  flex: none;
+  padding: 10px 14px 0;
+}
+
+.mycel-card-heading :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 0;
+}
+
+.mycel-card-heading + .markdown-source-view {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.mycel-card-heading + .markdown-source-view .cm-content {
+  padding-top: 0;
+}

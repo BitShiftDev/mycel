@@ -1,9 +1,19 @@
-import { embeddedPdfViewer, extractMetadata, resolveSubpath } from '@mycel/api-v2';
+import { embeddedPdfViewer, normalizeLineEndings } from '@mycel/api-v2';
 import type { App } from '../api/app';
 import { Component } from '../api/component';
 import { MarkdownRenderer } from '../api/markdown';
+import type { Editor } from '../editor/editor';
 import type { TFile } from '../vault/files';
+import { NoteCardEditor } from './note-card-editor';
+import { EMPTY_EXCERPT, excerptOf, type Excerpt } from './note-excerpt';
 import { pdfViewerHandle, type PdfViewerHandle } from './pdf-view';
+
+/** So lange wartet eine Karte nach dem Speichern höchstens auf den Index. */
+const INDEX_WAIT_MS = 1000;
+
+function reportUnreadable(file: TFile, error: unknown): void {
+  console.error(`„${file.path}“ ließ sich nicht lesen:`, error);
+}
 
 /** Was `createFileNode` bekommt; Position und Speichern spielen ohne Canvas keine Rolle. */
 export interface FileNodeOptions {
@@ -11,27 +21,8 @@ export interface FileNodeOptions {
   readonly subpath?: string;
 }
 
-/** Der Teil einer Notiz, den eine Karte zeigt: `heading` und `text` stehen darin hintereinander. */
-interface Excerpt {
-  /** Zeile der Überschrift samt Umbruch; leer, wenn die Karte keinen Abschnitt zeigt. */
-  readonly heading: string;
-  readonly text: string;
-}
-
-const EMPTY: Excerpt = { heading: '', text: '' };
-
-function excerptOf(data: string, subpath: string): Excerpt {
-  if (subpath === '') return { heading: '', text: data };
-  const target = resolveSubpath(extractMetadata(data), subpath);
-  if (!target) return EMPTY;
-  const section = data.slice(target.start.offset, target.end?.offset);
-  if (target.type !== 'heading') return { heading: '', text: section };
-  const heading = /^.*(?:\r?\n|$)/.exec(section)?.[0] ?? '';
-  return { heading, text: section.slice(heading.length) };
-}
-
 /**
- * Das Innenleben einer Karte (`node.child`), auf das Plugins zugreifen; ohne Editor. Excalidraw
+ * Das Innenleben einer Karte (`node.child`), auf das Plugins zugreifen. Excalidraw
  * macht aus einer Karte, die einen Abschnitt der Zeichnung selbst zeigt, eine eigene Notiz und
  * vergleicht dafür `file`, `lastSavedData` und den Text des Abschnitts.
  */
@@ -45,12 +36,15 @@ export interface EmbeddedFileChild {
   readonly text: string;
   /** Nur bei PDFs: der Viewer mit der gezeigten Seite. */
   readonly viewer: PdfViewerHandle | undefined;
+  /** Solange jemand die Karte bearbeitet: der Editor mit dem gezeigten Text. */
+  readonly editor: Editor | undefined;
+  /** Speichert und zeigt wieder die Leseansicht. */
   showPreview(): void;
 }
 
 /**
  * Eine Dateikarte außerhalb eines Canvas: zeigt die eingebettete Datei in der Leseansicht und folgt
- * ihren Änderungen. Bearbeiten lässt sie sich noch nicht.
+ * ihren Änderungen. Notizen lassen sich darin bearbeiten ({@link startEditing}).
  *
  * `containerEl` ist der Rahmen der Karte (`.canvas-node-container`): Excalidraw hängt ihn in ein
  * eigenes Element mit der Klasse `canvas-node`, das Größe und Farben vorgibt.
@@ -66,7 +60,13 @@ export class EmbeddedFileNode {
   #data = '';
   #rendered: Component | null = null;
   /** Der Ausschnitt, der gerade zu sehen ist; Änderungen daneben zeichnen nicht neu. */
-  #shown: Excerpt = EMPTY;
+  #shown: Excerpt = EMPTY_EXCERPT;
+  /** Der Text, den der Index zuletzt gesehen hat; erst danach stimmen seine Abschnitte. */
+  #indexed: string | null = null;
+  #onIndexed: (() => void) | null = null;
+  #editing: NoteCardEditor | null = null;
+  /** Zählt Anfang und Ende des Bearbeitens, damit ein überholtes Öffnen nichts mehr tut. */
+  #edits = 0;
 
   constructor(app: App, document: Document, options: FileNodeOptions) {
     this.#app = app;
@@ -85,11 +85,15 @@ export class EmbeddedFileNode {
   }
 
   setFilePath(path: string, subpath = ''): void {
+    this.#stopEditing();
     this.#file = this.#app.vault.getFileByPath(path) ?? this.#file;
     this.#subpath = subpath;
+    this.#indexed = null;
   }
 
+  /** Zeichnet die Leseansicht; solange jemand die Karte bearbeitet, erst danach. */
   render(): void {
+    if (this.#editing) return;
     this.#rendered?.unload();
     const component = new Component();
     component.load();
@@ -102,21 +106,79 @@ export class EmbeddedFileNode {
     const embed = `![[${path}${this.#subpath}]]`;
     MarkdownRenderer.render(this.#app, embed, this.contentEl, '', component)
       .then(() => {
-        if (this.#rendered === component) this.#unwrapNote();
+        if (this.#rendered === component && !this.#editing) this.#unwrapNote();
       })
       .catch((error: unknown) => console.error(`„${path}“ ließ sich nicht darstellen:`, error));
   }
 
   isEditable(): boolean {
-    return false;
+    return this.#isNote;
   }
 
-  startEditing(): void {}
+  /** Öffnet den Editor; `child.editor` gibt es, sobald der Text gelesen ist. */
+  startEditing(): void {
+    if (!this.isEditable()) return;
+    this.isEditing = true;
+    const edit = ++this.#edits;
+    if (this.#editing) {
+      this.#editing.focus();
+      return;
+    }
+    const file = this.#file;
+    this.#app.vault
+      .cachedRead(file)
+      .then((data) => {
+        if (edit !== this.#edits) return;
+        this.#data = data;
+        this.#editing = NoteCardEditor.open(this.#app, this.contentEl, file, this.#subpath, data);
+        this.#editing?.focus();
+      })
+      .catch((error: unknown) => reportUnreadable(file, error));
+  }
 
   detach(): void {
+    this.#edits++;
+    const editing = this.#editing;
+    this.#editing = null;
+    if (editing) void editing.save().then(() => editing.destroy());
     this.#rendered?.unload();
     this.#rendered = null;
     this.containerEl.remove();
+  }
+
+  /** Speichert und zeichnet dann neu. Scheitert das Speichern, bleibt der Editor mit dem Text. */
+  #stopEditing(): void {
+    const edit = ++this.#edits;
+    this.isEditing = false;
+    const editing = this.#editing;
+    if (!editing) return;
+    editing
+      .save()
+      .then(async (saved) => {
+        if (!saved || edit !== this.#edits) return;
+        await this.#whenIndexed(editing.savedData);
+        if (edit !== this.#edits) return;
+        this.#editing = null;
+        editing.destroy();
+        this.render();
+      })
+      .catch((error: unknown) => reportUnreadable(this.#file, error));
+  }
+
+  /** Wartet, bis der Index den gespeicherten Text kennt; sonst zeigte die Karte den alten. */
+  #whenIndexed(data: string): Promise<void> {
+    if (this.#indexed === data) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.#onIndexed = null;
+        resolve();
+      };
+      const timer = setTimeout(done, INDEX_WAIT_MS);
+      this.#onIndexed = () => {
+        if (this.#indexed === data) done();
+      };
+    });
   }
 
   get #isNote(): boolean {
@@ -159,7 +221,10 @@ export class EmbeddedFileNode {
       get viewer() {
         return node.#isPdf ? viewer : undefined;
       },
-      showPreview: () => undefined,
+      get editor() {
+        return node.#editing?.editor;
+      },
+      showPreview: () => node.#stopEditing(),
     };
   }
 
@@ -171,16 +236,18 @@ export class EmbeddedFileNode {
       const data = await vault.cachedRead(file);
       if (this.#rendered === component) this.#data = data;
     };
-    const report = (error: unknown) =>
-      console.error(`„${file.path}“ ließ sich nicht lesen:`, error);
     read()
       .then(() => {
-        if (this.#rendered === component) this.#shown = excerptOf(this.#data, this.#subpath);
+        if (this.#rendered !== component) return;
+        this.#shown = excerptOf(this.#data, this.#subpath);
+        this.#indexed ??= normalizeLineEndings(this.#data);
       })
-      .catch(report);
+      .catch((error: unknown) => reportUnreadable(file, error));
     component.registerEvent(
       vault.on('modify', (changed: unknown) => {
-        if (changed === file) read().catch(report);
+        if (changed !== file) return;
+        this.#editing?.follow();
+        read().catch((error: unknown) => reportUnreadable(file, error));
       }),
     );
     // Erst wenn der Index die Änderung kennt: Danach richtet sich, welcher Abschnitt erscheint.
@@ -188,6 +255,8 @@ export class EmbeddedFileNode {
       metadataCache.on('changed', (changed: unknown, data: unknown) => {
         if (changed !== file || typeof data !== 'string') return;
         this.#data = data;
+        this.#indexed = normalizeLineEndings(data);
+        this.#onIndexed?.();
         const { heading, text } = excerptOf(data, this.#subpath);
         if (heading !== this.#shown.heading || text !== this.#shown.text) this.render();
       }),

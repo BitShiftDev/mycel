@@ -415,6 +415,18 @@ input[type='search']::-webkit-search-cancel-button {
   cursor: pointer;
 }
 
+/* Symbole stehen mittig, auch wenn ein Plugin seinen Knopf schmaler macht als Symbol und Rand. */
+.setting-item-control button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.setting-item-control button > svg {
+  flex: none;
+}
+
 .modal button:hover,
 .setting-item-control button:hover {
   background: var(--interactive-hover);

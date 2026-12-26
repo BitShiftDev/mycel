@@ -3,7 +3,7 @@ import { t } from '@mycel/i18n';
 import type { App } from '../api/app';
 import type { TFile } from '../vault/files';
 import { internalViewOf } from './internal-view';
-import { setLeafApp } from './leaf-context';
+import { setLeafContext } from './leaf-context';
 import type { View } from './view';
 import { removeFromLooseSplit, WorkspaceItem, type WorkspaceContainer } from './workspace-items';
 import { hostOf, pluginViewOf } from './view-host';
@@ -79,7 +79,7 @@ export class WorkspaceLeaf extends WorkspaceItem {
       : (source as App).workspace.adoptLooseLeaf(this);
     this.#leaf = bound.runtime;
     this.#owner = bound.owner;
-    setLeafApp(this, this.#owner.app);
+    setLeafContext(this, this.#owner.app, this.#leaf);
   }
 
   getRoot(): WorkspaceItem {

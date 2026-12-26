@@ -159,7 +159,8 @@
   padding: 10px 14px;
 }
 
-.canvas-node-content .markdown-source-view .cm-line {
+/* Listen und Zitate brauchen ihren Einzug: Punkt und Strich stehen darin, sonst vor der Karte. */
+.canvas-node-content .markdown-source-view .cm-line:not(.HyperMD-list-line, .HyperMD-quote) {
   padding: 0;
 }
 
