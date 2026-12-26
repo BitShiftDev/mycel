@@ -149,6 +149,7 @@ export class Workspace extends Events {
   #pendingLayoutChange: ReturnType<typeof setTimeout> | null = null;
   readonly #editorExtensions = new Map<Extension, Disposable>();
   #lastFileKey: string | null = null;
+  #lastLeafKey: string | null = null;
   readonly #lastOpenFiles: string[] = [];
   #editorOverride: MarkdownFileInfo | null = null;
   /** Dokumente eigener Fenster, auch nach dem Schließen. */
@@ -203,6 +204,7 @@ export class Workspace extends Events {
       else this.#windowClosed(id, window);
     });
     this.#lastFileKey = this.#activeFileKey();
+    this.#lastLeafKey = this.#activeLeafKey();
   }
 
   /**
@@ -950,16 +952,28 @@ export class Workspace extends Events {
     return leaf ? `${leaf.id}\n${this.#options.runtime.getActiveFile() ?? ''}` : null;
   }
 
+  /** Was der aktive Tab zeigt; solange seine View noch lädt, zählt sie als leer. */
+  #activeLeafKey(): string | null {
+    const leaf = this.#options.runtime.activeLeaf;
+    if (!leaf) return null;
+    const file = leaf.view ? leaf.getViewState().state?.['file'] : undefined;
+    return [leaf.id, leaf.view?.getViewType() ?? '', typeof file === 'string' ? file : ''].join(
+      '\n',
+    );
+  }
+
   #forward(event: WorkspaceEvent): void {
     switch (event.type) {
       case 'layout-change':
         this.#announceLayoutChange();
         break;
       case 'active-leaf-change':
+        this.#lastLeafKey = this.#activeLeafKey();
         this.trigger('active-leaf-change', this.#wrapOrNull(event.leaf));
         this.#checkFileOpen();
         break;
       case 'view-change':
+        this.#checkActiveLeaf();
         this.#checkFileOpen();
         break;
     }
@@ -984,6 +998,18 @@ export class Workspace extends Events {
     } finally {
       this.#announcingLayout = false;
     }
+  }
+
+  /**
+   * `active-leaf-change` kommt auch, wenn der aktive Tab eine andere Datei oder View bekommt. Plugins
+   * hören oft nur darauf: Git holt sich daran den Stand für die Änderungszeichen am Rand, Editing
+   * Toolbar setzt seine Leiste in die neue Ansicht.
+   */
+  #checkActiveLeaf(): void {
+    const key = this.#activeLeafKey();
+    if (key === this.#lastLeafKey) return;
+    this.#lastLeafKey = key;
+    this.trigger('active-leaf-change', this.activeLeaf);
   }
 
   #checkFileOpen(): void {
