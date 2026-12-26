@@ -289,6 +289,26 @@ describe('Interna für Plugins (Stufe 3)', () => {
     expect(awaited._loaded).toBe(true);
   });
 
+  it('ruft ein überschriebenes load() auch beim Warten auf onload() auf', async () => {
+    // Wie die Seitenleiste von Advanced Tables.
+    const calls: string[] = [];
+    class OwnLoad extends Component {
+      override load(): void {
+        super.load();
+        calls.push('gezeichnet');
+      }
+      override async onload(): Promise<void> {
+        calls.push('onload');
+        await Promise.resolve();
+        calls.push('fertig');
+      }
+    }
+    const view = new OwnLoad();
+    await loadComponentAsync(view);
+    expect(calls).toEqual(['onload', 'gezeichnet', 'fertig']);
+    expect(view._loaded).toBe(true);
+  });
+
   it('meldet am MetadataCache, dass der Index vollständig ist', async () => {
     const { app } = await setup();
     expect(app.metadataCache.initialized).toBe(true);
