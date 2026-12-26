@@ -141,6 +141,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="0.5"/><path d="M12 2.5V6"/><path d="M12 18v3.5"/><path d="M2.5 12H6"/><path d="M18 12h3.5"/>',
   database:
     '<path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0"/><path d="M4 6v12a8 3 0 0 0 16 0V6"/><path d="M4 12a8 3 0 0 0 16 0"/>',
+  diff:
+    '<path d="M12 4v10"/><path d="M7 9h10"/><path d="M7 19h10"/>',
   download:
     '<path d="M12 3v12"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
   ellipsis:
@@ -185,6 +187,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M8.5 12h7"/><path d="M12 12v6.5"/>',
   'file-up':
     '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18.5v-7"/><path d="M9 14.5l3-3 3 3"/>',
+  'file-x':
+    '<path d="M13 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M13 2v5a1 1 0 0 0 1 1h5"/><path d="M9.5 12.5l5 5"/><path d="M14.5 12.5l-5 5"/>',
   files:
     '<path d="M15 2.5h-5a2 2 0 0 0-2 2V16a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V8Z"/><path d="M15 2.5V7a1 1 0 0 0 1 1h4.5"/><path d="M4.5 7.5v12a2 2 0 0 0 2 2H15"/>',
   flag:
@@ -211,6 +215,12 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M4 18.5a9.2 9.2 0 1 1 16 0"/><path d="M12 14l4.2-4.8"/><circle cx="12" cy="14" r="0.5"/>',
   'git-branch':
     '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 8.5v7"/><path d="M18 8.5a7 7 0 0 1-7 7H8.5"/>',
+  'git-commit':
+    '<circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5"/><path d="M12 15.5V21"/>',
+  'git-merge':
+    '<circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="14" r="2.5"/><path d="M6 8v8"/><path d="M6 8c.6 4 3.8 6 9.5 6"/>',
+  'git-pull-request':
+    '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7"/><path d="M18 15.5V9.5A3.5 3.5 0 0 0 14.5 6H12"/><path d="M14.5 3.5 12 6l2.5 2.5"/>',
   globe:
     '<circle cx="12" cy="12" r="9.5"/><path d="M12 2.5c-2.6 2.6-4 6-4 9.5s1.4 6.9 4 9.5c2.6-2.6 4-6 4-9.5s-1.4-6.9-4-9.5Z"/><path d="M2.5 12h19"/>',
   graph:
@@ -415,6 +425,8 @@ export const ICON_SHAPES: Readonly<Record<string, string>> = {
     '<path d="M3 6h18"/><path d="M9 12h12"/><path d="M6 18h15"/>',
   'text-align-start':
     '<path d="M3 6h18"/><path d="M3 12h12"/><path d="M3 18h15"/>',
+  'text-cursor':
+    '<path d="M12 4v16"/><path d="M9 4h6"/><path d="M9 20h6"/>',
   'text-cursor-input':
     '<path d="M12 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h7"/><path d="M19.5 7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5"/><path d="M16 4.5v15"/><path d="M14 4.5h4"/><path d="M14 19.5h4"/>',
   'text-wrap':
@@ -488,6 +500,7 @@ export const ICON_ALIASES: Readonly<Record<string, string>> = {
   filter: 'funnel',
   'folder-closed': 'folder',
   gear: 'settings',
+  'go-to-file': 'file-output',
   grid: 'grid-3x3',
   'grid-3-x-3': 'grid-3x3',
   hashtag: 'hash',
