@@ -70,6 +70,8 @@ export interface RenderOptions {
 export interface SectionContext {
   readonly docId: string;
   readonly sourcePath: string;
+  /** Das Element um alle Abschnitte, für `PostProcessorContext.containerEl`. */
+  readonly containerEl: HTMLElement;
   readonly owner: RenderOwner;
   /** Zeilen eines Elements in der Notiz, für `getSectionInfo`. */
   readonly sectionInfo: (el: HTMLElement) => SectionInfo | null;
@@ -203,7 +205,13 @@ export class MarkdownRenderService {
         : null;
     };
     for (const entry of sections) {
-      await this.processSection(entry.el, { docId, sourcePath, owner, sectionInfo });
+      await this.processSection(entry.el, {
+        docId,
+        sourcePath,
+        containerEl: el,
+        owner,
+        sectionInfo,
+      });
       if (flat) {
         const nodes = [...entry.el.childNodes];
         blocks.set(entry.el, nodes);
@@ -237,6 +245,7 @@ export class MarkdownRenderService {
           docId: context.docId,
           sourcePath: context.sourcePath,
           frontmatter,
+          containerEl: context.containerEl,
           addChild: (child) => context.owner.addChild(child),
           getSectionInfo: (target) => context.sectionInfo(target),
         });
@@ -253,7 +262,13 @@ export class MarkdownRenderService {
   /** Nur Formeln und Einbettungen, ohne Post-Processor, etwa für eine Tabellenzelle im Editor. */
   async fillInline(el: HTMLElement, sourcePath: string, owner: RenderOwner): Promise<void> {
     await this.renderMathIn(el);
-    const context = { docId: createDocId(), sourcePath, owner, sectionInfo: () => null };
+    const context = {
+      docId: createDocId(),
+      sourcePath,
+      containerEl: el,
+      owner,
+      sectionInfo: () => null,
+    };
     for (const embed of embedsIn(el)) await this.fillEmbed(embed, context).catch(this.onError);
   }
 
@@ -515,6 +530,7 @@ export class MarkdownRenderService {
     const nested: SectionContext = {
       docId,
       sourcePath: file.path,
+      containerEl: preview,
       owner: context.owner,
       // Zeilen beziehen sich auf den Ausschnitt, nicht auf die eingebettete Notiz.
       sectionInfo: () => null,

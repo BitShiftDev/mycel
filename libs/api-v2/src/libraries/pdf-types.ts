@@ -45,6 +45,8 @@ export interface PdfPageProxy {
 export interface PdfDocumentProxy {
   readonly numPages: number;
   getPage(pageNumber: number): Promise<PdfPageProxy>;
+  /** Nur für Plugins; Mycel schließt über {@link PdfLoadingTask.destroy}. */
+  destroy?: () => Promise<void>;
 }
 
 export interface PdfLoadingTask {

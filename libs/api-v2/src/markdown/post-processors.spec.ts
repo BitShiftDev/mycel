@@ -10,6 +10,7 @@ const context: PostProcessorContext = {
   docId: 'doc',
   sourcePath: 'Notiz.md',
   frontmatter: null,
+  containerEl: document.createElement('div'),
   addChild: () => undefined,
   getSectionInfo: () => null,
 };

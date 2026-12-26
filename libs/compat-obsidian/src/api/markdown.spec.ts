@@ -55,6 +55,7 @@ function apiContext(addChild = vi.fn()): PostProcessorContext {
     docId: 'doc',
     sourcePath: 'Notiz.md',
     frontmatter: { art: 'test' },
+    containerEl: document.createElement('div'),
     addChild,
     getSectionInfo: () => ({ text: 'x', lineStart: 0, lineEnd: 0 }),
   };

@@ -37,6 +37,15 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   nur daran, dass der Testumgebung Internet, ein Zusatzprogramm oder eine Einrichtung fehlt.
 - Boards des Plugins Kanban öffnen als Board statt als Markdown-Notiz.
 - In Excalidraw öffnen sich der Exportdialog und die Einstellungen für Rahmen.
+- Excalidraw ist von Hand geprüft: Zeichnungen mit verlinkten Elementen lassen sich einbetten und
+  exportieren, ein Klick auf so ein Element öffnet die Notiz. Notizen und PDFs auf Karten füllen
+  ihren Rahmen, die Rückseite einer Zeichnung lässt sich als Karte einfügen und in eine Notiz
+  umwandeln, und der Export als Screenshot geht. Was noch fehlt, steht in
+  [docs/plugins.md](docs/plugins.md).
+- Ändert sich eine offene Zeichnung außerhalb von Mycel, etwa durch den Sync, entsteht keine unnötige
+  Konfliktkopie mehr.
+- Schaltest du ein Plugin ab, aktualisierst oder löschst du es, speichert Mycel vorher seine offenen
+  Dateien. Bei Excalidraw gingen sonst die letzten Striche verloren.
 
 ## [0.1.0] – 2026-12-23
 

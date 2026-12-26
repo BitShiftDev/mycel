@@ -8,6 +8,7 @@ import {
   type MetadataEvent,
 } from '@mycel/api-v2';
 import { Events } from '../api/events';
+import { BlockCache } from './block-cache';
 import { entryOf, wrapEntry, type TFile } from './files';
 import { isIgnoredPath } from './user-ignore';
 import type { Vault } from './vault';
@@ -25,6 +26,8 @@ export interface LinkSuggestion {
  * immer aktuell, auch wenn ein Plugin sie sich gemerkt hat.
  */
 export class MetadataCache extends Events {
+  /** Inoffiziell (Bauplan 6.2, Stufe 3), siehe {@link BlockCache}. */
+  readonly blockCache: BlockCache;
   readonly #index: MetadataIndex;
   readonly #vault: Vault;
   /** Ob `initialized` schon gemeldet ist oder der Index schon fertig war. */
@@ -34,6 +37,7 @@ export class MetadataCache extends Events {
     super();
     this.#index = index;
     this.#vault = vault;
+    this.blockCache = new BlockCache(vault);
     this.#announced = index.initialized;
     index.on((event) => this.#forward(event));
   }

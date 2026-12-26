@@ -14,6 +14,7 @@ interface NativeElectron {
   };
   readonly shell?: unknown;
   readonly clipboard?: unknown;
+  readonly nativeImage?: { createFromBuffer(png: Uint8Array): unknown };
 }
 
 type Methods = Record<string, (...args: unknown[]) => unknown>;
@@ -116,7 +117,18 @@ function createRemote(electron: NativeElectron): object {
       return reply.value;
     });
 
-  const webContents = sync('webContents');
+  const webContents: Methods = {
+    ...sync('webContents'),
+    // Excalidraw fotografiert damit die Zeichenfläche. Über IPC kommen nur die Bytes des Bildes.
+    capturePage: async (area) => {
+      const png = await ipc.invoke(REMOTE_CHANNELS.call, {
+        target: 'asyncWebContents',
+        method: 'capturePage',
+        args: area === undefined ? [] : [area],
+      });
+      return electron.nativeImage!.createFromBuffer(png as Uint8Array);
+    },
+  };
   const currentWindow: Methods & { webContents?: Methods } = withoutEvents(sync('window'));
   currentWindow.webContents = webContents;
   remoteWindows.add(currentWindow);

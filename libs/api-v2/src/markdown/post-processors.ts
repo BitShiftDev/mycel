@@ -30,6 +30,12 @@ export interface PostProcessorContext {
   /** Pfad der Notiz; Links im Abschnitt gelten relativ dazu. */
   readonly sourcePath: string;
   readonly frontmatter: Readonly<Record<string, unknown>> | null | undefined;
+  /**
+   * Das Element um alle Abschnitte dieser Darstellung: `.markdown-preview-view` der Leseansicht
+   * oder einer eingebetteten Notiz, sonst das Element, in das jemand rendert. Der Abschnitt selbst
+   * kann noch lose sein.
+   */
+  readonly containerEl: HTMLElement;
   /** Hängt ein Kind an den Abschnitt; es wird mit ihm entladen. */
   addChild(child: RenderChild): void;
   /** Zeilen des Abschnitts, zu dem `el` gehört; `null`, wenn die Ansicht es nicht weiß. */

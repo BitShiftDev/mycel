@@ -155,6 +155,51 @@ describe('TextFileView', () => {
     expect(await adapter.read(copy)).toBe('überschrieben');
   });
 
+  it('takes over changes on disk even if the view only returns the text of its last save', async () => {
+    const { adapter, open, writeOnDisk } = await setup();
+    const { view } = await open('Zwei.board');
+    // Wie Excalidraw: vor dem ersten Speichern leer, danach der zuletzt gespeicherte Text.
+    let prepared = '';
+    vi.spyOn(view, 'getViewData').mockImplementation(() => prepared);
+    await view.onLoadFile(view.file!);
+
+    await writeOnDisk('Zwei.board', 'X\nvon außen');
+    await vi.waitFor(() => expect(view.cards).toEqual(['X', 'von außen']));
+    await writeOnDisk('Zwei.board', 'X\nnochmal');
+    await vi.waitFor(() => expect(view.cards).toEqual(['X', 'nochmal']));
+
+    prepared = 'X\nnochmal\neigene';
+    await view.save();
+    expect(await adapter.read('Zwei.board')).toBe('X\nnochmal\neigene');
+    expect((await adapter.list('/')).files).toHaveLength(2);
+  });
+
+  it('does not hand changes on disk to a view that closed while reading them', async () => {
+    const { app, open, writeOnDisk } = await setup();
+    const { leaf, view } = await open('Plan.board');
+    const read = app.vault.read.bind(app.vault);
+    vi.spyOn(app.vault, 'read').mockImplementationOnce(async (file) => {
+      const text = await read(file);
+      leaf.detach();
+      await vi.waitFor(() => expect(view._loaded).toBe(false));
+      return text;
+    });
+    await writeOnDisk('Plan.board', 'von außen');
+    await vi.waitFor(() => expect(view._loaded).toBe(false));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(view.log).toEqual(['set clear']);
+  });
+
+  it('opens files of views that cannot return their text yet', async () => {
+    const { open } = await setup();
+    const { view } = await open('Plan.board');
+    vi.spyOn(view, 'getViewData').mockImplementationOnce(() => {
+      throw new Error('noch nicht aufgebaut');
+    });
+    await view.onLoadFile(view.file!);
+    expect(view.cards).toEqual(['A', 'B']);
+  });
+
   it('does not reload after its own save', async () => {
     const { adapter, open } = await setup();
     const { view } = await open('Plan.board');

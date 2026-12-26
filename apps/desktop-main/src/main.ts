@@ -280,6 +280,11 @@ function remoteTarget(call: { target: string }, sender: unknown): object | null 
       return window;
     case 'webContents':
       return contents;
+    case 'asyncWebContents':
+      return {
+        capturePage: async (area?: Electron.Rectangle) =>
+          (await contents.capturePage(area)).toPNG(),
+      };
     case 'app':
       return app;
     default: {

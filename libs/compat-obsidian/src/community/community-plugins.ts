@@ -24,6 +24,7 @@ import {
   type PreparedInstall,
 } from './plugin-install';
 import { PluginSources, type PluginSource } from './plugin-sources';
+import { savePluginViews } from './save-plugin-views';
 
 /**
  * Ob der Nutzer Community-Plugins für den geöffneten Vault erlaubt hat (Bauplan 6.4). Die Antwort
@@ -334,7 +335,7 @@ export class CommunityPlugins {
     return this.enqueue(async () => {
       this.options.trust.setTrusted(!restricted);
       if (restricted) {
-        this.unloadAll();
+        for (const id of this.runningIds()) await this.saveAndUnload(id);
         this.errors.clear();
       } else {
         await this.loadEnabled();
@@ -354,7 +355,7 @@ export class CommunityPlugins {
       if (enabled) {
         if (!this.restricted) await this.loadOne(id);
       } else {
-        this.unloadOne(id);
+        await this.saveAndUnload(id);
         this.errors.delete(id);
       }
     });
@@ -406,7 +407,7 @@ export class CommunityPlugins {
       const { vault } = workbenchOf(this.options.app);
       const { id } = plan.manifest;
       const dir = this.pluginDir(this.installed.get(id)?.folder ?? id);
-      this.unloadOne(id);
+      await this.saveAndUnload(id);
       // Code vor dem Manifest: Bricht das Schreiben ab, passt das alte Manifest eher zum Rest.
       await vault.write(`${dir}/main.js`, plan.files.main);
       if (plan.files.styles !== null) {
@@ -463,7 +464,7 @@ export class CommunityPlugins {
       const wasEnabled = this.enabled.includes(id);
       const source = this.sources.get(id);
 
-      this.unloadOne(id);
+      await this.saveAndUnload(id);
       await vault.trash(dir);
       if (wasEnabled) {
         this.enabled = this.enabled.filter((item) => item !== id);
@@ -681,6 +682,13 @@ export class CommunityPlugins {
     console.error(loadError, loadError.cause);
   }
 
+  /** Entlädt ein Plugin, nachdem seine offenen Dateien gesichert sind. */
+  private async saveAndUnload(id: string): Promise<void> {
+    const plugin = this.loader.getPlugin(id);
+    if (plugin) await savePluginViews(this.options.app, plugin);
+    this.unloadOne(id);
+  }
+
   private unloadOne(id: string): void {
     try {
       this.loader.unload(id);
@@ -689,8 +697,13 @@ export class CommunityPlugins {
     }
   }
 
+  /** Beim Schließen des Vaults sind alle Tabs schon zu und ihre Dateien gesichert. */
   private unloadAll(): void {
-    const ids = [...this.loader.loadedIds(), ...this.loader.loadingIds()];
-    for (const id of ids.reverse()) this.unloadOne(id);
+    for (const id of this.runningIds()) this.unloadOne(id);
+  }
+
+  /** Geladene und noch ladende Plugins, das zuletzt geladene zuerst. */
+  private runningIds(): string[] {
+    return [...this.loader.loadedIds(), ...this.loader.loadingIds()].reverse();
   }
 }

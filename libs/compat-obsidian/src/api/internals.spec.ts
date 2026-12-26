@@ -306,6 +306,13 @@ describe('Interna für Plugins (Stufe 3)', () => {
   });
 });
 
+it('nennt für eine Datei eine eigene Adresse, wie Excalidraw sie beim Export braucht', async () => {
+  const { app } = await setup();
+  const file = await app.vault.create('Zwei Wörter.md', '');
+  expect(new URL(app.getObsidianUrl(file)).searchParams.get('file')).toBe('Zwei Wörter.md');
+  expect(app.getObsidianUrl(file)).toMatch(/^mycel:\/\/open\?vault=/);
+});
+
 describe('Interna: System, Plattform und ausgeschlossene Dateien', () => {
   it('öffnet Dateien im Standardprogramm und Ordner im Dateimanager', async () => {
     const { app, workbench } = await setup();

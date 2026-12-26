@@ -68,6 +68,9 @@ export {
   type ThemeInfo,
   type ThemeManifest,
   type ThemeMode,
+  type Loc,
+  type Pos,
+  type SectionCache,
   type LayoutLeaf,
   type LayoutRootSide,
   type LayoutSplit,
@@ -464,6 +467,7 @@ export { PDF_EXTENSION, PDF_VIEW_TYPE, PdfView, type PdfViewOptions } from './pd
 export { parsePdfSubpath, pdfPageLink, type PdfTarget } from './pdf/pdf-subpath';
 export type { PdfZoom } from './pdf/pdf-layout';
 export type { PdfViewer } from './pdf/pdf-viewer';
+export { embeddedPdfViewer } from './pdf/embedded-pdf-viewer';
 export type {
   PdfDocumentProxy,
   PdfJsApi,

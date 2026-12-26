@@ -12,6 +12,7 @@ import {
   confirmCommunityPlugins,
   LOAD_WAIT_MS,
   Notice,
+  openFileUrls,
   setHttpTransport,
   type CommunityPluginsDiagnostics,
   type HttpTransport,
@@ -190,6 +191,7 @@ export function startCommunityPlugins(
     ...(info.resourceBase === undefined ? {} : { resourceBase: info.resourceBase }),
     secrets,
   });
+  disposables.add(openFileUrls(app, workbench.document));
   const trust = new StoredPluginTrust(options.storage, info.root);
   const releases = ipcReleaseSource(options.nativeRequire);
   const plugins = new CommunityPlugins({

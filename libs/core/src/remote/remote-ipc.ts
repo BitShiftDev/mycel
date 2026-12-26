@@ -10,7 +10,7 @@ import { t } from '@mycel/i18n';
 export const REMOTE_CHANNELS = {
   /** `sendSync`: Die meisten Aufrufe erwarten sofort eine Antwort. */
   sync: 'mycel:remote:sync',
-  /** `invoke`: Dialoge, die den Renderer nicht anhalten. */
+  /** `invoke`: Dialoge und Bildschirmfotos, die den Renderer nicht anhalten. */
   call: 'mycel:remote:call',
 } as const;
 
@@ -41,13 +41,22 @@ export const REMOTE_METHODS = {
     'toggleDevTools',
     'isDevToolsOpened',
     'showDefinitionForSelection',
+    'getZoomFactor',
+    'setZoomFactor',
   ],
   app: ['getName', 'getPath', 'getLocale', 'getAppPath'],
   dialog: ['showOpenDialogSync', 'showSaveDialogSync', 'showMessageBoxSync'],
   asyncDialog: ['showOpenDialog', 'showSaveDialog', 'showMessageBox'],
+  /** Der Main-Prozess antwortet mit den Bytes eines PNG; ein `NativeImage` geht nicht über IPC. */
+  asyncWebContents: ['capturePage'],
 } as const;
 
 export type RemoteTarget = keyof typeof REMOTE_METHODS;
+
+/** Ob die Aufrufe eines Ziels über {@link REMOTE_CHANNELS.call} laufen statt synchron. */
+export function isAsyncRemoteTarget(target: RemoteTarget): boolean {
+  return target === 'asyncDialog' || target === 'asyncWebContents';
+}
 
 export interface RemoteCall {
   readonly target: RemoteTarget;

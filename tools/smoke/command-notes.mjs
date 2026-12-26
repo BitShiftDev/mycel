@@ -352,9 +352,6 @@ export const COMMAND_NOTES = {
         ...IN_DRAWING,
         elements: ['form0001'],
         beside: 'Seite.pdf',
-        exempt:
-          'Lücke in Mycel: Der PDF-Ansicht fehlt `viewer.child.pdfViewer.page`, an der Excalidraw ' +
-          'die zuletzt gezeigte Seite abliest.',
       },
       {
         commands: ['convert-text2MD'],
@@ -433,9 +430,6 @@ export const COMMAND_NOTES = {
         source: '`a?.node?.child`, dessen `file` die Zeichnung selbst ist',
         ...IN_EMBEDS,
         elements: ['einbett2'],
-        exempt:
-          'Lücke in Mycel: Der eingebetteten Karte fehlen `child.file`, `child.subpath` und ' +
-          '`child.lastSavedData`, an denen Excalidraw die Rückseite der Zeichnung erkennt.',
       },
       {
         commands: ['insert-active-pdfpage'],

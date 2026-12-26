@@ -1,11 +1,13 @@
 import {
   FileExplorerView as FileExplorerRuntime,
   MarkdownView as MarkdownRuntime,
+  PdfView as PdfRuntime,
   type WorkspaceView,
 } from '@mycel/api-v2';
 import { FileExplorerView } from './file-explorer-view';
 import { InternalView } from './internal-view-base';
 import { MarkdownView } from './markdown-view';
+import { PdfView } from './pdf-view';
 import type { View } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
@@ -14,8 +16,8 @@ export { InternalView };
 const internalViews = new WeakMap<WorkspaceView, View>();
 
 /**
- * Je View von API v2 immer dieselbe Hülle, damit Vergleiche mit `===` halten. Editor und
- * Dateibaum bekommen eigene Hüllen, alle anderen eigenen Views ein {@link InternalView}.
+ * Je View von API v2 immer dieselbe Hülle, damit Vergleiche mit `===` halten. Editor,
+ * Dateibaum und PDF bekommen eigene Hüllen, alle anderen eigenen Views ein {@link InternalView}.
  */
 export function internalViewOf(leaf: WorkspaceLeaf, view: WorkspaceView): View {
   let wrapper = internalViews.get(view);
@@ -29,6 +31,7 @@ export function internalViewOf(leaf: WorkspaceLeaf, view: WorkspaceView): View {
 function createWrapper(leaf: WorkspaceLeaf, view: WorkspaceView): View {
   if (view instanceof MarkdownRuntime) return new MarkdownView(leaf, view);
   if (view instanceof FileExplorerRuntime) return new FileExplorerView(leaf, view);
+  if (view instanceof PdfRuntime) return new PdfView(leaf, view);
   return new InternalView(leaf, view);
 }
 
