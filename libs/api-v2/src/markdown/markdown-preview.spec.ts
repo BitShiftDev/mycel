@@ -38,6 +38,11 @@ describe('MarkdownPreview', () => {
     expect(sectionEls(preview).map((el) => el.className)).toEqual(['el-h1', 'el-p']);
   });
 
+  it('kennzeichnet den Kopf wie Plugins ihn suchen, um eigene Karten darunter zu setzen', async () => {
+    const { preview } = await setup();
+    expect(preview.sizerEl.querySelector('.mod-header.mod-ui')).toBe(preview.headerEl);
+  });
+
   it('behält unveränderte Abschnitte samt Kindern und rendert nur neue', async () => {
     const { preview, postProcessors } = await setup();
     const processed: string[] = [];

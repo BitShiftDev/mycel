@@ -4,6 +4,48 @@
  * Datei zeichnet Chromium sie in seinem Stil. Alle Regeln haben Spezifität 0, damit jede Regel eines
  * Plugins oder Themes gewinnt, außer im Editor am Ende. Farben nur über Rollen (Bauplan 7, „Farbrollen“).
  */
+
+/*
+ * Plugins rechnen Rahmen und Innenabstand in die Breite ein; sonst ragt der Chat von Copilot aus der
+ * Seitenleiste. Die letzte Zeile meint, was Plugins direkt an die Seite hängen, etwa ihre Auswahllisten,
+ * und lässt aus, was dort von Mycel stammt.
+ */
+:where(
+  .mycel-plugin-ui,
+  .mycel-plugin-ui *,
+  [class^='block-language-'],
+  [class^='block-language-'] *,
+  body
+    > :not(
+      my-root,
+      .drawio-stage,
+      .app-container,
+      .modal-container,
+      .menu,
+      .notice-container,
+      .popover,
+      .suggestion-container,
+      .tooltip,
+      [class*='mycel-']
+    ),
+  body
+    > :not(
+      my-root,
+      .drawio-stage,
+      .app-container,
+      .modal-container,
+      .menu,
+      .notice-container,
+      .popover,
+      .suggestion-container,
+      .tooltip,
+      [class*='mycel-']
+    )
+    *
+) {
+  box-sizing: border-box;
+}
+
 :where(.mycel-plugin-ui, [class^='block-language-'])
   :where(
     textarea,
@@ -58,6 +100,11 @@
   font-family: inherit;
   font-size: var(--font-ui-small);
   cursor: pointer;
+}
+
+/* Ohne eigene Regel nimmt Chromium für jeden Knopf Arial, auch in Auswahllisten außerhalb der View. */
+:where(button, input, select, textarea) {
+  font-family: inherit;
 }
 
 :where(.mycel-plugin-ui, [class^='block-language-'])
@@ -167,8 +214,11 @@
 }
 
 /* Editoren in Dialogen und Ansichten, etwa eine neue Karte in Kanban, sind so hoch wie ihr Text. */
-:is(.modal, .mycel-plugin-ui) .markdown-source-view .cm-content {
+:is(.modal, .mycel-plugin-ui) .markdown-source-view :is(.cm-sizer, .cm-content) {
   max-width: none;
+}
+
+:is(.modal, .mycel-plugin-ui) .markdown-source-view .cm-content {
   padding: 4px;
 }
 
@@ -177,7 +227,11 @@
  * Fläche direkt neben der Textspalte; CodeMirrors Grau am Fensterrand wäre weit weg vom Text. Der
  * Platz davor gehört dazu: Git rückt seine Zeichen um 1rem nach links hinaus.
  */
-.markdown-source-view .cm-scroller:has(> .cm-gutters) {
+.markdown-source-view .cm-sizer:has(> .cm-contentContainer > .cm-gutters) {
+  max-width: none;
+}
+
+.markdown-source-view .cm-contentContainer:has(> .cm-gutters) {
   justify-content: center;
 }
 

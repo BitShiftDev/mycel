@@ -115,6 +115,12 @@ export class HoverPopover implements HoverParent, PopoverHandle {
         if (this.currentState === 'waiting') this.hide();
         else this.scheduleHide();
       });
+      // Zeichnet ein Plugin das Ziel neu oder wechselt die Notiz, kommt dafür nie ein `mouseleave`.
+      this.listen(document, 'mousemove', () => {
+        if (!this.onTarget || targetEl.isConnected) return;
+        this.onTarget = false;
+        this.scheduleHide();
+      });
     }
     this.listen(document, 'pointerdown', (event) => {
       if (!this.containsTarget(event.target as Node | null)) this.hide();
@@ -186,6 +192,10 @@ export class HoverPopover implements HoverParent, PopoverHandle {
   private show(): void {
     this.showTimer = null;
     if (this.currentState !== 'waiting') return;
+    if (this.targetEl && !this.targetEl.isConnected) {
+      this.hide();
+      return;
+    }
     this.currentState = 'shown';
     this.document.body.append(this.hoverEl);
     this.reposition();

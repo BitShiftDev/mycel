@@ -89,6 +89,12 @@ const type = (input: HTMLInputElement, value: string) => {
 };
 
 describe('deklarative Einstellungen', () => {
+  it('kennzeichnet den Tab als Oberfläche eines Plugins, damit dessen eigene Klassen gewinnen', async () => {
+    const { show } = await setup();
+    const tab = show(() => []);
+    expect(tab.containerEl.matches('.vertical-tab-content.mycel-plugin-ui')).toBe(true);
+  });
+
   it('zeigt die Werte aus plugin.settings und speichert Änderungen sofort', async () => {
     const { plugin, save, show } = await setup({ ordner: 'Vorlagen', an: false });
     const tab = show(() => [

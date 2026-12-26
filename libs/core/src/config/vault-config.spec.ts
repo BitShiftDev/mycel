@@ -149,6 +149,30 @@ describe('VaultConfig', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('behält, was sich während des Lesens der Datei in Mycel ändert', async () => {
+    const { adapter, config } = await loaded({
+      '.mycel/appearance.json': JSON.stringify({ cssTheme: 'Mond' }),
+      '.mycel/templates.json': JSON.stringify({ folder: 'Alt' }),
+    });
+
+    // Das Lesen liefert den alten Stand erst, nachdem der Nutzer weitergemacht hat.
+    const read = adapter.read.bind(adapter);
+    vi.spyOn(adapter, 'read').mockImplementation(async (path) => {
+      const text = await read(path);
+      if (path === '.mycel/appearance.json') await config.updateAppearance({ cssTheme: 'Sonne' });
+      if (path === '.mycel/templates.json')
+        await config.updatePluginOptions('templates', { folder: 'Neu' });
+      return text;
+    });
+    await config.handleChanges([
+      { type: 'update', path: '.mycel/appearance.json' },
+      { type: 'update', path: '.mycel/templates.json' },
+    ]);
+
+    expect(config.appearance.cssTheme).toBe('Sonne');
+    expect(config.pluginOptions('templates')).toEqual({ folder: 'Neu' });
+  });
+
   it('knows which paths are configuration files', () => {
     const config = new VaultConfig(new MemoryVaultAdapter(), { configDir: 'cfg/' });
 

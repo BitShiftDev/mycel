@@ -124,6 +124,14 @@ describe('Tooltips', () => {
     expect(tooltip()?.textContent).toBe('Dateibaum');
   });
 
+  it('zeigt nichts, wo Plugins --no-tooltip setzen', () => {
+    const el = button('Nachricht');
+    el.style.setProperty('--no-tooltip', 'true');
+    hover(el);
+    vi.advanceTimersByTime(TOOLTIP_DELAY);
+    expect(tooltip()).toBeNull();
+  });
+
   it('ignoriert leere Labels', () => {
     hover(button('  '));
     vi.advanceTimersByTime(TOOLTIP_DELAY);

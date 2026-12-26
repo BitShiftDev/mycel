@@ -389,7 +389,8 @@
     "idea": "Kreis mit Fragezeichen",
     "aliases": [
       "help-circle",
-      "help"
+      "help",
+      "badge-help"
     ]
   },
   "triangle-alert": {
@@ -1046,7 +1047,8 @@
     "meaning": "Auswahlrahmen",
     "idea": "abgerundetes Quadrat aus Ecken und kurzen Strichen",
     "aliases": [
-      "box-select"
+      "box-select",
+      "text-select"
     ]
   },
   "eye-off": {
@@ -1371,7 +1373,10 @@
     "wave": 4,
     "group": "Kalender",
     "meaning": "Termin erledigt",
-    "idea": "Kalenderblatt mit Haken"
+    "idea": "Kalenderblatt mit Haken",
+    "aliases": [
+      "calendar-with-checkmark"
+    ]
   },
   "calendar-x": {
     "wave": 4,
@@ -1407,7 +1412,10 @@
     "wave": 5,
     "group": "Status",
     "meaning": "Markieren, Priorität",
-    "idea": "Mast mit eingekerbter Fahne"
+    "idea": "Mast mit eingekerbter Fahne",
+    "aliases": [
+      "flag-triangle-right"
+    ]
   },
   "fold-vertical": {
     "wave": 5,
@@ -1588,5 +1596,203 @@
     "group": "Bearbeiten",
     "meaning": "Schreibmarke",
     "idea": "senkrechter Strich mit Querstrichen oben und unten"
+  },
+  "bot": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "KI-Assistent",
+    "idea": "Kopf mit Antenne, Ohren und zwei Augen"
+  },
+  "brain": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Nachdenken einer KI",
+    "idea": "zwei Hirnhälften mit je zwei Windungen, getrennt durch eine Furche"
+  },
+  "user": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Person",
+    "idea": "Kopf über Schultern",
+    "aliases": [
+      "user-round"
+    ]
+  },
+  "message-circle-more": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Gespräch, laufende Antwort",
+    "idea": "runde Sprechblase mit drei Punkten"
+  },
+  "message-square-plus": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Neues Gespräch",
+    "idea": "Sprechblase mit Plus"
+  },
+  "shield-alert": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Freigabe nötig",
+    "idea": "Schild mit Ausrufezeichen"
+  },
+  "shield-x": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Abgelehnt, gesperrt",
+    "idea": "Schild mit Kreuz"
+  },
+  "circle-slash": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Keins, ausgeschaltet",
+    "idea": "Kreis mit Schrägstrich"
+  },
+  "circle-dot": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Ausgewählt, in Arbeit",
+    "idea": "Kreis mit Punkt in der Mitte"
+  },
+  "panel-bottom-open": {
+    "wave": 9,
+    "group": "Arbeitsbereich",
+    "meaning": "Untere Leiste ausklappen",
+    "idea": "Fenster mit Leiste unten, Pfeilspitze nach oben"
+  },
+  "columns-3": {
+    "wave": 9,
+    "group": "Arbeitsbereich",
+    "meaning": "Drei Spalten, Board",
+    "idea": "Fenster mit zwei senkrechten Teilern"
+  },
+  "git-fork": {
+    "wave": 9,
+    "group": "Navigation",
+    "meaning": "Verzweigen, ab hier neu",
+    "idea": "zwei Knoten oben, die in einen unten münden"
+  },
+  "git-branch-plus": {
+    "wave": 9,
+    "group": "Navigation",
+    "meaning": "Zweig oder Unterpunkt anlegen",
+    "idea": "Strang mit zwei Knoten, daneben ein Plus"
+  },
+  "git-branch-minus": {
+    "wave": 9,
+    "group": "Navigation",
+    "meaning": "Zweig oder Unterpunkt lösen",
+    "idea": "Strang mit zwei Knoten, daneben ein Minus"
+  },
+  "infinity": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Ohne Grenze",
+    "idea": "liegende Acht"
+  },
+  "folder-minus": {
+    "wave": 9,
+    "group": "Dateien",
+    "meaning": "Ordner entfernen",
+    "idea": "Ordner mit Minus"
+  },
+  "file-question": {
+    "wave": 9,
+    "group": "Dateien",
+    "meaning": "Datei nicht gefunden",
+    "idea": "Blatt mit Fragezeichen",
+    "aliases": [
+      "file-question-mark"
+    ]
+  },
+  "file-diff": {
+    "wave": 9,
+    "group": "Dateien",
+    "meaning": "Änderungen an einer Datei",
+    "idea": "Blatt mit Plus über Minus"
+  },
+  "ungroup": {
+    "wave": 9,
+    "group": "Bearbeiten",
+    "meaning": "Gruppe auflösen",
+    "idea": "zwei getrennte Kästen, schräg versetzt"
+  },
+  "at-sign": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Erwähnung, Kontext",
+    "idea": "at-Zeichen"
+  },
+  "activity": {
+    "wave": 9,
+    "group": "Status",
+    "meaning": "Verlauf, Auslastung",
+    "idea": "Pulslinie mit einem Ausschlag nach oben und unten"
+  },
+  "briefcase": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Projekt, Arbeit",
+    "idea": "Aktentasche mit Griff"
+  },
+  "wand": {
+    "wave": 9,
+    "group": "Bearbeiten",
+    "meaning": "Automatisch ausfüllen",
+    "idea": "Zauberstab schräg nach oben, drei Funken an der Spitze",
+    "aliases": [
+      "wand-2"
+    ]
+  },
+  "list-collapse": {
+    "wave": 9,
+    "group": "Bearbeiten",
+    "meaning": "Liste einklappen",
+    "idea": "drei Zeilen, links zwei Pfeilspitzen, die sich treffen"
+  },
+  "fold-horizontal": {
+    "wave": 9,
+    "group": "Bearbeiten",
+    "meaning": "Waagerecht zusammenklappen",
+    "idea": "senkrechte Linie, von beiden Seiten zeigen Pfeilspitzen darauf"
+  },
+  "chevrons-left": {
+    "wave": 9,
+    "group": "Navigation",
+    "meaning": "Ganz zurück",
+    "idea": "zwei Winkel nach links"
+  },
+  "archive-restore": {
+    "wave": 9,
+    "group": "Dateien",
+    "meaning": "Aus dem Archiv holen",
+    "idea": "Archivkiste, Pfeil nach oben heraus"
+  },
+  "library": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Bibliothek, Projekte",
+    "idea": "zwei stehende Bücher und ein angelehntes",
+    "aliases": [
+      "library-big"
+    ]
+  },
+  "rotate-cw": {
+    "wave": 9,
+    "group": "Bearbeiten",
+    "meaning": "Erneut ausführen",
+    "idea": "Kreisbogen im Uhrzeigersinn mit Pfeilspitze"
+  },
+  "waypoints": {
+    "wave": 9,
+    "group": "Navigation",
+    "meaning": "Verwandte Notizen, Wegpunkte",
+    "idea": "drei verbundene Knoten im Dreieck"
+  },
+  "message-square-dot": {
+    "wave": 9,
+    "group": "Inhalt",
+    "meaning": "Gespräch mit Neuigkeit",
+    "idea": "Sprechblase, oben rechts ein Punkt statt der Ecke"
   }
 }

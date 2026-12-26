@@ -402,8 +402,11 @@ input[type='search']::-webkit-search-cancel-button {
   outline-offset: 2px;
 }
 
-/* Knöpfe und Eingabefelder in Dialogen und Einstellungen. */
-.modal button,
+/*
+ * Knöpfe und Eingabefelder in Dialogen und Einstellungen. Knöpfe in Dialogen von Plugins gestaltet
+ * plugin-ui.css, damit schon eine einzelne Klasse des Plugins gewinnt.
+ */
+.modal button:not(:where(.mycel-plugin-ui *)),
 .setting-item-control button {
   padding: 6px 14px;
   border: 1px solid var(--background-modifier-border);
@@ -427,7 +430,7 @@ input[type='search']::-webkit-search-cancel-button {
   flex: none;
 }
 
-.modal button:hover,
+.modal button:not(:where(.mycel-plugin-ui *)):hover,
 .setting-item-control button:hover {
   background: var(--interactive-hover);
 }

@@ -2,7 +2,7 @@ import { t } from '@mycel/i18n';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
 import { loadComponentAsync } from '../api/component';
-import { Plugin, type PluginManifest } from '../api/plugin';
+import { holdViews, Plugin, releaseViews, type PluginManifest } from '../api/plugin';
 import { COMPAT_API_VERSION, compareVersions } from '../api/version';
 import { createElement } from '../dom/create-element';
 import { installLegacyCodeMirror } from '../api/legacy-codemirror';
@@ -176,9 +176,11 @@ export class PluginLoader {
 
     const entry = { plugin, styleEl };
     this.loading.set(manifest.id, entry);
+    holdViews(plugin);
     onOnloadStart?.();
     try {
       await loadComponentAsync(plugin);
+      releaseViews(plugin);
     } catch (error) {
       if (this.loading.get(manifest.id) !== entry) throw new PluginLoadCancelledError(manifest.id);
       this.loading.delete(manifest.id);
@@ -194,6 +196,15 @@ export class PluginLoader {
 
     this.loaded.set(manifest.id, entry);
     return plugin;
+  }
+
+  /**
+   * Lässt offene Tabs nicht länger auf ein `onload()` warten, das noch läuft: Sie bekommen die
+   * Views, die das Plugin bisher angemeldet hat.
+   */
+  releaseViews(id: string): void {
+    const entry = this.loading.get(id);
+    if (entry) releaseViews(entry.plugin);
   }
 
   /**

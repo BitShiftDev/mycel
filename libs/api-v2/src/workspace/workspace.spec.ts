@@ -236,6 +236,42 @@ describe('Workspace', () => {
     expect(leaf.view?.getState()).toEqual({});
   });
 
+  it('mounts waiting tabs of a silent type only after it is announced', async () => {
+    const layout = WorkspaceLayout.create();
+    const [model] = layout.leaves();
+    layout.setViewState(model!, { type: 'kalender' });
+    const { workspace, views } = setup(layout);
+    await workspace.whenIdle();
+    const waiting = workspace.getLeafById(model!.id)!;
+    const create = vi.fn(
+      (target: WorkspaceLeaf) =>
+        new (class extends BaseView {
+          getViewType = () => 'kalender';
+          getDisplayText = () => 'Kalender';
+        })(target),
+    );
+
+    const registration = views.register('kalender', create, true);
+    const opened = workspace.getLeaf('tab');
+    await opened.setViewState({ type: 'kalender' });
+    await workspace.whenIdle();
+    expect(waiting.view).toBeInstanceOf(MissingView);
+    const openedView = opened.view;
+    expect(openedView?.getDisplayText()).toBe('Kalender');
+
+    views.announce('kalender');
+    await workspace.whenIdle();
+    expect(waiting.view?.getDisplayText()).toBe('Kalender');
+    expect(opened.view).toBe(openedView);
+    expect(create).toHaveBeenCalledTimes(2);
+
+    registration.dispose();
+    await workspace.whenIdle();
+    views.announce('kalender');
+    await workspace.whenIdle();
+    expect(waiting.view).toBeInstanceOf(MissingView);
+  });
+
   it('creates dock views only once', async () => {
     const { workspace, views } = setup();
     views.register('explorer', (leaf) => {

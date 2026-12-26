@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mycelIconEntries } from './index';
 
@@ -24,6 +26,13 @@ describe('mycelIconEntries', () => {
         /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="24"[^>]*><(path|line|circle|rect|polyline) /,
       );
       expect(source, name).toMatch(/<\/svg>$/);
+    }
+  });
+
+  it('gives back the shapes of the SVG files', () => {
+    for (const name of ['trash', 'circle-help', 'git-branch', 'list-todo']) {
+      const file = readFileSync(join(process.cwd(), `libs/icons/svg/${name}.svg`), 'utf8');
+      expect(entries.get(name)).toBe(file.trim());
     }
   });
 });

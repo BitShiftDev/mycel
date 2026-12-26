@@ -769,9 +769,12 @@ export class Workspace {
 
   /** Ein View-Typ hat sich an- oder abgemeldet: betroffene Tabs neu öffnen, Zustand behalten. */
   private remountType(type: string): void {
+    const registered = this.views.get(type) !== null;
     for (const leaf of this.openLeaves()) {
-      const { model } = leaf;
+      const { model, view } = leaf;
       if (model.view.type !== type) continue;
+      // Ein Plugin kann seine View schon geöffnet haben, bevor der Typ als angemeldet gilt.
+      if (registered && view?.getViewType() === type && !(view instanceof MissingView)) continue;
       model.view = leaf.getViewState();
       void this.mount(leaf, model.view, true).catch(this.onError);
     }

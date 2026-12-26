@@ -32,6 +32,21 @@ describe('Properties', () => {
     expect(properties.canChangeType('Tags')).toBe(false);
   });
 
+  it('richtet sich bei Datum mit und ohne Uhrzeit nach dem Wert, außer der Typ ist festgelegt', async () => {
+    const { properties } = await setup({
+      'a.md': '---\nscheduled: 2026-12-26\n---\n',
+      'b.md': '---\nscheduled: 2026-12-26\n---\n',
+      'c.md': '---\nscheduled: 2026-12-27T15:00\n---\n',
+    });
+
+    expect(properties.typeOf('scheduled')).toBe('date');
+    expect(properties.typeOf('scheduled', '2026-12-27T15:00')).toBe('datetime');
+    expect(properties.typeOf('scheduled', 'bald')).toBe('date');
+
+    await properties.setType('scheduled', 'date');
+    expect(properties.typeOf('scheduled', '2026-12-27T15:00')).toBe('date');
+  });
+
   it('meldet geänderte Typen und folgt dem Index', async () => {
     const { vault, properties } = await setup({ 'a.md': 'Text' });
     const listener = vi.fn();

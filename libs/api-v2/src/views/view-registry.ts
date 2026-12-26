@@ -13,16 +13,26 @@ export class ViewRegistry {
   private readonly changes = new Emitter<string>();
   private readonly extensionChanges = new Emitter<void>();
 
-  /** Meldet einen View-Typ an; `dispose()` meldet ihn ab. */
-  register(type: string, factory: ViewFactory): Disposable {
+  /**
+   * Meldet einen View-Typ an; `dispose()` meldet ihn ab.
+   *
+   * Mit `silent` öffnen Tabs, die schon auf den Typ warten, erst nach {@link announce}. Neue Tabs
+   * bekommen die View sofort.
+   */
+  register(type: string, factory: ViewFactory, silent = false): Disposable {
     if (this.factories.has(type)) throw new Error(t('errors.viewTypeExists', { type }));
     this.factories.set(type, factory);
-    this.changes.emit(type);
+    if (!silent) this.changes.emit(type);
     return toDisposable(() => {
       if (this.factories.get(type) !== factory) return;
       this.factories.delete(type);
       this.changes.emit(type);
     });
+  }
+
+  /** Meldet einen still angemeldeten Typ nach; ist er wieder abgemeldet, passiert nichts. */
+  announce(type: string): void {
+    if (this.factories.has(type)) this.changes.emit(type);
   }
 
   get(type: string): ViewFactory | null {

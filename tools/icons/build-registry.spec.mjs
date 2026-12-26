@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildRegistrySource, OUTPUT_FILE, readIconSet } from './build-registry.mjs';
+import { buildRegistrySource, OUTPUT_FILE, packShapes, readIconSet } from './build-registry.mjs';
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M2 2h20"/></svg>';
 
@@ -17,7 +17,7 @@ describe('buildRegistrySource', () => {
     expect(source).toContain(
       `export const ICON_SVG_OPEN =\n  '<svg xmlns="http://www.w3.org/2000/svg">';`,
     );
-    expect(source).toContain(`  x:\n    '<path d="M2 2h20"/>',`);
+    expect(source).toContain(`  x:\n    'M2 2h20',`);
     expect(source).toContain("  cross: 'x',");
   });
 
@@ -52,6 +52,12 @@ describe('buildRegistrySource', () => {
     ).toThrow(/Icon "b" hat ein anderes <svg>-Element als "a"/);
     expect(() => buildRegistrySource({ a: {} }, new Map([['a', '<path/>']]))).toThrow(
       /kein einzelnes <svg>-Element/,
+    );
+  });
+
+  it('keeps only the data of paths and separates the shapes', () => {
+    expect(packShapes('<path d="M6 7l5 5"/><circle cx="6" cy="6" r="2"/><path d="M6 8v7"/>')).toBe(
+      'M6 7l5 5|<circle cx="6" cy="6" r="2"/>|M6 8v7',
     );
   });
 

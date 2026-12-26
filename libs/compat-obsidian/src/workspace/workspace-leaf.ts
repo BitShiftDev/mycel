@@ -163,8 +163,21 @@ export class WorkspaceLeaf extends WorkspaceItem {
     // Manche Views schließen ihren Tab schon beim Setzen des Zustands wieder (Copilot).
     if (viewState.active && this.#leaf.workspace.isOpen(this.#leaf)) {
       this.#owner.setActiveLeaf(this);
+      this.#revealAfterInput();
     }
     if (eState && this.#leaf.workspace.isOpen(this.#leaf)) this.setEphemeralState(eState);
+  }
+
+  /**
+   * Klappt die Seitenleiste auf, wenn der Nutzer den Tab gerade verlangt hat. Copilot ruft nach dem
+   * Klick auf sein Symbol kein `revealLeaf`; der Chat bliebe sonst unsichtbar. Beim Start gibt es
+   * keine Eingabe, dann bleibt die Leiste zu.
+   */
+  #revealAfterInput(): void {
+    const { workspace, model, containerEl } = this.#leaf;
+    if (!containerEl.ownerDocument.defaultView?.navigator.userActivation?.isActive) return;
+    const side = workspace.layout.sideOf(model);
+    if (side === 'left' || side === 'right') workspace.revealLeaf(this.#leaf);
   }
 
   /** Öffnet eine Datei in diesem Tab mit der View, die für ihre Endung registriert ist. */

@@ -16,6 +16,10 @@ Handgriffe aus seiner Anleitung in der laufenden App aus und halten das Ergebnis
 | [Tasks](#tasks)                     | 8.8.0   | läuft                   | 2026-12-26 |
 | [Git](#git)                         | 2.45.0  | läuft                   | 2026-12-26 |
 | [Advanced Tables](#advanced-tables) | 0.23.2  | läuft mit Einschränkung | 2026-12-26 |
+| [Copilot](#copilot)                 | 4.2.0   | läuft                   | 2026-12-26 |
+| [Calendar](#calendar)               | 2.0.0   | läuft                   | 2026-12-26 |
+| [Claudian](#claudian)               | 2.3.64  | läuft                   | 2026-12-26 |
+| [TaskNotes](#tasknotes)             | 5.2.0   | läuft mit Einschränkung | 2026-12-26 |
 
 ## Excalidraw
 
@@ -131,3 +135,98 @@ Geprüft unter Linux in der neuen Oberfläche.
 
 **Das fehlt in Mycel:** Das Plugin belegt Tab und Enter nur im Quelltextmodus, und den hat Mycel nicht.
 In der Live Preview bearbeitest du Tabellen stattdessen direkt in ihren Zellen.
+
+## Copilot
+
+Geprüft unter Linux in der neuen Oberfläche. Statt eines echten Modells antwortete ein nachgebauter
+Dienst auf demselben Gerät, für den Agent-Chat zusammen mit dem echten Programm `claude`.
+
+| Handgriff                                                                                    | Ergebnis |
+| -------------------------------------------------------------------------------------------- | -------- |
+| Anbieter mit eigenem Schlüssel eintragen und testen, Modell wählen                           | geht     |
+| Im Quick Chat fragen, eine Notiz mit `[[` mitgeben, Links in der Antwort öffnen              | geht     |
+| Chat als Notiz speichern                                                                     | geht     |
+| Quick Ask im Editor, die Auswahl durch die Antwort ersetzen                                  | geht     |
+| Eigenen Befehl anlegen und über das Rechtsklickmenü ausführen                                | geht     |
+| Markierten Text in den Chat übernehmen                                                       | geht     |
+| Agent-Chat mit Claude Code: anmelden, fragen, das Schreiben einer Datei erlauben             | geht     |
+| Änderung des Agents als Vergleich ansehen, von Änderung zu Änderung springen, im Chat suchen | geht     |
+
+**Gut zu wissen:**
+
+- Die Befehle zum Springen zwischen Änderungen starten nur im offenen Vergleich, die Suche nur im
+  Agent-Chat.
+- Eigene Befehle brauchen ein gewähltes Modell, entweder am Befehl oder als Standard unter „Commands“.
+- In einer sehr schmalen Seitenleiste schneidet das Plugin die Leiste unter dem Eingabefeld ab.
+
+**Noch offen:** Antworten echter Anbieter, Copilot Plus, Miyo und die Agents OpenCode und Codex. Sie
+brauchen einen eigenen Zugang oder einen Download.
+
+## Calendar
+
+Geprüft unter Linux in der neuen Oberfläche.
+
+| Handgriff                                                          | Ergebnis |
+| ------------------------------------------------------------------ | -------- |
+| Tag anklicken: vorhandene Notiz öffnen oder nach Rückfrage anlegen | geht     |
+| Mit Strg+Klick in einer geteilten Ansicht öffnen                   | geht     |
+| Punkte für Umfang und offene Aufgaben                              | geht     |
+| Wochennummern zeigen und Wochennotiz anlegen                       | geht     |
+| Monat wechseln und zu heute zurückkehren                           | geht     |
+| Vorschau beim Überfahren mit Strg, Rechtsklickmenü                 | geht     |
+| Einstellungen ändern, sie gelten auch nach einem Neustart          | geht     |
+
+**Gut zu wissen:** Der Befehl zum Öffnen der Ansicht erscheint nur, solange der Kalender in keiner
+Seitenleiste steht.
+
+**Das liegt nicht an Mycel:** „Reveal active note“ bleibt ohne Wirkung, weil das Plugin den gezeigten
+Monat dabei nicht umstellt.
+
+## Claudian
+
+Geprüft unter Linux in der neuen Oberfläche, mit dem echten Programm `claude` und einem nachgebauten
+Dienst auf demselben Gerät.
+
+| Handgriff                                                                | Ergebnis |
+| ------------------------------------------------------------------------ | -------- |
+| Im Chat fragen, eine Notiz mit `@` mitgeben, Links in der Antwort öffnen | geht     |
+| Schreiben einer Datei erlauben                                           | geht     |
+| Tabs anlegen, umbenennen, schließen und wieder öffnen                    | geht     |
+| Frühere Sitzung aus dem Verlauf öffnen                                   | geht     |
+| Text im Editor bearbeiten lassen, den Vergleich ansehen und annehmen     | geht     |
+| Zen-Modus: weiterschreiben, während die Seitenleiste zu ist              | geht     |
+
+**Gut zu wissen:**
+
+- Claudian braucht Claude Code auf demselben Gerät. Fehlt es oder ist es nicht angemeldet, steht im
+  Chat nur „Claude Code process exited with code 1“.
+- „Reopen closed tab“ öffnet nur Tabs, in denen schon etwas stand. Der Befehl für den Verlauf im
+  Zen-Modus startet nur, solange der Zen-Modus zu sehen ist.
+
+**Noch offen:** Antworten mit eigener Anmeldung und die anderen Anbieter, etwa Codex.
+
+## TaskNotes
+
+Geprüft unter Linux in der neuen Oberfläche.
+
+| Handgriff                                                                       | Ergebnis                              |
+| ------------------------------------------------------------------------------- | ------------------------------------- |
+| Aufgabe im Dialog anlegen, Datum, Kontext und Tag aus dem Text übernehmen       | geht                                  |
+| Aufgabe bearbeiten, Status weiterschalten                                       | geht                                  |
+| Kästchen in einer Notiz in eine Aufgabe umwandeln, sie erscheint dort als Karte | geht                                  |
+| Zeit erfassen, Pomodoro-Timer                                                   | geht                                  |
+| Karte der Aufgabe in ihrer eigenen Notiz                                        | geht                                  |
+| Aufgabenliste, Kanban, Kalender, Agenda und Beziehungen öffnen                  | als Tabelle, nicht in eigener Ansicht |
+
+**Das fehlt in Mycel:**
+
+- Aufgabenliste, Kanban, Kalender, Agenda und Beziehungen sind eigene Ansichten für Bases. Die nimmt
+  Mycel noch nicht an und zeigt die Aufgaben stattdessen als Tabelle. Das gehört zum Punkt „Bases“ in
+  der [Roadmap](../ROADMAP.md).
+- In der Live Preview steht die Karte der Aufgabe über den Eigenschaften oder unter dem Text. In der
+  Leseansicht steht sie richtig unter den Eigenschaften.
+
+**Gut zu wissen:** Das Plugin versteht Angaben wie „tomorrow at 9am“ zuerst nur auf Englisch. Die
+Sprache dafür steht in seinen Einstellungen unter „Aufgabenerstellung“.
+
+**Noch offen:** Der Abgleich mit Google Kalender braucht einen eigenen Zugang.

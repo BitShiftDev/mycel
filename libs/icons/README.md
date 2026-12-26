@@ -85,3 +85,4 @@ einen Browser nach.
 | 6 | Eingang der neuen Oberfläche: `inbox`; Griff an Tabellenspalten: `grip-horizontal`; Sortieren im Tabellenmenü: `arrow-down-narrow-wide`, `arrow-down-wide-narrow` | 4 |
 | 7 | Formatierungsleiste: `strikethrough` | 1 |
 | 8 | Plugins, dritte Runde (Handgriffe in Git und Templater): `git-commit`, `git-merge`, `git-pull-request`, `diff`, `file-x`, `text-cursor` | 6 |
+| 9 | Plugins, vierte Runde (Handgriffe in Copilot, Claudian und TaskNotes): Namen für Gespräche und Freigaben (`bot`, `brain`, `message-circle-more`, `shield-alert` …), Zweige (`git-fork`, `git-branch-plus` …) und Listen (`columns-3`, `list-collapse` …); Aliase für `calendar-with-checkmark`, `flag-triangle-right`, `badge-help`, `text-select` | 31 |

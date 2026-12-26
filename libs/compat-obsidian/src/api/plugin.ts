@@ -79,6 +79,28 @@ const pluginCodeBlocks = new WeakMap<Plugin, Map<string, Disposable>>();
 /** Angemeldete View-Typen je Plugin, für die Diagnose (Bauplan 10, Schritt 2). */
 const pluginViewTypes = new WeakMap<Plugin, Set<string>>();
 
+/** View-Typen von Plugins, deren `onload()` noch läuft; siehe {@link holdViews}. */
+const heldViews = new WeakMap<Plugin, string[]>();
+
+/**
+ * Hält wiederhergestellte Tabs zurück, während `onload()` läuft, auch wenn das Plugin ihren
+ * View-Typ schon angemeldet hat. Obsidian stellt das Layout erst nach den Plugins her; Calendar
+ * verlässt sich darauf und überschriebe sonst seine Einstellungen mit den Vorgaben, weil seine
+ * View vor `loadData()` öffnet. Was das Plugin selbst öffnet, bekommt seine View sofort.
+ *
+ * {@link releaseViews} gibt die Tabs frei.
+ */
+export function holdViews(plugin: Plugin): void {
+  heldViews.set(plugin, []);
+}
+
+/** Öffnet die Views in den Tabs, die {@link holdViews} zurückgehalten hat. */
+export function releaseViews(plugin: Plugin): void {
+  const types = heldViews.get(plugin) ?? [];
+  heldViews.delete(plugin);
+  for (const type of types) workbenchOf(plugin.app).views.announce(type);
+}
+
 /** Was ein geladenes Plugin gerade angemeldet hat; Grundlage für Smoke-Test und Fehlerbericht. */
 export interface PluginRegistrations {
   /** Befehls-IDs mit Plugin-Präfix, wie sie die Befehlspalette kennt. */
@@ -201,13 +223,22 @@ export abstract class Plugin extends Component {
   /**
    * Meldet einen View-Typ an (Bauplan 6.2, Stufe 1). Der Workspace erzeugt die View, sobald ein
    * Tab diesen Typ zeigt; beim Entladen des Plugins öffnen solche Tabs wieder als fehlende View.
+   *
+   * Tabs, die schon vor dem Plugin offen waren, bekommen ihre View erst nach `onload()`, siehe
+   * {@link holdViews}.
    */
   registerView(type: string, viewCreator: ViewCreator): void {
     const workbench = workbenchOf(this.app);
-    const registration = workbench.views.register(type, (leaf) => {
-      const view = viewCreator(this.app.workspace.wrapLeaf(leaf));
-      return new PluginViewHost(view, leaf, workbench.keymap);
-    });
+    const held = heldViews.get(this);
+    const registration = workbench.views.register(
+      type,
+      (leaf) => {
+        const view = viewCreator(this.app.workspace.wrapLeaf(leaf));
+        return new PluginViewHost(view, leaf, workbench.keymap);
+      },
+      held !== undefined,
+    );
+    held?.push(type);
     const types = pluginViewTypes.get(this) ?? new Set<string>();
     pluginViewTypes.set(this, types);
     types.add(type);

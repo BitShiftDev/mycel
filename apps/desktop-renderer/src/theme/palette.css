@@ -27,6 +27,7 @@ body.theme-light {
 
   --mono-0: #ffffff;
   --mono-100: #000000;
+  --mono-rgb-100: 0, 0, 0;
 
   --accent-h: 36;
   --accent-s: 45%;
@@ -61,6 +62,7 @@ body.theme-dark {
 
   --mono-0: #000000;
   --mono-100: #ffffff;
+  --mono-rgb-100: 255, 255, 255;
 
   /* Schatten sind auch im Dunkeln dunkel; aus der hellen Schrift gemischt leuchteten sie. */
   --mycel-shadow-color: #000000;

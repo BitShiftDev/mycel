@@ -1,5 +1,7 @@
 import {
+  FILE_PROPERTY_NAMES,
   parseBaseDefinition,
+  parsePropertyReference,
   runBaseQuery,
   type BaseDefinition,
   type BaseResult,
@@ -14,7 +16,7 @@ import { t } from '@mycel/i18n';
 import type { HoverParent } from '../hover/hover-links';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import { showNotice } from '../notice/notice';
-import { cellText, groupKey, renderTable } from './base-table';
+import { cellText, groupKey, namesFile, renderTable } from './base-table';
 
 export interface BaseViewerOptions {
   readonly parentEl: HTMLElement;
@@ -30,6 +32,8 @@ export interface BaseViewerOptions {
   readonly hoverParent?: HoverParent | undefined;
 }
 
+/** Die einzige Ansichtsart, die Mycel selbst zeichnet. */
+const TABLE_VIEW = 'table';
 /** Zeilen, die auf einmal gezeichnet werden; mehr auf Knopfdruck. */
 const ROW_PAGE = 200;
 /** Änderungen im Vault werden gesammelt, etwa während der Index läuft. */
@@ -39,6 +43,20 @@ const SAVE_DELAY_MS = 800;
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Spalten der Ansicht. Eine fremde Ansichtsart, etwa die Aufgabenliste von TaskNotes, steht als
+ * Tabelle da: Sie zeigt den Namen der Notiz von sich aus und führt ihn deshalb nicht als Spalte,
+ * und sie kennt eigene Felder unter `file.`, die in jeder Zeile einen Fehler ergäben.
+ */
+function columnsOf(view: BaseViewDefinition): readonly string[] {
+  if (view.type === TABLE_VIEW) return view.order;
+  const known = view.order.filter((column) => {
+    const { type, name } = parsePropertyReference(column);
+    return type !== 'file' || FILE_PROPERTY_NAMES.includes(name);
+  });
+  return known.some(namesFile) ? known : ['file.name', ...known];
 }
 
 function readDefinition(text: string): BaseDefinition {
@@ -189,7 +207,7 @@ export class BaseViewer {
       try {
         this.result = runBaseQuery({
           base: this.definition,
-          view: { ...view, sort: this.sortOf(view) },
+          view: { ...view, order: columnsOf(view), sort: this.sortOf(view) },
           env,
           thisFile: this.options.thisFile(),
           files: env.vault.files(),
@@ -431,7 +449,7 @@ export class BaseViewer {
       messages.push([t('bases.broken', { reason: this.broken, hint }), 'mod-error']);
     } else {
       if (this.indexing) messages.push([t('bases.indexing'), 'mod-info']);
-      if (view && view.type !== 'table') {
+      if (view && view.type !== TABLE_VIEW) {
         messages.push([t('bases.unknownView', { type: view.type }), 'mod-info']);
       }
       for (const problem of this.result?.problems ?? []) messages.push([problem, 'mod-warning']);

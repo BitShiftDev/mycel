@@ -1,6 +1,7 @@
 import moment from 'moment';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyMomentLocale } from './moment-locale';
+import { MemoryStorage } from './memory-storage.testing';
+import { applyMomentLocale, publishLanguage } from './moment-locale';
 
 function documentWithLang(lang: string): Document {
   const doc = document.implementation.createHTMLDocument('');
@@ -24,5 +25,16 @@ describe('applyMomentLocale', () => {
     expect(applyMomentLocale(documentWithLang(''))).toBe('en');
     expect(applyMomentLocale(documentWithLang('xx'))).toBe('en');
     expect(moment('2026-12-21').format('dddd')).toBe('Monday');
+  });
+});
+
+describe('publishLanguage', () => {
+  it('keeps the language where older plugins look for it', () => {
+    const storage = new MemoryStorage();
+    publishLanguage(documentWithLang('de'), storage);
+    expect(storage.getItem('language')).toBe('de');
+
+    publishLanguage(documentWithLang('en'), storage);
+    expect(storage.getItem('language')).toBeNull();
   });
 });
