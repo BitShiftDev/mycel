@@ -298,10 +298,52 @@ export class TableController {
 
   /** Stelle des Cursors einer Zelle im Dokument, siehe {@link CellField}. */
   private caretPosition(input: HTMLTextAreaElement): number | null {
-    const { selectionStart, selectionEnd, value } = input;
-    const cell = selectionStart === selectionEnd ? this.cellRangeOf(input) : null;
+    const selection = this.selectionIn(input);
+    return selection && selection.anchor === selection.head ? selection.head : null;
+  }
+
+  private selectionIn(input: HTMLTextAreaElement): { anchor: number; head: number } | null {
+    const cell = this.cellRangeOf(input);
+    if (!cell) return null;
     // Leerraum am Ende steht im Feld, aber noch nicht im Text.
-    return cell && Math.min(cell.from + toCellText(value.slice(0, selectionStart)).length, cell.to);
+    const at = (index: number) =>
+      Math.min(cell.from + toCellText(input.value.slice(0, index)).length, cell.to);
+    const [from, to] = [at(input.selectionStart), at(input.selectionEnd)];
+    const isBackward = input.selectionDirection === 'backward';
+    return { anchor: isBackward ? to : from, head: isBackward ? from : to };
+  }
+
+  /** Setzt den Cursor in die Zelle zu einer Stelle im Dokument; `false` neben den Zellen. */
+  placeCursor(anchor: number, head: number): boolean {
+    const table = this.range();
+    const { state } = this.view;
+    if (!table || Math.min(anchor, head) < table.from || Math.max(anchor, head) > table.to) {
+      return false;
+    }
+    const line = state.doc.lineAt(head).number - state.doc.lineAt(table.from).number;
+    // Unter der Kopfzeile steht die Trennzeile.
+    if (line === 1) return false;
+    const row = line === 0 ? 0 : line - 1;
+    for (let column = columnCount(this.model) - 1; column >= 0; column--) {
+      const cell = cellRange(state, table, row, column);
+      // Zellen reichen bis zum Strich davor; die erste nimmt auch, was links von ihr steht.
+      if (!cell || (column > 0 && head < cell.from && !this.isPadding(head, cell.from))) continue;
+      const at = (pos: number) =>
+        toInputText(state.sliceDoc(cell.from, Math.min(Math.max(pos, cell.from), cell.to))).length;
+      this.focusCell(row, column);
+      const [start, end] = [at(anchor), at(head)];
+      this.focusedInput()?.setSelectionRange(
+        Math.min(start, end),
+        Math.max(start, end),
+        end < start ? 'backward' : 'forward',
+      );
+      return true;
+    }
+    return false;
+  }
+
+  private isPadding(from: number, to: number): boolean {
+    return this.view.state.sliceDoc(from, to).trim() === '';
   }
 
   destroy(): void {
@@ -501,6 +543,7 @@ export class TableController {
       setCellField(this.view, {
         input,
         position: () => this.caretPosition(input),
+        selection: () => this.selectionIn(input),
         resume: () => this.resumeCell(input, row, column),
       });
       if (!this.table?.style.tableLayout) this.holdColumns();
