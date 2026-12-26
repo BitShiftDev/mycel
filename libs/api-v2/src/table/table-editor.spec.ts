@@ -5,6 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { mycelMarkdownLanguage, setSpellcheck, spellcheck } from '@mycel/markdown';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cellFieldOf, lastCellFieldOf, placeInCell } from '../editor/cell-field';
 import { IconRegistry } from '../icons/icon-registry';
 import { insertTable, tableEditor } from './table-editor';
 
@@ -1319,5 +1320,34 @@ describe('Rechtschreibung in den Zellen', () => {
 
     setSpellcheck(view, true);
     expect(input(view, 1, 0).spellcheck).toBe(true);
+  });
+});
+
+describe('Cursor einer Zelle für andere', () => {
+  it('nennt die Stelle der Zelle auch, wenn der Fokus auf einem Knopf liegt', () => {
+    const view = open();
+    const field = enter(view, 1, 1);
+    const at = view.state.doc.toString().indexOf('Wien');
+    field.setSelectionRange(1, 3);
+    const button = document.body.appendChild(document.createElement('button'));
+    button.focus();
+    expect(cellFieldOf(view)).toBeNull();
+    expect(lastCellFieldOf(view)?.selection()).toEqual({ anchor: at + 1, head: at + 3 });
+
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(lastCellFieldOf(view)).toBeNull();
+  });
+
+  it('setzt den Cursor in die Zelle zu einer Stelle, wenn man zuletzt in einer schrieb', () => {
+    const view = open();
+    const at = view.state.doc.toString().indexOf('Ada');
+    expect(placeInCell(view, at, at)).toBe(false);
+
+    enter(view, 1, 1);
+    expect(placeInCell(view, at + 2, at + 2)).toBe(true);
+    expect(document.activeElement).toBe(input(view, 1, 0));
+    expect(input(view, 1, 0).selectionStart).toBe(2);
+    // Außerhalb der Tabelle gilt der Cursor des Editors.
+    expect(placeInCell(view, 0, 0)).toBe(false);
   });
 });

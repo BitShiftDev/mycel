@@ -152,6 +152,8 @@ export {
   type ActiveEditorOptions,
   type EditorRange,
 } from './editor/active-editor';
+export { insertInCell } from './editor-tools/edit-cell';
+export { cellFieldOf, lastCellFieldOf, placeInCell } from './editor/cell-field';
 export { markdownEditingExtensions } from './editor/editing-extensions';
 export {
   EditorContextMenu,

@@ -52,6 +52,22 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Konfliktkopie mehr.
 - Schaltest du ein Plugin ab, aktualisierst oder löschst du es, speichert Mycel vorher seine offenen
   Dateien. Bei Excalidraw gingen sonst die letzten Striche verloren.
+- Templater, Dataview, Tasks, Git und Advanced Tables sind von Hand geprüft. Die ersten vier laufen
+  ganz, Advanced Tables bis auf das Ausrichten beim Tippen. Die Ergebnisse stehen in
+  [docs/plugins.md](docs/plugins.md).
+- Codeblöcke von Plugins, etwa Abfragen von Dataview und Tasks, zeigen ihr Ergebnis schon in der Live
+  Preview statt nur in der Leseansicht. Zum Quelltext führt der Knopf über der rechten Ecke. Auch
+  Abfragen von Dataview in der Zeile gehen dort.
+- Hakst du in der Live Preview eine Aufgabe ab, ergänzt Tasks das Erledigt-Datum und die nächste
+  Wiederholung.
+- Knöpfe von Plugins wirken in der Tabellenzelle, in der du gerade schreibst, und der Cursor kehrt
+  danach dorthin zurück. Advanced Tables lässt sich so aus der Seitenleiste bedienen.
+- Git zeigt seine Änderungszeichen direkt neben dem Text und merkt, wenn du im selben Tab eine andere
+  Notiz öffnest.
+- Dialoge und Ansichten von Plugins sehen aus wie der Rest von Mycel: Eingabefelder, Knöpfe und
+  Listen folgen dem Farbschema, und fehlende Symbole sind ergänzt. Das Feld für eine neue Karte in
+  Kanban ist nur noch so hoch wie sein Text.
+- Der Titel des gewählten Tabs bleibt in schmalen Seitenleisten sichtbar.
 
 ## [0.1.0] – 2026-12-23
 

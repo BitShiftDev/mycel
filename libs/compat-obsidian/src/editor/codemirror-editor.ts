@@ -25,7 +25,13 @@ import {
   type Text,
 } from '@codemirror/state';
 import { EditorView, type Command } from '@codemirror/view';
-import { clickableTokenAt } from '@mycel/api-v2';
+import {
+  cellFieldOf,
+  clickableTokenAt,
+  insertInCell,
+  lastCellFieldOf,
+  placeInCell,
+} from '@mycel/api-v2';
 import {
   Editor,
   ordered,
@@ -103,6 +109,9 @@ export interface EditorViewSource {
  * {@link Editor} auf CodeMirror 6. Zeilen und Zeichen werden auf Offsets umgerechnet und dabei
  * auf das Dokument begrenzt, damit Positionen hinter dem Ende nicht werfen.
  *
+ * Steht der Cursor in einer Tabellenzelle, die in Mycel ein eigenes Eingabefeld ist, gilt seine
+ * Stelle im Quelltext der Tabelle. So sortiert Advanced Tables die Tabelle, in der man schreibt.
+ *
  * `cm` ist inoffiziell, aber von 15 der Top-100-Plugins genutzt (Bauplan 6.2, Stufe 3); es ist
  * die eine `EditorView` des Editors aus den geteilten CodeMirror-Modulen.
  */
@@ -175,7 +184,7 @@ export class CodeMirrorEditor extends Editor {
   /** Text aller Auswahlbereiche, durch Zeilenumbrüche getrennt. */
   getSelection(): string {
     const { state } = this.cm;
-    return state.selection.ranges
+    return this.#selection.ranges
       .filter((range) => !range.empty)
       .map((range) => state.sliceDoc(range.from, range.to))
       .join('\n');
@@ -188,6 +197,11 @@ export class CodeMirrorEditor extends Editor {
 
   /** Ersetzt jede Auswahl; der Cursor steht danach hinter dem eingefügten Text. */
   replaceSelection(replacement: string, origin?: string): void {
+    const cell = lastCellFieldOf(this.cm)?.input;
+    if (cell && !cell.readOnly) {
+      insertInCell(cell, replacement);
+      return;
+    }
     this.cm.dispatch(this.cm.state.replaceSelection(replacement), {
       userEvent: origin ?? 'input',
       scrollIntoView: true,
@@ -208,7 +222,7 @@ export class CodeMirrorEditor extends Editor {
   }
 
   getCursor(side: 'from' | 'to' | 'head' | 'anchor' = 'head'): EditorPosition {
-    const range = this.cm.state.selection.main;
+    const range = this.#selection.main;
     const offset =
       side === 'from'
         ? range.from
@@ -221,17 +235,19 @@ export class CodeMirrorEditor extends Editor {
   }
 
   listSelections(): EditorSelection[] {
-    return this.cm.state.selection.ranges.map((range) => ({
+    return this.#selection.ranges.map((range) => ({
       anchor: this.offsetToPos(range.anchor),
       head: this.offsetToPos(range.head),
     }));
   }
 
   setSelection(anchor: EditorPosition, head?: EditorPosition): void {
-    this.cm.dispatch({
-      selection: { anchor: this.posToOffset(anchor), head: this.posToOffset(head ?? anchor) },
-      userEvent: 'select',
-    });
+    const selection = {
+      anchor: this.posToOffset(anchor),
+      head: this.posToOffset(head ?? anchor),
+    };
+    if (placeInCell(this.cm, selection.anchor, selection.head)) return;
+    this.cm.dispatch({ selection, userEvent: 'select' });
   }
 
   setSelections(ranges: EditorSelectionOrCaret[], main?: number): void {
@@ -249,7 +265,7 @@ export class CodeMirrorEditor extends Editor {
   }
 
   focus(): void {
-    this.cm.focus();
+    if (!lastCellFieldOf(this.cm)?.resume()) this.cm.focus();
   }
 
   blur(): void {
@@ -257,7 +273,7 @@ export class CodeMirrorEditor extends Editor {
   }
 
   hasFocus(): boolean {
-    return this.cm.hasFocus;
+    return this.cm.hasFocus || cellFieldOf(this.cm) !== null;
   }
 
   getScrollInfo(): EditorScrollInfo {
@@ -399,6 +415,12 @@ export class CodeMirrorEditor extends Editor {
     const clamped = Math.min(Math.max(Math.trunc(offset) || 0, 0), doc.length);
     const line = doc.lineAt(clamped);
     return { line: line.number - 1, ch: clamped - line.from };
+  }
+
+  /** Die Auswahl im Editor oder in der Tabellenzelle, in der man zuletzt schrieb. */
+  get #selection(): Selection {
+    const cell = lastCellFieldOf(this.cm)?.selection();
+    return cell ? Selection.single(cell.anchor, cell.head) : this.cm.state.selection;
   }
 
   get #doc(): Text {

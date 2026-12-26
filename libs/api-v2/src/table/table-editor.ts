@@ -23,7 +23,7 @@ import {
 import { t } from '@mycel/i18n';
 import { isSpellcheckEnabled } from '@mycel/markdown';
 import { isProseAt } from '../editor-tools/is-prose';
-import { cellFieldOf } from '../editor/cell-field';
+import { cellFieldOf, forgetCellField, setCellPlacer } from '../editor/cell-field';
 import { refreshesEmbeds } from '../editor/embed-preview';
 import { ownBlock } from '../editor/own-block';
 import { enterText } from '../editor/text-start';
@@ -294,8 +294,23 @@ function enterTable(view: EditorView, direction: 'up' | 'down' | 'left' | 'right
  */
 const cellSync = ViewPlugin.fromClass(
   class {
+    constructor(private readonly view: EditorView) {
+      setCellPlacer(view, (anchor, head) =>
+        [...view.dom.querySelectorAll<HTMLElement>('.cm-table-widget')].some((dom) =>
+          controllers.get(dom)?.placeCursor(anchor, head),
+        ),
+      );
+    }
+
+    destroy(): void {
+      setCellPlacer(this.view, null);
+      forgetCellField(this.view);
+    }
+
     update(update: ViewUpdate): void {
       for (const tr of update.transactions) {
+        // Wer den Cursor in den Text setzt, meint nicht mehr die Zelle von vorher.
+        if (tr.selection && !cellFieldOf(update.view)) forgetCellField(update.view);
         const caret = tr.annotation(cellCaret);
         const input = caret === undefined ? null : cellFieldOf(update.view)?.input;
         const dom = input?.closest<HTMLElement>('.cm-table-widget');
@@ -311,6 +326,13 @@ const cellSync = ViewPlugin.fromClass(
         if (isRefreshed) controller?.retryMissingEmbeds();
       }
     }
+  },
+  {
+    eventHandlers: {
+      focus: (event, view) => {
+        if (event.target === view.contentDOM) forgetCellField(view);
+      },
+    },
   },
 );
 

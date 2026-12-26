@@ -4,6 +4,7 @@ import { notifyWindowMigrated } from '../dom/dom-extensions';
 import type { TFile } from '../vault/files';
 import { saveNoteCardsIn } from './note-card-editor';
 import { reloadTextFileView, TextFileView } from './text-file-view';
+import { PLUGIN_UI_CLASS } from '../ui/plugin-ui';
 import { FileView, View, type ViewStateResult } from './view';
 import type { WorkspaceLeaf } from './workspace-leaf';
 
@@ -37,6 +38,7 @@ export class PluginViewHost implements WorkspaceView {
     this.#keymap = keymap;
     pluginViews.set(this, view);
     hosts.set(view, this);
+    view.containerEl.classList.add(PLUGIN_UI_CLASS);
   }
 
   get containerEl(): HTMLElement {

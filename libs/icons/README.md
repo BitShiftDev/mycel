@@ -84,3 +84,4 @@ einen Browser nach.
 | 5 | Plugins, zweite Runde: Namen, die im Tiefentest der 100 meistgeladenen Plugins fehlten und dort Fehler oder leere Knöpfe verursachten (`blocks`, `gauge`, `timer`, `bold` …), dazu weitere häufig angefragte Aliase | 22 |
 | 6 | Eingang der neuen Oberfläche: `inbox`; Griff an Tabellenspalten: `grip-horizontal`; Sortieren im Tabellenmenü: `arrow-down-narrow-wide`, `arrow-down-wide-narrow` | 4 |
 | 7 | Formatierungsleiste: `strikethrough` | 1 |
+| 8 | Plugins, dritte Runde (Handgriffe in Git und Templater): `git-commit`, `git-merge`, `git-pull-request`, `diff`, `file-x`, `text-cursor` | 6 |

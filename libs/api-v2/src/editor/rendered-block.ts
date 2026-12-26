@@ -62,6 +62,7 @@ export class RenderedBlockWidget extends WidgetType {
     void this.context.renderer
       .render(this.source, wrapper, this.sourcePath, owner, {
         hoverParent: this.context.hoverParent,
+        origin: () => originOf(view, wrapper, this.source),
       })
       .catch((error: unknown) => console.error('Block nicht darstellbar:', error))
       // Die Höhe steht erst nach dem Rendern fest; ohne neue Messung stimmen Klickpositionen
@@ -86,6 +87,27 @@ export class RenderedBlockWidget extends WidgetType {
       }
     }
   }
+}
+
+/**
+ * Die Notiz im Editor und die Zeile, in der der Block gerade beginnt. Erst auf Nachfrage bestimmt:
+ * Bei Änderungen weiter oben bleibt das DOM des Blocks stehen, seine Zeile nicht. Steht der
+ * Quelltext nicht an dieser Stelle, gibt es keine Antwort statt einer falschen.
+ */
+function originOf(
+  view: EditorView,
+  wrapper: HTMLElement,
+  source: string,
+): { text: string; line: number } | null {
+  if (!view.contentDOM.contains(wrapper)) return null;
+  const { doc } = view.state;
+  const pos = view.posAtDOM(wrapper);
+  // Beim Bearbeiten steht eine Einbettung unter ihrem Quelltext statt an seiner Stelle.
+  for (const from of [pos, pos - source.length]) {
+    if (from < 0 || doc.sliceString(from, from + source.length) !== source) continue;
+    return { text: doc.toString(), line: doc.lineAt(from).number - 1 };
+  }
+  return null;
 }
 
 export function touchesSelection(state: EditorState, from: number, to: number): boolean {

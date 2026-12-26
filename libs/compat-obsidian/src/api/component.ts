@@ -9,6 +9,8 @@ interface ComponentState {
   loaded: boolean;
   children: Component[];
   resources: DisposableGroup;
+  /** Was `onload()` zurückgab, wenn `load()` es aufrief; bei einem `Plugin` ein Promise. */
+  onload?: unknown;
 }
 
 const states = new WeakMap<Component, ComponentState>();
@@ -113,7 +115,7 @@ export class Component {
     const state = stateOf(this);
     if (state.loaded) return;
     setLoaded(this, true);
-    this.onload();
+    state.onload = this.onload() as unknown;
     for (const child of [...state.children]) child.load();
   }
 
@@ -189,10 +191,17 @@ export function isComponentLoaded(component: Component): boolean {
  *
  * Wird die Komponente entladen, während `onload()` noch läuft, gibt das Ende von `onload()` auch
  * das frei, was danach noch angemeldet wurde.
+ *
+ * Ein überschriebenes `load()` läuft wie in Obsidian mit. Die Seitenleiste von Advanced Tables
+ * zeichnet sich erst dort, nach `super.load()`.
  */
 export async function loadComponentAsync(component: Component): Promise<void> {
   const state = stateOf(component);
   if (state.loaded) return;
+  if (component.load !== Component.prototype.load) {
+    await loadOverridden(component, state);
+    return;
+  }
   setLoaded(component, true);
   try {
     await (component.onload() as unknown);
@@ -206,4 +215,16 @@ export async function loadComponentAsync(component: Component): Promise<void> {
     return;
   }
   for (const child of [...state.children]) child.load();
+}
+
+async function loadOverridden(component: Component, state: ComponentState): Promise<void> {
+  try {
+    component.load();
+    await state.onload;
+  } catch (error) {
+    if (state.loaded) component.unload();
+    else release(state);
+    throw error;
+  }
+  if (!state.loaded) release(state);
 }

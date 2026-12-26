@@ -78,11 +78,33 @@ export class TabGroup {
   constructor() {
     // Die Einfügemarke sitzt an den Köpfen, die Angular nicht selbst zeichnet.
     effect(() => this.markDropPosition(this.dropIndex(), this.leafIds()));
+    effect((onCleanup) => this.keepHeaderVisible(this.group().current, onCleanup));
     // Im Capture-Schritt, damit Views wie der Editor einen gezogenen Tab nicht als Text ablegen.
     afterNextRender(() => {
       this.listenForContentDrops();
       this.reportWidth();
     });
+  }
+
+  /**
+   * Rollt den Kopf des sichtbaren Tabs ganz ins Bild, etwa wenn ein Plugin seine Ansicht in einer
+   * vollen Seitenleiste öffnet; auch später, denn den Titel bekommt er erst mit der View. Von Hand
+   * gerechnet: `scrollIntoView` bewegte auch die Fläche darum.
+   */
+  private keepHeaderVisible(id: string | null, onCleanup: (cleanup: () => void) => void): void {
+    const header = id ? this.session.workspace()?.getLeafById(id)?.tabHeader.el : null;
+    const view = header?.ownerDocument.defaultView;
+    if (!header || !view?.ResizeObserver) return;
+    const list = this.headerList().nativeElement;
+    const observer = new view.ResizeObserver(() => {
+      if (!list.contains(header)) return;
+      const outer = list.getBoundingClientRect();
+      const inner = header.getBoundingClientRect();
+      if (inner.right > outer.right) list.scrollLeft += inner.right - outer.right;
+      else if (inner.left < outer.left) list.scrollLeft -= outer.left - inner.left;
+    });
+    observer.observe(header);
+    onCleanup(() => observer.disconnect());
   }
 
   /** Ein Klick irgendwo auf den Kopf zeigt den Tab, der Schließen-Knopf schließt ihn. */

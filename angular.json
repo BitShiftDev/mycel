@@ -163,6 +163,21 @@
                 "inject": false
               },
               {
+                "input": "apps/desktop-renderer/src/theme/foundations.css",
+                "bundleName": "on-demand",
+                "inject": false
+              },
+              {
+                "input": "apps/desktop-renderer/src/plugin-ui.css",
+                "bundleName": "on-demand",
+                "inject": false
+              },
+              {
+                "input": "apps/desktop-renderer/src/format-toolbar-settings.css",
+                "bundleName": "on-demand",
+                "inject": false
+              },
+              {
                 "input": "apps/desktop-renderer/src/on-demand.css",
                 "bundleName": "on-demand",
                 "inject": false

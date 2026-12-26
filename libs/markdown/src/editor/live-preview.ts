@@ -59,7 +59,7 @@ class TaskCheckbox extends WidgetType {
     return input;
   }
 
-  /** Klicks erreichen den `mousedown`-Handler des Plugins, der den Text umschaltet. */
+  /** Klicks erreichen die Handler des Plugins, die den Text umschalten. */
   override ignoreEvent(): boolean {
     return false;
   }
@@ -395,6 +395,29 @@ function toggleTask(view: EditorView, target: HTMLElement): boolean {
   return true;
 }
 
+/**
+ * Schaltet nach einem Klick um, wenn ihn niemand für sich beansprucht. Plugins hören am Rahmen des
+ * Editors zu und rufen `preventDefault()`, wenn sie die Aufgabe selbst ändern (Tasks trägt dabei
+ * das Datum ein und legt die Wiederholung an). Deshalb fällt die Entscheidung erst am Fenster,
+ * nach allen Handlern des Dokuments.
+ */
+function toggleUnlessHandled(view: EditorView, target: HTMLElement, click: Event): void {
+  const win = view.dom.ownerDocument.defaultView;
+  if (!win) return;
+  const decide = (event: Event): void => {
+    if (event !== click || event.defaultPrevented) return;
+    // Den Haken zeichnet die Live Preview nach dem Text neu.
+    event.preventDefault();
+    toggleTask(view, target);
+  };
+  win.addEventListener('click', decide, { once: true });
+  // Hält ein Plugin das Ereignis an, kommt es nie am Fenster an.
+  win.setTimeout(() => win.removeEventListener('click', decide), 0);
+}
+
+const isTaskCheckbox = (target: EventTarget | null): target is HTMLElement =>
+  (target as HTMLElement | null)?.classList?.contains('task-list-item-checkbox') ?? false;
+
 const livePreviewPlugin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -417,11 +440,15 @@ const livePreviewPlugin = ViewPlugin.fromClass(
   {
     decorations: (plugin) => plugin.decorations,
     eventHandlers: {
-      mousedown(event, view) {
-        const target = event.target as HTMLElement | null;
-        if (!target?.classList?.contains('task-list-item-checkbox')) return false;
+      mousedown(event) {
+        if (!isTaskCheckbox(event.target)) return false;
+        // Der Cursor bleibt, wo er ist; sonst stünde statt der Checkbox ihr Quelltext da.
         event.preventDefault();
-        return toggleTask(view, target);
+        return true;
+      },
+      click(event, view) {
+        if (isTaskCheckbox(event.target)) toggleUnlessHandled(view, event.target, event);
+        return false;
       },
     },
   },

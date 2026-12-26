@@ -90,8 +90,8 @@
   text-overflow: ellipsis;
 }
 
-/* Aufklapp-Pfeil aus zwei Rahmenkanten statt eines Icons. */
-.nav-files-container .collapse-icon {
+/* Aufklapp-Pfeil aus zwei Rahmenkanten statt eines Icons; Plugins wie Git bringen ein eigenes mit. */
+.nav-files-container .collapse-icon:empty {
   flex: 0 0 auto;
   width: 6px;
   height: 6px;
@@ -101,7 +101,7 @@
   transition: transform 100ms ease-out;
 }
 
-.nav-files-container .collapse-icon.is-collapsed {
+.nav-files-container .collapse-icon:empty.is-collapsed {
   transform: rotate(-45deg);
 }
 

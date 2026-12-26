@@ -261,6 +261,21 @@ describe('Workspace', () => {
     expect(workspace.getLastOpenFiles()).toEqual(['Eins.md']);
   });
 
+  it('fires active-leaf-change when the active tab shows another file, but not for its state', async () => {
+    const { workspace, vault } = await setup();
+    const leaf = workspace.getLeaf();
+    await leaf.openFile(vault.getFileByPath('Eins.md')!);
+    const seen: unknown[] = [];
+    workspace.on('active-leaf-change', (active) => {
+      seen.push([active === leaf, ((active as WorkspaceLeaf).view as InternalView).file?.path]);
+    });
+
+    await leaf.openFile(vault.getFileByPath('Zwei.md')!);
+    expect(seen).toEqual([[true, 'Zwei.md']]);
+    await leaf.setViewState({ ...leaf.getViewState() });
+    expect(seen).toHaveLength(1);
+  });
+
   it('reports the active file view and ignores state for closed tabs', async () => {
     const { workspace, vault } = await setup();
     expect(workspace.getActiveFileView()).toBeNull();

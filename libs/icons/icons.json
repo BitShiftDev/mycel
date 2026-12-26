@@ -1128,7 +1128,10 @@
     "wave": 4,
     "group": "Dateien",
     "meaning": "Exportieren",
-    "idea": "Blatt, rechts offen, ein Pfeil zeigt hinaus"
+    "idea": "Blatt, rechts offen, ein Pfeil zeigt hinaus",
+    "aliases": [
+      "go-to-file"
+    ]
   },
   "folder-tree": {
     "wave": 4,
@@ -1549,5 +1552,41 @@
     "group": "Inhalt",
     "meaning": "Durchgestrichen",
     "idea": "Buchstabe S mit waagerechtem Strich"
+  },
+  "git-commit": {
+    "wave": 8,
+    "group": "Navigation",
+    "meaning": "Commit, ein Stand im Verlauf",
+    "idea": "ein Knoten auf einem senkrechten Strang"
+  },
+  "git-merge": {
+    "wave": 8,
+    "group": "Navigation",
+    "meaning": "Zweige zusammenführen",
+    "idea": "Strang mit zwei Knoten, aus dem oberen läuft ein Bogen in einen dritten daneben"
+  },
+  "git-pull-request": {
+    "wave": 8,
+    "group": "Navigation",
+    "meaning": "Pull Request",
+    "idea": "Strang mit zwei Knoten, daneben ein dritter, von dem ein Pfeil zum Strang führt"
+  },
+  "diff": {
+    "wave": 8,
+    "group": "Bearbeiten",
+    "meaning": "Unterschiede",
+    "idea": "Plus über Minus"
+  },
+  "file-x": {
+    "wave": 8,
+    "group": "Dateien",
+    "meaning": "Datei ausschließen oder löschen",
+    "idea": "Blatt mit Kreuz"
+  },
+  "text-cursor": {
+    "wave": 8,
+    "group": "Bearbeiten",
+    "meaning": "Schreibmarke",
+    "idea": "senkrechter Strich mit Querstrichen oben und unten"
   }
 }
