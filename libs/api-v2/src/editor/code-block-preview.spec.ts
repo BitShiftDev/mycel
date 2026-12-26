@@ -35,7 +35,7 @@ async function contextOf(): Promise<
 /** Zustand mit Cursor an der Stelle von `|` im Text. */
 function stateOf(textWithCursor: string): EditorState {
   const cursor = textWithCursor.indexOf('|');
-  const doc = textWithCursor.replace('|', '');
+  const doc = textWithCursor.slice(0, cursor) + textWithCursor.slice(cursor + 1);
   const state = EditorState.create({
     doc,
     selection: EditorSelection.cursor(cursor),
