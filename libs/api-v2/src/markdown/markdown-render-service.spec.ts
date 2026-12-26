@@ -199,6 +199,15 @@ describe('MarkdownRenderService', () => {
     ]);
   });
 
+  it('nennt Post-Processorn das Element um alle Abschnitte', async () => {
+    const { postProcessors, render } = await setup({ 'Quelle.md': '', 'Ziel.md': 'innen' });
+    const seen = new Map<string, HTMLElement>();
+    postProcessors.register((_section, ctx) => void seen.set(ctx.sourcePath, ctx.containerEl));
+    const el = await render('![[Ziel]]');
+    expect(seen.get('Quelle.md')).toBe(el);
+    expect(seen.get('Ziel.md')).toBe(el.querySelector('.markdown-embed .markdown-preview-view'));
+  });
+
   it('meldet Fehler eines Post-Processors, ohne die übrigen aufzuhalten', async () => {
     const errors: unknown[] = [];
     const { vault, metadataCache, postProcessors } = await setup({ 'Quelle.md': '' });

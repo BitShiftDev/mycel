@@ -20,6 +20,11 @@ export interface MarkdownPostProcessorContext {
   docId: string;
   sourcePath: string;
   frontmatter: unknown;
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): das Element um alle Abschnitte. Excalidraw sucht von dort
+   * nach oben, ob eine Zeichnung in der Leseansicht, einer Einbettung oder einem Popover steht.
+   */
+  containerEl: HTMLElement;
   addChild(child: MarkdownRenderChild): void;
   getSectionInfo(el: HTMLElement): MarkdownSectionInformation | null;
 }
@@ -63,6 +68,7 @@ function toContext(context: PostProcessorContext): MarkdownPostProcessorContext 
     docId: context.docId,
     sourcePath: context.sourcePath,
     frontmatter: context.frontmatter,
+    containerEl: context.containerEl,
     addChild: (child) => context.addChild(child),
     getSectionInfo: (el) => context.getSectionInfo(el),
   };
@@ -151,14 +157,17 @@ export abstract class MarkdownRenderer extends MarkdownRenderChild {
    */
   static async postProcess(
     app: App,
-    context: MarkdownPostProcessorContext & { el: HTMLElement },
+    context: Omit<MarkdownPostProcessorContext, 'containerEl'> & {
+      el: HTMLElement;
+      containerEl?: HTMLElement;
+    },
   ): Promise<void> {
-    const { el } = context;
+    const { el, containerEl = el } = context;
     if ([...el.querySelectorAll('*')].some((child) => postProcessed.has(child))) return;
     for (const processor of workbenchOf(app).postProcessors.list()) {
       try {
         // Der Kontext eines Plugins ist der aus API v2 in anderer Typisierung.
-        await processor(el, context as PostProcessorContext);
+        await processor(el, { ...context, containerEl } as PostProcessorContext);
       } catch (error) {
         console.error('Ein Post-Processor ist gescheitert:', error);
       }

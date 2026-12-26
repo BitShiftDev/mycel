@@ -123,3 +123,14 @@
   position: absolute;
   background: var(--text-highlight-bg);
 }
+
+/* Notizen auf Karten außerhalb eines Canvas (Excalidraw): Der Text füllt den Rahmen und scrollt. */
+.canvas-node-content.markdown-embed > .markdown-embed-content,
+.canvas-node-content.markdown-embed > .markdown-embed-content > .markdown-preview-view {
+  height: 100%;
+}
+
+.canvas-node-content.markdown-embed .markdown-preview-sizer {
+  max-width: none;
+  padding: 10px 14px;
+}

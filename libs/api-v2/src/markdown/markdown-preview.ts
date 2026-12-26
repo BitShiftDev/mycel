@@ -115,6 +115,7 @@ export class MarkdownPreview {
       await this.service.processSection(entry.el, {
         docId: this.docId,
         sourcePath,
+        containerEl: this.previewEl,
         owner: { addChild: (child) => this.addChild(entry, child) },
         sectionInfo: (el) => this.getSectionInfo(el),
       });

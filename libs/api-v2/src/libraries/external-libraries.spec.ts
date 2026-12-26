@@ -177,9 +177,13 @@ describe('ExternalLibraries', () => {
 
   it('lädt PDF.js als Modul, setzt den Worker und öffnet Dateien mit den Beilagen', async () => {
     const sources: Record<string, unknown>[] = [];
+    const destroy = vi.fn(async () => {});
     const api = {
       GlobalWorkerOptions: { workerSrc: '' },
-      getDocument: (source: Record<string, unknown>) => (sources.push(source), {}),
+      getDocument: (source: Record<string, unknown>) => {
+        sources.push(source);
+        return { promise: Promise.resolve({ numPages: 1 }), destroy };
+      },
     };
     let modules: unknown;
     const loadScript = vi.fn(async (_url: string, options?: { module?: boolean }) => {
@@ -188,7 +192,10 @@ describe('ExternalLibraries', () => {
     });
     const libraries = new ExternalLibraries({ document, baseUrl: 'app:/vendor/', loadScript });
     await expect(libraries.loadPdfJs()).resolves.toBe(api);
-    await libraries.openPdf(new Uint8Array([1]), document);
+    const task = await libraries.openPdf(new Uint8Array([1]), document);
+    // Excalidraw schließt seine PDFs so, PDF.js selbst bietet das am Dokument nicht mehr an.
+    await (await task.promise).destroy?.();
+    expect(destroy).toHaveBeenCalledOnce();
     expect(loadScript).toHaveBeenCalledOnce();
     expect(modules).toBe(true);
     expect(api.GlobalWorkerOptions.workerSrc).toBe('app:/vendor/pdfjs/pdf.worker.min.mjs');

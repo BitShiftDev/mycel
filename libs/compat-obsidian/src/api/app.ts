@@ -14,6 +14,7 @@ import {
 import { connectMarkdownEditors } from '../editor/editor-integration';
 import { createEmbeddedCanvas } from '../workspace/embedded-canvas';
 import { createGraphViews } from '../workspace/graph-internals';
+import type { TAbstractFile } from '../vault/files';
 import { FileManager } from '../vault/file-manager';
 import { MetadataCache } from '../vault/metadata-cache';
 import { Vault } from '../vault/vault';
@@ -22,6 +23,7 @@ import { AppMap, bindWorkbench, workbenchOf } from './app-context';
 import { AppSetting } from './app-setting';
 import { DragManager } from '../ui/drag-manager';
 import { EmbedRegistryShim } from './embed-registry';
+import { fileUrl } from './file-url';
 import { FoldManager } from './fold-manager';
 import { HotkeyManager } from './hotkey-manager';
 import { ViewRegistryShim } from './view-registry';
@@ -202,6 +204,14 @@ export class App extends Events {
   /** Inoffiziell (Bauplan 6.2, Stufe 3): zeigt Datei oder Ordner im Dateimanager des Systems. */
   async showInFolder(path: string): Promise<void> {
     await systemShellOf(this).showInFolder(vaultPath(path));
+  }
+
+  /**
+   * Inoffiziell (Bauplan 6.2, Stufe 3): eine Adresse, die Vault und Datei nennt, trotz des Namens
+   * mit dem Schema `mycel:`. In Mycel öffnet ein Klick darauf die Datei, siehe `openFileUrls`.
+   */
+  getObsidianUrl(file: TAbstractFile): string {
+    return fileUrl(services.get(this)?.vault.name ?? '', file.path);
   }
 
   /**

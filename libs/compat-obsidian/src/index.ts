@@ -47,6 +47,7 @@ export {
   type MarkdownPostProcessorContext,
   type MarkdownSectionInformation,
 } from './api/markdown';
+export { openFileUrls } from './api/file-url';
 export { NotSupportedError } from './api/not-supported';
 export { detectPlatform, Platform, type PlatformInfo } from './api/platform';
 export {

@@ -2,6 +2,7 @@ import type { VaultFile } from '@mycel/core';
 import type { MarkdownRenderService } from '../markdown/markdown-render-service';
 import type { RenderChild } from '../markdown/post-processors';
 import type { ExternalLibraries } from '../libraries/external-libraries';
+import { setEmbeddedPdfViewer } from './embedded-pdf-viewer';
 import { pdfPageLink, parsePdfSubpath } from './pdf-subpath';
 import { PdfViewer } from './pdf-viewer';
 
@@ -47,6 +48,7 @@ export function createPdfEmbed(embed: HTMLElement, options: PdfEmbedOptions): Re
         },
         onError: options.onError,
       });
+      setEmbeddedPdfViewer(embed, viewer);
       const view = embed.ownerDocument.defaultView as
         (Window & { IntersectionObserver?: typeof IntersectionObserver }) | null;
       if (!view?.IntersectionObserver) {
@@ -67,6 +69,7 @@ export function createPdfEmbed(embed: HTMLElement, options: PdfEmbedOptions): Re
       observer?.disconnect();
       viewer?.destroy();
       viewer = null;
+      setEmbeddedPdfViewer(embed, null);
     },
   };
 }

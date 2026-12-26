@@ -343,6 +343,7 @@ export class ExternalLibraries implements RichRenderer {
     const api = this.window.pdfjsLib as PdfJsApi | undefined;
     if (!api) throw new Error(t('rendering.pdfFailed'));
     api.GlobalWorkerOptions.workerSrc = `${this.baseUrl}pdfjs/pdf.worker.min.mjs`;
+    addDocumentDestroy(api);
     return api;
   }
 
@@ -420,4 +421,24 @@ function grammarFor(prism: PrismApi, language: string): unknown {
   if (!Object.hasOwn(prism.languages, key)) return null;
   const grammar = prism.languages[key];
   return typeof grammar === 'object' ? grammar : null;
+}
+
+/**
+ * PDF.js 6 schließt ein Dokument nur noch über `loadingTask.destroy()`. Plugins
+ * (Excalidraw) rufen weiter `document.destroy()` auf; ohne es bliebe jedes ihrer PDFs im Speicher.
+ */
+function addDocumentDestroy(api: PdfJsApi): void {
+  const { getDocument } = api;
+  api.getDocument = (source) => {
+    const task = getDocument.call(api, source);
+    // Vor allen anderen angemeldet, also schon ergänzt, wenn ein Plugin das Dokument bekommt.
+    task.promise.then(
+      (document) => {
+        document.destroy ??= () => task.destroy();
+      },
+      // Den Fehler meldet, wer das Dokument angefordert hat.
+      () => undefined,
+    );
+    return task;
+  };
 }
