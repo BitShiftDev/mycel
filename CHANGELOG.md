@@ -40,8 +40,14 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Excalidraw ist von Hand geprüft: Zeichnungen mit verlinkten Elementen lassen sich einbetten und
   exportieren, ein Klick auf so ein Element öffnet die Notiz. Notizen und PDFs auf Karten füllen
   ihren Rahmen, die Rückseite einer Zeichnung lässt sich als Karte einfügen und in eine Notiz
-  umwandeln, und der Export als Screenshot geht. Was noch fehlt, steht in
+  umwandeln, und der Export als Screenshot geht. Die Ergebnisse stehen in
   [docs/plugins.md](docs/plugins.md).
+- Notizen auf Karten in Excalidraw bearbeitest du direkt in der Zeichnung, auch den Text auf ihrer
+  Rückseite. Ändert der Sync die Datei beim Tippen, bleiben beide Fassungen erhalten.
+- Markdown-Bilder in Excalidraw lassen sich einfügen und in der Seitenleiste bearbeiten, mit
+  demselben Editor wie Notizen.
+- Aufzählungen und Zitate behalten beim Bearbeiten auf Canvas-Karten ihren Einzug; bisher war der
+  Punkt am Rand der Karte abgeschnitten.
 - Ändert sich eine offene Zeichnung außerhalb von Mycel, etwa durch den Sync, entsteht keine unnötige
   Konfliktkopie mehr.
 - Schaltest du ein Plugin ab, aktualisierst oder löschst du es, speichert Mycel vorher seine offenen
