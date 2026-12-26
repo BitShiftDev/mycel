@@ -13,6 +13,8 @@ export abstract class EditableFileView extends FileView {}
 
 /** Was die View zuletzt gelesen oder geschrieben hat, außerhalb der Instanz (siehe `Component`). */
 const savedData = new WeakMap<TextFileView, string>();
+/** Was `getViewData` gleich nach dem Übernehmen eines Textes lieferte, siehe {@link hasUnsaved}. */
+const shownData = new WeakMap<TextFileView, string>();
 /** Eigene Schreibvorgänge, die gerade laufen; deren `modify` ist kein Fremdzugriff. */
 const writesInFlight = new WeakMap<TextFileView, number>();
 
@@ -48,6 +50,7 @@ export abstract class TextFileView extends EditableFileView {
     savedData.set(this, data);
     this.data = data;
     this.setViewData(data, true);
+    rememberShown(this);
   }
 
   /** Schreibt den Text aus {@link getViewData}, falls er sich geändert hat. */
@@ -86,13 +89,37 @@ export abstract class TextFileView extends EditableFileView {
  */
 export async function reloadTextFileView(view: TextFileView, file: TFile): Promise<void> {
   if ((writesInFlight.get(view) ?? 0) > 0 || view.file !== file) return;
-  const saved = savedData.get(view);
-  if (saved !== undefined && view.getViewData() !== saved) return; // Das Speichern bewahrt beides.
+  if (hasUnsaved(view)) return; // Das Speichern bewahrt beides.
   const data = await view.app.vault.read(file);
-  if (view.file !== file || data === savedData.get(view)) return;
+  // Während des Lesens kann der Tab zugegangen sein oder jemand getippt haben.
+  if (!view._loaded || view.file !== file || data === savedData.get(view)) return;
+  if (hasUnsaved(view)) return;
   savedData.set(view, data);
   view.data = data;
   view.setViewData(data, false);
+  rememberShown(view);
+}
+
+/** Manche Views können ihren Text erst liefern, wenn sie fertig aufgebaut sind. */
+function rememberShown(view: TextFileView): void {
+  try {
+    shownData.set(view, view.getViewData());
+  } catch {
+    shownData.delete(view);
+  }
+}
+
+/**
+ * Ob in der View Text steht, der nicht in der Datei ist. Excalidraw liefert mit `getViewData` immer
+ * den Text des letzten Speicherns, vor dem ersten also gar keinen, und gleicht Änderungen von außen
+ * selbst ab. Deshalb gilt auch als gespeichert, was sich seit dem Übernehmen nicht geändert hat;
+ * sonst entstünde bei jeder Änderung von außen eine Konfliktkopie.
+ */
+function hasUnsaved(view: TextFileView): boolean {
+  const saved = savedData.get(view);
+  if (saved === undefined) return false;
+  const data = view.getViewData();
+  return data !== saved && data !== shownData.get(view);
 }
 
 async function saveSafely(view: TextFileView): Promise<void> {
