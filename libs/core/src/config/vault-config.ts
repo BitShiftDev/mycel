@@ -427,9 +427,13 @@ export class VaultConfig {
     const keys = new Set([...paths].flatMap((path) => this.keyOf(path) ?? []));
     const pluginsChanged = await this.reloadPluginFiles(paths);
     if (keys.size === 0) return pluginsChanged;
+    const atStart = this.files;
+    const read = new Map<ConfigFileKey, JsonObject>();
+    for (const key of keys) read.set(key, await this.readJson(this.pathOf(key)));
     const before = this.files;
-    const next = { ...this.files };
-    for (const key of keys) next[key] = await this.readJson(this.pathOf(key));
+    const next = { ...before };
+    // Was der Nutzer während des Lesens geändert hat, ist neuer als die Datei.
+    for (const [key, json] of read) if (before[key] === atStart[key]) next[key] = json;
     const settingsChanged = (
       ['app', 'appearance', 'ownAppearance', 'ownColorThemes'] as const
     ).some((key) => JSON.stringify(next[key]) !== JSON.stringify(before[key]));
@@ -495,10 +499,13 @@ export class VaultConfig {
     }
     let changed = false;
     for (const [id, kinds] of affected) {
+      const atStart = this.pluginFiles.get(id) ?? EMPTY_PLUGIN_FILES;
+      const read = new Map<'base' | 'own', JsonObject>();
+      for (const kind of kinds)
+        read.set(kind, await this.readJson(this.pluginPath(id, kind === 'own')));
       const before = JSON.stringify(this.pluginOptions(id));
       const files = { ...(this.pluginFiles.get(id) ?? EMPTY_PLUGIN_FILES) };
-      for (const kind of kinds)
-        files[kind] = await this.readJson(this.pluginPath(id, kind === 'own'));
+      for (const [kind, json] of read) if (files[kind] === atStart[kind]) files[kind] = json;
       this.pluginFiles.set(id, files);
       if (JSON.stringify(this.pluginOptions(id)) !== before) {
         changed = true;

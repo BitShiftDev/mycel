@@ -81,6 +81,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Datum und Uhrzeit in den Eigenschaften einer Notiz richten sich nach dem Wert, solange du der
   Eigenschaft keinen Typ gibst. Bisher fehlte die Uhrzeit, wenn der Name zuerst nur mit einem Datum
   vorkam.
+- Änderst du mehrere Einstellungen schnell nacheinander, etwa Farben eines Farbthemes, geht keine
+  davon mehr verloren.
 - 31 weitere Symbole sind ergänzt, und Dialoge und Einstellungen von Plugins behalten ihre eigenen
   Knöpfe, Schalter und Auswahlkästchen.
 
