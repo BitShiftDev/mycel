@@ -668,6 +668,7 @@ export class CommunityPlugins {
     // entladen.
     await Promise.race([started, settled]);
     slow = await outlasts(settled, this.options.loadWaitMs ?? LOAD_WAIT_MS);
+    if (slow) this.loader.releaseViews(id);
     // Inzwischen entladen, etwa beim Wechsel des Vaults: nichts melden.
     if (slow && this.loader.loadingIds().includes(id)) report('waiting');
   }
