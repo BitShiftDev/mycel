@@ -68,6 +68,21 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Listen folgen dem Farbschema, und fehlende Symbole sind ergänzt. Das Feld für eine neue Karte in
   Kanban ist nur noch so hoch wie sein Text.
 - Der Titel des gewählten Tabs bleibt in schmalen Seitenleisten sichtbar.
+- Copilot, Calendar, Claudian und TaskNotes sind von Hand geprüft. Die ersten drei laufen ganz,
+  TaskNotes bis auf seine eigenen Ansichten wie Kanban und Agenda, die als Tabelle erscheinen. Die
+  Ergebnisse stehen in [docs/plugins.md](docs/plugins.md).
+- Ansichten von Plugins behalten nach einem Neustart ihre Einstellungen. Bisher setzte Mycel etwa die
+  Wochennummern in Calendar zurück, weil die Ansicht vor den gespeicherten Einstellungen startete.
+- Plugins erfahren, in welcher Sprache Mycel läuft. TaskNotes und Calendar erscheinen damit auf
+  Deutsch.
+- Strg und Überfahren zeigt auch bei Einträgen von Plugins die Vorschau der Notiz, etwa bei den Tagen
+  in Calendar. Sie schließt sich, wenn der Eintrag verschwindet.
+- Claudian zeigt seinen Zen-Modus, und TaskNotes setzt die Karte der Aufgabe in ihre Notiz.
+- Datum und Uhrzeit in den Eigenschaften einer Notiz richten sich nach dem Wert, solange du der
+  Eigenschaft keinen Typ gibst. Bisher fehlte die Uhrzeit, wenn der Name zuerst nur mit einem Datum
+  vorkam.
+- 31 weitere Symbole sind ergänzt, und Dialoge und Einstellungen von Plugins behalten ihre eigenen
+  Knöpfe, Schalter und Auswahlkästchen.
 
 ## [0.1.0] – 2026-12-23
 
