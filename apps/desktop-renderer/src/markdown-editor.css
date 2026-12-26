@@ -28,7 +28,26 @@
   line-height: 1.6;
 }
 
-/* Lesbare Zeilenlänge: Text mittig, damit lange Zeilen auf breiten Fenstern nicht ermüden. */
+/*
+ * Lesbare Zeilenlänge: Text mittig, damit lange Zeilen auf breiten Fenstern nicht ermüden. Die Breite
+ * hat schon die Hülle, damit auch das, was Plugins über und unter den Text setzen, in der Spalte steht.
+ */
+.markdown-source-view .cm-sizer {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 100%;
+  max-width: var(--mycel-text-column);
+  margin: 0 auto;
+}
+
+.markdown-source-view .cm-contentContainer {
+  display: flex;
+  flex: 1 0 auto;
+}
+
 .markdown-source-view .cm-content {
   box-sizing: border-box;
   width: 100%;
@@ -191,11 +210,17 @@
   text-indent: calc(-1 * var(--mycel-list-w));
 }
 
-/* `text-indent` erbt in Inline-Blöcke und würde dort die erste Zeile zurückziehen. */
+/*
+ * `text-indent` erbt in Inline-Blöcke und würde dort die erste Zeile zurückziehen, auch in Widgets von
+ * Plugins, etwa den Aufgaben von TaskNotes.
+ */
+.markdown-source-view .HyperMD-list-line-first > * {
+  text-indent: 0;
+}
+
 .markdown-source-view .list-marker-raw {
   display: inline-block;
   min-width: var(--mycel-list-w);
-  text-indent: 0;
 }
 
 /*

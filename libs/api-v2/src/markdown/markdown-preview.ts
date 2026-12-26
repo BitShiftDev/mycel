@@ -57,7 +57,7 @@ export class MarkdownPreview {
     this.sizerEl = document.createElement('div');
     this.sizerEl.className = 'markdown-preview-sizer markdown-preview-section';
     this.headerEl = document.createElement('div');
-    this.headerEl.className = 'mod-header';
+    this.headerEl.className = 'mod-header mod-ui';
     this.sizerEl.append(this.headerEl);
     this.previewEl.append(this.sizerEl);
     this.containerEl.append(this.previewEl);

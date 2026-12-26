@@ -49,6 +49,7 @@ import {
 import { lazyTableEditor, loadTableEditor } from '../table/lazy-table-editor';
 import { BaseView } from '../views/view';
 import { calloutPreview } from './callout-preview';
+import { wrapEditorContent } from './editor-sizer';
 import { embedPreview, refreshEmbedPreviews } from './embed-preview';
 import type { EditorExtensionRegistry } from './editor-extensions';
 import type { EditorContextMenu } from './editor-context-menu';
@@ -194,6 +195,7 @@ export class MarkdownView extends BaseView implements HoverParent {
     // Erst den Editor, dann den Zustand: Erweiterungen aus der Registry dürfen beim Anlegen ihres
     // Zustands schon auf `editorView` zugreifen (`editorEditorField` der Kompatibilitätsschicht).
     this.editorView = new EditorView({ parent: this.sourceEl, root: document });
+    wrapEditorContent(this.editorView);
     this.resetState('');
     this.disposables.add(toDisposable(vault.on((event) => this.followVault(event))));
     if (this.extensionRegistry) {
