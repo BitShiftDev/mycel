@@ -14,6 +14,9 @@
 // nächsten Aufruf, was dort schon steht. So lassen sich auch alle rund 12.000 Plugins der Liste
 // über mehrere Stunden und Abbrüche hinweg testen (`npm run corpus -- --top 100000 --download-only`).
 //
+// Mit --deep führt der Lauf auch jeden Befehl aus (`deep.mjs`), jedes Plugin darf dann 180 statt
+// 60 Sekunden brauchen.
+//
 // Mit --new-design laufen die Plugins in der neuen Oberfläche statt in der klassischen.
 //
 // Mit --offline läuft alles ohne Netz, ohne Umgebungsvariablen und unsichtbar unter Xvfb
@@ -137,7 +140,7 @@ async function main() {
       top: { type: 'string' },
       out: { type: 'string', default: '.cache/smoke' },
       concurrency: { type: 'string', default: '2' },
-      timeout: { type: 'string', default: '60000' },
+      timeout: { type: 'string' },
       settle: { type: 'string', default: '750' },
       'report-only': { type: 'boolean', default: false },
       headless: { type: 'boolean', default: false },
@@ -164,7 +167,8 @@ async function main() {
     return;
   }
   const concurrency = Number.parseInt(values.concurrency, 10);
-  const timeoutMs = Number.parseInt(values.timeout, 10);
+  // Der Tiefentest führt bei Excalidraw rund 80 Befehle aus, die meisten in einer frischen Zeichnung.
+  const timeoutMs = Number.parseInt(values.timeout ?? (values.deep ? '180000' : '60000'), 10);
   const settleMs = Number.parseInt(values.settle, 10);
   const top = values.top === undefined ? Infinity : Number.parseInt(values.top, 10);
   if (!(concurrency > 0) || !(timeoutMs > 0) || !(settleMs >= 0) || !(top > 0)) {
