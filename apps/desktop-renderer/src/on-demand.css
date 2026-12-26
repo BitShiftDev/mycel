@@ -1,6 +1,8 @@
 /*
  * Was erst nach dem Start gebraucht wird: Diagramme aus draw.io und Zitate aus dem PDF. `angular.json`
- * bündelt es mit `pdf.css`, `bases.css` und `image-viewer.css`; `on-demand-features.ts` lädt es. Farben nur über Rollen (Bauplan 7, „Farbrollen“).
+ * bündelt es mit `pdf.css`, `bases.css`, `image-viewer.css`, `format-toolbar-settings.css` und dem
+ * Aussehen für Plugins (`plugin-ui.css`, `theme/foundations.css`); `on-demand-features.ts` lädt es.
+ * Farben nur über Rollen (Bauplan 7, „Farbrollen“).
  */
 .workspace-leaf-content[data-type='mycel-drawio'] > .view-content {
   display: flex;

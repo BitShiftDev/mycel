@@ -1,0 +1,206 @@
+/*
+ * Einstellungen der Formatierungsleiste und Dialoge für eigene Knöpfe (libs/ui). Lädt mit dem Bündel
+ * `on-demand`, denn vor dem ersten Bild öffnet sie niemand. Farben nur über Rollen (Bauplan 7,
+ * „Farbrollen“).
+ */
+
+/* Tab „Formatierungsleiste“: Vorschau bleibt beim Rollen stehen, darunter ein Knopf je Zeile. */
+.mycel-toolbar-preview {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 13px;
+  --icon-size: 17px;
+}
+
+.mycel-toolbar-preview.is-disabled > * {
+  opacity: 0.4;
+}
+
+.mycel-toolbar-preview-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+}
+
+.mycel-toolbar-preview-arrow {
+  display: flex;
+  --icon-size: 11px;
+}
+
+.mycel-toolbar-preview-separator {
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--background-modifier-border);
+}
+
+.mycel-toolbar-list {
+  margin: 8px 0 16px;
+}
+
+.mycel-toolbar-list > .setting-item {
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 0;
+  /* Die Ablagelinie folgt dem Zeiger sofort. */
+  transition: none;
+}
+
+.mycel-toolbar-list > .setting-item.is-dragged {
+  opacity: 0.5;
+}
+
+.mycel-toolbar-list > .is-hidden-button :is(.setting-item-name, .mycel-toolbar-list-icon) {
+  color: var(--text-faint);
+}
+
+.mycel-toolbar-list .mycel-setting-handle {
+  touch-action: none;
+}
+
+.mycel-toolbar-list-icon {
+  display: flex;
+  color: var(--text-muted);
+  --icon-size: 17px;
+}
+
+.mycel-toolbar-list .setting-item-control button {
+  padding: 3px 10px;
+}
+
+.mycel-toolbar-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.mycel-toolbar-list .setting-item-control .clickable-icon {
+  padding: 5px;
+}
+
+/* Dialoge für eigene Knöpfe: Baustein und Symbol. */
+.mycel-button-dialog-field {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: start;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.mycel-button-dialog-field > span {
+  padding-top: 6px;
+}
+
+.mycel-button-dialog-field :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.mycel-button-dialog-field textarea {
+  resize: vertical;
+}
+
+.mycel-button-dialog-field textarea,
+.mycel-button-dialog-preview {
+  font-family: var(--font-monospace);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.mycel-button-dialog-hint {
+  margin: 8px 0 0 120px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mycel-button-dialog-preview {
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mycel-button-dialog-preview mark {
+  background: var(--text-highlight-bg);
+  color: inherit;
+}
+
+.mycel-button-dialog-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.mycel-button-dialog-icons legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.mycel-button-dialog-icons > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--text-muted);
+  --icon-size: 17px;
+}
+
+/* Das Auswahlfeld liegt unsichtbar über dem Icon und fängt Klick, Fokus und Tooltip. */
+.mycel-button-dialog-icons input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  appearance: none;
+  cursor: pointer;
+}
+
+.mycel-button-dialog-icons input:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mycel-button-dialog-icons input:checked {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-active-hover);
+}
+
+.mycel-button-dialog-icons input:checked + .svg-icon {
+  color: var(--text-accent);
+}
+
+.mycel-button-dialog-icons .svg-icon {
+  position: relative;
+  pointer-events: none;
+}

@@ -46,6 +46,9 @@
   position: absolute;
   top: 12px;
   right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   height: 24px;
   border-radius: var(--radius-s);
@@ -53,8 +56,9 @@
   cursor: pointer;
 }
 
-.modal-close-button::before,
-.modal-close-button::after {
+/* Nur im leeren Knopf: Plugins wie Tasks setzen eigene Knöpfe mit Icon unter dieser Klasse. */
+.modal-close-button:empty::before,
+.modal-close-button:empty::after {
   position: absolute;
   top: 11px;
   left: 5px;
@@ -66,7 +70,7 @@
   transform: rotate(45deg);
 }
 
-.modal-close-button::after {
+.modal-close-button:empty::after {
   transform: rotate(-45deg);
 }
 

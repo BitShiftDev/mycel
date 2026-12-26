@@ -1,0 +1,194 @@
+/*
+ * Grundaussehen für Views, Dialoge und Codeblöcke von Plugins (Bauplan 6.3). Plugins setzen
+ * Eingabefelder, Knöpfe und Bäume ohne eigene Regeln ein und verlassen sich auf die App; ohne diese
+ * Datei zeichnet Chromium sie in seinem Stil. Alle Regeln haben Spezifität 0, damit jede Regel eines
+ * Plugins oder Themes gewinnt, außer im Editor am Ende. Farben nur über Rollen (Bauplan 7, „Farbrollen“).
+ */
+:where(.mycel-plugin-ui, [class^='block-language-'])
+  :where(
+    textarea,
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file'],
+      [type='button'],
+      [type='submit'],
+      [type='image']
+    )
+  ) {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--size-4-1) var(--size-4-2);
+  border: var(--input-border-width) solid var(--background-modifier-border);
+  border-radius: var(--input-radius);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: var(--font-ui-small);
+}
+
+:where(.mycel-plugin-ui, [class^='block-language-']) :where(textarea) {
+  line-height: var(--line-height-tight);
+}
+
+:where(.mycel-plugin-ui, [class^='block-language-'])
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], textarea)) {
+  height: var(--input-height);
+}
+
+:where(.mycel-plugin-ui, [class^='block-language-'])
+  :where(input, textarea):where(:focus):where(:not([type='checkbox'], [type='radio'])) {
+  border-color: var(--background-modifier-border-focus);
+}
+
+:where(.mycel-plugin-ui, [class^='block-language-'])
+  :where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--interactive-accent);
+}
+
+:where(.mycel-plugin-ui, [class^='block-language-'])
+  :where(button:not(.clickable-icon), input:is([type='button'], [type='submit'])) {
+  padding: var(--size-4-1) var(--size-4-3);
+  border: var(--input-border-width) solid var(--background-modifier-border);
+  border-radius: var(--button-radius);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+:where(.mycel-plugin-ui, [class^='block-language-'])
+  :where(button:not(.clickable-icon, .mod-cta, .mod-warning)):where(:hover) {
+  background: var(--interactive-hover);
+}
+
+:where(.mycel-plugin-ui) :where(hr) {
+  border: none;
+  border-top: 1px solid var(--hr-color);
+}
+
+/* Links ohne eigene Regel zeichnet Chromium in festem Blau, auf dunklem Grund kaum lesbar. */
+:where(a[href]) {
+  color: var(--link-external-color);
+}
+
+/* Bäume in Seitenleisten, etwa die geänderten Dateien von Git */
+:where(.mycel-plugin-ui) :where(.tree-item-self) {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  padding: var(--size-2-2) var(--size-4-2);
+  border-radius: var(--nav-item-radius);
+  color: var(--nav-item-color);
+  font-size: var(--nav-item-size);
+}
+
+:where(.mycel-plugin-ui) :where(.tree-item-self:hover) {
+  background: var(--nav-item-background-hover);
+  color: var(--nav-item-color-hover);
+}
+
+:where(.mycel-plugin-ui) :where(.tree-item-inner) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.mycel-plugin-ui) :where(.tree-item-children) {
+  margin-inline-start: var(--size-4-3);
+}
+
+:where(.mycel-plugin-ui) :where(.nav-buttons-container) {
+  flex-wrap: wrap;
+}
+
+/* Der Aufklapp-Pfeil dreht sich, wenn der Eintrag zugeklappt ist; das Icon setzt das Plugin. */
+:where(.mycel-plugin-ui) :where(.collapse-icon) {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  --icon-size: 14px;
+}
+
+:where(.mycel-plugin-ui) :where(.collapse-icon > svg) {
+  transition: transform 100ms ease-out;
+}
+
+:where(.mycel-plugin-ui)
+  :where(.collapse-icon.is-collapsed, .is-collapsed > .tree-item-self > .collapse-icon)
+  > :where(svg) {
+  transform: rotate(-90deg);
+}
+
+/*
+ * Codeblöcke von Plugins, etwa Abfragen von Dataview: Ein Klick darin gehört dem Plugin. Zum
+ * Quelltext führt der Knopf, der beim Überfahren über der Ecke steht und so nichts verdeckt.
+ */
+.markdown-source-view .cm-preview-code-block {
+  /* Wie eine `.cm-line`, damit das Ergebnis mit dem Text darüber fluchtet. */
+  padding-inline: 6px 2px;
+  position: relative;
+  white-space: normal;
+  cursor: auto;
+}
+
+.markdown-source-view .cm-preview-code-block:hover {
+  background: none;
+}
+
+.markdown-source-view .cm-preview-code-block > .edit-block-button {
+  position: absolute;
+  inset-block-start: -20px;
+  inset-inline-end: 0;
+  z-index: 1;
+  display: flex;
+  padding: 4px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  --icon-size: 16px;
+}
+
+.markdown-source-view .cm-preview-code-block:hover > .edit-block-button {
+  opacity: 1;
+}
+
+.markdown-source-view .cm-preview-code-block > .edit-block-button:hover {
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+/* Editoren in Dialogen und Ansichten, etwa eine neue Karte in Kanban, sind so hoch wie ihr Text. */
+:is(.modal, .mycel-plugin-ui) .markdown-source-view .cm-content {
+  max-width: none;
+  padding: 4px;
+}
+
+/*
+ * Leisten am Rand kommen von Plugins, etwa die Änderungszeichen von Git. Sie stehen ohne eigene
+ * Fläche direkt neben der Textspalte; CodeMirrors Grau am Fensterrand wäre weit weg vom Text. Der
+ * Platz davor gehört dazu: Git rückt seine Zeichen um 1rem nach links hinaus.
+ */
+.markdown-source-view .cm-scroller:has(> .cm-gutters) {
+  justify-content: center;
+}
+
+.markdown-source-view .cm-gutters ~ .cm-content {
+  margin: 0;
+  padding-inline-start: 12px;
+}
+
+.markdown-source-view .cm-editor .cm-gutters {
+  padding-inline-start: 1rem;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+}

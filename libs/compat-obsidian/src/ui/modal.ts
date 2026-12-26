@@ -3,6 +3,7 @@ import { t } from '@mycel/i18n';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
 import { createChild, setContent } from '../dom/create-element';
+import { PLUGIN_UI_CLASS } from './plugin-ui';
 
 /** Rahmen und Zustand je Modal; außerhalb der Instanz, siehe `Component`. */
 const modalState = new WeakMap<Modal, { frame: ModalFrame; closeCallback?: () => unknown }>();
@@ -35,6 +36,7 @@ export class Modal {
     this.scope = frame.scope;
     this.containerEl = frame.containerEl;
     this.modalEl = frame.modalEl;
+    this.modalEl.classList.add(PLUGIN_UI_CLASS);
     const closeButtonEl = createChild(this.modalEl, 'div', {
       cls: 'modal-close-button',
       attr: { role: 'button', 'aria-label': t('common.close') },
