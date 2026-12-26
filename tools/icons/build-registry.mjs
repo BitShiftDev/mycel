@@ -45,7 +45,7 @@ export function buildRegistrySource(manifest, svgs) {
     if (open === null) [open, openFrom] = [match[1], name];
     else if (match[1] !== open)
       throw new Error(`Icon "${name}" hat ein anderes <svg>-Element als "${openFrom}".`);
-    shapes.set(name, match[2].trim());
+    shapes.set(name, packShapes(match[2].trim()));
   }
 
   const literal = (text) => {
@@ -61,7 +61,7 @@ export function buildRegistrySource(manifest, svgs) {
     '/** Gemeinsames `<svg>`-Element aller Icons. */',
     `export const ICON_SVG_OPEN =\n  ${literal(open ?? '')};`,
     '',
-    '/** Name → Formen im `<svg>` des eigenen Icon-Sets (Bauplan 8.1). */',
+    '/** Name → Formen des eigenen Icon-Sets (Bauplan 8.1), mit `|` getrennt; `<path>` nur als Pfad. */',
     'export const ICON_SHAPES: Readonly<Record<string, string>> = {',
     ...names.map((name) => `  ${key(name)}:\n    ${literal(shapes.get(name))},`),
     '};',
@@ -75,6 +75,18 @@ export function buildRegistrySource(manifest, svgs) {
     '',
   ];
   return lines.join('\n');
+}
+
+/**
+ * Trennt die Formen mit `|` und lässt von einem `<path d="…"/>` nur den Pfad stehen: Das Icon-Set
+ * lädt mit dem Start, und das ist fast jede Form.
+ */
+export function packShapes(shapes) {
+  return shapes
+    .replaceAll(/\/>\s*(?=<)/g, '/>|')
+    .split('|')
+    .map((shape) => /^<path d="([^"]*)"\/>$/.exec(shape)?.[1] ?? shape)
+    .join('|');
 }
 
 /** Liest Manifest und SVG-Dateien von der Platte. */

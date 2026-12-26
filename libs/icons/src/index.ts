@@ -6,12 +6,23 @@ import { ICON_ALIASES, ICON_SHAPES, ICON_SVG_OPEN } from './icon-set.generated';
 
 export { ICON_ALIASES };
 
+/** Formen aus `icon-set.generated.ts`: Von einem `<path>` steht dort nur der Pfad. */
+function unpackShapes(shapes: string): string {
+  return shapes
+    .split('|')
+    .map((shape) => (shape.startsWith('<') ? shape : `<path d="${shape}"/>`))
+    .join('');
+}
+
 /**
  * Name → SVG-Quelltext. Das Modul speichert das bei allen Icons gleiche `<svg>`-Element nur
  * einmal; hier wird es wieder um die Formen gelegt.
  */
 export const ICON_SOURCES: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(ICON_SHAPES).map(([name, shapes]) => [name, `${ICON_SVG_OPEN}${shapes}</svg>`]),
+  Object.entries(ICON_SHAPES).map(([name, shapes]) => [
+    name,
+    `${ICON_SVG_OPEN}${unpackShapes(shapes)}</svg>`,
+  ]),
 );
 
 /**
