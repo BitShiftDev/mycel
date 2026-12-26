@@ -22,7 +22,7 @@ import {
 } from '../vault/data-adapter';
 import { App } from './app';
 import type { Tasks } from './tasks';
-import { Component } from './component';
+import { Component, loadComponentAsync } from './component';
 import { MarkdownPreviewRenderer, MarkdownRenderer } from './markdown';
 import { Plugin } from './plugin';
 
@@ -269,6 +269,24 @@ describe('Interna für Plugins (Stufe 3)', () => {
     expect(plugin._children).toContain(child);
     expect(child._loaded).toBe(plugin._loaded);
     expect(app.getAccentColor()).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('schreibt _loaded auch, wenn eine Unterklasse das Feld selbst anlegt', async () => {
+    // Wie Kanban: Ohne das öffnet es Boards nur als Markdown.
+    class OwnField extends Component {
+      constructor() {
+        super();
+        this._loaded = false;
+      }
+    }
+    const child = new OwnField();
+    child.load();
+    expect(child._loaded).toBe(true);
+    child.unload();
+    expect(child._loaded).toBe(false);
+    const awaited = new OwnField();
+    await loadComponentAsync(awaited);
+    expect(awaited._loaded).toBe(true);
   });
 
   it('meldet am MetadataCache, dass der Index vollständig ist', async () => {
