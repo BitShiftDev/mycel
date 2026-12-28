@@ -22,6 +22,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/BitShiftDev/mycel/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fbitshiftdev.de%2Fdownloads%2Fmycel.json" alt="Downloads"></a>
+</p>
+
+<p align="center">
   <a href="#kurz-gezeigt">Kurz gezeigt</a> ·
   <a href="#was-mycel-kann">Was Mycel kann</a> ·
   <a href="#installieren">Installieren</a> ·
