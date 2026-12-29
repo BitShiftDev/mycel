@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FsVaultAdapter } from '../vault/fs-vault-adapter';
+import { FsVaultAdapter } from '@mycel/host';
 import { createResourceHandler, parseRange } from './resource-protocol';
 
 const base = resourceBaseUrl('offen');

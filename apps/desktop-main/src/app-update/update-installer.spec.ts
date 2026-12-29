@@ -12,9 +12,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstallTarget } from './install-target';
-import type { UpdateChecker, UpdateFetch, VerifiedPackage } from './update-checker';
+import {
+  registerUpdateIpc,
+  type UpdateChecker,
+  type UpdateFetch,
+  type VerifiedPackage,
+} from '@mycel/host';
 import { UpdateInstaller, type UpdateInstallerOptions } from './update-installer';
-import { registerUpdateIpc } from './update-ipc';
 
 const CONTENT = Buffer.from('Inhalt der neuen Version, in mehreren Stücken geladen');
 const PACKAGE: VerifiedPackage = {

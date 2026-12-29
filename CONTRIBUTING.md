@@ -189,7 +189,7 @@ Umlauten und häufigen Wörtern, also nicht jeden. Sind die Wörter Daten, etwa 
 Dateinamen, steht vor der Anweisung ein Kommentar `// check:texts Daten:` mit dem Grund.
 
 Die Sprache wählt man unter „Einstellungen → Darstellung“; `language.json` im Profil merkt sie sich
-(`desktop-main/src/language`). `MYCEL_LANGUAGE=en npm run dev` geht der Wahl vor, die Tests laufen so
+(`libs/host/src/language`). `MYCEL_LANGUAGE=en npm run dev` geht der Wahl vor, die Tests laufen so
 fest auf Deutsch. Eine weitere Sprache braucht ihre Textdateien, einen Eintrag in `LANGUAGES` und
 `LANGUAGE_NAMES`, Wörter in `profile-words.ts` und die Sprachdatei von Moment
 (`app/moment-locale.ts`).
@@ -432,7 +432,7 @@ unveränderlich, eine vergessene Signatur lässt sich nicht nachreichen.
 
 Die Schlüssel entstehen einmalig mit `npm run release:keys` in `~/.config/mycel-release/`, der
 aktive und ein Reserveschlüssel, beide mit Passphrase verschlüsselt. Ihre öffentlichen Teile stehen
-in `apps/desktop-main/src/app-update/update-keys.json` und sind fest in die App eingebaut. Der
+in `libs/host/src/app-update/update-keys.json` und sind fest in die App eingebaut. Der
 Reserveschlüssel gehört auf ein Medium, das nicht am Rechner bleibt. Ist der aktive Schlüssel
 verloren oder gestohlen, signiert der Reserveschlüssel (`--key <Datei>`) die nächste Version, die
 neue Schlüssel mitbringt.

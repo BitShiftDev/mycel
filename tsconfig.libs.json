@@ -1,4 +1,4 @@
-/* Typprüfung der Kern-Bibliotheken ohne Angular (libs/ui gehört zum Angular-Build). */
+/* Typprüfung der Kern-Bibliotheken ohne Angular (libs/ui gehört zum Angular-Build, libs/host braucht Node). */
 /* Ohne Node-Typen: Die Quellen laufen im Renderer und im Worker (Bauplan 4.1, Regel 2). */
 {
   "extends": "./tsconfig.json",
@@ -6,5 +6,5 @@
     "types": []
   },
   "include": ["libs/*/src/**/*.ts"],
-  "exclude": ["libs/ui/**", "libs/*/src/**/*.spec.ts"]
+  "exclude": ["libs/ui/**", "libs/host/**", "libs/*/src/**/*.spec.ts"]
 }

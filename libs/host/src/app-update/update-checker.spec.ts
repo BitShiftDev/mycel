@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpdateChecker, type UpdateFetch } from './update-checker';
-import { UpdateInstaller } from './update-installer';
 import { registerUpdateIpc } from './update-ipc';
 
 const page = (tag: string) => `https://github.com/BitShiftDev/mycel/releases/tag/${tag}`;
@@ -439,13 +438,7 @@ describe('registerUpdateIpc', () => {
     registerUpdateIpc({
       ipcMain: { handle: (channel, listener) => handlers.set(channel, listener) },
       checker: instance,
-      installer: new UpdateInstaller({
-        checker: instance,
-        fetch,
-        target: null,
-        outcomePath: path.join(dir, 'update-install.json'),
-        currentVersion: '0.1.0-beta.1',
-      }),
+      installer: null,
       send: () => undefined,
       quit: () => undefined,
     });
@@ -464,5 +457,9 @@ describe('registerUpdateIpc', () => {
       notified: '0.1.0-beta.2',
     });
     await expect(call(UPDATE_CHANNELS.status)).resolves.toMatchObject({ enabled: true });
+    await expect(call(UPDATE_CHANNELS.installNow)).resolves.toMatchObject({
+      install: { phase: 'unavailable' },
+    });
+    await expect(call(UPDATE_CHANNELS.started)).resolves.toBeNull();
   });
 });

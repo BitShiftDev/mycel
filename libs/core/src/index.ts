@@ -357,6 +357,7 @@ export {
   type PluginReleaseResult,
   type ReleaseInfo,
 } from './plugin-release/plugin-release';
+export { CONTENT_TYPES, contentTypeOf, isActiveContent } from './resource/content-types';
 export {
   parseResourceUrl,
   RESOURCE_SCHEME,
