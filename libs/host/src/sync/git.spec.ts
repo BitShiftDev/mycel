@@ -56,6 +56,10 @@ describe('describeGitFailure', () => {
     ],
     ['fatal: unable to access: Could not resolve host: github.com', 'nicht erreichbar'],
     [
+      'error: cannot run ssh: No such file or directory\nfatal: unable to fork',
+      'nur über https://',
+    ],
+    [
       'remote: error: GH001: Large files detected.\n ! [remote rejected] (pre-receive hook declined)',
       'zu groß',
     ],

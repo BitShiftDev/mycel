@@ -23,6 +23,8 @@ type SyncMode = 'manual' | 'automatic';
 /** Länger als üblich: Wer auf einen Fehler wartet, schaut nicht immer gerade hin. */
 const LONG_NOTICE_MS = 15_000;
 const MINUTE_MS = 60_000;
+/** Bis dahin sind offene Texte im Vault. */
+const LEAVE_DELAY_MS = 300;
 
 export interface SyncControllerOptions {
   readonly context: CorePluginContext;
@@ -129,6 +131,26 @@ export class SyncController {
       view?.removeEventListener('online', onOnline);
     });
     if (this.isAutomatic) this.startAutomatic();
+  }
+
+  /** Mycel ist auf dem Handy wieder vorn. */
+  resume(): void {
+    this.schedule.resumed();
+  }
+
+  /**
+   * Der Nutzer wechselt auf dem Handy die App. Android beendet Mycel danach, wann es will; einen
+   * Moment zum Hochladen lässt es aber.
+   */
+  leave(): void {
+    // Offene Texte sichert Mycel im selben Moment; erst danach steht fest, was offen ist.
+    setTimeout(() => {
+      const isWanted = this.isAutomatic && this.preferences.onQuit && this.schedule.hasChanges;
+      const { defaultView } = this.options.context.workbench.document;
+      if (isWanted && this.canRun && defaultView?.navigator.onLine !== false) {
+        void this.sync('automatic');
+      }
+    }, LEAVE_DELAY_MS);
   }
 
   /** Abgleich auf Klick. */

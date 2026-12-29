@@ -87,7 +87,15 @@ export class SyncSchedule {
 
   /** Das Fenster ist wieder vorn: Vielleicht kommt der Nutzer gerade von einem anderen Gerät. */
   focused(): void {
-    const gap = this.failures > 0 ? RETRY_MS[0]! : this.gaps().min;
+    this.lookAfter(this.failures > 0 ? RETRY_MS[0]! : this.gaps().min);
+  }
+
+  /** Die App ist wieder vorn: Auf dem Handy schaut man oft nur kurz, was am Rechner entstanden ist. */
+  resumed(): void {
+    this.lookAfter(RETRY_MS[0]!);
+  }
+
+  private lookAfter(gap: number): void {
     if (Date.now() - this.lastEnd >= gap) this.runNow();
   }
 

@@ -31,7 +31,7 @@ const OVERLAYS = ':scope > :is(.modal-container, .menu, .suggestion-container, .
 const EDITABLE = 'input, textarea, [contenteditable="true"]';
 /** Was in der linken Seitenleiste woandershin führt. Danach steht sie nur im Weg. */
 const LEADS_AWAY =
-  '.mycel-nav-button, .mycel-navigation > .mycel-nav-row, .side-dock-ribbon-action:not(.mycel-ribbon-more)';
+  '.mycel-nav-button, .mycel-navigation > .mycel-nav-row, .side-dock-ribbon-action:not(.mycel-ribbon-more, .mycel-ribbon-sync)';
 
 /**
  * Was auf Handy und Tablet anders ist als auf dem Desktop: sichern, bevor Android die App beendet,

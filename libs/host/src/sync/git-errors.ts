@@ -1,4 +1,4 @@
-import { offlineMessage } from '@mycel/core';
+import { deviceKind, offlineMessage } from '@mycel/core';
 import { t } from '@mycel/i18n';
 
 /** Ein gescheiterter Aufruf von Git, mit der Meldung für den Nutzer. */
@@ -22,6 +22,8 @@ export function isLockError(error: unknown): error is GitError {
   return error instanceof GitError && LOCKED.test(error.output);
 }
 
+const isMobile = () => deviceKind() !== 'desktop';
+
 const KNOWN: readonly { readonly test: RegExp; readonly text: () => string }[] = [
   {
     test: /dubious ownership/i,
@@ -32,12 +34,17 @@ const KNOWN: readonly { readonly test: RegExp; readonly text: () => string }[] =
     text: () => t('git.noRepository'),
   },
   {
+    // Android bringt kein SSH mit.
+    test: /cannot run ssh/i,
+    text: () => t('mobile.noSsh'),
+  },
+  {
     test: /host key verification failed/i,
     text: () => t('git.unknownHost'),
   },
   {
     test: /authentication failed|could not read (?:username|password)|terminal prompts disabled|permission denied \(|invalid username or|returned error: 40[13]|permission to .+ denied/i,
-    text: () => t('git.loginRefused'),
+    text: () => t(isMobile() ? 'mobile.loginRefused' : 'git.loginRefused'),
   },
   {
     test: /repository not found|repository .+ not found|does not appear to be a git repository|returned error: 404/i,

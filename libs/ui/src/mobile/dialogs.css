@@ -199,3 +199,22 @@ body.is-phone .mod-settings {
 body.is-phone .setting-item {
   gap: 10px 16px;
 }
+
+/* --- Hinweise ---------------------------------------------------------------------------------------- */
+
+/* Unten statt oben: Dort ist der Daumen, und die Überschrift der Notiz bleibt zu sehen. */
+body.is-phone > .notice-container {
+  inset: auto 8px calc(env(safe-area-inset-bottom) + 62px);
+  align-items: stretch;
+  width: auto;
+  max-width: none;
+}
+
+/* Vor einer Schublade stünden sie auf deren unteren Knöpfen. */
+body.is-phone:has(.mycel-drawer-backdrop) > .notice-container {
+  inset: 8px 8px auto;
+}
+
+body.is-mobile .notice button {
+  min-height: 40px;
+}

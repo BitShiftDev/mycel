@@ -6,7 +6,7 @@ export const git: TranslationOf<typeof de>['git'] = {
   outdated: 'To sync, Mycel needs Git {{needed}} or later; {{installed}} is installed.',
   reported: 'Git reports: {{reason}}',
   offline:
-    'The server cannot be reached. Your changes are saved on this computer; sync again when you are back online.',
+    'The server cannot be reached. Your changes are saved on this device; sync again when you are back online.',
   staleLock:
     'There is still a Git lock in this vault, probably left over from a crash. Close other Git programs, then remove it.',
   otherOwner:

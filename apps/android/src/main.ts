@@ -62,6 +62,12 @@ script?.removeAttribute('data-token');
 
 const ipc = new PageIpc();
 
+// Webadressen gehören in den Browser: Die WebView hat nur dieses eine Fenster.
+window.open = (url) => {
+  if (/^(?:https?|mailto|tel):/i.test(String(url))) void native.call('openUrl', String(url));
+  return null;
+};
+
 const folders: FolderSource = {
   scan: (root, folder, recursive) =>
     native.call('scan', root, folder, recursive ? 'recursive' : 'one'),
@@ -207,9 +213,6 @@ async function start(): Promise<Language> {
   const leave = () => void native.call('leave');
   native.on('back', () => ipc.emit(MOBILE_CHANNELS.back) || leave());
   ipcMain.handle(MOBILE_CHANNELS.leave, leave);
-  ipcMain.handle(MOBILE_CHANNELS.openUrl, (_event: never, url: never) =>
-    native.call('openUrl', String(url)),
-  );
   return language;
 }
 

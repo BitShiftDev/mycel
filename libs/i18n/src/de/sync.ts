@@ -43,6 +43,6 @@ export const sync = {
   ownRepositories: 'Eigene Git-Repositorys im Vault überträgt Mycel nicht: {{names}}.',
   closingTitle: 'Wird noch synchronisiert …',
   closingText:
-    'Mycel lädt deine letzten Änderungen hoch, damit sie auf deinen anderen Geräten ankommen. Wartest du nicht, bleiben sie auf diesem Rechner und gehen beim nächsten Öffnen mit.',
+    'Mycel lädt deine letzten Änderungen hoch, damit sie auf deinen anderen Geräten ankommen. Wartest du nicht, bleiben sie auf diesem Gerät und gehen beim nächsten Öffnen mit.',
   doNotWait: 'Nicht warten',
 } as const;

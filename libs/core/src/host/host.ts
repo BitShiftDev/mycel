@@ -30,8 +30,6 @@ export const MOBILE_CHANNELS = {
   keyboard: 'mycel:mobile:keyboard',
   /** Renderer → Main: Es gab nichts zurückzunehmen, Mycel geht in den Hintergrund. */
   leave: 'mycel:mobile:leave',
-  /** Renderer → Main: öffnet eine Webadresse im Browser. */
-  openUrl: 'mycel:mobile:open-url',
 } as const;
 
 function isMobileHost(value: unknown): value is MobileHost {
