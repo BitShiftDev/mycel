@@ -135,6 +135,11 @@ export interface UpdateCheckerOptions {
    * anfragen.
    */
   readonly enabledByDefault: boolean;
+  /**
+   * Name des Pakets für dieses System. Releases ohne diese Datei zählen dann nicht, etwa auf Android:
+   * Nicht jede Version muss eine APK haben, und ein Hinweis ohne Paket führt ins Leere.
+   */
+  readonly packageName?: (version: string) => string;
   readonly now?: () => number;
 }
 
@@ -298,7 +303,11 @@ export class UpdateChecker {
     if (!bytes)
       throw new CheckFailure({ code: 'unexpected', message: t('updates.responseTooLarge') });
     try {
-      return parseReleaseList(JSON.parse(new TextDecoder().decode(bytes)));
+      const releases = parseReleaseList(JSON.parse(new TextDecoder().decode(bytes)));
+      const { packageName } = this.options;
+      return packageName
+        ? releases.filter(({ tag, assets }) => assets.includes(packageName(tag.replace(/^v/, ''))))
+        : releases;
     } catch (error) {
       throw new CheckFailure({ code: 'unexpected', message: messageOf(error) });
     }

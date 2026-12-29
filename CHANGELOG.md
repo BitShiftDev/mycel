@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+- Mycel gibt es als App für Android ab Version 11. Sie öffnet denselben Vault wie der Rechner, zeigt eine
+  Notiz auf ganzer Breite mit Navigation und Umfeld als Schubladen und bringt über der Tastatur eine
+  Leiste zum Formatieren mit. Die APK steht auf der Seite der Releases.
+- Auf dem Handy gleicht Mycel den Vault über Git ab, ohne weitere App: beim Öffnen, beim Zurückkehren und
+  sobald du zu einer anderen App wechselst. [Sync einrichten](docs/sync.md#android-handy) erklärt den Weg.
+- Community-Plugins laufen auch auf dem Handy, außer sie brauchen ein Programm des Rechners. Die
+  Einstellungen nennen dann den Grund.
 - Profile lassen sich selbst anlegen: Unter „Einstellungen → Profil“ beginnt ein neues mit einer
   Vorlage und bekommt eigene Begriffe, etwa „Baustelle“ statt „Projekt“. Bausteine wie Karteikarten
   oder Zuständige schaltest du einzeln an und aus. „Übernehmen“ prüft die Eingaben und lädt den Vault

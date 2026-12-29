@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  Windows, macOS und Linux · Deutsch und Englisch · MPL 2.0<br>
+  Windows, macOS, Linux und Android · Deutsch und Englisch · MPL 2.0<br>
   <a href="README.md">English</a> · <b>Deutsch</b>
 </p>
 
@@ -489,6 +489,19 @@ eine Warnung:
   Sicherheit und wähle bei Mycel „Dennoch öffnen“.
 - **Linux:** Es gibt keine Warnung.
 
+### Android
+
+Mycel läuft auf Handys und Tablets ab Android 11, erstmals mit der Version nach 0.1.0. Im Play Store
+steht es nicht:
+
+1. Lade `Mycel-<Version>-android.apk` auf dem Handy von der Seite der Releases und öffne sie.
+2. Android fragt, ob der Browser Apps installieren darf. Erlaube es; danach kannst du es wieder
+   ausschalten.
+3. Erlaube Mycel beim ersten Start den Zugriff auf alle Dateien. Dein Vault ist ein gewöhnlicher
+   Ordner, und nur so kommt die App an ihn heran.
+
+Deine Notizen holst du [über Git](docs/sync.md#android-handy) aufs Handy. Git bringt die App mit.
+
 <details>
 <summary><b>Download prüfen:</b> Prüfsumme, Herkunftsnachweis und Paketliste</summary>
 
@@ -532,8 +545,8 @@ die neue Version das erste Mal gestartet ist, liegt die alte als `<Name>.vorher.
 Startet die neue nicht, öffne diese Datei. Darf Mycel in den Ordner der AppImage nicht schreiben,
 bleibt es beim Link zum Release.
 
-Unter **macOS** lädst du neue Versionen von der Seite des Release und installierst sie wie beim ersten
-Mal. Das gilt auf jedem System auch für den Umstieg von 0.1.0-beta.1, das noch keine Updates laden
+Unter **macOS** und **Android** lädst du neue Versionen von der Seite des Release und installierst sie
+wie beim ersten Mal. Auf dem Handy bleiben Vaults und Einstellungen dabei erhalten. Das gilt auf jedem System auch für den Umstieg von 0.1.0-beta.1, das noch keine Updates laden
 kann.
 
 ### Der erste Start
@@ -606,12 +619,14 @@ laufen mit vollem Zugriff auf deinen Rechner; Mycel fragt deshalb vorher, ob du 
   nur unter Linux.
 - **Sync nur über Git.** Auf dem Rechner muss Git ab Version 2.38 installiert sein. Unter
   „Einstellungen → Synchronisierung“ verbindest du einen Vault mit einem Repository, etwa einem
-  privaten auf GitHub; [Sync einrichten](docs/sync.md) erklärt den Weg, auch fürs Handy. Dateien über 100 MB und Git-Repositorys innerhalb des
-  Vaults überträgt der Sync nicht und sagt es; leere Ordner kennt Git nicht. Welche Tabs offen
+  privaten auf GitHub; [Sync einrichten](docs/sync.md) erklärt den Weg, auch fürs Handy. Dateien über
+  100 MB und Git-Repositorys innerhalb des Vaults überträgt der Sync nicht und sagt es; leere Ordner kennt Git nicht. Welche Tabs offen
   sind, bleibt je Gerät. Von selbst läuft der Sync nur, solange Mycel offen ist.
-- **Keine Mobile-App, kein Veröffentlichen.** Das kommt [später oder gar nicht](ROADMAP.de.md#später). Auf Android
-  erreichst du deine Notizen [über GitSync und Obsidian](docs/sync.md#android-handy).
-- **Unter macOS keine Updates in der App.** Mycel weist dort auf neue Versionen hin und prüft ihre
+- **Android ist neu.** Plugins, die ein Programm des Rechners brauchen, laufen dort nicht. Drucken,
+  PDF-Ausgabe, eigene Fenster und Mycels Rechtschreibprüfung fehlen, und der Sync läuft nur, solange
+  die App offen ist. Eine App für iPhone und iPad gibt es nicht.
+- **Kein Veröffentlichen von Notizen.** Das kommt [später oder gar nicht](ROADMAP.de.md#später).
+- **Unter macOS und Android keine Updates in der App.** Mycel weist dort auf neue Versionen hin und prüft ihre
   Signatur; laden und installieren musst du sie selbst.
 - **Plugins aus einem Verzeichnis** gibt es nicht; installiert wird aus dem neuesten Release eines
   GitHub-Repos. Plugins ohne Release lassen sich nicht so installieren.
@@ -672,11 +687,12 @@ entsteht mit:
 npm run package
 ```
 
-Es landet in `release/`. Gebaut wird immer für das System, auf dem der Befehl läuft.
+Es landet in `release/`. Gebaut wird immer für das System, auf dem der Befehl läuft. Die APK für Android
+baut `npm run package:android`, siehe [docs/android.md](docs/android.md).
 
 ## Technik
 
-Electron mit Angular im Renderer (ohne zone.js, mit Signals), CodeMirror 6 als Editor, eine eigene
+Electron, auf Android eine WebView, mit Angular im Renderer (ohne zone.js, mit Signals), CodeMirror 6 als Editor, eine eigene
 Lezer-Grammatik für den Markdown-Dialekt, PixiJS für den Graphen, PDF.js, MathJax und Mermaid.
 Kern, Markdown, die eigene Plugin-API und die Kompatibilitätsschicht sind reines TypeScript ohne
 Angular. Jede eigene Funktion ist ein internes Plugin auf der eigenen API; Community-Plugins sehen
@@ -691,7 +707,9 @@ flowchart TB
   api --> core["core<br>Vault, Index, Layout, Suche"]
   markdown --> core
   worker["worker<br>Index, Suche, Graph-Layout"] --> core
-  main["desktop-main<br>Electron, Dateisystem"] --> core
+  main["desktop-main<br>Electron"] --> host["host<br>Dateien, Sync, Netzwerk"]
+  android["android<br>Java, WebView"] --> host
+  host --> core
 ```
 
 Aufbau und Schichtgrenzen beschreibt [CONTRIBUTING.md](CONTRIBUTING.md#aufbau). Icons, App-Icon

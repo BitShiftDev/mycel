@@ -209,6 +209,9 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run package`               | App bauen, dann Paket des laufenden Systems nach `release/`                                                          |
 | `npm test`                      | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer                                                     |
 | `npm run test:e2e`              | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern)             |
+| `npm run package:android`       | APK nach `release/`, siehe [docs/android.md](docs/android.md)                                                        |
+| `npm run test:android`          | Unterbau der Android-App über ihre Java-Brücke testen (braucht ein JDK)                                              |
+| `npm run test:android:e2e`      | Android-App in Chromium testen, mit den Maßen eines Handys                                                           |
 | `npm run test:update`           | zwei Pakete bauen und vom einen auf das andere aktualisieren (Linux, unter Windows nur in der CI)                    |
 | `npm run check`                 | Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typprüfung und alle Unit-Tests                               |
 | `npm run corpus`                | die 100 meistgeladenen Community-Plugins laden und auswerten                                                         |
@@ -410,7 +413,8 @@ Einzelbilder zu diesen Sekunden.
    CHANGELOG den Abschnitt „Unveröffentlicht“ mit Version und Datum versehen und
    `.github/release-notes.md` anpassen. In `.github/neues.yml` kommt oben ein Satz auf Deutsch und
    Englisch dazu.
-3. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
+3. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren,
+   die APK auf einem echten Handy ([docs/android.md](docs/android.md#testen)).
    Tags `v*` lassen sich weder verschieben noch löschen; scheitert einer, braucht es eine neue Nummer.
 4. Den Commit auf `main` taggen und nur den Tag pushen (`git push origin v0.2.0`).
 5. Den Release-Entwurf mit `npm run release:sign` signieren, dann veröffentlichen.

@@ -173,6 +173,7 @@ async function start(): Promise<Language> {
       platform: 'android',
       arch: info.arch,
       enabledByDefault: info.isRelease,
+      packageName: (version) => `Mycel-${version}-android.apk`,
     }),
     installer: null,
     send: (channel, state) => void ipc.emit(channel, state),

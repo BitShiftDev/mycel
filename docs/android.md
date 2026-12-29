@@ -29,8 +29,8 @@ Nötig sind ein JDK ab 17 und das Android-SDK mit Plattform 36, Build-Tools 36.0
 28.2.13676358 (`ANDROID_HOME`). Gradle braucht es nicht.
 
 ```bash
-npm run package:android                       # alle Prozessoren
-npm run package:android -- --abi arm64-v8a    # nur für Handys, geht schneller
+npm run package:android                              # für Handys
+npm run package:android -- --abi arm64-v8a,x86_64    # auch für den Emulator
 ```
 
 Die Datei liegt danach in `release/`. Ohne eigenen Schlüssel unterschreibt das Skript mit einem
@@ -40,6 +40,35 @@ Schlüssel haben.
 Git baut `tools/android/build-git.mjs` aus den Quellen von git, curl und Mbed TLS. Versionen und
 Prüfsummen stehen fest im Skript. Git steht unter der GPLv2, deshalb gehören die Quellen und der
 Bauplan zu jedem Release: `node tools/android/build-git.mjs --sources <Ordner>` legt sie ab.
+
+## Unterschreiben
+
+Der Schlüssel der App entsteht einmal und muss für immer erhalten bleiben. Geht er verloren, können
+alle nur noch neu installieren, statt zu aktualisieren.
+
+1. Schlüssel anlegen, außerhalb des Repositorys:
+
+   ```bash
+   keytool -genkeypair -keystore mycel.jks -alias mycel -keyalg RSA -keysize 4096 \
+     -validity 10000 -dname "CN=Mycel"
+   ```
+
+2. Datei und Passwort an zwei Orten sichern, einer davon nicht am Rechner.
+3. Beides als Secret hinterlegen, damit der Workflow „Paket“ unterschreiben kann:
+
+   ```bash
+   base64 -w0 mycel.jks | gh secret set ANDROID_KEYSTORE --repo BitShiftDev/mycel
+   gh secret set ANDROID_KEYSTORE_PASSWORD --repo BitShiftDev/mycel
+   ```
+
+Ohne diese Secrets baut der Workflow nur eine APK mit Testschlüssel als Artefakt, und das Release
+erscheint ohne Android. Auf dem eigenen Rechner nimmt `npm run package:android` den Schlüssel aus
+`MYCEL_ANDROID_KEYSTORE` und `MYCEL_ANDROID_KEYSTORE_PASSWORD`.
+
+Google verlangt für Apps außerhalb des Play Store nach und nach
+[geprüfte Entwickler](https://developer.android.com/developer-verification). Ohne Anmeldung der App
+`de.bitshiftdev.mycel` und ihres Schlüssels lässt sie sich dann nur noch über Umwege installieren. Den
+Fingerabdruck dafür zeigt `keytool -list -v -keystore mycel.jks`.
 
 ## Testen
 
@@ -51,5 +80,19 @@ Prozess auf dem Rechner (`apps/android/test`).
 | `npm run test:android`     | den Unterbau über die Java-Brücke, mit denselben Tests wie auf dem Desktop |
 | `npm run test:android:e2e` | die ganze App in Chromium, mit den Maßen und Fingern eines Handys          |
 
-Was nur Android selbst kann, prüfen diese Tests nicht: Berechtigung, Ordnerauswahl, Tastatur,
-Beenden im Hintergrund und das mitgelieferte Git. Das gehört vor einem Release auf ein echtes Handy.
+Was nur Android selbst kann, prüfen diese Tests nicht. Das gehört vor einem Release auf ein echtes
+Handy, mit einer Kopie eines Vaults:
+
+- Berechtigung erteilen, Ordner wählen und einen neuen Vault anlegen
+- schreiben mit Autokorrektur, die Leiste über der Tastatur, Bild aus der Galerie einfügen
+- während des Schreibens die App wechseln und sie aus der Übersicht wischen; nichts darf fehlen
+- Vault mit einem Repository verbinden und in beide Richtungen abgleichen
+- die neue APK über die vorige installieren; Vaults und Anmeldung bleiben
+
+## Grenzen
+
+- Mycel gleicht nur ab, solange die App offen ist, und kurz nach dem Verlassen.
+- Plugins, die Node oder ein Programm des Rechners brauchen, laufen nicht. Welche von Hand auf dem
+  Handy geprüft sind, steht in [plugins.md](plugins.md); bisher keins.
+- Drucken, PDF-Ausgabe, eigene Fenster und Mycels Rechtschreibprüfung fehlen. Rechtschreibung prüft
+  die Tastatur.

@@ -14,6 +14,8 @@ Der Weg zu Version 1.0.
   [README](README.de.md#stand).
 - **Bases:** Zellen bearbeiten, dazu die Karten- und die Listenansicht und die Schnittstelle für
   Plugins.
+- **Android:** Die App ist neu. Als Nächstes werden die wichtigsten Plugins auf dem Handy einzeln
+  geprüft.
 - **Windows und macOS:** Ausprobiert ist Mycel vor allem unter Linux. Die Funktionen sollen auf allen
   drei Systemen geprüft sein, etwa die Rechtschreibprüfung.
 
@@ -33,8 +35,7 @@ Ideen, bei denen noch offen ist, ob und in welcher Form sie kommen.
 
 - Notizen veröffentlichen
 - Eine Kommandozeile für Mycel
-- Eine App fürs Handy. Bis dahin geht es auf Android
-  [über GitSync und Obsidian](docs/sync.md#android-handy).
+- Eine App für iPhone und iPad
 
 ## Nicht geplant
 

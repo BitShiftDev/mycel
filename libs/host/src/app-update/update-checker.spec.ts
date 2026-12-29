@@ -462,4 +462,26 @@ describe('registerUpdateIpc', () => {
     });
     await expect(call(UPDATE_CHANNELS.started)).resolves.toBeNull();
   });
+
+  it('übergeht Versionen ohne Paket für dieses System', async () => {
+    const releases = [
+      { tag_name: 'v0.4.0', html_url: page('v0.4.0'), assets: [{ name: 'Mycel-0.4.0-arm64.dmg' }] },
+      {
+        tag_name: 'v0.3.0',
+        html_url: page('v0.3.0'),
+        assets: [{ name: 'Mycel-0.3.0-android.apk' }],
+      },
+    ];
+    const instance = new UpdateChecker({
+      filePath: file,
+      fetch: async () => new Response(JSON.stringify(releases)),
+      currentVersion: '0.2.0',
+      keys: KEYS,
+      platform: 'android',
+      arch: 'arm64',
+      enabledByDefault: true,
+      packageName: (version) => `Mycel-${version}-android.apk`,
+    });
+    expect((await instance.check(true)).available?.version).toBe('0.3.0');
+  });
 });

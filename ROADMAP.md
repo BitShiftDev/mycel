@@ -12,6 +12,7 @@ The way to version 1.0.
 - **Manual test:** The top 20 plugins are checked by hand, one by one. The automated test only shows
   that they start and open their views; the [README](README.md#status) says how many pass it.
 - **Bases:** editing cells, plus the card and list views and the plugin interface.
+- **Android:** The app is new. Next, the most important plugins are checked on the phone one by one.
 - **Windows and macOS:** Mycel has mostly been tried on Linux. Its features should be checked on all
   three systems, spell checking for example.
 
@@ -31,8 +32,7 @@ Ideas where it is still open whether they will come, and in what form.
 
 - Publishing notes
 - A command line for Mycel
-- A mobile app. Until then, Android works [through GitSync and Obsidian](docs/sync.md#android-handy)
-  (in German).
+- An app for iPhone and iPad
 
 ## Not planned
 

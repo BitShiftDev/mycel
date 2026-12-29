@@ -1,5 +1,5 @@
-# Pakete der Desktop-App bauen (`npm run package`; Abschnitt „Pakete“ der Entwicklernotizen):
-# AppImage für Linux, Installer (.exe) für Windows, DMG und ZIP für macOS.
+# Pakete von Mycel bauen (`npm run package`, `npm run package:android`): AppImage für Linux, Installer
+# (.exe) für Windows, DMG und ZIP für macOS, APK für Android.
 #
 # Von Hand (workflow_dispatch) landen Pakete und SBOM nur als Artefakte am Durchgang. Ein Tag `v*`
 # (etwa `v0.1.0`) baut dieselben Pakete und legt daraus einen **Entwurf** eines GitHub-Release an;
@@ -235,13 +235,98 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Android vergleicht bei jedem Update den Schlüssel der APK. Er liegt als Secret ANDROID_KEYSTORE
+  # (Base64) mit ANDROID_KEYSTORE_PASSWORD auf GitHub (docs/android.md, „Unterschreiben“). Ohne ihn
+  # entsteht nur ein Artefakt mit Testschlüssel, und das Release erscheint ohne APK.
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      checksums: ${{ steps.checksums.outputs.checksums }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # Der Runner bringt ein anderes NDK mit und zeigt mit ANDROID_NDK_HOME darauf.
+      - name: Android-SDK ergänzen
+        env:
+          NDK_VERSION: 28.2.13676358
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - run: npm run build:renderer
+
+      - name: Git für Android bauen
+        run: node tools/android/build-git.mjs --abi arm64-v8a
+
+      # Git steht unter der GPLv2: Wer die APK bekommt, muss auch die Quellen bekommen.
+      - name: Quellen von Git beilegen
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          folder="Mycel-$version-android-git-sources"
+          node tools/android/build-git.mjs --sources "$RUNNER_TEMP/$folder"
+          mkdir -p release
+          tar -C "$RUNNER_TEMP" -czf "release/$folder.tar.gz" "$folder"
+
+      # Den Schlüssel sieht nur dieser Schritt, nicht `npm ci` oder der Bau der Oberfläche.
+      - name: APK bauen und unterschreiben
+        id: apk
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          MYCEL_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            export MYCEL_ANDROID_KEYSTORE="$RUNNER_TEMP/mycel.jks"
+            trap 'rm -f "$MYCEL_ANDROID_KEYSTORE"' EXIT
+            base64 --decode <<< "$ANDROID_KEYSTORE" > "$MYCEL_ANDROID_KEYSTORE"
+            echo "artifact=mycel-android" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Kein Secret ANDROID_KEYSTORE: Die APK hat nur einen Testschlüssel und kommt nicht ins Release."
+            echo "artifact=android-test" >> "$GITHUB_OUTPUT"
+          fi
+          node tools/android/build.mjs
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/Mycel-*-android.apk
+
+      - name: Prüfsummen festhalten
+        id: checksums
+        if: steps.apk.outputs.artifact == 'mycel-android'
+        working-directory: release
+        run: |
+          {
+            echo "checksums<<SUMS_EOF"
+            sha256sum Mycel-*
+            echo "SUMS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # `release` holt nur, was mit `mycel-` beginnt.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.apk.outputs.artifact }}
+          path: release/Mycel-*
+          if-no-files-found: error
+          retention-days: 14
+
   # Eigener Job ohne Schreibrechte, weil `npx` das Werkzeug samt Abhängigkeiten frisch aus npm lädt.
   # Erst nach den Paketen, damit es ihnen auch keinen Cache unterschieben kann. Das eingebaute
   # `npm sbom` wäre einfacher, lässt mit `--omit dev` aber ausgelieferte Pakete weg (npm 12.2.3: 53
   # von 201, darunter @angular/core).
   sbom:
     name: SBOM
-    needs: package
+    needs: [package, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -277,7 +362,7 @@ jobs:
   release:
     name: Release-Entwurf
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ci, package, sbom]
+    needs: [ci, package, android, sbom]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -313,8 +398,9 @@ jobs:
         working-directory: release
         env:
           CHECKSUMS: ${{ toJSON(needs.package.outputs) }}
+          ANDROID_CHECKSUMS: ${{ toJSON(needs.android.outputs) }}
         run: |
-          jq -r '.[]' <<< "$CHECKSUMS" | sort -k 2 > "$RUNNER_TEMP/packages.sha256"
+          jq -r '.[] | select(. != "")' <<< "$CHECKSUMS $ANDROID_CHECKSUMS" | sort -k 2 > "$RUNNER_TEMP/packages.sha256"
           sha256sum --check --strict "$RUNNER_TEMP/packages.sha256"
           if ! diff <(cut -c 67- "$RUNNER_TEMP/packages.sha256" | sort) <(find . -mindepth 1 -printf '%P\n' | sort); then
             echo "::error::In release/ liegen andere Dateien, als die Build-Jobs gemeldet haben."

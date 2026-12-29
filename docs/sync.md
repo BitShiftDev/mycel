@@ -49,24 +49,38 @@ Ohne diese Anmeldung, und für Repositorys außerhalb von GitHub, hängt es vom 
 
 ## Android-Handy
 
-Eine Mycel-App fürs Handy gibt es nicht. Stattdessen überträgt
-[GitSync](https://github.com/ViscousPot/GitSync) das Repository in einen Ordner auf dem Handy, und
-Obsidian öffnet diesen Ordner als Vault. Probiere das zuerst mit einer Kopie deines Vaults.
+Auf dem Handy bringt die Mycel-App Git selbst mit. Du brauchst keine zweite App. Probiere sie zuerst
+mit einer Kopie deines Vaults.
 
-1. Installiere GitSync (Google Play, F-Droid) und Obsidian.
-2. Melde GitSync bei GitHub an. „OAuth (Eingeschränkt)“ gibt nur die Repositorys frei, die du
-   auswählst.
-3. Klone das Repository in einen Ordner im Gerätespeicher, etwa `Documents`.
-4. Öffne diesen Ordner in Obsidian als Vault.
-5. Wähle in GitSync unter „App-Sync-Einstellungen“ Obsidian aus und schalte den Sync beim Öffnen und
-   beim Schließen ein. Android fragt dafür nach der Bedienungshilfe, mit der GitSync erkennt, welche
-   App offen ist.
+1. Installiere die APK von der [Seite der Releases](https://github.com/BitShiftDev/mycel/releases),
+   siehe [README](../README.de.md#android).
+2. Lege in Mycel einen **leeren Ordner** als Vault an, etwa in `Documents`.
+3. Mycel meldet, dass der Vault leer ist. Tippe dort auf „Verbinden …“. Später findest du das unter
+   „Einstellungen → Synchronisierung“.
+4. Füge die Adresse deines Repositorys ein, sie beginnt mit `https://`.
+5. Melde dich bei GitHub an, wenn Mycel danach fragt, und bestätige „Verbinden und synchronisieren“.
+
+Danach holt Mycel beim Öffnen und beim Zurückkehren die Änderungen der anderen Geräte und lädt deine
+hoch, sobald du zu einer anderen App wechselst. Beides setzt voraus, dass der automatische Sync an ist.
 
 Gut zu wissen:
 
-- **Erst abgleichen, dann schreiben.** Warte nach dem Öffnen auf die Meldung von GitSync.
-- **Konflikte löst GitSync anders als Mycel.** Ändern Rechner und Handy dieselbe Stelle, kann GitSync
-  Konfliktmarken (`<<<<<<<`, `>>>>>>>`) in die Notiz schreiben und fragt, was gelten soll. Löse das
-  gleich dort. Eine Kopie „(Konflikt, …)“ entsteht nur, wenn Mycel zusammenführt.
-- **`.obsidian/` überträgt sich mit**, wenn es nicht in `.gitignore` steht. Trage dort mindestens
-  `.obsidian/workspace*.json` ein, sonst stören sich die Fensterlayouts der Geräte.
+- **Nur mit offener App.** Einen Sync im Hintergrund gibt es nicht. Beendet Android die App, bevor
+  alles hochgeladen ist, bleiben deine Änderungen auf dem Handy und gehen beim nächsten Öffnen mit.
+- **Nur `https://`.** Ein SSH-Schlüssel geht auf dem Handy nicht. Anmelden kann sich Mycel dort nur
+  bei GitHub, bei anderen Servern nur an Repositorys, die keine Anmeldung brauchen.
+- **Gelöschtes** liegt auf dem Handy im Ordner `.trash` des Vaults. Er wird nicht mitübertragen.
+- **Geöffnete Tabs** merkt sich das Handy getrennt vom Rechner.
+- **`.obsidian/` überträgt sich mit**, wenn es nicht in `.gitignore` steht, und damit auch deine
+  Plugins. Plugins, die ein Programm des Rechners brauchen, laufen auf dem Handy nicht und sagen das in
+  den Einstellungen.
+
+### Mit Obsidian statt Mycel
+
+Willst du auf dem Handy bei Obsidian bleiben, überträgt
+[GitSync](https://github.com/ViscousPot/GitSync) das Repository in einen Ordner, den Obsidian als Vault
+öffnet. Klone es dort in den Gerätespeicher und schalte unter „App-Sync-Einstellungen“ für Obsidian den
+Sync beim Öffnen und Schließen ein. Öffne denselben Ordner nicht zugleich in Mycel mit
+automatischem Sync. Ändern beide Seiten dieselbe Stelle, kann GitSync Konfliktmarken (`<<<<<<<`,
+`>>>>>>>`) in die Notiz schreiben; löse das gleich dort. Trage `.obsidian/workspace*.json` in
+`.gitignore` ein, sonst stören sich die Fensterlayouts der Geräte.
