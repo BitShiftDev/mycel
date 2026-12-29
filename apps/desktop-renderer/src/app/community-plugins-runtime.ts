@@ -23,6 +23,7 @@ import {
 import {
   HTTP_CHANNELS,
   PLUGIN_RELEASE_CHANNELS,
+  type HostIpc,
   type PluginReleaseRequest,
   type PluginReleaseResult,
 } from '@mycel/core';
@@ -38,6 +39,8 @@ import { IpcSecretBackend } from './secret-backend';
 export interface CommunityPluginsStart extends CorePluginContext {
   readonly workspace: Workspace;
   readonly nativeRequire: ModuleRequire;
+  /** Verbindung zum Main-Prozess; ohne sie bleibt `fetch` des Fensters und nichts installierbar. */
+  readonly ipc: HostIpc | null;
   readonly storage: Storage | null;
 }
 
@@ -55,48 +58,23 @@ export interface MycelDiagnostics {
 
 type DiagnosticsGlobals = Window & { app?: App; mycelDiagnostics?: MycelDiagnostics };
 
-/**
- * `requestUrl` über den Main-Prozess, ohne CORS (Bauplan 6.2, Stufe 1). `null`, wenn `electron`
- * fehlt, etwa in Unit-Tests; dann bleibt `fetch` des Fensters.
- */
-function ipcHttpTransport(nativeRequire: ModuleRequire): HttpTransport | null {
-  try {
-    const { ipcRenderer } = nativeRequire('electron') as {
-      ipcRenderer?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
-    };
-    if (!ipcRenderer) return null;
-    return async (request) =>
-      (await ipcRenderer.invoke(HTTP_CHANNELS.request, request)) as Awaited<
-        ReturnType<HttpTransport>
-      >;
-  } catch {
-    return null;
-  }
+/** `requestUrl` über den Main-Prozess, ohne CORS (Bauplan 6.2, Stufe 1). */
+function ipcHttpTransport(ipc: HostIpc): HttpTransport {
+  return async (request) =>
+    (await ipc.invoke(HTTP_CHANNELS.request, request)) as Awaited<ReturnType<HttpTransport>>;
 }
 
 /**
  * Releases auf GitHub über den Main-Prozess (Bauplan 9.2, Zeile 4): Er lädt nur von GitHub, der
- * Renderer nennt nur `owner/repo`. `undefined` ohne `electron`, etwa in Unit-Tests; dann fehlt
- * das Feld zum Installieren.
+ * Renderer nennt nur `owner/repo`.
  */
-function ipcReleaseSource(nativeRequire: ModuleRequire): PluginReleaseSource | undefined {
-  try {
-    const { ipcRenderer } = nativeRequire('electron') as {
-      ipcRenderer?: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
-    };
-    if (!ipcRenderer) return undefined;
-    return {
-      fetch: async (repo, withCode) => {
-        const request: PluginReleaseRequest = { repo, withCode };
-        return (await ipcRenderer.invoke(
-          PLUGIN_RELEASE_CHANNELS.fetch,
-          request,
-        )) as PluginReleaseResult;
-      },
-    };
-  } catch {
-    return undefined;
-  }
+function ipcReleaseSource(ipc: HostIpc): PluginReleaseSource {
+  return {
+    fetch: async (repo, withCode) => {
+      const request: PluginReleaseRequest = { repo, withCode };
+      return (await ipc.invoke(PLUGIN_RELEASE_CHANNELS.fetch, request)) as PluginReleaseResult;
+    },
+  };
 }
 
 /** Wie lange der Hinweis auf Ladefehler stehen bleibt, in Millisekunden. */
@@ -179,8 +157,8 @@ async function loadPlugins(
 export function startCommunityPlugins(
   options: CommunityPluginsStart,
 ): Disposable & { quit(): Promise<void> } {
-  const { workbench, vault, metadataCache, workspace, info, disposables } = options;
-  const secrets = new IpcSecretBackend(options.nativeRequire, info.root, (message) => {
+  const { workbench, vault, metadataCache, workspace, info, disposables, ipc } = options;
+  const secrets = new IpcSecretBackend(ipc, info.root, (message) => {
     new Notice(message, FAILURE_NOTICE_MS);
   });
   const app = new App(workbench, {
@@ -193,7 +171,7 @@ export function startCommunityPlugins(
   });
   disposables.add(openFileUrls(app, workbench.document));
   const trust = new StoredPluginTrust(options.storage, info.root);
-  const releases = ipcReleaseSource(options.nativeRequire);
+  const releases = ipc && ipcReleaseSource(ipc);
   const plugins = new CommunityPlugins({
     app,
     trust,
@@ -211,7 +189,7 @@ export function startCommunityPlugins(
   disposables.add(
     workbench.issueReports.add({ id: 'community-plugins', collect: () => plugins.issueReport() }),
   );
-  setHttpTransport(ipcHttpTransport(options.nativeRequire));
+  setHttpTransport(ipc && ipcHttpTransport(ipc));
   let ready = false;
   const diagnostics: MycelDiagnostics = {
     get ready() {

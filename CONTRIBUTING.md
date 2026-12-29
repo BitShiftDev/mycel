@@ -40,9 +40,11 @@ apps/
   desktop-main/       Electron-Main-Prozess, gebündelt mit esbuild
   desktop-renderer/   Angular-App (zoneless): Shell, Standard-Theme, Web Worker
   desktop-e2e/        End-to-End-Tests mit Playwright (Electron)
+  android/            Android-App: Java und der Unterbau in der WebView, siehe docs/android.md
 libs/
   i18n/               Texte der Oberfläche je Sprache, Formate für Zahlen und Daten
   core/               Vault, Metadaten-Index, Workspace-Modell, Suche, Graph-Daten, Bases
+  host/               Unterbau hinter der Oberfläche: Dateien, Sync, Netzwerk (Desktop und Android)
   markdown/           Lezer-Grammatik, Live Preview, Renderer der Leseansicht
   api-v2/             eigene Plugin-API: Views, Editor, Dateibaum, Canvas, PDF, Dialoge
   compat-obsidian/    Kompatibilitätsschicht und Plugin-Loader (Modul `obsidian`)
@@ -60,13 +62,15 @@ nur die Kompatibilitätsschicht darüber. Bibliotheken werden über `@mycel/<nam
 | ----------------- | ------------------------- | ------- | -------- | ---- |
 | `i18n`            | –                         | nein    | nein     | nein |
 | `core`            | i18n                      | nein    | nein     | nein |
+| `host`            | i18n, core                | nein    | nein     | ja   |
 | `markdown`        | i18n, core                | nein    | nein     | nein |
 | `api-v2`          | i18n, core, markdown      | nein    | nein     | nein |
 | `compat-obsidian` | i18n, api-v2              | nein    | nein     | nein |
 | `worker`          | i18n, core, markdown      | nein    | nein     | ja   |
 | `icons`           | –                         | nein    | nein     | nein |
 | `ui`              | i18n, core, api-v2, icons | ja      | nein     | nein |
-| `desktop-main`    | i18n, core                | nein    | ja       | ja   |
+| `desktop-main`    | i18n, core, host          | nein    | ja       | ja   |
+| `android`         | i18n, core, host          | nein    | nein     | ja   |
 
 Kommentare verweisen in der Form `(Bauplan 6.1, Schritt 3)` auf den internen Projektplan, der
 nicht im Repository liegt. Der Verweis nennt nur, aus welcher Überlegung eine Entscheidung stammt;

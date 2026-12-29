@@ -56,6 +56,8 @@ export interface VaultIpcOptions {
   readonly recent?: RecentVaults;
   /** Hält fest, wann Dateien entstanden sind; ohne sie beginnt die Zeit mit jedem Speichern neu. */
   readonly creationTimes?: CreationTimes;
+  /** Anfang der Ressourcen-URLs eines Vaults; Standard ist das eigene Protokoll des Desktops. */
+  readonly resourceBase?: (resourceId: string, root: string) => Promise<string>;
   /** Name des Rechners; Standard ist der Hostname. */
   readonly device?: string;
 }
@@ -123,7 +125,9 @@ export function registerVaultIpc(options: VaultIpcOptions): VaultIpc {
         void closeSession(sender.id);
       });
     }
-    const resourceBase = resourceBaseUrl(session.resourceId);
+    const resourceBase =
+      (await options.resourceBase?.(session.resourceId, root)) ??
+      resourceBaseUrl(session.resourceId);
     const name = path.basename(root);
     // Ein Fehler beim Merken darf das Öffnen nicht verhindern.
     await options.recent?.add(root, name).catch((error: unknown) => {

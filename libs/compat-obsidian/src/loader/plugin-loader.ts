@@ -2,6 +2,7 @@ import { t } from '@mycel/i18n';
 import { workbenchOf } from '../api/app-context';
 import type { App } from '../api/app';
 import { loadComponentAsync } from '../api/component';
+import { Platform } from '../api/platform';
 import { holdViews, Plugin, releaseViews, type PluginManifest } from '../api/plugin';
 import { COMPAT_API_VERSION, compareVersions } from '../api/version';
 import { createElement } from '../dom/create-element';
@@ -83,8 +84,11 @@ export class PluginLoader {
       installElectronGlobal(win, options.nativeRequire);
     }
     const nativeRequire = options.nativeRequire;
-    provideNodeModules(nativeRequire);
-    provideLocalFiles(() => (nativeRequire('fs') as { promises: LocalFiles }).promises);
+    // Auf dem Handy gibt es kein Node; `adapter.fs` fehlt dort wie bei Obsidian.
+    provideNodeModules(Platform.isMobile ? null : nativeRequire);
+    provideLocalFiles(
+      Platform.isMobile ? null : () => (nativeRequire('fs') as { promises: LocalFiles }).promises,
+    );
   }
 
   /** IDs aus `community-plugins.json`; ohne Datei keine. */
@@ -130,6 +134,9 @@ export class PluginLoader {
 
     const manifest = await this.readManifest(folder, dir);
     this.checkNotLoaded(manifest.id);
+    if (manifest.isDesktopOnly && Platform.isMobile) {
+      throw new PluginLoadError(manifest.id, t('pluginLoading.desktopOnly'));
+    }
     if (compareVersions(manifest.minAppVersion, COMPAT_API_VERSION) > 0) {
       throw new PluginLoadError(
         manifest.id,

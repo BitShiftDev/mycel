@@ -1,3 +1,5 @@
+import { deviceKind, type DeviceKind } from '@mycel/api-v2';
+
 /** Plattform-Merkmale, Form wie `Platform` in `obsidian.d.ts`. */
 export interface PlatformInfo {
   readonly isDesktop: boolean;
@@ -15,7 +17,7 @@ export interface PlatformInfo {
   readonly resourcePathPrefix: string;
 }
 
-/** Plattformkennung aus dem Browser; im Renderer von Electron immer vorhanden. */
+/** Plattformkennung aus dem Browser; in Electron und der WebView immer vorhanden. */
 function platformText(): string {
   const navigator = (globalThis as { navigator?: { platform?: string; userAgent?: string } })
     .navigator;
@@ -23,26 +25,29 @@ function platformText(): string {
 }
 
 /**
- * Erkennt die Plattform. Mycel läuft vorerst nur als Desktop-App mit Electron (Bauplan 3); Mobil
- * folgt in P6. Ressourcenpfade brauchen ein eigenes Protokoll im Main-Prozess, das noch fehlt,
+ * Erkennt die Plattform: die Desktop-App mit Electron oder die Android-App. Ressourcenpfade brauchen ein eigenes Protokoll im Main-Prozess, das noch fehlt,
  * deshalb ist das Präfix leer.
  */
-export function detectPlatform(text = platformText()): PlatformInfo {
+export function detectPlatform(
+  text = platformText(),
+  device: DeviceKind = deviceKind(),
+): PlatformInfo {
+  const isMobile = device !== 'desktop';
   const isMacOS = /mac|iphone|ipad/i.test(text);
   const isWin = /win/i.test(text) && !isMacOS;
   // Nicht eingefroren: Vertical Tabs ergänzt `canSplit`, während es geladen ist.
   return {
-    isDesktop: true,
-    isMobile: false,
-    isDesktopApp: true,
-    isMobileApp: false,
+    isDesktop: !isMobile,
+    isMobile,
+    isDesktopApp: !isMobile,
+    isMobileApp: isMobile,
     isIosApp: false,
-    isAndroidApp: false,
-    isPhone: false,
-    isTablet: false,
+    isAndroidApp: isMobile,
+    isPhone: device === 'phone',
+    isTablet: device === 'tablet',
     isMacOS,
     isWin,
-    isLinux: !isMacOS && !isWin && /linux|x11/i.test(text),
+    isLinux: !isMobile && !isMacOS && !isWin && /linux|x11/i.test(text),
     isSafari: false,
     resourcePathPrefix: '',
   };

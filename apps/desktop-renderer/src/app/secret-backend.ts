@@ -1,18 +1,6 @@
 import { t } from '@mycel/i18n';
-import type { ModuleRequire, SecretBackend } from '@mycel/compat-obsidian';
-import { SECRET_CHANNELS, type SecretSnapshot, type SecretWrite } from '@mycel/core';
-
-interface Invoker {
-  invoke(channel: string, ...args: unknown[]): Promise<unknown>;
-}
-
-function ipcRenderer(nativeRequire: ModuleRequire): Invoker | null {
-  try {
-    return (nativeRequire('electron') as { ipcRenderer?: Invoker }).ipcRenderer ?? null;
-  } catch {
-    return null;
-  }
-}
+import type { SecretBackend } from '@mycel/compat-obsidian';
+import { SECRET_CHANNELS, type HostIpc, type SecretSnapshot, type SecretWrite } from '@mycel/core';
 
 /**
  * `app.secretStorage` über den Main-Prozess (Bauplan 6.4). Plugins lesen synchron, deshalb liegen
@@ -22,16 +10,14 @@ export class IpcSecretBackend implements SecretBackend {
   private readonly secrets = new Map<string, string>();
   private persistent = true;
   private warned = false;
-  private readonly ipc: Invoker | null;
 
   constructor(
-    nativeRequire: ModuleRequire,
+    private readonly ipc: Pick<HostIpc, 'invoke'> | null,
     private readonly vault: string,
     /** Zeigt dem Nutzer eine Meldung. */
     private readonly warn: (message: string) => void,
   ) {
-    this.ipc = ipcRenderer(nativeRequire);
-    this.persistent = this.ipc !== null;
+    this.persistent = ipc !== null;
   }
 
   async load(): Promise<void> {

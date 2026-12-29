@@ -47,6 +47,12 @@ const rules = {
     electron: true,
     node: true,
   },
+  'apps/android': {
+    deps: ['i18n', 'core', 'host'],
+    angular: false,
+    electron: false,
+    node: true,
+  },
 };
 
 const nodeBuiltins = new Set(builtinModules);

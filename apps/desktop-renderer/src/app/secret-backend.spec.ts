@@ -9,7 +9,7 @@ function setup(persistent: boolean) {
       : undefined,
   );
   const warn = vi.fn();
-  const backend = new IpcSecretBackend(() => ({ ipcRenderer: { invoke } }), '/vault', warn);
+  const backend = new IpcSecretBackend({ invoke }, '/vault', warn);
   return { backend, invoke, warn };
 }
 

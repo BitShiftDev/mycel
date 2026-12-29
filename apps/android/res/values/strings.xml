@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name" translatable="false">Mycel</string>
+  <string name="files_title">Mycel needs access to your files</string>
+  <string name="files_message">A vault is an ordinary folder on your phone, so that other apps can read your notes too. On the next page, turn on “Allow access to manage all files”. Mycel only reads and writes the folder you choose.</string>
+  <string name="files_allow">Continue</string>
+  <string name="folder_elsewhere">Please choose a folder on the phone or on an SD card. Folders of cloud apps can’t be a vault.</string>
+  <string name="no_app">No app on this phone can open this.</string>
+  <string name="outdated">Mycel needs a newer version of “Android System WebView”. Please update it in the Play Store and open Mycel again.</string>
+</resources>

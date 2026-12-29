@@ -495,3 +495,13 @@ export {
 } from './issue-report/issue-report';
 export { redactPrivate, type RedactedFolder, type RedactOptions } from './issue-report/redact';
 export { IpcPrinter, PRINT_CHANNELS, type PrintJob } from './print/print';
+export {
+  hostIpc,
+  MOBILE_CHANNELS,
+  MOBILE_HOST_KEY,
+  mobileHost,
+  deviceKind,
+  type DeviceKind,
+  type HostIpc,
+  type MobileHost,
+} from './host/host';
