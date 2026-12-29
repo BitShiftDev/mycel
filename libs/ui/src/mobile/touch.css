@@ -70,6 +70,12 @@ body.is-mobile
   -webkit-touch-callout: none;
 }
 
+body.is-mobile .workspace-tab-header-inner-close-button {
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+}
+
 /* Was erst unter dem Mauszeiger erscheint, käme auf einem Touchscreen nie. */
 body.is-mobile :is(.workspace-tab-header-inner-close-button, .collapse-indicator) {
   opacity: 1;

@@ -73,6 +73,18 @@ body.is-phone .workspace > .mod-right-split {
   justify-self: end;
 }
 
+/* Querformat: Unter der Navigation bliebe dem Dateibaum kein Platz, also rollt die ganze Schublade. */
+@media (max-height: 520px) {
+  body.is-phone .workspace > .mod-left-split {
+    overflow-y: auto;
+  }
+
+  body.is-phone .workspace > .mod-left-split > .workspace-tabs {
+    flex: none;
+    height: 100%;
+  }
+}
+
 /* So genau wie die Regel in design.css, die sie ablöst. */
 body.is-phone .workspace:has(> .mod-left-split:not(.is-sidedock-collapsed)) > .workspace-ribbon {
   grid-area: 2 / 1 / 3 / 2;

@@ -75,11 +75,12 @@ test('getippter Text übersteht den Wechsel der App und ihr Ende', async ({
   await text.getByText('Text').tap();
   await phone.page.keyboard.press('End');
   await phone.page.keyboard.type(' bis zuletzt');
-  // Android meldet `pause` und gibt danach kaum noch Zeit.
+  // Android meldet `pause` und gibt danach kaum noch Zeit. Von selbst speicherte Mycel erst nach 2 s.
   phone.host.tell('pause');
-  await phone.page.waitForTimeout(150);
+  await expect
+    .poll(() => read(vault, 'Start.md'), { intervals: [50], timeout: 1_500 })
+    .toContain('Text bis zuletzt');
   await phone.kill();
-  expect(await read(vault, 'Start.md')).toContain('Text bis zuletzt');
 
   const again = await Phone.start(context, profile);
   await expect(again.page.locator('.cm-content')).toContainText('Text bis zuletzt');
@@ -117,4 +118,12 @@ test('Zurück schließt Offenes, geht zur vorigen Notiz und verlässt dann die A
   back();
   await expect.poll(() => phone.asked('leave').length).toBe(1);
   expect(phone.errors).toEqual([]);
+});
+
+test('im Querformat sind Dateibaum und Notiz erreichbar', async ({ phone }) => {
+  const { page } = phone;
+  await page.setViewportSize({ width: 740, height: 360 });
+  await phone.openNote('Start.md');
+  await expect(page.locator('.mod-root .cm-content')).toBeVisible();
+  await expect(page.locator('.workspace > .mod-left-split')).toBeHidden();
 });
