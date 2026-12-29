@@ -11,6 +11,7 @@ import {
 import {
   canDownloadUpdate,
   describeSystem,
+  deviceKind,
   formatMegabytes,
   PROJECT_URL,
   type AppInfo,
@@ -63,7 +64,8 @@ export class AboutSettingTab implements SettingTabView {
     this.containerEl.replaceChildren();
     const mascot = this.hero();
     const version = this.row('Version', t('common.reading'));
-    const electron = this.row('Electron', t('common.reading'));
+    const isDesktop = deviceKind() === 'desktop';
+    const electron = this.row(isDesktop ? 'Electron' : 'WebView', t('common.reading'));
     const system = this.row('System', t('common.reading'));
     const compat = this.options.compatVersion();
     this.row(
@@ -73,9 +75,12 @@ export class AboutSettingTab implements SettingTabView {
     void this.options.appInfo().then((info) => {
       if (shown !== this.shown) return;
       version.textContent = info?.version ?? t('about.unknown');
-      electron.textContent = info
-        ? `${info.electron} (Chromium ${info.chrome}, Node ${info.node})`
-        : t('about.unknown');
+      const chromium = `Chromium ${info?.chrome}`;
+      electron.textContent = !info
+        ? t('about.unknown')
+        : isDesktop
+          ? `${info.electron} (${chromium}, Node ${info.node})`
+          : chromium;
       system.textContent = info ? describeSystem(info) : t('about.unknown');
     });
 

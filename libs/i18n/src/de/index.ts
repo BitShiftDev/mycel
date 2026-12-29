@@ -44,6 +44,7 @@ import { lessons } from './lessons';
 import { links } from './links';
 import { map } from './map';
 import { menu } from './menu';
+import { mobile } from './mobile';
 import { navigation } from './navigation';
 import { noteComposer } from './note-composer';
 import { openTasks } from './open-tasks';
@@ -129,6 +130,7 @@ export const de = {
   links,
   map,
   menu,
+  mobile,
   navigation,
   noteComposer,
   openTasks,

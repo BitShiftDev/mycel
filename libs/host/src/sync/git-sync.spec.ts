@@ -251,8 +251,20 @@ describe('GitSync', { timeout: 60_000 }, () => {
     expect(desktop.git('status', '--porcelain')).toBe('');
   });
 
+  it('behält für sich, was nur dieses Gerät betrifft', async () => {
+    await start({ 'Notiz.md': 'x' });
+    const phone = new Device(laptop.root, 'Handy', { exclude: ['/.trash/'] });
+    await phone.write('.trash/Alt.md', 'gelöscht');
+    await phone.write('.mycel/workspace-mobile.json', '{}');
+    await phone.write('Neu.md', 'neu');
+    expect(await phone.run()).toMatchObject({ sent: 1, conflicts: [] });
+    await desktop.run();
+    expect(desktop.git('ls-files').split('\n')).toEqual(['Neu.md', 'Notiz.md']);
+    expect(await phone.read('.trash/Alt.md')).toBe('gelöscht');
+  });
+
   it('lässt zu große Dateien und fremde Repositorys aus und sagt es', async () => {
-    const small = new Device(laptop.root, 'Laptop', 20);
+    const small = new Device(laptop.root, 'Laptop', { maxFileBytes: 20 });
     await laptop.write('Notiz.md', 'x');
     await laptop.write('Video.mp4', 'x'.repeat(21));
     await laptop.write('LFS.bin', 'x'.repeat(21));

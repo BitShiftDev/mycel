@@ -398,6 +398,7 @@ export { ViewRegistry } from './views/view-registry';
 export {
   CALENDAR_VIEW_TYPE,
   FOLDER_PAGE_VIEW_TYPE,
+  folderOfState,
   folderPageState,
   INBOX_VIEW_TYPE,
   MAP_VIEW_TYPE,

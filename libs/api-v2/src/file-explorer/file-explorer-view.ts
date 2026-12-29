@@ -774,18 +774,19 @@ export class FileExplorerView extends BaseView implements FileExplorerItemOwner 
       return;
     }
     if (entry instanceof VaultFile) {
-      menu
-        .addItem({
-          title: t('menu.openInNewTab'),
-          icon: 'plus',
-          onClick: () => this.openPath(entry.path, 'tab'),
-        })
-        .addItem({
+      menu.addItem({
+        title: t('menu.openInNewTab'),
+        icon: 'plus',
+        onClick: () => this.openPath(entry.path, 'tab'),
+      });
+      if (!this.leaf.workspace.layout.singlePane) {
+        menu.addItem({
           title: t('menu.openToTheRight'),
           icon: 'columns-2',
           onClick: () => this.openBeside(entry.path),
-        })
-        .addSeparator();
+        });
+      }
+      menu.addSeparator();
     } else if (entry instanceof VaultFolder) {
       menu
         .addItem({

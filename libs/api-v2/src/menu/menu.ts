@@ -1,3 +1,4 @@
+import { deviceKind } from '@mycel/core';
 import type { IconRegistry } from '../icons/icon-registry';
 
 /** Ein Eintrag im Menü. */
@@ -122,7 +123,12 @@ export class Menu {
     const onBlur = () => this.hide();
     // Die Lage steht in festen Pixeln. Nach Vollbild, Maximieren oder Zoom stünde das Menü
     // sonst mitten im Fenster statt an seinem Knopf; wie ein natives Menü schließt es deshalb.
-    const onResize = () => this.hide();
+    // Auf dem Handy liegt es am unteren Rand, und die Höhe ändert sich mit der Tastatur, die
+    // zuklappt, sobald das Menü den Fokus nimmt.
+    const isMobile = deviceKind() !== 'desktop';
+    const onResize = () => {
+      if (!isMobile || view.innerWidth !== innerWidth) this.hide();
+    };
     view.addEventListener('resize', onResize);
     // Erst nach dem auslösenden Ereignis lauschen, sonst schließt dessen Rest das Menü sofort.
     const timer = view.setTimeout(() => {

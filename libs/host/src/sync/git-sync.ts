@@ -25,7 +25,7 @@ import {
   deviceName,
   findUnfit,
   isDeviceOnly,
-  LAYOUT_FILE,
+  LAYOUT_FILES,
   locate,
   REMOTE_REF,
   TEMPORARY_PATTERN,
@@ -53,6 +53,8 @@ export interface GitSyncOptions {
   readonly creationTimes?: CreationTimes | undefined;
   /** Zugangsdaten aus der Anmeldung bei GitHub in Mycel, als Umgebung für Git. */
   readonly gitHubCredentials?: (() => Promise<Record<string, string>>) | undefined;
+  /** Weitere Zeilen für `info/exclude`: Was hier steht, überträgt dieses Gerät nicht. */
+  readonly exclude?: readonly string[] | undefined;
   /** Austauschbar für Tests. */
   readonly maxFileBytes?: number;
 }
@@ -283,7 +285,7 @@ export class GitSync implements VaultSyncTransport {
       'ls-files',
       '-z',
       '--',
-      `:(top,literal)${LAYOUT_FILE}`,
+      ...LAYOUT_FILES.map((file) => `:(top,literal)${file}`),
       `:(top,glob)**/${TEMPORARY_PATTERN}`,
     ]);
     if (tracked.length > 0) {
@@ -322,7 +324,12 @@ export class GitSync implements VaultSyncTransport {
     const file = path.resolve(this.options.root, relative);
     const current = await readFile(file, 'utf8').catch(() => '');
     const lines = current.split(/\r?\n/);
-    const missing = [`/${LAYOUT_FILE}`, TEMPORARY_PATTERN].filter((line) => !lines.includes(line));
+    const wanted = [
+      ...LAYOUT_FILES.map((name) => `/${name}`),
+      TEMPORARY_PATTERN,
+      ...(this.options.exclude ?? []),
+    ];
+    const missing = wanted.filter((line) => !lines.includes(line));
     if (missing.length === 0) return;
     await mkdir(path.dirname(file), { recursive: true });
     const start = current === '' || current.endsWith('\n') ? '' : '\n';

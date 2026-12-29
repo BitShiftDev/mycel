@@ -1,0 +1,153 @@
+/*
+ * Tippflächen: Was man mit der Maus auf 28 px trifft, braucht für den Finger rund 44 px. In engen
+ * Listen reichen 40 px, weil die Zeilen über die ganze Breite gehen.
+ */
+body.is-mobile :is(button, select, .clickable-icon, .tree-item-self) {
+  min-height: 40px;
+}
+
+body.is-mobile input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
+  min-height: 40px;
+}
+
+body.is-mobile .clickable-icon {
+  min-width: 40px;
+}
+
+body.is-mobile .workspace .nav-files-container .tree-item-self,
+body.is-mobile .mycel-navigation .mycel-nav-row {
+  min-height: 40px;
+}
+
+/* Der Pfeil eines Ordners ist 6 px groß und nimmt Berührungen rundum mit an. */
+body.is-mobile .nav-files-container .nav-folder > .tree-item-self > .collapse-icon::before {
+  content: '';
+  display: block;
+  margin: -17px;
+  width: 40px;
+  height: 40px;
+}
+
+/* In fließendem Text und in Chips machte eine Mindesthöhe die Zeilen ungleich hoch. */
+body.is-mobile
+  :is(.cm-content, .markdown-rendered)
+  :is(button, select, input, .clickable-icon):not(.table-cell-input) {
+  min-width: 0;
+  min-height: 0;
+}
+
+body.is-mobile :is(.multi-select-pill-remove-button, .mod-link-button, .svg-icon) {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Kästchen bleiben so groß, wie sie aussehen, und nehmen Berührungen daneben mit an. */
+body.is-mobile input[type='checkbox'] {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+}
+
+/* Langes Drücken öffnet ein Menü; es soll dabei keinen Namen eines Knopfes markieren. */
+body.is-mobile
+  :is(
+    button,
+    .clickable-icon,
+    .tree-item-self,
+    .menu,
+    .suggestion-item,
+    .view-header,
+    .workspace-tab-header,
+    .workspace-ribbon,
+    .mycel-navigation,
+    .mycel-phone-bar
+  ) {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Was erst unter dem Mauszeiger erscheint, käme auf einem Touchscreen nie. */
+body.is-mobile :is(.workspace-tab-header-inner-close-button, .collapse-indicator) {
+  opacity: 1;
+}
+
+/* --- Kopfzeile ------------------------------------------------------------------------------------ */
+
+body.is-phone .view-header {
+  height: var(--mycel-touch);
+  padding-inline: 16px 4px;
+}
+
+/* Den Ordner zeigt der Dateibaum; der Name der Notiz soll ganz zu lesen sein. */
+body.is-phone .view-header-breadcrumbs {
+  display: none;
+}
+
+body.is-phone .view-actions + .mycel-more-button {
+  margin-inline-start: 0;
+}
+
+body.is-phone .mycel-more-button {
+  margin-inline-start: auto;
+}
+
+/* --- Tabellen ------------------------------------------------------------------------------------- */
+
+/*
+ * Die Griffe stehen an der Zelle mit dem Cursor. Ein Tipp darauf öffnet das Menü für Zeile oder
+ * Spalte, in dem auch steht, was sonst Ziehen und das Plus an den Kanten tun.
+ */
+body.is-mobile .markdown-source-view .cm-table-widget {
+  --mycel-table-space-top: 30px;
+  --mycel-table-space-left: 30px;
+  --mycel-table-space-end: 32px;
+}
+
+body.is-mobile .cm-table-widget {
+  & :is(.table-col-handle, .table-row-handle, .table-corner-handle) {
+    touch-action: none;
+  }
+
+  & :is(.table-col-handle, .table-corner-handle) {
+    top: -30px;
+    height: 32px;
+  }
+
+  & :is(.table-row-handle, .table-corner-handle) {
+    left: -30px;
+    width: 32px;
+  }
+
+  & .table-grip {
+    width: 24px;
+    height: 24px;
+  }
+
+  & .table-col-handle .table-grip {
+    width: 40px;
+  }
+
+  & .table-row-handle .table-grip {
+    height: 32px;
+  }
+
+  & .table-grip .svg-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Die Kanten zwischen zwei Zeilen trifft kein Finger. */
+  & [data-edge],
+  & .table-line:not(.is-shown) {
+    display: none;
+  }
+
+  & .table-source-btn {
+    top: 0;
+    min-height: 28px;
+  }
+}

@@ -12,6 +12,7 @@ import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
@@ -51,6 +52,7 @@ public final class MainActivity extends Activity implements Host.System {
   private ValueCallback<Uri[]> fileReply;
   private WebChromeClient.CustomViewCallback fullScreenEnd;
   private View fullScreen;
+  private boolean isKeyboardOpen;
 
   @Override
   protected void onCreate(Bundle state) {
@@ -93,6 +95,12 @@ public final class MainActivity extends Activity implements Host.System {
     // Bilder mit `http://` in Notizen zeigt auch der Desktop.
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
     view.addJavascriptInterface(new Bridge(), "MycelNative");
+    view.setOnApplyWindowInsetsListener((target, insets) -> {
+      boolean isOpen = insets.isVisible(WindowInsets.Type.ime());
+      if (isOpen != isKeyboardOpen) host.tell("keyboard", isOpen);
+      isKeyboardOpen = isOpen;
+      return target.onApplyWindowInsets(insets);
+    });
     view.setWebViewClient(new Pages());
     view.setWebChromeClient(new Chrome());
     return view;

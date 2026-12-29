@@ -14,6 +14,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
   let workspace: Workspace | null = null;
   let sidebarToggles: SidebarToggles | null = null;
   const active = (): WorkspaceLeaf | null => workspace?.activeLeaf ?? null;
+  const canSplit = () => active() !== null && workspace?.layout.singlePane === false;
   /** Strg+W aus der Seitenleiste meint den Tab daneben, nicht Dateibaum oder Gliederung. */
   const closable = (): WorkspaceLeaf | null => {
     const leaf = active();
@@ -33,7 +34,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           id: 'workspace:split-vertical',
           name: t('menu.splitRight'),
           icon: 'columns-2',
-          isEnabled: () => active() !== null,
+          isEnabled: () => canSplit(),
           run: () => {
             const leaf = active();
             if (leaf) void workspace?.splitLeaf(leaf, 'vertical').catch(report);
@@ -45,7 +46,7 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           id: 'workspace:split-horizontal',
           name: t('menu.splitDown'),
           icon: 'rows-2',
-          isEnabled: () => active() !== null,
+          isEnabled: () => canSplit(),
           run: () => {
             const leaf = active();
             if (leaf) void workspace?.splitLeaf(leaf, 'horizontal').catch(report);
@@ -59,7 +60,9 @@ export const workspaceCommandsPlugin: CorePlugin = (() => {
           icon: 'external-link',
           isEnabled: () => {
             const leaf = active();
-            return workspace !== null && leaf !== null && !isAloneInWindow(workspace, leaf);
+            return (
+              canSplit() && workspace !== null && leaf !== null && !isAloneInWindow(workspace, leaf)
+            );
           },
           run: () => {
             const leaf = active();

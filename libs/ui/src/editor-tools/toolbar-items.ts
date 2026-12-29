@@ -1,4 +1,10 @@
-import type { CommandRegistry, Disposable, MarkdownView, Workspace } from '@mycel/api-v2';
+import {
+  deviceKind,
+  type CommandRegistry,
+  type Disposable,
+  type MarkdownView,
+  type Workspace,
+} from '@mycel/api-v2';
 import {
   formatToolbar,
   isBlockSnippet,
@@ -54,6 +60,15 @@ function itemOf({ id, command }: ToolbarEntry): ToolbarItem {
 export function isAvailable({ id }: ToolbarEntry, commands: CommandRegistry): boolean {
   return id === SEPARATOR || id in MENUS || commands.get(id) !== undefined;
 }
+
+/** Auf dem Handy liegt die Leiste über der Tastatur, und davor steht, was dieser fehlt. */
+const TOUCH_ITEMS: readonly ToolbarItem[] = [
+  { command: 'editor:undo' },
+  { command: 'editor:redo' },
+  { command: 'editor:unindent-list' },
+  { command: 'editor:indent-list' },
+  'separator',
+];
 
 /** Wie ein Knopf in den Einstellungen heißt und aussieht. */
 export interface ButtonLook {
@@ -144,16 +159,18 @@ export function installFormatToolbar(
   const { commands, icons, editorExtensions } = workbench;
   syncSnippetCommands(context, workspace, store);
   // Jede Anmeldung baut die Erweiterungen aller Notizen neu; dieselbe behält ihre Leiste.
+  const isPhone = deviceKind() === 'phone';
   let known = new WeakMap<MarkdownView, Extension>();
   const build = (view: MarkdownView): Extension => {
     const { isEnabled, position, entries } = store.settings;
     const shown = visibleEntries(entries.filter((entry) => isAvailable(entry, commands)));
     if (!isEnabled || shown.length === 0) return [];
     return formatToolbar(view, {
-      position,
+      position: isPhone ? 'bottom' : position,
+      isAboveKeyboard: isPhone,
       commands,
       icons,
-      items: shown.map(itemOf),
+      items: [...(isPhone ? TOUCH_ITEMS : []), ...shown.map(itemOf)],
       rules: new Map([
         ...RULES,
         ...shown.flatMap(({ id, snippet }) => (snippet ? [[id, ruleOf(snippet)] as const] : [])),

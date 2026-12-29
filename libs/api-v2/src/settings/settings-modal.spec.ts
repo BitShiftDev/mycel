@@ -131,3 +131,31 @@ describe('SettingsModal', () => {
     consoleError.mockRestore();
   });
 });
+
+describe('auf dem Handy', () => {
+  afterEach(() => void delete (globalThis as { mycelHost?: unknown }).mycelHost);
+
+  it('zeigt erst die Liste, dann einen Tab, und Escape führt schrittweise zurück', () => {
+    (globalThis as { mycelHost?: unknown }).mycelHost = { ipcRenderer: {} };
+    const { workbench, modal } = setup();
+    const first = tab('a');
+    workbench.settingTabs.add(first);
+    const dialog = () => document.querySelector('.mod-settings');
+    const escape = () =>
+      dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    modal.open();
+    expect(first.display).not.toHaveBeenCalled();
+    expect(dialog()?.className).not.toContain('mod-page');
+
+    document.querySelector<HTMLElement>('[data-setting-tab="a"]')!.click();
+    expect(dialog()?.className).toContain('mod-page');
+    expect(document.querySelector('.mycel-settings-page-title')?.textContent).toBe('Tab a');
+
+    escape();
+    expect(first.hide).toHaveBeenCalled();
+    expect(dialog()?.className).not.toContain('mod-page');
+    escape();
+    expect(dialog()).toBeNull();
+  });
+});

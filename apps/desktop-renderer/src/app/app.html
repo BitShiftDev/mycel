@@ -28,6 +28,11 @@
           />
         }
       }
+      @if (deviceKind !== 'desktop') {
+        @defer (on immediate) {
+          <my-mobile-shell />
+        }
+      }
     </div>
   </div>
   @if (session.error(); as error) {

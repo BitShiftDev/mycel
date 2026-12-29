@@ -1,0 +1,218 @@
+/*
+ * Handy: eine Spalte in voller Breite, die Seitenleisten als Schubladen darüber, unten eine Leiste
+ * für den Daumen. Das DOM ist dasselbe wie auf dem Desktop, in beiden Oberflächen; Plugins und
+ * Themes finden ihre Klassen wieder. Tablets behalten die Anordnung des Desktops.
+ *
+ * Mobile Klassen am `body` heißen wie bei Obsidian: `is-mobile`, dazu `is-phone` oder `is-tablet`.
+ */
+.is-mobile {
+  --mycel-touch: 44px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* --- Raster ----------------------------------------------------------------------------------- */
+
+.is-phone {
+  --mycel-drawer-width: min(86vw, 340px);
+  --mycel-status-bar-height: 0px;
+  --mycel-pane-gap: 0px;
+}
+
+body.is-phone .app-container > .status-bar {
+  display: none;
+}
+
+body.is-phone .workspace:has(> .mod-root) {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+}
+
+body.is-phone .workspace > .mod-root {
+  grid-area: 1 / 1 / 3 / 2;
+}
+
+body.is-phone .workspace > .mycel-mobile-shell {
+  display: contents;
+}
+
+body.is-phone .workspace-tab-container {
+  border: none;
+  border-radius: 0;
+}
+
+/* Ein einzelner Tab braucht keine Leiste; Name und Ordner nennt die Kopfzeile der Ansicht. */
+body.is-phone .mod-root .workspace-tab-header-container:not(:has(.workspace-tab-header ~ *)) {
+  display: none;
+}
+
+/* --- Schubladen --------------------------------------------------------------------------------- */
+
+.mycel-drawer-backdrop {
+  grid-area: 1 / 1 / 3 / 2;
+  z-index: 20;
+  border: none;
+  background: color-mix(in srgb, var(--mycel-shadow-color) 45%, transparent);
+}
+
+body.is-phone .workspace > :is(.mod-left-split, .mod-right-split, .workspace-ribbon) {
+  z-index: 21;
+  box-sizing: border-box;
+  /* Die Breite im Layout stammt vom Ziehen auf dem Desktop oder dem Vorgabewert. */
+  width: var(--mycel-drawer-width) !important;
+  min-width: 0;
+}
+
+body.is-phone .workspace > .mod-left-split {
+  grid-area: 1 / 1 / 2 / 2;
+  justify-self: start;
+}
+
+body.is-phone .workspace > .mod-right-split {
+  grid-area: 1 / 1 / 3 / 2;
+  justify-self: end;
+}
+
+/* So genau wie die Regel in design.css, die sie ablöst. */
+body.is-phone .workspace:has(> .mod-left-split:not(.is-sidedock-collapsed)) > .workspace-ribbon {
+  grid-area: 2 / 1 / 3 / 2;
+  justify-self: start;
+  min-width: 0;
+}
+
+body.is-phone .workspace > .is-sidedock-collapsed,
+body.is-phone .workspace:has(> .mod-left-split.is-sidedock-collapsed) > .workspace-ribbon {
+  display: none;
+}
+
+/* Klassische Oberfläche: Die Symbole stehen nebeneinander unter dem Dateibaum. */
+body.is-phone:not(.mycel-design) .workspace > .workspace-ribbon {
+  flex-flow: row wrap;
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+
+/* Breiten zieht hier niemand. */
+body.is-phone .workspace-leaf-resize-handle.mod-dock-edge {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.is-phone .workspace > :is(.mod-left-split, .workspace-ribbon) {
+    animation: mycel-drawer-left 160ms ease-out;
+  }
+
+  body.is-phone .workspace > .mod-right-split {
+    animation: mycel-drawer-right 160ms ease-out;
+  }
+
+  .mycel-drawer-backdrop {
+    animation: mycel-drawer-fade 160ms ease-out;
+  }
+}
+
+@keyframes mycel-drawer-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes mycel-drawer-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes mycel-drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Leiste am unteren Rand ----------------------------------------------------------------------- */
+
+.mycel-phone-bar {
+  grid-area: 3 / 1 / 4 / 2;
+  z-index: 22;
+  display: flex;
+  border-block-start: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.mycel-phone-bar-button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 54px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  --icon-size: 22px;
+
+  & > span {
+    display: flex;
+  }
+
+  &:is(.is-active, [aria-pressed='true']) {
+    color: var(--text-accent);
+    font-weight: 600;
+  }
+
+  &:active {
+    background: var(--background-modifier-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* --- Schreiben --------------------------------------------------------------------------------- */
+
+/* Über der Tastatur ist wenig Platz; dort steht dann die Formatierungsleiste. */
+body.is-phone:is(.is-keyboard-open, :has(.mod-root .cm-editor :focus)) .mycel-phone-bar {
+  display: none;
+}
+
+body.is-phone .cm-panels:has(> .is-above-keyboard:only-child) {
+  border: none;
+}
+
+.cm-editor .cm-panel.is-above-keyboard {
+  display: flex;
+  padding: 0;
+  border-block-start: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.cm-editor:not(:focus-within) .cm-panel.is-above-keyboard {
+  display: none;
+}
+
+.is-above-keyboard .mycel-format-toolbar-row {
+  flex: 1 1 0;
+  gap: 0;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cm-editor .is-above-keyboard .clickable-icon {
+  min-width: var(--mycel-touch);
+  height: var(--mycel-touch);
+  --icon-size: 20px;
+}
+
+.is-above-keyboard .mycel-format-toolbar-done {
+  flex: none;
+  margin: 2px 4px;
+  color: var(--text-accent);
+}

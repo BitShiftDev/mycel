@@ -38,7 +38,7 @@ import { PageIpc } from './ipc';
 import { connectNative } from './native';
 import { process } from './node/globals';
 import { device } from './node/os';
-import { moveToTrash } from './trash';
+import { moveToTrash, TRASH_FOLDER } from './trash';
 
 /** Was `MainActivity` über Gerät und App weiß. */
 interface DeviceInfo {
@@ -184,6 +184,8 @@ async function start(): Promise<Language> {
     vaultOf,
     creationTimes,
     gitHubCredentials: async () => gitHubEnvironment(await login.token(), process.env),
+    // Gelöschtes liegt nur auf dem Handy im Vault; auf dem Rechner hat das System einen Papierkorb.
+    exclude: [`/${TRASH_FOLDER}/`],
   });
   registerSyncInfoIpc({ ipcMain, vaultOf });
   registerSyncSetupIpc({ ipcMain, vaultOf, login });
@@ -201,6 +203,7 @@ async function start(): Promise<Language> {
     void watch?.refresh();
     ipc.emit(MOBILE_CHANNELS.resume);
   });
+  native.on('keyboard', (isOpen) => ipc.emit(MOBILE_CHANNELS.keyboard, isOpen === true));
   const leave = () => void native.call('leave');
   native.on('back', () => ipc.emit(MOBILE_CHANNELS.back) || leave());
   ipcMain.handle(MOBILE_CHANNELS.leave, leave);

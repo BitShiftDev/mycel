@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { FsVaultAdapter } from '../../vault/fs-vault-adapter';
-import { GitSync } from '../git-sync';
+import { GitSync, type GitSyncOptions } from '../git-sync';
 
 /** Zwei Geräte mit je einem Klon und ein lokales Repository als Server. */
 export let folder: string;
@@ -19,13 +19,9 @@ export class Device {
   constructor(
     readonly root: string,
     readonly name: string,
-    maxFileBytes?: number,
+    options: Pick<GitSyncOptions, 'maxFileBytes' | 'exclude'> = {},
   ) {
-    this.sync = new GitSync({
-      root,
-      device: name,
-      ...(maxFileBytes === undefined ? {} : { maxFileBytes }),
-    });
+    this.sync = new GitSync({ root, device: name, ...options });
   }
 
   git(...args: string[]): string {

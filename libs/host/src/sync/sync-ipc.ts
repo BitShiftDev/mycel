@@ -19,6 +19,8 @@ export interface SyncIpcOptions {
   readonly vaultOf: (senderId: number) => FsVaultAdapter | null;
   readonly creationTimes?: CreationTimes;
   readonly gitHubCredentials?: () => Promise<Record<string, string>>;
+  /** Siehe `GitSyncOptions.exclude`. */
+  readonly exclude?: readonly string[];
   /** Austauschbar für Tests. */
   readonly create?: (root: string) => VaultSyncTransport;
 }
@@ -36,6 +38,7 @@ export function registerSyncIpc(options: SyncIpcOptions): void {
         device: hostname(),
         creationTimes: options.creationTimes,
         gitHubCredentials: options.gitHubCredentials,
+        exclude: options.exclude,
       }));
   const running = new WeakMap<FsVaultAdapter, VaultSyncTransport>();
   const syncOf = (senderId: number): VaultSyncTransport => {

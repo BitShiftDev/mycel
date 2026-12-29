@@ -807,7 +807,10 @@ export class MarkdownView extends BaseView implements HoverParent {
     return linkClicks({
       renderer,
       sourcePath: () => this.currentFile?.path ?? '',
-      enabled: () => this.leaf.workspace.trailsEnabled,
+      enabled: () => {
+        const { trailsEnabled, layout } = this.leaf.workspace;
+        return trailsEnabled || layout.singlePane;
+      },
     });
   }
 

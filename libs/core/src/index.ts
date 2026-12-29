@@ -505,3 +505,4 @@ export {
   type HostIpc,
   type MobileHost,
 } from './host/host';
+export { LAYOUT_FILE, MOBILE_LAYOUT_FILE } from './workspace/layout-file';

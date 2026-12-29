@@ -1,0 +1,167 @@
+import type { Page } from '@playwright/test';
+import { testPdf } from '../../desktop-e2e/src/test-pdf';
+import { expect, test, type Phone } from './phone';
+
+function stamp(offset = 0, separator = ''): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join(separator);
+}
+
+const MODULE = '3. Semester/Projektmanagement und Informationssysteme';
+
+const NOTE = `---
+modul: "[[Projektmanagement und Informationssysteme]]"
+tags: [uni, eine-ziemlich-lange-bezeichnung]
+---
+# Vorlesung über Informationssysteme
+
+Hallo vom **Handy**, siehe [[Leseliste.base]] und [Web](https://example.org).
+
+![[Bild.svg]]
+
+- [ ] Übungsblatt abgeben 📅 ${stamp(0, '-')}
+
+| Fach | Note | Bemerkung |
+| --- | --- | --- |
+| Datenbanken und Informationssysteme | 2,0 | Klausur im Februar |
+
+\`\`\`js
+const zeile = 'eine ziemlich lange Zeile Code, die auf keinen Bildschirm eines Handys passt';
+\`\`\`
+
+$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2} = 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + \\dots + n - 1 + n$$
+
+> [!tip] Hinweis
+> https://example.org/eine/sehr/lange/adresse/ohne/einen/einzigen/leerraum/darin.html
+`;
+
+const CARD = (id: string, x: number, text: string) =>
+  ({ id, type: 'text', x, y: 0, width: 260, height: 120, text }) as const;
+
+test.use({
+  files: {
+    [`${MODULE}/Vorlesungen/1. Vorlesung [01.10.2026].md`]: NOTE,
+    [`${MODULE}/Skripte/Skript_01.pdf`]: testPdf(3),
+    [`${MODULE}/Projektmanagement und Informationssysteme.md`]: '# Modul\n\n[[1. Vorlesung]]\n',
+    'Tafel.canvas': JSON.stringify({
+      nodes: [CARD('a', 0, 'Links'), CARD('b', 900, 'Rechts')],
+      edges: [{ id: 'e', fromNode: 'a', toNode: 'b', fromSide: 'right', toSide: 'left' }],
+    }),
+    'Leseliste.base':
+      'views:\n  - type: table\n    name: Alle Notizen\n    order: [file.name, file.folder, file.size, file.tags]\n',
+    'Bild.svg':
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="teal"/></svg>',
+    'Kalender/Studium.ics': [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:a',
+      `DTSTART:${stamp()}T180000`,
+      `DTEND:${stamp()}T211500`,
+      'RRULE:FREQ=DAILY;COUNT=5',
+      'SUMMARY:Projektmanagement und Informationssysteme (Präsenz)',
+      'LOCATION:Hochschulzentrum, Raum 3.14',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n'),
+  },
+});
+
+/** Was über den rechten Rand ragt, ohne dass man hinscrollen kann. */
+function cutOff(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const canScroll = (el: Element | null): boolean =>
+      el !== null &&
+      (/auto|scroll/.test(getComputedStyle(el).overflowX) || canScroll(el.parentElement));
+    return [...document.querySelectorAll('.mod-root *, .modal-container *')]
+      .filter((el) => {
+        const { left, right, width } = el.getBoundingClientRect();
+        // Karte und Canvas verschiebt man mit dem Finger.
+        if (width === 0 || el.closest('.canvas, .mycel-map, svg')) return false;
+        return (right > innerWidth + 1 || left < -1) && !canScroll(el.parentElement);
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className)}`);
+  });
+}
+
+async function check(phone: Phone, name: string): Promise<void> {
+  await phone.page.waitForTimeout(300);
+  const folder = process.env['MYCEL_SHOTS'];
+  if (folder) await phone.page.screenshot({ path: `${folder}/${name}.png`, scale: 'css' });
+  expect.soft(await cutOff(phone.page), name).toEqual([]);
+}
+
+test('keine Ansicht ist am Rand abgeschnitten', async ({ phone }) => {
+  test.setTimeout(60_000);
+  const { page } = phone;
+  const { width } = page.viewportSize()!;
+  await page.locator('.mod-root .mycel-today').waitFor();
+  await check(phone, '01-heute');
+  const navigate = async (name: string) => {
+    const drawer = await phone.openDrawer('left');
+    await drawer.locator(`.mycel-nav-row.mod-${name}`).tap();
+    await expect(page.locator('.mod-left-split')).toBeHidden();
+  };
+  await navigate('inbox');
+  await check(phone, '02-eingang');
+  await navigate('calendar');
+  await page.getByRole('button', { name: 'Später' }).tap();
+  for (const mode of ['Liste', 'Woche', 'Monat']) {
+    await page.getByRole('button', { name: mode, exact: true }).tap();
+    await check(phone, `03-kalender-${mode}`);
+  }
+  for (const [index, [file, view]] of Object.entries({
+    'Tafel.canvas': '.canvas-wrapper',
+    'Leseliste.base': '.mod-root table, .mod-root [role=grid]',
+  }).entries()) {
+    await phone.openNote(file);
+    await page.locator(view).first().waitFor();
+    await check(phone, `1${index}-${file}`);
+  }
+  await phone.openDrawer('left');
+  for (const folder of ['3. Semester', MODULE, `${MODULE}/Vorlesungen`, `${MODULE}/Skripte`]) {
+    await phone.row(folder).tap();
+  }
+  await check(phone, '20-baum');
+  await phone.openNote(`${MODULE}/Vorlesungen/1. Vorlesung [01.10.2026].md`);
+  await page.locator('.cm-content').waitFor();
+  await check(phone, '21-notiz');
+  const box = (await page.locator('.mod-root .workspace-leaf-content').first().boundingBox())!;
+  expect(box.width).toBe(width);
+  await page.locator('.workspace-leaf:not([hidden]) .cm-editor img[src*="Bild"]').tap();
+  await page.locator('.mycel-image-viewer-image').waitFor();
+  await check(phone, '21-bild');
+  phone.host.tell('back');
+  await expect(page.locator('.mycel-image-viewer')).toHaveCount(0);
+  await phone.openDrawer('right');
+  await check(phone, '22-umfeld');
+  await page.locator('.mycel-drawer-backdrop').tap({ position: { x: 5, y: 200 } });
+  await navigate('map');
+  await check(phone, '23-karte');
+  await phone.openNote(`${MODULE}/Skripte/Skript_01.pdf`);
+  await page.locator('.mod-root canvas').first().waitFor();
+  await check(phone, '24-pdf');
+  expect(phone.errors).toEqual([]);
+});
+
+test('jede Seite der Einstellungen passt aufs Handy', async ({ phone }) => {
+  test.setTimeout(60_000);
+  const { page } = phone;
+  await phone.openDrawer('left');
+  await page.getByRole('button', { name: 'Einstellungen' }).first().tap();
+  const tabs = page.locator('.modal-container .vertical-tab-nav-item');
+  await tabs.first().waitFor();
+  const count = await tabs.count();
+  for (let index = 0; index < count; index++) {
+    await tabs.nth(index).tap();
+    await check(phone, `5${String(index).padStart(2, '0')}-einstellung`);
+    phone.host.tell('back');
+    await tabs.first().waitFor();
+  }
+  phone.host.tell('back');
+  await expect(page.locator('.modal-container')).toHaveCount(0);
+  expect(phone.errors).toEqual([]);
+});

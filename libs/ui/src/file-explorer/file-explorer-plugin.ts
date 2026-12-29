@@ -1,5 +1,6 @@
 import { t } from '@mycel/i18n';
 import {
+  deviceKind,
   FILE_EXPLORER_HOVER_SOURCE,
   FILE_EXPLORER_VIEW_TYPE,
   FileActions,
@@ -117,6 +118,8 @@ export const fileExplorerPlugin: CorePlugin = {
         });
       }),
     );
+    // Android zeigt Dateien nicht in ihrem Ordner, gibt sie aber an andere Apps weiter.
+    const isMobile = deviceKind() !== 'desktop';
     // Nur mit Main-Prozess: Ohne Brücke (Browser, Tests) gäbe es keinen Dateimanager zu öffnen.
     const bridge = injector.get(VAULT_BRIDGE);
     const showInSystem = bridge?.reveal
@@ -124,15 +127,20 @@ export const fileExplorerPlugin: CorePlugin = {
           void bridge
             .reveal?.(path)
             .catch((error: unknown) =>
-              showError(workbench.document, t('menu.showInFileManagerFailed'), error),
+              showError(
+                workbench.document,
+                t(isMobile ? 'mobile.shareFailed' : 'menu.showInFileManagerFailed'),
+                error,
+              ),
             )
       : null;
     if (showInSystem) {
       disposables.add(
         workbench.fileMenus.add((menu, { entry }) => {
+          if (isMobile && !(entry instanceof VaultFile)) return;
           menu.addItem({
-            title: t('menu.showInFileManager'),
-            icon: 'folder-open',
+            title: t(isMobile ? 'mobile.share' : 'menu.showInFileManager'),
+            icon: isMobile ? 'upload' : 'folder-open',
             onClick: () => showInSystem(entry.path),
           });
         }),
@@ -179,7 +187,7 @@ export const fileExplorerPlugin: CorePlugin = {
         workbench.fileMenus.add((menu, { entry }) => {
           if (!canOpenInSystem(entry)) return;
           menu.addItem({
-            title: t('menu.openInDefaultApp'),
+            title: t(isMobile ? 'mobile.openInOtherApp' : 'menu.openInDefaultApp'),
             icon: 'external-link',
             onClick: () => openInSystem(entry.path),
           });
@@ -235,8 +243,8 @@ export const fileExplorerPlugin: CorePlugin = {
     if (showInSystem) {
       command(
         'file-explorer:show-in-system-explorer',
-        t('commands.revealInFileManager'),
-        'folder-open',
+        t(isMobile ? 'mobile.shareFile' : 'commands.revealInFileManager'),
+        isMobile ? 'upload' : 'folder-open',
         () => {
           const file = activeFile();
           if (file) showInSystem(file.path);
@@ -246,7 +254,7 @@ export const fileExplorerPlugin: CorePlugin = {
     if (openInSystem) {
       command(
         'file-explorer:open-with-default-app',
-        t('commands.openInDefaultApp'),
+        t(isMobile ? 'mobile.openInOtherApp' : 'commands.openInDefaultApp'),
         'external-link',
         () => {
           const file = activeFile();

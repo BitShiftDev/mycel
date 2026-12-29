@@ -1,5 +1,5 @@
 import { t } from '@mycel/i18n';
-import { showNotice, type NoticeHandle, type Workbench } from '@mycel/api-v2';
+import { deviceKind, showNotice, type NoticeHandle, type Workbench } from '@mycel/api-v2';
 
 const BACK_DURATION_MS = 15_000;
 
@@ -11,6 +11,7 @@ const BACK_DURATION_MS = 15_000;
  */
 export function offerNewDesign(workbench: Workbench): NoticeHandle | null {
   const { appearance, document } = workbench;
+  if (deviceKind() !== 'desktop') return null;
   if (appearance.config.designDecided || appearance.settings.cssTheme !== '') return null;
   const choose = (design: 'mycel' | 'classic') =>
     void appearance

@@ -26,6 +26,8 @@ export const MOBILE_CHANNELS = {
   resume: 'mycel:mobile:resume',
   /** Main → Renderer: Zurück-Taste oder Zurück-Geste. */
   back: 'mycel:mobile:back',
+  /** Main → Renderer: Die Bildschirmtastatur ist auf- oder zugegangen (`true`, `false`). */
+  keyboard: 'mycel:mobile:keyboard',
   /** Renderer → Main: Es gab nichts zurückzunehmen, Mycel geht in den Hintergrund. */
   leave: 'mycel:mobile:leave',
   /** Renderer → Main: öffnet eine Webadresse im Browser. */

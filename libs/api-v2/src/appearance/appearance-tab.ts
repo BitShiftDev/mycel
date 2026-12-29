@@ -1,5 +1,6 @@
 import { t } from '@mycel/i18n';
 import {
+  deviceKind,
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
   type AppDesign,
@@ -155,19 +156,22 @@ export class AppearanceSettingTab implements SettingTabView {
 
     this.language?.render(containerEl);
 
-    const design = createSettingRow(containerEl, {
-      name: t('appearance.design'),
-      desc:
-        settings.design === 'mycel' && settings.cssTheme
-          ? t('appearance.designFromTheme')
-          : t('appearance.designHint'),
-    });
-    addDropdown(design.controlEl, {
-      entries: DESIGNS,
-      value: settings.design,
-      label: t('appearance.design'),
-      onChange: (value) => report(appearance.setDesign(value as AppDesign)),
-    }).setAttribute('data-setting', 'design');
+    // Ein kleiner Bildschirm hat nur die neue Oberfläche.
+    if (deviceKind() === 'desktop') {
+      const design = createSettingRow(containerEl, {
+        name: t('appearance.design'),
+        desc:
+          settings.design === 'mycel' && settings.cssTheme
+            ? t('appearance.designFromTheme')
+            : t('appearance.designHint'),
+      });
+      addDropdown(design.controlEl, {
+        entries: DESIGNS,
+        value: settings.design,
+        label: t('appearance.design'),
+        onChange: (value) => report(appearance.setDesign(value as AppDesign)),
+      }).setAttribute('data-setting', 'design');
+    }
 
     const mode = createSettingRow(containerEl, {
       name: t('appearance.mode'),

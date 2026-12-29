@@ -42,6 +42,8 @@ const LABEL_ROOMY = 170;
 /** Abstand vom Punkt bis zum Namen und Platz für den Knopf „+3“ dahinter. */
 const LABEL_GAP = 14;
 const EXPAND_WIDTH = 46;
+/** Auf einem Handy ist neben der Mitte nur auf einer Seite Platz für Namen. */
+const ONE_SIDED_BELOW = 480;
 /** Breite des Feldes in der Mitte; die Fäden beginnen an seinen Seiten. */
 export const CENTER_WIDTH = 152;
 
@@ -50,7 +52,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 /**
  * Verteilt die Karte links und rechts der Mitte. Jeder Name bekommt eine eigene Zeile, deshalb
  * überdeckt sich auch bei vielen Verbindungen nichts; ein Bogen hält das Bild zusammen. Gleiche
- * Umgebung, gleiches Bild: Wer eine Notiz wieder öffnet, findet alles am selben Platz.
+ * Umgebung, gleiches Bild: Wer eine Notiz wieder öffnet, findet alles am selben Platz. In einer
+ * schmalen Ansicht rückt die Mitte an den linken Rand, und alles steht rechts davon.
  */
 export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
   const [center] = nodes;
@@ -74,6 +77,7 @@ export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
     return own;
   };
   const total = countRows(center);
+  const isOneSided = size.width < ONE_SIDED_BELOW;
   const rowsOf = (list: readonly MapNode[]) =>
     list.reduce((sum, node) => sum + (rows.get(node.path) ?? 1), 0);
 
@@ -84,7 +88,7 @@ export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
   let used = 0;
   for (const node of children.get(center.path) ?? []) {
     const own = rows.get(node.path) ?? 1;
-    if (right.length === 0 || used + own / 2 <= total / 2) right.push(node);
+    if (isOneSided || right.length === 0 || used + own / 2 <= total / 2) right.push(node);
     else left.unshift(node);
     used += own;
   }
@@ -93,8 +97,8 @@ export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
   const height = Math.max(size.height, most * ROW_MIN + 2 * PADDING);
   const row = clamp((height - 2 * PADDING) / most, ROW_MIN, ROW_MAX);
 
-  const half = size.width / 2 - PADDING / 2;
   const edge = CENTER_WIDTH / 2;
+  const half = isOneSided ? size.width - edge - PADDING : size.width / 2 - PADDING / 2;
   const radius = clamp(size.width * (depth === 1 ? 0.15 : 0.12), edge + 56, edge + 130);
   const outer = depth - 1;
   // Was bis zum Rand bleibt, teilt sich auf die Namen aller Ebenen auf.
@@ -110,8 +114,12 @@ export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
   const reach = fits
     ? half
     : radius + outer * step + LABEL_GAP + (outer > 0 ? LABEL_ROOMY : LABEL_MIN) + expandWidth;
-  const width = Math.max(size.width, 2 * reach + PADDING);
-  const cx = width / 2;
+  const start = edge + PADDING / 2;
+  const width = Math.max(
+    size.width,
+    (isOneSided ? start + reach : 2 * reach + PADDING / 2) + PADDING / 2,
+  );
+  const cx = isOneSided ? start : width / 2;
   const cy = height / 2;
 
   const placed: PlacedNode[] = [
@@ -131,7 +139,7 @@ export function layoutMap(nodes: readonly MapNode[], size: MapSize): MapLayout {
         const bend = Math.sqrt(Math.max(0, 1 - ((middle - cy) / (span + row)) ** 2));
         const distance = from === null ? edge + (radius - edge) * (0.5 + 0.5 * bend) : from + step;
         const below = children.get(node.path) ?? [];
-        const room = below.length > 0 ? step : width / 2 - distance - PADDING / 2;
+        const room = below.length > 0 ? step : width - cx - distance - PADDING / 2;
         placed.push({
           node,
           x: cx + direction * distance,

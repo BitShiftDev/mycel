@@ -1,3 +1,4 @@
+import { deviceKind } from '@mycel/core';
 import { formatHotkey } from '../keymap/hotkey';
 import type { CommandRegistry } from '../commands/command-registry';
 import { type Disposable, toDisposable } from '../lifecycle/disposable';
@@ -160,6 +161,8 @@ export class Tooltips {
 
   /** Lauscht in einem Dokument, auch in Popout-Fenstern. */
   attach(document: Document): Disposable {
+    // Ein Finger schwebt nicht, und nach einem Tipp bliebe der Hinweis über dem Inhalt stehen.
+    if (deviceKind() !== 'desktop') return toDisposable(() => undefined);
     const on = <K extends keyof DocumentEventMap>(
       type: K,
       listener: (event: DocumentEventMap[K]) => void,

@@ -1,5 +1,5 @@
 import { t } from '@mycel/i18n';
-import { appearanceSettingTab, MascotSetting, showNotice } from '@mycel/api-v2';
+import { appearanceSettingTab, deviceKind, MascotSetting, showNotice } from '@mycel/api-v2';
 import { LANGUAGE_CHANNELS, type IpcInvoke, type LanguageState } from '@mycel/core';
 import { offerNewDesign } from './design-offer';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
@@ -100,17 +100,19 @@ export const appearancePlugin: CorePlugin = {
         run: () => report(appearance.setMode('light')),
       }),
     );
-    disposables.add(
-      workbench.commands.register({
-        id: TOGGLE_DESIGN_COMMAND,
-        name: t('commands.toggleDesign'),
-        icon: 'paintbrush',
-        run: () =>
-          report(
-            appearance.setDesign(appearance.settings.design === 'mycel' ? 'classic' : 'mycel'),
-          ),
-      }),
-    );
+    if (deviceKind() === 'desktop') {
+      disposables.add(
+        workbench.commands.register({
+          id: TOGGLE_DESIGN_COMMAND,
+          name: t('commands.toggleDesign'),
+          icon: 'paintbrush',
+          run: () =>
+            report(
+              appearance.setDesign(appearance.settings.design === 'mycel' ? 'classic' : 'mycel'),
+            ),
+        }),
+      );
+    }
   },
   onLayoutReady() {
     if (current) offer = offerNewDesign(current);

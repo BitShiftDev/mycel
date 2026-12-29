@@ -8,7 +8,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { Menu } from '@mycel/api-v2';
-import type { VaultFile } from '@mycel/core';
+import { deviceKind, type VaultFile } from '@mycel/core';
 import { prepareFiling, type FilingSuggestion, type LessonPlan } from '@mycel/core/lessons';
 import { formatNumber, newVaultWords, t } from '@mycel/i18n';
 import { SubjectCalendar } from '../calendar/subject-calendar';
@@ -74,6 +74,7 @@ export class InboxPane {
   private readonly actions = inject(InboxActions);
   private readonly calendar = inject(SubjectCalendar);
 
+  protected readonly dropText = deviceKind() === 'desktop' ? 'inbox.drop' : 'mobile.addFiles';
   protected readonly isBusy = this.actions.busy;
   protected readonly isOver = signal(false);
   protected readonly showsAll = signal(false);

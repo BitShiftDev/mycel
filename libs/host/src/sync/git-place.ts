@@ -1,12 +1,12 @@
 import { t } from '@mycel/i18n';
-import type { SyncSkipped } from '@mycel/core';
+import { LAYOUT_FILE, MOBILE_LAYOUT_FILE, type SyncSkipped } from '@mycel/core';
 import path from 'node:path';
 import { isTemporaryName, TEMPORARY_PREFIX, TEMPORARY_SUFFIX } from '../vault/atomic-write';
 import type { Git } from './git';
 import { entryAt } from './replace-file';
 
-/** Fensterlayout: gehört zum Gerät und änderte sich sonst auf jedem ständig. */
-export const LAYOUT_FILE = '.mycel/workspace.json';
+/** Layouts gehören zum Gerät und änderten sich sonst auf jedem ständig. */
+export const LAYOUT_FILES: readonly string[] = [LAYOUT_FILE, MOBILE_LAYOUT_FILE];
 export const TEMPORARY_PATTERN = `${TEMPORARY_PREFIX}*${TEMPORARY_SUFFIX}`;
 
 /** GitHub und GitLab lehnen größere Dateien ab, und mit ihnen den ganzen Push. */
@@ -33,7 +33,7 @@ export interface Place {
 
 /** Dateien, die nur dieses Gerät angehen und nie übertragen oder übernommen werden. */
 export function isDeviceOnly(vaultPath: string): boolean {
-  return vaultPath === LAYOUT_FILE || isTemporaryName(path.posix.basename(vaultPath));
+  return LAYOUT_FILES.includes(vaultPath) || isTemporaryName(path.posix.basename(vaultPath));
 }
 
 /** Liest nur Einstellungen; Programme aus dem Repository (Hooks, Filter) laufen dabei nicht. */

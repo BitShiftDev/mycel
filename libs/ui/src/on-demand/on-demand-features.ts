@@ -1,4 +1,4 @@
-import type { Workspace } from '@mycel/api-v2';
+import { deviceKind, type Workspace } from '@mycel/api-v2';
 import { registerDrawio } from '../drawio/register-drawio';
 import { registerPrinting } from '../print/register-printing';
 import type { CorePluginContext } from '../session/core-plugin';
@@ -25,7 +25,8 @@ export function registerFeatures(context: CorePluginContext): (workspace: Worksp
   context.disposables.add(() => (workspace = null));
   const current = () => workspace;
   registerDrawio(context);
-  registerPrinting(context, current);
+  // Drucken und PDF macht am Rechner Electron.
+  if (deviceKind() === 'desktop') registerPrinting(context, current);
   registerFlashcards(context, current);
   return (ready) => (workspace = ready);
 }

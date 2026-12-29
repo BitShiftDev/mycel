@@ -1,5 +1,11 @@
 import { t } from '@mycel/i18n';
-import type { CommandDefinition, Disposable, MarkdownView, Workspace } from '@mycel/api-v2';
+import {
+  deviceKind,
+  type CommandDefinition,
+  type Disposable,
+  type MarkdownView,
+  type Workspace,
+} from '@mycel/api-v2';
 import {
   attachFiles,
   editCell,
@@ -19,6 +25,7 @@ import {
   type ListFormat,
   type ToolbarRule,
 } from '@mycel/api-v2/editor-tools';
+import { indentLess, indentMore, redo, undo } from '@codemirror/commands';
 import type { EditorState, TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { CorePluginContext } from '../session/core-plugin';
@@ -49,6 +56,28 @@ const HEADINGS: readonly EditorCommand[] = [1, 2, 3, 4, 5, 6].map((level) => ({
   isActive: (status) => status.heading === level,
   isBlock: true,
 }));
+
+/** Was am Rechner Strg+Z und Tab tun; eine Bildschirmtastatur hat beides nicht. */
+const TOUCH_COMMANDS: readonly EditorCommand[] = [
+  { id: 'editor:undo', name: t('mobile.undo'), icon: 'undo-2', worksInCode: true, run: undo },
+  { id: 'editor:redo', name: t('mobile.redo'), icon: 'redo-2', worksInCode: true, run: redo },
+  {
+    id: 'editor:indent-list',
+    name: t('mobile.indent'),
+    icon: 'list-indent-increase',
+    isBlock: true,
+    worksInCode: true,
+    run: indentMore,
+  },
+  {
+    id: 'editor:unindent-list',
+    name: t('mobile.outdent'),
+    icon: 'list-indent-decrease',
+    isBlock: true,
+    worksInCode: true,
+    run: indentLess,
+  },
+];
 
 /**
  * IDs wie die gleichnamigen Befehle in Obsidian, damit eigene Kürzel und Plugins sie finden. Nur
@@ -82,6 +111,7 @@ export const FORMAT_COMMANDS: readonly EditorCommand[] = [
     ...inline('highlight'),
   },
   { id: 'editor:toggle-code', name: t('commands.code'), icon: 'code', ...inline('code') },
+  ...(deviceKind() === 'desktop' ? [] : TOUCH_COMMANDS),
   ...HEADINGS,
   {
     id: 'editor:set-heading-0',

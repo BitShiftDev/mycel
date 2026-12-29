@@ -8,7 +8,7 @@
   <p class="mycel-inbox-intro">{{ t('inbox.intro') }}</p>
   <div class="mycel-inbox-drop" [class.is-over]="isOver()">
     <span class="mycel-inbox-drop-text">
-      <strong>{{ t(isBusy() ? 'inbox.busy' : 'inbox.drop') }}</strong>
+      <strong>{{ t(isBusy() ? 'inbox.busy' : dropText) }}</strong>
       <small>{{ t('inbox.dropHint', { folder: folderName() }) }}</small>
     </span>
     <button
