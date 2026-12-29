@@ -181,9 +181,22 @@ export class FsVaultAdapter implements VaultAdapter {
     if (replaced) await this.options.creationTimes?.carryOver(replaced.before, replaced.after);
   }
 
+  /** Fragt erst direkt: Beim Öffnen eines Vaults gibt es fast jeden Pfad, und jede Frage kostet. */
+  private async entryOf(vaultPath: string): Promise<Stats> {
+    const absolute = this.resolve(vaultPath);
+    try {
+      return await stat(absolute);
+    } catch (error) {
+      if (!MISSING.includes(codeOf(error) ?? '')) throw error;
+      const located = await this.locate(vaultPath);
+      if (located === absolute) throw error;
+      return stat(located);
+    }
+  }
+
   async stat(vaultPath: string): Promise<VaultEntryStat | null> {
     try {
-      const entry = await stat(await this.locate(vaultPath));
+      const entry = await this.entryOf(vaultPath);
       const isFolder = entry.isDirectory();
       return {
         type: isFolder ? 'folder' : 'file',
