@@ -111,12 +111,13 @@ export class SettingsSearch {
     this.containerEl.replaceChildren();
   }
 
-  async show(query: string): Promise<void> {
+  /** Zeichnet die Treffer und nennt ihre Tabs; `null`, wenn inzwischen eine andere Suche läuft. */
+  async show(query: string): Promise<SettingTabContribution[] | null> {
     this.shown = query;
     this.index ??= Promise.all(this.options.tabs().map((tab) => this.read(tab)));
     const index = await this.index;
     // Inzwischen weitergetippt oder geschlossen: Der spätere Aufruf zeichnet.
-    if (this.shown === query) this.render(query, index);
+    return this.shown === query ? this.render(query, index) : null;
   }
 
   /** Eingabetaste im Suchfeld: der beste Treffer. Pfeil nach unten: in die Liste. */
@@ -149,7 +150,7 @@ export class SettingsSearch {
     return { tab, rows, isUnread: false };
   }
 
-  private render(query: string, index: readonly IndexedTab[]): void {
+  private render(query: string, index: readonly IndexedTab[]): SettingTabContribution[] {
     const found = findSettings(index, query);
     this.startsWithTab = (found[0]?.score ?? 0) < 0;
     const groups = found.map(({ tab, hits }) => {
@@ -176,6 +177,7 @@ export class SettingsSearch {
         this.element('p', 'mycel-settings-results-more', t('settings.unreadTabs')),
       );
     }
+    return found.map(({ tab }) => tab);
   }
 
   /** Der Tab selbst als Überschrift oder eine Zeile daraus. */

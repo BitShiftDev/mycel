@@ -320,6 +320,7 @@ export {
   toDisposable,
   type Disposable,
 } from './lifecycle/disposable';
+export { orderedSettingTabs } from './settings/setting-sections';
 export { SettingsModal } from './settings/settings-modal';
 export {
   LazySettingTab,

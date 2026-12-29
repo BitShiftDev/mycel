@@ -215,7 +215,7 @@ export const noteComposerPlugin: CorePlugin = (() => {
 
       disposables.add(
         workbench.settingTabs.add(
-          new CorePluginSettingTab(document, config, NOTE_COMPOSER_ID, 'Note Composer', [
+          new CorePluginSettingTab(document, config, NOTE_COMPOSER_ID, t('noteComposer.title'), [
             {
               kind: 'dropdown',
               key: 'replacementText',

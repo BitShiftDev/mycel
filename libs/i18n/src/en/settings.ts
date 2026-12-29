@@ -2,8 +2,12 @@ import type { de } from '../de';
 import type { TranslationOf } from '../translator';
 
 export const settings: TranslationOf<typeof de>['settings'] = {
-  groupApp: 'Options',
-  groupPlugins: 'Plugin options',
+  groupGeneral: 'General',
+  groupEditor: 'Editor',
+  groupFiles: 'Files',
+  groupNotes: 'Notes and tasks',
+  groupSync: 'Sync and backup',
+  groupPlugins: 'Plugins',
   search: 'Search settings …',
   searchLabel: 'Search settings',
   empty: 'There are no settings.',

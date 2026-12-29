@@ -1,5 +1,6 @@
 /** Notizen zusammenführen und Teile auslagern. */
 export const noteComposer = {
+  title: 'Notizen teilen und zusammenführen',
   relinked_one: 'Verweise in {{count, number}} Notiz angepasst.',
   relinked_other: 'Verweise in {{count, number}} Notizen angepasst.',
   templateHint: 'Mit {{placeholders}}; leer für keine.',

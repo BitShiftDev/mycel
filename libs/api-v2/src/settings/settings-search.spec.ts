@@ -129,6 +129,28 @@ describe('Suche im Einstellungsdialog', () => {
     );
   });
 
+  it('zeigt in der Liste nur Tabs mit Treffern, in ihren Gruppen', async () => {
+    const list = () =>
+      [
+        ...document.querySelectorAll('.vertical-tab-header-group-title, .vertical-tab-nav-item'),
+      ].map((el) => el.textContent);
+    const spelling = tab('spellcheck', 'Rechtschreibung', [['Sprachen']]);
+    const plugin = tab('plugin', 'Kalender', [['Wochenbeginn']], 'plugins');
+    setup(plugin, spelling, appearance());
+    const all = ['Allgemein', 'Darstellung', 'Editor', 'Rechtschreibung', 'Plugins', 'Kalender'];
+    expect(list()).toEqual(all);
+
+    type('schriftgr');
+    await vi.waitFor(() => expect(list()).toEqual(['Allgemein', 'Darstellung']));
+    type('sprachen');
+    await vi.waitFor(() => expect(list()).toEqual(['Editor', 'Rechtschreibung']));
+    type('gibt es nicht');
+    await vi.waitFor(() => expect(list()).toEqual([]));
+
+    press('Escape');
+    expect(list()).toEqual(all);
+  });
+
   it('öffnet mit der Eingabetaste den Tab und hebt die Zeile hervor', async () => {
     const { modal } = setup(notes(), appearance());
     type('schriftgr');

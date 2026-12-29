@@ -1,20 +1,16 @@
 import { t } from '@mycel/i18n';
 import { DisposableGroup } from '../lifecycle/disposable';
 import { ModalFrame } from '../modal/modal-frame';
-import type { SettingTabContribution, SettingTabGroup, Workbench } from '../workbench/workbench';
+import type { SettingTabContribution, Workbench } from '../workbench/workbench';
 import { readSettingRows, type SettingRowText } from './setting-rows';
+import { orderedSettingTabs, settingSections } from './setting-sections';
 import type { SettingsSearch } from './settings-search';
 
-const GROUP_TITLES: Record<SettingTabGroup, string> = {
-  app: t('settings.groupApp'),
-  plugins: t('settings.groupPlugins'),
-};
-const GROUP_ORDER: readonly SettingTabGroup[] = ['app', 'plugins'];
-
 /**
- * Der Einstellungsdialog: links die Tabs aus `workbench.settingTabs`, rechts der Inhalt des
- * aktiven Tabs. Reines DOM mit den Strukturklassen, die Themes kennen (`mod-settings`,
- * `vertical-tab-nav-item`, `vertical-tab-content-container`; Bauplan 6.3).
+ * Der Einstellungsdialog: links die Tabs aus `workbench.settingTabs`, in Gruppen geordnet
+ * (`setting-sections.ts`), rechts der Inhalt des aktiven Tabs. Reines DOM mit den Strukturklassen,
+ * die Themes kennen (`mod-settings`, `vertical-tab-nav-item`, `vertical-tab-content-container`;
+ * Bauplan 6.3).
  *
  * Den Inhalt eines Tabs füllt sein Beitragender selbst in `display()`, bei Plugins also deren
  * eigenes DOM (Bauplan 4.1, Tabelle). Der Dialog hängt nur `containerEl` ein und ruft beim Wechsel
@@ -22,7 +18,8 @@ const GROUP_ORDER: readonly SettingTabGroup[] = ['app', 'plugins'];
  * Liste neu.
  *
  * Über der Liste steht das Suchfeld. Solange etwas darin steht, zeigt die rechte Seite Treffer aus
- * allen Tabs statt eines Tabs; die Suche selbst lädt erst mit dem ersten Buchstaben.
+ * allen Tabs statt eines Tabs, und die Liste nur Tabs mit Treffern samt ihren Gruppen. Die Suche
+ * selbst lädt erst mit dem ersten Buchstaben.
  */
 export class SettingsModal {
   private readonly frame: ModalFrame;
@@ -34,6 +31,8 @@ export class SettingsModal {
   /** Tab vor der Suche; ein leeres Suchfeld führt dorthin zurück. */
   private beforeSearch: SettingTabContribution | null = null;
   private search: SettingsSearch | null = null;
+  /** Tabs mit Treffern, solange gesucht wird; sonst zeigt die Liste alle. */
+  private found: ReadonlySet<SettingTabContribution> | null = null;
   /** Zeilen der Plugin-Tabs, die schon offen waren; beim Verlassen leeren sie sich. */
   private readonly seen = new WeakMap<SettingTabContribution, readonly SettingRowText[]>();
   private subscriptions: DisposableGroup | null = null;
@@ -114,10 +113,8 @@ export class SettingsModal {
     this.frame.close();
   }
 
-  /** Tabs der App zuerst, dann die der Plugins; innerhalb einer Gruppe in Anmeldereihenfolge. */
   private orderedTabs(): SettingTabContribution[] {
-    const tabs = this.workbench.settingTabs.list();
-    return GROUP_ORDER.flatMap((group) => tabs.filter((tab) => (tab.group ?? 'app') === group));
+    return orderedSettingTabs(this.workbench.settingTabs.list());
   }
 
   private select(tab: SettingTabContribution | undefined): void | Promise<void> {
@@ -129,6 +126,8 @@ export class SettingsModal {
     this.hideActive();
     this.active = tab ?? null;
     this.renderHeader();
+    // Von außen geöffnet kann der Tab weit unten in der Liste stehen.
+    this.headerEl.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest' });
     if (!tab) {
       this.contentContainerEl.replaceChildren(this.emptyEl);
       return;
@@ -165,6 +164,7 @@ export class SettingsModal {
   private clearSearch(): void {
     this.searchEl.value = '';
     this.beforeSearch = null;
+    this.found = null;
   }
 
   private async onSearch(): Promise<void> {
@@ -190,7 +190,11 @@ export class SettingsModal {
       this.renderHeader();
     }
     this.contentContainerEl.replaceChildren(this.search.containerEl);
-    await this.search.show(query);
+    const found = await this.search.show(query);
+    // Inzwischen weitergetippt, geleert oder einen Treffer geöffnet: Dann gilt diese Liste nicht mehr.
+    if (!found || this.searchEl.value.trim() !== query) return;
+    this.found = new Set(found);
+    this.renderHeader();
   }
 
   private onSearchKeydown(event: KeyboardEvent): void {
@@ -225,24 +229,25 @@ export class SettingsModal {
 
   private renderHeader(): void {
     const { document } = this.workbench;
-    const tabs = this.orderedTabs();
-    const groups = GROUP_ORDER.flatMap((group) => {
-      const items = tabs.filter((tab) => (tab.group ?? 'app') === group);
-      if (items.length === 0) return [];
-
+    const { found } = this;
+    const tabs = this.workbench.settingTabs.list().filter((tab) => found?.has(tab) ?? true);
+    const groups = settingSections(tabs).map(({ title, tabs: items }) => {
       const groupEl = document.createElement('div');
       groupEl.className = 'vertical-tab-header-group';
-      const titleEl = document.createElement('div');
-      titleEl.className = 'vertical-tab-header-group-title';
-      titleEl.textContent = GROUP_TITLES[group];
+      if (title !== null) {
+        const titleEl = document.createElement('div');
+        titleEl.className = 'vertical-tab-header-group-title';
+        titleEl.textContent = title;
+        groupEl.append(titleEl);
+      }
       const itemsEl = document.createElement('div');
       itemsEl.className = 'vertical-tab-header-group-items';
       itemsEl.setAttribute('role', 'tablist');
       itemsEl.setAttribute('aria-orientation', 'vertical');
-      itemsEl.setAttribute('aria-label', GROUP_TITLES[group]);
+      itemsEl.setAttribute('aria-label', title ?? items[0]?.name ?? '');
       itemsEl.append(...items.map((tab) => this.navItem(tab)));
-      groupEl.append(titleEl, itemsEl);
-      return [groupEl];
+      groupEl.append(itemsEl);
+      return groupEl;
     });
     // Das Suchfeld bleibt im Dokument, sonst verlöre es beim Tippen den Fokus.
     while (this.searchEl.nextSibling) this.searchEl.nextSibling.remove();

@@ -247,7 +247,8 @@ zurück, sobald der Cursor darin steht. Umbrochene Listenpunkte rücken sauber e
   bleiben ungeprüft; Sprachen und eigene Wörter stehen unter Einstellungen → Rechtschreibung.
 - **Gespeichert wird automatisch**, beim Beenden noch einmal, und eine Notiz, die sich nicht
   speichern lässt, meldet sich mit „Erneut versuchen“.
-- Dazu tägliche Notizen, Vorlagen, Wortzähler, Fußnoten, Dateiwiederherstellung und Note Composer.
+- Dazu tägliche Notizen, Vorlagen, Wortzähler, Fußnoten, Dateiwiederherstellung sowie Notizen
+  teilen und zusammenführen.
 
 ### Lesen
 
