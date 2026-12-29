@@ -591,11 +591,13 @@ export class Workspace extends Events {
       void this.openLinkText(linktext, sourcePath, where).catch((error: unknown) =>
         console.error(`„${linktext}“ ließ sich nicht öffnen:`, error),
       );
-    const items: [string, string, PaneType][] = [
-      [t('menu.openInNewTab'), 'file-plus', 'tab'],
-      [t('menu.openBeside'), 'columns-2', 'split'],
-      [t('menu.openInNewWindow'), 'external-link', 'window'],
-    ];
+    const items: [string, string, PaneType][] = [[t('menu.openInNewTab'), 'file-plus', 'tab']];
+    if (!this.#layout.singlePane) {
+      items.push(
+        [t('menu.openBeside'), 'columns-2', 'split'],
+        [t('menu.openInNewWindow'), 'external-link', 'window'],
+      );
+    }
     for (const [title, icon, where] of items) {
       menu.addItem((item) =>
         item.setSection('open').setTitle(title).setIcon(icon).onClick(open(where)),

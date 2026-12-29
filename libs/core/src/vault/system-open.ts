@@ -8,6 +8,10 @@
  * Format kostet einen Umweg, ein fehlendes kann Schaden anrichten.
  */
 const EXECUTABLE_EXTENSIONS: ReadonlySet<string> = new Set([
+  // Android
+  'apk',
+  'apks',
+  'xapk',
   // Windows
   'exe',
   'com',

@@ -37,6 +37,14 @@ export class PluginLoadError extends Error {
   }
 }
 
+/** Laut Manifest läuft das Plugin nicht auf dem Handy; das ist kein Fehler. */
+export class DesktopOnlyPluginError extends PluginLoadError {
+  constructor(pluginId: string) {
+    super(pluginId, t('pluginLoading.desktopOnly'));
+    this.name = 'DesktopOnlyPluginError';
+  }
+}
+
 /** Das Plugin wurde entladen, bevor sein `onload()` fertig war. */
 export class PluginLoadCancelledError extends PluginLoadError {
   constructor(pluginId: string) {
@@ -135,7 +143,7 @@ export class PluginLoader {
     const manifest = await this.readManifest(folder, dir);
     this.checkNotLoaded(manifest.id);
     if (manifest.isDesktopOnly && Platform.isMobile) {
-      throw new PluginLoadError(manifest.id, t('pluginLoading.desktopOnly'));
+      throw new DesktopOnlyPluginError(manifest.id);
     }
     if (compareVersions(manifest.minAppVersion, COMPAT_API_VERSION) > 0) {
       throw new PluginLoadError(

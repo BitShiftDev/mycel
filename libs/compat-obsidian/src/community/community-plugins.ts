@@ -11,7 +11,12 @@ import type { App } from '../api/app';
 import { pluginRegistrations, type Plugin, type PluginManifest } from '../api/plugin';
 import { COMPAT_API_VERSION } from '../api/version';
 import { isSafePluginId, parseEnabledPlugins, parseManifest } from '../loader/manifest';
-import { PluginLoader, PluginLoadCancelledError, PluginLoadError } from '../loader/plugin-loader';
+import {
+  DesktopOnlyPluginError,
+  PluginLoader,
+  PluginLoadCancelledError,
+  PluginLoadError,
+} from '../loader/plugin-loader';
 import type { ModuleRequire } from '../loader/plugin-require';
 import { analyzePluginSource, type PluginCapability } from './plugin-analysis';
 import {
@@ -165,6 +170,7 @@ export class CommunityPlugins {
   private installed = new Map<string, InstalledPlugin>();
   private enabled: string[] = [];
   private readonly errors = new Map<string, string>();
+  private readonly desktopOnly = new Set<string>();
   private readonly capabilityCache = new Map<string, Promise<PluginCapability[]>>();
   private readonly listeners = new Set<() => void>();
   private readonly sources: PluginSources;
@@ -229,9 +235,14 @@ export class CommunityPlugins {
     return [...this.enabled];
   }
 
-  /** Fehler aktivierter Plugins, die beim letzten Versuch nicht geladen werden konnten. */
+  /**
+   * Fehler aktivierter Plugins, die beim letzten Versuch nicht geladen werden konnten. Reine
+   * Desktop-Plugins gehören auf dem Handy nicht dazu; ihren Grund nennen die Einstellungen.
+   */
   failures(): { readonly id: string; readonly message: string }[] {
-    return [...this.errors].map(([id, message]) => ({ id, message }));
+    return [...this.errors]
+      .filter(([id]) => !this.desktopOnly.has(id))
+      .map(([id, message]) => ({ id, message }));
   }
 
   getPlugin(id: string): Plugin | undefined {
@@ -679,6 +690,10 @@ export class CommunityPlugins {
         ? error
         : new PluginLoadError(id, messageOf(error), { cause: error });
     this.errors.set(id, loadError.message);
+    if (loadError instanceof DesktopOnlyPluginError) {
+      this.desktopOnly.add(id);
+      return;
+    }
     // Der Stacktrace aus `cause` hilft beim Melden des Fehlers (Bauplan 11).
     console.error(loadError, loadError.cause);
   }
