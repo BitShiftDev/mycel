@@ -117,7 +117,7 @@ body:where(.mycel-design) {
  * Titeln nebeneinander blieb von „Lesezeichen“ und „Alle Eigenschaften“ nur ein Anfang übrig.
  */
 .mycel-design :is(.mod-left-split, .mod-right-split) .workspace-tab-header {
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 
   & .workspace-tab-header-inner-icon {
     margin: 0 8px;
@@ -254,7 +254,7 @@ body:where(.mycel-design) {
   background: none;
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--mycel-text-l);
   font-weight: 600;
   cursor: pointer;
 
@@ -292,7 +292,7 @@ body:where(.mycel-design) {
   flex: 0 0 auto;
   padding: 0 10px 8px;
   background: var(--background-primary);
-  font-size: 0.9375rem;
+  font-size: var(--mycel-text-l);
 }
 
 /* Oben links am Fensterrand: Ziehfläche und Platz für die Ampelknöpfe von macOS. */
@@ -393,7 +393,7 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
   &.mod-more {
     padding-inline-start: 38px;
     color: var(--text-faint);
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
   }
 }
 
@@ -410,7 +410,7 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
   border-radius: var(--radius-l);
   background: var(--interactive-normal);
   color: var(--text-normal);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   font-weight: 600;
 }
 
@@ -421,7 +421,7 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
 .mycel-nav-heading {
   padding: 12px 10px 4px;
   color: var(--text-faint);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   font-weight: 600;
 }
 
@@ -429,7 +429,7 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
 .mycel-design .mod-left-split {
   & .workspace-leaf-content[data-type='file-explorer'] > .view-content {
     padding-inline: 10px;
-    font-size: 0.9375rem;
+    font-size: var(--mycel-text-l);
   }
 
   & .workspace-leaf-content[data-type='file-explorer'] > .nav-header {
@@ -500,7 +500,7 @@ body.mod-frameless .mycel-navigation > .workspace-sidedock-vault-profile > * {
     width: 100%;
     padding: 4px 10px;
     color: var(--text-normal);
-    font-size: 0.9375rem;
+    font-size: var(--mycel-text-l);
   }
 
   /* Der Name kommt aus demselben Attribut wie der Tooltip, den jeder Knopf schon hat. */
@@ -578,7 +578,7 @@ body.mod-frameless.mod-macos:where(.mycel-design)
 }
 
 .mycel-context > .link-pane {
-  font-size: 0.9375rem;
+  font-size: var(--mycel-text-l);
 }
 
 .mycel-context > .link-pane:not(:empty) {
@@ -596,7 +596,7 @@ body.mod-frameless.mod-macos:where(.mycel-design)
   padding-inline: 8px;
   border: none;
   border-radius: var(--radius-m);
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 }
 
 .mycel-context .search-result .tree-item-inner {
@@ -607,6 +607,6 @@ body.mod-frameless.mod-macos:where(.mycel-design)
 .mycel-context-empty {
   margin: 24px 12px;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   line-height: 1.5;
 }

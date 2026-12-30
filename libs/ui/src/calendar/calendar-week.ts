@@ -1,5 +1,14 @@
-import { Component, computed, input, output, ViewEncapsulation } from '@angular/core';
-import type { VaultFile } from '@mycel/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  ViewEncapsulation,
+} from '@angular/core';
+import { deviceKind, type VaultFile } from '@mycel/core';
 import { formatDate, t } from '@mycel/i18n';
 import { longDay } from '../folder-page/folder-content';
 import { Icon } from '../icons/icon';
@@ -18,6 +27,8 @@ import type { DayClick, NoteClick } from './calendar-month';
 
 /** Ein Klick in die Woche beginnt einen Termin zur vollen oder halben Stunde. */
 const STEP_MINUTES = 30;
+/** Breite der Spalte mit den Uhrzeiten, wie in calendar-week.css. */
+const HOURS_WIDTH = 52;
 /** Bis zu dieser Dauer passt nur eine Zeile in einen Termin. */
 const ONE_LINE_MINUTES = 45;
 
@@ -55,6 +66,18 @@ export class CalendarWeek {
       blocks: placeBlocks(this.entries(), day),
     })),
   );
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  constructor() {
+    // Auf dem Handy passen drei Tage nebeneinander; der gewählte soll dabei sein.
+    afterRenderEffect(() => {
+      const index = weekDays(this.day()).indexOf(this.day());
+      const scroller = this.host.parentElement;
+      if (!scroller || deviceKind() !== 'phone') return;
+      scroller.scrollLeft = (Math.max(0, index - 1) * (this.host.offsetWidth - HOURS_WIDTH)) / 7;
+    });
+  }
+
   protected readonly bars = computed(() =>
     placeBars(this.entries().filter(fillsDays), weekDays(this.day())),
   );

@@ -44,6 +44,7 @@ final class Device {
     info.put("environment", gitEnvironment(context));
     info.put("vaultBase", "https://" + Site.VAULT_HOST);
     info.put("isRelease", !isDebuggable(context));
+    info.put("fontScale", context.getResources().getConfiguration().fontScale);
     return info;
   }
 

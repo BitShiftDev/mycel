@@ -25,7 +25,7 @@
   outline: none;
   color: var(--text-normal);
   font-family: var(--font-text);
-  font-size: var(--font-text-size);
+  font-size: calc(var(--font-text-size) * var(--mycel-system-text-scale, 1));
   line-height: 1.6;
   overflow-wrap: break-word;
 }
@@ -61,19 +61,19 @@
 }
 
 .markdown-rendered h1 {
-  font-size: 1.8em;
+  font-size: var(--mycel-h1-size, 1.8em);
 }
 
 .markdown-rendered h2 {
-  font-size: 1.5em;
+  font-size: var(--mycel-h2-size, 1.5em);
 }
 
 .markdown-rendered h3 {
-  font-size: 1.3em;
+  font-size: var(--mycel-h3-size, 1.3em);
 }
 
 .markdown-rendered h4 {
-  font-size: 1.15em;
+  font-size: var(--mycel-h4-size, 1.15em);
 }
 
 .markdown-rendered h5,

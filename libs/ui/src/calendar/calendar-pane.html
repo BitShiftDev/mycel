@@ -12,17 +12,28 @@
       <button type="button" class="mycel-calendar-button mod-cta" (click)="createEvent()">
         {{ t('calendar.newEvent') }}
       </button>
-      <button type="button" class="mycel-calendar-button" (click)="askForLink()">
-        {{ t('calendar.subscribeTo') }}
-      </button>
-      <button
-        type="button"
-        class="mycel-calendar-button"
-        [disabled]="isBusy()"
-        (click)="fileInput.click()"
-      >
-        {{ t(isBusy() ? 'calendar.busy' : 'calendar.import') }}
-      </button>
+      @if (isPhone) {
+        <button
+          type="button"
+          class="mycel-calendar-more"
+          [attr.aria-label]="t('editor.toolbarMore')"
+          (click)="showActions($event, fileInput)"
+        >
+          <span [myIcon]="'more-vertical'" aria-hidden="true"></span>
+        </button>
+      } @else {
+        <button type="button" class="mycel-calendar-button" (click)="askForLink()">
+          {{ t('calendar.subscribeTo') }}
+        </button>
+        <button
+          type="button"
+          class="mycel-calendar-button"
+          [disabled]="isBusy()"
+          (click)="fileInput.click()"
+        >
+          {{ t(isBusy() ? 'calendar.busy' : 'calendar.import') }}
+        </button>
+      }
     </div>
     <input #fileInput type="file" accept=".ics,.ical" multiple hidden (change)="pick(fileInput)" />
   </header>
@@ -240,7 +251,7 @@
             [dailyNotes]="dailyNotes()"
             [openEntry]="openEntry()"
             (entryClick)="showCard($event)"
-            (dayClick)="pickDay($event)"
+            (dayClick)="isPhone ? showWeek($event.day) : pickDay($event)"
             (noteClick)="openNote($event)"
             (moreClick)="showWeek($event)"
           />

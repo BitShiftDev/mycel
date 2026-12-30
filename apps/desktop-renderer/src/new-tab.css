@@ -36,7 +36,7 @@
   margin: 4px 0 20px;
   text-wrap: balance;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 }
 
 .mycel-new-tab .empty-state-action-list {
@@ -60,7 +60,7 @@
   box-shadow: none;
   color: var(--text-accent);
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--mycel-text-l);
   text-align: left;
   cursor: pointer;
 }
@@ -82,5 +82,5 @@
   background: var(--background-secondary);
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }

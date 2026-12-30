@@ -82,7 +82,7 @@
 .modal-title {
   margin-bottom: 12px;
   padding-right: 32px;
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
@@ -112,7 +112,7 @@
   background: transparent;
   color: var(--text-normal);
   font: inherit;
-  font-size: 16px;
+  font-size: 1rem;
   outline: none;
 }
 
@@ -134,7 +134,7 @@
   padding: 8px 14px;
   border-top: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .prompt-instructions:empty {
@@ -176,7 +176,7 @@
 
 .suggestion-note {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .suggestion-aux {
@@ -190,7 +190,7 @@
 .suggestion-heading {
   padding: 10px 10px 4px;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
   font-weight: 600;
 }
 
@@ -205,7 +205,7 @@
   background: var(--background-secondary);
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .suggestion-flair {
@@ -244,7 +244,7 @@
   border-radius: var(--radius-l);
   background: var(--background-primary);
   box-shadow: 0 6px 20px color-mix(in oklab, var(--mycel-shadow-color) 18%, transparent);
-  font-size: 14px;
+  font-size: var(--mycel-text-m);
 }
 
 .suggestion-container > .suggestion {
@@ -287,7 +287,7 @@
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--mycel-text-m);
 }
 
 .mycel-workspaces-new input {
@@ -296,7 +296,7 @@
 
 .mycel-workspaces-status {
   color: var(--text-error);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-workspaces-status:empty {
@@ -337,7 +337,7 @@
     box-shadow: none;
     color: var(--text-normal);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
     cursor: pointer;
   }
 
@@ -362,13 +362,13 @@
 .mycel-search-field-where {
   margin-inline-start: 8px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-search-field-note {
   padding: 6px 16px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 
   &:empty {
     display: none;
@@ -397,7 +397,7 @@
 .mycel-text-dialog-problem {
   margin: 6px 0 0;
   color: var(--text-error);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 
   &:empty {
     display: none;

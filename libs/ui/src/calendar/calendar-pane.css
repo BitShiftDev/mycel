@@ -24,7 +24,7 @@
   }
 
   & h1 {
-    font-size: 2rem;
+    font-size: var(--mycel-text-title);
   }
 
   & h2 {
@@ -34,13 +34,13 @@
 
   & h3 {
     padding-block: 8px;
-    font-size: 0.9375rem;
+    font-size: var(--mycel-text-l);
     font-weight: 600;
   }
 
   & small {
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
     font-weight: 400;
   }
 }
@@ -105,7 +105,7 @@
     background: var(--background-primary);
     color: var(--text-normal);
     font: inherit;
-    font-size: 0.9375rem;
+    font-size: var(--mycel-text-l);
   }
 
   & > .mycel-calendar-problem {
@@ -157,7 +157,7 @@
   gap: 8px;
   padding: 5px 12px;
   border: 1px solid var(--background-modifier-border);
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 
   &[aria-pressed='false'] {
     color: var(--text-muted);
@@ -324,7 +324,7 @@
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   font-weight: 600;
   cursor: pointer;
 

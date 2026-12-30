@@ -28,7 +28,7 @@
   border-bottom: 1px solid var(--background-modifier-border);
   color: var(--text-muted);
   font-family: var(--font-interface);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .pdf-toolbar .pdf-toolbar-button {
@@ -236,7 +236,7 @@
   color: var(--text-muted);
   background: var(--background-primary);
   font-family: var(--font-interface);
-  font-size: 14px;
+  font-size: var(--mycel-text-m);
   text-align: center;
   transform: translate(-50%, -50%);
 }

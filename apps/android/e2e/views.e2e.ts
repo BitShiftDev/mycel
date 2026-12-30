@@ -147,21 +147,28 @@ test('keine Ansicht ist am Rand abgeschnitten', async ({ phone }) => {
   expect(phone.errors).toEqual([]);
 });
 
-test('jede Seite der Einstellungen passt aufs Handy', async ({ phone }) => {
-  test.setTimeout(60_000);
-  const { page } = phone;
-  await phone.openDrawer('left');
-  await page.getByRole('button', { name: 'Einstellungen' }).first().tap();
-  const tabs = page.locator('.modal-container .vertical-tab-nav-item');
-  await tabs.first().waitFor();
-  const count = await tabs.count();
-  for (let index = 0; index < count; index++) {
-    await tabs.nth(index).tap();
-    await check(phone, `5${String(index).padStart(2, '0')}-einstellung`);
-    phone.host.tell('back');
+for (const scale of [1, 1.3]) {
+  test(`jede Seite der Einstellungen passt aufs Handy, Schrift ${scale}-fach`, async ({
+    phone,
+  }) => {
+    test.setTimeout(60_000);
+    const { page } = phone;
+    phone.host.tell('fontScale', [String(scale)]);
+    const root = page.locator('html');
+    await expect(root).toHaveCSS('font-size', scale === 1 ? '16px' : '20px');
+    await phone.openDrawer('left');
+    await page.getByRole('button', { name: 'Einstellungen' }).first().tap();
+    const tabs = page.locator('.modal-container .vertical-tab-nav-item');
     await tabs.first().waitFor();
-  }
-  phone.host.tell('back');
-  await expect(page.locator('.modal-container')).toHaveCount(0);
-  expect(phone.errors).toEqual([]);
-});
+    const count = await tabs.count();
+    for (let index = 0; index < count; index++) {
+      await tabs.nth(index).tap();
+      await check(phone, `5${String(index).padStart(2, '0')}-einstellung`);
+      phone.host.tell('back');
+      await tabs.first().waitFor();
+    }
+    phone.host.tell('back');
+    await expect(page.locator('.modal-container')).toHaveCount(0);
+    expect(phone.errors).toEqual([]);
+  });
+}

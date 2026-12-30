@@ -53,6 +53,8 @@ interface DeviceInfo {
   readonly environment: Readonly<Record<string, string>>;
   readonly vaultBase: string;
   readonly isRelease: boolean;
+  /** Schriftgröße aus den Einstellungen von Android, 1 ist normal. */
+  readonly fontScale: number;
 }
 
 const script = document.currentScript as HTMLScriptElement | null;
@@ -61,6 +63,14 @@ const native = connectNative(script?.dataset['token'] ?? '');
 script?.removeAttribute('data-token');
 
 const ipc = new PageIpc();
+
+/**
+ * Die WebView vergrößerte nur die Schrift und ließe Knöpfe und Zeilen, wie sie sind. Deshalb ist das
+ * dort aus, und `foundations.css` lässt beides zusammen wachsen.
+ */
+function applyFontScale(scale: unknown): void {
+  document.documentElement.style.setProperty('--mycel-system-text-scale', String(scale || 1));
+}
 
 // Webadressen gehören in den Browser: Die WebView hat nur dieses eine Fenster.
 window.open = (url) => {
@@ -92,6 +102,7 @@ const cipher: SecretCipher = {
 
 async function start(): Promise<Language> {
   const info = await native.call<DeviceInfo>('start');
+  applyFontScale(info.fontScale);
   Object.assign(process.env, info.environment);
   process.arch = info.arch;
   device.name = info.device;
@@ -210,6 +221,7 @@ async function start(): Promise<Language> {
     void watch?.refresh();
     ipc.emit(MOBILE_CHANNELS.resume);
   });
+  native.on('fontScale', applyFontScale);
   native.on('keyboard', (isOpen) => ipc.emit(MOBILE_CHANNELS.keyboard, isOpen === true));
   const leave = () => void native.call('leave');
   native.on('back', () => ipc.emit(MOBILE_CHANNELS.back) || leave());

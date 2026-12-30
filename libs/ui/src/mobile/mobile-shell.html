@@ -19,7 +19,12 @@
     <button type="button" class="mycel-phone-bar-button mod-search" (click)="run(searchCommand())">
       <span myIcon="search" aria-hidden="true"></span>{{ t('navigation.search') }}
     </button>
-    <button type="button" class="mycel-phone-bar-button mod-new" (click)="run(newNoteCommand)">
+    <button
+      type="button"
+      class="mycel-phone-bar-button mod-new"
+      (click)="run(newNoteCommand)"
+      (contextmenu)="showCreate($event)"
+    >
       <span myIcon="plus" aria-hidden="true"></span>{{ t('navigation.new') }}
     </button>
     <button

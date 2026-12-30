@@ -9,6 +9,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 - Mycel gibt es als App für Android ab Version 11. Sie öffnet denselben Vault wie der Rechner, zeigt eine
   Notiz auf ganzer Breite mit Navigation und Umfeld als Schubladen und bringt über der Tastatur eine
   Leiste zum Formatieren mit. Die APK steht auf der Seite der Releases.
+- Auf dem Handy folgt die ganze Oberfläche der Schriftgröße von Android. Tippen auf den Titel benennt
+  eine Notiz um, langes Drücken auf „Neu“ bietet Vorlage, Tagesnotiz und Ordner an.
 - Auf dem Handy gleicht Mycel den Vault über Git ab, ohne weitere App: beim Öffnen, beim Zurückkehren und
   sobald du zu einer anderen App wechselst. [Sync einrichten](docs/sync.md#android-handy) erklärt den Weg.
 - Community-Plugins laufen auch auf dem Handy, außer sie brauchen ein Programm des Rechners. Die

@@ -10,7 +10,7 @@
   padding-bottom: 8px;
   border-bottom: 1px solid var(--background-modifier-border);
   font-family: var(--font-interface);
-  font-size: 14px;
+  font-size: var(--mycel-text-m);
   color: var(--text-normal);
 }
 

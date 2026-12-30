@@ -116,7 +116,7 @@
   padding-inline: 8px;
   background: var(--background-secondary);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
 }
 
 /* Einträge von Mycel (Wortzähler) und Plugins (`addStatusBarItem`). */

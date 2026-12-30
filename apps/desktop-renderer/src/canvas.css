@@ -192,7 +192,7 @@
 .canvas-node-label {
   padding: 0 2px 4px;
   color: var(--canvas-card-label-color);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .canvas-group-label {
@@ -268,7 +268,7 @@
 
 .canvas-link-url {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
   word-break: break-all;
 }
 
@@ -452,7 +452,7 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background: var(--background-primary);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
   white-space: nowrap;
   cursor: pointer;
   translate: -50% -50%;

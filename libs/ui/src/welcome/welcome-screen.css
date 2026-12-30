@@ -67,7 +67,7 @@
   max-width: 360px;
   margin: 20px auto 0;
   color: var(--text-faint);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 /* Die Teile kommen nacheinander herein; `prefers-reduced-motion` kürzt das global auf null. */
@@ -224,7 +224,7 @@
 .mycel-welcome-profiles small,
 .mycel-welcome-profiles p {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-welcome-profiles p {
@@ -308,7 +308,7 @@
 
 .mycel-welcome-card-text {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 /* Vier Argumente in einer Leiste; sie brechen um, statt zu schrumpfen. */
@@ -321,7 +321,7 @@
   margin: 28px auto 0;
   padding: 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   list-style: none;
 }
 

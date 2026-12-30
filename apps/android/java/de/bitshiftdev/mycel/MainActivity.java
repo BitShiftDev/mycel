@@ -3,6 +3,7 @@ package de.bitshiftdev.mycel;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -92,6 +93,8 @@ public final class MainActivity extends Activity implements Host.System {
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
     settings.setMediaPlaybackRequiresUserGesture(false);
+    // Sonst wüchse mit der Schriftgröße von Android nur der Text; die Seite rechnet selbst um.
+    settings.setTextZoom(100);
     // Bilder mit `http://` in Notizen zeigt auch der Desktop.
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
     view.addJavascriptInterface(new Bridge(), "MycelNative");
@@ -288,6 +291,12 @@ public final class MainActivity extends Activity implements Host.System {
   @SuppressWarnings("deprecation")
   public void onBackPressed() {
     goBack();
+  }
+
+  @Override
+  public void onConfigurationChanged(Configuration changed) {
+    super.onConfigurationChanged(changed);
+    if (host != null) host.tell("fontScale", changed.fontScale);
   }
 
   @Override

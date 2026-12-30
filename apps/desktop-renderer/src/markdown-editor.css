@@ -24,7 +24,7 @@
 
 .markdown-source-view .cm-scroller {
   font-family: var(--font-text);
-  font-size: var(--font-text-size);
+  font-size: calc(var(--font-text-size) * var(--mycel-system-text-scale, 1));
   line-height: 1.6;
 }
 
@@ -83,19 +83,19 @@
 }
 
 .markdown-source-view .cm-header-1 {
-  font-size: 1.8em;
+  font-size: var(--mycel-h1-size, 1.8em);
 }
 
 .markdown-source-view .cm-header-2 {
-  font-size: 1.5em;
+  font-size: var(--mycel-h2-size, 1.5em);
 }
 
 .markdown-source-view .cm-header-3 {
-  font-size: 1.3em;
+  font-size: var(--mycel-h3-size, 1.3em);
 }
 
 .markdown-source-view .cm-header-4 {
-  font-size: 1.15em;
+  font-size: var(--mycel-h4-size, 1.15em);
 }
 
 .markdown-source-view .cm-header-5,
@@ -291,7 +291,7 @@
   background: var(--background-modifier-hover);
   color: var(--text-muted);
   font-family: var(--font-interface);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
   font-weight: normal;
   vertical-align: middle;
   cursor: pointer;

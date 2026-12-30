@@ -59,7 +59,7 @@
 .mycel-color-roles-sample code {
   flex: 1 0 100%;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-color-roles-list {
@@ -95,14 +95,14 @@
 
 .mycel-color-roles-name {
   flex: none;
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-color-roles-value {
   min-width: 0;
   overflow: hidden;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

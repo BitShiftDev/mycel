@@ -7,7 +7,7 @@ import {
   inject,
   ViewEncapsulation,
 } from '@angular/core';
-import { folderOfState, TODAY_VIEW_TYPE, type Workspace } from '@mycel/api-v2';
+import { folderOfState, Menu, TODAY_VIEW_TYPE, type Workspace } from '@mycel/api-v2';
 import { deviceKind, hostIpc, MOBILE_CHANNELS } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import { ActiveDesign } from '../appearance/active-design';
@@ -17,6 +17,7 @@ import { Icon } from '../icons/icon';
 import { SEARCH_FIELD_COMMAND } from '../search-field/search-field-plugin';
 import { VaultSession } from '../session/vault-session';
 import { SWITCHER_COMMAND } from '../switcher/switcher-plugin';
+import { NEW_FROM_TEMPLATE_COMMAND } from '../templates/templates-plugin';
 import { OPEN_TODAY_PAGE_COMMAND } from '../today/today-plugin';
 import { addLongPress } from './long-press';
 import { addMoreButton } from './more-button';
@@ -24,6 +25,15 @@ import { addPinchZoom } from './pinch-zoom';
 import { ViewHistory } from './view-history';
 
 type Side = 'left' | 'right';
+
+/** Was langes Drücken auf „Neu“ anbietet. */
+const CREATE_COMMANDS = [
+  NEW_NOTE_COMMAND,
+  NEW_FROM_TEMPLATE_COMMAND,
+  'daily-notes',
+  'file-explorer:new-folder',
+];
+const RENAME_COMMAND = 'file-explorer:rename-file';
 
 /** Was über der Arbeitsfläche liegt und mit Escape zugeht, das oberste zuletzt. */
 const OVERLAYS = ':scope > :is(.modal-container, .menu, .suggestion-container, .hover-popover)';
@@ -42,7 +52,7 @@ const LEADS_AWAY =
   selector: 'my-mobile-shell',
   imports: [Icon],
   templateUrl: './mobile-shell.html',
-  styleUrls: ['./mobile-shell.css', './touch.css', './dialogs.css'],
+  styleUrls: ['./mobile-shell.css', './touch.css', './dialogs.css', './views.css'],
   encapsulation: ViewEncapsulation.None,
   host: { class: 'mycel-mobile-shell' },
 })
@@ -117,15 +127,42 @@ export class MobileShell {
   }
 
   protected run(command: string): void {
+    // Sonst bekäme der Knopf den Fokus zurück, wenn der Dialog zugeht, und behielte seinen Rahmen.
+    this.leaveFocus();
     this.closeDrawers();
     this.session.workbench()?.commands.execute(command);
+  }
+
+  protected showCreate(event: MouseEvent): void {
+    event.preventDefault();
+    const workbench = this.session.workbench();
+    if (!workbench) return;
+    const menu = new Menu(workbench.icons);
+    const enabled = workbench.commands.listEnabled();
+    for (const id of CREATE_COMMANDS) {
+      const command = enabled.find((each) => each.id === id);
+      if (command) {
+        menu.addItem({
+          title: command.name,
+          icon: command.icon ?? 'plus',
+          onClick: () => this.run(id),
+        });
+      }
+    }
+    menu.showAtMouseEvent(event);
   }
 
   protected toggle(side: Side): void {
     const layout = this.session.workspace()?.layout;
     // Die Bildschirmtastatur verdeckte sonst die halbe Schublade.
     this.leaveField();
+    if (side === 'left') this.collapseMore();
     layout?.setDockCollapsed(side, !layout[side].collapsed);
+  }
+
+  /** „Mehr“ nimmt dem Dateibaum den halben Platz und ist deshalb bei jedem Öffnen wieder zu. */
+  private collapseMore(): void {
+    this.document.querySelector<HTMLElement>('.mycel-ribbon-more[aria-expanded="true"]')?.click();
   }
 
   protected closeDrawers(): void {
@@ -151,6 +188,13 @@ export class MobileShell {
       event.stopPropagation();
       this.closeDrawers();
     } else if (target?.closest(LEADS_AWAY)) this.closeDrawers();
+    // Die Kopfzeile nennt die Datei; wer sie antippt, will den Namen ändern.
+    else if (target?.closest('.mod-root .view-header-title')) this.run(RENAME_COMMAND);
+  }
+
+  private leaveFocus(): void {
+    const { activeElement } = this.document;
+    if (activeElement instanceof HTMLElement) activeElement.blur();
   }
 
   private leaveField(): void {

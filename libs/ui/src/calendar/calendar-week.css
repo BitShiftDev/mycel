@@ -37,7 +37,7 @@
   box-shadow: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   font-weight: 600;
   cursor: pointer;
 
@@ -68,7 +68,7 @@
   height: var(--hour-height);
   padding: 2px 8px 0 0;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }

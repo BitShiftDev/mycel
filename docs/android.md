@@ -85,6 +85,7 @@ Handy, mit einer Kopie eines Vaults:
 
 - Berechtigung erteilen, Ordner wählen und einen neuen Vault anlegen
 - schreiben mit Autokorrektur, die Leiste über der Tastatur, Bild aus der Galerie einfügen
+- in den Einstellungen von Android Schrift und Anzeige größer stellen; Text und Knöpfe wachsen zusammen
 - während des Schreibens die App wechseln und sie aus der Übersicht wischen; nichts darf fehlen
 - Vault mit einem Repository verbinden und in beide Richtungen abgleichen
 - die neue APK über die vorige installieren; Vaults und Anmeldung bleiben

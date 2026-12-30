@@ -2,7 +2,7 @@
 .workspace-leaf-content[data-type='file-explorer'] > .view-content {
   /* Luft an den Rändern, damit die Rundung der Zeilen zu sehen ist. */
   padding: 6px;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 }
 
 /* Knopfleiste über dem Baum; bleibt beim Scrollen stehen (Bauplan 9.1, Punkt 3, Befund 2). */
@@ -173,7 +173,7 @@
 .nav-rename-error {
   padding: 2px 8px 4px 28px;
   color: var(--text-error);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
   line-height: 1.3;
   white-space: normal;
 }

@@ -98,6 +98,8 @@ public final class HostServer {
     info.put("device", "Testhandy");
     info.put("languages", List.of("de-DE"));
     info.put("profile", profile.getPath());
+    String fontScale = System.getenv("MYCEL_FONT_SCALE");
+    info.put("fontScale", fontScale == null ? 1.0 : Double.parseDouble(fontScale));
     info.put("environment", environment);
     info.put("vaultBase", "http://localhost:" + port);
     info.put("isRelease", false);

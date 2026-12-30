@@ -1,5 +1,5 @@
 import { t } from '@mycel/i18n';
-import type { SettingTabContribution, Workbench } from '@mycel/api-v2';
+import { deviceKind, type SettingTabContribution, type Workbench } from '@mycel/api-v2';
 import type { CorePlugin } from '../session/core-plugin';
 
 export const HOTKEYS_TAB_ID = 'hotkeys';
@@ -45,6 +45,7 @@ class LazyHotkeysTab implements SettingTabContribution {
 export const hotkeysPlugin: CorePlugin = {
   id: 'hotkeys',
   load({ workbench, disposables }) {
+    if (deviceKind() === 'phone') return;
     disposables.add(workbench.settingTabs.add(new LazyHotkeysTab(workbench)));
     disposables.add(
       workbench.commands.register({

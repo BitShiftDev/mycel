@@ -132,10 +132,14 @@ body.is-phone .modal.mod-settings {
   border-block-end: 1px solid var(--background-modifier-border);
 }
 
-.mycel-settings-back {
+.modal .mycel-settings-back {
   justify-content: center;
   width: var(--mycel-touch);
   height: var(--mycel-touch);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
   --icon-size: 22px;
 
   .mod-settings:not(.mod-page, .mod-results) & {
@@ -195,9 +199,47 @@ body.is-phone .mod-settings {
   }
 }
 
-/* Kurze Bedienelemente bleiben neben der Beschreibung, lange rutschen darunter. */
+/*
+ * Schalter, Farben und ein einzelner Knopf bleiben neben der Beschreibung. Was man ausfüllt oder
+ * auswählt, und mehrere Knöpfe stehen darunter über die ganze Breite.
+ */
 body.is-phone .setting-item {
   gap: 10px 16px;
+  padding-block: 14px;
+
+  & > .setting-item-info {
+    flex-basis: 200px;
+  }
+
+  /* Neben einem beschrifteten Knopf bliebe einer längeren Beschreibung nur eine schmale Spalte. */
+  &:has(> .setting-item-control > button:not(.clickable-icon)) > .setting-item-info {
+    flex-basis: auto;
+  }
+
+  &
+    > .setting-item-control:has(
+      > :is(select, textarea, button + button, input:not([type='checkbox'], [type='color'])),
+      input[type='range']
+    ) {
+    flex: 1 0 100%;
+    margin: 0;
+
+    & > :is(select, textarea, button, input:not([type='checkbox'], [type='color'])) {
+      box-sizing: border-box;
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+    }
+
+    & > :is(select, textarea, input:not([type='checkbox'], [type='color'])) {
+      width: 100%;
+    }
+  }
+}
+
+body.is-phone .setting-item-heading {
+  margin-top: 24px;
+  padding-bottom: 2px;
 }
 
 /* --- Hinweise ---------------------------------------------------------------------------------------- */

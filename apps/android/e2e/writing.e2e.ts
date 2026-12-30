@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, Phone, test } from './phone';
 
@@ -126,4 +126,49 @@ test('im Querformat sind Dateibaum und Notiz erreichbar', async ({ phone }) => {
   await phone.openNote('Start.md');
   await expect(page.locator('.mod-root .cm-content')).toBeVisible();
   await expect(page.locator('.workspace > .mod-left-split')).toBeHidden();
+});
+
+test('Tastatur kommt nur zum Schreiben: bei neuen Notizen, nicht beim Öffnen', async ({
+  phone,
+}) => {
+  const { page } = phone;
+  const editor = page.locator('.workspace-leaf:not([hidden]) .cm-content');
+  await page.locator('.mycel-phone-bar-button.mod-search').tap();
+  await page.keyboard.type('Start');
+  await page.locator('.suggestion-item', { hasText: 'Start' }).first().tap();
+  await editor.waitFor();
+  await expect(editor).not.toBeFocused();
+
+  // Aus der Leseansicht heraus, sonst schriebe man ins Leere.
+  await page.locator('.mod-root .view-actions .clickable-icon').first().tap();
+  await page.locator('.mod-root .markdown-reading-view').first().waitFor();
+  await page.locator('.mycel-phone-bar-button.mod-new').tap();
+  await expect(page.locator('.mod-root .view-header-title')).toHaveText('Unbenannt');
+  await expect(editor).toBeFocused();
+  expect(phone.errors).toEqual([]);
+});
+
+test('Tippen auf den Titel benennt die Notiz um', async ({ phone, vault }) => {
+  const { page } = phone;
+  await phone.openNote('Start.md');
+  const title = page.locator('.mod-root .view-header-title');
+  await title.tap();
+  const field = page.locator('.mycel-text-dialog input');
+  await expect(field).toHaveValue('Start');
+  await field.fill('Anfang');
+  await page.locator('.mycel-text-dialog .mod-cta').tap();
+  await expect(title).toHaveText('Anfang');
+  await expect.poll(() => readdir(vault)).toContain('Anfang.md');
+  expect(phone.errors).toEqual([]);
+});
+
+test('langes Drücken auf „Neu“ bietet mehr als eine Notiz an', async ({ phone }) => {
+  const { page } = phone;
+  await phone.longPress(page.locator('.mycel-phone-bar-button.mod-new'));
+  await page.locator('.menu-item', { hasText: 'Neuer Ordner' }).tap();
+  await page.locator('.mycel-text-dialog input').fill('Semester');
+  await page.locator('.mycel-text-dialog .mod-cta').tap();
+  await phone.openDrawer('left');
+  await expect(phone.row('Semester')).toBeVisible();
+  expect(phone.errors).toEqual([]);
 });

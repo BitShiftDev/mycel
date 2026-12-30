@@ -16,7 +16,13 @@ import {
   type Hotkey,
   type Workspace,
 } from '@mycel/api-v2';
-import { describeError, isExecutableFile, VaultFile, VaultFolder } from '@mycel/core';
+import {
+  describeError,
+  isExecutableFile,
+  VaultFile,
+  VaultFolder,
+  type VaultEntry,
+} from '@mycel/core';
 import { isInboxFolder } from '../inbox/inbox-folder';
 import { GlobalSearch } from '../search/global-search';
 import type { CorePlugin } from '../session/core-plugin';
@@ -88,6 +94,28 @@ export const fileExplorerPlugin: CorePlugin = {
           }),
       ),
     );
+    /**
+     * Umbenannt wird im Baum. Auf dem Handy liegt der in der Schublade und hinter der
+     * Bildschirmtastatur, dort fragt stattdessen ein Dialog.
+     */
+    const rename = (current: Workspace, path: string): Promise<boolean> => {
+      const entry = deviceKind() === 'phone' ? vault.getEntry(path) : null;
+      return entry ? renameInDialog(current, entry) : renameInFileExplorer(current, path);
+    };
+    const renameInDialog = async (current: Workspace, entry: VaultEntry): Promise<boolean> => {
+      const isNote = entry instanceof VaultFile && entry.extension === 'md';
+      const fullName = (value: string) => (isNote ? `${value}.md` : value);
+      const { askForText } = await import('@mycel/api-v2/editor-tools');
+      const name = await askForText({
+        document: workbench.document,
+        keymap: workbench.keymap,
+        title: t('common.rename'),
+        value: isNote ? entry.basename : entry.name,
+        submitLabel: t('common.rename'),
+        problem: (value) => actionsFor(current).operations.renameProblem(entry, fullName(value)),
+      });
+      return name !== null && actionsFor(current).rename(entry, fullName(name));
+    };
     // Welche Dateiformate der Baum außer den unterstützten zeigt (Bauplan 1, Grundsatz 5).
     disposables.add(
       workbench.settingTabs.add(
@@ -175,9 +203,7 @@ export const fileExplorerPlugin: CorePlugin = {
           return workspace !== null && entry !== null && actionsFor(workspace).trash([entry]);
         },
         rename: async (path) =>
-          workspace !== null &&
-          vault.getEntry(path) !== null &&
-          renameInFileExplorer(workspace, path),
+          workspace !== null && vault.getEntry(path) !== null && rename(workspace, path),
       }),
     );
     const canOpenInSystem = (entry: unknown): entry is VaultFile =>
@@ -282,13 +308,13 @@ export const fileExplorerPlugin: CorePlugin = {
       async (current) => {
         const parent = activeFolder();
         const folder = await actionsFor(current).operations.createFolder(parent);
-        await renameInFileExplorer(current, folder.path);
+        await rename(current, folder.path);
       },
       () => true,
     );
     command('file-explorer:rename-file', t('commands.renameFile'), 'pencil', (current) => {
       const file = activeFile();
-      return file ? renameInFileExplorer(current, file.path) : undefined;
+      return file ? rename(current, file.path) : undefined;
     });
     command('file-explorer:move-file', t('commands.moveFile'), 'folder-open', (current) => {
       const file = activeFile();

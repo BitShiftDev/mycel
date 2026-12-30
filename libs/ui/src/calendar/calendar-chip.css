@@ -13,7 +13,7 @@
   box-shadow: none;
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
   line-height: 1.35;
   text-align: start;
   white-space: nowrap;

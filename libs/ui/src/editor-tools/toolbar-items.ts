@@ -61,13 +61,18 @@ export function isAvailable({ id }: ToolbarEntry, commands: CommandRegistry): bo
   return id === SEPARATOR || id in MENUS || commands.get(id) !== undefined;
 }
 
-/** Auf dem Handy liegt die Leiste über der Tastatur, und davor steht, was dieser fehlt. */
-const TOUCH_ITEMS: readonly ToolbarItem[] = [
+/**
+ * Auf dem Handy liegt die Leiste über der Tastatur und bringt mit, was dieser fehlt: Rückgängig
+ * vorn, Einrücken hinten, damit die eingestellten Knöpfe ohne Wischen zu sehen sind.
+ */
+const forTouch = (items: readonly ToolbarItem[]): ToolbarItem[] => [
   { command: 'editor:undo' },
   { command: 'editor:redo' },
+  'separator',
+  ...items,
+  'separator',
   { command: 'editor:unindent-list' },
   { command: 'editor:indent-list' },
-  'separator',
 ];
 
 /** Wie ein Knopf in den Einstellungen heißt und aussieht. */
@@ -170,7 +175,7 @@ export function installFormatToolbar(
       isAboveKeyboard: isPhone,
       commands,
       icons,
-      items: [...(isPhone ? TOUCH_ITEMS : []), ...shown.map(itemOf)],
+      items: isPhone ? forTouch(shown.map(itemOf)) : shown.map(itemOf),
       rules: new Map([
         ...RULES,
         ...shown.flatMap(({ id, snippet }) => (snippet ? [[id, ruleOf(snippet)] as const] : [])),
