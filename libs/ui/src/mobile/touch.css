@@ -10,8 +10,35 @@ body.is-mobile input:not([type='checkbox'], [type='radio'], [type='range'], [typ
   min-height: 40px;
 }
 
-body.is-mobile .clickable-icon {
+body.is-mobile :is(.clickable-icon, .graph-toolbar .clickable-icon, .mycel-error-dismiss) {
   min-width: 40px;
+}
+
+/* Die Statusleiste gibt es nur auf dem Tablet. */
+body.is-tablet {
+  --mycel-status-bar-height: 40px;
+
+  /* Unter dem Griff zum Teilen bleiben so noch 40 px. */
+  & .workspace-tab-header-container {
+    height: 46px;
+  }
+
+  & .status-bar-item.mod-clickable {
+    justify-content: center;
+    min-width: 40px;
+    height: 100%;
+  }
+}
+
+/* Ein Finger scrollt die Leiste, statt auf gestauchte Knöpfe zu zielen. */
+body.is-mobile .mycel-format-toolbar-row {
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  & > .clickable-icon {
+    flex: none;
+    min-width: 40px;
+  }
 }
 
 /* Eine Mindesthöhe allein ließe Polster und Text dort, wo sie bei 28 px waren. */
@@ -45,7 +72,9 @@ body.is-mobile .checkbox-container {
 }
 
 body.is-mobile .workspace .nav-files-container .tree-item-self,
-body.is-mobile .mycel-navigation .mycel-nav-row {
+body.is-mobile .mycel-navigation .mycel-nav-row,
+body.is-mobile .vertical-tab-nav-item {
+  box-sizing: border-box;
   min-height: 40px;
 }
 
@@ -89,7 +118,7 @@ body.is-mobile input[type='checkbox'] {
   &::before {
     content: '';
     position: absolute;
-    inset: -12px;
+    inset: -14px;
   }
 }
 
@@ -114,7 +143,39 @@ body.is-mobile
 body.is-mobile .workspace-tab-header-inner-close-button {
   align-items: center;
   justify-content: center;
-  min-width: 36px;
+  min-width: 40px;
+  margin-inline-end: 0;
+}
+
+/* Die Tabs der Seitenleisten zeigen nur ihr Symbol. */
+body.is-mobile
+  :is(.mod-left-split, .mod-right-split)
+  .workspace-tab-header
+  .workspace-tab-header-inner-icon {
+  margin-inline: 13px;
+}
+
+body.is-mobile .nav-file-tag {
+  font-size: 0.75rem;
+}
+
+/* Der Regler selbst bleibt schmal, reagiert aber auch darüber und darunter. */
+body.is-mobile :is(input[type='range'], .setting-item-control input[type='color']) {
+  height: 40px;
+}
+
+body.is-mobile .metadata-container :is(.metadata-properties-heading, .metadata-add-button) {
+  min-height: 40px;
+}
+
+body.is-mobile .multi-select-pill-remove-button {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -12px -12px -12px -20px;
+  }
 }
 
 /* Was erst unter dem Mauszeiger erscheint, käme auf einem Touchscreen nie. */
@@ -124,13 +185,17 @@ body.is-mobile :is(.workspace-tab-header-inner-close-button, .collapse-indicator
 
 /* --- Kopfzeile ------------------------------------------------------------------------------------ */
 
-body.is-phone .view-header {
+body.is-mobile .view-header {
   height: var(--mycel-touch);
+}
+
+body.is-phone .view-header {
   padding-inline: 16px 4px;
 }
 
 /* Den Ordner zeigt der Dateibaum; der Name der Notiz soll ganz zu lesen sein. */
-body.is-phone .view-header-breadcrumbs {
+body.is-phone .view-header-breadcrumbs,
+body.is-tablet .mod-root:has(.workspace-tabs ~ .workspace-tabs) .view-header-breadcrumbs {
   display: none;
 }
 

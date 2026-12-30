@@ -105,6 +105,7 @@
     "@types/path-browserify": "^1.0.3",
     "acorn": "^8.19.0",
     "acorn-walk": "^8.3.5",
+    "axe-core": "^4.14.1",
     "buffer": "^6.0.3",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",

@@ -48,6 +48,11 @@
   flex: 1 0 auto;
 }
 
+.markdown-source-view .cm-content.cm-lineWrapping {
+  /* Sonst zöge eine lange Formel alle Zeilen auf ihre Breite, und die Notiz scrollte quer. */
+  min-width: 0;
+}
+
 .markdown-source-view .cm-content {
   box-sizing: border-box;
   width: 100%;

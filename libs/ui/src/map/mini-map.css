@@ -61,7 +61,8 @@
   width: max-content;
   padding: 0;
   transform: translate(-50%, -8px);
-  font-size: var(--mycel-text-xs);
+  /* Die Plätze im Kreis wachsen nicht mit, also hört auch die Schrift früher auf. */
+  font-size: min(var(--mycel-text-xs), 14px);
   line-height: 1.2;
   text-align: center;
 

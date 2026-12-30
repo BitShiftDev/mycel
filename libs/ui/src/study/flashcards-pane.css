@@ -100,6 +100,10 @@
     cursor: default;
   }
 
+  body.is-mobile & kbd {
+    display: none;
+  }
+
   & kbd {
     margin-inline-start: 6px;
     background: none;
@@ -115,9 +119,10 @@
 
   & > header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 8px 16px;
     margin-bottom: 4px;
   }
 
@@ -165,8 +170,13 @@
 
 .mycel-flashcards-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+
+  & > span {
+    white-space: nowrap;
+  }
 
   & progress {
     flex: 1;
@@ -202,6 +212,7 @@
   border-radius: var(--radius-l);
   background: var(--background-primary);
   overflow-wrap: anywhere;
+  hyphens: auto;
 
   &.mod-summary {
     text-align: center;

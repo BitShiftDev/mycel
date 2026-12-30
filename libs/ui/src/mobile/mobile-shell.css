@@ -11,6 +11,11 @@
   touch-action: manipulation;
 }
 
+/* Was über den Rand ragt, darf die App nicht zum Verschieben bringen; gescrollt wird nur in ihr. */
+body.is-mobile > my-root > .app-container {
+  overflow: clip;
+}
+
 /* --- Raster ----------------------------------------------------------------------------------- */
 
 .is-phone {
@@ -39,6 +44,22 @@ body.is-phone .workspace-tab-container {
 /* Ein einzelner Tab braucht keine Leiste; Name und Ordner nennt die Kopfzeile der Ansicht. */
 body.is-phone .mod-root .workspace-tab-header-container:not(:has(.workspace-tab-header ~ *)) {
   display: none;
+}
+
+/* Mehrere Tabs schiebt man mit dem Finger, statt sie auf ein paar Pixel zusammenzudrücken. */
+body.is-mobile .mod-root .workspace-tab-header {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  max-width: 14rem;
+
+  & .workspace-tab-header-inner {
+    flex: 1;
+  }
+
+  & .workspace-tab-header-inner-title {
+    flex: 1;
+    text-align: start;
+  }
 }
 
 /* --- Schubladen --------------------------------------------------------------------------------- */

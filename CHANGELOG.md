@@ -13,6 +13,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   eine Notiz um, langes Drücken auf „Neu“ bietet Vorlage, Tagesnotiz und Ordner an.
 - Breite Tabellen und lange Formeln scrollen in der Leseansicht für sich, statt die ganze Notiz zu
   verschieben. In schmalen Fenstern stehen Fächer und Termine auf Ordnerseiten untereinander.
+- „Frühere Versionen“ und „Konflikte“ stehen in schmalen Fenstern untereinander statt in gequetschten
+  Spalten.
 - Auf dem Handy gleicht Mycel den Vault über Git ab, ohne weitere App: beim Öffnen, beim Zurückkehren und
   sobald du zu einer anderen App wechselst. [Sync einrichten](docs/sync.md#android-handy) erklärt den Weg.
 - Community-Plugins laufen auch auf dem Handy, außer sie brauchen ein Programm des Rechners. Die

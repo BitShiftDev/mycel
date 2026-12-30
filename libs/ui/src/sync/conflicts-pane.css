@@ -1,10 +1,10 @@
 /* Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
-.workspace-leaf-content[data-type='conflicts'] > .view-content {
-  padding: 0;
+.workspace-leaf-content[data-type='conflicts'] {
   container-type: inline-size;
 }
 
 .mycel-conflicts {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(150px, 1fr) 4fr;
   height: 100%;
@@ -193,8 +193,8 @@
 /* In schmalen Bereichen steht die Liste oben. */
 @container (max-width: 640px) {
   .mycel-conflicts {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 4fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(7rem, 1fr) minmax(0, 4fr);
   }
 
   .mycel-conflicts-list {

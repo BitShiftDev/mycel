@@ -291,6 +291,8 @@
 
 .mycel-folder-row-name {
   overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 9;
 }
 
 .mycel-folder-row

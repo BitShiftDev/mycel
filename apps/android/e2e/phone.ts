@@ -121,6 +121,8 @@ export class Phone {
 }
 
 interface PhoneFixtures {
+  /** Wie groß Schrift in den Einstellungen von Android steht. */
+  readonly fontScale: number;
   readonly files: Readonly<Record<string, string | Uint8Array>>;
   readonly folder: string;
   readonly vault: string;
@@ -130,12 +132,13 @@ interface PhoneFixtures {
 }
 
 export const test = base.extend<PhoneFixtures>({
+  fontScale: [1, { option: true }],
   files: [{ 'Start.md': '# Start\n\nHallo vom Handy.\n' }, { option: true }],
   // eslint-disable-next-line no-empty-pattern
   folder: async ({}, use) => {
     const folder = await mkdtemp(path.join(tmpdir(), 'mycel-phone-'));
     await use(folder);
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true, maxRetries: 5 });
   },
   vault: async ({ folder, files }, use) => {
     const vault = path.join(folder, 'Notizen');
@@ -149,8 +152,8 @@ export const test = base.extend<PhoneFixtures>({
     await use(vault);
   },
   profile: async ({ folder }, use) => use(path.join(folder, 'profil')),
-  phone: async ({ context, vault, profile }, use) => {
-    const phone = await Phone.start(context, profile);
+  phone: async ({ context, vault, profile, fontScale }, use) => {
+    const phone = await Phone.start(context, profile, { MYCEL_FONT_SCALE: String(fontScale) });
     await phone.openVault(vault);
     await use(phone);
     phone.host.stop();

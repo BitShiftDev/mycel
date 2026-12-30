@@ -80,6 +80,34 @@ Prozess auf dem Rechner (`apps/android/test`).
 | `npm run test:android`     | den Unterbau über die Java-Brücke, mit denselben Tests wie auf dem Desktop |
 | `npm run test:android:e2e` | die ganze App in Chromium, mit den Maßen und Fingern eines Handys          |
 
+### Oberfläche prüfen
+
+`apps/android/e2e/views.e2e.ts` öffnet jede Ansicht, jede Seite der Einstellungen, die Menüs und alles,
+was ein Befehl auf den Bildschirm bringt. Das läuft auf mehreren Handygrößen, hell und dunkel, quer, mit
+großer Schrift und auf einem Tablet. Auf jeden Bildschirm wendet `audit.ts` dieselben Regeln an, etwa:
+
+- Nichts ist am Rand abgeschnitten, und die App lässt sich nicht als Ganzes verschieben.
+- Texte überlappen sich nicht, sind groß genug, haben genug Kontrast und zerbrechen nicht mitten im Wort.
+- Knöpfe haben einen Namen, sind mindestens 40 px groß und nicht verdeckt.
+- Bilder laden und sind nicht verzerrt.
+
+Bilder ansehen muss dafür niemand. Jeder Fehler ist eine Zeile mit Regel, Element, Maß und Ansicht:
+
+```
+Knopf zu klein | li.mycel-today-task > input | 38 × 38 px, „… abhaken“ | in heute
+```
+
+Nur diese Prüfung, nach `npm run test:android:e2e` ohne neuen Build:
+
+```sh
+npx playwright test -c playwright.android.config.ts --trace off views
+```
+
+Zu jeder Ansicht mit einem neuen Fehler liegt ein Bild in `test-results/android/`. `audit.e2e.ts` zeigt
+zu jeder Regel, dass sie ihren Fehler erkennt; eine neue Regel braucht dort ein kaputtes Beispiel. Eine
+neue Ansicht mit eigenem Befehl wird von selbst geprüft, andere gehören in `views.e2e.ts`. Ob etwas
+schön aussieht, sagen die Regeln nicht.
+
 Was nur Android selbst kann, prüfen diese Tests nicht. Das gehört vor einem Release auf ein echtes
 Handy, mit einer Kopie eines Vaults:
 

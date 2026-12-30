@@ -1,3 +1,4 @@
+import { deviceKind } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import {
   EDITOR_HOVER_SOURCE,
@@ -118,6 +119,8 @@ export const pagePreviewPlugin: CorePlugin = {
         defaultMod: true,
       }),
     );
+    // Ein Finger schwebt nicht: Nach dem Antippen ginge die Vorschau ungefragt über der Notiz auf.
+    if (deviceKind() === 'phone') return;
     disposables.add(
       workbench.hoverLinks.on((event) => {
         const renderer = workbench.markdownRenderer;

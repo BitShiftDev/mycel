@@ -102,7 +102,7 @@ body.is-phone .mycel-search-field-filters {
 
   & > button {
     flex: none;
-    min-height: 36px;
+    min-height: 40px;
   }
 }
 

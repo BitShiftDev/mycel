@@ -21,6 +21,7 @@ body.is-phone
 body.is-phone .mycel-calendar {
   & .mycel-calendar-header {
     flex-wrap: nowrap;
+    gap: 8px;
     margin-bottom: 12px;
   }
 
@@ -30,6 +31,7 @@ body.is-phone .mycel-calendar {
   }
 
   & .mycel-calendar-header .mycel-calendar-more {
+    flex: none;
     justify-content: center;
     align-items: center;
     width: 40px;
@@ -138,6 +140,11 @@ body.is-phone .mycel-calendar {
   & .mycel-calendar-scroll {
     margin-inline: -8px;
   }
+
+  /* Der Ort steht in der Liste und im Termin; in der schmalen Spalte bliebe er halb sichtbar. */
+  & .mycel-calendar-chip.mod-block > .mycel-calendar-chip-place {
+    display: none;
+  }
 }
 
 /* --- Navigation ------------------------------------------------------------------------------------- */
@@ -181,6 +188,14 @@ body.is-phone .mycel-map-depth {
   }
 }
 
+/* --- Notizen ---------------------------------------------------------------------------------------- */
+
+/* Lange Wörter in Überschriften brechen mit Trennstrich um statt an beliebiger Stelle. */
+body.is-phone :is(.HyperMD-header, .markdown-rendered :is(h1, h2, h3, h4, h5, h6)) {
+  hyphens: auto;
+  hyphenate-limit-chars: 12;
+}
+
 /* --- Eigenschaften --------------------------------------------------------------------------------- */
 
 body.is-phone .metadata-property {
@@ -188,12 +203,44 @@ body.is-phone .metadata-property {
 }
 
 body.is-phone .metadata-property-key {
-  flex: 0 0 max(36%, 7.5rem);
+  /* In der Schublade bliebe dem Wert bei großer Schrift sonst weniger als dem Namen. */
+  flex: 0 0 min(max(36%, 7.5rem), 42%);
   min-height: 40px;
 }
 
 body.is-phone .metadata-property-value {
   min-height: 40px;
+}
+
+/* Neben einem langen Link bleibt Platz, den Text darunter anzutippen und zu ändern. */
+body.is-mobile .metadata-link-display {
+  right: 40px;
+  pointer-events: none;
+
+  & > a {
+    pointer-events: auto;
+  }
+}
+
+/* --- Karteikarten ------------------------------------------------------------------------------------ */
+
+body.is-mobile .mycel-flashcards-modes label {
+  min-height: 40px;
+}
+
+/* --- Bilder ------------------------------------------------------------------------------------------ */
+
+/* Der Name steht über den Knöpfen, neben ihnen blieben nur zwei Buchstaben. */
+body.is-phone .mycel-image-viewer-toolbar {
+  flex-wrap: wrap;
+  justify-content: center;
+
+  & > .mycel-image-viewer-name {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    max-width: 100%;
+    text-align: center;
+  }
 }
 
 /* --- Bases ------------------------------------------------------------------------------------------- */

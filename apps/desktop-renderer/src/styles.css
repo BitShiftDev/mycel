@@ -64,7 +64,8 @@ body.is-mobile {
 }
 
 body.is-phone {
-  --mycel-text-title: 1.5rem;
+  /* Auf schmalen Handys mit großer Schrift bliebe neben der Überschrift kein Platz für Knöpfe. */
+  --mycel-text-title: min(1.5rem, 7.5vw);
   --mycel-h1-size: 1.55em;
   --mycel-h2-size: 1.35em;
   --mycel-h3-size: 1.2em;
