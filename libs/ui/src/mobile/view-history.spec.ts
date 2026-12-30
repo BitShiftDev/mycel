@@ -72,4 +72,17 @@ describe('ViewHistory', () => {
     await history.back();
     expect(shown()).toEqual(note('A.md'));
   });
+  it('verschluckt sich nicht, wenn man schnell hintereinander drückt', async () => {
+    const { history, show, note, shown } = setUp();
+    show(note('A.md'));
+    show(note('B.md'));
+    show(note('C.md'));
+
+    expect(await Promise.all([history.back(), history.back(), history.back()])).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(shown()).toEqual(note('A.md'));
+  });
 });

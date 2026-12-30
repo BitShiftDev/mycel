@@ -29,6 +29,8 @@ export class ViewHistory implements Disposable {
   private readonly past: Stop[] = [];
   private current: Stop | null = null;
   private isGoingBack = false;
+  /** Der letzte Schritt zurück. Schnell hintereinander gedrückt, wartet der nächste auf ihn. */
+  private step: Promise<unknown> = Promise.resolve();
   private readonly stop: () => void;
 
   constructor(
@@ -47,7 +49,13 @@ export class ViewHistory implements Disposable {
   }
 
   /** Geht zur vorigen Stelle; `false`, wenn es keine gibt. */
-  async back(): Promise<boolean> {
+  back(): Promise<boolean> {
+    const step = this.step.then(() => this.goBack());
+    this.step = step.catch(() => undefined);
+    return step;
+  }
+
+  private async goBack(): Promise<boolean> {
     for (let stop = this.past.pop(); stop; stop = this.past.pop()) {
       const leaf = this.workspace.getLeafById(stop.leafId);
       const file = stop.view.state?.['file'];
