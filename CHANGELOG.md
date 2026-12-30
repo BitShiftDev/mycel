@@ -6,6 +6,23 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
 
 ## [Unveröffentlicht]
 
+- Mycel gibt es als App für Android ab Version 11. Sie öffnet denselben Vault wie der Rechner, zeigt eine
+  Notiz auf ganzer Breite mit Navigation und Umfeld als Schubladen und bringt über der Tastatur eine
+  Leiste zum Formatieren mit. Die APK steht auf der Seite der Releases.
+- Auf dem Handy folgt die ganze Oberfläche der Schriftgröße von Android. Tippen auf den Titel benennt
+  eine Notiz um, langes Drücken auf „Neu“ bietet Vorlage, Tagesnotiz und Ordner an.
+- Breite Tabellen und lange Formeln scrollen in der Leseansicht für sich, statt die ganze Notiz zu
+  verschieben. In schmalen Fenstern stehen Fächer und Termine auf Ordnerseiten untereinander.
+- „Frühere Versionen“ und „Konflikte“ stehen in schmalen Fenstern untereinander statt in gequetschten
+  Spalten.
+- Auf dem Handy gleicht Mycel den Vault über Git ab, ohne weitere App: beim Öffnen, beim Zurückkehren und
+  sobald du zu einer anderen App wechselst. [Sync einrichten](docs/sync.md#android-handy) erklärt den Weg.
+- Community-Plugins laufen auch auf dem Handy, außer sie brauchen ein Programm des Rechners. Die
+  Einstellungen nennen dann den Grund.
+- Die Einstellungen sind in Gruppen geordnet: Allgemein, Editor, Dateien, Notizen und Aufgaben, Sync
+  und Sicherung, Plugins, ganz unten „Über Mycel“. Plugins stehen nach Namen sortiert. Beim Suchen
+  zeigt die Liste nur Tabs mit Treffern. „Note Composer“ heißt auf Deutsch jetzt „Notizen teilen und
+  zusammenführen“.
 - Profile lassen sich selbst anlegen: Unter „Einstellungen → Profil“ beginnt ein neues mit einer
   Vorlage und bekommt eigene Begriffe, etwa „Baustelle“ statt „Projekt“. Bausteine wie Karteikarten
   oder Zuständige schaltest du einzeln an und aus. „Übernehmen“ prüft die Eingaben und lädt den Vault

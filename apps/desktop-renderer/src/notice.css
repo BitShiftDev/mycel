@@ -40,7 +40,7 @@ body:has(> .modal-container > .mod-settings) > .notice-container {
   border-radius: var(--radius-l);
   background: var(--background-secondary);
   color: var(--text-normal);
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   line-height: 1.4;
   box-shadow: 0 6px 20px color-mix(in oklab, var(--mycel-shadow-color) 18%, transparent);
   overflow-wrap: anywhere;

@@ -10,6 +10,14 @@
   text-align: center;
 }
 
+/* Breiter als die Zeile (`fillMath`): Umbrechen kann sie nicht, also scrollt sie für sich. */
+.math-inline.mod-wide {
+  display: inline-block;
+  max-width: 100%;
+  overflow: auto hidden;
+  vertical-align: middle;
+}
+
 .math.mod-error {
   color: var(--text-error);
   font-family: var(--font-monospace);

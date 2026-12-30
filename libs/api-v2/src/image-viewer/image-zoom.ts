@@ -1,3 +1,4 @@
+import { deviceKind } from '@mycel/core';
 import type { IconRegistry } from '../icons/icon-registry';
 import type { Keymap } from '../keymap/keymap';
 import { toDisposable, type Disposable } from '../lifecycle/disposable';
@@ -75,9 +76,20 @@ export class ImageZoom {
         console.error('Bildansicht nicht zu öffnen:', error),
       );
     };
-    document.addEventListener('dblclick', listener);
+    // Auf dem Handy vergrößert schon ein Tipp. Vorher setzte er sonst den Cursor in die Zeile des
+    // Bilds, und an dessen Stelle stünde der Quelltext.
+    const isMobile = deviceKind() !== 'desktop';
+    const type = isMobile ? 'click' : 'dblclick';
+    const keepCursor = (event: MouseEvent) => {
+      if (!isMobile || !zoomableImage(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    document.addEventListener(type, listener);
+    document.addEventListener('mousedown', keepCursor, true);
     return toDisposable(() => {
-      document.removeEventListener('dblclick', listener);
+      document.removeEventListener(type, listener);
+      document.removeEventListener('mousedown', keepCursor, true);
       // Schließt der Vault oder das Fenster, geht die Ansicht darin mit.
       if (this.currentDocument === document) this.close();
     });

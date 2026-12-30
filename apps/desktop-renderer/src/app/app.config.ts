@@ -5,6 +5,8 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import type { ModuleRequire } from '@mycel/compat-obsidian';
+import { t } from '@mycel/i18n';
+import { hostIpc, mobileHost } from '@mycel/core';
 import {
   allPropertiesPlugin,
   appearancePlugin,
@@ -70,11 +72,17 @@ import { createGraphLayout } from './graph-worker';
 import { createMetadataParser, createSearchBackend } from './index-worker';
 import { sessionErrors } from './session-errors';
 
+const withoutNode: ModuleRequire = (id) => {
+  throw new Error(t('pluginLoading.notOnPhone', { module: id }));
+};
+
 /**
  * Electrons natives `require`, am Angular-Bundler vorbei (Bauplan 4.1, Regel 6); im Browser und in
  * Unit-Tests gibt es keins.
  */
 function nativeRequire(): ModuleRequire | null {
+  // Das Handy hat weder Node noch Electron; `createPluginRequire` erklärt es dem Plugin.
+  if (mobileHost()) return withoutNode;
   const candidate = (globalThis as { require?: unknown }).require;
   return typeof candidate === 'function' ? (candidate as ModuleRequire) : null;
 }
@@ -170,6 +178,7 @@ export const appConfig: ApplicationConfig = {
         editorToolsPlugin,
         createCommunityPluginsPlugin({
           nativeRequire: nativeRequire(),
+          ipc: hostIpc(),
           storage: inject(DOCUMENT).defaultView?.localStorage ?? null,
         }),
       ],

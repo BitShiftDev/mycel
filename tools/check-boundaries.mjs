@@ -14,6 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const rules = {
   'libs/i18n': { deps: [], angular: false, electron: false, node: false },
   'libs/core': { deps: ['i18n'], angular: false, electron: false, node: false },
+  'libs/host': { deps: ['i18n', 'core'], angular: false, electron: false, node: true },
   'libs/markdown': { deps: ['i18n', 'core'], angular: false, electron: false, node: false },
   'libs/api-v2': {
     deps: ['i18n', 'core', 'markdown'],
@@ -40,7 +41,18 @@ const rules = {
     electron: false,
     node: false,
   },
-  'apps/desktop-main': { deps: ['i18n', 'core'], angular: false, electron: true, node: true },
+  'apps/desktop-main': {
+    deps: ['i18n', 'core', 'host'],
+    angular: false,
+    electron: true,
+    node: true,
+  },
+  'apps/android': {
+    deps: ['i18n', 'core', 'host'],
+    angular: false,
+    electron: false,
+    node: true,
+  },
 };
 
 const nodeBuiltins = new Set(builtinModules);

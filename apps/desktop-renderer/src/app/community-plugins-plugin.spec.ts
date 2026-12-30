@@ -78,7 +78,11 @@ async function openVault(storage: Storage) {
         useValue: [
           fileExplorerPlugin,
           settingsPlugin,
-          createCommunityPluginsPlugin({ nativeRequire: (id) => ({ native: id }), storage }),
+          createCommunityPluginsPlugin({
+            nativeRequire: (id) => ({ native: id }),
+            ipc: null,
+            storage,
+          }),
         ],
       },
       { provide: METADATA_PARSER, useValue: inlineMetadataParser },

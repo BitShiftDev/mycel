@@ -21,7 +21,7 @@ import {
   type UpdateChecker,
   type UpdateFetch,
   type VerifiedPackage,
-} from './update-checker';
+} from '@mycel/host';
 
 /** So viel soll nach dem Download frei bleiben, damit Notizen und Profil noch Platz haben. */
 const SPARE_BYTES = 50 * 1024 * 1024;

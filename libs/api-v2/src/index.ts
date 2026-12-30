@@ -9,6 +9,7 @@ export {
   Bookmarks,
   countNote,
   countText,
+  deviceKind,
   EMPTY_VIEW_TYPE,
   flattenBookmarks,
   getAllTags,
@@ -54,6 +55,7 @@ export {
   VaultFile,
   VaultFolder,
   type AppearanceSettings,
+  type DeviceKind,
   type ColorTheme,
   type BookmarkItem,
   type BookmarkPlace,
@@ -320,6 +322,7 @@ export {
   toDisposable,
   type Disposable,
 } from './lifecycle/disposable';
+export { orderedSettingTabs } from './settings/setting-sections';
 export { SettingsModal } from './settings/settings-modal';
 export {
   LazySettingTab,
@@ -396,6 +399,7 @@ export { ViewRegistry } from './views/view-registry';
 export {
   CALENDAR_VIEW_TYPE,
   FOLDER_PAGE_VIEW_TYPE,
+  folderOfState,
   folderPageState,
   INBOX_VIEW_TYPE,
   MAP_VIEW_TYPE,

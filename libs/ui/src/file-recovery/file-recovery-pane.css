@@ -1,14 +1,14 @@
 /* Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
-.workspace-leaf-content[data-type='file-recovery'] > .view-content {
-  padding: 0;
+.workspace-leaf-content[data-type='file-recovery'] {
   container-type: inline-size;
 }
 
 .mycel-recovery {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) 3fr;
   height: 100%;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 }
 
 .mycel-recovery-empty {
@@ -106,7 +106,7 @@
 .mycel-recovery-detail {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-recovery .mod-deleted {
@@ -173,7 +173,13 @@ pre.mycel-recovery-text {
 /* In schmalen Bereichen untereinander. */
 @container (max-width: 640px) {
   .mycel-recovery {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(9rem, 1fr) minmax(9rem, 1fr) minmax(22rem, 2fr);
+    overflow-y: auto;
+  }
+
+  .mycel-recovery-column {
+    border-block-end: 1px solid var(--background-modifier-border);
+    border-inline-end: none;
   }
 }

@@ -2,15 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { currentProfile, knownProfiles, loadLanguage, PROFILE_TEMPLATES, t } from '@mycel/i18n';
 import type { MarkdownView, Workspace } from '@mycel/api-v2';
 import {
+  LAYOUT_FILE,
   MemoryVaultAdapter,
   type CloseReport,
   type MetadataParser,
   type OwnProfile,
   type RecentVault,
-  VAULT_CHANNELS,
   type VaultAdapter,
   type VaultChange,
   type VaultMethod,
+  VAULT_CHANNELS,
 } from '@mycel/core';
 import { fileExplorerPlugin } from '../file-explorer/file-explorer-plugin';
 import { markdownEditorPlugin } from '../markdown-editor/markdown-editor-plugin';
@@ -19,7 +20,7 @@ import { METADATA_PARSER } from './metadata-parser';
 import { VAULT_BRIDGE, type VaultBridge } from './vault-bridge';
 import { removeOwnProfile, saveOwnProfile } from './own-profiles';
 import { saveVaultProfile, storedProfiles, vaultProfiles } from './vault-profile';
-import { LAYOUT_FILE, VaultSession } from './vault-session';
+import { VaultSession } from './vault-session';
 
 /** Findet nur `[[Ziel]]`; die echte Grammatik liegt außerhalb von `libs/ui` (Schichtgrenzen). */
 const linkParser: MetadataParser = {

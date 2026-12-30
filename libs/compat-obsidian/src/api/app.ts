@@ -31,6 +31,7 @@ import { createMemorySecretBackend, SecretStorage, type SecretBackend } from './
 import { Commands } from './commands';
 import { toCommandDefinition } from './command-definition';
 import { CustomCss } from './custom-css';
+import { Platform } from './platform';
 import { MetadataTypeManager } from './metadata-type-manager';
 import { Events } from './events';
 import { InternalPlugins, Plugins } from './plugins';
@@ -87,8 +88,8 @@ const LOCAL_STORAGE_PREFIX = 'mycel:';
 export class App extends Events {
   /** Letztes Tastatur- oder Mausereignis; Mycel setzt es noch nicht. */
   lastEvent: Event | null = null;
-  /** Inoffiziell: Mycel läuft nur auf dem Desktop (wie `Platform.isMobile`). */
-  readonly isMobile = false;
+  /** Inoffiziell: wie `Platform.isMobile`. */
+  readonly isMobile = Platform.isMobile;
 
   constructor(workbench: Workbench, appServices?: AppServices) {
     // Ereignisse der App selbst (`window-open`, `css-change` …): Plugins melden sich an, auch

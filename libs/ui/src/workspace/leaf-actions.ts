@@ -63,24 +63,27 @@ export function createLeafMenu(
   }
   for (const item of extra) menu.addItem(item);
   if (extra.length > 0) menu.addSeparator();
+  if (!workspace.layout.singlePane) {
+    menu
+      .addItem({
+        title: t('menu.splitRight'),
+        icon: 'columns-2',
+        onClick: () => void workspace.splitLeaf(leaf, 'vertical').catch(report),
+      })
+      .addItem({
+        title: t('menu.splitDown'),
+        icon: 'rows-2',
+        onClick: () => void workspace.splitLeaf(leaf, 'horizontal').catch(report),
+      })
+      .addItem({
+        title: t('menu.moveToWindow'),
+        icon: 'external-link',
+        disabled: isAloneInWindow(workspace, leaf),
+        onClick: () => workspace.moveLeafToWindow(leaf),
+      })
+      .addSeparator();
+  }
   return menu
-    .addItem({
-      title: t('menu.splitRight'),
-      icon: 'columns-2',
-      onClick: () => void workspace.splitLeaf(leaf, 'vertical').catch(report),
-    })
-    .addItem({
-      title: t('menu.splitDown'),
-      icon: 'rows-2',
-      onClick: () => void workspace.splitLeaf(leaf, 'horizontal').catch(report),
-    })
-    .addItem({
-      title: t('menu.moveToWindow'),
-      icon: 'external-link',
-      disabled: isAloneInWindow(workspace, leaf),
-      onClick: () => workspace.moveLeafToWindow(leaf),
-    })
-    .addSeparator()
     .addItem({
       title: pinned ? t('menu.unpin') : t('menu.pin'),
       icon: 'pin',

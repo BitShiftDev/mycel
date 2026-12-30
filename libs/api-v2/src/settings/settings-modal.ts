@@ -1,20 +1,17 @@
+import { deviceKind } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import { DisposableGroup } from '../lifecycle/disposable';
 import { ModalFrame } from '../modal/modal-frame';
-import type { SettingTabContribution, SettingTabGroup, Workbench } from '../workbench/workbench';
+import type { SettingTabContribution, Workbench } from '../workbench/workbench';
 import { readSettingRows, type SettingRowText } from './setting-rows';
+import { orderedSettingTabs, settingSections } from './setting-sections';
 import type { SettingsSearch } from './settings-search';
 
-const GROUP_TITLES: Record<SettingTabGroup, string> = {
-  app: t('settings.groupApp'),
-  plugins: t('settings.groupPlugins'),
-};
-const GROUP_ORDER: readonly SettingTabGroup[] = ['app', 'plugins'];
-
 /**
- * Der Einstellungsdialog: links die Tabs aus `workbench.settingTabs`, rechts der Inhalt des
- * aktiven Tabs. Reines DOM mit den Strukturklassen, die Themes kennen (`mod-settings`,
- * `vertical-tab-nav-item`, `vertical-tab-content-container`; Bauplan 6.3).
+ * Der Einstellungsdialog: links die Tabs aus `workbench.settingTabs`, in Gruppen geordnet
+ * (`setting-sections.ts`), rechts der Inhalt des aktiven Tabs. Reines DOM mit den Strukturklassen,
+ * die Themes kennen (`mod-settings`, `vertical-tab-nav-item`, `vertical-tab-content-container`;
+ * Bauplan 6.3).
  *
  * Den Inhalt eines Tabs füllt sein Beitragender selbst in `display()`, bei Plugins also deren
  * eigenes DOM (Bauplan 4.1, Tabelle). Der Dialog hängt nur `containerEl` ein und ruft beim Wechsel
@@ -22,7 +19,11 @@ const GROUP_ORDER: readonly SettingTabGroup[] = ['app', 'plugins'];
  * Liste neu.
  *
  * Über der Liste steht das Suchfeld. Solange etwas darin steht, zeigt die rechte Seite Treffer aus
- * allen Tabs statt eines Tabs; die Suche selbst lädt erst mit dem ersten Buchstaben.
+ * allen Tabs statt eines Tabs, und die Liste nur Tabs mit Treffern samt ihren Gruppen. Die Suche
+ * selbst lädt erst mit dem ersten Buchstaben.
+ *
+ * Auf dem Handy ist für beides nebeneinander kein Platz: Erst kommt die Liste, ein Tab daraus
+ * nimmt den ganzen Dialog ein (`mod-page`), und „Zurück“ führt zur Liste.
  */
 export class SettingsModal {
   private readonly frame: ModalFrame;
@@ -34,9 +35,14 @@ export class SettingsModal {
   /** Tab vor der Suche; ein leeres Suchfeld führt dorthin zurück. */
   private beforeSearch: SettingTabContribution | null = null;
   private search: SettingsSearch | null = null;
+  /** Tabs mit Treffern, solange gesucht wird; sonst zeigt die Liste alle. */
+  private found: ReadonlySet<SettingTabContribution> | null = null;
   /** Zeilen der Plugin-Tabs, die schon offen waren; beim Verlassen leeren sie sich. */
   private readonly seen = new WeakMap<SettingTabContribution, readonly SettingRowText[]>();
   private subscriptions: DisposableGroup | null = null;
+  private readonly isPhone = deviceKind() === 'phone';
+  /** Name des Tabs über seinem Inhalt, nur auf dem Handy. */
+  private readonly pageTitleEl: HTMLElement;
 
   constructor(private readonly workbench: Workbench) {
     const { document } = workbench;
@@ -44,7 +50,7 @@ export class SettingsModal {
       document,
       keymap: workbench.keymap,
       className: 'modal mod-settings mod-sidebar-layout',
-      onCloseRequest: () => this.close(),
+      onCloseRequest: () => this.goBack(),
     });
     this.frame.modalEl.setAttribute('aria-label', t('common.settings'));
 
@@ -72,8 +78,10 @@ export class SettingsModal {
     this.emptyEl = document.createElement('div');
     this.emptyEl.className = 'vertical-tab-content mycel-settings-empty';
     this.emptyEl.textContent = t('settings.empty');
+    this.pageTitleEl = document.createElement('div');
     contentEl.append(this.headerEl, this.contentContainerEl);
     this.frame.modalEl.append(closeEl, contentEl);
+    if (this.isPhone) this.frame.modalEl.prepend(this.pageHeader());
   }
 
   get isOpen(): boolean {
@@ -91,10 +99,33 @@ export class SettingsModal {
       this.subscriptions = new DisposableGroup();
       this.subscriptions.add(this.workbench.settingTabs.onChange(() => this.onTabsChanged()));
       this.frame.open();
-      this.searchEl.focus();
+      // Auf dem Handy klappte damit die Tastatur über der halben Liste auf.
+      if (!this.isPhone) this.searchEl.focus();
     }
-    const tabs = this.orderedTabs();
-    this.select((tabId === undefined ? null : this.workbench.settingTabs.get(tabId)) ?? tabs[0]);
+    const first = this.isPhone ? undefined : this.orderedTabs()[0];
+    this.select((tabId === undefined ? null : this.workbench.settingTabs.get(tabId)) ?? first);
+  }
+
+  /** Escape und Zurück-Taste: auf dem Handy erst vom Tab oder den Treffern zur Liste. */
+  private goBack(): void {
+    if (this.isPhone && (this.active || this.searchEl.value)) this.select(undefined);
+    else this.close();
+  }
+
+  private pageHeader(): HTMLElement {
+    const { document, icons } = this.workbench;
+    const backEl = document.createElement('button');
+    backEl.type = 'button';
+    backEl.className = 'clickable-icon mycel-settings-back';
+    backEl.setAttribute('aria-label', t('common.back'));
+    const icon = icons.createElement(document, 'chevron-left');
+    if (icon) backEl.append(icon);
+    backEl.addEventListener('click', () => this.goBack());
+    this.pageTitleEl.className = 'mycel-settings-page-title';
+    const headerEl = document.createElement('div');
+    headerEl.className = 'mycel-settings-page-header';
+    headerEl.append(backEl, this.pageTitleEl);
+    return headerEl;
   }
 
   /** Wechselt zum Tab mit dieser ID, falls es ihn gibt. */
@@ -114,10 +145,8 @@ export class SettingsModal {
     this.frame.close();
   }
 
-  /** Tabs der App zuerst, dann die der Plugins; innerhalb einer Gruppe in Anmeldereihenfolge. */
   private orderedTabs(): SettingTabContribution[] {
-    const tabs = this.workbench.settingTabs.list();
-    return GROUP_ORDER.flatMap((group) => tabs.filter((tab) => (tab.group ?? 'app') === group));
+    return orderedSettingTabs(this.workbench.settingTabs.list());
   }
 
   private select(tab: SettingTabContribution | undefined): void | Promise<void> {
@@ -129,8 +158,10 @@ export class SettingsModal {
     this.hideActive();
     this.active = tab ?? null;
     this.renderHeader();
+    // Von außen geöffnet kann der Tab weit unten in der Liste stehen.
+    this.headerEl.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest' });
     if (!tab) {
-      this.contentContainerEl.replaceChildren(this.emptyEl);
+      this.contentContainerEl.replaceChildren(...(this.isPhone ? [] : [this.emptyEl]));
       return;
     }
     tab.containerEl.classList.add('vertical-tab-content');
@@ -165,12 +196,14 @@ export class SettingsModal {
   private clearSearch(): void {
     this.searchEl.value = '';
     this.beforeSearch = null;
+    this.found = null;
   }
 
   private async onSearch(): Promise<void> {
     const query = this.searchEl.value.trim();
     if (!query) {
-      if (this.beforeSearch) this.select(this.beforeSearch);
+      if (this.isPhone) this.select(undefined);
+      else if (this.beforeSearch) this.select(this.beforeSearch);
       return;
     }
     const { SettingsSearch } = await import('./settings-search');
@@ -190,7 +223,12 @@ export class SettingsModal {
       this.renderHeader();
     }
     this.contentContainerEl.replaceChildren(this.search.containerEl);
-    await this.search.show(query);
+    this.showPage();
+    const found = await this.search.show(query);
+    // Inzwischen weitergetippt, geleert oder einen Treffer geöffnet: Dann gilt diese Liste nicht mehr.
+    if (!found || this.searchEl.value.trim() !== query) return;
+    this.found = new Set(found);
+    this.renderHeader();
   }
 
   private onSearchKeydown(event: KeyboardEvent): void {
@@ -217,32 +255,43 @@ export class SettingsModal {
       // Das Plugin wurde entladen; sein Tab verschwindet samt Inhalt.
       this.hideActive();
       this.active = null;
-      this.select(this.orderedTabs()[0]);
+      this.select(this.isPhone ? undefined : this.orderedTabs()[0]);
       return;
     }
     this.renderHeader();
   }
 
-  private renderHeader(): void {
-    const { document } = this.workbench;
-    const tabs = this.orderedTabs();
-    const groups = GROUP_ORDER.flatMap((group) => {
-      const items = tabs.filter((tab) => (tab.group ?? 'app') === group);
-      if (items.length === 0) return [];
+  /** Was der Dialog auf dem Handy zeigt: Liste, Treffer oder einen Tab. */
+  private showPage(): void {
+    if (!this.isPhone) return;
+    const { classList } = this.frame.modalEl;
+    classList.toggle('mod-page', this.active !== null);
+    classList.toggle('mod-results', this.active === null && this.searchEl.value !== '');
+    this.pageTitleEl.textContent = this.active?.name ?? t('common.settings');
+  }
 
+  private renderHeader(): void {
+    this.showPage();
+    const { document } = this.workbench;
+    const { found } = this;
+    const tabs = this.workbench.settingTabs.list().filter((tab) => found?.has(tab) ?? true);
+    const groups = settingSections(tabs).map(({ title, tabs: items }) => {
       const groupEl = document.createElement('div');
       groupEl.className = 'vertical-tab-header-group';
-      const titleEl = document.createElement('div');
-      titleEl.className = 'vertical-tab-header-group-title';
-      titleEl.textContent = GROUP_TITLES[group];
+      if (title !== null) {
+        const titleEl = document.createElement('div');
+        titleEl.className = 'vertical-tab-header-group-title';
+        titleEl.textContent = title;
+        groupEl.append(titleEl);
+      }
       const itemsEl = document.createElement('div');
       itemsEl.className = 'vertical-tab-header-group-items';
       itemsEl.setAttribute('role', 'tablist');
       itemsEl.setAttribute('aria-orientation', 'vertical');
-      itemsEl.setAttribute('aria-label', GROUP_TITLES[group]);
+      itemsEl.setAttribute('aria-label', title ?? items[0]?.name ?? '');
       itemsEl.append(...items.map((tab) => this.navItem(tab)));
-      groupEl.append(titleEl, itemsEl);
-      return [groupEl];
+      groupEl.append(itemsEl);
+      return groupEl;
     });
     // Das Suchfeld bleibt im Dokument, sonst verlöre es beim Tippen den Fokus.
     while (this.searchEl.nextSibling) this.searchEl.nextSibling.remove();

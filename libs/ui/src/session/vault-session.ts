@@ -10,9 +10,12 @@ import {
 } from '@mycel/api-v2';
 import {
   describeError,
+  deviceKind,
   IpcVaultAdapter,
+  LAYOUT_FILE,
   LayoutParseError,
   MetadataCache,
+  MOBILE_LAYOUT_FILE,
   type CloseReport,
   type RecentVault,
   type VaultAdapter,
@@ -22,6 +25,7 @@ import {
   VaultConfig,
   VaultSearch,
   WorkspaceLayout,
+  type WorkspaceLayoutOptions,
 } from '@mycel/core';
 import { mycelIconEntries } from '@mycel/icons';
 import { conflictNotices } from './conflict-notices';
@@ -45,8 +49,6 @@ export interface ShellElements {
   readonly statusBarEl: HTMLElement;
 }
 
-/** Eigener Ordner für Layout und Einstellungen, getrennt von `.obsidian/` (Bauplan 7). */
-export const LAYOUT_FILE = '.mycel/workspace.json';
 const SAVE_DELAY_MS = 1000;
 
 /** Ein Vault, der gerade angelegt wird. */
@@ -137,6 +139,8 @@ export class VaultSession {
 
   /** Container des offenen Vaults, für {@link reopen}. */
   private shell: ShellElements | null = null;
+  private readonly deviceKind = deviceKind();
+  private readonly layoutFile = this.deviceKind === 'desktop' ? LAYOUT_FILE : MOBILE_LAYOUT_FILE;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private lastSaved = '';
 
@@ -325,6 +329,16 @@ export class VaultSession {
     }
   }
 
+  /**
+   * Sichert Texte und Layout, ohne etwas zu schließen: Auf dem Handy kann das System die App im
+   * Hintergrund jederzeit beenden, meist kommt sie aber zurück.
+   */
+  async saveAll(): Promise<void> {
+    await this.flushSave();
+    const failure = await this.saveEditors();
+    if (failure) this.error.set(failure);
+  }
+
   private async saveEditors(): Promise<string | null> {
     const workspace = this.current()?.workspace;
     return workspace ? saveOpenViews(workspace) : null;
@@ -497,14 +511,26 @@ export class VaultSession {
 
   /** Gespeichertes Layout oder ein neues, wenn es fehlt oder kaputt ist. */
   private async loadLayout(adapter: VaultAdapter): Promise<WorkspaceLayout> {
-    const stat = await adapter.stat(LAYOUT_FILE);
-    if (stat?.type !== 'file') return WorkspaceLayout.create();
+    const isPhone = this.deviceKind === 'phone';
+    const options = { singlePane: isPhone };
+    const layout = await this.savedLayout(adapter, options);
+    // Auf dem Handy liegen die Seitenleisten über der Notiz; beim Start stünden sie im Weg.
+    if (isPhone) for (const side of ['left', 'right'] as const) layout.setDockCollapsed(side, true);
+    return layout;
+  }
+
+  private async savedLayout(
+    adapter: VaultAdapter,
+    options: WorkspaceLayoutOptions,
+  ): Promise<WorkspaceLayout> {
+    const stat = await adapter.stat(this.layoutFile);
+    if (stat?.type !== 'file') return WorkspaceLayout.create(options);
     try {
-      return WorkspaceLayout.fromJSON(JSON.parse(await adapter.read(LAYOUT_FILE)));
+      return WorkspaceLayout.fromJSON(JSON.parse(await adapter.read(this.layoutFile)), options);
     } catch (error) {
       if (!(error instanceof LayoutParseError || error instanceof SyntaxError)) throw error;
-      console.warn(`${LAYOUT_FILE} wird ignoriert:`, error.message);
-      return WorkspaceLayout.create();
+      console.warn(`${this.layoutFile} wird ignoriert:`, error.message);
+      return WorkspaceLayout.create(options);
     }
   }
 
@@ -527,7 +553,7 @@ export class VaultSession {
     const json = serializeLayout(open.workspace);
     if (json === this.lastSaved) return;
     try {
-      await open.vault.adapter.write(LAYOUT_FILE, json);
+      await open.vault.adapter.write(this.layoutFile, json);
       this.lastSaved = json;
     } catch (error) {
       this.error.set(t('session.layoutNotSaved', { reason: messageOf(error) }));

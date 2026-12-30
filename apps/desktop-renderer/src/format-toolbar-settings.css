@@ -19,7 +19,7 @@
   border-radius: var(--radius-m);
   background: var(--background-secondary);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
   --icon-size: 17px;
 }
 
@@ -125,14 +125,14 @@
 .mycel-button-dialog-field textarea,
 .mycel-button-dialog-preview {
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
   line-height: 1.5;
 }
 
 .mycel-button-dialog-hint {
   margin: 8px 0 0 120px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-button-dialog-preview {

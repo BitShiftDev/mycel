@@ -116,10 +116,19 @@
   padding-inline: 8px;
   background: var(--background-secondary);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
 }
 
 /* Einträge von Mycel (Wortzähler) und Plugins (`addStatusBarItem`). */
+/* Hier statt bei den Stilen fürs Handy: Die laden nach, und die Startseite spränge dabei. */
+body.is-phone {
+  --mycel-status-bar-height: 0px;
+
+  & .app-container > .status-bar {
+    display: none;
+  }
+}
+
 .status-bar-item {
   display: flex;
   align-items: center;

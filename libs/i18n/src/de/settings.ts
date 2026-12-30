@@ -1,7 +1,11 @@
 /** Rahmen des Einstellungsfensters und seine Suche. */
 export const settings = {
-  groupApp: 'Optionen',
-  groupPlugins: 'Plugin-Optionen',
+  groupGeneral: 'Allgemein',
+  groupEditor: 'Editor',
+  groupFiles: 'Dateien',
+  groupNotes: 'Notizen und Aufgaben',
+  groupSync: 'Sync und Sicherung',
+  groupPlugins: 'Plugins',
   search: 'Einstellung suchen …',
   searchLabel: 'Einstellungen durchsuchen',
   empty: 'Keine Einstellungen vorhanden.',

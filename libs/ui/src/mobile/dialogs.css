@@ -1,0 +1,267 @@
+/*
+ * Menüs, Dialoge und Einstellungen auf dem Handy. Menüs kommen von unten, damit der Daumen sie
+ * erreicht und der Finger nichts verdeckt; große Dialoge füllen den Bildschirm.
+ */
+
+/* --- Menüs ---------------------------------------------------------------------------------------- */
+
+body.is-phone > .menu {
+  /* Die Stelle, die das Menü sich selbst ausrechnet, gilt für den Mauszeiger. */
+  inset: auto 0 0 !important;
+  box-sizing: border-box;
+  max-width: none;
+  max-height: 75vh;
+  padding: 8px;
+  border: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  /* Dunkelt ohne eigenes Element alles daneben ab. */
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--mycel-shadow-color) 45%, transparent);
+  font-size: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+body.is-mobile > .menu > .menu-item {
+  min-height: var(--mycel-touch);
+  padding-inline: 12px;
+  gap: 14px;
+
+  & > .menu-item-icon {
+    --icon-size: 20px;
+    width: 20px;
+  }
+}
+
+/* Den ersten Eintrag wählt das Menü für die Pfeiltasten vor; mit dem Finger sähe er gedrückt aus. */
+body.is-mobile > .menu > .menu-item:not(:active):is(:focus, :hover) {
+  background: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.is-phone > .menu:not(.mod-submenu) {
+    animation: mycel-sheet 140ms ease-out;
+  }
+}
+
+@keyframes mycel-sheet {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+/* --- Dialoge --------------------------------------------------------------------------------------- */
+
+body.is-phone .modal {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 32px);
+  padding: 20px 16px;
+}
+
+body.is-mobile .modal-close-button {
+  top: 4px;
+  right: 4px;
+  width: var(--mycel-touch);
+  height: var(--mycel-touch);
+
+  &:empty::before,
+  &:empty::after {
+    top: 21px;
+    left: 14px;
+    width: 16px;
+  }
+}
+
+/* Suchen füllt die Breite und endet über der Tastatur; Hinweise auf Tasten helfen hier nicht. */
+body.is-phone .modal-container:has(> .prompt) {
+  padding: 0;
+}
+
+body.is-phone .prompt {
+  width: 100vw;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+}
+
+body.is-phone .prompt :is(.prompt-instructions, .suggestion-hotkey) {
+  display: none;
+}
+
+body.is-mobile .suggestion-item {
+  min-height: var(--mycel-touch);
+  box-sizing: border-box;
+}
+
+body.is-phone .mycel-search-field-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  & > button {
+    flex: none;
+    min-height: 40px;
+  }
+}
+
+body.is-mobile .modal button:not(.clickable-icon) {
+  min-height: 40px;
+}
+
+/* --- Einstellungen: erst die Liste, dann ein Tab in voller Breite --------------------------------------- */
+
+body.is-phone .modal.mod-settings {
+  width: 100vw;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.mycel-settings-page-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding-inline: 4px var(--mycel-touch);
+  border-block-end: 1px solid var(--background-modifier-border);
+}
+
+.modal .mycel-settings-back {
+  justify-content: center;
+  width: var(--mycel-touch);
+  height: var(--mycel-touch);
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  --icon-size: 22px;
+
+  .mod-settings:not(.mod-page, .mod-results) & {
+    display: none;
+  }
+}
+
+.mycel-settings-page-title {
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  .mod-settings:not(.mod-page, .mod-results) & {
+    padding-inline-start: 12px;
+  }
+}
+
+body.is-phone .mod-settings {
+  & .vertical-tabs-container {
+    flex-direction: column;
+  }
+
+  & .vertical-tab-header {
+    flex: 1 1 auto;
+    border: none;
+    background: none;
+  }
+
+  & .vertical-tab-nav-item {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    box-sizing: border-box;
+    font-size: 1rem;
+
+    /* Nach dem Antippen bliebe der Tab sonst grau, als wäre er gewählt. */
+    &:hover:not(:active) {
+      background: none;
+    }
+  }
+
+  &:not(.mod-page, .mod-results) .vertical-tab-content-container,
+  &.mod-page .vertical-tab-header,
+  &.mod-results .vertical-tab-header-group {
+    display: none;
+  }
+
+  &.mod-results .vertical-tab-header {
+    flex: none;
+  }
+
+  & .vertical-tab-content {
+    padding: 12px 16px 32px;
+  }
+
+  & .mycel-settings-search {
+    min-height: var(--mycel-touch);
+    margin-bottom: 12px;
+    font-size: 1rem;
+  }
+}
+
+/*
+ * Schalter, Farben und ein einzelner Knopf bleiben neben der Beschreibung. Was man ausfüllt oder
+ * auswählt, und mehrere Knöpfe stehen darunter über die ganze Breite.
+ */
+body.is-phone .setting-item {
+  gap: 10px 16px;
+  padding-block: 14px;
+
+  & > .setting-item-info {
+    flex-basis: 200px;
+  }
+
+  /* Neben einem beschrifteten Knopf bliebe einer längeren Beschreibung nur eine schmale Spalte. */
+  &:has(> .setting-item-control > button:not(.clickable-icon)) > .setting-item-info {
+    flex-basis: auto;
+  }
+
+  &
+    > .setting-item-control:has(
+      > :is(select, textarea, button + button, input:not([type='checkbox'], [type='color'])),
+      input[type='range']
+    ) {
+    flex: 1 0 100%;
+    margin: 0;
+
+    & > :is(select, textarea, button, input:not([type='checkbox'], [type='color'])) {
+      box-sizing: border-box;
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+    }
+
+    & > :is(select, textarea, input:not([type='checkbox'], [type='color'])) {
+      width: 100%;
+    }
+  }
+}
+
+body.is-phone .setting-item-heading {
+  margin-top: 24px;
+  padding-bottom: 2px;
+}
+
+/* --- Hinweise ---------------------------------------------------------------------------------------- */
+
+/* Unten statt oben: Dort ist der Daumen, und die Überschrift der Notiz bleibt zu sehen. */
+body.is-phone > .notice-container {
+  inset: auto 8px calc(env(safe-area-inset-bottom) + 62px);
+  align-items: stretch;
+  width: auto;
+  max-width: none;
+}
+
+/* Vor einer Schublade stünden sie auf deren unteren Knöpfen. */
+body.is-phone:has(.mycel-drawer-backdrop) > .notice-container {
+  inset: 8px 8px auto;
+}
+
+body.is-mobile .notice button {
+  min-height: 40px;
+}

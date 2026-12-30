@@ -1,0 +1,284 @@
+/*
+ * Einzelne Ansichten auf dem Handy. Das DOM ist dasselbe wie am Rechner; hier stehen nur Aufteilung
+ * und Größen, die bei 320 bis 430 px Breite anders sein müssen.
+ */
+
+/* --- Eigene Seiten --------------------------------------------------------------------------------- */
+
+body.is-phone
+  :is(
+    .mycel-today-content,
+    .mycel-calendar-content,
+    .mycel-inbox-content,
+    .mycel-folder-page-content,
+    .mycel-flashcards-content
+  ) {
+  padding: 16px 16px 32px;
+}
+
+/* --- Kalender --------------------------------------------------------------------------------------- */
+
+body.is-phone .mycel-calendar {
+  & .mycel-calendar-header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  & .mycel-calendar-header .mycel-calendar-buttons {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  & .mycel-calendar-header .mycel-calendar-more {
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    width: 40px;
+    margin-inline-end: -8px;
+  }
+
+  /* Eine Zeile zum Wischen statt mehrerer Reihen über dem Kalender. */
+  & .mycel-calendar-sources {
+    flex-wrap: nowrap;
+    margin: 0 -16px 12px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    & > li {
+      flex: none;
+    }
+  }
+
+  & .mycel-calendar-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+
+    & > h2 {
+      font-size: 1.0625rem;
+    }
+
+    & > .mycel-calendar-buttons {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+
+    & > .mycel-calendar-buttons > .mycel-calendar-button {
+      padding-inline: 10px;
+    }
+
+    & > .mycel-calendar-button {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+
+  & .mycel-calendar-toolbar > .mycel-calendar-views {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin: 0;
+
+    & > button {
+      flex: 1;
+    }
+  }
+
+  /* Der ganze Monat passt in die Breite: Termine stehen als Farbe da, Tippen öffnet die Woche. */
+  & .mycel-calendar-month {
+    min-width: 0;
+  }
+
+  & .mycel-calendar-weekdays > span {
+    padding-inline: 0;
+    text-align: center;
+  }
+
+  & .mycel-calendar-cell {
+    justify-content: center;
+  }
+
+  & .mycel-calendar-week {
+    grid-template-rows: 32px repeat(4, 7px) 6px;
+
+    & > .mycel-calendar-chip {
+      min-height: 0;
+      padding: 0;
+      border: none;
+      background: var(--mycel-calendar-color);
+      font-size: 0;
+      pointer-events: none;
+    }
+
+    & > .mycel-calendar-rest {
+      min-height: 0;
+      padding: 0;
+      font-size: 0;
+      background: var(--text-faint);
+      pointer-events: none;
+    }
+
+    & > .mycel-calendar-note {
+      display: none;
+    }
+  }
+
+  & .mycel-calendar-hours {
+    min-width: calc(52px + 7 * 6.2rem);
+  }
+
+  /* Die Uhrzeiten bleiben stehen, während die Tage vorbeiziehen. */
+  & .mycel-calendar-hours-labels {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--background-primary);
+  }
+
+  & .mycel-calendar-scroll {
+    margin-inline: -8px;
+  }
+
+  /* Der Ort steht in der Liste und im Termin; in der schmalen Spalte bliebe er halb sichtbar. */
+  & .mycel-calendar-chip.mod-block > .mycel-calendar-chip-place {
+    display: none;
+  }
+}
+
+/* --- Navigation ------------------------------------------------------------------------------------- */
+
+/* Suchen, Neu und Heute stehen eine Daumenbreite darunter in der Leiste; so sieht man mehr Dateien. */
+body.is-phone.mycel-design .mycel-navigation > :is(.mycel-nav-actions, .mod-today) {
+  display: none;
+}
+
+/* --- Ordnerseite ------------------------------------------------------------------------------------- */
+
+body.is-mobile .mycel-folder-parents {
+  align-items: center;
+}
+
+/* --- Karte ------------------------------------------------------------------------------------------- */
+
+body.is-phone .mycel-map-header {
+  gap: 10px;
+  padding: 16px 16px 8px;
+
+  & h1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+body.is-phone .mycel-map-actions {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+}
+
+body.is-phone .mycel-map-depth {
+  flex: 1 0 100%;
+
+  & > button {
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
+}
+
+/* --- Notizen ---------------------------------------------------------------------------------------- */
+
+/* Lange Wörter in Überschriften brechen mit Trennstrich um statt an beliebiger Stelle. */
+body.is-phone :is(.HyperMD-header, .markdown-rendered :is(h1, h2, h3, h4, h5, h6)) {
+  hyphens: auto;
+  hyphenate-limit-chars: 12;
+}
+
+/* --- Eigenschaften --------------------------------------------------------------------------------- */
+
+body.is-phone .metadata-property {
+  min-height: 40px;
+}
+
+body.is-phone .metadata-property-key {
+  /* In der Schublade bliebe dem Wert bei großer Schrift sonst weniger als dem Namen. */
+  flex: 0 0 min(max(36%, 7.5rem), 42%);
+  min-height: 40px;
+}
+
+body.is-phone .metadata-property-value {
+  min-height: 40px;
+}
+
+/* Neben einem langen Link bleibt Platz, den Text darunter anzutippen und zu ändern. */
+body.is-mobile .metadata-link-display {
+  right: 40px;
+  pointer-events: none;
+
+  & > a {
+    pointer-events: auto;
+  }
+}
+
+/* --- Karteikarten ------------------------------------------------------------------------------------ */
+
+body.is-mobile .mycel-flashcards-modes label {
+  min-height: 40px;
+}
+
+/* --- Bilder ------------------------------------------------------------------------------------------ */
+
+/* Der Name steht über den Knöpfen, neben ihnen blieben nur zwei Buchstaben. */
+body.is-phone .mycel-image-viewer-toolbar {
+  flex-wrap: wrap;
+  justify-content: center;
+
+  & > .mycel-image-viewer-name {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    max-width: 100%;
+    text-align: center;
+  }
+}
+
+/* --- Bases ------------------------------------------------------------------------------------------- */
+
+/* Zum Wischen statt Wörter in Silben zu zerlegen. */
+body.is-phone .bases-table .bases-td {
+  min-width: 9rem;
+  max-width: 16rem;
+  overflow-wrap: break-word;
+}
+
+body.is-phone .bases-table .bases-td.mod-number {
+  min-width: 5rem;
+}
+
+body.is-phone .bases-toolbar .bases-search {
+  flex: 1 1 10rem;
+  width: auto;
+  min-height: 40px;
+}
+
+/* --- PDF ---------------------------------------------------------------------------------------------- */
+
+/* Zoomen geht mit zwei Fingern; so bleibt die Leiste einzeilig. */
+body.is-phone .pdf-toolbar {
+  flex-wrap: nowrap;
+  gap: 4px;
+
+  & .pdf-page-input {
+    width: 3ch;
+  }
+
+  & .pdf-zoom {
+    max-width: 8.5rem;
+  }
+
+  & .pdf-toolbar-button:has(+ .pdf-zoom),
+  & .pdf-zoom + .pdf-toolbar-button {
+    display: none;
+  }
+}

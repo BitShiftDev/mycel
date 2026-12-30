@@ -28,10 +28,48 @@ body {
     var(--font-monospace-theme, var(--font-monospace-default))
   );
   --font-text-size: 16px;
+  /* Schrift von Mycels eigener Oberfläche; Handy und Tablet siehe unten. */
+  --mycel-text-xs: 12px;
+  --mycel-text-s: 13px;
+  --mycel-text-m: 14px;
+  --mycel-text-l: 15px;
+  --mycel-text-title: 2rem;
   font-family: var(--font-interface);
   /* Größen wie in der Theme-Doku, damit Themes sie überschreiben können (Bauplan 7). */
   --icon-size: 18px;
   --icon-stroke: 2px;
+}
+
+/*
+ * Handy und Tablet hält man weiter weg, als die Größen des Desktops annehmen. Stellt jemand in Android
+ * die Schrift größer, wachsen Schrift und alles in `rem` gemeinsam. Bei 1,25 ist Schluss, sonst passt
+ * die Oberfläche nicht mehr aufs Handy; der Text der Notizen wächst weiter mit.
+ */
+html:has(> body.is-mobile) {
+  font-size: calc(16px * clamp(0.9, var(--mycel-system-text-scale, 1), 1.25));
+  text-size-adjust: 100%;
+}
+
+body.is-mobile {
+  --mycel-text-xs: 0.8125rem;
+  --mycel-text-s: 0.875rem;
+  --mycel-text-m: 0.9375rem;
+  --mycel-text-l: 1rem;
+  --mycel-text-title: 1.625rem;
+  --font-ui-smaller: 0.8125rem;
+  --font-ui-small: 0.9375rem;
+  --font-ui-medium: 1rem;
+  --font-ui-large: 1.25rem;
+  --bases-table-text-size: 0.9375rem;
+}
+
+body.is-phone {
+  /* Auf schmalen Handys mit großer Schrift bliebe neben der Überschrift kein Platz für Knöpfe. */
+  --mycel-text-title: min(1.5rem, 7.5vw);
+  --mycel-h1-size: 1.55em;
+  --mycel-h2-size: 1.35em;
+  --mycel-h3-size: 1.2em;
+  --mycel-h4-size: 1.1em;
 }
 
 /*
@@ -42,19 +80,19 @@ body {
  * Cursor.
  */
 :where(
-    button,
-    a[href],
-    input,
-    select,
-    textarea,
-    summary,
-    [role='button'],
-    [role='tab'],
-    [role='switch'],
-    [role='menuitem'],
-    [role='treeitem'],
-    [tabindex]:not([tabindex='-1'])
-  ):focus-visible {
+  button,
+  a[href],
+  input,
+  select,
+  textarea,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='switch'],
+  [role='menuitem'],
+  [role='treeitem'],
+  [tabindex]:not([tabindex='-1'])
+):focus-visible {
   outline: var(--mycel-focus-ring-width) solid var(--mycel-focus-ring-color);
   outline-offset: var(--mycel-focus-ring-offset);
 }

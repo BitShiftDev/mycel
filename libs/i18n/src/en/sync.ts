@@ -44,6 +44,6 @@ export const sync: TranslationOf<typeof de>['sync'] = {
   ownRepositories: 'Mycel does not sync separate Git repositories inside the vault: {{names}}.',
   closingTitle: 'Still syncing …',
   closingText:
-    'Mycel is uploading your latest changes so that they reach your other devices. If you do not wait, they stay on this computer and are uploaded the next time you open the vault.',
+    'Mycel is uploading your latest changes so that they reach your other devices. If you do not wait, they stay on this device and are uploaded the next time you open the vault.',
   doNotWait: 'Do not wait',
 };

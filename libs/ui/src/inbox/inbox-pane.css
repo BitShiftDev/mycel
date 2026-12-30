@@ -21,7 +21,7 @@
 
   & h1 {
     margin: 0;
-    font-size: 2rem;
+    font-size: var(--mycel-text-title);
   }
 
   & h2 {
@@ -32,7 +32,7 @@
   & small {
     display: block;
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
     overflow-wrap: anywhere;
   }
 }
@@ -157,7 +157,7 @@
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   font-weight: 600;
   cursor: pointer;
 

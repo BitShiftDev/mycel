@@ -20,4 +20,19 @@ describe('detectPlatform', () => {
       isWin: false,
     });
   });
+
+  it('meldet Plugins das Handy, ohne es für Linux zu halten', () => {
+    const agent = 'Linux armv81 Mozilla/5.0 (Linux; Android 16; K) Chrome/144.0 Mobile';
+    expect(detectPlatform(agent, 'phone')).toMatchObject({
+      isDesktop: false,
+      isDesktopApp: false,
+      isMobile: true,
+      isMobileApp: true,
+      isAndroidApp: true,
+      isPhone: true,
+      isTablet: false,
+      isLinux: false,
+    });
+    expect(detectPlatform(agent, 'tablet')).toMatchObject({ isPhone: false, isTablet: true });
+  });
 });

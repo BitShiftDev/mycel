@@ -81,7 +81,7 @@ export { GlobalSearch } from './search/global-search';
 export { SEARCH_FIELD_COMMAND, searchFieldPlugin } from './search-field/search-field-plugin';
 export { SEARCH_COMMAND, SEARCH_VIEW_TYPE, searchPlugin } from './search/search-plugin';
 export { VAULT_BRIDGE, type VaultBridge } from './session/vault-bridge';
-export { LAYOUT_FILE, VaultSession, type ShellElements } from './session/vault-session';
+export { VaultSession, type ShellElements } from './session/vault-session';
 export { Icon } from './icons/icon';
 export { MascotImage } from './mascot/mascot-image';
 export { navigationPlugin } from './navigation/navigation-plugin';

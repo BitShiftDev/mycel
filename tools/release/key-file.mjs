@@ -22,7 +22,7 @@ export const RESERVE_KEY_FILE = 'update-key-reserve.json';
 
 /** Die öffentlichen Schlüssel, die in die App eingebaut werden (`update-signature.ts`). */
 export const PUBLIC_KEYS_PATH = fileURLToPath(
-  new URL('../../apps/desktop-main/src/app-update/update-keys.json', import.meta.url),
+  new URL('../../libs/host/src/app-update/update-keys.json', import.meta.url),
 );
 
 export const MIN_PASSPHRASE_LENGTH = 12;

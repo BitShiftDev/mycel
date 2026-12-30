@@ -5,7 +5,7 @@ export const git = {
   outdated: 'Für den Sync braucht Mycel Git {{needed}} oder neuer, installiert ist {{installed}}.',
   reported: 'Git meldet: {{reason}}',
   offline:
-    'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Rechner gesichert; synchronisiere noch einmal, wenn du wieder Netz hast.',
+    'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Gerät gesichert; synchronisiere noch einmal, wenn du wieder Netz hast.',
   staleLock:
     'In diesem Vault liegt noch eine Sperre von Git, vermutlich von einem Absturz. Schließe andere Git-Programme und entferne sie dann.',
   otherOwner:

@@ -40,9 +40,11 @@ apps/
   desktop-main/       Electron-Main-Prozess, gebündelt mit esbuild
   desktop-renderer/   Angular-App (zoneless): Shell, Standard-Theme, Web Worker
   desktop-e2e/        End-to-End-Tests mit Playwright (Electron)
+  android/            Android-App: Java und der Unterbau in der WebView, siehe docs/android.md
 libs/
   i18n/               Texte der Oberfläche je Sprache, Formate für Zahlen und Daten
   core/               Vault, Metadaten-Index, Workspace-Modell, Suche, Graph-Daten, Bases
+  host/               Unterbau hinter der Oberfläche: Dateien, Sync, Netzwerk (Desktop und Android)
   markdown/           Lezer-Grammatik, Live Preview, Renderer der Leseansicht
   api-v2/             eigene Plugin-API: Views, Editor, Dateibaum, Canvas, PDF, Dialoge
   compat-obsidian/    Kompatibilitätsschicht und Plugin-Loader (Modul `obsidian`)
@@ -60,13 +62,15 @@ nur die Kompatibilitätsschicht darüber. Bibliotheken werden über `@mycel/<nam
 | ----------------- | ------------------------- | ------- | -------- | ---- |
 | `i18n`            | –                         | nein    | nein     | nein |
 | `core`            | i18n                      | nein    | nein     | nein |
+| `host`            | i18n, core                | nein    | nein     | ja   |
 | `markdown`        | i18n, core                | nein    | nein     | nein |
 | `api-v2`          | i18n, core, markdown      | nein    | nein     | nein |
 | `compat-obsidian` | i18n, api-v2              | nein    | nein     | nein |
 | `worker`          | i18n, core, markdown      | nein    | nein     | ja   |
 | `icons`           | –                         | nein    | nein     | nein |
 | `ui`              | i18n, core, api-v2, icons | ja      | nein     | nein |
-| `desktop-main`    | i18n, core                | nein    | ja       | ja   |
+| `desktop-main`    | i18n, core, host          | nein    | ja       | ja   |
+| `android`         | i18n, core, host          | nein    | nein     | ja   |
 
 Kommentare verweisen in der Form `(Bauplan 6.1, Schritt 3)` auf den internen Projektplan, der
 nicht im Repository liegt. Der Verweis nennt nur, aus welcher Überlegung eine Entscheidung stammt;
@@ -189,7 +193,7 @@ Umlauten und häufigen Wörtern, also nicht jeden. Sind die Wörter Daten, etwa 
 Dateinamen, steht vor der Anweisung ein Kommentar `// check:texts Daten:` mit dem Grund.
 
 Die Sprache wählt man unter „Einstellungen → Darstellung“; `language.json` im Profil merkt sie sich
-(`desktop-main/src/language`). `MYCEL_LANGUAGE=en npm run dev` geht der Wahl vor, die Tests laufen so
+(`libs/host/src/language`). `MYCEL_LANGUAGE=en npm run dev` geht der Wahl vor, die Tests laufen so
 fest auf Deutsch. Eine weitere Sprache braucht ihre Textdateien, einen Eintrag in `LANGUAGES` und
 `LANGUAGE_NAMES`, Wörter in `profile-words.ts` und die Sprachdatei von Moment
 (`app/moment-locale.ts`).
@@ -205,6 +209,9 @@ Voraussetzung: Node.js 22.22 oder neuer, für die Icon-Prüfung Python 3. Paketm
 | `npm run package`               | App bauen, dann Paket des laufenden Systems nach `release/`                                                          |
 | `npm test`                      | Unit-Tests für Bibliotheken, Main-Prozess, `tools/` und Renderer                                                     |
 | `npm run test:e2e`              | App bauen, dann Playwright-Tests gegen Electron (unter Linux unsichtbar, `test:e2e:headed` mit Fenstern)             |
+| `npm run package:android`       | APK nach `release/`, siehe [docs/android.md](docs/android.md)                                                        |
+| `npm run test:android`          | Unterbau der Android-App über ihre Java-Brücke testen (braucht ein JDK)                                              |
+| `npm run test:android:e2e`      | Android-App in Chromium testen, mit den Maßen eines Handys                                                           |
 | `npm run test:update`           | zwei Pakete bauen und vom einen auf das andere aktualisieren (Linux, unter Windows nur in der CI)                    |
 | `npm run check`                 | Schichtgrenzen, Farbrollen, Radien, feste Texte, Icons, Typprüfung und alle Unit-Tests                               |
 | `npm run corpus`                | die 100 meistgeladenen Community-Plugins laden und auswerten                                                         |
@@ -406,7 +413,8 @@ Einzelbilder zu diesen Sekunden.
    CHANGELOG den Abschnitt „Unveröffentlicht“ mit Version und Datum versehen und
    `.github/release-notes.md` anpassen. In `.github/neues.yml` kommt oben ein Satz auf Deutsch und
    Englisch dazu.
-3. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren.
+3. Nach dem Merge den Workflow „Paket“ einmal von Hand auf `main` starten und die Pakete ausprobieren,
+   die APK auf einem echten Handy ([docs/android.md](docs/android.md#testen)).
    Tags `v*` lassen sich weder verschieben noch löschen; scheitert einer, braucht es eine neue Nummer.
 4. Den Commit auf `main` taggen und nur den Tag pushen (`git push origin v0.2.0`).
 5. Den Release-Entwurf mit `npm run release:sign` signieren, dann veröffentlichen.
@@ -432,7 +440,7 @@ unveränderlich, eine vergessene Signatur lässt sich nicht nachreichen.
 
 Die Schlüssel entstehen einmalig mit `npm run release:keys` in `~/.config/mycel-release/`, der
 aktive und ein Reserveschlüssel, beide mit Passphrase verschlüsselt. Ihre öffentlichen Teile stehen
-in `apps/desktop-main/src/app-update/update-keys.json` und sind fest in die App eingebaut. Der
+in `libs/host/src/app-update/update-keys.json` und sind fest in die App eingebaut. Der
 Reserveschlüssel gehört auf ein Medium, das nicht am Rechner bleibt. Ist der aktive Schlüssel
 verloren oder gestohlen, signiert der Reserveschlüssel (`--key <Datei>`) die nächste Version, die
 neue Schlüssel mitbringt.

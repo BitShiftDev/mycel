@@ -42,6 +42,11 @@ export type ToolbarPosition = 'top' | 'bottom' | 'floating';
 
 export interface FormatToolbarOptions {
   readonly position: ToolbarPosition;
+  /**
+   * Liegt über der Bildschirmtastatur: Statt „Mehr“ wischt man, und rechts steht ein Knopf, der das
+   * Schreiben beendet.
+   */
+  readonly isAboveKeyboard?: boolean;
   readonly commands: CommandRegistry;
   readonly icons: IconRegistry;
   readonly items: readonly ToolbarItem[];
@@ -158,6 +163,15 @@ export class FormatToolbar implements Panel {
     this.more.hidden = true;
     this.row.append(...this.entries.map(({ el }) => el), this.more);
     this.dom.append(this.row);
+    if (options.isAboveKeyboard) {
+      this.dom.classList.add('is-above-keyboard');
+      const done = this.button(t('mobile.done'), 'check', () => {
+        const { activeElement } = this.document;
+        if (activeElement instanceof HTMLElement) activeElement.blur();
+      });
+      done.classList.add('mycel-format-toolbar-done');
+      this.dom.append(done);
+    }
 
     // Der Fokus bleibt im Text oder in der Zelle, und die Auswahl mit ihm.
     this.dom.addEventListener('mousedown', (event) => event.preventDefault());
@@ -372,7 +386,7 @@ export class FormatToolbar implements Panel {
 
   /** Blendet aus, was nicht in die Breite passt; es steht dann unter „Mehr“. */
   fit(): void {
-    if (this.row.clientWidth === 0) return;
+    if (this.row.clientWidth === 0 || this.options.isAboveKeyboard) return;
     if (this.options.position === 'floating') {
       this.row.style.maxWidth = `${this.view.scrollDOM.clientWidth - 2 * EDGE_GAP - 10}px`;
     }

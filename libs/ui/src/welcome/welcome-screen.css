@@ -38,6 +38,9 @@
  */
 .mycel-empty-state {
   position: relative;
+  box-sizing: border-box;
+  /* Sonst machte ein langer Pfad die Seite breiter als das Fenster. */
+  min-width: 0;
   margin: auto;
   padding: 32px 24px calc(32px + 10vh);
   text-align: center;
@@ -67,7 +70,7 @@
   max-width: 360px;
   margin: 20px auto 0;
   color: var(--text-faint);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 /* Die Teile kommen nacheinander herein; `prefers-reduced-motion` kürzt das global auf null. */
@@ -224,7 +227,7 @@
 .mycel-welcome-profiles small,
 .mycel-welcome-profiles p {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-welcome-profiles p {
@@ -243,6 +246,12 @@
 }
 
 @media (max-width: 520px) {
+  /* Immer volle Breite: So bleibt alles stehen, wenn aus dem Platzhalter die Karte wird. */
+  .mycel-empty-state.has-recent {
+    width: 100%;
+    padding-inline: 16px;
+  }
+
   .mycel-welcome-profiles,
   .mycel-welcome-actions.is-cards {
     grid-template-columns: minmax(0, 1fr);
@@ -308,7 +317,7 @@
 
 .mycel-welcome-card-text {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 /* Vier Argumente in einer Leiste; sie brechen um, statt zu schrumpfen. */
@@ -321,7 +330,7 @@
   margin: 28px auto 0;
   padding: 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   list-style: none;
 }
 

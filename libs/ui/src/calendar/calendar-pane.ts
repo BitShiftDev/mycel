@@ -10,7 +10,7 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { Keymap, Menu, readCurrent } from '@mycel/api-v2';
+import { deviceKind, Keymap, Menu, readCurrent } from '@mycel/api-v2';
 import { describeError, VaultFolder, type VaultFile } from '@mycel/core';
 import { parseCalendar, readEvent, type Calendar, type EventDraft } from '@mycel/core/calendar';
 import { newVaultWords, t, type TextKey } from '@mycel/i18n';
@@ -142,6 +142,8 @@ export class CalendarPane {
   /** Die Uhrzeit in Minuten seit Mitternacht. */
   protected readonly minute = signal(minuteOf(new Date()));
   protected readonly views = VIEWS;
+  /** In die schmalen Tage passt kein Termin: Ein Tipp führt in die Woche statt zu einem neuen. */
+  protected readonly isPhone = deviceKind() === 'phone';
   protected readonly view = linkedSignal<CalendarMode>(() => {
     const stored = this.subscriptions.options()['view'];
     return VIEWS.find(({ id }) => id === stored)?.id ?? 'list';
@@ -491,6 +493,23 @@ export class CalendarPane {
 
   protected showEarlier(): void {
     this.monthsBack.update((months) => months + 1);
+  }
+
+  /** Auf dem Handy ist neben „Neuer Termin“ nur Platz für ein Menü. */
+  protected showActions(event: MouseEvent, fileInput: HTMLInputElement): void {
+    const menu = new Menu(this.session.workbench()?.icons);
+    menu.addItem({
+      title: t('calendar.subscribeTo'),
+      icon: 'link',
+      onClick: () => this.askForLink(),
+    });
+    menu.addItem({
+      title: t(this.isBusy() ? 'calendar.busy' : 'calendar.import'),
+      icon: 'import',
+      disabled: this.isBusy(),
+      onClick: () => fileInput.click(),
+    });
+    menu.showAtMouseEvent(event);
   }
 
   protected showMenu(file: VaultFile, event: MouseEvent): void {

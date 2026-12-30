@@ -8,6 +8,30 @@ import {
 } from '@mycel/i18n';
 import { RESOURCE_SCHEME, SPELLCHECK_CHANNELS } from '@mycel/core';
 import {
+  appInfoFrom,
+  CreationTimes,
+  GITHUB_APP,
+  gitHubEnvironment,
+  GitHubLogin,
+  LanguageSetting,
+  RecentVaults,
+  registerAppInfoIpc,
+  registerHttpIpc,
+  registerLanguageIpc,
+  registerPluginReleaseIpc,
+  registerSecretsIpc,
+  registerSyncInfoIpc,
+  registerSyncIpc,
+  registerSyncSetupIpc,
+  registerUpdateIpc,
+  registerVaultIpc,
+  SecretStore,
+  UPDATE_KEYS,
+  UpdateChecker,
+  type SecretCipher,
+  type UpdateFetch,
+} from '@mycel/host';
+import {
   app,
   BrowserWindow,
   dialog,
@@ -23,38 +47,20 @@ import {
 import { writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { appInfoFrom, registerAppInfoIpc } from './app-info/app-info-ipc';
 import { AppImageTarget } from './app-update/appimage-target';
 import type { InstallTarget } from './app-update/install-target';
-import { UpdateChecker, type UpdateFetch } from './app-update/update-checker';
-import { registerUpdateIpc } from './app-update/update-ipc';
 import { UpdateInstaller } from './app-update/update-installer';
-import { UPDATE_KEYS } from './app-update/update-signature';
 import { isRegisteredInstallation, WindowsTarget } from './app-update/windows-target';
 import { applicationMenuTemplate, runShortcut, shortcutFor } from './app-menu';
-import { registerHttpIpc } from './http/http-ipc';
-import { registerLanguageIpc } from './language/language-ipc';
-import { LanguageSetting } from './language/language-setting';
 import { answerUnknownSyncMessages } from './plugin-ipc/unknown-sync-ipc';
-import { registerPluginReleaseIpc } from './plugin-release/plugin-release-ipc';
 import { registerPrintIpc } from './print/print-ipc';
 import { openPrintPage } from './print/print-window';
 import { registerRemoteIpc } from './remote/remote-ipc';
 import { createResourceHandler } from './resource/resource-protocol';
-import { SecretStore, type SecretCipher } from './secrets/secret-store';
-import { registerSecretsIpc } from './secrets/secrets-ipc';
 import { electronSpellcheckSession } from './spellcheck/electron-session';
 import { forwardContextMenu } from './spellcheck/spellcheck-context-menu';
 import { registerSpellcheckIpc } from './spellcheck/spellcheck-ipc';
 import { SpellcheckSettings } from './spellcheck/spellcheck-settings';
-import { GITHUB_APP } from './sync/github-app';
-import { gitHubEnvironment, GitHubLogin } from './sync/github-login';
-import { registerSyncInfoIpc } from './sync/sync-info-ipc';
-import { registerSyncIpc } from './sync/sync-ipc';
-import { registerSyncSetupIpc } from './sync/sync-setup-ipc';
-import { CreationTimes } from './vault/creation-times';
-import { RecentVaults } from './vault/recent-vaults';
-import { registerVaultIpc } from './vault/vault-ipc';
 import { guardWindowClose } from './window-close';
 import {
   chromeWindowOptions,

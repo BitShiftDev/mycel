@@ -37,6 +37,11 @@ export interface WorkspaceLayoutOptions {
   /** Erzeugt IDs für neue Knoten; austauschbar für Tests. */
   readonly createId?: () => string;
   readonly onListenerError?: (error: unknown) => void;
+  /**
+   * Der Hauptbereich hat genau eine Tab-Gruppe, und eigene Fenster gibt es nicht (Handy). Was sonst
+   * teilt oder ein Fenster öffnet, legt einen Tab an; geladene Layouts legt Mycel zusammen.
+   */
+  readonly singlePane?: boolean;
 }
 
 const MIN_DOCK_SIZE = 160;
@@ -79,15 +84,18 @@ export class WorkspaceLayout {
   private recent: LayoutLeaf[] = [];
   private readonly events: Emitter<LayoutEvent>;
   private readonly createId: () => string;
+  readonly singlePane: boolean;
 
   private constructor(options: WorkspaceLayoutOptions, parsed?: ParsedLayout) {
     this.createId = options.createId ?? randomId;
     this.events = new Emitter(options.onListenerError);
+    this.singlePane = options.singlePane ?? false;
     if (parsed) {
+      if (this.singlePane) this.joinPanes(parsed);
       this.main = parsed.main;
       this.left = parsed.left;
       this.right = parsed.right;
-      this.floating = [...parsed.floating];
+      this.floating = this.singlePane ? [] : [...parsed.floating];
       this.active = parsed.active;
     } else {
       this.main = new LayoutSplit(this.createId(), null, 'vertical');
@@ -207,6 +215,7 @@ export class WorkspaceLayout {
    */
   getLeaf(mode: LeafMode = false, direction: SplitDirection = 'vertical'): LayoutLeaf {
     if (mode === 'window') return this.openWindow();
+    if (mode === 'split' && this.singlePane) mode = 'tab';
     const base = this.getMostRecentContentLeaf() ?? this.addEmptyMainLeaf();
     if (mode === 'split') return this.splitLeaf(base, direction);
     if (mode === false && !base.view.pinned) return base;
@@ -292,6 +301,10 @@ export class WorkspaceLayout {
    */
   splitLeaf(leaf: LayoutLeaf, direction: SplitDirection = 'vertical', before = false): LayoutLeaf {
     this.checkKnown(leaf);
+    if (this.singlePane && this.rootOf(leaf) === this.main) {
+      const { children } = leaf.parent;
+      return this.createLeafInTabs(leaf.parent, children.indexOf(leaf) + (before ? 0 : 1));
+    }
     return this.createLeafInTabs(this.insertTabsBeside(leaf.parent, direction, before));
   }
 
@@ -308,6 +321,7 @@ export class WorkspaceLayout {
 
   /** Öffnet ein eigenes Fenster mit einem leeren Tab. */
   openWindow(bounds: WindowBounds = DEFAULT_WINDOW_BOUNDS): LayoutLeaf {
+    if (this.singlePane) return this.getLeaf('tab');
     return this.createLeafInTabs(this.addWindow(bounds));
   }
 
@@ -344,6 +358,7 @@ export class WorkspaceLayout {
   ): void {
     this.checkKnown(leaf);
     this.checkKnownTabs(target);
+    if (this.singlePane && this.rootOf(target) === this.main) return this.moveLeaf(leaf, target);
     const source = leaf.parent;
     if (source === target && target.children.length === 1) return;
     const tabs = this.insertTabsBeside(target, direction, before);
@@ -356,6 +371,7 @@ export class WorkspaceLayout {
   /** Verschiebt einen Tab in ein neues eigenes Fenster. */
   moveLeafToWindow(leaf: LayoutLeaf, bounds: WindowBounds = DEFAULT_WINDOW_BOUNDS): LayoutWindow {
     this.checkKnown(leaf);
+    if (this.singlePane) throw new Error(t('tabs.windowNotOpened'));
     const tabs = this.addWindow(bounds);
     const source = leaf.parent;
     this.takeLeaf(leaf);
@@ -473,6 +489,7 @@ export class WorkspaceLayout {
    */
   replace(json: unknown): void {
     const parsed = parseLayout(json);
+    if (this.singlePane) this.joinPanes(parsed);
     const removed = this.leaves();
     for (const root of [this.main, this.left, this.right]) root.children.length = 0;
     this.floating.length = 0;
@@ -509,7 +526,7 @@ export class WorkspaceLayout {
       this[side].size = parsed[side].size;
       adopt(this[side], parsed[side]);
     }
-    for (const source of parsed.floating) {
+    for (const source of this.singlePane ? [] : parsed.floating) {
       const window = new LayoutWindow(this.createId(), source.bounds);
       window.direction = source.direction;
       adopt(window, source);
@@ -575,6 +592,17 @@ export class WorkspaceLayout {
       })),
       active: this.active?.id ?? null,
     };
+  }
+
+  /** Alle Tabs aus Teilungen und eigenen Fenstern in eine Gruppe, der aktive bleibt sichtbar. */
+  private joinPanes({ main, floating, active }: ParsedLayout): void {
+    const leaves = [main, ...floating].flatMap((root) => this.leaves(root));
+    const shown = active && leaves.includes(active) ? active : leaves[0]?.parent.currentLeaf;
+    const tabs = new LayoutTabs(this.createId(), main);
+    tabs.children.push(...leaves);
+    for (const leaf of leaves) leaf.parent = tabs;
+    tabs.current = shown ? leaves.indexOf(shown) : 0;
+    main.children.splice(0, main.children.length, ...(leaves.length > 0 ? [tabs] : []));
   }
 
   private addEmptyMainLeaf(): LayoutLeaf {

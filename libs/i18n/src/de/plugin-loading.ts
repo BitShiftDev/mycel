@@ -14,6 +14,8 @@ export const pluginLoading = {
   packageNotProvided: 'Mycel stellt dieses Paket nicht bereit.',
   needsModule: 'Plugin "{{id}}" verlangt Modul "{{module}}": {{reason}}',
   mustBundle: 'Plugins müssen solche Abhängigkeiten selbst in main.js bündeln.',
+  notOnPhone: '„{{module}}“ gibt es nur am Computer, nicht auf dem Handy.',
+  desktopOnly: 'läuft laut seinem Autor nur am Computer.',
   fieldMissing: 'Feld "{{field}}" fehlt oder ist leer.',
   invalidJson: 'kein gültiges JSON ({{reason}}).',
   expectsObject: 'erwartet ein JSON-Objekt.',

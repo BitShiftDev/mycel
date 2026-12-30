@@ -65,7 +65,7 @@
   color: var(--text-muted);
   box-shadow: 0 6px 24px color-mix(in oklab, var(--mycel-shadow-color) 16%, transparent);
   font-family: var(--font-interface);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-image-viewer-button {

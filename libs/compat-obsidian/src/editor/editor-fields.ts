@@ -78,7 +78,12 @@ class LivePreviewState implements LivePreviewStateType, PluginValue {
 export const livePreviewState = ViewPlugin.fromClass(LivePreviewState, {
   eventHandlers: {
     mousedown(event) {
-      if (event.button === 0) this.mousedown = true;
+      // Nach einem Tipp setzt der Browser den Cursor selbst und erst danach. Ein Zeichnen dazwischen
+      // stellte die alte Auswahl wieder her; markiert wird mit dem Finger ohnehin anders.
+      const { sourceCapabilities } = event as {
+        sourceCapabilities?: { firesTouchEvents: boolean };
+      };
+      if (event.button === 0 && !sourceCapabilities?.firesTouchEvents) this.mousedown = true;
     },
   },
 });

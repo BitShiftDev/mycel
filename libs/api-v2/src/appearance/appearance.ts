@@ -1,5 +1,6 @@
 import { t } from '@mycel/i18n';
 import {
+  deviceKind,
   Emitter,
   listSnippets,
   listThemes,
@@ -140,7 +141,9 @@ export class Appearance {
    */
   get usesNewDesign(): boolean {
     const { design, cssTheme } = this.settings;
-    return design === 'mycel' && (this.theme?.name ?? cssTheme) === '';
+    // Die klassische Oberfläche ist nur für den Desktop gedacht; ein Community-Theme braucht sie.
+    const isWanted = design === 'mycel' || deviceKind() !== 'desktop';
+    return isWanted && (this.theme?.name ?? cssTheme) === '';
   }
 
   /** Eigene Farbthemes dieses Vaults. */

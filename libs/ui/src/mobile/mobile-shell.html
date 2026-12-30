@@ -1,0 +1,47 @@
+@if (isPhone && session.layout(); as layout) {
+  @if (drawer()) {
+    <button
+      type="button"
+      class="mycel-drawer-backdrop"
+      [attr.aria-label]="t('mobile.closeDrawer')"
+      (click)="closeDrawers()"
+    ></button>
+  }
+  <nav class="mycel-phone-bar" [attr.aria-label]="t('mobile.bar')">
+    <button
+      type="button"
+      class="mycel-phone-bar-button mod-left"
+      [attr.aria-pressed]="drawer() === 'left'"
+      (click)="toggle('left')"
+    >
+      <span myIcon="panel-left" aria-hidden="true"></span>{{ t('mobile.menu') }}
+    </button>
+    <button type="button" class="mycel-phone-bar-button mod-search" (click)="run(searchCommand())">
+      <span myIcon="search" aria-hidden="true"></span>{{ t('navigation.search') }}
+    </button>
+    <button
+      type="button"
+      class="mycel-phone-bar-button mod-new"
+      (click)="run(newNoteCommand)"
+      (contextmenu)="showCreate($event)"
+    >
+      <span myIcon="plus" aria-hidden="true"></span>{{ t('navigation.new') }}
+    </button>
+    <button
+      type="button"
+      class="mycel-phone-bar-button mod-fourth"
+      [class.is-active]="isToday()"
+      (click)="run(fourth().command)"
+    >
+      <span [myIcon]="fourth().icon" aria-hidden="true"></span>{{ fourth().label }}
+    </button>
+    <button
+      type="button"
+      class="mycel-phone-bar-button mod-right"
+      [attr.aria-pressed]="drawer() === 'right'"
+      (click)="toggle('right')"
+    >
+      <span myIcon="panel-right" aria-hidden="true"></span>{{ t('mobile.context') }}
+    </button>
+  </nav>
+}

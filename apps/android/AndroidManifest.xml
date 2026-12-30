@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Version und Versionsnummer trägt tools/android/build.mjs aus package.json ein. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="de.bitshiftdev.mycel">
+
+  <!-- Mit 34 setzt Android die Farben von Status- und Navigationsleiste und rückt den Inhalt um
+       beide herum; ab 35 müsste die Oberfläche das selbst tun. -->
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
+
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Ein Vault ist ein gewöhnlicher Ordner, den auch Git und andere Apps lesen. -->
+  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="https" />
+    </intent>
+  </queries>
+
+  <!-- allowBackup: Das Profil enthält verschlüsselte Zugangsdaten, deren Schlüssel auf keinem anderen
+       Gerät existiert. extractNativeLibs: Git ist ein Programm und muss als Datei vorliegen.
+       usesCleartextTraffic: Kalender und lokale Dienste im Heimnetz haben oft nur http. -->
+  <application
+    android:label="@string/app_name"
+    android:icon="@mipmap/icon"
+    android:theme="@style/Mycel"
+    android:allowBackup="false"
+    android:extractNativeLibs="true"
+    android:usesCleartextTraffic="true"
+    android:enableOnBackInvokedCallback="true">
+
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <provider
+      android:name=".SharedFiles"
+      android:authorities="de.bitshiftdev.mycel.files"
+      android:exported="false"
+      android:grantUriPermissions="true" />
+  </application>
+</manifest>

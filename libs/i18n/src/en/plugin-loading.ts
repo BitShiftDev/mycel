@@ -16,6 +16,8 @@ export const pluginLoading: TranslationOf<typeof de>['pluginLoading'] = {
   packageNotProvided: 'Mycel does not provide this package.',
   needsModule: 'Plugin "{{id}}" requires the module "{{module}}": {{reason}}',
   mustBundle: 'Plugins have to bundle such dependencies in main.js themselves.',
+  notOnPhone: '“{{module}}” is only available on a computer, not on a phone.',
+  desktopOnly: 'only runs on a computer, according to its author.',
   fieldMissing: 'the field "{{field}}" is missing or empty.',
   invalidJson: 'not valid JSON ({{reason}}).',
   expectsObject: 'a JSON object is expected.',

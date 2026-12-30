@@ -12,7 +12,7 @@
   background: var(--background-primary);
   color: var(--text-normal);
   box-shadow: 0 6px 20px color-mix(in oklab, var(--mycel-shadow-color) 18%, transparent);
-  font-size: 14px;
+  font-size: var(--mycel-text-m);
   outline: none;
 }
 
@@ -65,7 +65,7 @@
 .mycel-vault-entry-path {
   overflow: hidden;
   color: var(--text-faint);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -1,0 +1,8 @@
+/* Läuft neben der Oberfläche mit Zugriff auf Dateien und Netz, deshalb als einzige mit Node-Typen. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"]
+}

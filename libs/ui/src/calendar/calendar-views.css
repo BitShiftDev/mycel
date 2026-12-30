@@ -33,7 +33,7 @@
     box-shadow: none;
     color: var(--text-normal);
     font: inherit;
-    font-size: 0.875rem;
+    font-size: var(--mycel-text-m);
     cursor: pointer;
 
     &:hover {
@@ -60,7 +60,7 @@
   min-width: 24px;
   height: 24px;
   border-radius: var(--radius-m);
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 

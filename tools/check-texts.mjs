@@ -9,7 +9,12 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SCAN_ROOTS = ['apps/desktop-main/src', 'apps/desktop-renderer/src', 'libs'];
+const SCAN_ROOTS = [
+  'apps/android/src',
+  'apps/desktop-main/src',
+  'apps/desktop-renderer/src',
+  'libs',
+];
 /** Hilfen und erwartete Ergebnisse von Tests. */
 const SKIPPED_FOLDERS = ['golden', 'testing'];
 /** Hier gehören die Texte hin. */

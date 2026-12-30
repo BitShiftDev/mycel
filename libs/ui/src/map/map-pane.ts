@@ -261,7 +261,8 @@ export class MapPane implements OnDestroy {
     afterNextRender(
       () => {
         const element = this.stage().nativeElement;
-        element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
+        const center = this.layout().nodes[0]?.x ?? 0;
+        element.scrollLeft = center - element.clientWidth / 2;
         element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
       },
       { injector: this.injector },

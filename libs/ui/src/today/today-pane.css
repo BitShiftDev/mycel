@@ -21,7 +21,7 @@
   }
 
   & h1 {
-    font-size: 2rem;
+    font-size: var(--mycel-text-title);
   }
 
   & h2 {
@@ -30,7 +30,7 @@
 
   & small {
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
   }
 
   & p {
@@ -80,6 +80,7 @@
   gap: 4px;
   min-width: 0;
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .mycel-today-lesson-actions {
@@ -169,7 +170,7 @@
 .mycel-today h3 {
   margin: 12px 0 2px;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   font-weight: 600;
 
   &.is-overdue {
@@ -209,7 +210,7 @@
   box-shadow: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   cursor: pointer;
 
   &:hover {
@@ -240,7 +241,7 @@
   box-shadow: none;
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--mycel-text-l);
   text-align: start;
   white-space: normal;
   cursor: pointer;
@@ -269,6 +270,8 @@
   display: grid;
   flex: 1;
   min-width: 0;
+  hyphens: auto;
+  hyphenate-limit-chars: 9;
 }
 
 .mycel-today-row-end {
@@ -298,7 +301,7 @@
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   font-weight: 600;
   cursor: pointer;
 

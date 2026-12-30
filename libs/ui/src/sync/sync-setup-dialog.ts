@@ -216,6 +216,8 @@ export async function openSyncSetup(
   const showAddress = () => {
     const inputEl = dialog.element('input', 'mycel-sync-setup-address');
     inputEl.type = 'text';
+    inputEl.inputMode = 'url';
+    inputEl.autocapitalize = 'off';
     inputEl.spellcheck = false;
     inputEl.value = input;
     inputEl.placeholder = t('syncSetup.addressExample');

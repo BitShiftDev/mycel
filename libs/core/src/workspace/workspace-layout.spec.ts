@@ -502,3 +502,38 @@ describe('Pfad', () => {
     expect(layout.trailOf(layout.leaves()[0]!)).toHaveLength(3);
   });
 });
+
+describe('singlePane', () => {
+  it('keeps one tab group in the main area on phones', () => {
+    const { layout } = setup();
+    const [a] = layout.leaves();
+    const b = layout.splitLeaf(a!);
+    layout.setActiveLeaf(layout.createLeafInTabs(b.parent));
+    const popout = layout.openWindow();
+
+    const json = JSON.parse(JSON.stringify(layout.toJSON())) as unknown;
+    const phone = WorkspaceLayout.fromJSON(json, { singlePane: true });
+    expect(shape(phone.main)).toBe(
+      `v([${layout
+        .leaves()
+        .map((leaf) => leaf.id)
+        .join(' ')}])`,
+    );
+    expect(phone.floating).toEqual([]);
+    expect(phone.getLeafById(popout.id)).not.toBeNull();
+    expect(phone.main.children[0]).toMatchObject({ currentLeaf: phone.activeLeaf });
+
+    const created = [
+      phone.getLeaf('split'),
+      phone.getLeaf('window'),
+      phone.splitLeaf(phone.activeLeaf!),
+    ];
+    expect(phone.main.children).toHaveLength(1);
+    expect(phone.leaves(phone.main)).toEqual(expect.arrayContaining(created));
+    expect(() => phone.moveLeafToWindow(created[0]!)).toThrow();
+
+    phone.replace(json);
+    expect(phone.main.children).toHaveLength(1);
+    expect(phone.leaves()).toHaveLength(4);
+  });
+});

@@ -9,6 +9,7 @@ import {
 } from '@mycel/api-v2';
 import {
   describeError,
+  deviceKind,
   IpcVaultSyncInfo,
   openConflicts,
   SYNC_STATISTICS_DAYS,
@@ -347,13 +348,14 @@ export class SyncSettingView {
       value: String(idle),
       onChange: (value) => sync.setPreferences({ idle: Number(value) }),
     });
+    const isDesktop = deviceKind() === 'desktop';
     const quitRow = createSettingRow(el, {
-      name: t('syncSettings.onQuit'),
-      desc: t('syncSettings.onQuitHint'),
+      name: t(isDesktop ? 'syncSettings.onQuit' : 'mobile.onLeave'),
+      desc: t(isDesktop ? 'syncSettings.onQuitHint' : 'mobile.onLeaveHint'),
     });
     addToggle(quitRow.controlEl, {
       value: onQuit,
-      label: t('syncSettings.onQuit'),
+      label: t(isDesktop ? 'syncSettings.onQuit' : 'mobile.onLeave'),
       onChange: (value) => sync.setPreferences({ onQuit: value }),
     });
     return toggle;

@@ -25,7 +25,7 @@
 
   & :is(label, legend) {
     padding: 0;
-    font-size: 0.875rem;
+    font-size: var(--mycel-text-m);
     font-weight: 600;
   }
 
@@ -65,7 +65,7 @@
     background-color: var(--background-primary);
     color: var(--text-normal);
     font: inherit;
-    font-size: 0.9375rem;
+    font-size: var(--mycel-text-l);
     font-weight: 400;
   }
 

@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  Windows, macOS and Linux · English and German · MPL 2.0<br>
+  Windows, macOS, Linux and Android · English and German · MPL 2.0<br>
   <b>English</b> · <a href="README.de.md">Deutsch</a>
 </p>
 
@@ -485,6 +485,19 @@ first start:
   Security and choose “Open Anyway” for Mycel.
 - **Linux:** There is no warning.
 
+### Android
+
+Mycel runs on phones and tablets with Android 11 or later, starting with the version after 0.1.0. It is
+not in the Play Store:
+
+1. On your phone, download `Mycel-<version>-android.apk` from the releases page and open it.
+2. Android asks whether the browser may install apps. Allow it; you can turn it off again afterwards.
+3. On the first start, allow Mycel to access all files. Your vault is an ordinary folder, and this is
+   the only way for the app to reach it.
+
+You get your notes onto the phone [through Git](docs/sync.md#android-handy) (in German). The app brings
+its own Git.
+
 <details>
 <summary><b>Verify the download:</b> checksum, attestation and package list</summary>
 
@@ -528,8 +541,8 @@ the new version has started for the first time, the old one is next to it as
 `<name>.vorher.AppImage`. If the new one does not start, open that file. If Mycel may not write to the
 AppImage’s folder, you only get the link to the release.
 
-On **macOS**, you download new versions from the release page and install them like the first time. On
-every system, the same goes for moving on from 0.1.0-beta.1, which cannot download updates yet.
+On **macOS** and **Android**, you download new versions from the release page and install them like the
+first time. On the phone, your vaults and settings stay in place. On every system, the same goes for moving on from 0.1.0-beta.1, which cannot download updates yet.
 
 ### The first start
 
@@ -565,12 +578,12 @@ the folders themselves are not touched.
 
 ### What Mycel writes to your vault
 
-| Place                                | What Mycel writes there                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Notes and files                      | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash. |
-| `.mycel/`                            | All of its own settings and state (appearance, profile, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes.                                                                                                                                                                                                                                                             |
-| `.obsidian/`                         | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings.                                                                                                                                                                                                                                                                                        |
-| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, profiles saved as templates, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer.                                                                                                               |
+| Place                                | What Mycel writes there                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notes and files                      | Changes in the editor, automatically 2 seconds after the last input and on closing. When you rename or move files, Mycel updates links in other notes, unless `alwaysUpdateLinks` in `.obsidian/app.json` is `false`. If another program has changed the same passage, Mycel puts its version next to yours as “Note (Konflikt, device, date)”; the German word stays the same in every language so that all versions of Mycel recognize it. Deleted files go to the system’s trash, on Android to `.trash` in the vault. |
+| `.mycel/`                            | All of its own settings and state (appearance, profile, your color themes, hotkeys, layout, bookmarks, workspaces, flashcard progress, origin of installed plugins). You can delete the folder without losing any notes.                                                                                                                                                                                                                                                                                                  |
+| `.obsidian/`                         | Only `community-plugins.json`, the plugins’ `data.json` and the plugin folders you install, update or remove in Mycel. If you keep using the same vault with Obsidian, it keeps its settings.                                                                                                                                                                                                                                                                                                                             |
+| The app’s profile (not in the vault) | File recovery snapshots, the list of recently opened vaults, the interface language, profiles saved as templates, when edited notes were created, which vaults you trust with plugins, encrypted plugin secrets, the state of the version check, and the spell checker with its dictionaries and your own words. These settings apply to every vault on this computer.                                                                                                                                                    |
 
 **Make a backup before you open an important vault for the first time** (copy the folder or put it
 under version control). That goes for any new software that rewrites files. Plugins run with full access
@@ -604,9 +617,11 @@ to your computer; that is why Mycel asks first whether you trust a vault.
   files over 100 MB or Git repositories inside the vault and tells you so; Git does not know empty
   folders. Which tabs are open stays separate for each device. Automatic sync only runs while Mycel is
   open.
-- **No mobile app, no publishing.** That will come [later or not at all](ROADMAP.md#later). On Android you reach your notes
-  [through GitSync and Obsidian](docs/sync.md#android-handy) (in German).
-- **No in-app updates on macOS.** Mycel points out new versions there and verifies their signature; you
+- **Android is new.** Plugins that need a program on the computer do not run there. Printing, PDF
+  export, separate windows and Mycel’s spell checker are missing, and sync only runs while the app is
+  open. There is no app for iPhone and iPad.
+- **No publishing of notes.** That will come [later or not at all](ROADMAP.md#later).
+- **No in-app updates on macOS and Android.** Mycel points out new versions there and verifies their signature; you
   have to download and install them yourself.
 - **No plugins from a directory**; plugins are installed from the latest release of a GitHub
   repository. Plugins without a release cannot be installed this way.
@@ -665,10 +680,11 @@ npm run package
 ```
 
 It ends up in `release/`. The build is always for the system the command runs on.
+`npm run package:android` builds the APK for Android, see [docs/android.md](docs/android.md) (in German).
 
 ## Technology
 
-Electron with Angular in the renderer (without zone.js, with signals), CodeMirror 6 as the editor, a
+Electron, or a WebView on Android, with Angular in the renderer (without zone.js, with signals), CodeMirror 6 as the editor, a
 custom Lezer grammar for the Markdown dialect, PixiJS for the graph, PDF.js, MathJax and Mermaid. Core,
 Markdown, Mycel’s own plugin API and the compatibility layer are pure TypeScript without Angular. Every
 built-in feature is an internal plugin on that API; community plugins only see the compatibility layer
@@ -683,7 +699,9 @@ flowchart TB
   api --> core["core<br>vault, index, layout, search"]
   markdown --> core
   worker["worker<br>index, search, graph layout"] --> core
-  main["desktop-main<br>Electron, file system"] --> core
+  main["desktop-main<br>Electron"] --> host["host<br>files, sync, network"]
+  android["android<br>Java, WebView"] --> host
+  host --> core
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md#aufbau) describes the structure and layer boundaries (in German). The

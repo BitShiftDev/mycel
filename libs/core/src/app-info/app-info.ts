@@ -33,6 +33,7 @@ export const PROJECT_REPOSITORY = 'BitShiftDev/mycel';
 export const PROJECT_URL = `https://github.com/${PROJECT_REPOSITORY}`;
 
 const PLATFORM_NAMES: Readonly<Record<string, string>> = {
+  android: 'Android',
   darwin: 'macOS',
   win32: 'Windows',
   linux: 'Linux',

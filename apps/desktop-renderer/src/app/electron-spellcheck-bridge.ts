@@ -12,6 +12,7 @@ import type { IpcRendererLike } from './electron-spellcheck-control';
  * denselben `ipcRenderer` an (siehe `spellcheck-popout.e2e.ts`).
  */
 export function createElectronSpellcheckBridge(): SpellcheckBridge | null {
+  // Auf dem Handy prüft die Tastatur die Rechtschreibung selbst.
   const nodeRequire = (globalThis as { require?: (id: string) => unknown }).require;
   if (typeof nodeRequire !== 'function') return null;
   const { ipcRenderer } = nodeRequire('electron') as { ipcRenderer: IpcRendererLike };

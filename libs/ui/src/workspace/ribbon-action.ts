@@ -1,21 +1,28 @@
 import type { Disposable, Workbench } from '@mycel/api-v2';
 
+export interface RibbonActionOptions {
+  icon: string;
+  label: string;
+  /** Befehl, dessen Standardkürzel der Tooltip nennt (`data-tooltip-command`). */
+  commandId?: string;
+  /** Zusätzliche Klassen (durch Leerzeichen getrennt), etwa für Knöpfe am unteren Ende der Leiste. */
+  className?: string;
+  run: (event: MouseEvent | KeyboardEvent) => void;
+}
+
 /**
  * Knopf in der Ribbon-Leiste für eine eigene Funktion, mit derselben Struktur wie
  * `addRibbonIcon` der Plugin-API (`side-dock-ribbon-action`), bedienbar mit Maus und Tastatur.
  */
-export function addRibbonAction(
+export function addRibbonAction(workbench: Workbench, options: RibbonActionOptions): Disposable {
+  return createRibbonAction(workbench, options).disposable;
+}
+
+/** Wie {@link addRibbonAction}, für Knöpfe, deren Beschriftung sich ändert. */
+export function createRibbonAction(
   workbench: Workbench,
-  options: {
-    icon: string;
-    label: string;
-    /** Befehl, dessen Standardkürzel der Tooltip nennt (`data-tooltip-command`). */
-    commandId?: string;
-    /** Zusätzliche Klassen (durch Leerzeichen getrennt), etwa für Knöpfe am unteren Ende der Leiste. */
-    className?: string;
-    run: (event: MouseEvent | KeyboardEvent) => void;
-  },
-): Disposable {
+  options: RibbonActionOptions,
+): { readonly el: HTMLElement; readonly disposable: Disposable } {
   const el = workbench.document.createElement('div');
   // `mycel-ribbon-own` trennt in der neuen Oberfläche Mycels Knöpfe („Mehr“) von denen der Plugins.
   el.className = 'side-dock-ribbon-action clickable-icon mycel-ribbon-own';
@@ -33,5 +40,5 @@ export function addRibbonAction(
     event.preventDefault();
     options.run(event);
   });
-  return workbench.addRibbonItem(el);
+  return { el, disposable: workbench.addRibbonItem(el) };
 }

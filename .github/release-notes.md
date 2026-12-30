@@ -62,6 +62,7 @@ bleiben, wie sie sind.
 | macOS (Intel)         | `Mycel-<Version>-x64.dmg`         |
 | Linux (x64)           | `Mycel-<Version>-x86_64.AppImage` |
 | Linux (arm64)         | `Mycel-<Version>-arm64.AppImage`  |
+| Android (ab 11)       | `Mycel-<Version>-android.apk`     |
 
 Die Pakete haben **kein Zertifikat von Microsoft oder Apple**:
 

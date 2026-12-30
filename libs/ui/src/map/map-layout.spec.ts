@@ -26,6 +26,17 @@ describe('layoutMap', () => {
     expect(nodes.filter(({ side }) => side === 'left').every(({ x }) => x < 500)).toBe(true);
   });
 
+  it('stellt auf einem Handy alles rechts neben die Mitte', () => {
+    const { nodes, width } = layoutMap(around(8), { width: 360, height: 600 });
+
+    expect(width).toBe(360);
+    expect(nodes.filter(({ side }) => side === 'right')).toHaveLength(8);
+    for (const { x, labelWidth, side } of nodes) {
+      expect(side === 'center' ? x - labelWidth / 2 : x).toBeGreaterThan(0);
+      expect(side === 'center' ? x : x + labelWidth).toBeLessThan(360);
+    }
+  });
+
   it.each([1, 5, 24, 60])('gibt bei %i Verbindungen jedem Namen eine eigene Zeile', (count) => {
     const { nodes, height, row } = layoutMap(around(count), size);
 

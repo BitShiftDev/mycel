@@ -2,6 +2,7 @@ import type { de } from '../de';
 import type { TranslationOf } from '../translator';
 
 export const noteComposer: TranslationOf<typeof de>['noteComposer'] = {
+  title: 'Note Composer',
   relinked_one: 'Updated links in {{count, number}} note.',
   relinked_other: 'Updated links in {{count, number}} notes.',
   templateHint: 'Can use {{placeholders}}; leave empty for none.',

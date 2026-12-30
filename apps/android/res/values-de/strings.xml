@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="files_title">Mycel braucht Zugriff auf deine Dateien</string>
+  <string name="files_message">Ein Vault ist ein gewöhnlicher Ordner auf deinem Handy, damit auch andere Apps deine Notizen lesen können. Schalte auf der nächsten Seite „Zugriff auf alle Dateien“ ein. Mycel liest und schreibt nur den Ordner, den du wählst.</string>
+  <string name="files_allow">Weiter</string>
+  <string name="folder_elsewhere">Wähle bitte einen Ordner auf dem Handy oder auf einer SD-Karte. Ordner von Cloud-Apps können kein Vault sein.</string>
+  <string name="no_app">Keine App auf diesem Handy kann das öffnen.</string>
+  <string name="outdated">Mycel braucht eine neuere Version von „Android System WebView“. Aktualisiere sie im Play Store und öffne Mycel danach noch einmal.</string>
+</resources>

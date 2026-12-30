@@ -1,8 +1,9 @@
 import { t } from '@mycel/i18n';
-import { IpcVaultSync } from '@mycel/core';
+import { showNotice } from '@mycel/api-v2';
+import { deviceKind, hostIpc, IpcVaultSync, MOBILE_CHANNELS } from '@mycel/core';
 import type { CorePlugin, CorePluginContext } from '../session/core-plugin';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
-import { addRibbonAction } from '../workspace/ribbon-action';
+import { createRibbonAction } from '../workspace/ribbon-action';
 import { addStatusBarButton } from '../workspace/status-bar-button';
 import { SyncConsent } from './sync-consent';
 import { SyncController } from './sync-controller';
@@ -14,15 +15,14 @@ export const SYNC_SETUP_COMMAND = 'sync:setup';
 
 /** Knopf in der Ribbon-Leiste und Stand in der Statusleiste; `run` für Klicks auf beide. */
 function addControls({ workbench, disposables }: CorePluginContext, run: () => void) {
-  disposables.add(
-    addRibbonAction(workbench, {
-      icon: 'refresh-cw',
-      label: t('sync.action'),
-      commandId: SYNC_COMMAND,
-      className: 'mycel-ribbon-sync',
-      run,
-    }),
-  );
+  const ribbon = createRibbonAction(workbench, {
+    icon: 'refresh-cw',
+    label: t('sync.action'),
+    commandId: SYNC_COMMAND,
+    className: 'mycel-ribbon-sync',
+    run,
+  });
+  disposables.add(ribbon.disposable);
   const status = addStatusBarButton(workbench, 'plugin-sync', run);
   disposables.add(status.disposable);
   return (text: string, detail: string) => {
@@ -30,6 +30,8 @@ function addControls({ workbench, disposables }: CorePluginContext, run: () => v
     status.el.textContent = text;
     status.el.title = detail;
     status.el.setAttribute('aria-label', `${text}. ${detail}`);
+    // Das Handy hat keine Statusleiste; dort nennt der Knopf in der Seitenleiste den Stand.
+    if (deviceKind() === 'phone') ribbon.el.setAttribute('aria-label', text);
   };
 }
 
@@ -41,6 +43,7 @@ function addControls({ workbench, disposables }: CorePluginContext, run: () => v
  */
 export const syncPlugin: CorePlugin = (() => {
   let controller: SyncController | null = null;
+  let offerSetup: (() => void) | null = null;
 
   return {
     id: 'sync',
@@ -115,6 +118,34 @@ export const syncPlugin: CorePlugin = (() => {
           }),
         ),
       );
+      const ipc = deviceKind() === 'desktop' ? null : hostIpc();
+      if (ipc) {
+        const leave = () => active.leave();
+        const resume = () => active.resume();
+        ipc.on(MOBILE_CHANNELS.pause, leave);
+        ipc.on(MOBILE_CHANNELS.resume, resume);
+        disposables.add(() => {
+          ipc.removeListener(MOBILE_CHANNELS.pause, leave);
+          ipc.removeListener(MOBILE_CHANNELS.resume, resume);
+        });
+        // Die Notizen liegen meist schon auf dem Rechner; der Vault auf dem Handy beginnt leer.
+        offerSetup = () => {
+          if (vault.files().length > 0) return;
+          void hasRepository().then((isRepository) => {
+            if (isRepository || controller !== active) return;
+            showNotice(document, t('mobile.getVault'), {
+              duration: 0,
+              action: {
+                label: t('mobile.connect'),
+                run: () => void workbench.commands.execute(SYNC_SETUP_COMMAND),
+              },
+            });
+          });
+        };
+        disposables.add(() => {
+          offerSetup = null;
+        });
+      }
       void hasRepository()
         .then((isRepository) => {
           if (isRepository) showControls();
@@ -127,6 +158,7 @@ export const syncPlugin: CorePlugin = (() => {
     },
     onLayoutReady(workspace) {
       controller?.open(workspace);
+      offerSetup?.();
     },
     async onQuit() {
       await controller?.finish();

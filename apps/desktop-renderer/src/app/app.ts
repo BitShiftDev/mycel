@@ -2,12 +2,14 @@ import {
   afterNextRender,
   Component,
   computed,
+  DOCUMENT,
   ElementRef,
   inject,
   signal,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
+import { deviceKind } from '@mycel/core';
 import { t } from '@mycel/i18n';
 import {
   AppUpdates,
@@ -19,6 +21,7 @@ import {
   VaultSession,
   WindowChrome,
 } from '@mycel/ui';
+import { MobileShell } from '@mycel/ui/mobile';
 import { WelcomeScreen } from '@mycel/ui/welcome';
 
 /** Breite der Ribbon-Leiste (`.workspace-ribbon`), wenn die linke Seitenleiste zu ist. */
@@ -33,7 +36,7 @@ const RIBBON_WIDTH = 44;
  */
 @Component({
   selector: 'my-root',
-  imports: [MascotImage, Sidedock, SplitPane, WelcomeScreen],
+  imports: [MascotImage, MobileShell, Sidedock, SplitPane, WelcomeScreen],
   templateUrl: './app.html',
   styleUrl: './app.css',
   encapsulation: ViewEncapsulation.None,
@@ -71,7 +74,13 @@ export class App {
   /** Heimatordner für die Pfade der Startseite („~/Notizen“); leer, bis der Main-Prozess ihn nennt. */
   protected readonly homeDir = signal('');
 
+  protected readonly deviceKind = deviceKind();
+
   constructor() {
+    if (this.deviceKind !== 'desktop') {
+      // Wie bei Obsidian: Plugins und Themes richten sich nach diesen Klassen.
+      inject(DOCUMENT).body.classList.add('is-mobile', `is-${this.deviceKind}`);
+    }
     afterNextRender(() => void this.openLastVault());
     void this.issues.appInfo().then((info) => this.homeDir.set(info?.homeDir ?? ''));
   }

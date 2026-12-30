@@ -1,14 +1,14 @@
 /* Farben nur über Rollen (Bauplan 7, „Farbrollen“). */
-.workspace-leaf-content[data-type='conflicts'] > .view-content {
-  padding: 0;
+.workspace-leaf-content[data-type='conflicts'] {
   container-type: inline-size;
 }
 
 .mycel-conflicts {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(150px, 1fr) 4fr;
   height: 100%;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 }
 
 .mycel-conflicts-empty {
@@ -68,7 +68,7 @@
 .mycel-conflicts-detail {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-conflicts-main {
@@ -98,7 +98,7 @@
 
 .mycel-conflicts .mycel-conflicts-take button {
   padding: 2px 8px;
-  font-size: 0.75rem;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-conflicts :is(.mycel-conflicts-actions, .mycel-conflicts-take) button:hover {
@@ -138,7 +138,7 @@
   margin: 0;
   padding: 6px 8px;
   background: var(--background-primary);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-conflicts-sides pre {
@@ -147,7 +147,7 @@
   background: none;
   color: var(--text-normal);
   font-family: var(--font-monospace);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -193,8 +193,8 @@
 /* In schmalen Bereichen steht die Liste oben. */
 @container (max-width: 640px) {
   .mycel-conflicts {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 4fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(7rem, 1fr) minmax(0, 4fr);
   }
 
   .mycel-conflicts-list {

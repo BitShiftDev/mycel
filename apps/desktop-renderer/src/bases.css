@@ -60,7 +60,7 @@
   box-shadow: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
   cursor: pointer;
 }
 
@@ -83,7 +83,7 @@
 .bases-result-count {
   margin-inline-start: auto;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .bases-search {
@@ -96,7 +96,7 @@
   background: var(--background-modifier-form-field);
   color: var(--text-normal);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .bases-search:focus-visible,
@@ -115,7 +115,7 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--bases-table-border-color);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .bases-message.mod-warning {
@@ -249,7 +249,7 @@
 
 .bases-summary-row .bases-td {
   color: var(--text-normal);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
 }
 
 .bases-summary-name {
@@ -332,7 +332,7 @@
   background: var(--background-primary);
   color: var(--text-normal);
   font-family: var(--font-monospace);
-  font-size: 13px;
+  font-size: var(--mycel-text-s);
   line-height: 1.5;
   resize: vertical;
   tab-size: 2;

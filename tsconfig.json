@@ -23,12 +23,14 @@
       "@mycel/core/graph": ["./libs/core/src/graph/index.ts"],
       "@mycel/core/lessons": ["./libs/core/src/lessons/index.ts"],
       "@mycel/core/study": ["./libs/core/src/study/index.ts"],
+      "@mycel/host": ["./libs/host/src/index.ts"],
       "@mycel/markdown": ["./libs/markdown/src/index.ts"],
       "@mycel/api-v2": ["./libs/api-v2/src/index.ts"],
       "@mycel/api-v2/editor-tools": ["./libs/api-v2/src/editor-tools/index.ts"],
       "@mycel/compat-obsidian": ["./libs/compat-obsidian/src/index.ts"],
       "@mycel/worker": ["./libs/worker/src/index.ts"],
       "@mycel/ui": ["./libs/ui/src/index.ts"],
+      "@mycel/ui/mobile": ["./libs/ui/src/mobile/index.ts"],
       "@mycel/ui/welcome": ["./libs/ui/src/welcome/index.ts"],
       "@mycel/icons": ["./libs/icons/src/index.ts"]
     }
@@ -47,6 +49,7 @@
     { "path": "./apps/desktop-renderer/tsconfig.spec.json" },
     { "path": "./apps/desktop-main/tsconfig.json" },
     { "path": "./apps/desktop-e2e/tsconfig.json" },
+    { "path": "./libs/host/tsconfig.json" },
     { "path": "./tsconfig.libs.json" },
     { "path": "./tsconfig.libs.spec.json" }
   ]

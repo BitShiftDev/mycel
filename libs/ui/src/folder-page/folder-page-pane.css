@@ -30,7 +30,7 @@
 
   & h1 {
     margin: 0;
-    font-size: 2rem;
+    font-size: var(--mycel-text-title);
     overflow-wrap: anywhere;
   }
 
@@ -42,7 +42,7 @@
   & h3 {
     margin: 12px 0 2px;
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
     font-weight: 600;
 
     &.is-overdue {
@@ -56,7 +56,7 @@
 
   & small {
     display: block;
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
     font-weight: 400;
   }
 }
@@ -72,7 +72,7 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
 
   & button {
     padding: 0;
@@ -91,8 +91,12 @@
   gap: 8px;
 }
 
-.mycel-folder-heading {
+.mycel-folder-heading,
+.mycel-folder-actions {
   flex-wrap: wrap;
+}
+
+.mycel-folder-heading {
   justify-content: space-between;
 }
 
@@ -108,7 +112,7 @@
   background: var(--interactive-normal);
   color: var(--text-normal);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--mycel-text-m);
   font-weight: 600;
   cursor: pointer;
 
@@ -195,14 +199,14 @@
   & :is(th, td) {
     padding: 4px;
     border-bottom: 1px solid var(--background-modifier-border);
-    font-size: 0.875rem;
+    font-size: var(--mycel-text-m);
     text-align: start;
   }
 
   & thead th {
     padding: 8px 12px;
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--mycel-text-s);
   }
 
   & thead th:first-child {
@@ -211,7 +215,7 @@
 
   & tbody th {
     padding: 8px 10px;
-    font-size: 0.9375rem;
+    font-size: var(--mycel-text-l);
     font-weight: 400;
     line-height: 1.3;
   }
@@ -287,6 +291,8 @@
 
 .mycel-folder-row-name {
   overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 9;
 }
 
 .mycel-folder-row
@@ -297,7 +303,7 @@
     .mycel-folder-row-date
   ) {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mycel-text-s);
 }
 
 .mycel-folder-row :is(.mycel-folder-row-type, .mycel-folder-row-count) {
@@ -375,4 +381,108 @@
 
 .mycel-folder-task .mycel-task-started {
   color: var(--text-accent);
+}
+
+/* --- Schmal: Handy oder geteilter Bildschirm ------------------------------------------------- */
+
+@container (max-width: 560px) {
+  /* Der Name bekommt die ganze Breite, Unterlagen und Klausur stehen darunter. */
+  .mycel-folder-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 20px;
+    align-items: start;
+
+    & > :first-child {
+      grid-column: 1 / -1;
+      overflow-wrap: break-word;
+    }
+
+    & strong {
+      font-size: 1.125rem;
+    }
+  }
+
+  /* Name, darunter der Ordner, rechts Anzahl oder Datum. Was für eine Datei es ist, sagt das Symbol. */
+  .mycel-folder-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 12px;
+
+    & > .mycel-folder-row-type {
+      display: none;
+    }
+
+    & > .mycel-folder-row-where {
+      grid-area: 2 / 2;
+    }
+
+    & > .mycel-folder-row-date {
+      grid-area: 1 / 3;
+      width: auto;
+    }
+  }
+
+  .mycel-folder-unplaced .mycel-folder-row-date {
+    display: none;
+  }
+
+  /* Je Termin ein Block: oben Thema und Zeit, darunter nebeneinander, was es dazu gibt. */
+  .mycel-lessons {
+    min-width: 0;
+
+    &,
+    & tbody {
+      display: block;
+    }
+
+    & thead {
+      display: none;
+    }
+
+    & tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 0 12px 34px;
+      border-bottom: 1px solid var(--background-modifier-border);
+    }
+
+    & tbody th {
+      flex: 1 0 100%;
+      width: auto;
+      margin-inline-start: -34px;
+      padding: 0;
+      border: none;
+    }
+
+    & td {
+      display: flex;
+      align-items: center;
+      padding: 0 0 0 8px;
+      border: 1px solid var(--background-modifier-border);
+      border-radius: var(--radius-m);
+
+      /* Den Kopf der Tabelle gibt es hier nicht, also nennt jede Zelle selbst, was sie enthält. */
+      &::before {
+        content: attr(data-kind);
+        color: var(--text-muted);
+        font-size: var(--mycel-text-s);
+      }
+
+      &:not(:has(*)) {
+        display: none;
+      }
+    }
+  }
+
+  .mycel-lesson-number {
+    width: 22px;
+  }
+
+  .mycel-lesson-cell,
+  .mycel-lesson-gap {
+    gap: 5px;
+    width: auto;
+    padding-inline: 6px 8px;
+  }
 }

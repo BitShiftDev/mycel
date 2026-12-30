@@ -4,6 +4,7 @@ import {
   addDropdown,
   addToggle,
   createSettingRow,
+  deviceKind,
   showNotice,
   type SettingTabView,
   type Workbench,
@@ -82,17 +83,20 @@ export class ToolbarSettingView implements SettingTabView {
         this.renderPreview();
       },
     });
-    const place = createSettingRow(containerEl, {
-      name: t('toolbarSettings.position'),
-      desc: t('toolbarSettings.positionHint'),
-    });
-    addDropdown(place.controlEl, {
-      entries: TOOLBAR_POSITIONS.map((each) => [each, t(`toolbarSettings.${each}`)] as const),
-      value: position,
-      label: t('toolbarSettings.position'),
-      onChange: (next) =>
-        store.update({ position: TOOLBAR_POSITIONS.find((each) => each === next) ?? position }),
-    });
+    // Auf dem Handy liegt sie immer über der Tastatur.
+    if (deviceKind() !== 'phone') {
+      const place = createSettingRow(containerEl, {
+        name: t('toolbarSettings.position'),
+        desc: t('toolbarSettings.positionHint'),
+      });
+      addDropdown(place.controlEl, {
+        entries: TOOLBAR_POSITIONS.map((each) => [each, t(`toolbarSettings.${each}`)] as const),
+        value: position,
+        label: t('toolbarSettings.position'),
+        onChange: (next) =>
+          store.update({ position: TOOLBAR_POSITIONS.find((each) => each === next) ?? position }),
+      });
+    }
     const presets = createSettingRow(containerEl, {
       name: t('toolbarSettings.presets'),
       desc: t('toolbarSettings.presetsHint'),

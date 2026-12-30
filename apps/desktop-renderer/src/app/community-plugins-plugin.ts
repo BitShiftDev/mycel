@@ -1,11 +1,13 @@
 import type { Disposable } from '@mycel/api-v2';
 import type { ModuleRequire } from '@mycel/compat-obsidian';
+import type { HostIpc } from '@mycel/core';
 import type { CorePlugin, CorePluginContext } from '@mycel/ui';
 
 /** Was das interne Plugin aus der Umgebung braucht; in Unit-Tests ohne Electron beides `null`. */
 export interface CommunityPluginsHost {
   /** Electrons natives `require`; ohne es laufen keine Plugins. */
   readonly nativeRequire: ModuleRequire | null;
+  readonly ipc: HostIpc | null;
   /** Ablage für das Vertrauen je Vault, im Profil der App. */
   readonly storage: Storage | null;
 }
@@ -31,14 +33,14 @@ export function createCommunityPluginsPlugin(host: CommunityPluginsHost): CorePl
       context = loadContext;
     },
     onLayoutReady(workspace) {
-      const { nativeRequire, storage } = host;
+      const { nativeRequire, ipc, storage } = host;
       const current = context;
       if (!current || !nativeRequire) return;
       const started = ++generation;
       void import('./community-plugins-runtime')
         .then(({ startCommunityPlugins }) => {
           if (started !== generation) return;
-          running = startCommunityPlugins({ ...current, workspace, nativeRequire, storage });
+          running = startCommunityPlugins({ ...current, workspace, nativeRequire, ipc, storage });
         })
         .catch((error: unknown) =>
           console.error('Community-Plugins konnten nicht gestartet werden:', error),

@@ -21,6 +21,8 @@ Handgriffe aus seiner Anleitung in der laufenden App aus und halten das Ergebnis
 | [Claudian](#claudian)               | 2.3.64  | läuft                   | 2026-12-26 |
 | [TaskNotes](#tasknotes)             | 5.2.0   | läuft mit Einschränkung | 2026-12-26 |
 
+Geprüft ist das alles am Rechner. Auf dem Handy steht der Handtest noch aus.
+
 ## Excalidraw
 
 Geprüft unter Linux in der neuen Oberfläche.

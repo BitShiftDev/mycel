@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readSignedManifest } from '../../apps/desktop-main/src/app-update/update-signature.ts';
+import { readSignedManifest } from '../../libs/host/src/app-update/update-signature.ts';
 import { selectUpdatePackage } from '../../libs/core/src/app-update/update-manifest.ts';
 import { writeKeys } from './generate-keys.mjs';
 import { createKeyFile, openKeyFile } from './key-file.mjs';

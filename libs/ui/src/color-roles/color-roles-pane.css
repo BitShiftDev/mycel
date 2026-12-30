@@ -1,6 +1,7 @@
 /* Vorschauseite der Farbrollen (Bauplan 9.1, Punkt 3); färbt nur über Rollen. */
 .mycel-color-roles {
   display: block;
+  box-sizing: border-box;
   height: 100%;
   overflow: auto;
   padding: 16px 24px 32px;
@@ -43,7 +44,7 @@
 
 .mycel-color-roles-samples {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -59,12 +60,12 @@
 .mycel-color-roles-sample code {
   flex: 1 0 100%;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-color-roles-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 4px 16px;
   margin: 0;
   padding: 0;
@@ -73,8 +74,9 @@
 
 .mycel-color-roles-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   min-width: 0;
   padding: 4px 6px;
   border-radius: var(--radius-s);
@@ -94,15 +96,17 @@
 }
 
 .mycel-color-roles-name {
-  flex: none;
-  font-size: 12px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--mycel-text-xs);
 }
 
 .mycel-color-roles-value {
   min-width: 0;
   overflow: hidden;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--mycel-text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
