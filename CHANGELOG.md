@@ -19,6 +19,10 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   sobald du zu einer anderen App wechselst. [Sync einrichten](docs/sync.md#android-handy) erklärt den Weg.
 - Community-Plugins laufen auch auf dem Handy, außer sie brauchen ein Programm des Rechners. Die
   Einstellungen nennen dann den Grund.
+- Die Einstellungen sind in Gruppen geordnet: Allgemein, Editor, Dateien, Notizen und Aufgaben, Sync
+  und Sicherung, Plugins, ganz unten „Über Mycel“. Plugins stehen nach Namen sortiert. Beim Suchen
+  zeigt die Liste nur Tabs mit Treffern. „Note Composer“ heißt auf Deutsch jetzt „Notizen teilen und
+  zusammenführen“.
 - Profile lassen sich selbst anlegen: Unter „Einstellungen → Profil“ beginnt ein neues mit einer
   Vorlage und bekommt eigene Begriffe, etwa „Baustelle“ statt „Projekt“. Bausteine wie Karteikarten
   oder Zuständige schaltest du einzeln an und aus. „Übernehmen“ prüft die Eingaben und lädt den Vault

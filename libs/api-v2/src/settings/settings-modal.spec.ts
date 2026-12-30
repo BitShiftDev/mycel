@@ -56,7 +56,7 @@ describe('SettingsModal', () => {
       [...document.querySelectorAll('.vertical-tab-header-group-title')].map(
         (el) => el.textContent,
       ),
-    ).toEqual(['Optionen', 'Plugin-Optionen']);
+    ).toEqual(['Allgemein', 'Plugins']);
     expect(navTitles()).toEqual(['Tab general', 'Tab plugin']);
     expect(general.display).toHaveBeenCalledOnce();
     expect(document.querySelector('.vertical-tab-content-container')?.textContent).toBe(
@@ -105,7 +105,7 @@ describe('SettingsModal', () => {
     modal.open('plugin');
 
     workbench.settingTabs.add(tab('late', 'plugins'));
-    expect(navTitles()).toEqual(['Tab general', 'Tab plugin', 'Tab late']);
+    expect(navTitles()).toEqual(['Tab general', 'Tab late', 'Tab plugin']);
 
     registration.dispose();
     expect(pluginTab.hide).toHaveBeenCalledOnce();

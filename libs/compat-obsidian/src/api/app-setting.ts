@@ -1,4 +1,4 @@
-import type { SettingTabContribution, Workbench } from '@mycel/api-v2';
+import { orderedSettingTabs, type SettingTabContribution, type Workbench } from '@mycel/api-v2';
 import { hideSettingTab, showSettingTab, type SettingTab } from '../ui/setting-tab';
 
 interface PluginLabel {
@@ -98,7 +98,9 @@ export class AppSetting {
    * Helper, Plugins Annotations) oder öffnen den ersten Tab (Settings Management).
    */
   get settingTabs(): (SettingTab | SettingTabContribution)[] {
-    return this.workbench.settingTabs.list().map((tab) => pluginTabs.get(tab.id) ?? tab);
+    return orderedSettingTabs(this.workbench.settingTabs.list()).map(
+      (tab) => pluginTabs.get(tab.id) ?? tab,
+    );
   }
 
   /** Öffnet einen Tab aus {@link settingTabs}. */
