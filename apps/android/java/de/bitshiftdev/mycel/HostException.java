@@ -5,6 +5,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
@@ -22,7 +23,10 @@ final class HostException extends Exception {
   static HostException of(Throwable error) {
     if (error instanceof HostException known) return known;
     String message = error.getMessage() == null ? error.toString() : error.getMessage();
-    return new HostException(codeOf(error, message), message);
+    String code = codeOf(error, message);
+    // Java nennt bei Dateifehlern oft nur den Pfad, Node stellt den Code voran.
+    if (error instanceof FileSystemException) message = code + ": " + message;
+    return new HostException(code, message);
   }
 
   private static String codeOf(Throwable error, String message) {
