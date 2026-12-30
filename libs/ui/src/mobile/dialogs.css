@@ -176,6 +176,11 @@ body.is-phone .mod-settings {
     min-height: 48px;
     box-sizing: border-box;
     font-size: 1rem;
+
+    /* Nach dem Antippen bliebe der Tab sonst grau, als wäre er gewählt. */
+    &:hover:not(:active) {
+      background: none;
+    }
   }
 
   &:not(.mod-page, .mod-results) .vertical-tab-content-container,
@@ -194,7 +199,7 @@ body.is-phone .mod-settings {
 
   & .mycel-settings-search {
     min-height: var(--mycel-touch);
-    margin-bottom: 4px;
+    margin-bottom: 12px;
     font-size: 1rem;
   }
 }
