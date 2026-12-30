@@ -15,12 +15,7 @@
 
 .is-phone {
   --mycel-drawer-width: min(86vw, 340px);
-  --mycel-status-bar-height: 0px;
   --mycel-pane-gap: 0px;
-}
-
-body.is-phone .app-container > .status-bar {
-  display: none;
 }
 
 body.is-phone .workspace:has(> .mod-root) {

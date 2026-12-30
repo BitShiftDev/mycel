@@ -76,3 +76,36 @@ test('öffnet nach einem Neustart den letzten Vault', async ({ context, phone, p
   await expect(again.row('Start.md')).toBeVisible();
   again.host.stop();
 });
+
+test('beim Start steht alles in der Mitte, auch mit langem Pfad', async ({
+  context,
+  phone,
+  profile,
+}) => {
+  await phone.openDrawer('left');
+  await expect(phone.row('Start.md')).toBeVisible();
+  await phone.kill();
+  // Die Startseite steht nur kurz da; gemessen wird deshalb bei jedem Bild.
+  await context.addInitScript(() => {
+    const seen: number[] = [];
+    Object.assign(globalThis, { seen });
+    const measure = () => {
+      const page = document.querySelector('.mycel-welcome');
+      const image = document.querySelector('.mycel-welcome-mascot');
+      if (page && image && image.clientWidth > 0) {
+        const { left, right } = image.getBoundingClientRect();
+        seen.push(Math.abs((left + right) / 2 - innerWidth / 2));
+        seen.push(page.scrollWidth - page.clientWidth);
+      }
+      requestAnimationFrame(measure);
+    };
+    measure();
+  });
+  const again = await Phone.start(context, profile);
+  await again.openDrawer('left');
+  await expect(again.row('Start.md')).toBeVisible();
+  const seen = await again.page.evaluate(() => (globalThis as unknown as { seen: number[] }).seen);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(1);
+  again.host.stop();
+});

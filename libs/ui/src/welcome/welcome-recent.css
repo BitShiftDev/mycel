@@ -296,3 +296,49 @@
 .is-missing .mycel-recent-forget:focus-visible {
   background: var(--interactive-hover);
 }
+
+/*
+ * Auf dem Handy stehen Zeit und „Wird geöffnet …“ unter dem Namen, damit er ganz zu lesen ist. Der
+ * Platzhalter hält dieselbe Zeile frei.
+ */
+@media (max-width: 520px) {
+  .mycel-recent-open {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .mycel-recent-side {
+    box-sizing: border-box;
+    flex: 1 0 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    min-height: 1.25rem;
+    padding-inline-start: 44px;
+
+    .is-latest & {
+      padding-inline-start: 64px;
+    }
+  }
+
+  /* „Entfernen“ fehlt, solange der Vault aufgeht. */
+  .is-latest:is(.is-opening, .is-placeholder) .mycel-recent-open {
+    padding-inline-end: 16px;
+  }
+
+  .is-placeholder .mycel-recent-open::after {
+    content: '';
+    flex: 1 0 100%;
+    height: 1.25rem;
+  }
+
+  .is-placeholder .mycel-recent-text {
+    min-height: 2.5rem;
+  }
+}
+
+/* Ohne Mauszeiger gibt es kein Überfahren, das den Knopf zeigt. */
+@media (hover: none) {
+  .mycel-recent-forget {
+    opacity: 1;
+  }
+}
