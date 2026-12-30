@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -27,9 +27,7 @@ export function compileHost(): string {
   const classes = path.join(tmpdir(), 'mycel-android-host');
   const needsAndroid = /import android\./;
   const sources = [...javaFiles(path.join(app, 'java')), ...javaFiles(path.join(app, 'test/java'))];
-  const plain = sources.filter(
-    (file) => !needsAndroid.test(execFileSync('cat', [file], { encoding: 'utf8' })),
-  );
+  const plain = sources.filter((file) => !needsAndroid.test(readFileSync(file, 'utf8')));
   const marker = path.join(classes, 'de/bitshiftdev/mycel/HostServer.class');
   const newest = Math.max(...plain.map((file) => statSync(file).mtimeMs));
   if (existsSync(marker) && statSync(marker).mtimeMs > newest) return classes;
