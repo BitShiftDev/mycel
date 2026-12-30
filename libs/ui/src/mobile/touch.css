@@ -71,6 +71,17 @@ body.is-mobile :is(.multi-select-pill-remove-button, .mod-link-button, .svg-icon
   min-height: 0;
 }
 
+/* Knöpfe, die wie Links mitten im Satz stehen. */
+body.is-mobile .mycel-study :is(.mycel-study-title, .mycel-study-link) {
+  min-height: 0;
+}
+
+/* Gescrollt wird mit dem Finger; die Leiste zeigt nur, wo man ist, und nimmt kaum Breite weg. */
+body.is-mobile {
+  --mycel-scrollbar-size: 5px;
+  --mycel-scrollbar-inset: 1px;
+}
+
 /* Kästchen bleiben so groß, wie sie aussehen, und nehmen Berührungen daneben mit an. */
 body.is-mobile input[type='checkbox'] {
   position: relative;

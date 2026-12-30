@@ -145,6 +145,7 @@ export class ExternalLibraries implements RichRenderer {
       el.replaceChildren(el.ownerDocument.importNode(output, true));
       el.classList.add('is-loaded');
       this.scheduleMathFlush();
+      if (!display) this.markWhenTooWide(el);
     };
     const fail = (error: unknown) => {
       el.textContent = source;
@@ -163,6 +164,23 @@ export class ExternalLibraries implements RichRenderer {
     }
     el.textContent = source;
     return this.loadMathJax().then(fill).catch(fail);
+  }
+
+  /** Merkt an, wenn eine Formel im Satz nicht in ihre Zeile passt; messen lässt sie sich erst im Dokument. */
+  private markWhenTooWide(el: HTMLElement): void {
+    const view = el.ownerDocument.defaultView;
+    const formula = el.firstElementChild;
+    if (!view?.ResizeObserver || !formula) return;
+    const observer = new view.ResizeObserver(() => {
+      const { width } = formula.getBoundingClientRect();
+      if (width === 0) return;
+      observer.disconnect();
+      let block = el.parentElement;
+      while (block && view.getComputedStyle(block).display === 'inline')
+        block = block.parentElement;
+      if (block && width > block.clientWidth) el.classList.add('mod-wide');
+    });
+    observer.observe(formula);
   }
 
   private scheduleMathFlush(): void {

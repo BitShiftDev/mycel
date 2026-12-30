@@ -197,6 +197,24 @@
   margin: 0.8em 0;
 }
 
+/*
+ * Was zu breit ist, scrollt für sich; sonst schöbe man die ganze Notiz zur Seite. Tabellen von
+ * Plugins haben eine Klasse und bestimmen ihre Breite selbst, dort scrollt der Abschnitt. Auf Papier
+ * gibt es nichts zu scrollen.
+ */
+@media screen {
+  .markdown-rendered table:not([class]) {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .markdown-preview-section > div:has(table[class]) {
+    overflow-x: auto;
+  }
+}
+
 .markdown-rendered th,
 .markdown-rendered td {
   padding: 4px 10px;

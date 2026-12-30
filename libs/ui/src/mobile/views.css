@@ -153,18 +153,6 @@ body.is-mobile .mycel-folder-parents {
   align-items: center;
 }
 
-/* Was für eine Datei es ist, sagt das Symbol; der Platz gehört dem Namen. */
-body.is-phone .mycel-folder-row {
-  & > .mycel-folder-row-type {
-    display: none;
-  }
-
-  & > .mycel-folder-row-date {
-    width: auto;
-    margin-inline-start: auto;
-  }
-}
-
 /* --- Karte ------------------------------------------------------------------------------------------- */
 
 body.is-phone .mycel-map-header {

@@ -11,6 +11,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Leiste zum Formatieren mit. Die APK steht auf der Seite der Releases.
 - Auf dem Handy folgt die ganze Oberfläche der Schriftgröße von Android. Tippen auf den Titel benennt
   eine Notiz um, langes Drücken auf „Neu“ bietet Vorlage, Tagesnotiz und Ordner an.
+- Breite Tabellen und lange Formeln scrollen in der Leseansicht für sich, statt die ganze Notiz zu
+  verschieben. In schmalen Fenstern stehen Fächer und Termine auf Ordnerseiten untereinander.
 - Auf dem Handy gleicht Mycel den Vault über Git ab, ohne weitere App: beim Öffnen, beim Zurückkehren und
   sobald du zu einer anderen App wechselst. [Sync einrichten](docs/sync.md#android-handy) erklärt den Weg.
 - Community-Plugins laufen auch auf dem Handy, außer sie brauchen ein Programm des Rechners. Die
