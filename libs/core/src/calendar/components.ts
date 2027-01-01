@@ -27,15 +27,34 @@ export function uidOf(event: ICAL.Component): string {
   return text('uid') || `${text('dtstart')} ${text('summary')}`;
 }
 
+/** Angaben, die viele Anbieter bei jedem Abruf neu setzen; über den Termin sagen sie nichts. */
+const VOLATILE_PROPERTIES = new Set(['dtstamp', 'created', 'last-modified', 'uid']);
+
 /**
- * Vergleichbarer Inhalt, unabhängig von der Reihenfolge. `DTSTAMP`, `CREATED` und `LAST-MODIFIED`
- * setzen viele Anbieter bei jedem Abruf neu; über den Termin sagen sie nichts.
+ * Vergleichbarer Inhalt, unabhängig von der Reihenfolge und von {@link VOLATILE_PROPERTIES}. Die
+ * Kennung selbst zählt nicht, wohl aber, welche Einträge sie verbindet: Ein verlegter Tag gehört
+ * weiter zu seiner Serie.
  */
 export function comparableContent(components: readonly ICAL.Component[]): string {
-  return components
-    .map((component) =>
-      component.toString().replace(/^(?:DTSTAMP|CREATED|LAST-MODIFIED)[^\r\n]*\r?\n/gm, ''),
-    )
-    .sort()
-    .join('\n');
+  const groups = new Map<string, string[]>();
+  for (const component of components) {
+    const uid = uidOf(component);
+    const group = groups.get(uid) ?? [];
+    group.push(contentOf(component));
+    groups.set(uid, group);
+  }
+  return JSON.stringify([...groups.values()].map((group) => JSON.stringify(group.sort())).sort());
+}
+
+function contentOf(component: ICAL.Component): string {
+  const properties = component
+    .getAllProperties()
+    .filter(({ name }) => !VOLATILE_PROPERTIES.has(name))
+    .map((property) => property.toICALString())
+    .sort();
+  return JSON.stringify([
+    component.name,
+    properties,
+    comparableContent(component.getAllSubcomponents()),
+  ]);
 }

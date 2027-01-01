@@ -68,4 +68,48 @@ describe('sameCalendar', () => {
     expect(sameCalendar(before, feed('20261202T000000Z'))).toBe(true);
     expect(sameCalendar(before, before.replace('Pilzkunde', 'Bodenkunde'))).toBe(false);
   });
+
+  const event = (uid: string, ...lines: string[]) =>
+    ['BEGIN:VEVENT', `UID:${uid}`, ...lines, 'END:VEVENT'].join('\r\n');
+  const calendar = (...events: string[]) =>
+    ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR', ''].join('\r\n');
+  const monday = ['DTSTART:20270104T180000Z', 'SUMMARY:Pilzkunde'];
+  const tuesday = ['DTSTART:20270105T180000Z', 'SUMMARY:Bodenkunde'];
+
+  it('übergeht Kennungen und Reihenfolge, die der Anbieter bei jedem Abruf neu vergibt', () => {
+    const before = calendar(event('a', ...monday), event('b', ...tuesday));
+    // Lange Kennungen bricht das Format auf mehrere Zeilen um.
+    const long = `${'c'.repeat(70)}\r\n ${'d'.repeat(70)}`;
+    expect(sameCalendar(before, calendar(event(long, ...monday), event('e', ...tuesday)))).toBe(
+      true,
+    );
+    expect(sameCalendar(before, calendar(event('f', ...tuesday), event('g', ...monday)))).toBe(
+      true,
+    );
+  });
+
+  it('erkennt neue, geänderte und gelöschte Termine trotz neuer Kennungen', () => {
+    const before = calendar(event('a', ...monday), event('b', ...tuesday));
+    for (const after of [
+      calendar(event('c', ...monday), event('d', ...tuesday), event('e', ...tuesday)),
+      calendar(event('c', ...monday), event('d', ...tuesday, 'LOCATION:Aula')),
+      calendar(event('c', ...monday)),
+    ]) {
+      expect(sameCalendar(before, after)).toBe(false);
+    }
+  });
+
+  it('achtet darauf, zu welcher Serie ein verlegter Tag gehört', () => {
+    const series = ['DTSTART:20270104T180000Z', 'RRULE:FREQ=WEEKLY;COUNT=3'];
+    const moved = ['RECURRENCE-ID:20270111T180000Z', 'DTSTART:20270112T180000Z'];
+    const withMoved = (a: string, b: string, owner: string) =>
+      calendar(
+        event(a, ...series, 'SUMMARY:Pilzkunde'),
+        event(b, ...series, 'SUMMARY:Bodenkunde'),
+        event(owner, ...moved),
+      );
+    const before = withMoved('a', 'b', 'a');
+    expect(sameCalendar(before, withMoved('c', 'd', 'c'))).toBe(true);
+    expect(sameCalendar(before, withMoved('a', 'b', 'b'))).toBe(false);
+  });
 });

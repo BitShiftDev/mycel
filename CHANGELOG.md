@@ -67,6 +67,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   Punkt am Rand der Karte abgeschnitten.
 - Ändert sich eine offene Zeichnung außerhalb von Mycel, etwa durch den Sync, entsteht keine unnötige
   Konfliktkopie mehr.
+- Abonnierte Kalender lösen keinen unnötigen Sync mehr aus, wenn der Anbieter seinen Terminen bei jedem
+  Abruf neue Kennungen gibt. Mycel schreibt die Datei nur noch, wenn sich an den Terminen etwas ändert.
 - Schaltest du ein Plugin ab, aktualisierst oder löschst du es, speichert Mycel vorher seine offenen
   Dateien. Bei Excalidraw gingen sonst die letzten Striche verloren.
 - Templater, Dataview, Tasks, Git und Advanced Tables sind von Hand geprüft. Die ersten vier laufen

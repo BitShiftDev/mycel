@@ -373,14 +373,15 @@ describe('Abonnierte Kalender', () => {
     await vi.waitFor(() => expect(app.texts(TITLES)).toEqual(['Bodenkunde']));
   });
 
-  it('schreibt nichts, wenn sich nur Zeitstempel ändern', async () => {
+  it('schreibt nichts, wenn sich nur Zeitstempel und Kennungen ändern', async () => {
     const app = await start({});
-    const feed = (stamp: string) => calendar(event('a', day(1), 'Gleich', `DTSTAMP:${stamp}`));
-    app.feeds.set(URL, feed('20260101T000000Z'));
+    const feed = (stamp: string, uid: string) =>
+      calendar(event(uid, day(1), 'Gleich', `DTSTAMP:${stamp}`));
+    app.feeds.set(URL, feed('20260101T000000Z', 'a'));
     await app.subscribe(LINK);
     await vi.waitFor(() => expect(app.paths()).toEqual(['Kalender/uni.example.ics']));
     const before = await app.read('Kalender/uni.example.ics');
-    app.feeds.set(URL, feed('20260102T000000Z'));
+    app.feeds.set(URL, feed('20260102T000000Z', 'b'));
     await vi.waitFor(() => expect(app.button('Jetzt aktualisieren')).toBeDefined());
     app.button('Jetzt aktualisieren').click();
     await vi.waitFor(() => expect(app.requests).toHaveLength(2));
