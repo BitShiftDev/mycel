@@ -6,25 +6,30 @@ import { expect, launchMycel, test } from './fixtures';
 
 type Recorded = typeof globalThis & { lookFrames: string[] };
 
+/** Hält ab jetzt jedes Aussehen fest, das in einem Bild zu sehen ist. */
+function recordLooks(): void {
+  const frames: string[] = ((globalThis as Recorded).lookFrames = []);
+  const record = () => {
+    if (document.body) {
+      const style = getComputedStyle(document.body);
+      const look = ['--background-secondary', '--mycel-nav-background']
+        .map((name) => style.getPropertyValue(name))
+        .join(' ');
+      if (frames.at(-1) !== look) frames.push(look);
+    }
+    requestAnimationFrame(record);
+  };
+  record();
+}
+
+const recordedLooks = (window: Page) => window.evaluate(() => (globalThis as Recorded).lookFrames);
+
 /** Lädt die Oberfläche neu und nennt jedes Aussehen, das bis zum offenen Vault zu sehen war. */
 async function looksWhileStarting(window: Page): Promise<string[]> {
-  await window.addInitScript(() => {
-    const frames: string[] = ((globalThis as Recorded).lookFrames = []);
-    const record = () => {
-      if (document.body) {
-        const style = getComputedStyle(document.body);
-        const look = ['--background-secondary', '--mycel-nav-background']
-          .map((name) => style.getPropertyValue(name))
-          .join(' ');
-        if (frames.at(-1) !== look) frames.push(look);
-      }
-      requestAnimationFrame(record);
-    };
-    record();
-  });
+  await window.addInitScript(recordLooks);
   await window.reload();
   await expect(window.locator('.mod-left-split [data-path="Start.md"]')).toBeVisible();
-  return window.evaluate(() => (globalThis as Recorded).lookFrames);
+  return recordedLooks(window);
 }
 
 /** Das Standard-Theme darf beim Start nicht aufblitzen, bevor der Vault mit seinem Theme offen ist. */
@@ -78,5 +83,87 @@ test('Mycel startet gleich im Theme des letzten Vaults', async () => {
   } finally {
     await rm(vault, { recursive: true, force: true });
     await rm(profile, { recursive: true, force: true });
+  }
+});
+
+/** Ein Profil, dessen Liste diese Vaults nennt; der erste geht beim Start auf. */
+async function writeRecent(profile: string, vaults: readonly string[]): Promise<void> {
+  await writeFile(
+    path.join(profile, 'vaults.json'),
+    JSON.stringify({
+      version: 1,
+      vaults: vaults.map((vault, at) => ({
+        path: vault,
+        name: path.basename(vault),
+        openedAt: vaults.length - at,
+      })),
+    }),
+  );
+}
+
+test('beim Wechsel zwischen zwei Vaults blitzt das Standard-Theme nicht auf', async () => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-look-switch-'));
+  const profile = path.join(folder, 'profil');
+  const vaults = ['heide', 'meer'].map((name) => path.join(folder, name));
+  try {
+    await mkdir(profile);
+    for (const vault of vaults) {
+      await mkdir(path.join(vault, '.mycel'), { recursive: true });
+      await writeFile(
+        path.join(vault, '.mycel', 'appearance.json'),
+        JSON.stringify({
+          mycelDesign: 'mycel',
+          theme: 'obsidian',
+          mycelColorTheme: `mycel:${path.basename(vault)}`,
+        }),
+      );
+      await writeFile(path.join(vault, 'Start.md'), '# Start');
+    }
+    await writeRecent(profile, vaults);
+
+    const app = await launchMycel(profile);
+    const window = await app.firstWindow();
+    const switcher = window.locator('.workspace-drawer-vault-switcher');
+    await expect(switcher).toContainText('heide');
+    await window.evaluate(recordLooks);
+    await switcher.click();
+    await window.locator('.menu .menu-item', { hasText: 'meer' }).click();
+    await expect(switcher).toContainText('meer');
+    expect(await recordedLooks(window)).toEqual(['#190f16 #1a0d15', '#0a121b #0a1520']);
+    await app.close();
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+/** So große Themes passen nicht in den Speicher; gemerkt sind dann nur ihre Variablen. */
+test('Mycel startet auch in einem sehr großen Theme ohne die eingebauten Farben', async () => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'mycel-e2e-look-large-'));
+  const [profile, vault] = [path.join(folder, 'profil'), path.join(folder, 'vault')];
+  try {
+    const theme = path.join(vault, '.obsidian', 'themes', 'Riesig');
+    await mkdir(profile);
+    await mkdir(theme, { recursive: true });
+    await writeFile(path.join(theme, 'manifest.json'), JSON.stringify({ name: 'Riesig' }));
+    await writeFile(
+      path.join(theme, 'theme.css'),
+      `:root { --riesig: 64, 20, 90; }
+      .theme-dark { --background-secondary: rgb(var(--riesig)); }
+      @font-face { font-family: Riesig; src: url(data:font/woff2;base64,${'A'.repeat(1_200_000)}); }`,
+    );
+    await writeFile(
+      path.join(vault, '.obsidian', 'appearance.json'),
+      JSON.stringify({ theme: 'obsidian', cssTheme: 'Riesig' }),
+    );
+    await writeFile(path.join(vault, 'Start.md'), '# Start');
+    await writeRecent(profile, [vault]);
+
+    const app = await launchMycel(profile);
+    const window = await app.firstWindow();
+    await expect(window.locator('.mod-left-split [data-path="Start.md"]')).toBeVisible();
+    expect(await looksWhileStarting(window)).toEqual(['rgb(64, 20, 90) ']);
+    await app.close();
+  } finally {
+    await rm(folder, { recursive: true, force: true });
   }
 });

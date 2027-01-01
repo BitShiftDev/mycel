@@ -7,6 +7,7 @@ import {
   DARK_ACCENT_CLASS,
   DESIGN_CLASS,
   dropRememberedLook,
+  keepLook,
 } from './appearance';
 import { LOOK_STORAGE_KEY, type RememberedLook } from './remembered-look';
 
@@ -333,5 +334,35 @@ describe('Appearance', () => {
     expect(document.body.className).toBe(`theme-light ${DESIGN_CLASS}`);
     expect(document.body.style.getPropertyValue('--accent-h')).toBe('');
     expect(localStorage.getItem(LOOK_STORAGE_KEY)).toBeNull();
+  });
+
+  it('behält beim Wechsel das Aussehen des alten Vaults, bis das des neuen steht', async () => {
+    const { appearance } = await started({
+      '.obsidian/appearance.json': JSON.stringify({
+        theme: 'obsidian',
+        cssTheme: 'Mond',
+        enabledCssSnippets: ['a'],
+        accentColor: '#1d3a8a',
+      }),
+    });
+    const kept = () => document.head.querySelector('style[data-mycel-look]')?.textContent;
+    const { className } = document.body;
+    const accent = document.body.style.getPropertyValue('--accent-h');
+    expect(accent).not.toBe('');
+
+    keepLook(document);
+    appearance.dispose();
+    applyDefaultAppearance(document, false);
+    expect(ownStyles()).toEqual([]);
+    expect(kept()).toBe('.theme-dark { --mond: 1; }\n.a {}');
+    expect(document.body.className).toBe(className);
+    expect(document.body.style.getPropertyValue('--accent-h')).toBe(accent);
+
+    current = (
+      await started({ '.obsidian/appearance.json': JSON.stringify({ theme: 'moonstone' }) })
+    ).appearance;
+    expect(kept()).toBeUndefined();
+    expect(document.body.className).toBe('theme-light');
+    expect(document.body.style.getPropertyValue('--accent-h')).toBe('');
   });
 });

@@ -104,6 +104,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   davon mehr verloren.
 - Beim Start erscheint Mycel gleich in deinem Theme und Farbschema. Bisher blitzte vorher ein weißes
   Fenster und dann das grüne Standard-Theme auf.
+- Wechselst du den Vault, bleibt das alte Theme stehen, bis das neue geladen ist. Bisher war
+  dazwischen kurz das Standard-Theme zu sehen.
 - 31 weitere Symbole sind ergänzt, und Dialoge und Einstellungen von Plugins behalten ihre eigenen
   Knöpfe, Schalter und Auswahlkästchen.
 

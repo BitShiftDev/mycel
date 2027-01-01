@@ -2,7 +2,9 @@ import { parseProfileId, t, useProfile } from '@mycel/i18n';
 import { computed, DOCUMENT, EnvironmentInjector, inject, Service, signal } from '@angular/core';
 import {
   DisposableGroup,
+  dropRememberedLook,
   IconRegistry,
+  keepLook,
   showNotice,
   Workbench,
   Workspace,
@@ -196,6 +198,7 @@ export class VaultSession {
       await this.switchTo(bridge, target, shell, mode === 'create' ? { profile } : null);
     } catch (error) {
       this.error.set(t('app.vaultOpenFailed', { reason: messageOf(error) }));
+      if (!this.current()) dropRememberedLook(this.document);
     } finally {
       this.opening.set(false);
       this.openingPath.set(null);
@@ -225,6 +228,8 @@ export class VaultSession {
       this.error.set(t('session.vaultStaysOpen', { problem: unsaved }));
       return;
     }
+    // Sonst stünde die Oberfläche bis zum nächsten Vault kurz im Standard-Theme da.
+    keepLook(this.document);
     await this.disposeCurrent();
     let next: OpenVault;
     try {
