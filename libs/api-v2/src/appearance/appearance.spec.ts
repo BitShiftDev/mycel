@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { MemoryVaultAdapter, VaultConfig } from '@mycel/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Appearance, applyDefaultAppearance, DARK_ACCENT_CLASS, DESIGN_CLASS } from './appearance';
+import {
+  Appearance,
+  applyDefaultAppearance,
+  DARK_ACCENT_CLASS,
+  DESIGN_CLASS,
+  dropRememberedLook,
+} from './appearance';
+import { LOOK_STORAGE_KEY, type RememberedLook } from './remembered-look';
 
 const VAULT = {
   '.obsidian/themes/Mond/theme.css': '.theme-dark { --mond: 1; }',
@@ -36,6 +43,7 @@ afterEach(() => {
   document.head.replaceChildren();
   document.body.className = '';
   document.body.removeAttribute('style');
+  localStorage.clear();
 });
 
 describe('Appearance', () => {
@@ -243,5 +251,87 @@ describe('Appearance', () => {
     expect(ownStyles()).toEqual([]);
     expect(document.body.style.getPropertyValue('--accent-h')).toBe('');
     expect(document.body.style.getPropertyValue('--font-text-size')).toBe('');
+  });
+
+  it('merkt sich das Aussehen für den nächsten Start, auch über das Schließen hinaus', async () => {
+    const { appearance } = await started({
+      '.obsidian/appearance.json': JSON.stringify({
+        theme: 'system',
+        cssTheme: 'Mond',
+        enabledCssSnippets: ['a'],
+        accentColor: '#1d3a8a',
+      }),
+    });
+    current = appearance;
+    const look = () => JSON.parse(localStorage.getItem(LOOK_STORAGE_KEY)!) as RememberedLook;
+    expect(look()).toMatchObject({
+      mode: 'system',
+      light: ['theme-light', DARK_ACCENT_CLASS],
+      dark: ['theme-dark', DARK_ACCENT_CLASS],
+      css: '.theme-dark { --mond: 1; }\n.a {}',
+    });
+    expect(look().properties['--accent-h']).toBe(
+      document.body.style.getPropertyValue('--accent-h'),
+    );
+
+    await appearance.setDesign('mycel');
+    await appearance.setColorTheme('mycel:heide');
+    await appearance.setMode('dark');
+    await appearance.whenIdle();
+    appearance.dispose();
+    expect(look()).toMatchObject({ mode: 'dark', dark: ['theme-dark', DESIGN_CLASS] });
+    expect(look().css).toContain('#55213a');
+  });
+
+  it('lässt das gemerkte Aussehen stehen, bis das des Vaults vollständig ist', async () => {
+    const remembered = document.createElement('style');
+    remembered.setAttribute('data-mycel-look', '');
+    document.head.append(remembered);
+    document.body.className = 'theme-dark';
+
+    applyDefaultAppearance(document, false);
+    expect(document.body.className).toBe('theme-dark');
+
+    const adapter = new MemoryVaultAdapter({
+      ...VAULT,
+      '.obsidian/appearance.json': JSON.stringify({ cssTheme: 'Mond' }),
+    });
+    const config = new VaultConfig(adapter);
+    await config.load();
+    let finishReading: (css: string) => void = () => undefined;
+    const css = new Promise<string>((resolve) => (finishReading = resolve));
+    const readFile = adapter.read.bind(adapter);
+    const read = vi
+      .spyOn(adapter, 'read')
+      .mockImplementation((path) => (path.endsWith('.css') ? css : readFile(path)));
+    current = new Appearance({ document, adapter, config });
+    const starting = current.start();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith('.obsidian/themes/Mond/theme.css'));
+    // Bis das CSS gelesen ist, ändern sich auch die Klassen nicht.
+    expect(document.body.className).toBe('theme-dark');
+    expect(remembered.isConnected).toBe(true);
+
+    finishReading('.theme-dark { --mond: 1; }');
+    await starting;
+    expect(document.body.className).toBe('theme-light');
+    expect(remembered.isConnected).toBe(false);
+    expect(ownStyles()).toEqual([
+      { kind: 'theme', name: 'Mond', css: '.theme-dark { --mond: 1; }' },
+    ]);
+  });
+
+  it('vergisst das gemerkte Aussehen, wenn beim Start kein Vault aufgeht', () => {
+    const remembered = document.createElement('style');
+    remembered.setAttribute('data-mycel-look', '');
+    document.head.append(remembered);
+    document.body.className = `theme-dark ${DARK_ACCENT_CLASS}`;
+    document.body.style.setProperty('--accent-h', '12');
+    localStorage.setItem(LOOK_STORAGE_KEY, '{}');
+
+    dropRememberedLook(document);
+    expect(remembered.isConnected).toBe(false);
+    expect(document.body.className).toBe(`theme-light ${DESIGN_CLASS}`);
+    expect(document.body.style.getPropertyValue('--accent-h')).toBe('');
+    expect(localStorage.getItem(LOOK_STORAGE_KEY)).toBeNull();
   });
 });

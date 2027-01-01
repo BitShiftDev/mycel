@@ -68,6 +68,7 @@ import {
   registerWindowChromeIpc,
   TitleBarTheme,
 } from './window-chrome';
+import { WindowColorsFile } from './window-colors-file';
 
 /** Gesetzt von `npm run dev`; dann lädt das Fenster den Angular-Dev-Server statt des Builds. */
 const devServerUrl = process.env['MYCEL_DEV_SERVER_URL'];
@@ -102,6 +103,18 @@ function windowChrome() {
 function fallbackTheme(): TitleBarTheme {
   const mode = nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
   return new TitleBarTheme(FALLBACK_TITLE_BAR_COLORS[mode], () => BrowserWindow.getAllWindows());
+}
+
+/** Beginnt mit den Farben vom letzten Mal und merkt sich neue. */
+async function rememberedTheme(): Promise<TitleBarTheme> {
+  const file = new WindowColorsFile(path.join(app.getPath('userData'), 'window-colors.json'));
+  const remembered = await file.load();
+  return new TitleBarTheme(
+    remembered ?? fallbackTheme().colors,
+    () => BrowserWindow.getAllWindows(),
+    process.platform,
+    (colors) => void file.save(colors),
+  );
 }
 
 /**
@@ -559,7 +572,7 @@ function start(): void {
     Menu.setApplicationMenu(
       template ? Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]) : null,
     );
-    titleBar = fallbackTheme();
+    titleBar = await rememberedTheme();
     registerWindowChromeIpc({ ipcMain, theme: titleBar });
     // `getResourcePath` der Plugins und Medien der Leseansicht, nur aus offenen Vaults.
     protocol.handle(

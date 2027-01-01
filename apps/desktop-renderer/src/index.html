@@ -6,6 +6,41 @@
     <!-- Relativ, damit der Build auch per file:// aus Electron lädt. -->
     <base href="./" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      Zeigt schon im ersten Bild das Aussehen des letzten Vaults, sonst das Farbschema des Systems.
+      Bis die App geladen und der Vault offen ist, stünde hier sonst das helle Standard-Theme.
+      Gespeichert von `rememberLook` (libs/api-v2/src/appearance/remembered-look.ts).
+
+      Im `<head>`, weil ein Skript im `<body>` erst nach den Stylesheets liefe, und dazwischen kann
+      schon ein Bild entstehen. Der Beobachter meldet sich noch vor dem ersten Bild mit `<body>`.
+    -->
+    <script>
+      new MutationObserver((_, observer) => {
+        const { body, head } = document;
+        if (!body) return;
+        observer.disconnect();
+        const isSystemDark = matchMedia('(prefers-color-scheme: dark)').matches;
+        try {
+          const look = JSON.parse(localStorage.getItem('mycel.look'));
+          if (look) {
+            const isDark = look.mode === 'system' ? isSystemDark : look.mode === 'dark';
+            const classes = look[isDark ? 'dark' : 'light'].join(' ');
+            const style = document.createElement('style');
+            style.setAttribute('data-mycel-look', '');
+            style.textContent = look.css;
+            for (const [name, value] of Object.entries(look.properties)) {
+              body.style.setProperty(name, value);
+            }
+            body.className = classes;
+            head.append(style);
+            return;
+          }
+        } catch (error) {
+          console.warn('mycel.look:', error);
+        }
+        if (isSystemDark) body.classList.replace('theme-light', 'theme-dark');
+      }).observe(document.documentElement, { childList: true });
+    </script>
   </head>
   <!-- Ohne Vault gilt die neue Oberfläche; `Appearance` stellt um, sobald einer offen ist. -->
   <body class="theme-light mycel-design">

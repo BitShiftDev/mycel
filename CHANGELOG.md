@@ -102,6 +102,8 @@ Alle nennenswerten Änderungen an Mycel stehen hier, die neueste Version zuerst.
   vorkam.
 - Änderst du mehrere Einstellungen schnell nacheinander, etwa Farben eines Farbthemes, geht keine
   davon mehr verloren.
+- Beim Start erscheint Mycel gleich in deinem Theme und Farbschema. Bisher blitzte vorher ein weißes
+  Fenster und dann das grüne Standard-Theme auf.
 - 31 weitere Symbole sind ergänzt, und Dialoge und Einstellungen von Plugins behalten ihre eigenen
   Knöpfe, Schalter und Auswahlkästchen.
 
