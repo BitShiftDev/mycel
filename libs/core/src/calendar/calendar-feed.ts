@@ -45,7 +45,7 @@ export function feedText(text: string, url: string): string {
   return removed ? `${calendars.map((each) => each.toString()).join('\r\n')}\r\n` : text;
 }
 
-/** Ob beide Dateien dasselbe sagen; Zeitstempel des Abrufs zählen nicht. */
+/** Ob beide Dateien dasselbe sagen; Zeitstempel, Kennungen und Reihenfolge zählen nicht. */
 export function sameCalendar(a: string, b: string): boolean {
   const content = (text: string) => comparableContent(readComponents(text));
   return a === b || content(a) === content(b);
