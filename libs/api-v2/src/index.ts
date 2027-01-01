@@ -343,6 +343,7 @@ export {
   Appearance,
   APPEARANCE_STYLE_ATTRIBUTE,
   applyDefaultAppearance,
+  dropRememberedLook,
   DESIGN_CLASS,
   type AppearanceOptions,
   type FontKind,

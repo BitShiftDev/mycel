@@ -117,6 +117,7 @@ export class App {
     try {
       await this.session.openLast(this.shell());
     } finally {
+      if (!this.session.info()) this.chrome.useDefaultLook();
       this.starting.set(false);
       // Erst nach dem Öffnen: Der Hinweis soll nicht über einer halb aufgebauten Oberfläche stehen.
       void this.updates.checkOnStart();

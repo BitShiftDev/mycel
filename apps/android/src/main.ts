@@ -72,17 +72,6 @@ function applyFontScale(scale: unknown): void {
   document.documentElement.style.setProperty('--mycel-system-text-scale', String(scale || 1));
 }
 
-// Die Seite kommt hell an, und bis Angular das Farbschema setzt, blitzte sie im Dunkeln weiß auf.
-document.addEventListener(
-  'readystatechange',
-  () => {
-    if (matchMedia('(prefers-color-scheme: dark)').matches) {
-      document.body.classList.replace('theme-light', 'theme-dark');
-    }
-  },
-  { once: true },
-);
-
 // Webadressen gehören in den Browser: Die WebView hat nur dieses eine Fenster.
 window.open = (url) => {
   if (/^(?:https?|mailto|tel):/i.test(String(url))) void native.call('openUrl', String(url));

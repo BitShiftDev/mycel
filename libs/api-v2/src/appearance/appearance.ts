@@ -22,6 +22,12 @@ import { type Disposable, toDisposable } from '../lifecycle/disposable';
 import { hexToHsl, hslToHex, needsLightText } from './accent-color';
 import { PRESET_THEMES } from './preset-themes';
 import { colorThemeCss, hasLightNavigation } from './color-theme-css';
+import {
+  forgetLook,
+  releaseRememberedLook,
+  rememberLook,
+  showsRememberedLook,
+} from './remembered-look';
 
 /** Schriftfamilien, die der Nutzer überschreiben kann. */
 export type FontKind = 'interface' | 'text' | 'monospace';
@@ -42,6 +48,15 @@ export const DARK_ACCENT_CLASS = 'mycel-accent-dark';
 /** Am `body`, wenn ein eigenes Farbtheme die sonst dunkle Navigation hell färbt. */
 export const LIGHT_NAV_CLASS = 'mycel-nav-light';
 
+/** Variablen, die die Darstellung am `body` setzt. */
+const BODY_PROPERTIES = [
+  '--accent-h',
+  '--accent-s',
+  '--accent-l',
+  '--font-text-size',
+  ...Object.keys(FONT_SETTING).map((kind) => `--font-${kind}-override`),
+];
+
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 /** Die Darstellung, die gerade über ein Dokument bestimmt; ohne offenen Vault keine. */
@@ -49,14 +64,25 @@ const owners = new WeakMap<Document, Appearance>();
 
 /**
  * Darstellung ohne Vault: die neue Oberfläche im Farbschema des Systems. Lässt die Darstellung eines
- * Vaults in Ruhe, denn beim Öffnen gilt sie schon, während die Startseite noch steht.
+ * Vaults in Ruhe, denn beim Öffnen gilt sie schon, während die Startseite noch steht. Dasselbe gilt
+ * beim Start für das gemerkte Aussehen des letzten Vaults, der gleich aufgeht.
  */
 export function applyDefaultAppearance(document: Document, dark: boolean): void {
-  if (owners.has(document)) return;
+  if (owners.has(document) || showsRememberedLook(document)) return;
   const { classList } = document.body;
   classList.toggle('theme-dark', dark);
   classList.toggle('theme-light', !dark);
   classList.add(DESIGN_CLASS);
+}
+
+/** Beim Start ging kein Vault auf: Das gemerkte Aussehen weicht dem ohne Vault. */
+export function dropRememberedLook(document: Document): void {
+  forgetLook(document);
+  if (owners.has(document)) return;
+  const { body, defaultView } = document;
+  for (const name of BODY_PROPERTIES) body.style.removeProperty(name);
+  body.classList.remove(DARK_ACCENT_CLASS, LIGHT_NAV_CLASS);
+  applyDefaultAppearance(document, defaultView?.matchMedia?.(DARK_QUERY).matches ?? false);
 }
 
 export interface AppearanceOptions {
@@ -184,7 +210,8 @@ export class Appearance {
     this.darkQuery?.addEventListener('change', this.onSystemChange);
     this.unsubscribeConfig = this.config.on(() => this.onConfigChange());
     this.themeEl = this.createStyle('theme');
-    this.applySync(false);
+    // Klassen und CSS wechseln zusammen, wenn alles gelesen ist (`loadCss`). Die Klassen vorab zu
+    // setzen, zeigte kurz die eingebauten Farben statt der des Themes.
     await this.reload();
   }
 
@@ -375,15 +402,7 @@ export class Appearance {
     classList.remove(DARK_ACCENT_CLASS, LIGHT_NAV_CLASS);
     this.previewedMode = null;
     this.draft = null;
-    for (const name of [
-      '--accent-h',
-      '--accent-s',
-      '--accent-l',
-      '--font-text-size',
-      ...(['interface', 'text', 'monospace'] as const).map((kind) => `--font-${kind}-override`),
-    ]) {
-      style.removeProperty(name);
-    }
+    for (const name of BODY_PROPERTIES) style.removeProperty(name);
   }
 
   private onConfigChange(): void {
@@ -450,7 +469,37 @@ export class Appearance {
     if (!this.started) return;
     this.renderStyles(active);
     this.applySync(false);
+    releaseRememberedLook(this.document);
+    this.remember();
     this.cssChange.emit();
+  }
+
+  /** Merkt sich das Aussehen, damit der nächste Start gleich darin beginnt. */
+  private remember(): void {
+    const { style } = this.document.body;
+    const classes = (scheme: 'light' | 'dark') => [
+      `theme-${scheme}`,
+      ...(this.usesNewDesign ? [DESIGN_CLASS] : []),
+      ...(needsLightText(this.ownAccent) ? [DARK_ACCENT_CLASS] : []),
+      ...(hasLightNavigation(this.colorTheme?.[scheme] ?? {}) ? [LIGHT_NAV_CLASS] : []),
+    ];
+    rememberLook(this.document, {
+      mode: this.settings.mode,
+      light: classes('light'),
+      dark: classes('dark'),
+      properties: Object.fromEntries(
+        BODY_PROPERTIES.map((name) => [name, style.getPropertyValue(name)]),
+      ),
+      css: this.ownStyles()
+        .map((el) => el.textContent)
+        .join('\n'),
+    });
+  }
+
+  /** Die eigenen `<style>`-Elemente in ihrer Reihenfolge. */
+  private ownStyles(): HTMLStyleElement[] {
+    const snippets = this.snippetList.flatMap((name) => this.snippetEls.get(name) ?? []);
+    return this.themeEl ? [this.themeEl, ...snippets] : snippets;
   }
 
   private async readCss(path: string): Promise<string> {
@@ -491,8 +540,7 @@ export class Appearance {
     // Was Plugins seit dem Start angehängt haben, kommt vor das Theme.
     const { head } = this.document;
     if (head.lastElementChild !== previous) {
-      const own = [themeEl, ...ordered.map((name) => this.snippetEls.get(name)!)];
-      head.append(...own);
+      head.append(...this.ownStyles());
     }
   }
 

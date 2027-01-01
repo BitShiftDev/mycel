@@ -1,4 +1,5 @@
 import { DOCUMENT, effect, inject, Service, signal } from '@angular/core';
+import { dropRememberedLook } from '@mycel/api-v2';
 import { WINDOW_CHANNELS, type TitleBarColors } from '@mycel/core';
 import { VAULT_BRIDGE } from '../session/vault-bridge';
 import { VaultSession } from '../session/vault-session';
@@ -53,6 +54,12 @@ export class WindowChrome {
       this.followOverlay(window);
     }
     this.reportColorsOnThemeChange();
+  }
+
+  /** Beim Start ging kein Vault auf: Fenster und Startseite zeigen das Aussehen ohne Vault. */
+  useDefaultLook(): void {
+    dropRememberedLook(this.document);
+    this.reportColors();
   }
 
   /** Unter Windows und Linux nennt Chromium die Lage der Fensterknöpfe selbst. */

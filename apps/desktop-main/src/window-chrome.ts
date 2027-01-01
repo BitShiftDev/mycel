@@ -6,17 +6,20 @@ import {
 } from '@mycel/core';
 
 /**
- * Farben der Fensterknöpfe, bis der Renderer die des Themes meldet. Sie entsprechen
- * `--background-secondary` und `--text-muted` der Standardpalette (`palette.css`, hell und dunkel), damit beim
- * Start nichts aufblitzt. Das Theme ist maßgeblich; diese Werte gelten nur für den ersten Frame.
+ * Farben des Fensters und seiner Knöpfe beim ersten Start, bis der Renderer die des Themes meldet;
+ * danach beginnt Mycel mit den zuletzt gemeldeten (`WindowColorsFile`). Sie entsprechen
+ * `--background-secondary` und `--text-muted` der neuen Oberfläche (`waldboden.css`, hell und
+ * dunkel), in der die Startseite ohne Vault steht.
  */
 export const FALLBACK_TITLE_BAR_COLORS: Readonly<Record<'light' | 'dark', TitleBarColors>> = {
-  light: { color: '#f1efe9', symbolColor: '#5f5a4f' },
-  dark: { color: '#242320', symbolColor: '#a39d90' },
+  light: { color: '#f0f5ee', symbolColor: '#57675d' },
+  dark: { color: '#111713', symbolColor: '#a3b2a7' },
 };
 
 /** Rahmenoptionen eines Fensters; ein Ausschnitt von Electrons `BrowserWindowConstructorOptions`. */
 export interface ChromeWindowOptions {
+  /** Fläche des Fensters, bis die Seite ihr erstes Bild hat; ohne sie ist es so lange weiß. */
+  backgroundColor: string;
   titleBarStyle: 'hidden';
   titleBarOverlay?: { color: string; symbolColor: string; height: number };
   trafficLightPosition?: { x: number; y: number };
@@ -33,12 +36,14 @@ export function chromeWindowOptions(
 ): ChromeWindowOptions {
   if (platform === 'darwin') {
     return {
+      backgroundColor: colors.color,
       titleBarStyle: 'hidden',
       // Mittig in der 36 px hohen Leiste: Die Knöpfe sind 12 px hoch.
       trafficLightPosition: { x: 14, y: Math.round((TITLE_BAR_HEIGHT - 12) / 2) },
     };
   }
   return {
+    backgroundColor: colors.color,
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...colors, height: TITLE_BAR_HEIGHT },
   };
@@ -66,6 +71,8 @@ export class TitleBarTheme {
     initial: TitleBarColors,
     private readonly windows: () => readonly OverlayWindow[],
     private readonly platform: NodeJS.Platform = process.platform,
+    /** Bekommt jede geänderte Farbe, damit der nächste Start mit ihr beginnt. */
+    private readonly remember: (colors: TitleBarColors) => void = () => undefined,
   ) {
     this.current = initial;
   }
@@ -76,7 +83,9 @@ export class TitleBarTheme {
 
   /** Übernimmt neue Farben und setzt sie auf alle offenen Fenster. */
   set(colors: TitleBarColors): void {
+    const { color, symbolColor } = this.current;
     this.current = colors;
+    if (colors.color !== color || colors.symbolColor !== symbolColor) this.remember(colors);
     // macOS kennt keine Überlagerung; `setTitleBarOverlay` gibt es dort nicht.
     if (this.platform === 'darwin') return;
     for (const window of this.windows()) this.apply(window);
