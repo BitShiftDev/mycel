@@ -344,6 +344,7 @@ export {
   APPEARANCE_STYLE_ATTRIBUTE,
   applyDefaultAppearance,
   dropRememberedLook,
+  keepLook,
   DESIGN_CLASS,
   type AppearanceOptions,
   type FontKind,

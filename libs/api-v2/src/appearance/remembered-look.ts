@@ -4,14 +4,18 @@
  */
 export const LOOK_STORAGE_KEY = 'mycel.look';
 
-/** Am `<style>`, mit dem `index.html` das gemerkte Aussehen zeigt, bis der Vault offen ist. */
-const LOOK_STYLE_SELECTOR = 'style[data-mycel-look]';
+/** Am `<style>`, das ein Aussehen zeigt, bis der Vault offen ist; `index.html` setzt es beim Start. */
+const LOOK_STYLE_ATTRIBUTE = 'data-mycel-look';
+const LOOK_STYLE_SELECTOR = `style[${LOOK_STYLE_ATTRIBUTE}]`;
 
 /**
  * Längstes CSS, das sich Mycel merkt. `localStorage` fasst rund fünf Millionen Zeichen, und die teilt
- * es sich mit den Plugins; Themes mit eingebetteten Schriften können so groß werden.
+ * es sich mit den Plugins; Themes mit eingebetteten Schriften können so groß werden. Von ihnen
+ * merkt sich Mycel nur die Variablen ({@link resolvedVariables}).
  */
 const MAX_CSS_LENGTH = 1_000_000;
+/** Längere Werte sind eingebettete Bilder, keine Farben. */
+const MAX_VALUE_LENGTH = 500;
 
 /** Das Aussehen eines Vaults, so weit es ohne dessen Dateien zu zeigen ist. */
 export interface RememberedLook {
@@ -26,9 +30,24 @@ export interface RememberedLook {
   readonly css: string;
 }
 
+/**
+ * Die Variablen des `body` mit ihren geltenden Werten. Die Oberfläche färbt nur über sie, deshalb
+ * reichen sie bis zum offenen Vault. Sie gelten nur für das Farbschema, das gerade zu sehen ist.
+ */
+function resolvedVariables({ body }: Document): string {
+  const scheme = body.classList.contains('theme-dark') ? 'dark' : 'light';
+  let css = '';
+  // jsdom kennt `computedStyleMap` nicht.
+  for (const [name, [value]] of body.computedStyleMap?.() ?? []) {
+    const text = name.startsWith('--') ? String(value) : '';
+    if (text && text.length <= MAX_VALUE_LENGTH) css += `${name}: ${text};\n`;
+  }
+  return `body.theme-${scheme} {\n${css}}`;
+}
+
 /** Merkt sich das Aussehen für den nächsten Start. */
 export function rememberLook(document: Document, look: RememberedLook): void {
-  const css = look.css.length > MAX_CSS_LENGTH ? '' : look.css;
+  const css = look.css.length > MAX_CSS_LENGTH ? resolvedVariables(document) : look.css;
   const json = JSON.stringify({ ...look, css });
   try {
     const storage = document.defaultView?.localStorage;
@@ -41,7 +60,16 @@ export function rememberLook(document: Document, look: RememberedLook): void {
   }
 }
 
-/** Ob gerade das gemerkte Aussehen gilt, weil noch kein Vault offen ist. */
+/** Zeigt `css` weiter, während ein Vault den anderen ablöst. */
+export function showLook(document: Document, css: string): void {
+  releaseRememberedLook(document);
+  const el = document.createElement('style');
+  el.setAttribute(LOOK_STYLE_ATTRIBUTE, '');
+  el.textContent = css;
+  document.head.append(el);
+}
+
+/** Ob gerade ein gemerktes Aussehen gilt, weil noch kein Vault offen ist. */
 export function showsRememberedLook(document: Document): boolean {
   return document.head.querySelector(LOOK_STYLE_SELECTOR) !== null;
 }

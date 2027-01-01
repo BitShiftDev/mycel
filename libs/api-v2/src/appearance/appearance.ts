@@ -26,6 +26,7 @@ import {
   forgetLook,
   releaseRememberedLook,
   rememberLook,
+  showLook,
   showsRememberedLook,
 } from './remembered-look';
 
@@ -59,13 +60,19 @@ const BODY_PROPERTIES = [
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
+/** Nimmt heraus, was die Darstellung ohne Vault nicht selbst setzt. */
+function clearBody({ classList, style }: HTMLElement): void {
+  classList.remove(DARK_ACCENT_CLASS, LIGHT_NAV_CLASS);
+  for (const name of BODY_PROPERTIES) style.removeProperty(name);
+}
+
 /** Die Darstellung, die gerade über ein Dokument bestimmt; ohne offenen Vault keine. */
 const owners = new WeakMap<Document, Appearance>();
 
 /**
  * Darstellung ohne Vault: die neue Oberfläche im Farbschema des Systems. Lässt die Darstellung eines
  * Vaults in Ruhe, denn beim Öffnen gilt sie schon, während die Startseite noch steht. Dasselbe gilt
- * beim Start für das gemerkte Aussehen des letzten Vaults, der gleich aufgeht.
+ * für das Aussehen des letzten Vaults beim Start und das des alten beim Wechsel.
  */
 export function applyDefaultAppearance(document: Document, dark: boolean): void {
   if (owners.has(document) || showsRememberedLook(document)) return;
@@ -75,14 +82,21 @@ export function applyDefaultAppearance(document: Document, dark: boolean): void 
   classList.add(DESIGN_CLASS);
 }
 
-/** Beim Start ging kein Vault auf: Das gemerkte Aussehen weicht dem ohne Vault. */
+/**
+ * Lässt das Aussehen des offenen Vaults stehen, wenn er gleich schließt, bis der nächste seines
+ * gesetzt hat. Geht danach keiner auf, räumt {@link dropRememberedLook} auf.
+ */
+export function keepLook(document: Document): void {
+  const owner = owners.get(document);
+  if (owner) showLook(document, owner.css);
+}
+
+/** Es ging kein Vault auf: Das gemerkte Aussehen weicht dem ohne Vault. */
 export function dropRememberedLook(document: Document): void {
   forgetLook(document);
   if (owners.has(document)) return;
-  const { body, defaultView } = document;
-  for (const name of BODY_PROPERTIES) body.style.removeProperty(name);
-  body.classList.remove(DARK_ACCENT_CLASS, LIGHT_NAV_CLASS);
-  applyDefaultAppearance(document, defaultView?.matchMedia?.(DARK_QUERY).matches ?? false);
+  clearBody(document.body);
+  applyDefaultAppearance(document, document.defaultView?.matchMedia?.(DARK_QUERY).matches ?? false);
 }
 
 export interface AppearanceOptions {
@@ -386,7 +400,7 @@ export class Appearance {
     return toDisposable(this.cssChange.on(listener));
   }
 
-  /** Nimmt Theme, Snippets und gesetzte Variablen wieder heraus. */
+  /** Nimmt Theme, Snippets und gesetzte Variablen wieder heraus; die bleiben nach {@link keepLook}. */
   dispose(): void {
     if (!this.started) return;
     this.started = false;
@@ -398,11 +412,9 @@ export class Appearance {
     this.themeEl = null;
     for (const el of this.snippetEls.values()) el.remove();
     this.snippetEls.clear();
-    const { style, classList } = this.document.body;
-    classList.remove(DARK_ACCENT_CLASS, LIGHT_NAV_CLASS);
     this.previewedMode = null;
     this.draft = null;
-    for (const name of BODY_PROPERTIES) style.removeProperty(name);
+    if (!showsRememberedLook(this.document)) clearBody(this.document.body);
   }
 
   private onConfigChange(): void {
@@ -490,10 +502,15 @@ export class Appearance {
       properties: Object.fromEntries(
         BODY_PROPERTIES.map((name) => [name, style.getPropertyValue(name)]),
       ),
-      css: this.ownStyles()
-        .map((el) => el.textContent)
-        .join('\n'),
+      css: this.css,
     });
+  }
+
+  /** Das geltende CSS: Theme oder Farbtheme, danach die Snippets. */
+  get css(): string {
+    return this.ownStyles()
+      .map((el) => el.textContent)
+      .join('\n');
   }
 
   /** Die eigenen `<style>`-Elemente in ihrer Reihenfolge. */
